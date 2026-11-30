@@ -76,7 +76,7 @@ static zmi_result_t parse_header(zmi_reader_t *r) {
 	info->flash_size = get32(h + 48);
 	info->parts = get32(h + 52);
 	info->parts_size = get32(h + 56);
-	if (r->header_size < ZMI_HEADER_SIZE || r->header_size > ZMI_HEADER_MAX || info->chip != ZMI_CHIP_ESP8266 ||
+	if (r->header_size < ZMI_HEADER_SIZE || r->header_size > ZMI_HEADER_MAX || (info->chip != ZMI_CHIP_ESP8266 && info->chip != ZMI_CHIP_ESP32C3) ||
 		!text_field(h + 8, ZMI_MODULE_MAX + 1, info->module) ||
 		!text_field(h + 24, ZMI_VERSION_MAX + 1, info->version) ||
 		!power_of_two(info->flash_size) || info->flash_size < 0x40000 || info->flash_size > 0x1000000 ||
@@ -116,11 +116,27 @@ static uint32_t esp8266_flash_size(uint8_t code) {
 	}
 }
 
+// The ESP32 family's (the C3's boot loader): byte 3's high nibble.
+static uint32_t esp32_flash_size(uint8_t code) {
+	return (code >> 4) <= 4 ? 0x100000u << (code >> 4) : 0;
+}
+
+// How much of the image at address 0 is held back and checked.
+static uint8_t esp_need(const zmi_reader_t *r) {
+	return r->info.chip == ZMI_CHIP_ESP32C3 ? ZMI_ESP_HEAD : 4;
+}
+
 static zmi_result_t check_image(const zmi_reader_t *r) {
-	if (r->esp_have < sizeof r->esp || r->esp[0] != ESP_IMAGE_MAGIC || esp8266_flash_size(r->esp[3]) != r->info.flash_size) {
+	const uint8_t *h = r->esp;
+	if (r->esp_have < esp_need(r) || h[0] != ESP_IMAGE_MAGIC) {
 		return ZMI_BAD_IMAGE;
 	}
-	return ZMI_OK;
+	if (r->info.chip == ZMI_CHIP_ESP32C3) {
+		// The extended header's chip id (bytes 12-13).
+		uint32_t chip_id = (uint32_t)h[12] | (uint32_t)h[13] << 8;
+		return esp32_flash_size(h[3]) == r->info.flash_size && chip_id == 5 ? ZMI_OK : ZMI_BAD_IMAGE;
+	}
+	return esp8266_flash_size(h[3]) == r->info.flash_size ? ZMI_OK : ZMI_BAD_IMAGE;
 }
 
 // One state's worth of bytes from data: how many were taken.
@@ -171,19 +187,19 @@ static size_t step(zmi_reader_t *r, const uint8_t *data, size_t len) {
 		take = r->left < len ? r->left : len;
 		r->crc = crc32_update(r->crc, data, take);
 		size_t from = 0; // data[from..take) goes on to the callback
-		if (r->part_start == 0 && r->esp_have < sizeof r->esp) {
+		if (r->part_start == 0 && r->esp_have < esp_need(r)) {
 			// The start of the part at address 0, the ESP image's header:
 			// held back until it is checked, so nothing of a refused image
 			// is passed on.
-			while (from < take && r->esp_have < sizeof r->esp) {
+			while (from < take && r->esp_have < esp_need(r)) {
 				r->esp[r->esp_have++] = data[from++];
 			}
-			if (r->esp_have < sizeof r->esp && take < r->left) {
+			if (r->esp_have < esp_need(r) && take < r->left) {
 				from = take; // more to come
 			} else {
 				r->result = check_image(r);
 				if (r->result == ZMI_OK && r->data) {
-					r->data(r->ctx, 0, r->esp, sizeof r->esp);
+					r->data(r->ctx, 0, r->esp, r->esp_have);
 				}
 			}
 		}
@@ -228,6 +244,14 @@ zmi_result_t zmi_finish(zmi_reader_t *r) {
 		r->result = ZMI_TRUNCATED;
 	}
 	return r->result;
+}
+
+const char *zmi_chip_name(uint8_t chip) {
+	switch (chip) {
+	case ZMI_CHIP_ESP8266: return "ESP8266";
+	case ZMI_CHIP_ESP32C3: return "ESP32-C3";
+	default: return "?";
+	}
 }
 
 zmi_result_t zmi_check_target(const zmi_info_t *info, uint8_t chip, const char *module, uint32_t flash_size) {

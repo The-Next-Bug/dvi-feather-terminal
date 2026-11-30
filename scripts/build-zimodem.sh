@@ -25,15 +25,16 @@
 # the frankless-wifi carrier; needs scripts/setup-toolchain.sh
 # zimodem-esp32) into build/zimodem-xhc3f: zimodem-xhc3f.bin (bootloader,
 # partition table, boot_app0 and app merged, to flash at 0x0 with esptool
-# over the C3's USB or a USB-serial adapter), build-info.txt, licenses/ and
+# over the C3's USB or a USB-serial adapter), ZIMODEM.ZMI (its parts in the
+# container the terminal flashes, module xhc3f, bd xir.17.12.6),
+# build-info.txt, licenses/ and
 # sources/ (docs/THIRD-PARTY.md's "WiFi modem firmware: XH-C3F"): Zimodem's
 # source, and the ESP32 Arduino core's LGPL-2.1 part (its release archive
 # without the four chips' precompiled ESP-IDF libraries, tools/sdk, which
 # are Apache-2.0; the archive's URL and SHA-256 are in build-info.txt).
 # License texts not in the toolchain (ESP-IDF's LICENSE and COPYRIGHT.rst,
 # wpa_supplicant's, newlib's, SPIFFS's, the core's own LGPL text) are
-# fetched from their tags, checked against the SHA-256s below. No
-# ZIMODEM.ZMI yet: the terminal cannot flash a C3 (bd xir.17.12.5/.6).
+# fetched from their tags, checked against the SHA-256s below.
 #
 # Environment overrides:
 #   MODULE             esp12f (default) or xhc3f
@@ -152,7 +153,19 @@ with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED
     zout.write(license_text, top + "/LICENSE.md")
 PY
   rm -f "$BUILD_DIR"/work-*.zip
+  # The container the terminal flashes (bd xir.17.12.6): the merged image's
+  # parts at their addresses (its 0xFF gaps not sent), the flash size from
+  # the FQBN's FlashSize=4M.
+  version="$(sed -n 's/^firmware_version=//p' "$BUILD_DIR/build-info.txt")"
+  flash="$(sed -n 's/^fqbn=.*FlashSize=\([0-9]*[KM]\).*/\1/p' "$BUILD_DIR/build-info.txt")"
+  [[ -n "$version" && -n "$flash" ]] || { echo "error: no version or flash size in build-info.txt" >&2; exit 1; }
+  python3 "$ROOT/src/modem/zmi_gen.py" --chip esp32c3 --module xhc3f --version "$version" --flash-size "$flash" \
+    "$BUILD_DIR/ZIMODEM.ZMI" "0x0:$BUILD_DIR/zimodem.ino.bootloader.bin" \
+    "0x8000:$BUILD_DIR/zimodem.ino.partitions.bin" "0xe000:$BUILD_DIR/boot_app0.bin" \
+    "0x10000:$BUILD_DIR/zimodem.ino.bin"
   {
+    echo "container=ZIMODEM.ZMI"
+    echo "container_sha256=$(sha256sum "$BUILD_DIR/ZIMODEM.ZMI" | cut -d' ' -f1)"
     echo "image=zimodem-xhc3f.bin (merged: flash at 0x0)"
     echo "image_size=$(stat -c %s "$BUILD_DIR/zimodem-xhc3f.bin")"
     echo "image_sha256=$(sha256sum "$BUILD_DIR/zimodem-xhc3f.bin" | cut -d' ' -f1)"

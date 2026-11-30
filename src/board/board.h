@@ -190,26 +190,57 @@
 
 // A WiFi modem on the terminal UART (bd xir.15, docs/ideas/wifi-modem.md):
 // a module running our Zimodem build, with its modem lines on four GPIOs.
-// The chip: BOARD_MODEM_ESP8266 (only one so far). DCD is an input (low:
-// a call is open), DTR an output (low: active), RST and BOOT are open drain
+// The chips the board takes (bd xir.17.12: one carrier footprint for
+// either): BOARD_MODEM_ESP8266 and/or BOARD_MODEM_ESP32C3, each with
+// BOARD_MODEM_<chip>_NAME, the module a firmware image for that chip must
+// name ("esp12f", "xhc3f"), and _FLASH_KB, its flash (an image built for
+// more is refused, bd xir.17.10). Which one is fitted is found when the
+// module is flashed (its ROM loader's chip id). DCD is an input (low: a
+// call is open), DTR an output (low: active), RST and BOOT are open drain
 // (driven low or released; the module pulls them up): RST to the chip's
-// reset/enable, BOOT to its boot loader strap (the ESP8266's GPIO0).
-// BOARD_MODEM_NAME is the module a firmware image must name,
-// BOARD_MODEM_FLASH_KB its flash (an image built for more is refused,
-// bd xir.17.10), and BOARD_MODEM_BAUD the fixed link rate; RTS/CTS is
-// always on.
+// reset/enable, BOOT to its boot loader strap (the ESP8266's GPIO0, the
+// C3's IO9). BOARD_MODEM_BAUD is the fixed link rate; RTS/CTS is always on.
+#if defined(BOARD_MODEM_NAME) || defined(BOARD_MODEM_FLASH_KB)
+#error "BOARD_MODEM_NAME and BOARD_MODEM_FLASH_KB are now per chip: BOARD_MODEM_ESP8266_NAME, _FLASH_KB (see boards/example.h)"
+#endif
 #ifdef BOARD_MODEM_ESP8266
+#if !defined(BOARD_MODEM_ESP8266_NAME) || !defined(BOARD_MODEM_ESP8266_FLASH_KB)
+#error "BOARD_MODEM_ESP8266 needs BOARD_MODEM_ESP8266_NAME and BOARD_MODEM_ESP8266_FLASH_KB (see boards/example.h)"
+#endif
+#if BOARD_MODEM_ESP8266_FLASH_KB < 512 || BOARD_MODEM_ESP8266_FLASH_KB > 16384
+#error "BOARD_MODEM_ESP8266_FLASH_KB must be from 512 to 16384"
+#endif
+#define BOARD_MODEM_ESP8266_TEXT "ESP8266 (" BOARD_MODEM_ESP8266_NAME ")"
+#elif defined(BOARD_MODEM_ESP8266_NAME) || defined(BOARD_MODEM_ESP8266_FLASH_KB)
+#error "BOARD_MODEM_ESP8266_NAME/_FLASH_KB without BOARD_MODEM_ESP8266"
+#endif
+#ifdef BOARD_MODEM_ESP32C3
+#if !defined(BOARD_MODEM_ESP32C3_NAME) || !defined(BOARD_MODEM_ESP32C3_FLASH_KB)
+#error "BOARD_MODEM_ESP32C3 needs BOARD_MODEM_ESP32C3_NAME and BOARD_MODEM_ESP32C3_FLASH_KB (see boards/example.h)"
+#endif
+#if BOARD_MODEM_ESP32C3_FLASH_KB < 512 || BOARD_MODEM_ESP32C3_FLASH_KB > 16384
+#error "BOARD_MODEM_ESP32C3_FLASH_KB must be from 512 to 16384"
+#endif
+#define BOARD_MODEM_ESP32C3_TEXT "ESP32-C3 (" BOARD_MODEM_ESP32C3_NAME ")"
+#elif defined(BOARD_MODEM_ESP32C3_NAME) || defined(BOARD_MODEM_ESP32C3_FLASH_KB)
+#error "BOARD_MODEM_ESP32C3_NAME/_FLASH_KB without BOARD_MODEM_ESP32C3"
+#endif
+#if defined(BOARD_MODEM_ESP8266) || defined(BOARD_MODEM_ESP32C3)
 #define BOARD_HAS_MODEM 1
-#define BOARD_MODEM_CHIP_NAME "ESP8266"
+// The chips the board takes, for HWINFO until one is found.
+#if defined(BOARD_MODEM_ESP8266) && defined(BOARD_MODEM_ESP32C3)
+#define BOARD_MODEM_CHIPS_TEXT BOARD_MODEM_ESP8266_TEXT " or " BOARD_MODEM_ESP32C3_TEXT
+#elif defined(BOARD_MODEM_ESP8266)
+#define BOARD_MODEM_CHIPS_TEXT BOARD_MODEM_ESP8266_TEXT
+#else
+#define BOARD_MODEM_CHIPS_TEXT BOARD_MODEM_ESP32C3_TEXT
+#endif
 #if !defined(BOARD_MODEM_DCD_PIN) || !defined(BOARD_MODEM_DTR_PIN) || !defined(BOARD_MODEM_RST_PIN) || \
 	!defined(BOARD_MODEM_BOOT_PIN)
 #error "a modem needs BOARD_MODEM_DCD_PIN, BOARD_MODEM_DTR_PIN, BOARD_MODEM_RST_PIN and BOARD_MODEM_BOOT_PIN (see boards/example.h)"
 #endif
-#if !defined(BOARD_MODEM_NAME) || !defined(BOARD_MODEM_BAUD) || !defined(BOARD_MODEM_FLASH_KB)
-#error "a modem needs BOARD_MODEM_NAME, BOARD_MODEM_FLASH_KB and BOARD_MODEM_BAUD (see boards/example.h)"
-#endif
-#if BOARD_MODEM_FLASH_KB < 512 || BOARD_MODEM_FLASH_KB > 16384
-#error "BOARD_MODEM_FLASH_KB must be from 512 to 16384"
+#if !defined(BOARD_MODEM_BAUD)
+#error "a modem needs BOARD_MODEM_BAUD (see boards/example.h)"
 #endif
 #if !defined(BOARD_UART_CTS_PIN) || !defined(BOARD_UART_RTS_PIN)
 #error "a modem needs the terminal UART's BOARD_UART_CTS_PIN and BOARD_UART_RTS_PIN (RTS/CTS)"
@@ -220,9 +251,8 @@
 #define BOARD_MODEM_BITS (BOARD_PIN_BIT(BOARD_MODEM_DCD_PIN) | BOARD_PIN_BIT(BOARD_MODEM_DTR_PIN) | \
 	BOARD_PIN_BIT(BOARD_MODEM_RST_PIN) | BOARD_PIN_BIT(BOARD_MODEM_BOOT_PIN))
 #elif defined(BOARD_MODEM_DCD_PIN) || defined(BOARD_MODEM_DTR_PIN) || defined(BOARD_MODEM_RST_PIN) || \
-	defined(BOARD_MODEM_BOOT_PIN) || defined(BOARD_MODEM_NAME) || defined(BOARD_MODEM_BAUD) || \
-	defined(BOARD_MODEM_FLASH_KB)
-#error "BOARD_MODEM_* need a chip: BOARD_MODEM_ESP8266"
+	defined(BOARD_MODEM_BOOT_PIN) || defined(BOARD_MODEM_BAUD)
+#error "BOARD_MODEM_* need a chip: BOARD_MODEM_ESP8266 or BOARD_MODEM_ESP32C3"
 #else
 #define BOARD_HAS_MODEM 0
 #define BOARD_MODEM_BITS 0ull
@@ -234,7 +264,7 @@
 #define WIFI_MODEM 0
 #endif
 #if WIFI_MODEM && !BOARD_HAS_MODEM
-#error "WIFI_MODEM needs a modem in the board header (BOARD_MODEM_ESP8266 and its pins)"
+#error "WIFI_MODEM needs a modem in the board header (BOARD_MODEM_ESP8266 or _ESP32C3 and its pins)"
 #endif
 
 // Dropped hardware (bd 1ls.22, 1ls.15): a header that still names it would

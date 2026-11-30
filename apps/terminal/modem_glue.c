@@ -31,6 +31,52 @@ static espflash_t flash;
 static bool flashing;
 static void flash_poll(uint32_t now);
 
+// The modules the board takes (bd xir.17.12: one footprint, either chip),
+// and the one its ROM loader named when it was last flashed.
+typedef struct {
+	uint8_t zmi_chip;
+	espflash_chip_t chip;
+	const char *name;    // what a ZIMODEM.ZMI for it names
+	uint32_t flash_kb;
+	const char *text;    // "ESP8266 (esp12f)"
+} module_t;
+
+static const module_t modules[] = {
+#ifdef BOARD_MODEM_ESP8266
+	{ZMI_CHIP_ESP8266, ESPFLASH_CHIP_ESP8266, BOARD_MODEM_ESP8266_NAME, BOARD_MODEM_ESP8266_FLASH_KB,
+		BOARD_MODEM_ESP8266_TEXT},
+#endif
+#ifdef BOARD_MODEM_ESP32C3
+	{ZMI_CHIP_ESP32C3, ESPFLASH_CHIP_ESP32C3, BOARD_MODEM_ESP32C3_NAME, BOARD_MODEM_ESP32C3_FLASH_KB,
+		BOARD_MODEM_ESP32C3_TEXT},
+#endif
+};
+
+static const module_t *found_module; // NULL: not flashed since power-on
+
+static const module_t *module_for_zmi(uint8_t zmi_chip) {
+	for (size_t i = 0; i < sizeof modules / sizeof modules[0]; ++i) {
+		if (modules[i].zmi_chip == zmi_chip) {
+			return &modules[i];
+		}
+	}
+	return NULL;
+}
+
+static const module_t *module_for_chip(espflash_chip_t chip) {
+	for (size_t i = 0; i < sizeof modules / sizeof modules[0]; ++i) {
+		if (modules[i].chip == chip) {
+			return &modules[i];
+		}
+	}
+	return NULL;
+}
+
+// What HWINFO calls the module: the one found, else those the board takes.
+static const char *module_text(void) {
+	return found_module ? found_module->text : BOARD_MODEM_CHIPS_TEXT;
+}
+
 static void io_reset(void *ctx, bool hold) {
 	(void)ctx;
 	modem_hold_reset(hold);
@@ -141,30 +187,29 @@ bool modem_glue_carrier(void) {
 #define MODEM_LINES BOARD_UART_NAME " " BOARD_STR(BOARD_MODEM_BAUD) " RTS/CTS, DCD/DTR/RST/BOOT " \
 	PIN(BOARD_MODEM_DCD_PIN) "/" BOARD_STR(BOARD_MODEM_DTR_PIN) "/" BOARD_STR(BOARD_MODEM_RST_PIN) "/" \
 	BOARD_STR(BOARD_MODEM_BOOT_PIN)
-#define MODEM_CHIP BOARD_MODEM_CHIP_NAME " (" BOARD_MODEM_NAME ")"
-
 size_t modem_record(uint8_t *buf) {
-	char text[192]; // the longest names fit; hwinfo_record cuts to HWINFO_MAX
+	char text[224]; // the longest names fit; hwinfo_record cuts to HWINFO_MAX
 	uint8_t st = HWINFO_ST_PRESENT;
 	const char *version = modem.version[0] ? modem.version : "?";
+	const char *chip = module_text();
 	switch (modem_glue_status()) {
 	case MODEM_STATUS_NONE:
-		return hwinfo_record(buf, HWINFO_ST_ABSENT, "WiFi modem",
-			MODEM_CHIP ": off, Port is the serial line (SET-UP); " MODEM_LINES);
+		snprintf(text, sizeof text, "%s: off, Port is the serial line (SET-UP); " MODEM_LINES, chip);
+		return hwinfo_record(buf, HWINFO_ST_ABSENT, "WiFi modem", text);
 	case MODEM_STATUS_STARTING:
-		snprintf(text, sizeof text, MODEM_CHIP ": %s; " MODEM_LINES, modem_step_name(&modem));
+		snprintf(text, sizeof text, "%s: %s; " MODEM_LINES, chip, modem_step_name(&modem));
 		break;
 	case MODEM_STATUS_WIFI:
-		snprintf(text, sizeof text, MODEM_CHIP ", Zimodem %s, on %s as %s%s; " MODEM_LINES, version, modem.ssid,
+		snprintf(text, sizeof text, "%s, Zimodem %s, on %s as %s%s; " MODEM_LINES, chip, version, modem.ssid,
 			modem.ip, modem_glue_carrier() ? ", connected" : "");
 		break;
 	case MODEM_STATUS_NO_WIFI:
-		snprintf(text, sizeof text, MODEM_CHIP ", Zimodem %s, no network (SET-UP's Modem panel); " MODEM_LINES,
+		snprintf(text, sizeof text, "%s, Zimodem %s, no network (SET-UP's Modem panel); " MODEM_LINES, chip,
 			version);
 		break;
 	default:
 		st = HWINFO_ST_NOT_FOUND;
-		snprintf(text, sizeof text, MODEM_CHIP " did not answer (SET-UP's Modem panel: Reset modem); " MODEM_LINES);
+		snprintf(text, sizeof text, "%s did not answer (SET-UP's Modem panel: Reset modem); " MODEM_LINES, chip);
 		break;
 	}
 	return hwinfo_record(buf, st, "WiFi modem", text);
@@ -174,10 +219,12 @@ size_t modem_record(uint8_t *buf) {
 //
 // Update firmware on the Modem panel: the file is looked for on the card,
 // then the stick, read whole and checked (zmi.h: the container, the ESP
-// image, the chip, the module, its flash) before anything is erased; a
-// second Return writes it through the ROM loader (espflash.h), a piece of
-// the file at a time from modem_glue_poll, then the start-up runs and the
-// version the module reports is compared with the file's.
+// image, the module: one the board takes, its flash) before anything is
+// erased; a second Return resets the module into its ROM loader
+// (espflash.h), whose chip must be the file's (bd xir.17.12: either module
+// may be fitted), then writes it, a piece of the file at a time from
+// modem_glue_poll; then the start-up runs and the version the module
+// reports is compared with the file's.
 
 #define ZMI_NAME "ZIMODEM.ZMI"
 
@@ -190,6 +237,10 @@ static bool zmi_eof;
 static char zmi_path[16];
 static char zmi_version[ZMI_VERSION_MAX + 1];
 static uint32_t zmi_image_bytes;
+static uint32_t zmi_flash_size;
+static const module_t *zmi_module; // the board's entry for the file's chip
+static bool chip_checked;          // the loader's chip compared with it
+static char chip_problem[96];
 static char update_message[128]; // shown in the panel's 76 columns
 static bool check_version; // the start-up after a flash: compare its ATI4
 
@@ -247,10 +298,16 @@ static void update_check(void) {
 	while (f_read(&zmi_file, zmi_buf, sizeof zmi_buf, &n) == FR_OK && n > 0 && zmi_feed(&r, zmi_buf, n) == ZMI_OK) {
 	}
 	zmi_result_t res = zmi_finish(&r);
+	const module_t *m = res == ZMI_OK ? module_for_zmi(r.info.chip) : NULL;
 	if (res == ZMI_OK) {
-		res = zmi_check_target(&r.info, ZMI_CHIP_ESP8266, BOARD_MODEM_NAME, BOARD_MODEM_FLASH_KB * 1024u);
+		res = m ? zmi_check_target(&r.info, m->zmi_chip, m->name, m->flash_kb * 1024u) : ZMI_WRONG_CHIP;
 	}
 	zmi_close();
+	if (res == ZMI_WRONG_CHIP) {
+		snprintf(update_message, sizeof update_message, ZMI_NAME " on the %s: for an %s, not on this board", where, zmi_chip_name(r.info.chip));
+		setup.modem.message = update_message;
+		return;
+	}
 	if (res != ZMI_OK) {
 		snprintf(update_message, sizeof update_message, ZMI_NAME " on the %s: %s; not used", where,
 			zmi_result_text(res));
@@ -259,8 +316,10 @@ static void update_check(void) {
 	}
 	snprintf(zmi_version, sizeof zmi_version, "%s", r.info.version);
 	zmi_image_bytes = r.info.image_bytes;
-	snprintf(update_message, sizeof update_message, "%s: Zimodem %s. Return again: write it", where,
-		r.info.version); // the module's own is on the Firmware row
+	zmi_flash_size = r.info.flash_size;
+	zmi_module = m;
+	snprintf(update_message, sizeof update_message, "%s: Zimodem %s for %s. Return again: write it", where,
+		r.info.version, m->name); // the module's own is on the Firmware row
 	setup.modem.message = update_message;
 	setup.modem.update_ready = true;
 }
@@ -303,7 +362,8 @@ static void update_start(uint32_t now) {
 	zmi_eof = false;
 	serial_set_flow(SERIAL_FLOW_NONE); // the ROM loader has none
 	espflash_init(&flash, &flash_io);
-	espflash_start(&flash, zmi_image_bytes, now);
+	espflash_start(&flash, zmi_image_bytes, zmi_flash_size, now);
+	chip_checked = false;
 	flashing = true;
 	modem_owns_line = true;
 	setup.modem.flashing = true;
@@ -321,7 +381,7 @@ static void update_end(uint32_t now) {
 		check_version = true;
 		snprintf(update_message, sizeof update_message, "Written; the modem starts (it checks the version)");
 	} else {
-		snprintf(update_message, sizeof update_message, "Not written: %.60s", flash.problem ? flash.problem : "?");
+		snprintf(update_message, sizeof update_message, "Not written: %.90s", flash.problem ? flash.problem : "?");
 	}
 	setup.modem.message = update_message;
 	modem_start(&modem, now); // a reset with BOOT high: whatever the flash holds runs
@@ -337,6 +397,19 @@ static void flash_poll(uint32_t now) {
 		}
 	}
 	espflash_poll(&flash, now);
+	// In the loader: the chip fitted must be the file's, before a byte of it.
+	if (flash.state == ESPFLASH_READY && !chip_checked) {
+		chip_checked = true;
+		const module_t *fitted = module_for_chip(flash.chip);
+		if (fitted) {
+			found_module = fitted;
+		}
+		if (flash.chip != zmi_module->chip) {
+			snprintf(chip_problem, sizeof chip_problem, "it is an %s; the file is for %s",
+				espflash_chip_name(flash.chip), zmi_module->text);
+			espflash_abort(&flash, chip_problem);
+		}
+	}
 	// The file, a piece at a time: never more than the flasher has room for.
 	size_t room;
 	while (!zmi_eof && (room = espflash_room(&flash)) > 0) {
@@ -465,8 +538,9 @@ void modem_panel_service(void) {
 	setup.modem_work = MODEMPANEL_NONE;
 	version_service();
 	if (flashing) {
-		snprintf(update_message, sizeof update_message, "%s: %u of %u KB; do not switch off",
-			espflash_step_name(&flash), (unsigned)(flash.written / 1024), (unsigned)(flash.total / 1024));
+		snprintf(update_message, sizeof update_message, "%s%s%s: %u of %u KB; do not switch off",
+			flash.chip ? espflash_chip_name(flash.chip) : "", flash.chip ? ", " : "", espflash_step_name(&flash),
+			(unsigned)(flash.written / 1024), (unsigned)(flash.total / 1024));
 	}
 	if (work == MODEMPANEL_NONE) {
 		work = modempanel_tick(&setup.modem, now);

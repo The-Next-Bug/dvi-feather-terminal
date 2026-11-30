@@ -170,6 +170,7 @@ jobs:
           name: build-zimodem-xhc3f
           path: |
             build/zimodem-xhc3f/zimodem-xhc3f.bin
+            build/zimodem-xhc3f/ZIMODEM.ZMI
             build/zimodem-xhc3f/zimodem.ino.bin
             build/zimodem-xhc3f/zimodem.ino.bootloader.bin
             build/zimodem-xhc3f/zimodem.ino.partitions.bin

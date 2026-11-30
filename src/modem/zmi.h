@@ -14,7 +14,7 @@
 //                         fields, skipped (covered by the CRC)
 //   6  u8  chip           ZMI_CHIP_*
 //   7  u8  0
-//   8  char[16] module    the module it is for (BOARD_MODEM_NAME: "esp12f"),
+//   8  char[16] module    the module it is for (BOARD_MODEM_<chip>_NAME: "esp12f"),
 //                         NUL-padded
 //  24  char[24] version   Zimodem's version, as ATI4 reports it, NUL-padded
 //  48  u32 flash size     bytes of flash the image is built for
@@ -26,9 +26,13 @@
 // overlapping, inside the flash size), u32 length (> 0), the data; then
 // u32 CRC-32 (crc32.h) of every byte before it.
 //
-// An ESP8266 container has a part at address 0, an ESP image: 0xE9 first,
-// and the flash size in its header (byte 3, high nibble) is the
-// container's.
+// Every container has a part at address 0, an ESP image: 0xE9 first, and
+// the flash size in its header (byte 3, high nibble) is the container's.
+// ESP8266 (chip 1): the firmware itself, sizes coded 0 512K, 1 256K, 2 1M,
+// 3/5 2M, 4/6 4M, 8 8M, 9 16M. ESP32-C3 (chip 2, bd xir.17.12.6): the boot
+// loader, sizes coded 0 1M, 1 2M, 2 4M, 3 8M, 4 16M, and its extended
+// header's chip id (bytes 12-13) 5; the partition table (0x8000),
+// boot_app0 (0xe000) and the application (0x10000) follow as parts.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -42,6 +46,8 @@
 #define ZMI_SECTOR 4096
 
 #define ZMI_CHIP_ESP8266 1
+#define ZMI_CHIP_ESP32C3 2
+#define ZMI_ESP_HEAD 16 // the image header bytes held back and checked
 
 typedef enum {
 	ZMI_OK,           // fine so far (zmi_feed), or whole and correct (zmi_finish)
@@ -90,7 +96,7 @@ typedef struct {
 	uint32_t address;   // where its next byte goes
 	uint32_t left;      // its bytes still to come
 	uint32_t next_free; // the least address the next part may start at
-	uint8_t esp[4];     // the start of the part at address 0
+	uint8_t esp[ZMI_ESP_HEAD]; // the start of the part at address 0
 	uint8_t esp_have;
 	bool has_image;
 	uint32_t crc;
@@ -111,6 +117,9 @@ zmi_result_t zmi_finish(zmi_reader_t *r);
 
 // Whether the header has been read (r->info is valid).
 bool zmi_header_done(const zmi_reader_t *r);
+
+// "ESP8266", "ESP32-C3", "?".
+const char *zmi_chip_name(uint8_t chip);
 
 // Whether the container is for this module: its chip, its name and at
 // most flash_size bytes of flash.

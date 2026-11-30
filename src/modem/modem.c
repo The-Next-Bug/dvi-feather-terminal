@@ -314,6 +314,11 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 				m->line[m->len] = '\0';
 				rom_line(m, m->line);
 			}
+			if (m->noise >= MODEM_NOISE && !strstr(m->rom, "rst cause")) {
+				// Not the ESP8266's text at 74880: another chip's at its own
+				// rate (the ESP32-C3's ROM talks at 115200), read as junk.
+				m->rom[0] = '\0';
+			}
 			set_baud(m, m->cfg.baud);
 			to_step(m, ST_BOOT, now);
 		}

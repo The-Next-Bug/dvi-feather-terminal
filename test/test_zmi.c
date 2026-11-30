@@ -1,6 +1,8 @@
 // The WiFi modem's image container (src/modem/zmi.[ch], bd xir.17.13):
-// containers built here, good and broken, fed whole and a byte at a time;
-// and build/zimodem/ZIMODEM.ZMI when scripts/build-zimodem.sh has made one.
+// containers built here, good and broken, fed whole and a byte at a time,
+// for the ESP8266 and the ESP32-C3 (bd xir.17.12.6); and build/zimodem/
+// ZIMODEM.ZMI and build/zimodem-xhc3f/ZIMODEM.ZMI when
+// scripts/build-zimodem.sh has made them.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -78,7 +80,7 @@ static void make_data(void) {
 static const header_t good = {ZMI_CHIP_ESP8266, "esp12f", "4.0.3-20261119", FLASH_4M, 0, 0};
 
 // What the data callback saw: each byte at its address, in order.
-static uint8_t seen[FLASH_4M / 64]; // the low addresses only
+static uint8_t seen[FLASH_4M / 32]; // the low addresses only (the C3's application at 0x10000)
 static uint32_t seen_hi[sizeof extra], seen_bytes, last_address;
 static bool out_of_order;
 
@@ -192,7 +194,7 @@ static void test_bad_headers(void) {
 	part_t parts[] = {{0, sizeof image, image}};
 	zmi_reader_t r;
 	header_t h = good;
-	h.chip = 2;
+	h.chip = 3; // no such chip
 	build(&h, parts, 1);
 	CHECK_EQ(read_file(&r, 0, false), ZMI_BAD_HEADER);
 	h = good;
@@ -264,6 +266,69 @@ static void test_bad_image(void) {
 	CHECK_EQ(read_file(&r, 0, false), ZMI_BAD_IMAGE);
 }
 
+// The C3's: the boot loader at 0 (4 MB is code 2 in the ESP32 family,
+// chip id 5 in the extended header), its table, boot_app0, the application.
+static uint8_t boot[400], app[700];
+
+static void make_c3(void) {
+	make_data();
+	for (size_t i = 0; i < sizeof boot; ++i) {
+		boot[i] = (uint8_t)(i * 3);
+	}
+	boot[0] = 0xE9;
+	boot[1] = 3;
+	boot[2] = 2;
+	boot[3] = 0x2F;
+	boot[12] = 5;
+	boot[13] = 0;
+	for (size_t i = 0; i < sizeof app; ++i) {
+		app[i] = (uint8_t)(i ^ 0x55);
+	}
+}
+
+static const header_t good_c3 = {ZMI_CHIP_ESP32C3, "xhc3f", "4.0.3-20261119", FLASH_4M, 0, 0};
+
+static void test_c3(void) {
+	make_c3();
+	zmi_reader_t r;
+	part_t parts[] = {{0, sizeof boot, boot}, {0x8000, 60, extra}, {0xe000, 40, extra + 60},
+		{0x10000, sizeof app, app}};
+	build(&good_c3, parts, 4);
+	for (size_t step = 0; step <= 17; step += 17) { // whole, and across the held-back header
+		CHECK_EQ(read_file(&r, step, true), ZMI_OK);
+		CHECK_EQ(r.info.chip, ZMI_CHIP_ESP32C3);
+		CHECK_EQ(r.info.parts, 4);
+		CHECK_EQ(seen_bytes, sizeof boot + 100 + sizeof app);
+		CHECK(memcmp(seen, boot, sizeof boot) == 0); // its header passed on once checked
+		CHECK(memcmp(seen + 0x8000, extra, 60) == 0);
+		CHECK(memcmp(seen + 0x10000, app, sizeof app) == 0);
+		CHECK(!out_of_order);
+	}
+	CHECK_EQ(read_file(&r, 1, true), ZMI_OK);
+	CHECK(memcmp(seen, boot, sizeof boot) == 0);
+	CHECK_EQ(zmi_check_target(&r.info, ZMI_CHIP_ESP32C3, "xhc3f", FLASH_4M), ZMI_OK);
+	CHECK_EQ(zmi_check_target(&r.info, ZMI_CHIP_ESP8266, "xhc3f", FLASH_4M), ZMI_WRONG_CHIP);
+	CHECK(strcmp(zmi_chip_name(r.info.chip), "ESP32-C3") == 0);
+	// Its image checks: the chip id, the ESP32 family's size code, and the
+	// ESP8266's code for 4 MB, which is not the C3's.
+	boot[12] = 0; // an ESP32's
+	build(&good_c3, parts, 4);
+	CHECK_EQ(read_file(&r, 1, true), ZMI_BAD_IMAGE);
+	CHECK_EQ(seen_bytes, 0);
+	boot[12] = 5;
+	boot[3] = 0x4F; // 16 MB here
+	build(&good_c3, parts, 4);
+	CHECK_EQ(read_file(&r, 0, false), ZMI_BAD_IMAGE);
+	boot[3] = 0x2F;
+	part_t short_boot[] = {{0, 10, boot}};
+	build(&good_c3, short_boot, 1);
+	CHECK_EQ(read_file(&r, 0, false), ZMI_BAD_IMAGE);
+	// The ESP8266's image named a C3's (its size code means 16 MB there).
+	part_t esp8266[] = {{0, sizeof image, image}};
+	build(&good_c3, esp8266, 1);
+	CHECK_EQ(read_file(&r, 0, false), ZMI_BAD_IMAGE);
+}
+
 static void test_target(void) {
 	zmi_info_t info = {.chip = ZMI_CHIP_ESP8266, .module = "esp12f", .flash_size = FLASH_4M};
 	CHECK_EQ(zmi_check_target(&info, ZMI_CHIP_ESP8266, "esp12f", 0x1000000), ZMI_OK);
@@ -275,11 +340,11 @@ static void test_target(void) {
 	}
 }
 
-// scripts/build-zimodem.sh's container, if it has run.
-static void test_built_container(void) {
-	FILE *f = fopen(ZMI_FILE, "rb");
+// scripts/build-zimodem.sh's containers, if it has run.
+static void check_built(const char *path, uint8_t chip, const char *module, uint32_t parts) {
+	FILE *f = fopen(path, "rb");
 	if (!f) {
-		printf("  (no %s: scripts/build-zimodem.sh not run)\n", ZMI_FILE);
+		printf("  (no %s: scripts/build-zimodem.sh not run)\n", path);
 		return;
 	}
 	zmi_reader_t r;
@@ -291,11 +356,17 @@ static void test_built_container(void) {
 	}
 	fclose(f);
 	CHECK_EQ(zmi_finish(&r), ZMI_OK);
-	CHECK(strcmp(r.info.module, "esp12f") == 0);
+	CHECK(strcmp(r.info.module, module) == 0);
 	CHECK(strncmp(r.info.version, "4.0.3-", 6) == 0);
 	CHECK_EQ(r.info.flash_size, FLASH_4M);
-	CHECK_EQ(zmi_check_target(&r.info, ZMI_CHIP_ESP8266, "esp12f", FLASH_4M), ZMI_OK);
-	printf("  %s: Zimodem %s, %u bytes\n", ZMI_FILE, r.info.version, (unsigned)r.info.image_bytes);
+	CHECK_EQ(r.info.parts, parts);
+	CHECK_EQ(zmi_check_target(&r.info, chip, module, FLASH_4M), ZMI_OK);
+	printf("  %s: Zimodem %s, %u bytes\n", path, r.info.version, (unsigned)r.info.image_bytes);
+}
+
+static void test_built_container(void) {
+	check_built(ZMI_FILE, ZMI_CHIP_ESP8266, "esp12f", 1);
+	check_built(ZMI_C3_FILE, ZMI_CHIP_ESP32C3, "xhc3f", 4);
 }
 
 int main(void) {
@@ -305,6 +376,7 @@ int main(void) {
 	RUN(test_bad_headers);
 	RUN(test_bad_parts);
 	RUN(test_bad_image);
+	RUN(test_c3);
 	RUN(test_target);
 	RUN(test_built_container);
 	return tests_done();

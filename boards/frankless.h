@@ -77,20 +77,26 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 
 // --- WiFi modem (bd xir.15) ---
 //
-// An ESP-12F running our Zimodem build (lib/zimodem), on the
+// An ESP-12F or a Sparkleiot XH-C3F (ESP32-C3, the same footprint; bd
+// xir.17.12) running our Zimodem build (lib/zimodem), on the
 // frankless-wifi carrier (pi-pico-boards reworked/frankless-wifi) or wired
 // the same by hand: UART and RTS/CTS on J8 as above, its modem lines on
 // header J1 (pins 5-8; wiring in docs/ideas/modem-carrier.md). J1.6 GP26
 // <- GPIO14 (DCD, ATS47=14; GPIO4 until the carrier), J1.5 GP27 -> GPIO12
 // (DTR), J1.8 GP24 -> RST and J1.7 GP25 -> GPIO0, both with pull-ups at the
-// module (they hold against the RP2350's reset pull-downs).
+// module (they hold against the RP2350's reset pull-downs). On the C3 the
+// same pads are IO3 (DCD), IO4 (DTR), EN and IO9; which module is fitted is
+// found when it is flashed.
 #define BOARD_MODEM_ESP8266 1
+#define BOARD_MODEM_ESP8266_NAME "esp12f"
+#define BOARD_MODEM_ESP8266_FLASH_KB 4096
+#define BOARD_MODEM_ESP32C3 1
+#define BOARD_MODEM_ESP32C3_NAME "xhc3f"
+#define BOARD_MODEM_ESP32C3_FLASH_KB 4096
 #define BOARD_MODEM_DCD_PIN 26
 #define BOARD_MODEM_DTR_PIN 27
 #define BOARD_MODEM_RST_PIN 24
 #define BOARD_MODEM_BOOT_PIN 25
-#define BOARD_MODEM_NAME "esp12f"
-#define BOARD_MODEM_FLASH_KB 4096
 #define BOARD_MODEM_BAUD 921600
 
 #define PICO_DEFAULT_UART BOARD_UART

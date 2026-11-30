@@ -100,42 +100,55 @@ terminal's to set: do not set those by hand, the next start sets them back.
 
 ### The XH-C3F (ESP32-C3)
 
-**Not yet tested on hardware**: the build compiles and is packaged, but no
-XH-C3F has run it yet.
+**Not yet tested on hardware**: the build compiles and is packaged, and
+the terminal can write it, but no XH-C3F has run it yet.
 
 The frankless-wifi carrier also takes a Sparkleiot XH-C3F, an ESP32-C3 in
 the ESP-12F's footprint, and the release ZIP has a Zimodem build for it in
-`modem/xhc3f/` (`zimodem-xhc3f.bin`, its `build-info.txt`, sources and
-licenses). Its pins are on the same pads under the C3's names: CTS IO5,
-RTS IO10, DCD IO3, DTR IO4, boot loader IO9 (IO8 must be pulled up), RST
-on EN; fixed by the build in the same way. The terminal cannot write a
-C3's firmware yet: flash `zimodem-xhc3f.bin` at address 0 with esptool,
-through the C3's own USB (pads 19/20) or a USB-serial adapter on RXD0/TXD0
-(`modem/README.txt`). Its boot loader talks at 115200, so the start-up's
-first step (the ESP8266's boot text at 74880) reads nothing useful from
-it; the rest of the start-up is the same.
+`modem/xhc3f/` (`ZIMODEM.ZMI` for the terminal, `zimodem-xhc3f.bin` for
+esptool, its `build-info.txt`, sources and licenses). Its pins are on the
+same pads under the C3's names: CTS IO5, RTS IO10, DCD IO3, DTR IO4, boot
+loader IO9 (IO8 must be pulled up), RST on EN; fixed by the build in the
+same way. The terminal writes it as it writes the ESP-12F's
+([below](#updating-the-modules-firmware)): copy `modem/xhc3f/ZIMODEM.ZMI`
+to the card or a stick. Which module is fitted is found when it is
+flashed, so a board header names both (`BOARD_MODEM_ESP8266` and
+`BOARD_MODEM_ESP32C3`, each with its module's name and flash) and the
+file for the other one is refused before anything is erased. By hand,
+`zimodem-xhc3f.bin` goes at address 0 with esptool, through the C3's own
+USB (pads 19/20, not wired on the carrier) or a USB-serial adapter on
+RXD0/TXD0 (`modem/README.txt`). Its boot loader talks at 115200, so the
+start-up's first step (the ESP8266's boot text at 74880) reads nothing
+useful from it and the panel's ROM line stays empty; the rest of the
+start-up is the same.
 
 ## Updating the module's firmware
 
-The terminal writes the module's firmware itself, through the ESP8266's
-own boot loader over the serial port, so a module wired as above never
-needs a USB-serial adapter (a fresh one, still on Espressif's AT firmware,
-included). Copy the release ZIP's `modem/ZIMODEM.ZMI` to the root of the
+The terminal writes the module's firmware itself, through the chip's own
+boot loader over the serial port, so a module wired as above never needs a
+USB-serial adapter (a fresh one, still on Espressif's AT firmware or the
+vendor's, included). Copy the release ZIP's `modem/ZIMODEM.ZMI` (the
+ESP-12F's) or `modem/xhc3f/ZIMODEM.ZMI` (the XH-C3F's) to the root of the
 SD card or a USB stick, open the [Modem panel](setup.md#the-modem-panel)
 (Return on SET-UP's Port row) and press **Return** on **Update firmware**:
 
 1. The terminal looks for `ZIMODEM.ZMI` on the card, then the stick, and
    checks all of it before anything is erased: the
    [container](../reference/file-formats.md#zimodemzmi) and its CRC, the
-   ESP image in it, and that it is for this chip (ESP8266), this module
-   (the board header's `BOARD_MODEM_NAME`, `esp12f`) and fits its flash
-   (`BOARD_MODEM_FLASH_KB`). It shows the file's Zimodem version (the
-   module's own is on the Firmware row) or why the file cannot be used.
-2. **Return** again writes it: BOOT (GPIO0) held low across a reset starts
-   the boot loader, which must answer at 115200 baud and say it is an
-   ESP8266; then the image's sectors are erased and it is written 1 KB at
-   a time, each block checked by the loader. The panel and the status line
-   show the progress; about a minute for Zimodem's 400 KB. Keys do nothing
+   ESP image in it, and that it is for a chip the board takes, its module
+   (the board header's `BOARD_MODEM_ESP8266_NAME`, `esp12f`, or
+   `BOARD_MODEM_ESP32C3_NAME`, `xhc3f`) and fits its flash (`_FLASH_KB`).
+   It shows the file's Zimodem version and module (the module's own
+   version is on the Firmware row) or why the file cannot be used.
+2. **Return** again writes it: BOOT (the ESP8266's GPIO0, the C3's IO9)
+   held low across a reset starts the boot loader, which must answer at
+   115200 baud and say which chip it is. A file for the other chip is
+   refused here (`Not written: it is an ESP32-C3; the file is for ...`),
+   nothing erased. Then the image's parts are erased and written 1 KB at a
+   time, each block checked by the loader; the C3's loader is first moved
+   to 460800 baud, and reads each part back for an MD5 check. The panel
+   and the status line show the progress; about a minute for the
+   ESP-12F's 400 KB, a little longer for the C3's 1.1 MB. Keys do nothing
    meanwhile: do not switch off.
 3. The module is reset into the new firmware and the usual
    [start-up](#the-start-up) runs: writing it erased Zimodem's saved
@@ -144,9 +157,10 @@ SD card or a USB stick, open the [Modem panel](setup.md#the-modem-panel)
    reports with the file's: `Updated: Zimodem ...`, or what it reports
    instead.
 
-The ESP8266's boot loader cannot read the flash back, so the check of the
+The ESP8266's boot loader cannot read the flash back, so the check of its
 write is the loader's per-block checksums and the version the new firmware
-reports. If anything goes wrong (`Not written: ...` and the reason), the
+reports; the C3's also compares an MD5 of each part as read back
+(`the flash reads back wrong (MD5)`). If anything goes wrong (`Not written: ...` and the reason), the
 module is reset and runs whatever its flash holds; a write cut short
 leaves no working firmware, and the start-up says `no answer`, but the
 boot loader is in the chip's ROM: Update firmware again always works.
