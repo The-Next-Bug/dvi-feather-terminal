@@ -253,14 +253,17 @@ const char *telnet_glue_call(void) {
 }
 
 telnet_status_t telnet_glue_status(void) {
-	if (cpm.on || tn.mode == TELNET_OFF) {
+	if (cpm.on) {
 		return TELNET_STATUS_OFF;
 	}
 	if (call.hangup != HANG_NONE) {
 		return TELNET_STATUS_HANGUP;
 	}
 	if (call.active && call.ssh) {
-		return TELNET_STATUS_SSH;
+		return TELNET_STATUS_SSH; // before the mode: an SSH call turns telnet off
+	}
+	if (tn.mode == TELNET_OFF) {
+		return TELNET_STATUS_OFF;
 	}
 	return tn.seen ? TELNET_STATUS_ACTIVE : TELNET_STATUS_WAITING;
 }
