@@ -84,7 +84,8 @@ without them.
 ## SSH
 
 With **Protocol** set to SSH, Return on Host sends
-`AT&S"41=type"` (the pty's terminal type, from the Terminal type row) and
+`AT&S"41=type"` (the pty's terminal type, from the Terminal type row),
+`AT&S"43=COLSx24"` (its size: 80 or 132 columns) and
 `ATDS"user:password@host"` to the modem: `S` asks for a secure
 connection, and with a user Zimodem's SSH client logs in on port 22
 (`host:port` for another). The terminal itself only passes the bytes: the
@@ -98,11 +99,13 @@ with `SSH needs the XH-C3F`. Zimodem's parsing limits the login: no `@`,
 `:`, `"` or `,` in the user, no `@`, `"` or `,` in the password, no `"`
 in the host; the panel says so instead of dialing.
 
-The server is asked for an 80x24 terminal of that type, so `TERM` there
-is `vt100` (or the type typed in). At 132 columns, tell it with
-`stty cols 132` after logging in: the size is not sent again. Older
-Zimodem builds (before 4.0.3-20261201021915) asked for a terminal called
-`vanilla`, at no size; update the module from the release's ZIMODEM.ZMI.
+The server is asked for a terminal of that type and the screen's size,
+so `TERM` there is `vt100` (or the type typed in) and `stty size` says
+`24 80` (or `24 132`). The size goes only with the dial: after switching
+columns during a call, tell the server with `stty cols 132` (or 80).
+Older Zimodem builds asked for a terminal called `vanilla` at 80x24
+(before 4.0.3-20261201021915), or ignore the size (`ERROR` to
+`AT&S"43"`); update the module from the release's ZIMODEM.ZMI.
 
 ## What the terminal negotiates
 

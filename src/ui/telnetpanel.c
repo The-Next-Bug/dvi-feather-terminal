@@ -314,10 +314,10 @@ void telnetpanel_draw(const telnetpanel_t *p, screen_t *s, unsigned top, uint8_t
 
 	row += 2;
 	if (is_ssh) {
-		screen_puts(s, LEFT, row++, "   Return on Host: AT&S\"41=type\", ATDS\"user:password@host\": SSH to", fg,
+		screen_puts(s, LEFT, row++, "   Return on Host: AT&S\"41=type\", AT&S\"43=COLSx24\", ATDS\"user:pass@host\":", fg,
 			bg);
-		screen_puts(s, LEFT, row++, "   port 22 unless host:port, an 80x24 pty of the Terminal type, lower", fg, bg);
-		screen_puts(s, LEFT, row++, "   case. XH-C3F only (the ESP-12F's Zimodem has none). F11 comes here.", fg, bg);
+		screen_puts(s, LEFT, row++, "   SSH to port 22 unless host:port, a pty of the Terminal type (lower", fg, bg);
+		screen_puts(s, LEFT, row++, "   case) and size. XH-C3F only (the ESP-12F's has none). F11 comes here.", fg, bg);
 	} else {
 		screen_puts(s, LEFT, row++, "   Return on Host: ATD\"host\" from the modem's AT prompt, raw TCP,", fg, bg);
 		screen_puts(s, LEFT, row++, "   telnet on for the call (window size, terminal type). F11 comes here.", fg,

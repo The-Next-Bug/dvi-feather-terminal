@@ -168,15 +168,16 @@ const char *telnet_glue_dial(const char *host) {
 		if (!telnetpanel_ssh_sendable(settings.ssh_user, settings.ssh_password, host)) {
 			return "The SSH login cannot be sent (Telnet panel: User, Password)";
 		}
-		// The pty's terminal type first (Zimodem's AT&S"41", also its
-		// telnet TTYPE); then S: secure, with a user Zimodem's SSH client
-		// on port 22.
+		// The pty's terminal type (Zimodem's AT&S"41", also its telnet
+		// TTYPE) and size (AT&S"43", ours: an older Zimodem says ERROR and
+		// asks for 80x24) first; then S: secure, with a user Zimodem's SSH
+		// client on port 22.
 		char type[SETTINGS_TYPE_MAX + 1];
 		if (!telnetpanel_ssh_term(settings.telnet_type, telnet_type_default(), type, sizeof type)) {
 			return "The Terminal type cannot be sent (a quote)";
 		}
-		n = snprintf(cmd, sizeof cmd, "AT&S\"41=%s\"\rATDS\"%s:%s@%s\"\r", type, settings.ssh_user,
-			settings.ssh_password, host);
+		n = snprintf(cmd, sizeof cmd, "AT&S\"41=%s\"\rAT&S\"43=%ux%u\"\rATDS\"%s:%s@%s\"\r", type,
+			(unsigned)screen.cols, (unsigned)TERM_ROWS, settings.ssh_user, settings.ssh_password, host);
 		call.ssh = true;
 	} else
 #endif

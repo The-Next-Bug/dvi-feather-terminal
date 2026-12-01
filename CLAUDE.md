@@ -822,7 +822,8 @@ UF2 in the latter).
   " , in the user, @ " , in the password, " in the host); telnet_glue_dial
   sends AT&S"41=type" (telnetpanel_ssh_term: Terminal type or the
   personality's, lower case; Zimodem's termType, the pty's since lib/zimodem
-  9bfd558) and ATDS"user:password@host" (returns why not:
+  9bfd558), AT&S"43=COLSx24" (screen.cols x TERM_ROWS; our register in
+  the fork, termCols/termRows, not saved, reset with termType) and ATDS"user:password@host" (returns why not:
   modem_glue_ssh_capable, the panel reopened at Host with it), call.ssh:
   telnet OFF for the call, status line " | ssh" (TELNET_STATUS_SSH, lit
   while DCD). Zimodem's SSH client (bd xir.17.12.8, 9bfd558): ibuf handed
