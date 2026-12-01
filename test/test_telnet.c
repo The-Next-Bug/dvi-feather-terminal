@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "dialwatch.h"
 #include "telnet.h"
 #include "test.h"
 
@@ -178,6 +179,41 @@ static void test_send_doubles_iac_when_active(void) {
 	CHECK(SENT('q'));
 }
 
+static dialwatch_state_t dial_feed(dialwatch_t *w, const char *text) {
+	return dialwatch_feed(w, (const uint8_t *)text, strlen(text));
+}
+
+// A dial's result (bd xir.17.12.9): failures end the call, CONNECT is it
+// up, and nothing after either changes it.
+static void test_dialwatch(void) {
+	dialwatch_t w;
+	dialwatch_init(&w, 0);
+	CHECK_EQ(dial_feed(&w, "ATD\"host\"\r\r\n"), DIALWATCH_PENDING); // echoed
+	CHECK_EQ(dial_feed(&w, "\r\nNO ANS"), DIALWATCH_PENDING);             // split
+	CHECK_EQ(dial_feed(&w, "WER\r\n"), DIALWATCH_FAILED);
+	CHECK(strcmp(w.result, "NO ANSWER") == 0);
+	CHECK_EQ(dial_feed(&w, "CONNECT\r\n"), DIALWATCH_FAILED); // stays
+
+	dialwatch_init(&w, 0);
+	CHECK_EQ(dial_feed(&w, "\r\nCONNECT 115200\r\n"), DIALWATCH_CONNECTED);
+	CHECK_EQ(dial_feed(&w, "NO CARRIER\r\n"), DIALWATCH_CONNECTED); // the host's text
+
+	// SSH: the answers to AT&S"41" and AT&S"43" (an older Zimodem's ERROR)
+	// are passed over.
+	dialwatch_init(&w, 2);
+	CHECK_EQ(dial_feed(&w, "\r\nOK\r\n\r\nERROR\r\n"), DIALWATCH_PENDING);
+	CHECK_EQ(dial_feed(&w, "\r\nERROR\r\n"), DIALWATCH_FAILED);
+	CHECK(strcmp(w.result, "ERROR") == 0);
+
+	dialwatch_init(&w, 0); // numeric (ATV0); text is not a result
+	CHECK_EQ(dial_feed(&w, "NO CARRIERS here\r\nBUSYBODY\r\n"), DIALWATCH_PENDING);
+	CHECK_EQ(dial_feed(&w, "a line far longer than any result: NO CARRIER\r\n"), DIALWATCH_PENDING);
+	CHECK_EQ(dial_feed(&w, "7\r"), DIALWATCH_FAILED);
+	CHECK(strcmp(w.result, "BUSY") == 0);
+	dialwatch_init(&w, 0);
+	CHECK_EQ(dial_feed(&w, "1\r"), DIALWATCH_CONNECTED);
+}
+
 int main(void) {
 	RUN(test_off_passes_everything);
 	RUN(test_naws_with_the_size_and_its_changes);
@@ -189,5 +225,6 @@ int main(void) {
 	RUN(test_auto_waits_for_a_command);
 	RUN(test_reset_and_mode_forget);
 	RUN(test_send_doubles_iac_when_active);
+	RUN(test_dialwatch);
 	return tests_done();
 }

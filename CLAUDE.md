@@ -834,7 +834,12 @@ UF2 in the latter).
   usbkbd_set_reset_key; it sent ESC [ 23 ~ before) opens it direct (Esc
   leaves SET-UP, Return saves) at Host, or Call in a call.
   `apps/terminal/telnet_glue.c` (cold): ATD"host" raw (no T: Zimodem
-  passes bytes), telnet on for the call; hang-up = 1.5 s quiet, +++, 1.5 s,
+  passes bytes), telnet on for the call; until it is up (bd xir.17.12.9)
+  src/term/dialwatch.[ch] (portable, cold, test_telnet) reads the modem's
+  result lines in telnet_glue_filter: NO ANSWER/NO CARRIER/BUSY/ERROR/
+  NO DIALTONE (or V0 numbers) end_call, CONNECT or DCD up stops watching,
+  "AT" echo lines ignored, SSH skips the two AT&S answers; with the modem's
+  lines DCD down after DIAL_TIMEOUT_MS 75 s ends it; hang-up = 1.5 s quiet, +++, 1.5 s,
   ATH (keys dropped meanwhile); the panel's glue (telnet_feed,
   telnet_service; setup_glue.c's save_and_leave, setup_leave,
   setup_draw_panel are shared). Status line " | telnet" (lit once

@@ -6,7 +6,10 @@
 // +++ between guard times and ATH. With the WiFi modem's lines (bd
 // xir.17.5: the Port on the modem, its start-up done) DTR hangs up instead
 // (carrier.c; +++ and ATH if the call stays up) and DCD going inactive ends
-// the call, whoever ended it. Cold: kept in flash (ld/), only the filter
+// the call, whoever ended it. Until the call is up, the modem's result
+// line (dialwatch.c: NO ANSWER, NO CARRIER, BUSY, ERROR) ends it, and with
+// the modem's lines DCD not up in DIAL_TIMEOUT_MS does (bd xir.17.12.9).
+// Cold: kept in flash (ld/), only the filter
 // (telnet.c, dvt_term) is in SRAM.
 
 #include <stdio.h>
@@ -23,6 +26,7 @@
 #include "carrier.h"
 #include "modem_lines.h"
 #endif
+#include "dialwatch.h"
 
 _Static_assert(SETTINGS_TELNET_OFF == TELNET_OFF && SETTINGS_TELNET_AUTO == TELNET_AUTO &&
 	SETTINGS_TELNET_ON == TELNET_ON, "the setting is telnet.h's mode");
@@ -31,6 +35,9 @@ _Static_assert(SETTINGS_TYPE_MAX == TELNET_TYPE_MAX, "the override fits TTYPE");
 // Zimodem's escape: no byte for its guard time (S12, 1 s by default)
 // either side of +++; printjob.c waits as long.
 #define GUARD_MS 1500
+// A dial with DCD still down this long failed (Zimodem's SSH log-in gives
+// up after 30 s; its result line normally says so first).
+#define DIAL_TIMEOUT_MS 75000
 
 enum { HANG_NONE, HANG_GUARD_BEFORE, HANG_GUARD_AFTER, HANG_DTR };
 
@@ -38,6 +45,9 @@ static telnet_t tn;
 static struct {
 	bool active;                         // dialed from the panel and not hung up
 	bool ssh;                            // ... with SSH: telnet off for it
+	bool dialing;                        // ... and not up yet: watch the result
+	dialwatch_t watch;
+	uint32_t dialed_ms;
 	char host[SETTINGS_HOST_MAX + 1];
 	uint8_t hangup;                      // HANG_*
 	uint32_t at_ms;                      // the guard time's start
@@ -64,6 +74,7 @@ static void end_call(void) {
 	call.hangup = HANG_NONE;
 	call.active = false;
 	call.ssh = false;
+	call.dialing = false;
 	telnet_glue_apply();
 	telnet_reset(&tn);
 }
@@ -80,6 +91,11 @@ static void carrier_service(uint32_t now) {
 	}
 	carrier_event_t e = carrier_poll(&carrier, modem_dcd(), now);
 	modem_set_dtr(carrier.dtr);
+	if (carrier.up) {
+		call.dialing = false; // up: the host's text from here on
+	} else if (call.dialing && call.hangup == HANG_NONE && now - call.dialed_ms >= DIAL_TIMEOUT_MS) {
+		end_call(); // never came up
+	}
 	if (e == CARRIER_LOST) {
 		if (call.hangup != HANG_DTR) {
 			end_call(); // the far end (or a manual ATH) closed it
@@ -116,6 +132,14 @@ void telnet_glue_apply(void) {
 }
 
 size_t telnet_glue_filter(const uint8_t *in, size_t n, uint8_t *out) {
+	if (call.dialing) {
+		dialwatch_state_t d = dialwatch_feed(&call.watch, in, n);
+		if (d == DIALWATCH_FAILED) {
+			end_call(); // NO ANSWER and the like: the modem's text shows why
+		} else if (d == DIALWATCH_CONNECTED) {
+			call.dialing = false;
+		}
+	}
 	return telnet_filter(&tn, in, n, out);
 }
 
@@ -179,12 +203,16 @@ const char *telnet_glue_dial(const char *host) {
 		n = snprintf(cmd, sizeof cmd, "AT&S\"41=%s\"\rAT&S\"43=%ux%u\"\rATDS\"%s:%s@%s\"\r", type,
 			(unsigned)screen.cols, (unsigned)TERM_ROWS, settings.ssh_user, settings.ssh_password, host);
 		call.ssh = true;
+		dialwatch_init(&call.watch, 2); // the two AT&S answers come first
 	} else
 #endif
 	{
 		n = snprintf(cmd, sizeof cmd, "ATD\"%s\"\r", host);
 		call.ssh = false;
+		dialwatch_init(&call.watch, 0);
 	}
+	call.dialing = true;
+	call.dialed_ms = to_ms_since_boot(get_absolute_time());
 	snprintf(call.host, sizeof call.host, "%s", host);
 	call.active = true;
 	telnet_glue_apply();
@@ -225,14 +253,17 @@ const char *telnet_glue_call(void) {
 }
 
 telnet_status_t telnet_glue_status(void) {
-	if (cpm.on || tn.mode == TELNET_OFF) {
+	if (cpm.on) {
 		return TELNET_STATUS_OFF;
 	}
 	if (call.hangup != HANG_NONE) {
 		return TELNET_STATUS_HANGUP;
 	}
 	if (call.active && call.ssh) {
-		return TELNET_STATUS_SSH;
+		return TELNET_STATUS_SSH; // before the mode: an SSH call turns telnet off
+	}
+	if (tn.mode == TELNET_OFF) {
+		return TELNET_STATUS_OFF;
 	}
 	return tn.seen ? TELNET_STATUS_ACTIVE : TELNET_STATUS_WAITING;
 }

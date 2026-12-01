@@ -17,7 +17,7 @@ machine's reset key.
 
 *Sources: `src/term/telnet.c` (the protocol), `src/ui/telnetpanel.c` (the
 panel), `apps/terminal/telnet_glue.c` (the dial, the hang-up, the panel's
-glue).*
+glue), `src/term/dialwatch.c` (the dial's result).*
 
 ## Dialing: F11
 
@@ -30,7 +30,12 @@ Type the host, a name or an address, with `:port` if it is not 23, and
 press **Return**. The terminal saves the panel's choices (as SET-UP's
 Return does), leaves SET-UP and sends `ATD"host:port"` to the modem, which
 has to be at its AT prompt. The modem's answer (`CONNECT`, `NO ANSWER`, ...)
-shows on the screen as usual. Without the `T` modifier Zimodem makes a raw
+shows on the screen as usual. Until the call is up the terminal reads
+that answer too: `NO ANSWER`, `NO CARRIER`, `BUSY`, `NO DIALTONE` or
+`ERROR` ends the call (the panel's Call row says none again). With the
+WiFi modem a call whose DCD has not come up within 75 s ends as well.
+Once `CONNECT` has come, the host's text is never taken for an answer.
+Without the `T` modifier Zimodem makes a raw
 TCP connection, so its own telnet handling stays out of the way.
 
 For that call, telnet is on, whatever the Telnet setting says.
