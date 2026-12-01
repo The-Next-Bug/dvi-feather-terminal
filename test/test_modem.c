@@ -30,6 +30,8 @@ static struct {
 	unsigned saves;       // AT&W count
 	unsigned joins;       // ATW count
 	bool dead;            // never answers
+	const char *module;   // ATI13's answer; NULL: a build without it (ERROR)
+	bool c3;              // an ESP32-C3: its ROM's text at 115200; heard at another rate, junk with letters in it
 	char in[300];
 	size_t in_len;
 	// The line.
@@ -67,8 +69,14 @@ static void reply(bool ok) {
 }
 
 static void boot(void) {
-	z.rate = 74880;
-	emit_at(" ets Jan  8 2013,rst cause:2, boot mode:(3,6)\r\n", now + 30);
+	if (z.c3) {
+		z.rate = 115200;
+		emit_at("ESP-ROM:esp32c3-api1-20210207\r\nBuild:Feb  7 2021\r\nrst:0x1 (POWERON),boot:0xc "
+			"(SPI_FAST_FLASH_BOOT)\r\n", now + 30);
+	} else {
+		z.rate = 74880;
+		emit_at(" ets Jan  8 2013,rst cause:2, boot mode:(3,6)\r\n", now + 30);
+	}
 	z.rate = z.saved_rate;
 	z.echo = z.saved_echo;
 	z.s63 = z.saved_s63;
@@ -105,6 +113,12 @@ static void command(const char *cmd) {
 			z.rate, z.echo ? "E1" : "E0", z.q, z.v, z.f, z.r, z.s46, z.s47, z.s54, z.s55, z.s63);
 		emit(line);
 		reply(true);
+	} else if (strcmp(a, "I13") == 0) {
+		if (z.module) {
+			snprintf(line, sizeof line, "%s\r\n", z.module);
+			emit(line);
+		}
+		reply(z.module != NULL);
 	} else if (strcmp(a, "I4") == 0) {
 		emit("4.0.3-frankless\r\n");
 		reply(true);
@@ -256,6 +270,7 @@ static void fresh_module(void) {
 	memset(&z, 0, sizeof z);
 	z.saved_rate = 115200;
 	z.saved_echo = true;
+	z.module = "esp12f";
 	z.q = 0;
 	z.v = 1;
 	z.f = 0;
@@ -286,7 +301,8 @@ static uint32_t run(uint32_t limit) {
 		++now;
 		while (z.out_tail != z.out_head && (int32_t)(now - z.out[z.out_tail % OUT_MAX].at) >= 0) {
 			// Heard only at its rate; at another, noise our parser drops.
-			uint8_t c = z.out[z.out_tail % OUT_MAX].rate == z.our_rate ? z.out[z.out_tail % OUT_MAX].c : 0xfe;
+			uint8_t c = z.out[z.out_tail % OUT_MAX].rate == z.our_rate ? z.out[z.out_tail % OUT_MAX].c :
+				z.c3 ? (uint8_t)(z.out[z.out_tail % OUT_MAX].c ^ 0x55) : 0xfe;
 			++z.out_tail;
 			modem_feed(&m, c, now);
 		}
@@ -326,9 +342,38 @@ static void test_fresh_module(void) {
 	CHECK(strcmp(m.ssid, "Home Net") == 0);
 	CHECK(strcmp(m.version, "4.0.3-frankless") == 0);
 	CHECK(strstr(m.rom, "rst cause:2, boot mode:(3,6)") == m.rom);
+	CHECK(strcmp(m.module, "esp12f") == 0);
 	CHECK(m.problem == NULL);
 	CHECK(strcmp(modem_step_name(&m), "ready") == 0);
 	CHECK_EQ(z.our_rate, 921600);
+}
+
+// An XH-C3F (bd xir.17.12): its ROM talks at 115200, so the start-up's
+// look at 74880 hears junk, which is not kept as the ROM's line.
+static void test_c3_module(void) {
+	fresh_module();
+	z.c3 = true;
+	z.module = "xhc3f";
+	start(false, "Home Net", "secret 1");
+	run(60000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK_EQ(m.found, 115200);
+	CHECK(strcmp(m.rom, "") == 0);
+	CHECK(strcmp(m.module, "xhc3f") == 0);
+	check_profile(false);
+}
+
+// A Zimodem build from before ATI13: ERROR, the module unknown, the
+// start-up fine.
+static void test_no_module_answer(void) {
+	fresh_module();
+	z.module = NULL;
+	start(false, "Home Net", "secret 1");
+	run(60000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK(strcmp(m.module, "") == 0);
+	CHECK(strcmp(m.version, "4.0.3-frankless") == 0);
+	CHECK(m.problem == NULL);
 }
 
 // Set up before: found at 921600 after its join, nothing changed, nothing
@@ -546,6 +591,8 @@ static void test_carrier(void) {
 
 int main(void) {
 	RUN(test_fresh_module);
+	RUN(test_c3_module);
+	RUN(test_no_module_answer);
 	RUN(test_configured_module);
 	RUN(test_echo_follows_mode);
 	RUN(test_slow_join);

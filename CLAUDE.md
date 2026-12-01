@@ -73,7 +73,7 @@ scripts/build.sh                     # TARGET=pico2-dvi-sock (default; any board
 scripts/package.sh                   # every built target -> dist/dvi-terminal-<describe>.zip (release notes: scripts/changelog.sh, the commits since the last tag without a hyphen)
 scripts/lint.sh                      # clang-tidy (.clang-tidy) over build/test and build/$TARGET's compile_commands.json (build them first)
 scripts/docs.sh                      # the user guide (mdBook, toolchain.env MDBOOK_*) -> build/docs/html; package.sh requires it
-scripts/build-zimodem.sh             # the WiFi modem's firmware (bd xir.17.9): lib/zimodem's own build.sh with setup-toolchain.sh's "zimodem" component (arduino-cli + ESP8266 core 2.7.4 per lib/zimodem/toolchain.env, in .toolchain/arduino15) -> build/zimodem/zimodem.bin, ZIMODEM.ZMI (bd xir.17.13: src/modem/zmi_gen.py writes it, src/modem/zmi.[ch] reads it a chunk at a time with a data callback, the ESP header held back until checked; format in zmi.h and the guide's file-formats page; test_zmi, which also reads the built one), build-info.txt, licenses/ (from the core and lib/zimodem), sources/ (zimodem-<sha>.zip, the core's esp8266-2.7.4.zip from arduino15/staging or fetched, SHA-256 from the package index; the LGPL part's source, ~35 MB in the ZIP); BUILD_ID = the submodule commit's UTC time; package.sh -> modem/ (+ docs/MODEM.txt as README.txt; REQUIRE_ZIMODEM=1 in CI's package job); CI job zimodem; licenses in docs/THIRD-PARTY.md "WiFi modem firmware" (the Frankless build has AT&U compiled out since lib/zimodem e3932d0: INCLUDE_OTH_UPDATES false, update_stem=none; the private update URL and the "frankless" file stem removed: Zimodem's defaults); DCD on GPIO14 by default (bd xir.17.12: the frankless-wifi carrier's pad 5; RI off; GPIO4 before), and every Frankless build fixes its modem-line pins (FIXED_MODEM_PINS beside FIXED_FLOW_PINS: saved S47/S53/S55/S57 ignored, other values refused; the start-up no longer sends S47/S55); MODULE=xhc3f scripts/build-zimodem.sh (bd xir.17.12.4; not yet tested on hardware, v0.16.1) builds for the XH-C3F (ESP32-C3, ESP32 core 2.0.17 from setup-toolchain.sh's zimodem-esp32 component, ~2 GB, not in the default set) -> build/zimodem-xhc3f/zimodem-xhc3f.bin (merged, flash at 0x0; DCD IO3, DTR IO4, CTS IO5, RTS IO10, 115200 RTS/CTS, AT&U off), licenses/ (from headers via scripts/header_license.py, the rest fetched at pinned SHA-256s: ESP-IDF v4.4.7's LICENSE/COPYRIGHT.rst/wpa_supplicant/newlib, SPIFFS, arduino-esp32's LGPL text), sources/ (Zimodem, the core archive minus tools/sdk and .exe: ~6 MB); package.sh -> modem/xhc3f/ (its loop skips zimodem*/ as terminal targets); CI job zimodem-xhc3f (own cache); no ZIMODEM.ZMI for it yet (the terminal cannot flash a C3) 
+scripts/build-zimodem.sh             # the WiFi modem's firmware (bd xir.17.9): lib/zimodem's own build.sh with setup-toolchain.sh's "zimodem" component (arduino-cli + ESP8266 core 2.7.4 per lib/zimodem/toolchain.env, in .toolchain/arduino15) -> build/zimodem/zimodem.bin, ZIMODEM.ZMI (bd xir.17.13: src/modem/zmi_gen.py writes it, src/modem/zmi.[ch] reads it a chunk at a time with a data callback, the ESP header held back until checked; format in zmi.h and the guide's file-formats page; test_zmi, which also reads the built one), build-info.txt, licenses/ (from the core and lib/zimodem), sources/ (zimodem-<sha>.zip, the core's esp8266-2.7.4.zip from arduino15/staging or fetched, SHA-256 from the package index; the LGPL part's source, ~35 MB in the ZIP); BUILD_ID = the submodule commit's UTC time; package.sh -> modem/ (+ docs/MODEM.txt as README.txt; REQUIRE_ZIMODEM=1 in CI's package job); CI job zimodem; licenses in docs/THIRD-PARTY.md "WiFi modem firmware" (the Frankless build has AT&U compiled out since lib/zimodem e3932d0: INCLUDE_OTH_UPDATES false, update_stem=none; the private update URL and the "frankless" file stem removed: Zimodem's defaults); DCD on GPIO14 by default (bd xir.17.12: the frankless-wifi carrier's pad 5; RI off; GPIO4 before), and every Frankless build fixes its modem-line pins (FIXED_MODEM_PINS beside FIXED_FLOW_PINS: saved S47/S53/S55/S57 ignored, other values refused; the start-up no longer sends S47/S55); MODULE=xhc3f scripts/build-zimodem.sh (bd xir.17.12.4; not yet tested on hardware, v0.16.1) builds for the XH-C3F (ESP32-C3, ESP32 core 2.0.17 from setup-toolchain.sh's zimodem-esp32 component, ~2 GB, not in the default set) -> build/zimodem-xhc3f/zimodem-xhc3f.bin (merged, flash at 0x0; DCD IO3, DTR IO4, CTS IO5, RTS IO10, 115200 RTS/CTS, AT&U off), licenses/ (from headers via scripts/header_license.py, the rest fetched at pinned SHA-256s: ESP-IDF v4.4.7's LICENSE/COPYRIGHT.rst/wpa_supplicant/newlib, SPIFFS, arduino-esp32's LGPL text), sources/ (Zimodem, the core archive minus tools/sdk and .exe: ~6 MB); package.sh -> modem/xhc3f/ (its loop skips zimodem*/ as terminal targets); CI job zimodem-xhc3f (own cache); its ZIMODEM.ZMI (bd xir.17.12.6: chip 2, module xhc3f, 4 parts: bootloader 0x0, partitions 0x8000, boot_app0 0xe000, app 0x10000; the merged image without its gaps) -> modem/xhc3f/ZIMODEM.ZMI 
 ```
 
 User guide (bd 1ay): `docs/guide/` (book.toml, src/SUMMARY.md and one
@@ -150,9 +150,12 @@ PSRAM build's mechanism; bd 1ls.3.1.1), LED GP9; DS3231M RTC on I2C1
 GP10/11 (BOARD_RTC_DS3231, bd 1ls.6.1) with its 1 Hz on GP8 (the clock's
 tick); TDA1387 DAC (U8, hand-fitted) on GP5 BCK / 6 WS / 7 DATA for the
 bell; the WiFi modem (bd xir.15, the user's hand-wired ESP-12F with our
-Zimodem build on J8): BOARD_MODEM_ESP8266, DCD 26 / DTR 27 / RST 24 /
-BOOT 25 on J1, BOARD_MODEM_NAME "esp12f", BOARD_MODEM_FLASH_KB 4096 (bd
-xir.17.10; board.h requires it, 512-16384), BOARD_MODEM_BAUD 921600
+Zimodem build on J8; or the XH-C3F on the frankless-wifi carrier):
+BOARD_MODEM_ESP8266 and BOARD_MODEM_ESP32C3 (bd xir.17.12: the chips the
+board takes, each with BOARD_MODEM_<chip>_NAME "esp12f" / "xhc3f" and
+_FLASH_KB 4096, board.h 512-16384; the old BOARD_MODEM_NAME/_FLASH_KB are
+an #error; BOARD_MODEM_CHIPS_TEXT for HWINFO until one is found), DCD 26
+/ DTR 27 / RST 24 / BOOT 25 on J1, BOARD_MODEM_BAUD 921600
 (board.h: BOARD_HAS_MODEM, all four lines plus CTS/RTS required;
 src/platform/modem_lines.[ch]: main() first sets DTR active, RST/BOOT
 released open drain, DCD in, pulls off; the WiFi modem mode built on it:
@@ -181,7 +184,12 @@ text at 74880, AT at 921600 (silence = joining, up to 35 s; noise = another
 rate), the scan (115200 first, 74880, ... 1200), ATB921600, ATI5's
 profile diffed (E per mode, Q0 V1 F0 R1 S46=0 S54=0 S63=2; not the pins, which our Zimodem builds fix),
 ATI3/ATI2, ATW"ssid,password" from our settings when not on it, AT&W
-only after a change, ATI4. Started before the logo; while it runs
+only after a change, ATI4, ATI13 (bd xir.17.12.3: our Zimodem's
+FRANKLESS_MODULE, "esp12f" / "xhc3f", in lib/zimodem 11df8af; ERROR from
+older builds: modem_t.module empty) -> modem_glue.c found_module (by
+name; a flash's ROM chip too), the Modem panel's Firmware row
+(modempanel_status_t.module) and HWINFO; modem_glue_ssh_capable() false
+only for a known ESP8266. Started before the logo; while it runs
 modem_owns_line (main.c, SRAM; modem_glue_busy inline) keeps the terminal,
 SIO2, keys, dials and print jobs off the line. check_sram_only.py's
 OPTIONAL_COLD lets its cold patterns place nothing in builds without it.
@@ -211,18 +219,26 @@ modem_glue_carrier() (raw DCD); status.c's wifi_label "wifi" / "no wifi"
 field as " | wifi RTS/CTS" (CP/M), lit while DCD; HWINFO_MODEM 36,
 modem_glue.c modem_record (0 bytes without WIFI_MODEM). Flashing the
 module (bd xir.17.10): src/modem/espflash.[ch] (portable, cold; the
-ESP8266 ROM loader without esptool's stub: SLIP, SYNC at 115200, READ_REG
-0x40001000 = 0xfff0c101, FLASH_BEGIN with esptool's ESP8266 erase-size
-workaround espflash_erase_size, 1 KB FLASH_DATA blocks with the 0xEF XOR
-checksum; no read-back in the ROM: the per-block checksums and ATI4 after
-are the check; espflash_room limits the owner's file pieces, 1 byte while
-READY so a part's data never comes before espflash_part; test_espflash's
-fake ROM models the erase bug and refuses unerased writes); the Modem
-panel's Update firmware row (MODEMPANEL_UPDATE: modem_glue.c update_check
-reads 0:/ then 1:/ZIMODEM.ZMI whole through zmi + zmi_check_target with
-BOARD_MODEM_NAME/_FLASH_KB, sets update_ready; MODEMPANEL_FLASH:
-update_start, serial flow off, flashing = modem_owns_line; flash_poll from
-modem_glue_poll feeds the file in espflash_room pieces; update_end: RTS/CTS
+ROM loader without esptool's stub: SLIP, SYNC at 115200, READ_REG
+0x40001000 = 0xfff0c101 ESP8266 or a C3 magic (espflash_c3_magic), else
+GET_SECURITY_INFO chip id 5 -> espflash_t.chip; replies' status bytes 2
+(ESP8266) or 4 (C3; unknown chip: by size); ESP8266: FLASH_BEGIN with
+esptool's erase-size workaround espflash_erase_size, no read-back (the
+per-block checksums and ATI4 after are the check); C3 (bd xir.17.12.5):
+SPI_ATTACH, SPI_SET_PARAMS (espflash_start's flash_size),
+CHANGE_BAUDRATE to ESPFLASH_C3_BAUD 460800, 5-word FLASH_BEGIN erasing
+what is asked, SPI_FLASH_MD5 per part against src/modem/md5.[ch]; 1 KB
+FLASH_DATA blocks with the 0xEF XOR checksum; espflash_room limits the
+owner's file pieces, 1 byte while READY so a part's data never comes
+before espflash_part; test_espflash's fake ROM plays either chip: the
+ESP8266's erase bug, the C3's set-up, rate and MD5, unerased writes
+refused); the Modem panel's Update firmware row (MODEMPANEL_UPDATE:
+modem_glue.c update_check reads 0:/ then 1:/ZIMODEM.ZMI whole through zmi
++ zmi_check_target with the board's module_t for the file's chip, sets
+update_ready; MODEMPANEL_FLASH: update_start, serial flow off, flashing =
+modem_owns_line; flash_poll from modem_glue_poll checks flash.chip
+against the file's at READY (abort before any erase; found_module for
+HWINFO), then feeds the file in espflash_room pieces; update_end: RTS/CTS
 back, modem_start, version_service compares ATI4 with the file's);
 setup_glue.c's fw_mount/fw_unmount/fw_stick exported for it. Guide:
 terminal/wifi-modem.md (wiring, start-up, troubleshooting). Slide switch S1 puts the USB
@@ -797,8 +813,24 @@ UF2 in the latter).
   second text block before the printer's (SETTINGS_TEXT2_OFFSET, 'U',
   "type\0host": telnet_type override, empty = personality's VT100/VT52/
   ADM3A; telnet_host). `src/ui/telnetpanel.[ch]` (SET-UP's N, terminal
-  mode; rows Telnet, Terminal type, Host (Return: save as SET-UP's Return,
-  leave, dial), Call (Return: hang up)). F11 in terminal mode (dial_key via
+  mode; rows (Protocol,) Telnet, Terminal type, Host (Return: save as
+  SET-UP's Return, leave, dial), (User, Password,) Call (Return: hang up)).
+  SSH (bd xir.17.12, TELNETPANEL_SSH = WIFI_MODEM): field 29 call_proto
+  (SETTINGS_PROTO_TELNET / _SSH), ssh_user / ssh_password as parts 3-4 of
+  page 1's network block; under SSH the Telnet row is skipped,
+  User/Password (stars) offered; telnetpanel_ssh_sendable (no @ :
+  " , in the user, @ " , in the password, " in the host); telnet_glue_dial
+  sends AT&S"41=type" (telnetpanel_ssh_term: Terminal type or the
+  personality's, lower case; Zimodem's termType, the pty's since lib/zimodem
+  9bfd558), AT&S"43=COLSx24" (screen.cols x TERM_ROWS; our register in
+  the fork, termCols/termRows, not saved, reset with termType) and ATDS"user:password@host" (returns why not:
+  modem_glue_ssh_capable, the panel reopened at Host with it), call.ssh:
+  telnet OFF for the call, status line " | ssh" (TELNET_STATUS_SSH, lit
+  while DCD). Zimodem's SSH client (bd xir.17.12.8, 9bfd558): ibuf handed
+  out by index and refilled only when empty (it polled libssh2 and shifted
+  1 KB per byte), 16 KB window / 4 KB packets (libssh2 queues every
+  waiting packet on the heap; 2 MB default), stderr merged, a half-sent
+  window adjust finished, pty 80x24, the C3 loop task 16 KB stack. F11 in terminal mode (dial_key via
   usbkbd_set_reset_key; it sent ESC [ 23 ~ before) opens it direct (Esc
   leaves SET-UP, Return saves) at Host, or Call in a call.
   `apps/terminal/telnet_glue.c` (cold): ATD"host" raw (no T: Zimodem

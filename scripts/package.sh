@@ -100,14 +100,16 @@ elif [[ "${REQUIRE_ZIMODEM:-0}" == 1 ]]; then
 else
   echo "warning: no WiFi modem firmware in $zim (scripts/build-zimodem.sh): no modem/ in the ZIP" >&2
 fi
-# The XH-C3F's (bd xir.17.12.4): flashed by hand for now (no ZIMODEM.ZMI).
+# The XH-C3F's (bd xir.17.12.4): its ZIMODEM.ZMI for the terminal's Modem
+# panel (bd xir.17.12.6), the merged image for esptool.
 zc3="$BUILD_DIR/zimodem-xhc3f"
 modem_c3=
-if [[ -f "$zc3/zimodem-xhc3f.bin" ]]; then
+if [[ -f "$zc3/zimodem-xhc3f.bin" && -f "$zc3/ZIMODEM.ZMI" ]]; then
   mkdir -p "$stage/modem/xhc3f"
-  cp -r "$zc3/zimodem-xhc3f.bin" "$zc3/build-info.txt" "$zc3/sources" "$zc3/licenses" "$stage/modem/xhc3f/"
+  cp -r "$zc3/ZIMODEM.ZMI" "$zc3/zimodem-xhc3f.bin" "$zc3/build-info.txt" "$zc3/sources" "$zc3/licenses" \
+    "$stage/modem/xhc3f/"
   [[ -f "$stage/modem/README.txt" ]] || cp docs/MODEM.txt "$stage/modem/README.txt"
-  modem_c3=modem/xhc3f/zimodem-xhc3f.bin
+  modem_c3="modem/xhc3f/zimodem-xhc3f.bin modem/xhc3f/ZIMODEM.ZMI"
 elif [[ "${REQUIRE_ZIMODEM:-0}" == 1 ]]; then
   echo "error: no XH-C3F modem firmware in $zc3; run MODULE=xhc3f scripts/build-zimodem.sh" >&2
   exit 1
@@ -117,7 +119,7 @@ fi
 
 scripts/changelog.sh "$sha" | tee "$stage/CHANGES.md" > "$DIST_DIR/CHANGES.md"
 (cd "$stage" && sha256sum -- */FIRMWARE.UF2 */dvi_terminal.bin ${modem_bin:+"$modem_bin"} ${modem_zmi:+"$modem_zmi"} \
-  ${modem_c3:+"$modem_c3"} > SHA256SUMS)
+  $modem_c3 > SHA256SUMS)
 
 # Source of exactly the commit that was built. The submodules (pico-sdk,
 # TinyUSB) are not included; their commits are recorded in <target>/build-info.txt

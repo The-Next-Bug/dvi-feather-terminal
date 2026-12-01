@@ -101,11 +101,13 @@ With Port on the WiFi modem (boards wired for one: the Frankless),
 - **Defaults** (Return twice): the module's factory settings, then the
   terminal's own (rate, flow control, the DCD and DTR lines, the network).
 - **Update firmware**: Return finds `ZIMODEM.ZMI` on the SD card or a USB
-  stick and checks it; Return again writes it into the module; see
+  stick and checks it; Return again finds which chip is fitted and, if it
+  is the file's, writes it into the module; see
   [Updating the module's firmware](wifi-modem.md#updating-the-modules-firmware).
 - **Status**, **Firmware**, **Problem**: where the modem's start-up is,
-  the network it is on and its address, Zimodem's version, the ESP8266's
-  last reset cause, and the last thing that went wrong.
+  the network it is on and its address, Zimodem's version and the module
+  (from `ATI13` at the start-up, or found by a flash), the ESP8266's last
+  reset cause, and the last thing that went wrong.
 
 Every start in WiFi modem mode (power-on, R, a crash) resets the module
 and sets it up; the status line says `WiFi modem: ...` meanwhile, and the

@@ -2,11 +2,13 @@
 # profile and the network) and its calls' DCD and DTR (carrier.c, bd
 # xir.17.5), for a Zimodem module on the terminal UART; zmi.c reads its
 # firmware image container (bd xir.17.13; zmi_gen.py writes it) and
-# espflash.c writes it through the ESP8266 ROM loader (bd xir.17.10).
+# espflash.c writes it through the ESP8266 or ESP32-C3 ROM loader (bd
+# xir.17.10, xir.17.12.5; md5.c checks the C3's read-back).
 # Portable (test_modem); in WIFI_MODEM firmware builds only, in flash.
 add_library(dvt_modem STATIC
   carrier.c
   espflash.c
+  md5.c
   modem.c
   zmi.c
 )

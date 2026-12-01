@@ -542,11 +542,13 @@ void draw_status(const status_t *st) {
 		n = strlen(text);
 	}
 	// Telnet (bd xir.10): "telnet" while on or auto, lit once the server
-	// negotiated; "hangup" during a hang-up's +++ and ATH.
+	// negotiated; "ssh" in an SSH call, lit while the modem's carrier is up
+	// (bd xir.17.12); "hangup" during a hang-up's +++ and ATH.
 	unsigned telnet_col = 0;
 	if (st->telnet != TELNET_STATUS_OFF && n + 9 < sizeof text) {
 		telnet_col = (unsigned)n + 3;
-		snprintf(text + n, sizeof text - n, " | %s", st->telnet == TELNET_STATUS_HANGUP ? "hangup" : "telnet");
+		snprintf(text + n, sizeof text - n, " | %s", st->telnet == TELNET_STATUS_HANGUP ? "hangup"
+			: st->telnet == TELNET_STATUS_SSH ? "ssh" : "telnet");
 		n = strlen(text);
 	}
 	snprintf(text + n, sizeof text - n, "%s%s%s%s", st->keyboards ? " | kbd" : "", st->usb[0] ? " | " : "",
@@ -554,6 +556,8 @@ void draw_status(const status_t *st) {
 	put_status_text(text);
 	if (st->telnet == TELNET_STATUS_ACTIVE) {
 		light_label(telnet_col, "telnet", text);
+	} else if (st->telnet == TELNET_STATUS_SSH && st->carrier) {
+		light_label(telnet_col, "ssh", text);
 	}
 	if (wifi && st->carrier) {
 		light_label(wifi_col, wifi, text);

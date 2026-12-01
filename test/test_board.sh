@@ -51,7 +51,7 @@ has_cts() {
 # has_modem BOARD: the header names a modem chip.
 has_modem() {
   printf '%s\n' '#define pico_board_cmake_set(var, value)' '#define pico_board_cmake_set_default(var, value)' \
-    "#include \"$1\"" '#ifndef BOARD_MODEM_ESP8266' '#error no modem' '#endif' |
+    "#include \"$1\"" '#if !defined(BOARD_MODEM_ESP8266) && !defined(BOARD_MODEM_ESP32C3)' '#error no modem' '#endif' |
     "$CC" -fsyntax-only -I"$ROOT/lib/pico-sdk/src/boards/include" -x c - 2>/dev/null
 }
 
@@ -143,16 +143,30 @@ for pin in BUZZER SD_CD BUTTON BATTERY_ADC CHARGER_STAT NEOPIXEL; do
 done
 modem() { echo "#define BOARD_MODEM_ESP8266 1"; echo "#define BOARD_MODEM_DCD_PIN $1"
   echo "#define BOARD_MODEM_DTR_PIN $2"; echo "#define BOARD_MODEM_RST_PIN $3"
-  echo "#define BOARD_MODEM_BOOT_PIN $4"; echo '#define BOARD_MODEM_NAME "esp12f"'
-  echo "#define BOARD_MODEM_BAUD 921600"; echo "#define BOARD_MODEM_FLASH_KB 4096"; }
+  echo "#define BOARD_MODEM_BOOT_PIN $4"; echo '#define BOARD_MODEM_ESP8266_NAME "esp12f"'
+  echo "#define BOARD_MODEM_BAUD 921600"; echo "#define BOARD_MODEM_ESP8266_FLASH_KB 4096"; }
+c3() { echo "#define BOARD_MODEM_ESP32C3 1"; echo '#define BOARD_MODEM_ESP32C3_NAME "xhc3f"'
+  echo "#define BOARD_MODEM_ESP32C3_FLASH_KB 4096"; }
 check "modem" "" "$sock" "$(modem 26 27 28 8)"
+check "modem, either chip" "" "$sock" "$(modem 26 27 28 8)" "$(c3)"
+check "modem, the C3 only" "" "$sock" "$(modem 26 27 28 8)" "#undef BOARD_MODEM_ESP8266" \
+  "#undef BOARD_MODEM_ESP8266_NAME" "#undef BOARD_MODEM_ESP8266_FLASH_KB" "$(c3)"
 check "modem without RST" "needs BOARD_MODEM_DCD_PIN" "$sock" "$(modem 26 27 28 8)" "#undef BOARD_MODEM_RST_PIN"
-check "modem without a name" "needs BOARD_MODEM_NAME" "$sock" "$(modem 26 27 28 8)" "#undef BOARD_MODEM_NAME"
+check "modem without a name" "needs BOARD_MODEM_ESP8266_NAME" "$sock" "$(modem 26 27 28 8)" \
+  "#undef BOARD_MODEM_ESP8266_NAME"
+check "C3 without a name" "needs BOARD_MODEM_ESP32C3_NAME" "$sock" "$(modem 26 27 28 8)" "$(c3)" \
+  "#undef BOARD_MODEM_ESP32C3_NAME"
+check "the old BOARD_MODEM_NAME" "now per chip" "$sock" "$(modem 26 27 28 8)" '#define BOARD_MODEM_NAME "esp12f"'
+check "a C3 name without the chip" "without BOARD_MODEM_ESP32C3" "$sock" "$(modem 26 27 28 8)" \
+  '#define BOARD_MODEM_ESP32C3_NAME "xhc3f"'
 check "modem without CTS/RTS" "needs the terminal UART's" "$sock" "$(modem 26 27 28 8)" \
   "#undef BOARD_UART_CTS_PIN" "#undef BOARD_UART_RTS_PIN"
-check "modem without its flash size" "needs BOARD_MODEM_NAME, BOARD_MODEM_FLASH_KB" "$sock" "$(modem 26 27 28 8)" \
-  "#undef BOARD_MODEM_FLASH_KB"
-check "modem flash too big" "from 512 to 16384" "$sock" "$(modem 26 27 28 8)" "$(set_pin BOARD_MODEM_FLASH_KB 32768)"
+check "modem without its flash size" "needs BOARD_MODEM_ESP8266_NAME and BOARD_MODEM_ESP8266_FLASH_KB" "$sock" \
+  "$(modem 26 27 28 8)" "#undef BOARD_MODEM_ESP8266_FLASH_KB"
+check "modem flash too big" "from 512 to 16384" "$sock" "$(modem 26 27 28 8)" \
+  "$(set_pin BOARD_MODEM_ESP8266_FLASH_KB 32768)"
+check "C3 flash too big" "from 512 to 16384" "$sock" "$(modem 26 27 28 8)" "$(c3)" \
+  "$(set_pin BOARD_MODEM_ESP32C3_FLASH_KB 32768)"
 check "modem rate too high" "from 1200 to 921600" "$sock" "$(modem 26 27 28 8)" "$(set_pin BOARD_MODEM_BAUD 1843200)"
 check "modem pins without a chip" "need a chip" "$sock" "#define BOARD_MODEM_DCD_PIN 26"
 check "WiFi modem mode" "" "$sock" "$(modem 26 27 28 8)" "#define WIFI_MODEM 1"

@@ -20,6 +20,7 @@ enum {
 	ST_JOIN,        // ATW"ssid,password"
 	ST_SAVE,        // AT&W, if anything changed
 	ST_VERSION,     // ATI4
+	ST_MODULE,      // ATI13: the module our build is for (older builds: ERROR)
 	ST_FACTORY,     // AT&F sent: wait, then the reset
 };
 
@@ -99,7 +100,7 @@ static void start_attempt(modem_t *m, uint32_t now) {
 void modem_start(modem_t *m, uint32_t now_ms) {
 	m->attempt = 0;
 	m->problem = NULL;
-	m->version[0] = m->ssid[0] = m->ip[0] = '\0';
+	m->version[0] = m->ssid[0] = m->ip[0] = m->module[0] = '\0';
 	start_attempt(m, now_ms);
 }
 
@@ -314,6 +315,11 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 				m->line[m->len] = '\0';
 				rom_line(m, m->line);
 			}
+			if (m->noise >= MODEM_NOISE && !strstr(m->rom, "rst cause")) {
+				// Not the ESP8266's text at 74880: another chip's at its own
+				// rate (the ESP32-C3's ROM talks at 115200), read as junk.
+				m->rom[0] = '\0';
+			}
 			set_baud(m, m->cfg.baud);
 			to_step(m, ST_BOOT, now);
 		}
@@ -435,6 +441,13 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 	case ST_VERSION:
 		if (done(m, now, MODEM_REPLY_MS)) {
 			copy_text(m->version, MODEM_VERSION_MAX, m->replied ? m->info : "");
+			issue(m, ST_MODULE, "ATI13", now);
+		}
+		break;
+	case ST_MODULE:
+		if (done(m, now, MODEM_REPLY_MS)) {
+			// ERROR or nothing: a build from before ATI13, module unknown.
+			copy_text(m->module, MODEM_MODULE_MAX, m->replied ? m->info : "");
 			ready(m);
 		}
 		break;

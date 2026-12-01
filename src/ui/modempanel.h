@@ -61,6 +61,7 @@ typedef struct {
 	const char *ip;      // its address (ATI2)
 	const char *version; // ATI4
 	const char *rom;     // the ESP's boot text: reset cause, boot mode
+	const char *module;  // what is fitted: "ESP32-C3 (xhc3f)" (ATI13 or a flash); NULL or "": unknown
 	const char *problem; // the start-up's last problem
 } modempanel_status_t;
 

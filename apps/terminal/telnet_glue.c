@@ -37,6 +37,7 @@ enum { HANG_NONE, HANG_GUARD_BEFORE, HANG_GUARD_AFTER, HANG_DTR };
 static telnet_t tn;
 static struct {
 	bool active;                         // dialed from the panel and not hung up
+	bool ssh;                            // ... with SSH: telnet off for it
 	char host[SETTINGS_HOST_MAX + 1];
 	uint8_t hangup;                      // HANG_*
 	uint32_t at_ms;                      // the guard time's start
@@ -62,6 +63,7 @@ static bool modem_lines(void) {
 static void end_call(void) {
 	call.hangup = HANG_NONE;
 	call.active = false;
+	call.ssh = false;
 	telnet_glue_apply();
 	telnet_reset(&tn);
 }
@@ -97,8 +99,10 @@ static void tn_send(void *ctx, const uint8_t *data, size_t len) {
 	serial_write(data, len);
 }
 
+// In a call dialed here telnet is on, but SSH's channel is not telnet:
+// its 0xFF bytes are data.
 static telnet_mode_t mode_now(void) {
-	return call.active ? TELNET_ON : (telnet_mode_t)settings.telnet;
+	return call.active ? (call.ssh ? TELNET_OFF : TELNET_ON) : (telnet_mode_t)settings.telnet;
 }
 
 void telnet_glue_init(void) {
@@ -150,18 +154,43 @@ void telnet_glue_poll(void) {
 	}
 }
 
-bool telnet_glue_dial(const char *host) {
+const char *telnet_glue_dial(const char *host) {
 	if (cpm.on || call.hangup != HANG_NONE || !host[0] || modem_glue_busy()) {
-		return false;
+		return "Not now: CP/M mode, a hang-up or the modem's start-up";
+	}
+	char cmd[SETTINGS_HOST_MAX + SETTINGS_SSH_USER_MAX + SETTINGS_SSH_PASSWORD_MAX + SETTINGS_TYPE_MAX + 32];
+	int n;
+#if TELNETPANEL_SSH
+	if (settings.call_proto == SETTINGS_PROTO_SSH) {
+		if (!modem_glue_ssh_capable()) {
+			return "SSH needs the XH-C3F: the ESP-12F's Zimodem has none";
+		}
+		if (!telnetpanel_ssh_sendable(settings.ssh_user, settings.ssh_password, host)) {
+			return "The SSH login cannot be sent (Telnet panel: User, Password)";
+		}
+		// The pty's terminal type (Zimodem's AT&S"41", also its telnet
+		// TTYPE) and size (AT&S"43", ours: an older Zimodem says ERROR and
+		// asks for 80x24) first; then S: secure, with a user Zimodem's SSH
+		// client on port 22.
+		char type[SETTINGS_TYPE_MAX + 1];
+		if (!telnetpanel_ssh_term(settings.telnet_type, telnet_type_default(), type, sizeof type)) {
+			return "The Terminal type cannot be sent (a quote)";
+		}
+		n = snprintf(cmd, sizeof cmd, "AT&S\"41=%s\"\rAT&S\"43=%ux%u\"\rATDS\"%s:%s@%s\"\r", type,
+			(unsigned)screen.cols, (unsigned)TERM_ROWS, settings.ssh_user, settings.ssh_password, host);
+		call.ssh = true;
+	} else
+#endif
+	{
+		n = snprintf(cmd, sizeof cmd, "ATD\"%s\"\r", host);
+		call.ssh = false;
 	}
 	snprintf(call.host, sizeof call.host, "%s", host);
 	call.active = true;
 	telnet_glue_apply();
 	telnet_reset(&tn);
-	char cmd[SETTINGS_HOST_MAX + 8];
-	int n = snprintf(cmd, sizeof cmd, "ATD\"%s\"\r", call.host);
 	serial_write((const uint8_t *)cmd, (size_t)n);
-	return true;
+	return NULL;
 }
 
 void telnet_glue_hangup(void) {
@@ -201,6 +230,9 @@ telnet_status_t telnet_glue_status(void) {
 	}
 	if (call.hangup != HANG_NONE) {
 		return TELNET_STATUS_HANGUP;
+	}
+	if (call.active && call.ssh) {
+		return TELNET_STATUS_SSH;
 	}
 	return tn.seen ? TELNET_STATUS_ACTIVE : TELNET_STATUS_WAITING;
 }
@@ -276,17 +308,28 @@ void telnet_service(void) {
 	}
 	const settings_t *v = &setup.telnet.values;
 	settings_t *u = &setup.ui.values;
-	bool changed = v->telnet != u->telnet || strcmp(v->telnet_type, u->telnet_type) != 0 ||
-		strcmp(v->telnet_host, u->telnet_host) != 0;
+	bool changed = v->telnet != u->telnet || v->call_proto != u->call_proto ||
+		strcmp(v->telnet_type, u->telnet_type) != 0 || strcmp(v->telnet_host, u->telnet_host) != 0;
 	u->telnet = v->telnet;
+	u->call_proto = v->call_proto;
 	settings_set_telnet_type(u, v->telnet_type);
 	settings_set_telnet_host(u, v->telnet_host);
+#if TELNETPANEL_SSH
+	changed = changed || strcmp(v->ssh_user, u->ssh_user) != 0 || strcmp(v->ssh_password, u->ssh_password) != 0;
+	settings_set_ssh_user(u, v->ssh_user);
+	settings_set_ssh_password(u, v->ssh_password);
+#endif
 	setup.telnet_open = false;
 	if (work == TELNETPANEL_DIAL || setup.telnet_direct) {
 		char host[SETTINGS_HOST_MAX + 1];
 		snprintf(host, sizeof host, "%s", u->telnet_host);
 		if (save_and_leave() && work == TELNETPANEL_DIAL) {
-			telnet_glue_dial(host);
+			const char *why = telnet_glue_dial(host);
+			if (why) {
+				setup_open_telnet(true); // back at Host, saying why
+				setup.telnet.message = why;
+				telnet_draw_panel();
+			}
 		}
 		return;
 	}

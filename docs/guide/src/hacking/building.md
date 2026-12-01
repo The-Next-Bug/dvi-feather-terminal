@@ -12,7 +12,7 @@ scripts/build.sh                 # -> build/pico2-dvi-sock/dvi_terminal.uf2
 scripts/lint.sh                  # clang-tidy over the tests' and the firmware's builds
 scripts/docs.sh                  # this guide -> build/docs/html/index.html
 scripts/build-zimodem.sh         # the WiFi modem's firmware -> build/zimodem/zimodem.bin
-MODULE=xhc3f scripts/build-zimodem.sh  # the XH-C3F's -> build/zimodem-xhc3f/zimodem-xhc3f.bin
+MODULE=xhc3f scripts/build-zimodem.sh  # the XH-C3F's -> build/zimodem-xhc3f/zimodem-xhc3f.bin, ZIMODEM.ZMI
 scripts/package.sh               # every built target and the modem's -> dist/dvi-terminal-<rev>.zip
 ```
 
@@ -46,9 +46,9 @@ partition table and Zimodem merged, written at 0x0), the parts beside it,
 `build-info.txt`, `licenses/` (from the core's headers, and texts the core
 lacks fetched from ESP-IDF 4.4.7 and the others at fixed SHA-256s) and
 `sources/` (Zimodem's, and the core's release archive without the
-precompiled ESP-IDF libraries: its LGPL part). No `ZIMODEM.ZMI`: the
-terminal cannot flash a C3 yet. `scripts/package.sh` puts it in
-`modem/xhc3f/`.
+precompiled ESP-IDF libraries: its LGPL part), and `ZIMODEM.ZMI` (the
+parts in the container, module `xhc3f`, for the terminal to flash).
+`scripts/package.sh` puts it in `modem/xhc3f/`.
 
 ## scripts/build.sh
 

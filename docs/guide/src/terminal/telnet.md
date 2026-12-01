@@ -1,4 +1,4 @@
-# Telnet
+# Telnet and SSH
 
 The terminal can speak telnet itself to a host reached over the network
 through a WiFi modem on its serial line, such as a
@@ -8,7 +8,10 @@ server what the modem cannot know: its real width (80 or 132 columns, and
 again whenever it changes, so full-screen programs redraw for the new
 width) and its terminal type.
 
-Telnet is for terminal mode. In CP/M mode the serial line belongs to the
+With the WiFi modem's XH-C3F (an ESP32-C3), whose Zimodem has an SSH
+client, the same panel dials [SSH](#ssh) instead.
+
+Telnet and SSH are for terminal mode. In CP/M mode the serial line belongs to the
 Z80 (its second serial port and the printer), and **F11** is the
 machine's reset key.
 
@@ -51,6 +54,9 @@ connection: the call is over at once, and the telnet negotiation with it.
 
 {{#include ../generated/settings-telnet.md}}
 
+- **Protocol** (boards with the WiFi modem): **telnet** dials `ATD"host"`,
+  **SSH** dials `ATDS"user:password@host"` ([SSH](#ssh)). Under SSH the
+  Telnet row is skipped, and User and Password are offered.
 - **Telnet**: what the terminal does with the host's bytes outside a call
   dialed with F11.
   - **off**: they reach the screen as they come.
@@ -63,13 +69,43 @@ connection: the call is over at once, and the telnet negotiation with it.
 - **Terminal type**: the name sent when the server asks (it becomes `TERM`
   there). Empty: the [Terminal type](terminal-types.md) in use, `VT100`,
   `VT52` or `ADM3A`. Type another (no spaces), for example `vt102`, which
-  tells full-screen programs they may insert and delete lines.
+  tells full-screen programs they may insert and delete lines. Under SSH
+  it is the pty's type, in lower case (`vt100`), as terminfo names them.
 - **Host**: the last host dialed.
+- **User**, **Password** (SSH): the login sent with the dial. The password
+  shows as stars, but it is kept in the settings' flash as plain text, as
+  the WiFi password is.
 - **Call**: the call dialed with F11, if one is up.
 
 Return on Telnet or Terminal type takes the choices back to SET-UP, whose
 Return saves them (opened with F11, Return saves at once). Esc goes back
 without them.
+
+## SSH
+
+With **Protocol** set to SSH, Return on Host sends
+`AT&S"41=type"` (the pty's terminal type, from the Terminal type row),
+`AT&S"43=COLSx24"` (its size: 80 or 132 columns) and
+`ATDS"user:password@host"` to the modem: `S` asks for a secure
+connection, and with a user Zimodem's SSH client logs in on port 22
+(`host:port` for another). The terminal itself only passes the bytes: the
+encryption is the modem's, and telnet is off for the call (an SSH channel
+is not telnet: its `FFh` bytes are data). The status line shows `ssh`,
+lit while the modem's carrier is up; hanging up is as for telnet.
+
+Only the XH-C3F's Zimodem has SSH. The start-up asks the module which it
+is (`ATI13`); with the ESP-12F known to be fitted the dial is refused
+with `SSH needs the XH-C3F`. Zimodem's parsing limits the login: no `@`,
+`:`, `"` or `,` in the user, no `@`, `"` or `,` in the password, no `"`
+in the host; the panel says so instead of dialing.
+
+The server is asked for a terminal of that type and the screen's size,
+so `TERM` there is `vt100` (or the type typed in) and `stty size` says
+`24 80` (or `24 132`). The size goes only with the dial: after switching
+columns during a call, tell the server with `stty cols 132` (or 80).
+Older Zimodem builds asked for a terminal called `vanilla` at 80x24
+(before 4.0.3-20261201021915), or ignore the size (`ERROR` to
+`AT&S"43"`); update the module from the release's ZIMODEM.ZMI.
 
 ## What the terminal negotiates
 

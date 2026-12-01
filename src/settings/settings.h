@@ -28,7 +28,8 @@
 // the first (SETTINGS_PAGE0_SIZE) keeps that layout byte for byte, so older
 // firmware still reads the record it finds (only its page 0). The second
 // page holds the WiFi network (SETTINGS_NET_OFFSET): 'N', the length,
-// CRC-32, then NUL-separated texts: the SSID, the password; parts added
+// CRC-32, then NUL-separated texts: the SSID, the password, the SSH user
+// and password (bd xir.17.12); parts added
 // later go after them, and a block without them leaves them empty. A save
 // by older firmware programs page 0 only, so page 1 reads erased: no
 // network, nothing else lost.
@@ -55,7 +56,11 @@
 #define SETTINGS_TEXT2_OFFSET (SETTINGS_TEXT_OFFSET - 6 - SETTINGS_TYPE_MAX - 1 - SETTINGS_HOST_MAX)
 #define SETTINGS_SSID_MAX 32     // a WiFi network's name
 #define SETTINGS_PASSWORD_MAX 63 // a WPA2 passphrase
-// The network block in page 1: 'N', length, CRC-32 (4), "ssid\0password".
+#define SETTINGS_SSH_USER_MAX 32
+#define SETTINGS_SSH_PASSWORD_MAX 63
+// The network block in page 1: 'N', length, CRC-32 (4),
+// "ssid\0password\0sshuser\0sshpassword" (the SSH login since bd
+// xir.17.12; an older block has the first two only).
 #define SETTINGS_NET_OFFSET SETTINGS_PAGE0_SIZE
 #define SETTINGS_NET_TEXT_MAX (SETTINGS_RECORD_SIZE - SETTINGS_NET_OFFSET - 6)
 #define SETTINGS_SLOTS 2         // flash sectors used in turn
@@ -98,6 +103,7 @@ typedef struct {
 	uint8_t telnet;        // SETTINGS_TELNET_*: telnet for the host's bytes (SET-UP's Telnet panel, bd xir.10)
 	uint8_t port;          // SETTINGS_PORT_*: the terminal UART as a serial port or the WiFi modem (bd xir.17.3)
 	uint8_t charset;       // SETTINGS_CHARSET_*: the host's bytes from 0x80 as UTF-8 or Latin-1 (bd cvc)
+	uint8_t call_proto;    // SETTINGS_PROTO_*: what the Telnet panel dials, telnet or SSH (bd xir.17.12)
 	// New one-byte settings go above this line. Text settings, in the
 	// record's text blocks, not the payload:
 	char printer_target[SETTINGS_TARGET_MAX + 1]; // host:port/path, NUL-padded
@@ -106,6 +112,8 @@ typedef struct {
 #if WIFI_MODEM
 	char wifi_ssid[SETTINGS_SSID_MAX + 1];        // the WiFi modem's network (page 1)
 	char wifi_password[SETTINGS_PASSWORD_MAX + 1]; // its passphrase, plain text
+	char ssh_user[SETTINGS_SSH_USER_MAX + 1];     // the Telnet panel's SSH login (page 1)
+	char ssh_password[SETTINGS_SSH_PASSWORD_MAX + 1]; // its password, plain text
 #endif
 } settings_t;
 
@@ -114,6 +122,12 @@ typedef struct {
 #define SETTINGS_TELNET_OFF 0
 #define SETTINGS_TELNET_AUTO 1
 #define SETTINGS_TELNET_ON 2
+
+// What the Telnet panel dials (bd xir.17.12): ATD"host" (telnet, or any
+// TCP service), or ATDS"user:password@host" (SSH: the XH-C3F's Zimodem
+// only; WIFI_MODEM builds, which keep the login).
+#define SETTINGS_PROTO_TELNET 0
+#define SETTINGS_PROTO_SSH 1
 
 // The terminal UART (bd xir.17.3): a plain serial port, or the board's WiFi
 // modem (WIFI_MODEM builds only; elsewhere the field is kept but has no
@@ -200,7 +214,7 @@ typedef struct {
 // first choice need not be the default), their names and the SET-UP page
 // they are on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
 // settings_main_field's order) or its Clock panel (clockpanel.h).
-#define SETTINGS_FIELDS 29
+#define SETTINGS_FIELDS 30
 #define SETTINGS_MAIN_FIELDS (16 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
 
@@ -244,6 +258,9 @@ void settings_set_telnet_host(settings_t *s, const char *host);
 // The WiFi network (spaces allowed, printable ASCII only).
 void settings_set_wifi_ssid(settings_t *s, const char *ssid);
 void settings_set_wifi_password(settings_t *s, const char *password);
+// The SSH login: the user (no spaces), the password (spaces allowed).
+void settings_set_ssh_user(settings_t *s, const char *user);
+void settings_set_ssh_password(settings_t *s, const char *password);
 #endif
 
 // The width in use: the Columns setting, but 80 for the ADM-3A.
