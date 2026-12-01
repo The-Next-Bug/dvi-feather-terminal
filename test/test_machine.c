@@ -43,6 +43,66 @@ static void test_fat32_volume(void) {
 	CHECK_EQ(fs.fs_type, FS_FAT32);
 }
 
+static void write_file(const char *path, const char *text);
+
+// ---- fixtures (bd 55t): each test starts from one of these, never from
+// what an earlier test left, so any test passes alone (TEST_ONLY==name) ----
+
+// Nothing open or mounted, no stick, a new machine on the SRAM banks, the
+// host's settings as at the start.
+static void let_go(void) {
+	drives_unmount_all();
+	xfer_reset();
+	f_unmount("1:");
+	diskio_ram_free_drive(1);
+	f_unmount("");
+	machine_set_banks(NULL, 0);
+	machine_init(&host_platform); // a machine with them, reset
+	host_reset();
+}
+
+// An empty FAT32 card, mounted.
+static void blank_card(void) {
+	let_go();
+	diskio_ram_init(VOLUME_SECTORS);
+	static uint8_t work[4096];
+	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
+	CHECK_EQ(f_mkfs("", &opt, work, sizeof work), FR_OK);
+	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
+}
+
+// The card with every built-in image installed (as test_install leaves
+// it), mounted, no drives: made once, then copied back each time.
+static void card(void) {
+	static bool saved;
+	if (!saved) {
+		blank_card();
+		for (unsigned i = 0; i < diskimg_count; ++i) {
+			CHECK_EQ(diskimg_install(&diskimg_list[i], false, window, NULL, NULL), DISKIMG_WRITTEN);
+		}
+		diskio_ram_save(0);
+		saved = true;
+		return;
+	}
+	let_go();
+	diskio_ram_restore(0);
+	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
+}
+
+// The card, CPM22 on A: and Z80TESTS on B:.
+static void cpm22_mounted(void) {
+	card();
+	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, "Z80TESTS"), DRIVES_OK);
+}
+
+// ... and CP/M 2.2 booted to its prompt.
+static void cpm22_booted(void) {
+	cpm22_mounted();
+	machine_init(&host_platform);
+	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
+}
+
 // Progress callbacks seen: how many, and the last one.
 static struct {
 	unsigned calls;
@@ -58,6 +118,7 @@ static void progress(void *ctx, uint32_t done, uint32_t total) {
 }
 
 static void test_install(void) {
+	blank_card();
 	for (unsigned i = 0; i < diskimg_count; ++i) {
 		memset(&progress_seen, 0, sizeof progress_seen);
 		CHECK_EQ(diskimg_install(&diskimg_list[i], false, window, progress, &progress_seen), DISKIMG_WRITTEN);
@@ -72,6 +133,7 @@ static void test_install(void) {
 }
 
 static void test_mount(void) {
+	card();
 	CHECK_EQ(drives_mount(0, "cpm22"), DRIVES_OK);
 	CHECK_EQ(drives_mount(1, "Z80TESTS"), DRIVES_OK);
 	CHECK_EQ(drives_mount(2, "CPM22"), DRIVES_IN_USE);
@@ -101,6 +163,7 @@ static void test_mount(void) {
 }
 
 static void test_boot_cpm22(void) {
+	cpm22_mounted();
 	clear_screen();
 	machine_init(&host_platform);
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
@@ -118,6 +181,7 @@ static void test_boot_cpm22(void) {
 // A file saved from CP/M is on the image after a flush, a remount and a
 // cold boot.
 static void test_write_persists(void) {
+	cpm22_booted();
 	clear_screen();
 	CHECK(type("SAVE 2 HELLO.COM\r"));
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
@@ -139,6 +203,7 @@ static void test_write_persists(void) {
 // and F, seen by CP/M with their capacities (STAT), written to; an empty
 // drive is a select error.
 static void test_hard_disks(void) {
+	cpm22_booted();
 	memset(&progress_seen, 0, sizeof progress_seen);
 	CHECK_EQ(drives_create("HD8", DRIVES_HD8, window, sizeof window, progress, &progress_seen), DRIVES_OK);
 	CHECK_EQ(progress_seen.calls, (drives_geometry(DRIVES_HD8)->size + sizeof window - 1) / sizeof window);
@@ -216,6 +281,14 @@ static drivepanel_action_t panel_keys(drivepanel_t *p, const char *keys) {
 // SET-UP's Drives panel: shows the mounts, steps through the images
 // (skipping those on other drives), mounts the choices and saves them.
 static void test_drive_panel(void) {
+	// As test_hard_disks and test_mount leave the drives: HD8 on E:, HD4 on
+	// F:, and SHORT, not an image, on the card.
+	cpm22_mounted();
+	CHECK_EQ(drives_create("HD8", DRIVES_HD8, window, sizeof window, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("HD4", DRIVES_HD4, window, sizeof window, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(4, "HD8"), DRIVES_OK);
+	CHECK_EQ(drives_mount(5, "HD4"), DRIVES_OK);
+	write_file("/DISKS80/SHORT.DSK", "x");
 	static drivepanel_t p;
 	drivepanel_open(&p);
 	// On the card: CPM22 CPM31 CPM32 CPM3GEN EMPTY F83 HD4 HD8 MPM1 MPM2
@@ -301,6 +374,7 @@ static void write_file(const char *path, const char *text);
 // Named drive sets in the Drives panel (bd f8w.6): saved from the drives,
 // picked on the Set row, removed; files in /DISKS80/SETS as DRIVES.CFG.
 static void test_drive_sets(void) {
+	cpm22_mounted();
 	static drivepanel_t p;
 	char before[DRIVES][DRIVES_NAME_MAX + 1];
 	for (unsigned d = 0; d < DRIVES; ++d) {
@@ -406,6 +480,7 @@ static void test_drive_sets(void) {
 }
 
 static void test_benchmark(void) {
+	cpm22_booted();
 	uint32_t khz = machine_benchmark_khz(200);
 	printf("     host Z80 speed: %u.%02u MHz\n", (unsigned)(khz / 1000), (unsigned)(khz % 1000 / 10));
 	CHECK(khz > 1000);
@@ -419,6 +494,7 @@ static void test_benchmark(void) {
 // WORMS (src/machine/cpm/worms.asm) on the CPM22 disk: color worms, the options,
 // the screen size from a cursor position report, any key back to CP/M.
 static void test_worms(void) {
+	cpm22_booted();
 	// No size report from this console: 24 x 80; a worm per color.
 	clear_screen();
 	CHECK(type("WORMS -D 0 -N 2\r"));
@@ -486,6 +562,7 @@ static void test_worms(void) {
 }
 
 static void test_bye_halts(void) {
+	cpm22_booted();
 	clear_screen();
 	CHECK(type("BYE\r"));
 	CHECK_EQ(run_until("never", 10), MACHINE_STOPPED);
@@ -493,6 +570,8 @@ static void test_bye_halts(void) {
 }
 
 static void test_no_disk_boot_rom(void) {
+	cpm22_mounted();
+	machine_init(&host_platform);
 	// Drive A empty: the boot ROM reads "no disk" and jumps to 0, where the
 	// noise is: whatever happens, the machine must not crash the host.
 	drives_unmount_all();
@@ -604,6 +683,7 @@ static monitor_action_t keys(const char *s) {
 // FORMAT typed out, formats it to suit its size and mounts it; anything
 // else typed, or Esc, leaves the card alone.
 static void test_monitor_format(void) {
+	let_go();
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_init(VOLUME_SECTORS); // all zeros
@@ -657,6 +737,7 @@ static void test_monitor_format(void) {
 
 // A blank card: the monitor offers to install, mounts the new disks, boots.
 static void test_monitor_fresh_card(void) {
+	let_go();
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_init(VOLUME_SECTORS);
@@ -913,6 +994,11 @@ static void test_monitor_fresh_card(void) {
 }
 
 static void test_monitor_autoboot(void) {
+	// As test_monitor_fresh_card leaves it: the drives saved, a machine.
+	cpm22_mounted();
+	CHECK_EQ(drives_mount(2, "EMPTY"), DRIVES_OK);
+	drives_save_config();
+	machine_init(&host_platform);
 	clear_screen();
 	monitor_start(&monitor_platform, true, 1000);
 	CHECK(strstr(screen, "Booting from A: in 3 s") != NULL);
@@ -939,6 +1025,9 @@ static void write_file(const char *path, const char *text) {
 // The firmware update is SET-UP's (U) only: the monitor neither offers nor
 // takes U, even with FIRMWARE.UF2 on the card, and points at SET-UP.
 static void test_monitor_no_firmware_update(void) {
+	cpm22_mounted();
+	machine_init(&host_platform);
+	monitor_start(&monitor_platform, false, 0);
 	write_file(FWPANEL_FILE, "STAGES");
 	clear_screen();
 	monitor_enter(NULL, false);
@@ -1003,6 +1092,7 @@ static bool panel_row(const fwpanel_t *p, unsigned row, const char *text) {
 }
 
 static void test_firmware_panel(void) {
+	card();
 	static fwpanel_t p;
 	FILINFO info;
 	stages = commits = panel_unmounts = panel_commit_unmounts = 0;
@@ -1092,6 +1182,7 @@ static void test_firmware_panel(void) {
 // The firmware panel with a USB stick as volume 1 (qur.27): the file on the
 // stick alone, on neither, on both (S or U picks), installed from the stick.
 static void test_firmware_panel_stick(void) {
+	card();
 	static fwpanel_t p;
 	static FATFS usb_fs;
 	static uint8_t work[4096];
@@ -1184,6 +1275,7 @@ static void test_firmware_panel_stick(void) {
 // On a card's usual 32 KB clusters a blank disk reaches the card many
 // sectors at a time (multi-block writes), not one by one (lpt.9).
 static void test_blank_disk_chunks(void) {
+	let_go();
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_init(VOLUME_SECTORS);
@@ -1247,6 +1339,7 @@ static void command(uint8_t cmd, uint16_t status_at) {
 }
 
 static void test_xfer_port(void) {
+	card();
 	extern uint8_t bnk0[65536];
 	const uint16_t name = 0x8000, rec = 0x8100, back = 0x8200, banked = 0x8300, st = 0xf000;
 	machine_init(&host_platform);
@@ -1401,6 +1494,7 @@ static void aux_receive(const char *pip) {
 }
 
 static void test_aux_cpm22(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -1418,6 +1512,7 @@ static void test_aux_cpm22(void) {
 
 // XLS and XPIP (src/machine/cpm) under CP/M, against /XFER on the volume.
 static void test_xfer_tools(void) {
+	card();
 	static char text[300];
 	static uint8_t binary[1000];
 	for (unsigned i = 0; i < sizeof text; ++i) {
@@ -1598,6 +1693,7 @@ static void hwinfo_program(uint16_t at) {
 }
 
 static void test_hwinfo_port(void) {
+	card();
 	extern uint8_t bnk0[65536];
 	const uint16_t at = 0xf000;
 	machine_init(&host_platform);
@@ -1663,6 +1759,7 @@ static void clock_read_all(uint16_t at) {
 }
 
 static void test_clock_ports(void) {
+	card();
 	extern uint8_t bnk0[65536];
 	const uint16_t at = 0xf000;
 	machine_init(&host_platform);
@@ -1743,6 +1840,7 @@ static void hwinfo_report_checks(void) {
 }
 
 static void test_hwinfo_tool(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
@@ -1828,6 +1926,7 @@ static void ay_program(void) {
 }
 
 static void test_ay_ports(void) {
+	card();
 	extern uint8_t bnk0[65536];
 	machine_init(&host_platform);
 	host_ay_clear();
@@ -1885,6 +1984,7 @@ static void printer_program(void) {
 }
 
 static void test_printer_port(void) {
+	card();
 	extern uint8_t bnk0[65536];
 	machine_init(&host_platform);
 	host_printer_clear();
@@ -1931,6 +2031,7 @@ static void rate_program(void) {
 }
 
 static void test_rate_port(void) {
+	card();
 	extern uint8_t bnk0[65536];
 	machine_init(&host_platform);
 	host_aux_rate_sets = 0;
@@ -1985,6 +2086,7 @@ static uint8_t old_sound_read(uint8_t reg) {
 // at the end; without the stereo register no S; without the chip it says
 // so.
 static void test_aytest_tool(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
@@ -2135,6 +2237,7 @@ static size_t psg_writes(const char *name, uint8_t (*out)[2], unsigned *frames, 
 // at 50 frames a second, shows the time, stops on Q with the chip
 // silenced and the layout put back; a missing file, a bad option.
 static void test_ayplay_tool(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
@@ -2203,6 +2306,7 @@ static void cpm3_boot(void) {
 }
 
 static void test_boot_cpm3(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM31"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("CPM32"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -2279,6 +2383,7 @@ static void test_boot_cpm3(void) {
 // DATE SET under CP/M 3 sets the machine's clock through our BIOS's TIME
 // (C = 0FFH: ports 65/66), and DATE reads it back (bd 1ls.6.1).
 static void test_cpm3_date(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(drives_mount(0, "CPM31"), DRIVES_OK);
 	CHECK_EQ(drives_mount(1, "CPM32"), DRIVES_OK);
@@ -2306,6 +2411,7 @@ static void test_cpm3_date(void) {
 // XLS, XPIP and XERA under CP/M 3, run from B: through its search path;
 // a file over 16 KB (several extents) in and out.
 static void test_cpm3_tools(void) {
+	card();
 	static uint8_t big[20000];
 	for (unsigned i = 0; i < sizeof big; ++i) {
 		big[i] = (uint8_t)(i * 7 + i / 251);
@@ -2315,6 +2421,7 @@ static void test_cpm3_tools(void) {
 	CHECK_EQ(drives_mount(0, "CPM31"), DRIVES_OK);
 	CHECK_EQ(drives_mount(1, "CPM32"), DRIVES_OK);
 	CHECK_EQ(drives_mount(2, "EMPTY"), DRIVES_OK);
+	f_mkdir("/XFER");
 	put_fat_file("/XFER/BIG.BIN", big, sizeof big);
 	cpm3_boot();
 	CHECK(cpm("XLS BIG.BIN", "BIG.BIN           20000"));
@@ -2338,6 +2445,7 @@ static void test_cpm3_tools(void) {
 // CP/M 3: AUXIN:/AUXOUT: are TTY2 from the cold boot, and DEVICE moves the
 // console onto it too (bd qtq).
 static void test_cpm3_aux(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(drives_mount(0, "CPM31"), DRIVES_OK);
@@ -2390,6 +2498,7 @@ static void test_cpm3_aux(void) {
 // formats port 8 reports; what it writes, CP/M 2.2 reads (the same file
 // system layout).
 static void test_cpm3_drives(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("Z80TESTS"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -2441,6 +2550,7 @@ static void test_cpm3_drives(void) {
 	CHECK_EQ(drives_mount(4, "C3HD8"), DRIVES_OK);
 	static uint8_t junk[8192]; // XPIP: no disk reset first, as PIP does
 	memset(junk, 0x76, sizeof junk); // HALT
+	f_mkdir("/XFER");
 	put_fat_file("/XFER/JUNK.BIN", junk, sizeof junk);
 	CHECK(cpm("B:XPIP E:=SD:JUNK.BIN", "1 copied"));
 	CHECK(cpm("DIR E:", "E: MYXLS    COM : JUNK     BIN"));
@@ -2471,6 +2581,7 @@ static void test_cpm3_drives(void) {
 // MEM sees 15, MEM T fills and checks them all, and its last pass (the
 // complement of the address and bank pattern) is in that memory.
 static void test_mem_banks(void) {
+	card();
 	static uint8_t psram[MACHINE_MAX_BANKS * MACHINE_BANK_SIZE];
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -2545,6 +2656,7 @@ static bool mpm_aux(const char *line, const char *want) {
 // boards'): banks 1 and 2 and bank 0 below the system, never a bank 3
 // (the machine would stop). Our tools run from MPM2, an 8 MB disk.
 static void test_boot_mpm(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("MPM1"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("MPM2"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -2579,6 +2691,7 @@ static void test_boot_mpm(void) {
 // Our XIOS (src/machine/cpm/mpm, bd l1j.2): drives A-H, each of the
 // formats port 8 reports, another image noticed while MP/M runs.
 static void test_mpm_drives(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("Z80TESTS"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -2647,6 +2760,7 @@ static void test_mpm_drives(void) {
 // build's SYSTEM.DAT answers) make MPM.SYS again, which goes to A: and
 // boots.
 static void test_mpm_sysgen(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("MPM1"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("MPM2"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -2685,6 +2799,7 @@ static void mpm_both_consoles(const char *pip_bank) {
 }
 
 static void test_mpm_consoles(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(drives_mount(0, "MPM1"), DRIVES_OK);
 	CHECK_EQ(drives_mount(1, "MPM2"), DRIVES_OK);
@@ -2703,6 +2818,7 @@ static void test_mpm_consoles(void) {
 // The PSRAM boards' MPM.SYS (mpm7, made by the host tests' build only):
 // seven user segments of 48 KB on a machine with 15 banks.
 static void test_mpm_psram(void) {
+	card();
 	static uint8_t psram[MACHINE_MAX_BANKS * MACHINE_BANK_SIZE];
 	static uint8_t image[256256];
 	FILE *f = fopen(MPM7_DIR "/mpm1.dsk", "rb");
@@ -2736,6 +2852,7 @@ static void test_mpm_psram(void) {
 // listed and mounted as RAMDISK in place of a card image of that name,
 // blank at first, kept over unmounts; CP/M 2.2 writes a file to it.
 static void test_ramdisk(void) {
+	card();
 	CHECK_EQ(drives_format_fit(0), DRIVES_NONE);
 	CHECK_EQ(drives_format_fit(drives_geometry(DRIVES_FLOPPY)->size - 1), DRIVES_NONE);
 	CHECK_EQ(drives_format_fit(drives_geometry(DRIVES_FLOPPY)->size), DRIVES_FLOPPY);
@@ -2868,6 +2985,7 @@ static void test_ramdisk(void) {
 // asked port 8 about the drive since the reset (bd f8w.7); floppies are
 // always served.
 static void test_hd_guard(void) {
+	card();
 	extern uint8_t bnk0[65536];
 	const uint16_t cmd = 0x8000, dma = 0x8100, st = 0xf000;
 	drives_unmount_all();
@@ -3121,6 +3239,7 @@ static void termtest_pages(unsigned p) {
 }
 
 static void test_termtest(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("Z80TESTS"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -3192,6 +3311,7 @@ static void altscr_alt_shown(const char *title) {
 }
 
 static void test_altscr(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("Z80TESTS"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -3308,6 +3428,7 @@ static unsigned ay_tones(unsigned ch, uint16_t *out, unsigned max) {
 // playing the song; ^S saves, ^E exports, ^Q Y quits; the song loads
 // again; AYPLAY plays the export.
 static void test_aytrack_tool(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
@@ -3447,6 +3568,7 @@ static void f83_lines(const char *const lines[][2], unsigned n) {
 // drive. Under CP/M 3, found through the search path from A:, VIEW reads
 // B:, the drive it was loaded from (VIEWDRV.BLK).
 static void test_f83(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("F83"), true, window, NULL, NULL), DISKIMG_WRITTEN);
@@ -3544,6 +3666,7 @@ static bool h_has(const char *fcb_name) {
 // (WS.OVR patched), and saving writes it to A:, with its backup, and
 // leaves nothing on H:.
 static void test_wordstar(void) {
+	card();
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM31"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(diskimg_install(diskimg_find("CPM32"), true, window, NULL, NULL), DISKIMG_WRITTEN);

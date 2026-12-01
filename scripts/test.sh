@@ -6,6 +6,8 @@
 #   TOOLCHAIN_DIR   toolchain location (default: <repo>/.toolchain)
 #   CMAKE           cmake binary    (default: $TOOLCHAIN_DIR/cmake/bin/cmake, else cmake on PATH)
 #   CPU_TESTS=1     also run the Z80 instruction exercisers (test_cpu: minutes)
+#   ALONE_TESTS=1   also run every test on its own (test/test_alone.sh, bd
+#                   55t: none may need another's state; minutes; CI does)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,3 +24,6 @@ CTEST="$(dirname "$(command -v "$CMAKE")")/ctest"
   -DCPU_TESTS="$([[ "${CPU_TESTS:-}" == 1 ]] && echo ON || echo OFF)" >/dev/null
 "$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)"
 "$CTEST" --test-dir "$TEST_BUILD_DIR" --output-on-failure --output-junit junit.xml
+if [[ "${ALONE_TESTS:-}" == 1 ]]; then
+  CTEST="$CTEST" test/test_alone.sh "$TEST_BUILD_DIR"
+fi

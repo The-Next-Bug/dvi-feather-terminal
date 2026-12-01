@@ -4,8 +4,10 @@
 // Minimal test harness: CHECK records a failure and carries on; tests_done()
 // reports and returns the process exit code. TEST_ONLY (environment), a
 // comma-separated list, runs only the tests whose names contain one of its
-// words (TEST_ONLY=fat32,install,mpm ./test_machine: the ones the MP/M tests
-// need first, then those); later tests may depend on earlier ones.
+// words (TEST_ONLY=mpm ./test_machine), or, a word starting with '=', the
+// one so named (TEST_ONLY==test_install). TEST_LIST=1 prints the names
+// instead of running them. Every test sets up what it needs: it passes
+// alone (test/test_alone.sh runs each so, bd 55t).
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -37,9 +39,15 @@ static inline bool test_wanted(const char *name) {
 	}
 	for (const char *w = only; *w;) {
 		size_t n = strcspn(w, ",");
-		for (const char *p = name; n && *p; ++p) {
-			if (strncmp(p, w, n) == 0) {
+		if (*w == '=') {
+			if (n - 1 == strlen(name) && strncmp(name, w + 1, n - 1) == 0) {
 				return true;
+			}
+		} else {
+			for (const char *p = name; n && *p; ++p) {
+				if (strncmp(p, w, n) == 0) {
+					return true;
+				}
 			}
 		}
 		w += n + (w[n] == ',');
@@ -47,8 +55,17 @@ static inline bool test_wanted(const char *name) {
 	return false;
 }
 
+static inline bool test_harness_list(const char *name) {
+	const char *list = getenv("TEST_LIST");
+	if (list && *list && strcmp(list, "0") != 0) {
+		printf("test: %s\n", name);
+		return true;
+	}
+	return false;
+}
+
 #define RUN(test) do { \
-	if (test_wanted(#test)) { \
+	if (!test_harness_list(#test) && test_wanted(#test)) { \
 		int before_ = test_failures; \
 		test(); \
 		printf("%s %s\n", test_failures == before_ ? "ok  " : "FAIL", #test); \

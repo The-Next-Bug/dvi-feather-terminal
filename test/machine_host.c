@@ -219,6 +219,27 @@ static size_t hwinfo(uint8_t item, uint8_t *buf) {
 uint64_t host_time_offset_us = (uint64_t)DATETIME_DEFAULT_DAYS * DATETIME_DAY * 1000000u;
 unsigned host_time_sets;
 
+void host_reset(void) {
+	clear_screen();
+	host_echo = false;
+	host_cpr_reply = NULL;
+	host_hwinfo_extra = 0;
+	host_console_hook = NULL;
+	aux_input = NULL;
+	aux_len = 0;
+	aux_sent[0] = '\0';
+	host_aux_busy = host_aux_waits = host_aux_overruns = 0;
+	aux_busy_left = printer_busy_left = 0;
+	host_aux_rate = host_aux_saved = 115200;
+	host_aux_min_rate = 120;
+	host_aux_rate_sets = 0;
+	host_printer_clear();
+	host_printer_busy = host_printer_waits = host_printer_ends = 0;
+	host_ay_clear();
+	host_time_offset_us = (uint64_t)DATETIME_DEFAULT_DAYS * DATETIME_DAY * 1000000u;
+	host_time_sets = 0;
+}
+
 static uint32_t time_get(void) {
 	return (uint32_t)((host_time_offset_us + host_clock_us()) / 1000000u);
 }

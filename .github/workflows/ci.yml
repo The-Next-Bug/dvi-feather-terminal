@@ -52,7 +52,8 @@ jobs:
             !.toolchain/downloads
           key: toolchain-test-${{ hashFiles('toolchain.env') }}-${{ steps.sdk.outputs.sha }}
       - run: scripts/setup-toolchain.sh cmake clang-tidy
-      - run: scripts/test.sh
+      # ALONE_TESTS: each test again on its own (bd 55t).
+      - run: ALONE_TESTS=1 scripts/test.sh
       - run: scripts/lint.sh build/test
       - name: Test report
         if: always()

@@ -46,6 +46,37 @@ void diskio_ram_free(void) {
 	diskio_ram_free_drive(1);
 }
 
+static struct {
+	uint8_t *ram;
+	size_t sectors;
+} saved[DRIVES];
+
+void diskio_ram_save(unsigned pdrv) {
+	if (pdrv >= DRIVES || !drive[pdrv].ram) {
+		return;
+	}
+	free(saved[pdrv].ram);
+	saved[pdrv].ram = malloc(drive[pdrv].sectors * 512);
+	saved[pdrv].sectors = saved[pdrv].ram ? drive[pdrv].sectors : 0;
+	if (saved[pdrv].ram) {
+		memcpy(saved[pdrv].ram, drive[pdrv].ram, drive[pdrv].sectors * 512);
+	}
+}
+
+void diskio_ram_restore(unsigned pdrv) {
+	if (pdrv >= DRIVES || !saved[pdrv].ram) {
+		return;
+	}
+	if (drive[pdrv].sectors != saved[pdrv].sectors || !drive[pdrv].ram) {
+		free(drive[pdrv].ram);
+		drive[pdrv].ram = malloc(saved[pdrv].sectors * 512);
+		drive[pdrv].sectors = drive[pdrv].ram ? saved[pdrv].sectors : 0;
+	}
+	if (drive[pdrv].ram) {
+		memcpy(drive[pdrv].ram, saved[pdrv].ram, saved[pdrv].sectors * 512);
+	}
+}
+
 unsigned diskio_ram_max_write(void) {
 	unsigned n = max_write;
 	max_write = 0;
