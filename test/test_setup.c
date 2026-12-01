@@ -449,9 +449,9 @@ static void test_telnet_panel(void) {
 	CHECK_EQ(telnetpanel_tick(&tp, TELNETPANEL_ESC_TIMEOUT_MS), TELNETPANEL_CANCEL);
 }
 
-// SSH (bd xir.17.12): Protocol to SSH skips Telnet and Terminal type and
-// offers User and Password (stars); Host dials only with a user and texts
-// Zimodem can take.
+// SSH (bd xir.17.12): Protocol to SSH skips Telnet and offers Terminal
+// type (the pty's, lower case), User and Password (stars); Host dials only
+// with a user and texts Zimodem can take.
 static void test_ssh_panel(void) {
 	static screen_t s;
 	settings_t v;
@@ -462,7 +462,9 @@ static void test_ssh_panel(void) {
 	CHECK_EQ(telnet_send(" "), TELNETPANEL_REDRAW);
 	CHECK_EQ(tp.values.call_proto, SETTINGS_PROTO_SSH);
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_HOST); // Telnet and Terminal type skipped
+	CHECK_EQ(tp.line, TELNETPANEL_TYPE); // Telnet skipped
+	telnet_send("\x1b[B");
+	CHECK_EQ(tp.line, TELNETPANEL_HOST);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_REDRAW); // no user yet
 	CHECK(strstr(tp.message, "user name") != NULL);
 	telnet_send("\x1b[B");
@@ -477,16 +479,18 @@ static void test_ssh_panel(void) {
 	telnet_send("\x1b[A\x1b[A");
 	CHECK_EQ(tp.line, TELNETPANEL_HOST);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_DIAL);
+	tp.type_default = "VT52";
 	screen_init(&s, 80, FG, BG);
 	const unsigned top = SCREEN_ROWS - 1 - TELNETPANEL_ROWS;
 	telnetpanel_draw(&tp, &s, top, FG, BG, BORDER);
 	CHECK(row_contains(&s, top, "Telnet and SSH"));
 	CHECK(row_contains(&s, top + 2, "off (SSH)"));
-	CHECK(row_contains(&s, top + 3, "(telnet only)"));
+	CHECK(row_contains(&s, top + 3, "vt52 (Terminal type's)"));
 	CHECK(row_contains(&s, top + 5, "joe"));
 	CHECK(row_contains(&s, top + 6, "*******"));
 	CHECK(!row_contains(&s, top + 6, "se cret"));
 	CHECK(row_contains(&s, top + 9, "ATDS"));
+	CHECK(row_contains(&s, top + 9, "AT&S"));
 	// A password with an @ cannot be sent; the user's : neither.
 	telnet_send("\x1b[B\x1b[B");
 	CHECK_EQ(tp.line, TELNETPANEL_PASSWORD);
@@ -500,10 +504,16 @@ static void test_ssh_panel(void) {
 	CHECK(!telnetpanel_ssh_sendable("joe", "p,w", "host"));
 	CHECK(!telnetpanel_ssh_sendable("joe", "pw", "ho\"st"));
 	CHECK(!telnetpanel_ssh_sendable("joe", "pw", ""));
-	// Opened at Type under SSH: the next row it uses.
+	// The pty's type: the override, else the personality's, lower case.
+	char type[SETTINGS_TYPE_MAX + 1];
+	CHECK(telnetpanel_ssh_term("", "VT100", type, sizeof type) && strcmp(type, "vt100") == 0);
+	CHECK(telnetpanel_ssh_term("XTerm-256color", "VT100", type, sizeof type) && strcmp(type, "xterm-256color") == 0);
+	CHECK(!telnetpanel_ssh_term("a\"b", "VT100", type, sizeof type) && type[0] == '\0');
+	CHECK(!telnetpanel_ssh_term("toolong", "VT100", type, 4));
+	// Opened at Telnet under SSH: the next row it uses.
 	v = tp.values; // open clears tp first
-	telnetpanel_open(&tp, &v, TELNETPANEL_TYPE);
-	CHECK_EQ(tp.line, TELNETPANEL_HOST);
+	telnetpanel_open(&tp, &v, TELNETPANEL_MODE);
+	CHECK_EQ(tp.line, TELNETPANEL_TYPE);
 }
 
 // USB log is SET-UP's last row: off unless saved, or the SD card.

@@ -16,6 +16,23 @@ bool telnetpanel_ssh_sendable(const char *user, const char *password, const char
 	return user[0] && host[0] && !strpbrk(user, "@:\",") && !strpbrk(password, "@\",") && !strchr(host, '"');
 }
 
+bool telnetpanel_ssh_term(const char *type, const char *fallback, char *out, size_t size) {
+	const char *from = type[0] ? type : fallback;
+	size_t n = strlen(from);
+	if (size == 0) {
+		return false;
+	}
+	out[0] = '\0';
+	if (n >= size || strchr(from, '"')) {
+		return false;
+	}
+	for (size_t i = 0; i <= n; ++i) {
+		char c = from[i];
+		out[i] = c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
+	}
+	return true;
+}
+
 static bool ssh(const telnetpanel_t *p) {
 	return TELNETPANEL_SSH && p->values.call_proto == SETTINGS_PROTO_SSH;
 }
@@ -26,7 +43,6 @@ static bool usable(const telnetpanel_t *p, unsigned line) {
 	case TELNETPANEL_PROTO:
 		return TELNETPANEL_SSH;
 	case TELNETPANEL_MODE:
-	case TELNETPANEL_TYPE:
 		return !ssh(p);
 	case TELNETPANEL_USER:
 	case TELNETPANEL_PASSWORD:
@@ -259,15 +275,21 @@ void telnetpanel_draw(const telnetpanel_t *p, screen_t *s, unsigned top, uint8_t
 	if (TELNETPANEL_SSH) {
 		draw_choices(p, s, row++, PROTO_FIELD, TELNETPANEL_PROTO, fg, bg);
 	}
-	char by_type[48];
-	snprintf(by_type, sizeof by_type, "%s (Terminal type's)", p->type_default ? p->type_default : "VT100");
+	// The personality's name when there is no override; SSH's pty takes
+	// it in lower case (terminfo's names).
+	const char *type_default = p->type_default ? p->type_default : "VT100";
+	char shown[SETTINGS_TYPE_MAX + 1];
+	if (!is_ssh || !telnetpanel_ssh_term("", type_default, shown, sizeof shown)) {
+		snprintf(shown, sizeof shown, "%s", type_default);
+	}
+	char by_type[SETTINGS_TYPE_MAX + 24];
+	snprintf(by_type, sizeof by_type, "%s (Terminal type's)", shown);
 	if (is_ssh) {
 		draw_unused(s, row++, settings_fields[MODE_FIELD].name, "off (SSH)", fg, bg);
-		draw_unused(s, row++, "Terminal type", "(telnet only)", fg, bg);
 	} else {
 		draw_choices(p, s, row++, MODE_FIELD, TELNETPANEL_MODE, fg, bg);
-		draw_text(p, s, row++, TELNETPANEL_TYPE, "Terminal type", p->values.telnet_type, by_type, fg, bg);
 	}
+	draw_text(p, s, row++, TELNETPANEL_TYPE, "Terminal type", p->values.telnet_type, by_type, fg, bg);
 	draw_text(p, s, row++, TELNETPANEL_HOST, "Host", p->values.telnet_host, "(none)", fg, bg);
 #if TELNETPANEL_SSH
 	if (is_ssh) {
@@ -292,10 +314,10 @@ void telnetpanel_draw(const telnetpanel_t *p, screen_t *s, unsigned top, uint8_t
 
 	row += 2;
 	if (is_ssh) {
-		screen_puts(s, LEFT, row++, "   Return on Host: ATDS\"user:password@host\" from the modem's AT prompt,", fg,
+		screen_puts(s, LEFT, row++, "   Return on Host: AT&S\"41=type\", ATDS\"user:password@host\": SSH to", fg,
 			bg);
-		screen_puts(s, LEFT, row++, "   SSH to port 22 unless host:port. The XH-C3F's Zimodem has SSH, the", fg, bg);
-		screen_puts(s, LEFT, row++, "   ESP-12F's has none. Telnet is off for the call. F11 comes here.", fg, bg);
+		screen_puts(s, LEFT, row++, "   port 22 unless host:port, an 80x24 pty of the Terminal type, lower", fg, bg);
+		screen_puts(s, LEFT, row++, "   case. XH-C3F only (the ESP-12F's Zimodem has none). F11 comes here.", fg, bg);
 	} else {
 		screen_puts(s, LEFT, row++, "   Return on Host: ATD\"host\" from the modem's AT prompt, raw TCP,", fg, bg);
 		screen_puts(s, LEFT, row++, "   telnet on for the call (window size, terminal type). F11 comes here.", fg,

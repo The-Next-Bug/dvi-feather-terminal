@@ -817,13 +817,19 @@ UF2 in the latter).
   SET-UP's Return, leave, dial), (User, Password,) Call (Return: hang up)).
   SSH (bd xir.17.12, TELNETPANEL_SSH = WIFI_MODEM): field 29 call_proto
   (SETTINGS_PROTO_TELNET / _SSH), ssh_user / ssh_password as parts 3-4 of
-  page 1's network block; under SSH the Telnet and Terminal type rows are
-  skipped, User/Password (stars) offered; telnetpanel_ssh_sendable (no @ :
+  page 1's network block; under SSH the Telnet row is skipped,
+  User/Password (stars) offered; telnetpanel_ssh_sendable (no @ :
   " , in the user, @ " , in the password, " in the host); telnet_glue_dial
-  sends ATDS"user:password@host" (returns why not: modem_glue_ssh_capable,
-  the panel reopened at Host with it), call.ssh: telnet OFF for the call,
-  status line " | ssh" (TELNET_STATUS_SSH, lit while DCD). Zimodem's SSH
-  client asks for pty "vanilla". F11 in terminal mode (dial_key via
+  sends AT&S"41=type" (telnetpanel_ssh_term: Terminal type or the
+  personality's, lower case; Zimodem's termType, the pty's since lib/zimodem
+  9bfd558) and ATDS"user:password@host" (returns why not:
+  modem_glue_ssh_capable, the panel reopened at Host with it), call.ssh:
+  telnet OFF for the call, status line " | ssh" (TELNET_STATUS_SSH, lit
+  while DCD). Zimodem's SSH client (bd xir.17.12.8, 9bfd558): ibuf handed
+  out by index and refilled only when empty (it polled libssh2 and shifted
+  1 KB per byte), 16 KB window / 4 KB packets (libssh2 queues every
+  waiting packet on the heap; 2 MB default), stderr merged, a half-sent
+  window adjust finished, pty 80x24, the C3 loop task 16 KB stack. F11 in terminal mode (dial_key via
   usbkbd_set_reset_key; it sent ESC [ 23 ~ before) opens it direct (Esc
   leaves SET-UP, Return saves) at Host, or Call in a call.
   `apps/terminal/telnet_glue.c` (cold): ATD"host" raw (no T: Zimodem

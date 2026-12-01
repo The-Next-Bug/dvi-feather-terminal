@@ -158,7 +158,7 @@ const char *telnet_glue_dial(const char *host) {
 	if (cpm.on || call.hangup != HANG_NONE || !host[0] || modem_glue_busy()) {
 		return "Not now: CP/M mode, a hang-up or the modem's start-up";
 	}
-	char cmd[SETTINGS_HOST_MAX + 128];
+	char cmd[SETTINGS_HOST_MAX + SETTINGS_SSH_USER_MAX + SETTINGS_SSH_PASSWORD_MAX + SETTINGS_TYPE_MAX + 32];
 	int n;
 #if TELNETPANEL_SSH
 	if (settings.call_proto == SETTINGS_PROTO_SSH) {
@@ -168,8 +168,15 @@ const char *telnet_glue_dial(const char *host) {
 		if (!telnetpanel_ssh_sendable(settings.ssh_user, settings.ssh_password, host)) {
 			return "The SSH login cannot be sent (Telnet panel: User, Password)";
 		}
-		// S: secure; with a user, Zimodem's SSH client on port 22.
-		n = snprintf(cmd, sizeof cmd, "ATDS\"%s:%s@%s\"\r", settings.ssh_user, settings.ssh_password, host);
+		// The pty's terminal type first (Zimodem's AT&S"41", also its
+		// telnet TTYPE); then S: secure, with a user Zimodem's SSH client
+		// on port 22.
+		char type[SETTINGS_TYPE_MAX + 1];
+		if (!telnetpanel_ssh_term(settings.telnet_type, telnet_type_default(), type, sizeof type)) {
+			return "The Terminal type cannot be sent (a quote)";
+		}
+		n = snprintf(cmd, sizeof cmd, "AT&S\"41=%s\"\rATDS\"%s:%s@%s\"\r", type, settings.ssh_user,
+			settings.ssh_password, host);
 		call.ssh = true;
 	} else
 #endif

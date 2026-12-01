@@ -59,6 +59,11 @@ typedef enum {
 // comma, and a quote ends the text. A user is needed.
 bool telnetpanel_ssh_sendable(const char *user, const char *password, const char *host);
 
+// The SSH pty's terminal type for AT&S"41=...": type (the override), else
+// fallback (the personality's), in lower case as terminfo names it
+// ("vt100"). False, out empty, when it has a quote or does not fit.
+bool telnetpanel_ssh_term(const char *type, const char *fallback, char *out, size_t size);
+
 typedef struct {
 	settings_t values;  // SET-UP's edited settings, telnet's changed here
 	unsigned line;      // TELNETPANEL_*
