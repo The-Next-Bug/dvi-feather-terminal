@@ -420,29 +420,90 @@ static void test_telnet_panel(void) {
 	CHECK(tp.message != NULL);
 	telnet_send("bbs.example.org:2323");
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_DIAL);
-	telnet_send("\x1b[B");
+	telnet_send("\x1b[B"); // User and Password skipped under telnet
 	CHECK_EQ(tp.line, TELNETPANEL_CALL);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_REDRAW); // no call
 	tp.call = "bbs.example.org:2323";
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_HANGUP);
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_MODE); // round
+	CHECK_EQ(tp.line, TELNETPANEL_PROTO); // round
+	telnet_send("\x1b[B");
+	CHECK_EQ(tp.line, TELNETPANEL_MODE);
 	screen_init(&s, 80, FG, BG);
 	const unsigned top = SCREEN_ROWS - 1 - TELNETPANEL_ROWS;
 	tp.type_default = "VT52";
 	telnetpanel_draw(&tp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top + 1, "> Telnet") && row_contains(&s, top + 1, "auto"));
-	CHECK(row_contains(&s, top + 2, "vt102"));
-	CHECK(row_contains(&s, top + 3, "bbs.example.org:2323"));
-	CHECK(row_contains(&s, top + 4, "hangs up"));
+	CHECK(row_contains(&s, top + 1, "Protocol") && row_contains(&s, top + 1, "SSH"));
+	CHECK(row_contains(&s, top + 2, "> Telnet") && row_contains(&s, top + 2, "auto"));
+	CHECK(row_contains(&s, top + 3, "vt102"));
+	CHECK(row_contains(&s, top + 4, "bbs.example.org:2323"));
+	CHECK(row_contains(&s, top + 5, "User") && row_contains(&s, top + 5, "(SSH only)"));
+	CHECK(row_contains(&s, top + 7, "hangs up"));
 	settings_set_telnet_type(&tp.values, "");
 	telnetpanel_draw(&tp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top + 2, "VT52 (Terminal type's)"));
+	CHECK(row_contains(&s, top + 3, "VT52 (Terminal type's)"));
 	// F11 opens at Host; Escape goes back.
 	telnetpanel_open(&tp, &v, TELNETPANEL_HOST);
 	CHECK_EQ(tp.line, TELNETPANEL_HOST);
 	CHECK_EQ(telnet_send("\x1b"), TELNETPANEL_NONE);
 	CHECK_EQ(telnetpanel_tick(&tp, TELNETPANEL_ESC_TIMEOUT_MS), TELNETPANEL_CANCEL);
+}
+
+// SSH (bd xir.17.12): Protocol to SSH skips Telnet and Terminal type and
+// offers User and Password (stars); Host dials only with a user and texts
+// Zimodem can take.
+static void test_ssh_panel(void) {
+	static screen_t s;
+	settings_t v;
+	settings_defaults(&v);
+	settings_set_telnet_host(&v, "shell.example.org");
+	telnetpanel_open(&tp, &v, TELNETPANEL_PROTO);
+	CHECK_EQ(tp.line, TELNETPANEL_PROTO);
+	CHECK_EQ(telnet_send(" "), TELNETPANEL_REDRAW);
+	CHECK_EQ(tp.values.call_proto, SETTINGS_PROTO_SSH);
+	telnet_send("\x1b[B");
+	CHECK_EQ(tp.line, TELNETPANEL_HOST); // Telnet and Terminal type skipped
+	CHECK_EQ(telnet_send("\r"), TELNETPANEL_REDRAW); // no user yet
+	CHECK(strstr(tp.message, "user name") != NULL);
+	telnet_send("\x1b[B");
+	CHECK_EQ(tp.line, TELNETPANEL_USER);
+	telnet_send("jo e"); // no spaces in a user
+	CHECK(strcmp(tp.values.ssh_user, "joe") == 0);
+	telnet_send("\x1b[B");
+	CHECK_EQ(tp.line, TELNETPANEL_PASSWORD);
+	telnet_send("se cret\"x\x7f\x7f");
+	CHECK(strcmp(tp.values.ssh_password, "se cret") == 0);
+	CHECK_EQ(telnet_send("\r"), TELNETPANEL_APPLY);
+	telnet_send("\x1b[A\x1b[A");
+	CHECK_EQ(tp.line, TELNETPANEL_HOST);
+	CHECK_EQ(telnet_send("\r"), TELNETPANEL_DIAL);
+	screen_init(&s, 80, FG, BG);
+	const unsigned top = SCREEN_ROWS - 1 - TELNETPANEL_ROWS;
+	telnetpanel_draw(&tp, &s, top, FG, BG, BORDER);
+	CHECK(row_contains(&s, top, "Telnet and SSH"));
+	CHECK(row_contains(&s, top + 2, "off (SSH)"));
+	CHECK(row_contains(&s, top + 3, "(telnet only)"));
+	CHECK(row_contains(&s, top + 5, "joe"));
+	CHECK(row_contains(&s, top + 6, "*******"));
+	CHECK(!row_contains(&s, top + 6, "se cret"));
+	CHECK(row_contains(&s, top + 9, "ATDS"));
+	// A password with an @ cannot be sent; the user's : neither.
+	telnet_send("\x1b[B\x1b[B");
+	CHECK_EQ(tp.line, TELNETPANEL_PASSWORD);
+	telnet_send("@");
+	telnet_send("\x1b[A\x1b[A");
+	CHECK_EQ(telnet_send("\r"), TELNETPANEL_REDRAW);
+	CHECK(strstr(tp.message, "cannot take") != NULL);
+	CHECK(telnetpanel_ssh_sendable("joe", "a b:c", "host:2222"));
+	CHECK(!telnetpanel_ssh_sendable("", "pw", "host"));
+	CHECK(!telnetpanel_ssh_sendable("jo:e", "pw", "host"));
+	CHECK(!telnetpanel_ssh_sendable("joe", "p,w", "host"));
+	CHECK(!telnetpanel_ssh_sendable("joe", "pw", "ho\"st"));
+	CHECK(!telnetpanel_ssh_sendable("joe", "pw", ""));
+	// Opened at Type under SSH: the next row it uses.
+	v = tp.values; // open clears tp first
+	telnetpanel_open(&tp, &v, TELNETPANEL_TYPE);
+	CHECK_EQ(tp.line, TELNETPANEL_HOST);
 }
 
 // USB log is SET-UP's last row: off unless saved, or the SD card.
@@ -908,7 +969,7 @@ static void test_modem_panel(void) {
 		modempanel_input(&p, (uint8_t)*k, 0);
 	}
 	p.status = (modempanel_status_t){.state = "ready", .joined = true, .ssid = "My Net", .ip = "192.168.1.50",
-		.version = "4.0.3-frankless", .rom = "rst cause:2, boot mode:(3,6)"};
+		.version = "4.0.3-frankless", .rom = "rst cause:2, boot mode:(3,6)", .module = "ESP8266 (esp12f)"};
 	modempanel_draw(&p, &s, 0, FG, BG, BORDER);
 	CHECK(row_contains(&s, 0, "WiFi modem"));
 	CHECK(row_contains(&s, 1, "  Network"));
@@ -920,7 +981,8 @@ static void test_modem_panel(void) {
 	CHECK(row_contains(&s, 6, "Update firmware"));
 	CHECK(row_contains(&s, 8, "ready, on My Net, 192.168.1.50"));
 	CHECK(row_contains(&s, 9, "4.0.3-frankless"));
-	CHECK(row_contains(&s, 9, "rst cause:2"));
+	CHECK(row_contains(&s, 9, "on ESP8266 (esp12f), boot: rst cause:2"));
+	CHECK_EQ(screen_glyph(&s, 79, 9), screen_glyph(&s, 79, 8)); // the box's side kept
 	CHECK(row_contains(&s, 10, "none"));
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_JOIN);
 	CHECK(strcmp(p.values.wifi_password, "pa ss") == 0);
@@ -1017,6 +1079,7 @@ int main(void) {
 	RUN(test_clock_panel_escape);
 	RUN(test_printer_panel);
 	RUN(test_telnet_panel);
+	RUN(test_ssh_panel);
 	RUN(test_mode_setting);
 	RUN(test_status_line_setting);
 	RUN(test_blank_after_setting);

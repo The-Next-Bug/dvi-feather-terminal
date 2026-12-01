@@ -184,7 +184,12 @@ text at 74880, AT at 921600 (silence = joining, up to 35 s; noise = another
 rate), the scan (115200 first, 74880, ... 1200), ATB921600, ATI5's
 profile diffed (E per mode, Q0 V1 F0 R1 S46=0 S54=0 S63=2; not the pins, which our Zimodem builds fix),
 ATI3/ATI2, ATW"ssid,password" from our settings when not on it, AT&W
-only after a change, ATI4. Started before the logo; while it runs
+only after a change, ATI4, ATI13 (bd xir.17.12.3: our Zimodem's
+FRANKLESS_MODULE, "esp12f" / "xhc3f", in lib/zimodem 11df8af; ERROR from
+older builds: modem_t.module empty) -> modem_glue.c found_module (by
+name; a flash's ROM chip too), the Modem panel's Firmware row
+(modempanel_status_t.module) and HWINFO; modem_glue_ssh_capable() false
+only for a known ESP8266. Started before the logo; while it runs
 modem_owns_line (main.c, SRAM; modem_glue_busy inline) keeps the terminal,
 SIO2, keys, dials and print jobs off the line. check_sram_only.py's
 OPTIONAL_COLD lets its cold patterns place nothing in builds without it.
@@ -808,8 +813,17 @@ UF2 in the latter).
   second text block before the printer's (SETTINGS_TEXT2_OFFSET, 'U',
   "type\0host": telnet_type override, empty = personality's VT100/VT52/
   ADM3A; telnet_host). `src/ui/telnetpanel.[ch]` (SET-UP's N, terminal
-  mode; rows Telnet, Terminal type, Host (Return: save as SET-UP's Return,
-  leave, dial), Call (Return: hang up)). F11 in terminal mode (dial_key via
+  mode; rows (Protocol,) Telnet, Terminal type, Host (Return: save as
+  SET-UP's Return, leave, dial), (User, Password,) Call (Return: hang up)).
+  SSH (bd xir.17.12, TELNETPANEL_SSH = WIFI_MODEM): field 29 call_proto
+  (SETTINGS_PROTO_TELNET / _SSH), ssh_user / ssh_password as parts 3-4 of
+  page 1's network block; under SSH the Telnet and Terminal type rows are
+  skipped, User/Password (stars) offered; telnetpanel_ssh_sendable (no @ :
+  " , in the user, @ " , in the password, " in the host); telnet_glue_dial
+  sends ATDS"user:password@host" (returns why not: modem_glue_ssh_capable,
+  the panel reopened at Host with it), call.ssh: telnet OFF for the call,
+  status line " | ssh" (TELNET_STATUS_SSH, lit while DCD). Zimodem's SSH
+  client asks for pty "vanilla". F11 in terminal mode (dial_key via
   usbkbd_set_reset_key; it sent ESC [ 23 ~ before) opens it direct (Esc
   leaves SET-UP, Return saves) at Host, or Call in a call.
   `apps/terminal/telnet_glue.c` (cold): ATD"host" raw (no T: Zimodem

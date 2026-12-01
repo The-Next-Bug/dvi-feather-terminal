@@ -52,7 +52,9 @@ static const module_t modules[] = {
 #endif
 };
 
-static const module_t *found_module; // NULL: not flashed since power-on
+// The module fitted: from the start-up's ATI13 (bd xir.17.12.3), or the ROM
+// loader's chip when it was flashed. NULL: not known (an older Zimodem).
+static const module_t *found_module;
 
 static const module_t *module_for_zmi(uint8_t zmi_chip) {
 	for (size_t i = 0; i < sizeof modules / sizeof modules[0]; ++i) {
@@ -72,9 +74,31 @@ static const module_t *module_for_chip(espflash_chip_t chip) {
 	return NULL;
 }
 
-// What HWINFO calls the module: the one found, else those the board takes.
+static const module_t *module_for_name(const char *name) {
+	for (size_t i = 0; i < sizeof modules / sizeof modules[0]; ++i) {
+		if (strcmp(modules[i].name, name) == 0) {
+			return &modules[i];
+		}
+	}
+	return NULL;
+}
+
+// What HWINFO and the Modem panel call the module: the one found, one
+// ATI13 named that the board does not take, else those the board takes.
 static const char *module_text(void) {
-	return found_module ? found_module->text : BOARD_MODEM_CHIPS_TEXT;
+	static char text[48];
+	if (found_module) {
+		return found_module->text;
+	}
+	if (modem.module[0]) {
+		snprintf(text, sizeof text, "module \"%s\" (not this board's)", modem.module);
+		return text;
+	}
+	return BOARD_MODEM_CHIPS_TEXT;
+}
+
+bool modem_glue_ssh_capable(void) {
+	return !found_module || found_module->chip != ESPFLASH_CHIP_ESP8266;
 }
 
 static void io_reset(void *ctx, bool hold) {
@@ -142,6 +166,10 @@ void modem_glue_poll(void) {
 	modem_poll(&modem, now);
 	serial_poll();
 	modem_owns_line = modem_busy(&modem);
+	if (modem.state == MODEM_READY && modem.module[0]) {
+		const module_t *m = module_for_name(modem.module);
+		found_module = m ? m : found_module;
+	}
 }
 
 const char *modem_glue_notice(void) {
@@ -468,6 +496,7 @@ static void panel_status(modempanel_status_t *st) {
 		.ip = modem.ip,
 		.version = modem.version,
 		.rom = modem.rom,
+		.module = found_module || modem.module[0] ? module_text() : NULL,
 		.problem = modem.problem,
 	};
 }
@@ -600,6 +629,10 @@ modem_status_t modem_glue_status(void) {
 }
 
 bool modem_glue_carrier(void) {
+	return false;
+}
+
+bool modem_glue_ssh_capable(void) {
 	return false;
 }
 

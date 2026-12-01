@@ -221,6 +221,7 @@ typedef enum {
 	TELNET_STATUS_WAITING, // auto or on, nothing negotiated yet
 	TELNET_STATUS_ACTIVE,  // the server negotiated
 	TELNET_STATUS_HANGUP,  // a hang-up's +++ and ATH under way
+	TELNET_STATUS_SSH,     // an SSH call dialed from the panel (telnet off for it)
 } telnet_status_t;
 
 void telnet_glue_init(void);  // after term_init, before the first apply_settings
@@ -229,7 +230,9 @@ void telnet_glue_apply(void); // the Telnet setting changed (apply_settings)
 size_t telnet_glue_filter(const uint8_t *in, size_t n, uint8_t *out);
 void telnet_glue_send(const uint8_t *data, size_t len); // keys and replies to the host
 void telnet_glue_poll(void);  // each main-loop pass: RIS, size, type, the hang-up
-bool telnet_glue_dial(const char *host); // ATD"host", telnet on for the call
+// ATD"host", telnet on for the call; or by settings.call_proto SSH,
+// ATDS"user:password@host" (telnet off). NULL: dialed, else why not.
+const char *telnet_glue_dial(const char *host);
 void telnet_glue_hangup(void);
 const char *telnet_glue_call(void);   // the call's host, NULL: none
 // A connection is open (a call dialed here, a server negotiating telnet,
@@ -281,6 +284,7 @@ typedef enum {
 
 modem_status_t modem_glue_status(void);
 bool modem_glue_carrier(void); // DCD active: the modem has a connection open
+bool modem_glue_ssh_capable(void); // the WiFi modem may have SSH: not a module known to be an ESP8266
 size_t modem_record(uint8_t *buf); // HWINFO_MODEM: none (0) without WIFI_MODEM
 
 // ---- printer_glue.c ----

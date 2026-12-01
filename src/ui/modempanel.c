@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <string.h>
 
+// A row's text from column LEFT up to the box's right side at 80 columns.
+#define MODEMPANEL_TEXT_MAX 77
+
 // The text starts inside the box (screen_frame).
 #define LEFT 1
 #define NAME_WIDTH 16
@@ -171,7 +174,11 @@ void modempanel_draw(const modempanel_t *p, screen_t *s, unsigned top, uint8_t f
 			st->ssid && st->ssid[0] ? ": set to " : "", st->ssid ? st->ssid : "");
 	}
 	screen_puts(s, LEFT, top + 8, text, fg, bg);
-	snprintf(text, sizeof text, "   Firmware  %.24s   boot: %.32s", or_none(st->version, "?"), or_none(st->rom, "?"));
+	// The module (bd xir.17.12.3), then the boot text when there is one
+	// (the ESP8266's; the C3's ROM talks at another rate): cut to the box.
+	snprintf(text, sizeof text, "   Firmware  %.24s on %.24s%s%.32s", or_none(st->version, "?"),
+		or_none(st->module, "?"), st->rom && st->rom[0] ? ", boot: " : "", st->rom ? st->rom : "");
+	text[MODEMPANEL_TEXT_MAX] = '\0';
 	screen_puts(s, LEFT, top + 9, text, fg, bg);
 	snprintf(text, sizeof text, "   Problem   %.60s", or_none(st->problem, "none"));
 	screen_puts(s, LEFT, top + 10, text, fg, bg);

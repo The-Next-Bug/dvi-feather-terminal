@@ -15,7 +15,7 @@
 - [SET-UP](terminal/setup.md)
 - [Status line](terminal/status-line.md)
 - [WiFi modem](terminal/wifi-modem.md)
-- [Telnet](terminal/telnet.md)
+- [Telnet and SSH](terminal/telnet.md)
 - [Terminal types](terminal/terminal-types.md)
 - [Colors and palettes](terminal/colors.md)
 - [Clock](terminal/clock.md)

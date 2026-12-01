@@ -195,7 +195,12 @@ the panel's Reset modem, the terminal:
    DTR on their pins, DTR hanging up a call,
 5. gives it the network (`ATW`) when it is not on it, and saves the
    settings in the module (`AT&W`) only after a change,
-6. reads its version and address.
+6. reads its version and address, and asks which module it is (`ATI13`,
+   the Zimodem builds released with this firmware: `esp12f` or `xhc3f`). The Modem
+   panel's Firmware row and HWINFO name it (`ESP32-C3 (xhc3f)`); an older
+   Zimodem answers `ERROR` and the module stays unknown until it is
+   flashed. The [Telnet panel](telnet.md#ssh) offers SSH unless the module
+   is known to be the ESP-12F.
 
 Meanwhile the status line starts with `WiFi modem: ` and the step
 (`resetting`, `starting`, `finding its rate`, `joining the network`,

@@ -5,7 +5,8 @@
 // the module, find it on the line (its ROM's boot text at 74880, then the
 // link rate, else a scan of the rates), move it to the link rate, give it
 // the settings the firmware needs (the profile) and the network, save them
-// in the module only when something changed. Portable C, host-tested
+// in the module only when something changed, then ask its version (ATI4)
+// and the module our build is for (ATI13). Portable C, host-tested
 // against a fake Zimodem (test_modem); apps/terminal/modem_glue.c runs it.
 //
 // The modem is our Zimodem build (lib/zimodem). While it starts the line is
@@ -40,6 +41,7 @@
 #define MODEM_VERSION_MAX 23
 #define MODEM_SSID_MAX 32
 #define MODEM_IP_MAX 15
+#define MODEM_MODULE_MAX 15
 
 typedef struct {
 	void *ctx;
@@ -90,6 +92,7 @@ typedef struct {
 	char version[MODEM_VERSION_MAX + 1]; // ATI4
 	char ssid[MODEM_SSID_MAX + 1];       // ATI3: the network it is set to
 	char ip[MODEM_IP_MAX + 1];           // ATI2: "0.0.0.0" when not joined
+	char module[MODEM_MODULE_MAX + 1];   // ATI13: "esp12f", "xhc3f" (bd xir.17.12.3); empty: an older build
 	const char *problem;                 // the last thing that went wrong, or NULL
 } modem_t;
 

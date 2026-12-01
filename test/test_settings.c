@@ -213,7 +213,7 @@ static void test_clock_settings(void) {
 			|| (f >= offsetof(settings_t, sound_level) && f <= offsetof(settings_t, sound_stereo));
 		bool hidden = f == offsetof(settings_t, display_was);
 		bool printer = f >= offsetof(settings_t, printer) && f <= offsetof(settings_t, printer_idle);
-		bool telnet = f == offsetof(settings_t, telnet);
+		bool telnet = f == offsetof(settings_t, telnet) || f == offsetof(settings_t, call_proto);
 		CHECK_EQ(settings_fields[f].page, panel ? SETTINGS_PAGE_CLOCK : hidden ? SETTINGS_PAGE_NONE
 			: printer ? SETTINGS_PAGE_PRINTER : telnet ? SETTINGS_PAGE_TELNET : SETTINGS_PAGE_MAIN);
 		hidden = hidden || printer || telnet; // not on SET-UP's rows
@@ -673,9 +673,23 @@ static void test_wifi_settings(void) {
 	settings_set_wifi_password(&in, "p@ss word 123");
 	settings_encode(&in, 7, rec);
 	CHECK_EQ(rec[SETTINGS_NET_OFFSET], 'N');
-	CHECK_EQ(rec[SETTINGS_NET_OFFSET + 1], 11 + 1 + 13);
+	CHECK_EQ(rec[SETTINGS_NET_OFFSET + 1], 11 + 1 + 13 + 2); // two empty SSH parts
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
+	// The SSH login after the network (bd xir.17.12).
+	settings_set_ssh_user(&in, "jo e");
+	settings_set_ssh_password(&in, "pass: word");
+	CHECK(strcmp(in.ssh_user, "joe") == 0); // no spaces in a user
+	in.call_proto = SETTINGS_PROTO_SSH;
+	settings_encode(&in, 7, rec);
+	CHECK_EQ(rec[SETTINGS_NET_OFFSET + 1], 11 + 1 + 13 + 1 + 3 + 1 + 10);
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK(memcmp(&in, &out, sizeof in) == 0);
+	CHECK_EQ(out.call_proto, SETTINGS_PROTO_SSH);
+	settings_set_ssh_user(&in, "");
+	settings_set_ssh_password(&in, "");
+	in.call_proto = SETTINGS_PROTO_TELNET;
+	settings_encode(&in, 7, rec);
 	// Page 0 does not depend on the network.
 	settings_encode(&plain, 7, rec_plain);
 	CHECK(memcmp(rec, rec_plain, SETTINGS_PAGE0_SIZE) == 0);
@@ -710,8 +724,8 @@ static void test_wifi_settings(void) {
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
 	CHECK_EQ(rec[SETTINGS_RECORD_SIZE - 1], 0xff);
-	// A later firmware's block with more parts: the first two are read.
-	static const char later[] = "lab\0secret12\0" "static\0" "10.0.0.5";
+	// A later firmware's block with more parts: the first four are read.
+	static const char later[] = "lab\0secret12\0" "me\0" "pw\0" "10.0.0.5";
 	uint8_t *n = rec + SETTINGS_NET_OFFSET;
 	memset(n, 0xff, SETTINGS_RECORD_SIZE - SETTINGS_NET_OFFSET);
 	n[0] = 'N';
@@ -724,6 +738,8 @@ static void test_wifi_settings(void) {
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(strcmp(out.wifi_ssid, "lab") == 0);
 	CHECK(strcmp(out.wifi_password, "secret12") == 0);
+	CHECK(strcmp(out.ssh_user, "me") == 0);
+	CHECK(strcmp(out.ssh_password, "pw") == 0);
 	// No NUL at all: the SSID only.
 	n[1] = 3;
 	crc = crc32_update(0, n + 6, 3);
@@ -733,6 +749,17 @@ static void test_wifi_settings(void) {
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(strcmp(out.wifi_ssid, "lab") == 0);
 	CHECK_EQ(out.wifi_password[0], '\0');
+	CHECK_EQ(out.ssh_user[0], '\0');
+	// An older block: the SSID and password only, no SSH login.
+	n[1] = 12;
+	crc = crc32_update(0, n + 6, 12);
+	for (unsigned i = 0; i < 4; ++i) {
+		n[2 + i] = (uint8_t)(crc >> 8 * i);
+	}
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK(strcmp(out.wifi_password, "secret12") == 0);
+	CHECK_EQ(out.ssh_user[0], '\0');
+	CHECK_EQ(out.ssh_password[0], '\0');
 }
 
 int main(void) {

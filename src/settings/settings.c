@@ -24,7 +24,7 @@ _Static_assert(HEADER_SIZE + SETTINGS_FIELDS <= SETTINGS_TEXT2_OFFSET, "the payl
 #if WIFI_MODEM
 #define NET_MAGIC 'N'
 // What the network block holds now (it may grow: SETTINGS_NET_TEXT_MAX).
-#define NET_LEN_MAX (SETTINGS_SSID_MAX + 1 + SETTINGS_PASSWORD_MAX)
+#define NET_LEN_MAX (SETTINGS_SSID_MAX + 1 + SETTINGS_PASSWORD_MAX + 1 + SETTINGS_SSH_USER_MAX + 1 + SETTINGS_SSH_PASSWORD_MAX)
 _Static_assert(NET_LEN_MAX <= SETTINGS_NET_TEXT_MAX && SETTINGS_NET_TEXT_MAX <= 255, "the network block fits page 1");
 #endif
 
@@ -101,6 +101,7 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 		WIFI_MODEM ? SETTINGS_PAGE_MAIN : SETTINGS_PAGE_NONE},
 	{"Character set", 2, {SETTINGS_CHARSET_UTF8, SETTINGS_CHARSET_LATIN1}, {"UTF-8", "Latin-1"},
 		SETTINGS_PAGE_MAIN},
+	{"Protocol", 2, {SETTINGS_PROTO_TELNET, SETTINGS_PROTO_SSH}, {"telnet", "SSH"}, SETTINGS_PAGE_TELNET},
 };
 
 // SET-UP's rows: the line's settings together (the Port first, in
@@ -253,6 +254,14 @@ void settings_set_wifi_ssid(settings_t *s, const char *ssid) {
 void settings_set_wifi_password(settings_t *s, const char *password) {
 	set_text(s->wifi_password, SETTINGS_PASSWORD_MAX, password, true);
 }
+
+void settings_set_ssh_user(settings_t *s, const char *user) {
+	set_text(s->ssh_user, SETTINGS_SSH_USER_MAX, user, false);
+}
+
+void settings_set_ssh_password(settings_t *s, const char *password) {
+	set_text(s->ssh_password, SETTINGS_SSH_PASSWORD_MAX, password, true);
+}
 #endif
 
 void settings_encode(const settings_t *s, uint32_t seq, uint8_t out[SETTINGS_RECORD_SIZE]) {
@@ -283,15 +292,23 @@ void settings_encode(const settings_t *s, uint32_t seq, uint8_t out[SETTINGS_REC
 	memcpy(u + 7 + type_len, s->telnet_host, host_len);
 	put32(u + 2, crc32_update(0, u + 6, u[1]));
 #if WIFI_MODEM
+	// NUL-separated: the SSID, the password, the SSH user and password.
 	uint8_t *n = out + SETTINGS_NET_OFFSET;
-	size_t ssid_len = strnlen(s->wifi_ssid, SETTINGS_SSID_MAX);
-	size_t pass_len = strnlen(s->wifi_password, SETTINGS_PASSWORD_MAX);
+	const char *parts[] = {s->wifi_ssid, s->wifi_password, s->ssh_user, s->ssh_password};
+	const size_t maxes[] = {SETTINGS_SSID_MAX, SETTINGS_PASSWORD_MAX, SETTINGS_SSH_USER_MAX,
+		SETTINGS_SSH_PASSWORD_MAX};
+	size_t net_len = 0;
+	for (size_t i = 0; i < 4; ++i) {
+		size_t part = strnlen(parts[i], maxes[i]);
+		if (i) {
+			n[6 + net_len++] = '\0';
+		}
+		memcpy(n + 6 + net_len, parts[i], part);
+		net_len += part;
+	}
 	n[0] = NET_MAGIC;
-	n[1] = (uint8_t)(ssid_len + 1 + pass_len);
-	memcpy(n + 6, s->wifi_ssid, ssid_len);
-	n[6 + ssid_len] = '\0';
-	memcpy(n + 7 + ssid_len, s->wifi_password, pass_len);
-	put32(n + 2, crc32_update(0, n + 6, n[1]));
+	n[1] = (uint8_t)net_len;
+	put32(n + 2, crc32_update(0, n + 6, net_len));
 #endif
 }
 
@@ -339,9 +356,17 @@ static void decode_net(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
 	char text[SETTINGS_NET_TEXT_MAX + 1];
 	memcpy(text, n + 6, len);
 	text[len] = '\0';
-	size_t ssid_len = strnlen(text, len);
-	settings_set_wifi_ssid(s, text);
-	settings_set_wifi_password(s, ssid_len < len ? text + ssid_len + 1 : "");
+	// The parts in order; those after the block's end stay empty.
+	const char *part[4] = {"", "", "", ""};
+	size_t at = 0;
+	for (size_t i = 0; i < 4 && at <= len; ++i) {
+		part[i] = text + at;
+		at += strnlen(text + at, len - at) + 1;
+	}
+	settings_set_wifi_ssid(s, part[0]);
+	settings_set_wifi_password(s, part[1]);
+	settings_set_ssh_user(s, part[2]);
+	settings_set_ssh_password(s, part[3]);
 }
 #endif
 
