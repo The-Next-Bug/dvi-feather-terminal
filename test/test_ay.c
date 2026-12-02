@@ -106,9 +106,17 @@ static int16_t level_of(unsigned v) {
 
 static int16_t levels[16];
 
-static void test_levels(void) {
+// The 16 volume levels as rendered, for volume_of (every test using it
+// measures them first: each runs alone too).
+static void measure_levels(void) {
 	for (unsigned v = 0; v < 16; ++v) {
 		levels[v] = level_of(v);
+	}
+}
+
+static void test_levels(void) {
+	measure_levels();
+	for (unsigned v = 0; v < 16; ++v) {
 		if (v > 0) {
 			CHECK(levels[v] > levels[v - 1]);
 		}
@@ -154,6 +162,7 @@ static unsigned shape_step(unsigned shape, unsigned k) {
 
 // A tick a frame and EP 1 (a step every second tick): frame 2k holds step k.
 static void test_envelope_shapes(void) {
+	measure_levels();
 	for (unsigned shape = 0; shape < 16; ++shape) {
 		start(8 * RATE, false);
 		ay_write(&ay, AY_MIXER, 0x3f);

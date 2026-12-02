@@ -10,6 +10,11 @@ void diskio_ram_free(void);
 void diskio_ram_init_drive(unsigned pdrv, size_t sectors);
 void diskio_ram_free_drive(unsigned pdrv);
 
+// A copy of a drive's sectors, and the drive put back to it (the same size
+// again; bd 55t: each test starts from the same card).
+void diskio_ram_save(unsigned pdrv);
+void diskio_ram_restore(unsigned pdrv);
+
 // The most sectors one disk_write was given since the last call.
 unsigned diskio_ram_max_write(void);
 

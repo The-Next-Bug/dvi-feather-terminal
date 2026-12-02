@@ -76,6 +76,10 @@ void host_ay_clear(void);
 uint64_t host_clock_us(void);
 void clear_screen(void);
 
+// Every host_* setting above back to how the program starts (bd 55t: no
+// test sees another's), the screen cleared.
+void host_reset(void);
+
 // Run until the console shows text (after what was there already) or the
 // machine stops; at most `seconds` (times a slack for a loaded host).
 machine_state_t run_until(const char *text, double seconds);
