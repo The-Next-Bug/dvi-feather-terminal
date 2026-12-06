@@ -1139,8 +1139,12 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   `src/machine/cpm/`: our 62K CP/M 2.2 (bios.asm 8-drive BIOS picking the DPB per
   drive at SELDSK, READER/PUNCH on SIO2 (bd qtq; IOBYTE ignored, LIST a
   stub; PIP PUN: adds 40 NULs of leader before and after), boot.asm), assembled at build time by build.sh with
-  z80pack's z80asm built by the host cc; CCP+BDOS = picosim's 64K cpm.bin
-  relocated with ccpbdos.rel (from MOVCPM 62 *); diskimg_gen.py --system
+  z80pack's z80asm built by the host cc; CCP+BDOS from DRI's sources
+  (lib/dri-cpm/cpm22 OS2CCP/OS3BDOS, bd y6u.2): cpm22/build.sh runs DRI's
+  MAC under picosim's CP/M 2.2 in cpmrun on copies with the origins for
+  CPM22_MSIZE (diskimg.cmake, = boot.asm/bios.asm MSIZE), hex2bin.py ->
+  ccpbdos.bin; at 64K picosim's old cpm.bin byte for byte (its rubout
+  change is a marked local change in OS3BDOS.ASM); diskimg_gen.py --system
   writes the system tracks of CPM22 (README there); worms.asm (Z80
   mnemonics) -> WORMS.COM, put on CPM22 by diskimg_gen.py --file (writes
   into the 8" CP/M directory); host tests in test_machine (machine_host

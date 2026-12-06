@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compress CP/M disk images into a C source for the firmware (diskimg.h).
 
-Usage: diskimg_gen.py OUTPUT.c [--system NAME BOOT BIOS CPMBIN RELOC MSIZE]
+Usage: diskimg_gen.py OUTPUT.c [--system NAME BOOT BIOS CCPBDOS]
                         [--delete NAME CPMNAME ...]
                         [--file NAME CPMNAME HOSTFILE ...]
                         NAME=IMAGE [NAME=IMAGE ...]
@@ -18,11 +18,9 @@ compile it as ordinary const data.
 
 --system puts a CP/M 2.2 system on the system tracks of image NAME (an 8"
 floppy: 128-byte sectors stored track by track): the boot loader BOOT in
-sector 1, then the CCP and BDOS from CPMBIN (z80pack's 64K cpm.bin, CCP at
-offset 0x880) moved to MSIZE K with the relocation bitmap RELOC (one bit
-per byte, set where the byte is the high byte of an address in CCP/BDOS;
-made by comparing with MOVCPM's 62K output, see src/machine/cpm/README.md), then
-the BIOS BIOS (src/machine/cpm/build.sh).
+sector 1, then the CCP and BDOS CCPBDOS (5632 bytes, assembled for the
+system's memory size from DRI's sources by src/machine/cpm/cpm22/build.sh),
+then the BIOS BIOS (src/machine/cpm/build.sh).
 
 The file system steps work on an 8" floppy or an 8 MB hard disk image
 (the layout comes from the size).
@@ -63,28 +61,20 @@ def decompress(src, size):
 
 
 SECTOR = 128
-CCPBDOS_OFFSET = 0x880   # in cpm.bin
 CCPBDOS_SIZE = 44 * SECTOR
-CPMBIN_MSIZE = 64
 SYSTEM_SECTORS = 2 * 26  # two tracks of an 8" floppy
 
 
-def put_system(image, boot_file, bios_file, cpm_file, reloc_file, msize):
+def put_system(image, boot_file, bios_file, ccpbdos_file):
     """CP/M on the system tracks of image (a bytearray)."""
     with open(boot_file, "rb") as f:
         boot = f.read()
     with open(bios_file, "rb") as f:
         bios = f.read()
-    with open(cpm_file, "rb") as f:
-        ccpbdos = bytearray(f.read()[CCPBDOS_OFFSET:CCPBDOS_OFFSET + CCPBDOS_SIZE])
-    with open(reloc_file, "rb") as f:
-        reloc = f.read()
-    if len(ccpbdos) != CCPBDOS_SIZE or len(reloc) * 8 != CCPBDOS_SIZE:
-        sys.exit("cpm.bin or the relocation bitmap is the wrong size")
-    pages = (msize - CPMBIN_MSIZE) * 4
-    for i in range(CCPBDOS_SIZE):
-        if reloc[i // 8] & (0x80 >> (i % 8)):
-            ccpbdos[i] = (ccpbdos[i] + pages) & 0xff
+    with open(ccpbdos_file, "rb") as f:
+        ccpbdos = f.read()
+    if len(ccpbdos) != CCPBDOS_SIZE:
+        sys.exit(f"{ccpbdos_file}: the CCP and BDOS are {CCPBDOS_SIZE} bytes")
     if len(boot) > SECTOR:
         sys.exit("boot loader over one sector")
     system = boot.ljust(SECTOR, b"\0") + ccpbdos + bios
@@ -348,8 +338,8 @@ def main():
     args = sys.argv[2:]
     system = None
     if args and args[0] == "--system":
-        system = args[1:7]
-        args = args[7:]
+        system = args[1:5]
+        args = args[5:]
     deletions = []
     while args and args[0] == "--delete":
         deletions.append(args[1:3])
@@ -367,7 +357,7 @@ def main():
             data = f.read()
         data = bytearray(data)
         if system and system[0] == name:
-            put_system(data, *system[1:5], int(system[5]))
+            put_system(data, *system[1:4])
         for image_name, cpm_name in deletions:
             if image_name == name:
                 delete_file(data, cpm_name)

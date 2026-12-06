@@ -57,5 +57,20 @@ cpm2000s.zip (the year-2000 sources alone, already in cpm3src.zip).
 
 ## Local changes
 
-None. A change to a file here is marked in the file and listed here with
-its bd issue.
+A change to a file here is marked in the file (`local:`) and listed here
+with its bd issue.
+
+- `cpm22/OS3BDOS.ASM`: rubout (DEL) in console line input erases the
+  last character, as backspace does (a jump to the backspace code,
+  label `backx1`), instead of echoing it; z80pack picosim's change,
+  found by comparing (bd y6u.2): with it, the CCP and BDOS assembled at
+  64K are picosim's `cpm.bin` byte for byte.
+
+## How the build uses these files
+
+- `cpm22/OS2CCP.ASM`, `cpm22/OS3BDOS.ASM`: CPM22's CCP and BDOS,
+  assembled by DRI's MAC under CP/M 2.2 on the Z80 machine for 62K
+  (`src/machine/cpm/cpm22/build.sh`, bd y6u.2; copies with the origins
+  for the memory size). z80pack's z80asm cannot take DRI's syntax (`!`
+  between statements, indented labels, long names), so MAC assembles
+  every DRI CP/M 2.2 part.

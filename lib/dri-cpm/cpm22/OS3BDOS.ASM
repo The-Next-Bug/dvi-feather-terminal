@@ -311,6 +311,7 @@ read:	;read to info address (max length, current length, buffer)
 			cpi lf! jz readen ;also end of line
 			cpi ctlh! jnz noth ;backspace?
 			;do we have any characters to back over?
+		backx1:	;local: rubout jumps here (bd y6u.2)
 			mov a,b! ora a! jz readnx
 			;characters remain in buffer, backup one
 			dcr b ;remove one character
@@ -320,12 +321,9 @@ read:	;read to info address (max length, current length, buffer)
 		noth:
 			;not a backspace
 			cpi rubout! jnz notrub ;rubout char?
-			;rubout encountered, rubout if possible
-			mov a,b! ora a! jz readnx ;skip if len=0
-			;buffer has characters, resend last char
-			mov a,m! dcr b! dcx h ;A = last char
-			;blen=blen-1, next to fill - 1 decremented
-			jmp rdech1 ;act like this is an echo
+;local: z80pack picosim's change (bd y6u.2): rubout acts as backspace
+;(erases the last character) instead of echoing it
+			jmp backx1
 ;
 		notrub:
 			;not a rubout character, check end line

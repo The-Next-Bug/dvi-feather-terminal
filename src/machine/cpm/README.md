@@ -11,10 +11,18 @@ hold an 8" floppy, a 4 MB or an 8 MB hard disk image (`src/disks/drives.h`).
    tables fit the 7 sectors left on the two system tracks and that its data
    area (8 x 255-byte allocation vectors, 8 x 16-byte check vectors) ends
    below the boot ROM page at FF00H.
-2. `src/disks/diskimg_gen.py --system` takes the CCP and BDOS from z80pack's 64K
-   `picosim/srccpm2/cpm.bin`, moves them down to 62K with the relocation
-   bitmap `ccpbdos.rel`, and writes loader, CCP, BDOS and BIOS to the system
-   tracks before compressing the image.
+2. `cpm22/build.sh` assembles the CCP and BDOS from Digital Research's
+   sources (`lib/dri-cpm/cpm22`: `OS2CCP.ASM`, `OS3BDOS.ASM`; bd y6u.2)
+   for 62K with DRI's MAC, run under picosim's CP/M 2.2 on the Z80 machine
+   (`cpm3/cpmrun.c`, below): copies of the sources get the CCP's and
+   BDOS's origins for the memory size (DRI's are 0000H and 0800H, which
+   MOVCPM relocated), MAC's HEX files become `ccpbdos.bin` (`hex2bin.py`).
+   `src/disks/diskimg_gen.py --system` writes loader, CCP, BDOS and BIOS
+   to the system tracks before compressing the image. The BDOS carries
+   picosim's one change, marked in the source: rubout (DEL) erases the
+   last character, as backspace does, instead of echoing it. At 64K the
+   build is picosim's `cpm.bin` byte for byte, and at 62K the system the
+   relocation bitmap made from it before.
 3. `build.sh` also assembles `worms.asm`, `xls.asm`, `xpip.asm` and
    `xera.asm` (Z80 mnemonics; the last three include `xfer.inc`, the port 10 constants and a
    command-tail parser for `SD:`/`USB:` specs, so z80asm runs from this
@@ -40,13 +48,9 @@ hold an 8" floppy, a 4 MB or an 8 MB hard disk image (`src/disks/drives.h`).
    next line's first word); a `===` line starts the shadow screens, which
    F83 finds at the screen's number + half the file.
 
-`ccpbdos.rel` has one bit per byte of the 5632-byte CCP+BDOS, set where the
-byte is the high byte of an address inside them. It was made once by running
-`MOVCPM 62 *` (from the same disk) in the emulator and comparing its CCP+BDOS
-(memory 0980H, as `SAVE 34 CPM62.COM` would store them) with the 64K ones:
-the 1072 bytes that differ all differ by exactly 8 pages, the 2 KB the system
-moved. Any other size could be made the same way; `MSIZE` in `boot.asm` and
-`bios.asm` and the 62 in `src/disks/diskimg.cmake` must agree.
+The memory size, 62K, is `CPM22_MSIZE` in `src/disks/diskimg.cmake`
+(passed to `cpm22/build.sh`) and `MSIZE` in `boot.asm` and `bios.asm`:
+all three must agree.
 
 The BIOS asks the machine's port 8 for the format of the image on a drive
 when CP/M selects it (`machine.h`) and fills in that drive's disk parameter

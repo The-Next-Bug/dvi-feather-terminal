@@ -1,0 +1,15 @@
+# cpmrun script (build.sh): DRI's MAC assembles the CCP and BDOS on B:
+# under picosim's CP/M 2.2 (MAC.COM on A:). $PZ SZ: no listing or
+# symbol file, the HEX file on B:.
+! ERROR
+! NO SOURCE FILE
+! DISK FULL
+> A>
+< B:
+> B>
+< A:MAC CCP $PZ SZ
+> END OF ASSEMBLY
+> B>
+< A:MAC BDOS $PZ SZ
+> END OF ASSEMBLY
+> B>

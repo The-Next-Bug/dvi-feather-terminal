@@ -132,6 +132,24 @@ add_custom_command(
   COMMENT "Making CP/M 3's CPM3.SYS (RMAC, LINK, GENCPM on the Z80 machine)"
   VERBATIM)
 
+# CP/M 2.2's CCP and BDOS from DRI's sources (lib/dri-cpm/cpm22, bd y6u.2),
+# assembled for CPM22_MSIZE K by DRI's MAC under CP/M 2.2 on the Z80 machine
+# (src/machine/cpm/cpm22/build.sh, with the CP/M 3 step's cpmrun). The
+# boot loader and BIOS (boot.asm, bios.asm: MSIZE) must agree with it.
+set(CPM22_MSIZE 62)
+set(DRI_CPM_DIR "${CMAKE_CURRENT_LIST_DIR}/../../lib/dri-cpm")
+set(CPM22_OUT "${GENERATED}/cpm22")
+add_custom_command(
+  OUTPUT ${CPM22_OUT}/ccpbdos.bin
+  COMMAND ${CMAKE_COMMAND} -E env CPMRUN=${CPM3_OUT}/cpmrun PYTHON=${Python3_EXECUTABLE}
+    ${CPM_DIR}/cpm22/build.sh ${CPM22_OUT} ${CPM22_MSIZE}
+  DEPENDS ${CPM_DIR}/cpm22/build.sh ${CPM_DIR}/cpm22/mac.run ${CPM_DIR}/hex2bin.py
+    ${DRI_CPM_DIR}/cpm22/OS2CCP.ASM ${DRI_CPM_DIR}/cpm22/OS3BDOS.ASM
+    ${CPM3_OUT}/cpmrun ${DISKIMG_GEN} ${Z80PACK_DIR}/picosim/disks/cpm22.dsk
+    ${Z80PACK_DIR}/picosim/disks/empty.dsk
+  COMMENT "Assembling CP/M 2.2's CCP and BDOS from DRI's sources (MAC on the Z80 machine)"
+  VERBATIM)
+
 # F83.COM with VIEWDRV.BLK loaded, saved by F83 under CP/M 2.2 with the
 # CP/M 3 step's cpmrun.
 set(F83_SRC "${CPM_DIR}/f83")
@@ -206,8 +224,7 @@ add_custom_command(
   COMMENT "Rendering AYPLAY's tunes"
   VERBATIM)
 
-set(DISKIMG_SYSTEM --system CPM22 ${CPM_OUT}/boot.bin ${CPM_OUT}/bios.bin
-  ${Z80PACK_DIR}/picosim/srccpm2/cpm.bin ${CPM_DIR}/ccpbdos.rel 62)
+set(DISKIMG_SYSTEM --system CPM22 ${CPM_OUT}/boot.bin ${CPM_OUT}/bios.bin ${CPM22_OUT}/ccpbdos.bin)
 # Our programs on the CPM22 disk; z80pack's XDIR.COM comes off it (it
 # refuses drives other than A and B; DIR and STAT cover all eight).
 # TERMTEST (the terminal's personalities) and ALTSCR (the alternate
@@ -291,7 +308,7 @@ add_custom_command(
     ${DISKIMG_IMAGES}
   DEPENDS ${DISKIMG_GEN} ${_diskimg_files} ${CPM_OUT}/boot.bin ${CPM_OUT}/bios.bin ${CPM_OUT}/worms.com
     ${CPM_OUT}/xls.com ${CPM_OUT}/xpip.com ${CPM_OUT}/xera.com ${CPM_OUT}/termtest.com
-    ${CPM_OUT}/altscr.com ${CPM_OUT}/mem.com ${CPM_OUT}/hwinfo.com ${CPM_OUT}/aytest.com ${CPM_OUT}/ayplay.com ${CPM_OUT}/aytrack.com ${Z80PACK_DIR}/picosim/srccpm2/cpm.bin ${CPM_DIR}/ccpbdos.rel
+    ${CPM_OUT}/altscr.com ${CPM_OUT}/mem.com ${CPM_OUT}/hwinfo.com ${CPM_OUT}/aytest.com ${CPM_OUT}/ayplay.com ${CPM_OUT}/aytrack.com ${CPM22_OUT}/ccpbdos.bin
     ${CPM3_OUT}/cpm3.sys ${CPM3_OUT}/vt100dyn.com ${CPM3_OUT}/profile.sub
     ${CPM3_OUT}/readme.txt ${GENERATED}/cpm32.dsk ${GENERATED}/f83.dsk ${_f83_paths} ${_ws4_paths} ${TUNES}
   COMMENT "Compressing the built-in CP/M disk images"
