@@ -65,7 +65,7 @@ Everything installs under `.toolchain/` (git-ignored); there is no system
 CMake or Arm GCC on the dev host. Use the scripts:
 
 ```bash
-git submodule update --init          # lib/pico-sdk (2.3.1) and lib/tinyusb, not pico-sdk's submodules (lib/z80pack is vendored)
+git submodule update --init          # lib/pico-sdk (2.3.1), lib/tinyusb, lib/zimodem, lib/c-ports (PL/M-80 tools, bd y6u.6; lib/intel80tools has plm80.lib's source), not pico-sdk's submodules (lib/z80pack is vendored)
 scripts/setup-toolchain.sh           # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook (toolchain.env; one by name: setup-toolchain.sh mdbook)
 scripts/test.sh                      # host unit tests (gcc + ASan/UBSan): board (test_board.sh on every board header), screen, palette, vtparse, term, raster, keyboard, blank, keyname, settings, setup, splash, clock, ay (the AY-3-8910's tones, noise, envelopes, levels), rtc (the RTC chip drivers on a fake register bus), xonxoff (the XON/XOFF decisions), sdformat (card formats on a sparse disk), uf2, lz, xfer (port 10's files on a FAT12 RAM volume), usbvol (which stick is USB:), zmi (the modem's image container), espflash (writing it through the ESP8266 ROM loader, a fake ROM), machine (boots CP/M 2.2 from a FAT32 RAM volume); ALONE_TESTS=1 also runs each test on its own (test/test_alone.sh, minutes; CI does)
 CPU_TESTS=1 scripts/test.sh          # also the Z80 exercisers (test_cpu, ~3 min, optimized, no sanitizers): EXZ80DOC, EXZ80ALL and CPUTEST under CP/M; build/test/test_cpu <PROGRAM> runs any program on B:

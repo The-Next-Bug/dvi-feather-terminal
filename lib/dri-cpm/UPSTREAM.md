@@ -103,3 +103,12 @@ with its bd issue.
   ones either; they stay picosim's binaries. The RSXes (`DIRLBL`,
   `GETRSX`, `PUTRSX`, `SUBRSX`) wait for the PL/M programs that carry
   them (bd y6u.8).
+- The PL/M programs (bd y6u.6): Ogden's C ports of Intel's PL/M-80
+  tools (`lib/c-ports`) with `plm80.lib` built from
+  `lib/intel80tools`, by `src/machine/cpm/plm80/build.sh`. Run on
+  Elliott's `*.MAK` recipes they make every CP/M 3 PL/M program
+  picosim's byte for byte (`ERASE.MAK` linked in the shipped file's
+  order); CP/M 2.2's PIP and LOAD are DRI's files, STAT, ED and SUBMIT
+  need PL/M-80 V3.1, which c-ports lacks. Details:
+  `lib/intel80tools/UPSTREAM.md`. Wired into the disks in bd y6u.8
+  (CP/M 3) and y6u.7 (CP/M 2.2).

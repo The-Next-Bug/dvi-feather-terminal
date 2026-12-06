@@ -58,6 +58,23 @@ Z80 machine's monitor can write to an SD card:
   abandonware: MicroPro is long gone, and the CP/M versions have not
   been sold or supported for decades.
 
+## Build tools
+
+Used on the build host only; nothing of them is in the firmware.
+
+- PL/M-80 toolchain (bd y6u.6): Mark Ogden's C ports of Intel's ISIS-II
+  PL/M-80, ASM80, LINK, LOCATE, OBJHEX and LIB
+  ([c-ports](https://github.com/ogdenpm/c-ports), the submodule
+  `lib/c-ports`, not in the release's `source/`). Its COPYING is GPL-2.0;
+  its files say they are "released for academic interest and personal
+  use only" (the originals are Intel's).
+- PL/M-80's run-time library: Ogden's reconstructed source of Intel's
+  `PLM80.LIB` (`lib/intel80tools/plm80.lib_all.src`, from
+  [intel80tools](https://github.com/ogdenpm/intel80tools); see its
+  `UPSTREAM.md`), released by him "for hobbyist use and academic
+  interest". Its routines are linked into DRI's PL/M programs, as Intel's
+  were into the CP/M binaries the disks carry.
+
 ## WiFi modem firmware
 
 `modem/zimodem.bin` in the release ZIP is a separate program: the firmware

@@ -16,7 +16,9 @@
 # BDOS modules RESBDOS3.SPR and BNKBDOS3.SPR, CCP.COM, CPMLDR.REL; its
 # log OUTDIR/dri3.log). Fails if a step reports an error or the
 # common part of the system grows (the TPA must stay 61K). Run by
-# src/disks/diskimg.cmake (PYTHON: the interpreter for diskimg_gen.py).
+# src/disks/diskimg.cmake (PYTHON: the interpreter for diskimg_gen.py;
+# PLM80: the PL/M-80 toolchain's directory, src/machine/cpm/plm80/build.sh's
+# output, for the PL/M programs' recipes, bd y6u.8).
 set -euo pipefail
 
 out="$1"

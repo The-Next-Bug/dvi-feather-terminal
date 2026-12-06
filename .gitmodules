@@ -8,3 +8,6 @@
 	path = lib/zimodem
 	url = https://github.com/arlaneenalra/Zimodem.git
 	branch = frankless-build
+[submodule "lib/c-ports"]
+	path = lib/c-ports
+	url = https://github.com/ogdenpm/c-ports.git

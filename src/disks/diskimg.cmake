@@ -113,6 +113,27 @@ add_custom_command(
     ${_z80asm_sources}
   COMMENT "Assembling the CP/M 2.2 boot loader and BIOS, and our CP/M programs"
   VERBATIM)
+# The PL/M-80 toolchain for DRI's PL/M programs (bd y6u.6): c-ports'
+# plm80c, asm80, link, locate, objhex and lib (lib/c-ports, a submodule),
+# built with the host C compiler, and plm80.lib from its reconstructed
+# source (lib/intel80tools). The CP/M 3 step gets it as PLM80 (its PL/M
+# recipes: bd y6u.8).
+set(PLM80_DIR "${CPM_DIR}/plm80")
+set(PLM80_OUT "${GENERATED}/plm80")
+set(_cports "${CMAKE_CURRENT_LIST_DIR}/../../lib/c-ports")
+file(GLOB _cports_sources
+  "${_cports}/plm80c/*.[ch]" "${_cports}/asm80/*.[ch]" "${_cports}/link/*.[ch]"
+  "${_cports}/locate/*.[ch]" "${_cports}/objhex/*.[ch]" "${_cports}/lib/*.[ch]"
+  "${_cports}/shared/*.[ch]" "${_cports}/utility/*.[ch]" "${_cports}/Linux/*/Makefile")
+set(PLM80_TOOLS ${PLM80_OUT}/plm80c ${PLM80_OUT}/asm80 ${PLM80_OUT}/link ${PLM80_OUT}/locate
+  ${PLM80_OUT}/objhex ${PLM80_OUT}/lib ${PLM80_OUT}/plm80.lib)
+add_custom_command(
+  OUTPUT ${PLM80_TOOLS}
+  COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} PYTHON=${Python3_EXECUTABLE} ${PLM80_DIR}/build.sh ${PLM80_OUT}
+  DEPENDS ${PLM80_DIR}/build.sh ${_cports_sources}
+    ${CMAKE_CURRENT_LIST_DIR}/../../lib/intel80tools/plm80.lib_all.src
+  COMMENT "Building the PL/M-80 toolchain (c-ports) and plm80.lib"
+  VERBATIM)
 # CP/M 3's CPM3.SYS with our banked BIOS (drives A-H, hard disks: bd
 # f8w.4), made by DRI's RMAC, LINK and GENCPM running on the Z80 machine on
 # the build host (src/machine/cpm/cpm3/build.sh, bd f8w.3), from BDOS
@@ -143,8 +164,9 @@ add_custom_command(
   OUTPUT ${CPM3_OUT}/cpm3.sys ${CPM3_OUT}/vt100dyn.com ${CPM3_OUT}/profile.sub ${CPM3_OUT}/readme.txt
     ${CPM3_OUT}/cpm3gen.dsk ${CPM3_OUT}/cpmrun ${CPM3_OUT}/resbdos3.spr ${CPM3_OUT}/bnkbdos3.spr
     ${CPM3_OUT}/cpmldr.rel ${_dri3_outputs}
-  COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} PYTHON=${Python3_EXECUTABLE} ${CPM3_DIR}/build.sh ${CPM3_OUT}
-  DEPENDS ${CPM3_DIR}/build.sh ${CPM3_DIR}/cpmrun.c ${CPM3_DIR}/sysgen.run ${CPM3_DIR}/bnkbios3.asm
+  COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} PYTHON=${Python3_EXECUTABLE} PLM80=${PLM80_OUT}
+    ${CPM3_DIR}/build.sh ${CPM3_OUT}
+  DEPENDS ${PLM80_TOOLS} ${CPM3_DIR}/build.sh ${CPM3_DIR}/cpmrun.c ${CPM3_DIR}/sysgen.run ${CPM3_DIR}/bnkbios3.asm
     ${CPM3_DIR}/gencpm.dat ${CPM3_DIR}/profile.sub ${CPM3_DIR}/readme.txt ${CPM3_DIR}/dri3.py
     ${_dri_cpm3_sources} ${DISKIMG_GEN} ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.c
     ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.h ${_machine_sources}
