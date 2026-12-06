@@ -83,8 +83,9 @@ with its bd issue.
   every DRI CP/M 2.2 part.
 - `cpm3/`: John Elliott's `MAKEFILE` recipes, run by
   `src/machine/cpm/cpm3/dri3.py` with the tree's RMAC, MAC and LINK under
-  CP/M 3 on the Z80 machine (bd y6u.11), each output compared with
-  picosim's: `RESBDOS3.SPR` (`RESBDOS.ASM`) and `BNKBDOS3.SPR`
+  CP/M 3 on the Z80 machine (bd y6u.11). Each output was compared with
+  picosim's when its recipe went in (`dri3.py --compare`, which the build
+  does not run, so these sources can be changed): `RESBDOS3.SPR` (`RESBDOS.ASM`) and `BNKBDOS3.SPR`
   (`CPMBDOS2.ASM` + `CONBDOS.ASM` + `BDOS30.ASM`; bd y6u.3), `CCP.COM`
   (`LOADER3.ASM`, `CCP3.ASM`, `CCPDATE.ASM`, put together by SID as
   `CCP.MAK` does) and `CPMLDR.REL` (`CPMLDR.ASM`; bd y6u.4), all

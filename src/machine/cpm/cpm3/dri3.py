@@ -3,7 +3,7 @@
 y6u.11): his MAKEFILE's recipes, run with DRI's RMAC, MAC and LINK under
 CP/M 3 on the Z80 machine (cpmrun) instead of ZXCC.
 
-Usage: dri3.py OUTDIR
+Usage: dri3.py [--compare] OUTDIR
 
 CPMRUN names cpmrun (built by build.sh). Each step boots picosim's
 cpm3-1.dsk on A: with a blank 8" work disk on B: holding the step's
@@ -11,9 +11,15 @@ sources and the tools disk on C: (RMAC, MAC and LINK from the tree), runs
 the step's commands on B: and takes its outputs off the disk into OUTDIR
 (lower-case names). An assembler's error line (its letter in column 1,
 then the address), LINK's undefined symbols or a missing file fail the
-build; so does an output that is not z80pack picosim's file byte for
-byte (picosim's CP/M 3 is this release), unless EXPECTED_DIFFERENCES
-says why. The console log of every step goes to OUTDIR/dri3.log.
+build. The console log of every step goes to OUTDIR/dri3.log.
+
+--compare (not part of the build: a tool for bringing up a recipe, such
+as the PL/M programs') also fails if an output in REFERENCE is not
+z80pack picosim's file byte for byte (picosim's CP/M 3 is this release),
+unless EXPECTED_DIFFERENCES says why. Every output built so far was
+picosim's when its recipe went in (bd y6u.3-5); the sources may change
+since (lib/dri-cpm/UPSTREAM.md's local changes), and then --compare
+lists them.
 """
 
 import os
@@ -34,7 +40,7 @@ DISKS = os.path.join(ROOT, "lib", "z80pack", "picosim", "disks")
 # The tools, from the tree: DRI's, as Elliott's build ran them.
 TOOLS = {"RMAC.COM": "RMAC.CPM", "MAC.COM": "MAC.CPM", "LINK.COM": "LINK.CPM"}
 
-# Where picosim keeps each output (its disk), to compare with.
+# Where picosim keeps each output (its disk), for --compare.
 REFERENCE = {
     "RESBDOS3.SPR": "cpm3gen.dsk",
     "BNKBDOS3.SPR": "cpm3gen.dsk",
@@ -48,7 +54,7 @@ REFERENCE = {
     "SID.COM": "cpm3-1.dsk",
 }
 
-# Outputs allowed to differ from picosim's, with the reason (none yet).
+# Outputs --compare lets differ from picosim's, with the reason (none yet).
 EXPECTED_DIFFERENCES = {}
 
 
@@ -261,9 +267,13 @@ def reference(name):
 
 
 def main():
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    compare = args[:1] == ["--compare"]
+    if compare:
+        args = args[1:]
+    if len(args) != 1:
         sys.exit(__doc__)
-    out = sys.argv[1]
+    out = args[0]
     work = os.path.join(out, "dri3work")
     os.makedirs(work, exist_ok=True)
     tools = tools_disk()
@@ -273,7 +283,7 @@ def main():
             for name, data in run_step(work, number, step, tools, log).items():
                 with open(os.path.join(out, name.lower()), "wb") as f:
                     f.write(data)
-                if name in REFERENCE and data != reference(name) \
+                if compare and name in REFERENCE and data != reference(name) \
                         and name not in EXPECTED_DIFFERENCES:
                     differ.append(name)
     if differ:

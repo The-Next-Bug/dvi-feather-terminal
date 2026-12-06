@@ -36,7 +36,7 @@ mkdir -p "$work"
 
 # CP/M 3's own parts from DRI's sources (John Elliott's build tree,
 # lib/dri-cpm/cpm3; bd y6u.11): RMAC, MAC and LINK under CP/M 3 in
-# cpmrun, each output checked against picosim's (the same release).
+# cpmrun (dri3.py --compare, by hand, checks them against picosim's).
 CPMRUN="$out/cpmrun" "${PYTHON:-python3}" "$here/dri3.py" "$out"
 
 # CP/M text files end their lines in CR LF.

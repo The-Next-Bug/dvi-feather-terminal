@@ -116,9 +116,12 @@ default, A:, B:; COM before SUB; temporary files on B:; bd f8w.9).
   disk with the step's sources on B: and the tree's RMAC, MAC and LINK on
   C: (8" disks: a step carries only what it needs; sources joined as
   DOS's COPY joins text, up to each ^Z). Assembler error lines, LINK's
-  undefined symbols or a missing output fail the build, and so does an
-  output that is not picosim's byte for byte (`REFERENCE`), unless
-  `EXPECTED_DIFFERENCES` says why. So far: `RESBDOS3.SPR` and
+  undefined symbols or a missing output fail the build. The sources can
+  be changed: nothing holds the outputs to picosim's binaries. Each was
+  picosim's byte for byte when its recipe went in; `dri3.py --compare`
+  (by hand, not part of the build; for bringing up new recipes such as
+  the PL/M programs') still checks that against `REFERENCE`, except
+  `EXPECTED_DIFFERENCES`. Built: `RESBDOS3.SPR` and
   `BNKBDOS3.SPR` (bd y6u.3), which replace picosim's on the work disk
   before GENCPM, `CPMLDR.REL` (on `CPM3GEN` too) and `CCP.COM` (on
   `CPM31`; SID, picosim's on A:, lays CCP3 and the build date over

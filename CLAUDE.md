@@ -989,8 +989,11 @@ UF2 in the latter).
   from DRI's sources (bd y6u): src/machine/cpm/cpm3/dri3.py runs John
   Elliott's MAKEFILE recipes (lib/dri-cpm/cpm3, the release picosim's
   binaries are) as cpmrun steps, CPM31 on A:, a blank 8" work disk on B:,
-  the tree's RMAC/MAC/LINK on C:; every output must be picosim's byte for
-  byte (REFERENCE, EXPECTED_DIFFERENCES); RESBDOS3/BNKBDOS3.SPR (on the
+  the tree's RMAC/MAC/LINK on C:; each output was picosim's byte for
+  byte when its recipe went in, but the build no longer checks that (user,
+  2026-12-06: the sources are ours to change); dri3.py --compare does, by
+  hand, for bringing up new recipes (the PL/M ones; REFERENCE,
+  EXPECTED_DIFFERENCES); RESBDOS3/BNKBDOS3.SPR (on the
   CPM3GEN work disk before GENCPM), CPMLDR.REL (CPM3GEN; picosim's
   one-LF sign-on is a local change), CCP.COM (CPM31; SID lays CCP3 over
   LOADER3.PRL per CCP.MAK, ccp_phase checks their phase-error equates),
