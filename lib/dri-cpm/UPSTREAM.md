@@ -74,3 +74,9 @@ with its bd issue.
   for the memory size). z80pack's z80asm cannot take DRI's syntax (`!`
   between statements, indented labels, long names), so MAC assembles
   every DRI CP/M 2.2 part.
+- `cpm3/`: John Elliott's `MAKEFILE` recipes, run by
+  `src/machine/cpm/cpm3/dri3.py` with the tree's RMAC, MAC and LINK under
+  CP/M 3 on the Z80 machine (bd y6u.11), each output compared with
+  picosim's: `RESBDOS3.SPR` (`RESBDOS.ASM`) and `BNKBDOS3.SPR`
+  (`CPMBDOS2.ASM` + `CONBDOS.ASM` + `BDOS30.ASM`), both picosim's byte
+  for byte (bd y6u.3).

@@ -985,7 +985,13 @@ UF2 in the latter).
   so PROFILE.SUB (src/machine/cpm/cpm3/profile.sub) only loads VT100DYN, whose
   help text build.sh patches away; README.TXT (src/machine/cpm/cpm3/readme.txt)
   on CPM31 tells how to change them;
-  booted by mounting them on A:/B:, no OS setting. CPM31's CPM3.SYS is ours
+  booted by mounting them on A:/B:, no OS setting. CP/M 3's own parts
+  from DRI's sources (bd y6u): src/machine/cpm/cpm3/dri3.py runs John
+  Elliott's MAKEFILE recipes (lib/dri-cpm/cpm3, the release picosim's
+  binaries are) as cpmrun steps, CPM31 on A:, a blank 8" work disk on B:,
+  the tree's RMAC/MAC/LINK on C:; every output must be picosim's byte for
+  byte (REFERENCE, EXPECTED_DIFFERENCES); RESBDOS3/BNKBDOS3.SPR so far,
+  put on the CPM3GEN work disk before GENCPM. CPM31's CPM3.SYS is ours
   (f8w.3/.4, src/machine/cpm/README.md): src/machine/cpm/cpm3/bnkbios3.asm (picosim's,
   8080/RMAC, drives A-H of any format via port 8; DPBs in common memory,
   DPHs banked, GENCPM sized by DPBMAX; READ/WRITE return 0FFH media

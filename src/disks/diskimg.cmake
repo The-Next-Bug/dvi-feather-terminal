@@ -115,17 +115,22 @@ add_custom_command(
   VERBATIM)
 # CP/M 3's CPM3.SYS with our banked BIOS (drives A-H, hard disks: bd
 # f8w.4), made by DRI's RMAC, LINK and GENCPM running on the Z80 machine on
-# the build host (src/machine/cpm/cpm3/build.sh, bd f8w.3).
+# the build host (src/machine/cpm/cpm3/build.sh, bd f8w.3), from BDOS
+# modules built from DRI's sources (dri3.py).
 set(CPM3_DIR "${CPM_DIR}/cpm3")
 set(CPM3_OUT "${GENERATED}/cpm3")
 file(GLOB _machine_sources "${Z80PACK_DIR}/z80core/*.[ch]" "${Z80PACK_DIR}/iodevices/sd-fdc.[ch]"
   "${CMAKE_CURRENT_LIST_DIR}/../machine/z80pack/*.h" "${CMAKE_CURRENT_LIST_DIR}/../clock/datetime.[ch]")
+# DRI's own parts (the BDOS modules, ...) come from John Elliott's build
+# tree, lib/dri-cpm/cpm3, made by cpm3/dri3.py (bd y6u.11).
+file(GLOB _dri_cpm3_sources "${CMAKE_CURRENT_LIST_DIR}/../../lib/dri-cpm/cpm3/*")
 add_custom_command(
   OUTPUT ${CPM3_OUT}/cpm3.sys ${CPM3_OUT}/vt100dyn.com ${CPM3_OUT}/profile.sub ${CPM3_OUT}/readme.txt
-    ${CPM3_OUT}/cpm3gen.dsk ${CPM3_OUT}/cpmrun
+    ${CPM3_OUT}/cpm3gen.dsk ${CPM3_OUT}/cpmrun ${CPM3_OUT}/resbdos3.spr ${CPM3_OUT}/bnkbdos3.spr
   COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} PYTHON=${Python3_EXECUTABLE} ${CPM3_DIR}/build.sh ${CPM3_OUT}
   DEPENDS ${CPM3_DIR}/build.sh ${CPM3_DIR}/cpmrun.c ${CPM3_DIR}/sysgen.run ${CPM3_DIR}/bnkbios3.asm
-    ${CPM3_DIR}/gencpm.dat ${CPM3_DIR}/profile.sub ${CPM3_DIR}/readme.txt ${DISKIMG_GEN} ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.c
+    ${CPM3_DIR}/gencpm.dat ${CPM3_DIR}/profile.sub ${CPM3_DIR}/readme.txt ${CPM3_DIR}/dri3.py
+    ${_dri_cpm3_sources} ${DISKIMG_GEN} ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.c
     ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.h ${_machine_sources}
     ${Z80PACK_DIR}/picosim/disks/cpm3-1.dsk ${Z80PACK_DIR}/picosim/disks/cpm3-2.dsk
     ${Z80PACK_DIR}/picosim/disks/cpm3gen.dsk

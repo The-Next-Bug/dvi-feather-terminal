@@ -11,8 +11,9 @@
 # OUTDIR/profile.sub, OUTDIR/readme.txt and
 # OUTDIR/cpm3gen.dsk (picosim's cpm3gen.dsk
 # with our sources and this build's RELs, SPRs and CPM3.SYS: the same
-# SYSGEN.SUB run on the machine makes the same system), and the console
-# log OUTDIR/sysgen.log. Fails if a step reports an error or the
+# SYSGEN.SUB run on the machine makes the same system), the console
+# log OUTDIR/sysgen.log, and dri3.py's outputs (the BDOS modules
+# RESBDOS3.SPR and BNKBDOS3.SPR from DRI's sources; its log OUTDIR/dri3.log). Fails if a step reports an error or the
 # common part of the system grows (the TPA must stay 61K). Run by
 # src/disks/diskimg.cmake (PYTHON: the interpreter for diskimg_gen.py).
 set -euo pipefail
@@ -32,6 +33,11 @@ mkdir -p "$work"
   "$z80pack"/z80core/sim{glb,core,z80,z80-cb,z80-dd,z80-ddcb,z80-ed,z80-fd,z80-fdcb}.c \
   "$z80pack/iodevices/sd-fdc.c"
 
+# CP/M 3's own parts from DRI's sources (John Elliott's build tree,
+# lib/dri-cpm/cpm3; bd y6u.11): RMAC, MAC and LINK under CP/M 3 in
+# cpmrun, each output checked against picosim's (the same release).
+CPMRUN="$out/cpmrun" "${PYTHON:-python3}" "$here/dri3.py" "$out"
+
 # CP/M text files end their lines in CR LF.
 sed 's/$/\r/' "$here/bnkbios3.asm" > "$work/bnkbios3.asm"
 sed 's/$/\r/' "$here/gencpm.dat" > "$work/gencpm.dat"
@@ -46,9 +52,13 @@ cp "$disks/cpm3gen.dsk" "$work/b.dsk"
 cp "$disks/cpm3-2.dsk" "$work/c.dsk"
 # Off with picosim's BIOS and everything made from it, so nothing stale
 # is left if a step makes nothing.
+# picosim's BDOS modules give way to the ones built from source (GENCPM
+# makes CPM3.SYS from them, and CPM3GEN ships them).
 edit "$work/b.dsk" --delete BNKBIOS3.ASM --delete GENCPM.DAT \
   --delete BNKBIOS3.REL --delete BNKBIOS3.SPR --delete SCB.REL --delete CPM3.SYS \
-  --file BNKBIOS3.ASM "$work/bnkbios3.asm" --file GENCPM.DAT "$work/gencpm.dat"
+  --delete RESBDOS3.SPR --delete BNKBDOS3.SPR \
+  --file BNKBIOS3.ASM "$work/bnkbios3.asm" --file GENCPM.DAT "$work/gencpm.dat" \
+  --file RESBDOS3.SPR "$out/resbdos3.spr" --file BNKBDOS3.SPR "$out/bnkbdos3.spr"
 
 if ! "$out/cpmrun" "$here/sysgen.run" "$work/a.dsk" "$work/b.dsk" "$work/c.dsk" \
     > "$out/sysgen.log" 2> "$work/cpmrun.err"; then

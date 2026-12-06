@@ -109,6 +109,18 @@ default, A:, B:; COM before SUB; temporary files on B:; bd f8w.9).
   the build. The work disk becomes the built-in `CPM3GEN`, so its RELs,
   SPRs and `CPM3.SYS` are the shipped ones. Run unchanged on picosim's
   BIOS, this makes picosim's `CPM3.SYS` byte for byte.
+- `cpm3/dri3.py` (run by `cpm3/build.sh` first; bd y6u.11): CP/M 3's own
+  parts from DRI's sources, John Elliott's build tree (`lib/dri-cpm/cpm3`,
+  the 1998 release picosim's binaries are): his `MAKEFILE`'s recipes as a
+  list of steps, each a cpmrun session with `CPM31` on A:, a blank work
+  disk with the step's sources on B: and the tree's RMAC, MAC and LINK on
+  C: (8" disks: a step carries only what it needs; sources joined as
+  DOS's COPY joins text, up to each ^Z). Assembler error lines, LINK's
+  undefined symbols or a missing output fail the build, and so does an
+  output that is not picosim's byte for byte (`REFERENCE`), unless
+  `EXPECTED_DIFFERENCES` says why. So far: `RESBDOS3.SPR` and
+  `BNKBDOS3.SPR` (bd y6u.3), which replace picosim's on the work disk
+  before GENCPM.
 
 `diskimg_gen.py --edit IMAGE` changes a raw image in place (`--delete`,
 `--file`, `--extract`), for the work disks.
