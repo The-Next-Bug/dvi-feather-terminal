@@ -13,26 +13,35 @@ A ^Z ends the file, as on CP/M.
 import sys
 
 
+def records(data, where="HEX file"):
+    """(address, bytes) for each data record of Intel HEX text data, up
+    to the end record (type 1, or DRI's: a record of length 0)."""
+    text = data.split(b"\x1a")[0].decode("ascii")
+    for number, line in enumerate(text.split(), 1):
+        if not line.startswith(":"):
+            sys.exit(f"{where}:{number}: not a HEX record")
+        record = bytes.fromhex(line[1:])
+        if sum(record) & 0xFF:
+            sys.exit(f"{where}:{number}: bad checksum")
+        length, address, kind = record[0], record[1] << 8 | record[2], record[3]
+        if kind == 1 or length == 0:  # DRI's tools end with a 0-length record
+            return
+        if kind != 0 or len(record) != length + 5:
+            sys.exit(f"{where}:{number}: unexpected record")
+        yield address, record[4:4 + length]
+    sys.exit(f"{where}: no end record")
+
+
 def load(path, base, size):
     image = bytearray(size)
     with open(path, "rb") as f:
-        text = f.read().split(b"\x1a")[0].decode("ascii")
-    for number, line in enumerate(text.split(), 1):
-        if not line.startswith(":"):
-            sys.exit(f"{path}:{number}: not a HEX record")
-        record = bytes.fromhex(line[1:])
-        if sum(record) & 0xFF:
-            sys.exit(f"{path}:{number}: bad checksum")
-        length, address, kind = record[0], record[1] << 8 | record[2], record[3]
-        if kind == 1 or length == 0:  # DRI's tools end with a 0-length record
-            return image
-        if kind != 0 or len(record) != length + 5:
-            sys.exit(f"{path}:{number}: unexpected record")
-        if not (base <= address and address + length <= base + size):
-            sys.exit(f"{path}:{number}: {address:04X}H-{address + length - 1:04X}H is outside "
+        data = f.read()
+    for address, data in records(data, path):
+        if not (base <= address and address + len(data) <= base + size):
+            sys.exit(f"{path}: {address:04X}H-{address + len(data) - 1:04X}H is outside "
                      f"{base:04X}H-{base + size - 1:04X}H")
-        image[address - base:address - base + length] = record[4:4 + length]
-    sys.exit(f"{path}: no end record")
+        image[address - base:address - base + len(data)] = data
+    return image
 
 
 def main():

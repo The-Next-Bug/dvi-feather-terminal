@@ -69,6 +69,9 @@ with its bd issue.
   instead of 24 (the boot no longer scrolls the screen away); z80pack
   picosim's change, found by comparing (bd y6u.4): with it, `CPMLDR.REL`
   is picosim's byte for byte.
+- `cpm3/COPYSYS.ASM`: `SKEW equ 1` (DRI's sample has 2): picosim's
+  disks keep their system tracks in order; z80pack picosim's change,
+  found by comparing (bd y6u.5).
 
 ## How the build uses these files
 
@@ -87,3 +90,15 @@ with its bd issue.
   `CCP.MAK` does) and `CPMLDR.REL` (`CPMLDR.ASM`; bd y6u.4), all
   picosim's byte for byte. LOADER3 and CCP3 list each other's addresses
   as phase errors on purpose; `dri3.py` checks they agree.
+- `cpm3/`, the programs in assembler (bd y6u.5): `COPYSYS.COM`,
+  `DUMP.COM`, `HEXCOM.COM`, `PATCH.COM` (MAC, then `HEXCOM.C`'s
+  conversion done on the host, the last record zero-filled as picosim's
+  copies are), `SAVE.COM` (RMAC, LINK `[OP]`, then GENCOM `[NULL]`) and
+  `SID.COM` (PRS1ASM and PRS2MON linked `[OS]`, PRS0MOV laid over its
+  first page as `HEXPAT.C` does), all picosim's byte for byte. Not built:
+  `HIST.UTL` and `TRACE.UTL` (`UTL0MOV`-`UTL2TRC.ASM`): DRI made them with
+  GENMOD and a hand patch in SID (`UTL0MOV.ASM`'s notes), Elliott's
+  MAKEFILE has no recipe, and picosim's copies are not DRI's original
+  ones either; they stay picosim's binaries. The RSXes (`DIRLBL`,
+  `GETRSX`, `PUTRSX`, `SUBRSX`) wait for the PL/M programs that carry
+  them (bd y6u.8).

@@ -122,9 +122,14 @@ default, A:, B:; COM before SUB; temporary files on B:; bd f8w.9).
   `BNKBDOS3.SPR` (bd y6u.3), which replace picosim's on the work disk
   before GENCPM, `CPMLDR.REL` (on `CPM3GEN` too) and `CCP.COM` (on
   `CPM31`; SID, picosim's on A:, lays CCP3 and the build date over
-  LOADER3.PRL as `CCP.MAK` does; bd y6u.4). picosim's two changes to
-  DRI's sources (CP/M 2.2's rubout, CPMLDR's sign-on) are marked local
-  changes in `lib/dri-cpm` (its `UPSTREAM.md`).
+  LOADER3.PRL as `CCP.MAK` does; bd y6u.4), and the programs in
+  assembler (bd y6u.5): `DUMP`, `HEXCOM`, `SAVE` (an RSX that picosim's
+  GENCOM puts on an empty program) and `SID` on `CPM31`, `COPYSYS` and
+  `PATCH` on `CPM32`, all with the system attribute as picosim's
+  (`diskimg_gen.py --file NAME[SYS]`). picosim's three changes to DRI's
+  sources (CP/M 2.2's rubout, CPMLDR's sign-on, COPYSYS's skew) are
+  marked local changes in `lib/dri-cpm` (its `UPSTREAM.md`, which also
+  says what stays a binary and why).
 
 `diskimg_gen.py --edit IMAGE` changes a raw image in place (`--delete`,
 `--file`, `--extract`), for the work disks.

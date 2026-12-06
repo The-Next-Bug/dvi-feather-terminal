@@ -19,7 +19,9 @@ NTRKS	equ	2		;no. of systems tracks
 NDISKS	equ	4		;no. of disks drives
 SECSIZ	equ	128		;size of sector
 LOG2SEC	equ	7		;LOG2 128
-SKEW	equ	2		;skew sector factor
+;local: z80pack picosim's change (bd y6u.5): no skew, its disks' system
+;tracks are in order
+SKEW	equ	1		;skew sector factor
 ;
 FCB	equ	005Ch		;location of FCB
 FCBCR	equ	FCB+32		;current record location

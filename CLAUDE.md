@@ -993,7 +993,10 @@ UF2 in the latter).
   byte (REFERENCE, EXPECTED_DIFFERENCES); RESBDOS3/BNKBDOS3.SPR (on the
   CPM3GEN work disk before GENCPM), CPMLDR.REL (CPM3GEN; picosim's
   one-LF sign-on is a local change), CCP.COM (CPM31; SID lays CCP3 over
-  LOADER3.PRL per CCP.MAK, ccp_phase checks their phase-error equates). CPM31's CPM3.SYS is ours
+  LOADER3.PRL per CCP.MAK, ccp_phase checks their phase-error equates),
+  DUMP/HEXCOM/SAVE/SID (CPM31) and COPYSYS/PATCH (CPM32) as system files
+  (diskimg.cmake DRI3_CPM31/_CPM32; diskimg_gen.py --file NAME[SYS]);
+  HEXCOM/HEXPAT done in Python; HIST/TRACE.UTL stay binaries (GENMOD). CPM31's CPM3.SYS is ours
   (f8w.3/.4, src/machine/cpm/README.md): src/machine/cpm/cpm3/bnkbios3.asm (picosim's,
   8080/RMAC, drives A-H of any format via port 8; DPBs in common memory,
   DPHs banked, GENCPM sized by DPBMAX; READ/WRITE return 0FFH media
