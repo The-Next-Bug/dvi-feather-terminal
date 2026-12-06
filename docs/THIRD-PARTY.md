@@ -34,7 +34,10 @@ Z80 machine's monitor can write to an SD card:
   available in a nonexclusive manner CP/M and its derivatives"
   (http://www.cpm.z80.de/license.html). z80pack and this firmware
   redistribute CP/M on that basis. It is a permission statement, not a
-  standard open-source license.
+  standard open-source license. The CP/M 2.2 and CP/M 3 sources the
+  build uses are vendored in `lib/dri-cpm` (`lib/dri-cpm/UPSTREAM.md`:
+  DRI's CP/M 2.2 sources and John Elliott's CP/M 3 build tree, from the
+  same site, on the same terms).
 - `Z80TESTS` (z80pack `cpmsim/disks/library/z80tests.dsk`): Z80 instruction
   exercisers `EXZ80DOC`, `EXZ80ALL` and `PRELIM` (© 1994 Frank D. Cringle,
   GPL-2.0 or later, as modified for z80pack; `EXZ80ALL` is built by us from

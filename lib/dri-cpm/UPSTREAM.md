@@ -1,0 +1,61 @@
+# Digital Research CP/M sources (vendored)
+
+Digital Research's sources for CP/M 2.2 and CP/M 3, from which the build
+makes the CP/M parts of the built-in disks (bd y6u). The files are kept
+byte for byte as the archives have them (CP/M text: CR LF, ^Z padding;
+upper-case names), so `.gitattributes` marks them binary.
+
+- Source: The Unofficial CP/M Web Site, http://www.cpm.z80.de/source.html
+  (its HTTPS certificate has lapsed: use http). Fetched 2026-12-06.
+- License: CP/M is (c) Digital Research / Caldera. In July 2022 Bryan
+  Sparks for DRDOS, Inc., the owner of Digital Research's assets, granted
+  "a right to use, distribute, modify, enhance, and otherwise make
+  available in a nonexclusive manner CP/M and its derivatives"
+  (http://www.cpm.z80.de/license.html), restating Lineo's 2001 grant
+  without its limit to the site. A permission statement, not a standard
+  open-source license; docs/THIRD-PARTY.md says the same.
+
+| Directory | Archive | SHA-256 of the archive |
+|-----------|---------|------------------------|
+| `cpm22/` | http://www.cpm.z80.de/download/cpm2-plm.zip | `0c9baa32ce95860caeca2c87e629d19d690190f0551339ed71ccd3685dbed84c` |
+| `cpm3/` | http://www.cpm.z80.de/download/cpm3src.zip | `fb393fe1b82d388c036c7620ff8aef23a8eb3a0024a5d74d0b79e85bedf40a46` |
+
+## `cpm22/`: CP/M 2.2 (cpm2-plm.zip, all 56 files)
+
+DRI's original CP/M 2.2 sources, as Caldera released them: the system
+(`OS1BOOT.ASM` boot, `OS2CCP.ASM` CCP, `OS3BDOS.ASM` BDOS, `OS4BIOS.ASM`
+and `CBIOS.ASM`/`BIOS.ASM`/`DEBLOCK.ASM` sample BIOSes, `CPMOVE.ASM`,
+`SYSGEN.ASM`) and tools in 8080 assembler (ASM: `AS0COM`-`AS6MAIN`, DDT:
+`DDT0MOV`-`DDT2MON`, `DUMP`, `XSUB0`/`XSUB1`, `ED20PAT`), the PL/M
+utilities (`PIP`, `STAT`, `ED`, `SUBMIT`, `LOAD`: `.PLM` with their
+`.LIN` listings) and DRI's binaries (`*.COM`). `OS3BDOS1.ASM` is the
+BDOS from Caldera's own PLM.ZIP, which differs from `OS3BDOS.ASM` in
+one short sequence (`README.TXT`).
+
+## `cpm3/`: CP/M 3 (cpm3src.zip, John Elliott's build tree)
+
+John Elliott's (seasip.info) build of CP/M 3 from DRI's sources, the
+"Caldera 1998" release (`MAKEDATE.LIB`: 101198): CPM3FIX.PAT's patches
+1-18 applied (not 5 and 9), year-2000 DATE, DIR and SHOW, SETDEF
+[US|UK|YMD], and a CCP fix (`README.1ST`). Its `MAKEFILE` and `*.MAK`
+files drive the build: RMAC, MAC and LINK run under ZXCC (we run them
+under our cpmrun instead), the PL/M utilities under Intel's PL/M-80 tools
+in an ISIS emulator, `HEXCOM.C` and `HEXPAT.C` on the host
+(`ASSEMBLE.DOC`, `MAKING.DOC`). `RMAC.CPM`, `MAC.CPM` and `LINK.CPM` are
+DRI's tools (LINK is picosim's byte for byte; RMAC and MAC differ from
+picosim's in a few bytes).
+
+z80pack picosim's CP/M 3 binaries (`lib/z80pack/picosim/disks/cpm3-*.dsk`,
+`cpm3gen.dsk`) are this release: they carry its "Copyright 1998, Caldera,
+Inc. 101198". DRI's original 1982 release (cpm3-s.zip, cpm3_src.zip on
+the same site) differs from them in nearly every file and is not
+vendored.
+
+Left out: `ZXCC.EXE` and `BIOS.BIN` (the DOS build of ZXCC and its
+BIOS). Not vendored either: cpm2-asm.zip (a commented disassembly),
+cpm2000s.zip (the year-2000 sources alone, already in cpm3src.zip).
+
+## Local changes
+
+None. A change to a file here is marked in the file and listed here with
+its bd issue.
