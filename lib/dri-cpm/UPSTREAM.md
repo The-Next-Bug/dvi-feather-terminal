@@ -65,6 +65,12 @@ with its bd issue.
   label `backx1`), instead of echoing it; z80pack picosim's change,
   found by comparing (bd y6u.2): with it, the CCP and BDOS assembled at
   64K are picosim's `cpm.bin` byte for byte.
+- `cpm22/AS1IO.ASM`, `cpm22/AS2SCAN.ASM`: DRI's ASM 2.0 patch, as their
+  ASM.COM has it (the sources are 1.4): the sign-on says VER 2.0, and
+  GNCN no longer turns a string's characters to upper case (its `CALL
+  TRANS` became a jump to `GNCNS`, at the module's end, which skips it
+  while `TOKEN` is `STRNG`). Found by comparing (bd y6u.7); with it,
+  ASM.COM is DRI's (and picosim's) byte for byte.
 - `cpm3/CPMLDR.ASM`: the loader's sign-on starts with one line feed
   instead of 24 (the boot no longer scrolls the screen away); z80pack
   picosim's change, found by comparing (bd y6u.4): with it, `CPMLDR.REL`
@@ -128,5 +134,25 @@ with its bd issue.
   CP/M 3's system is made with it (cpm3/build.sh puts it on the CPM3GEN
   work disk). INITDIR (PL/I; Elliott's tree has no source for it) stays
   picosim's binary.
-- `cpm22/`, the PL/M programs: bd y6u.7 (findings in
-  `lib/intel80tools/UPSTREAM.md`).
+- `cpm22/`, the utilities (bd y6u.7), by `src/machine/cpm/cpm22/dri22.py`:
+  PIP, LOAD, STAT, SUBMIT and ED (PL/M) compiled by c-ports' plm80c,
+  linked with `OS5TRINT.SRC` (DRI's BDOS interface, EQUs) and
+  `plm80.lib`, located at 0100H with `STACKSIZE(100)`: how z80pack
+  picosim's binaries were linked (the `.COM` files in `cpm22/` were
+  linked with a jump-table interface and the default stack instead;
+  the compiled code is the same). PIP and LOAD come out picosim's byte
+  for byte; STAT, SUBMIT and ED were compiled by DRI with PL/M-80 V3.1,
+  plm80c is V4.0, so their code differs in short runs (SUBMIT 3, STAT
+  28, ED 57), and test_machine's test_cpm22_tools runs them. ED without
+  `ED20PAT.ASM`'s speed-up, as picosim's (the zip's `ED1.COM` has it).
+  DUMP, ASM (AS0COM-AS6MAIN, each at its ORG, in one image), DDT
+  (DDT0MOV; DDT1ASM + DDT2MON) and XSUB (XSUB0; XSUB1) by MAC under
+  picosim's CP/M 2.2, as the CCP and BDOS; DDT's and XSUB's module is
+  assembled at 0000H and at 0100H and made relocatable as DRI's GENMOD
+  did (a bit per byte after it; `dri22.py`'s `genmod`), its mover over
+  the page before it. All four are picosim's in every byte their
+  sources define (`dri22.py --compare`, by hand); the rest of DRI's
+  files is what memory held when they were saved (intel80tools' patch
+  files list it), zeros here. SYSGEN stays picosim's binary (bd
+  y6u.14: picosim changed it); MOVCPM and picosim's own 64K system files
+  are no longer on CPM22.

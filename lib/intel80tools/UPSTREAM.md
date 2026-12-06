@@ -64,11 +64,15 @@ last record is filled with ^Z, HEXCOM's with zeros). One recipe differs
 from how the shipped binary was made: `ERASE.MAK` links `mcd80a, parse,
 erase`, the shipped ERASE.COM was linked `mcd80a, erase, parse`.
 
-CP/M 2.2 (`lib/dri-cpm/cpm22`, `OS5TRINT.SRC` as the BDOS interface, and
-for LOAD, STAT and SUBMIT Ogden's `ostrint.a80` from intel80tools'
-`cpmsrc/cpm_2.2`): PIP and LOAD are DRI's `PIP.COM` and `LOAD.COM` byte for
-byte. STAT, ED and SUBMIT are not: Ogden builds them with PL/M-80 V3.1,
-which generates different code (SUBMIT: 17 bytes, register use); c-ports
-has only V4.0. ED also needs `ED20PAT` laid over it. z80pack picosim's
-CP/M 2.2 utilities are not DRI's files (PIP, LOAD, SUBMIT differ). bd
-y6u.7 decides what to do with them.
+CP/M 2.2 (`lib/dri-cpm/cpm22`): with `OS5TRINT.SRC` as the BDOS
+interface (and for LOAD, STAT and SUBMIT Ogden's `ostrint.a80`, a jump
+table, from intel80tools' `cpmsrc/cpm_2.2`), PIP and LOAD are the zip's
+`PIP.COM` and `LOAD.COM` byte for byte. z80pack picosim's copies are the
+same compiled code linked another way: `OS5TRINT` for all five and
+`STACKSIZE(100)` (found by aligning the two disassemblies: the opcodes
+match, the data addresses move by a constant); linked so, PIP and LOAD
+are picosim's byte for byte (bd y6u.7 builds them that way). STAT, ED and
+SUBMIT were compiled with PL/M-80 V3.1, which generates different code in
+places (SUBMIT: 3 short runs, STAT 28, ED 57); c-ports has only V4.0. The
+zip's `ED1.COM` is ED with `ED20PAT` laid over it; picosim's ED has no
+patch.

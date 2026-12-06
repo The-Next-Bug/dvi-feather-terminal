@@ -156,18 +156,19 @@ PLM_PROGRAMS = ["DATE", "DEVICE", "DIR", "ED", "ERASE", "GENCOM", "GENCPM", "GET
                 "MINHLP", "PIP", "PUT", "RENAME", "SET", "SETDEF", "SHOW", "SUBMIT", "TYPE"]
 
 
-def isis(work, mak, log):
-    """Runs one of the tree's ISIS command files (NAME.MAK) in work, which
-    holds the tree's files under lower-case names, with c-ports' tools in
-    PLM80. Elliott ran them under an ISIS emulator with Intel's tools, :F1:
+def isis(work, mak, log, lines=None):
+    """Runs one of the tree's ISIS command files (NAME.MAK; or the command
+    lines given, named mak in messages) in work, which holds the sources
+    under lower-case names, with c-ports' tools in PLM80. Elliott ran them under an ISIS emulator with Intel's tools, :F1:
     to :F3: their directories; here: :Fn: dropped, names lower-cased (ISIS
     knew no case), PLM80 is plm80c, asm80 takes ISISNAME (Intel's ASM80
     told names apart by 6 characters: PUTF.ASM uses ccpflg for ccpflg1),
     locate gets its TO (c-ports' locate crashes making the default name).
     An error fails the build."""
     tools = os.environ["PLM80"]
-    with open(os.path.join(TREE, mak), "rb") as f:
-        lines = f.read().split(b"\x1a")[0].decode("ascii").replace("\r", "").split("\n")
+    if lines is None:
+        with open(os.path.join(TREE, mak), "rb") as f:
+            lines = f.read().split(b"\x1a")[0].decode("ascii").replace("\r", "").split("\n")
     for line in lines:
         words = re.sub(r":[Ff]\d:", "", line).lower().split()
         if not words or words == ["exit"]:

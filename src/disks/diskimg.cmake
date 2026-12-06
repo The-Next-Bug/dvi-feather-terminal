@@ -193,15 +193,29 @@ add_custom_command(
 set(CPM22_MSIZE 62)
 set(DRI_CPM_DIR "${CMAKE_CURRENT_LIST_DIR}/../../lib/dri-cpm")
 set(CPM22_OUT "${GENERATED}/cpm22")
+# Its utilities too (cpm22/dri22.py, bd y6u.7): the PL/M ones with the
+# PL/M-80 toolchain, the assembler ones by MAC; they replace picosim's on
+# CPM22.
+set(DRI22_CPM22 ASM.COM DDT.COM DUMP.COM ED.COM LOAD.COM PIP.COM STAT.COM SUBMIT.COM XSUB.COM)
+set(_dri22_outputs)
+set(_dri22_deletes)
+set(_dri22_files)
+foreach(_file IN LISTS DRI22_CPM22)
+  string(TOLOWER ${_file} _host)
+  list(APPEND _dri22_outputs ${CPM22_OUT}/${_host})
+  list(APPEND _dri22_deletes --delete CPM22 ${_file})
+  list(APPEND _dri22_files --file CPM22 ${_file} ${CPM22_OUT}/${_host})
+endforeach()
+file(GLOB _dri_cpm22_sources "${DRI_CPM_DIR}/cpm22/*")
 add_custom_command(
-  OUTPUT ${CPM22_OUT}/ccpbdos.bin
+  OUTPUT ${CPM22_OUT}/ccpbdos.bin ${_dri22_outputs}
   COMMAND ${CMAKE_COMMAND} -E env CPMRUN=${CPM3_OUT}/cpmrun PYTHON=${Python3_EXECUTABLE}
-    ${CPM_DIR}/cpm22/build.sh ${CPM22_OUT} ${CPM22_MSIZE}
-  DEPENDS ${CPM_DIR}/cpm22/build.sh ${CPM_DIR}/cpm22/mac.run ${CPM_DIR}/hex2bin.py
-    ${DRI_CPM_DIR}/cpm22/OS2CCP.ASM ${DRI_CPM_DIR}/cpm22/OS3BDOS.ASM
+    PLM80=${PLM80_OUT} ${CPM_DIR}/cpm22/build.sh ${CPM22_OUT} ${CPM22_MSIZE}
+  DEPENDS ${CPM_DIR}/cpm22/build.sh ${CPM_DIR}/cpm22/mac.run ${CPM_DIR}/cpm22/dri22.py
+    ${CPM3_DIR}/dri3.py ${CPM_DIR}/hex2bin.py ${_dri_cpm22_sources} ${PLM80_TOOLS}
     ${CPM3_OUT}/cpmrun ${DISKIMG_GEN} ${Z80PACK_DIR}/picosim/disks/cpm22.dsk
     ${Z80PACK_DIR}/picosim/disks/empty.dsk
-  COMMENT "Assembling CP/M 2.2's CCP and BDOS from DRI's sources (MAC on the Z80 machine)"
+  COMMENT "Assembling CP/M 2.2's CCP and BDOS and building its utilities from DRI's sources"
   VERBATIM)
 
 # F83.COM with VIEWDRV.BLK loaded, saved by F83 under CP/M 2.2 with the
@@ -280,13 +294,22 @@ add_custom_command(
 
 set(DISKIMG_SYSTEM --system CPM22 ${CPM_OUT}/boot.bin ${CPM_OUT}/bios.bin ${CPM22_OUT}/ccpbdos.bin)
 # Our programs on the CPM22 disk; z80pack's XDIR.COM comes off it (it
-# refuses drives other than A and B; DIR and STAT cover all eight).
+# refuses drives other than A and B; DIR and STAT cover all eight), and
+# so do picosim's files for its own 64K system (its BIOS and boot
+# loader's sources and outputs, CPM64.SYS, MOVCPM.COM, which cannot move
+# ours, and SYSGEN64.SUB; user, 2026-12-06: our system is made by the
+# build, src/machine/cpm/cpm22). DRI's utilities built from source
+# replace picosim's (bd y6u.7).
 # TERMTEST (the terminal's personalities) and ALTSCR (the alternate
 # screen) go with the test programs. MEM shows the memory and the banks,
 # HWINFO the board and its hardware (also on CPM31: it fits).
 # Our tools go on CPM32 too (CPM31 is nearly full; B: is on CP/M 3's
 # search path), and README.TXT, on the defaults, on CPM31.
 set(DISKIMG_FILES --delete CPM22 XDIR.COM
+  --delete CPM22 BIOS.ASM --delete CPM22 BIOS.HEX --delete CPM22 BIOS.PRN
+  --delete CPM22 BOOT.ASM --delete CPM22 BOOT.HEX --delete CPM22 BOOT.PRN
+  --delete CPM22 CPM64.SYS --delete CPM22 MOVCPM.COM --delete CPM22 SYSGEN64.SUB
+  ${_dri22_deletes}
   --delete CPM31 CPM3.SYS
   --delete CPM31 VT100DYN.COM
   --delete CPM31 PROFILE.SUB
@@ -295,6 +318,7 @@ set(DISKIMG_FILES --delete CPM22 XDIR.COM
   --file CPM31 VT100DYN.COM ${CPM3_OUT}/vt100dyn.com
   --file CPM31 PROFILE.SUB ${CPM3_OUT}/profile.sub
   ${_dri3_files}
+  ${_dri22_files}
   --file CPM31 README.TXT ${CPM3_OUT}/readme.txt
   --file CPM22 WORMS.COM ${CPM_OUT}/worms.com
   --file CPM22 XLS.COM ${CPM_OUT}/xls.com
@@ -366,7 +390,7 @@ add_custom_command(
     ${CPM_OUT}/xls.com ${CPM_OUT}/xpip.com ${CPM_OUT}/xera.com ${CPM_OUT}/termtest.com
     ${CPM_OUT}/altscr.com ${CPM_OUT}/mem.com ${CPM_OUT}/hwinfo.com ${CPM_OUT}/aytest.com ${CPM_OUT}/ayplay.com ${CPM_OUT}/aytrack.com ${CPM22_OUT}/ccpbdos.bin
     ${CPM3_OUT}/cpm3.sys ${CPM3_OUT}/vt100dyn.com ${CPM3_OUT}/profile.sub
-    ${CPM3_OUT}/readme.txt ${_dri3_outputs} ${GENERATED}/cpm32.dsk ${GENERATED}/f83.dsk ${_f83_paths} ${_ws4_paths} ${TUNES}
+    ${CPM3_OUT}/readme.txt ${_dri3_outputs} ${_dri22_outputs} ${GENERATED}/cpm32.dsk ${GENERATED}/f83.dsk ${_f83_paths} ${_ws4_paths} ${TUNES}
   COMMENT "Compressing the built-in CP/M disk images"
   VERBATIM)
 

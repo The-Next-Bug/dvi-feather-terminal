@@ -12,7 +12,9 @@
 # log OUTDIR/mac.log. The sources keep DRI's origins (CCP 0000H, BDOS
 # 0800H, which MOVCPM relocated); the copies assembled here get MSIZE's.
 # At 64K this is z80pack picosim's cpm.bin byte for byte. PYTHON: the
-# interpreter for diskimg_gen.py and hex2bin.py.
+# interpreter for diskimg_gen.py and hex2bin.py. Then CP/M 2.2's
+# utilities from DRI's sources: dri22.py (PLM80: the PL/M-80 toolchain's
+# directory), OUTDIR/*.com.
 set -euo pipefail
 
 out="$1"
@@ -63,3 +65,6 @@ edit "$work/b.dsk" --extract CCP.HEX "$work/ccp.hex" --extract BDOS.HEX "$work/b
 "$python" "$here/../hex2bin.py" "$work/ccp.hex" "$ccp" 0x800 "$work/ccp.bin"
 "$python" "$here/../hex2bin.py" "$work/bdos.hex" "$bdos" 0xe00 "$work/bdos.bin"
 cat "$work/ccp.bin" "$work/bdos.bin" > "$out/ccpbdos.bin"
+
+# The utilities (bd y6u.7): dri22.py, with the PL/M-80 toolchain in PLM80.
+"$python" "$here/dri22.py" "$out"

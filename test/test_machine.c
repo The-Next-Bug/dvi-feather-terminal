@@ -1436,6 +1436,94 @@ static bool cpm(const char *line, const char *want) {
 	return found;
 }
 
+// Keys typed to a program, each followed by the prompt it waits for.
+struct keys_prompt {
+	const char *keys, *prompt;
+};
+
+static void type_all(const struct keys_prompt *steps, unsigned count) {
+	for (unsigned i = 0; i < count; ++i) {
+		clear_screen();
+		CHECK(type(steps[i].keys));
+		if (run_until(steps[i].prompt, 10) != MACHINE_RUNNING) {
+			fprintf(stderr, "%s: no \"%s\" in:\n%s\n", steps[i].keys, steps[i].prompt, screen);
+			CHECK(false);
+		}
+	}
+}
+
+// CP/M 2.2's utilities built from DRI's sources (bd y6u.7): STAT, SUBMIT
+// and ED are compiled with PL/M-80 V4.0 (DRI used V3.1, so their code is
+// new), DDT and XSUB put together by our GENMOD; on C: (EMPTY).
+static void test_cpm22_tools(void) {
+	cpm22_mounted();
+	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
+	CHECK_EQ(drives_mount(2, "EMPTY"), DRIVES_OK);
+	machine_init(&host_platform);
+	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
+
+	// ED: a new file, then a change to it.
+	clear_screen();
+	CHECK(type("ED C:NOTE.TXT\r"));
+	CHECK_EQ(run_until("*", 10), MACHINE_RUNNING);
+	CHECK(strstr(screen, "NEW FILE") != NULL);
+	const struct keys_prompt write[] = {
+		{"I\r", "\n"},
+		{"FIRST LINE\r", "\n"},
+		{"SECOND LINE\r", "\n"},
+		{"\x1a", "*"},
+		{"E\r", "A>"},
+	};
+	type_all(write, sizeof write / sizeof write[0]);
+	CHECK(cpm("TYPE C:NOTE.TXT", "FIRST LINE\r\nSECOND LINE\r\n"));
+	clear_screen();
+	CHECK(type("ED C:NOTE.TXT\r"));
+	CHECK_EQ(run_until("*", 10), MACHINE_RUNNING);
+	const struct keys_prompt change[] = {
+		{"#A\r", "*"},
+		{"B2SLINE\x1aROW\x1a\r", "*"},
+		{"E\r", "A>"},
+	};
+	type_all(change, sizeof change / sizeof change[0]);
+	CHECK(cpm("TYPE C:NOTE.TXT", "FIRST ROW\r\nSECOND ROW\r\n"));
+	CHECK(cpm("DIR C:", "NOTE     BAK"));
+
+	// STAT: the drive, a file, attributes, the device table.
+	CHECK(cpm("STAT C:", "Bytes Remaining On C: "));
+	CHECK(cpm("STAT C:NOTE.TXT", "NOTE.TXT"));
+	CHECK(strstr(screen, " Recs  Bytes  Ext Acc") != NULL);
+	CHECK(cpm("STAT C:NOTE.TXT $R/O", "NOTE.TXT set to R/O"));
+	CHECK(cpm("STAT C:*.*", "R/O"));
+	CHECK(cpm("STAT DEV:", "CON: is"));
+	CHECK(cpm("STAT VAL:", "Temp R/O Disk: d:=R/O"));
+
+	// SUBMIT with parameters, and XSUB feeding a program's input (DDT's)
+	// from the same file.
+	clear_screen();
+	CHECK(type("ED C:RUN.SUB\r"));
+	CHECK_EQ(run_until("*", 10), MACHINE_RUNNING);
+	const struct keys_prompt sub[] = {
+		{"I\r", "\n"},
+		{"TYPE $1\r", "\n"},
+		{"XSUB\r", "\n"},
+		{"DDT $2\r", "\n"},
+		{"D100,10F\r", "\n"},
+		{"G0\r", "\n"},
+		{"\x1a", "*"},
+		{"E\r", "A>"},
+	};
+	type_all(sub, sizeof sub / sizeof sub[0]);
+	clear_screen();
+	CHECK(type("SUBMIT C:RUN C:NOTE.TXT DUMP.COM\r"));
+	CHECK_EQ(run_until("(xsub active)\r\nA>", 20), MACHINE_RUNNING);
+	CHECK(strstr(screen, "A>TYPE C:NOTE.TXT") != NULL);
+	CHECK(strstr(screen, "SECOND ROW") != NULL);
+	CHECK(strstr(screen, "DDT VERS 2.2") != NULL);
+	CHECK(strstr(screen, "NEXT  PC") != NULL); // DDT loaded DUMP.COM
+	CHECK(strstr(screen, "0100 21 00 00 39") != NULL); // DUMP's first bytes
+	drives_unmount_all();
+}
+
 // The serial port (SIO2) through the BIOSes (bd qtq): a text file for PIP to
 // send, AUXTEXT.TXT on C: (EMPTY), and what came back.
 static char aux_text[3000];
@@ -3775,6 +3863,7 @@ int main(void) {
 	RUN(test_boot_cpm22);
 	RUN(test_write_persists);
 	RUN(test_hard_disks);
+	RUN(test_cpm22_tools);
 	RUN(test_drive_panel);
 	RUN(test_drive_sets);
 	RUN(test_benchmark);
