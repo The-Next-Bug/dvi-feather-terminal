@@ -31,7 +31,8 @@ NAME (user 0): its directory entries and blocks are blanked
 
 --file (any number) adds HOSTFILE to the CP/M file system of image NAME
 (user 0) as CPMNAME (8.3, e.g. WORMS.COM); the name must not be
-there already.
+there already. CPMNAME[SYS] (as DRI's SET writes it: CCP.COM[SYS])
+gives the file the system attribute.
 
 --edit changes an uncompressed image in place (src/machine/cpm/cpm3/build.sh's
 work disks): --delete and --file as above, and --extract, which copies
@@ -243,11 +244,16 @@ def put_file(image, user, name, data, last_bytes=0):
 
 
 def add_file(image, cpm_name, host_file):
-    """host_file into the CP/M directory of image (a bytearray), user 0."""
+    """host_file into the CP/M directory of image (a bytearray), user 0;
+    a [SYS] after the name sets the system attribute (T2')."""
+    system = cpm_name.upper().endswith("[SYS]")
+    name = bytearray(fcb_name(cpm_name[:-5] if system else cpm_name))
+    if system:
+        name[9] |= 0x80
     with open(host_file, "rb") as f:
         data = f.read()
     records = -(-len(data) // SECTOR)
-    put_file(image, 0, fcb_name(cpm_name), data.ljust(records * SECTOR, b"\x1a"))
+    put_file(image, 0, bytes(name), data.ljust(records * SECTOR, b"\x1a"))
 
 
 def files(image):

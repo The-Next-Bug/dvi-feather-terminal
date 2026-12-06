@@ -65,6 +65,10 @@ with its bd issue.
   label `backx1`), instead of echoing it; z80pack picosim's change,
   found by comparing (bd y6u.2): with it, the CCP and BDOS assembled at
   64K are picosim's `cpm.bin` byte for byte.
+- `cpm3/CPMLDR.ASM`: the loader's sign-on starts with one line feed
+  instead of 24 (the boot no longer scrolls the screen away); z80pack
+  picosim's change, found by comparing (bd y6u.4): with it, `CPMLDR.REL`
+  is picosim's byte for byte.
 
 ## How the build uses these files
 
@@ -78,5 +82,8 @@ with its bd issue.
   `src/machine/cpm/cpm3/dri3.py` with the tree's RMAC, MAC and LINK under
   CP/M 3 on the Z80 machine (bd y6u.11), each output compared with
   picosim's: `RESBDOS3.SPR` (`RESBDOS.ASM`) and `BNKBDOS3.SPR`
-  (`CPMBDOS2.ASM` + `CONBDOS.ASM` + `BDOS30.ASM`), both picosim's byte
-  for byte (bd y6u.3).
+  (`CPMBDOS2.ASM` + `CONBDOS.ASM` + `BDOS30.ASM`; bd y6u.3), `CCP.COM`
+  (`LOADER3.ASM`, `CCP3.ASM`, `CCPDATE.ASM`, put together by SID as
+  `CCP.MAK` does) and `CPMLDR.REL` (`CPMLDR.ASM`; bd y6u.4), all
+  picosim's byte for byte. LOADER3 and CCP3 list each other's addresses
+  as phase errors on purpose; `dri3.py` checks they agree.

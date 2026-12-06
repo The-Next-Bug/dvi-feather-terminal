@@ -36,6 +36,8 @@ TOOLS = {"RMAC.COM": "RMAC.CPM", "MAC.COM": "MAC.CPM", "LINK.COM": "LINK.CPM"}
 REFERENCE = {
     "RESBDOS3.SPR": "cpm3gen.dsk",
     "BNKBDOS3.SPR": "cpm3gen.dsk",
+    "CCP.COM": "cpm3-1.dsk",
+    "CPMLDR.REL": "cpm3gen.dsk",
 }
 
 # Outputs allowed to differ from picosim's, with the reason (none yet).
@@ -57,8 +59,31 @@ def tree(name):
         return f.read()
 
 
+def ccp_phase(errors):
+    """LOADER3.ASM and CCP3.ASM list each other's addresses as phase
+    errors on purpose (equ1-equ11 and EQU1-EQU11, EQU12 the CCP's end):
+    they must agree. Returns the other errors."""
+    loader, ccp, rest = {}, {}, []
+    for line in errors:
+        m = re.match(r"P([0-9A-F]{4}) =\s+(equ|EQU)(\d+)\s", line)
+        if m:
+            (loader if m.group(2) == "equ" else ccp)[int(m.group(3))] = m.group(1)
+        elif re.match(r"P040A =\s+ccporg\s", line) or re.match(r"P0369 =\s+patch\s", line):
+            pass  # the loader's own two: ccporg is equ11's, patch CCPDATE's
+        else:
+            rest.append(line)
+    if sorted(loader) != list(range(1, 11)) or sorted(ccp) != list(range(1, 13)):
+        sys.exit("dri3.py: LOADER3/CCP3: the phase check's equates are not all there")
+    if any(loader[n] != ccp[n] for n in loader) or ccp[11] != "040A" or ccp[12] != "0D80":
+        sys.exit(f"dri3.py: LOADER3 and CCP3 disagree on addresses: {loader} {ccp}")
+    return rest
+
+
 # The steps: (sources on B: as {CP/M name: bytes}, commands run on B:,
-# outputs taken off B:). Commands name the tools on C:.
+# outputs taken off B:, and optionally a function given the assembler's
+# error lines that returns the real ones). Commands name the tools on C: (and, on A:,
+# picosim's SID until it is built here); a tuple of cpmrun lines in their
+# place talks to a program's own prompts.
 STEPS = [
     # RESBDOS3.SPR: the resident BDOS (common memory).
     ({"RESBDOS.ASM": tree("RESBDOS.ASM"), "MAKEDATE.LIB": tree("MAKEDATE.LIB")},
@@ -69,6 +94,24 @@ STEPS = [
       "MAKEDATE.LIB": tree("MAKEDATE.LIB")},
      ["C:RMAC CPMBDOS $PZ SZ", "C:LINK BNKBDOS3=CPMBDOS[OS]"],
      ["BNKBDOS3.SPR"]),
+    # CCP.COM: LOADER3.PRL (the loader RSX at 0100H) with CCP3 from 040AH
+    # and the build date (CCPDATE, at 0368H in the loader's patch area)
+    # laid over it by SID, as CCP.MAK: the PRL's code moved down over its
+    # header page, the rest to 1000H zeroed, both HEX files read, 0100H-
+    # 0D80H written. LOADER3.ASM's and CCP3.ASM's equates of each other's
+    # addresses must match (DRI's notes: phase errors show a mismatch).
+    ({"LOADER3.ASM": tree("LOADER3.ASM"), "CCP3.ASM": tree("CCP3.ASM"),
+      "CCPDATE.ASM": tree("CCPDATE.ASM"), "MAKEDATE.LIB": tree("MAKEDATE.LIB")},
+     ["C:RMAC LOADER3 $PZ SZ", "C:LINK LOADER3[OP]", "C:MAC CCP3 $PZ SZ",
+      "C:MAC CCPDATE $PZ SZ",
+      ("< A:SID LOADER3.PRL", "> #", "< M200,500,100", "> #", "< F400,1000,0", "> #",
+       "< ECCP3.HEX", "> #", "< ECCPDATE.HEX", "> #", "< WCCP.COM,100,D80", "> #",
+       "< G0", "> B>")],
+     ["CCP.COM"], ccp_phase),
+    # CPMLDR.REL: the loader's BDOS, linked with a loader BIOS by CPMLDR.SUB.
+    ({"CPMLDR.ASM": tree("CPMLDR.ASM"), "MAKEDATE.LIB": tree("MAKEDATE.LIB")},
+     ["C:RMAC CPMLDR $PZ SZ"],
+     ["CPMLDR.REL"]),
 ]
 
 FAILS = ["UNDEFINED SYMBOL", "NO FILE", "NO SOURCE FILE", "DISK FULL", "DIRECTORY FULL",
@@ -92,7 +135,7 @@ def pad(data):
     return data.ljust(records * diskimg_gen.SECTOR, b"\x1a")
 
 
-def run_step(work, number, sources, commands, outputs, tools, log):
+def run_step(work, number, sources, commands, outputs, tools, log, check=None):
     image = blank()
     for name, data in sources.items():
         diskimg_gen.put_file(image, 0, diskimg_gen.fcb_name(name), pad(data))
@@ -107,7 +150,10 @@ def run_step(work, number, sources, commands, outputs, tools, log):
     script = [f"! {text}" for text in FAILS]
     script += ["> to see if it works", "> A>", "< B:", "> B>"]
     for command in commands:
-        script += [f"< {command}", "> B>"]
+        if isinstance(command, str):
+            script += [f"< {command}", "> B>"]
+        else:  # cpmrun lines as they are (a program's own prompts)
+            script += list(command)
     script_path = os.path.join(work, f"step{number}.run")
     with open(script_path, "w") as f:
         f.write("\n".join(script) + "\n")
@@ -119,6 +165,8 @@ def run_step(work, number, sources, commands, outputs, tools, log):
         sys.exit(f"{console}{result.stderr.decode()}dri3.py: step {number} "
                  f"({commands[0]}) failed")
     errors = [line for line in console.split("\n") if re.match(r"[A-Z][0-9A-F]{4} ", line)]
+    if check:
+        errors = check(errors)
     if errors:
         sys.exit("\n".join(errors) + f"\ndri3.py: step {number}: assembler errors (the letter "
                  "before each line)")
@@ -151,9 +199,8 @@ def main():
     tools = tools_disk()
     differ = []
     with open(os.path.join(out, "dri3.log"), "w") as log:
-        for number, (sources, commands, outputs) in enumerate(STEPS, 1):
-            for name, data in run_step(work, number, sources, commands, outputs, tools,
-                                       log).items():
+        for number, step in enumerate(STEPS, 1):
+            for name, data in run_step(work, number, *step[:3], tools, log, *step[3:]).items():
                 with open(os.path.join(out, name.lower()), "wb") as f:
                     f.write(data)
                 if name in REFERENCE and data != reference(name) \

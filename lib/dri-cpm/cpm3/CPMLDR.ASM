@@ -188,8 +188,9 @@ readerr:
 
 signon:
 	db	cr
-	db	lf,lf,lf,lf,lf,lf,lf,lf,lf,lf,lf,lf
-	db	lf,lf,lf,lf,lf,lf,lf,lf,lf,lf,lf,lf
+;local: z80pack picosim's change (bd y6u.4): one line feed, not 24, so the
+;boot does not scroll the screen away
+	db	lf
 	db	'CP/M V3.0 Loader',cr,lf
 	db	'Copyright (C) 1998, Caldera Inc.    '
 	db	cr,lf,'$'

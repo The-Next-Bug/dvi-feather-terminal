@@ -120,7 +120,11 @@ default, A:, B:; COM before SUB; temporary files on B:; bd f8w.9).
   output that is not picosim's byte for byte (`REFERENCE`), unless
   `EXPECTED_DIFFERENCES` says why. So far: `RESBDOS3.SPR` and
   `BNKBDOS3.SPR` (bd y6u.3), which replace picosim's on the work disk
-  before GENCPM.
+  before GENCPM, `CPMLDR.REL` (on `CPM3GEN` too) and `CCP.COM` (on
+  `CPM31`; SID, picosim's on A:, lays CCP3 and the build date over
+  LOADER3.PRL as `CCP.MAK` does; bd y6u.4). picosim's two changes to
+  DRI's sources (CP/M 2.2's rubout, CPMLDR's sign-on) are marked local
+  changes in `lib/dri-cpm` (its `UPSTREAM.md`).
 
 `diskimg_gen.py --edit IMAGE` changes a raw image in place (`--delete`,
 `--file`, `--extract`), for the work disks.

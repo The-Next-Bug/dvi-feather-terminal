@@ -990,8 +990,10 @@ UF2 in the latter).
   Elliott's MAKEFILE recipes (lib/dri-cpm/cpm3, the release picosim's
   binaries are) as cpmrun steps, CPM31 on A:, a blank 8" work disk on B:,
   the tree's RMAC/MAC/LINK on C:; every output must be picosim's byte for
-  byte (REFERENCE, EXPECTED_DIFFERENCES); RESBDOS3/BNKBDOS3.SPR so far,
-  put on the CPM3GEN work disk before GENCPM. CPM31's CPM3.SYS is ours
+  byte (REFERENCE, EXPECTED_DIFFERENCES); RESBDOS3/BNKBDOS3.SPR (on the
+  CPM3GEN work disk before GENCPM), CPMLDR.REL (CPM3GEN; picosim's
+  one-LF sign-on is a local change), CCP.COM (CPM31; SID lays CCP3 over
+  LOADER3.PRL per CCP.MAK, ccp_phase checks their phase-error equates). CPM31's CPM3.SYS is ours
   (f8w.3/.4, src/machine/cpm/README.md): src/machine/cpm/cpm3/bnkbios3.asm (picosim's,
   8080/RMAC, drives A-H of any format via port 8; DPBs in common memory,
   DPHs banked, GENCPM sized by DPBMAX; READ/WRITE return 0FFH media

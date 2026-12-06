@@ -127,6 +127,7 @@ file(GLOB _dri_cpm3_sources "${CMAKE_CURRENT_LIST_DIR}/../../lib/dri-cpm/cpm3/*"
 add_custom_command(
   OUTPUT ${CPM3_OUT}/cpm3.sys ${CPM3_OUT}/vt100dyn.com ${CPM3_OUT}/profile.sub ${CPM3_OUT}/readme.txt
     ${CPM3_OUT}/cpm3gen.dsk ${CPM3_OUT}/cpmrun ${CPM3_OUT}/resbdos3.spr ${CPM3_OUT}/bnkbdos3.spr
+    ${CPM3_OUT}/ccp.com ${CPM3_OUT}/cpmldr.rel
   COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} PYTHON=${Python3_EXECUTABLE} ${CPM3_DIR}/build.sh ${CPM3_OUT}
   DEPENDS ${CPM3_DIR}/build.sh ${CPM3_DIR}/cpmrun.c ${CPM3_DIR}/sysgen.run ${CPM3_DIR}/bnkbios3.asm
     ${CPM3_DIR}/gencpm.dat ${CPM3_DIR}/profile.sub ${CPM3_DIR}/readme.txt ${CPM3_DIR}/dri3.py
@@ -241,9 +242,11 @@ set(DISKIMG_FILES --delete CPM22 XDIR.COM
   --delete CPM31 CPM3.SYS
   --delete CPM31 VT100DYN.COM
   --delete CPM31 PROFILE.SUB
+  --delete CPM31 CCP.COM
   --file CPM31 CPM3.SYS ${CPM3_OUT}/cpm3.sys
   --file CPM31 VT100DYN.COM ${CPM3_OUT}/vt100dyn.com
   --file CPM31 PROFILE.SUB ${CPM3_OUT}/profile.sub
+  --file CPM31 CCP.COM[SYS] ${CPM3_OUT}/ccp.com
   --file CPM31 README.TXT ${CPM3_OUT}/readme.txt
   --file CPM22 WORMS.COM ${CPM_OUT}/worms.com
   --file CPM22 XLS.COM ${CPM_OUT}/xls.com
@@ -315,7 +318,7 @@ add_custom_command(
     ${CPM_OUT}/xls.com ${CPM_OUT}/xpip.com ${CPM_OUT}/xera.com ${CPM_OUT}/termtest.com
     ${CPM_OUT}/altscr.com ${CPM_OUT}/mem.com ${CPM_OUT}/hwinfo.com ${CPM_OUT}/aytest.com ${CPM_OUT}/ayplay.com ${CPM_OUT}/aytrack.com ${CPM22_OUT}/ccpbdos.bin
     ${CPM3_OUT}/cpm3.sys ${CPM3_OUT}/vt100dyn.com ${CPM3_OUT}/profile.sub
-    ${CPM3_OUT}/readme.txt ${GENERATED}/cpm32.dsk ${GENERATED}/f83.dsk ${_f83_paths} ${_ws4_paths} ${TUNES}
+    ${CPM3_OUT}/readme.txt ${CPM3_OUT}/ccp.com ${GENERATED}/cpm32.dsk ${GENERATED}/f83.dsk ${_f83_paths} ${_ws4_paths} ${TUNES}
   COMMENT "Compressing the built-in CP/M disk images"
   VERBATIM)
 
