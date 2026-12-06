@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "carrier.h"
+#include "ipv4.h"
 #include "modem.h"
 #include "test.h"
 
@@ -24,6 +25,12 @@ static struct {
 	unsigned pin_writes; // S47/S55 written: the build fixes them (FIXED_MODEM_PINS)
 	char ssid[40], saved_ssid[40], password[70], saved_password[70];
 	const char *ap_ssid, *ap_password; // the network that exists
+	// Static addressing (bd xir.17.8), as ATW takes it: IP, DNS, gateway, mask.
+	bool fixed, saved_fixed;
+	char addrs[4][16], saved_addrs[4][16];
+	bool station_static;   // the ESP's station: static until it restarts
+	char station_ip[16];
+	bool save_keeps_static; // a module whose AT&W never clears a static set-up
 	bool joined;
 	uint32_t join_ms;     // how long a join takes
 	uint32_t busy_until;  // joining: deaf and silent until then
@@ -82,6 +89,9 @@ static void boot(void) {
 	z.s63 = z.saved_s63;
 	strcpy(z.ssid, z.saved_ssid);
 	strcpy(z.password, z.saved_password);
+	z.fixed = z.station_static = z.saved_fixed;
+	memcpy(z.addrs, z.saved_addrs, sizeof z.addrs);
+	strcpy(z.station_ip, z.addrs[0]);
 	uint32_t ready = now + 800; // the SDK, the file system: about a second
 	z.joined = false;
 	if (z.ssid[0]) {
@@ -122,12 +132,20 @@ static void command(const char *cmd) {
 	} else if (strcmp(a, "I4") == 0) {
 		emit("4.0.3-frankless\r\n");
 		reply(true);
-	} else if (strcmp(a, "I3") == 0) {
-		snprintf(line, sizeof line, "%s\r\n", z.ssid);
+	} else if (strcmp(a, "I9") == 0) {
+		snprintf(line, sizeof line, "%s\r\n", z.ssid); // an empty line when there is none
 		emit(line);
+		for (unsigned i = 0; z.fixed && i < 4; ++i) {
+			snprintf(line, sizeof line, "%s\r\n", z.addrs[i]);
+			emit(line);
+		}
+		reply(true);
+	} else if (strcmp(a, "I3") == 0) {
+		CHECK(false); // ATI9 since bd xir.17.8
 		reply(true);
 	} else if (strcmp(a, "I2") == 0) {
-		emit(z.joined ? "192.168.1.50\r\n" : "0.0.0.0\r\n");
+		snprintf(line, sizeof line, "%s\r\n", !z.joined ? "0.0.0.0" : z.station_static ? z.station_ip : "192.168.1.50");
+		emit(line);
 		reply(true);
 	} else if (a[0] == 'B') {
 		unsigned rate;
@@ -141,6 +159,7 @@ static void command(const char *cmd) {
 		z.saved_s63 = 0;
 		z.saved_ssid[0] = z.saved_password[0] = '\0';
 		z.ssid[0] = z.password[0] = '\0';
+		z.fixed = z.saved_fixed = false;
 		z.joined = false;
 		z.rate = 115200;
 		z.echo = true;
@@ -152,18 +171,43 @@ static void command(const char *cmd) {
 		z.saved_s63 = z.s63;
 		strcpy(z.saved_ssid, z.ssid);
 		strcpy(z.saved_password, z.password);
+		if (z.fixed || !z.save_keeps_static) {
+			z.saved_fixed = z.fixed;
+			memcpy(z.saved_addrs, z.addrs, sizeof z.addrs);
+		}
 		reply(true);
 	} else if (a[0] == 'W' && a[1] == '"') {
 		++z.joins;
-		char ssid[40] = "", password[70] = "";
+		char ssid[40] = "", password[160] = "";
 		const char *comma = strchr(a + 2, ',');
 		CHECK(comma != NULL);
 		memcpy(ssid, a + 2, (size_t)(comma - (a + 2)));
 		const char *quote = strchr(comma + 1, '"');
 		memcpy(password, comma + 1, (size_t)(quote - (comma + 1)));
-		strcpy(z.ssid, ssid);
-		strcpy(z.password, password);
+		// As Zimodem: four addresses at the end make it static.
+		char addrs[4][16];
+		bool fixed = true;
+		for (int i = 3; i >= 0 && fixed; --i) {
+			char *c = strrchr(password, ',');
+			uint8_t ip[4];
+			fixed = c && ipv4_parse(c + 1, ip);
+			if (fixed) {
+				snprintf(addrs[i], sizeof addrs[i], "%s", c + 1);
+				*c = '\0';
+			}
+		}
+		CHECK(fixed || !strchr(password, '.')); // our tests' passwords have no dots
 		z.joined = z.ap_ssid && strcmp(ssid, z.ap_ssid) == 0 && strcmp(password, z.ap_password) == 0;
+		if (z.joined) {
+			strcpy(z.ssid, ssid);
+			strcpy(z.password, password);
+			z.fixed = fixed;
+			if (fixed) {
+				memcpy(z.addrs, addrs, sizeof z.addrs);
+				z.station_static = true; // WiFi.config before begin
+				strcpy(z.station_ip, addrs[0]);
+			}
+		}
 		z.busy_until = now + z.join_ms;
 		emit_at(z.joined ? "\r\nOK\r\n" : "\r\nERROR\r\n", z.busy_until);
 	} else {
@@ -285,6 +329,12 @@ static void fresh_module(void) {
 	z.ap_password = "secret 1";
 	z.powered = true; // running since power-on, before our reset
 	z.rate = z.saved_rate;
+}
+
+static void start_cfg(const modem_config_t *cfg) {
+	now = 1000;
+	modem_init(&m, &io, cfg);
+	modem_start(&m, now);
 }
 
 static void start(bool echo, const char *ssid, const char *password) {
@@ -589,6 +639,169 @@ static void test_carrier(void) {
 	CHECK(c.dtr);
 }
 
+// The IPv4 helpers (bd xir.17.8).
+static void test_ipv4(void) {
+	uint8_t a[4];
+	CHECK(ipv4_parse("192.168.1.77", a));
+	CHECK(a[0] == 192 && a[1] == 168 && a[2] == 1 && a[3] == 77);
+	CHECK(ipv4_parse("0.0.0.0", a));
+	CHECK(ipv4_is_zero(a));
+	CHECK(ipv4_parse("010.1.1.1", a) && a[0] == 10);
+	CHECK(!ipv4_parse("256.1.1.1", a));
+	CHECK(!ipv4_parse("1.1.1", a));
+	CHECK(!ipv4_parse("1.1.1.1.", a));
+	CHECK(!ipv4_parse("1.1.1.1 ", a));
+	CHECK(!ipv4_parse("1..1.1", a));
+	CHECK(!ipv4_parse("1.1.1.1000", a));
+	CHECK(!ipv4_parse("", a));
+	char t[IPV4_TEXT_MAX + 1];
+	static const uint8_t max[4] = {255, 255, 255, 255};
+	ipv4_format(max, t);
+	CHECK(strcmp(t, "255.255.255.255") == 0);
+
+	static const uint8_t ip[4] = {192, 168, 1, 77}, mask[4] = {255, 255, 255, 0}, gw[4] = {192, 168, 1, 1},
+		dns[4] = {1, 1, 1, 1}, zero[4] = {0}, odd_mask[4] = {255, 0, 255, 0}, slash30[4] = {255, 255, 255, 252},
+		other_gw[4] = {192, 168, 2, 1}, bcast[4] = {192, 168, 1, 255}, net[4] = {192, 168, 1, 0};
+	CHECK(ipv4_static_problem(ip, mask, gw, dns) == NULL);
+	CHECK(ipv4_static_problem(ip, mask, gw, zero) != NULL);
+	CHECK(ipv4_static_problem(ip, zero, gw, dns) != NULL);
+	CHECK(ipv4_static_problem(ip, max, gw, dns) != NULL);
+	CHECK(ipv4_static_problem(ip, odd_mask, gw, dns) != NULL);
+	CHECK(ipv4_static_problem(ip, mask, other_gw, dns) != NULL);
+	CHECK(ipv4_static_problem(ip, mask, ip, dns) != NULL);
+	CHECK(ipv4_static_problem(ip, mask, bcast, dns) != NULL);
+	CHECK(ipv4_static_problem(bcast, mask, gw, dns) != NULL);
+	CHECK(ipv4_static_problem(net, mask, gw, dns) != NULL);
+	static const uint8_t p2p_a[4] = {10, 0, 0, 1}, p2p_b[4] = {10, 0, 0, 2};
+	CHECK(ipv4_static_problem(p2p_a, slash30, p2p_b, dns) == NULL);
+}
+
+static const uint8_t home_static[MODEM_ADDRESSES][4] = {
+	[MODEM_ADDR_IP] = {192, 168, 1, 77},
+	[MODEM_ADDR_MASK] = {255, 255, 255, 0},
+	[MODEM_ADDR_GATEWAY] = {192, 168, 1, 1},
+	[MODEM_ADDR_DNS] = {9, 9, 9, 9},
+};
+
+static modem_config_t static_cfg(void) {
+	modem_config_t cfg = {.baud = 921600, .ssid = "Home Net", .password = "secret 1", .fixed = true};
+	memcpy(cfg.address, home_static, sizeof cfg.address);
+	return cfg;
+}
+
+// Static addressing (bd xir.17.8): ATW with the four addresses in Zimodem's
+// order, saved; a start-up that finds them in ATI9 leaves them; a change
+// joins again.
+static void test_static_address(void) {
+	fresh_module();
+	modem_config_t cfg = static_cfg();
+	start_cfg(&cfg);
+	run(60000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK(m.problem == NULL);
+	CHECK_EQ(z.joins, 1);
+	CHECK(strstr(z.sent, "ATW\"Home Net,secret 1,192.168.1.77,9.9.9.9,192.168.1.1,255.255.255.0\"\r") != NULL);
+	CHECK(z.saved_fixed);
+	CHECK(strcmp(z.saved_addrs[3], "255.255.255.0") == 0);
+	CHECK(strcmp(m.ip, "192.168.1.77") == 0);
+	CHECK(m.fixed);
+	CHECK(modem_joined(&m));
+	// Started again: ATI9 shows ours, nothing sent.
+	unsigned joins = z.joins, saves = z.saves;
+	modem_start(&m, now);
+	run(60000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK(m.fixed);
+	CHECK(memcmp(m.address, home_static, sizeof m.address) == 0);
+	CHECK(strcmp(m.ssid, "Home Net") == 0);
+	CHECK_EQ(z.joins, joins);
+	CHECK_EQ(z.saves, saves);
+	// Another address: joined again, no reset.
+	unsigned resets = z.resets;
+	m.cfg.address[MODEM_ADDR_IP][3] = 78;
+	modem_join(&m, now);
+	run(60000);
+	CHECK_EQ(z.joins, joins + 1);
+	CHECK_EQ(z.saves, saves + 1);
+	CHECK_EQ(z.resets, resets);
+	CHECK(strcmp(m.ip, "192.168.1.78") == 0);
+	CHECK(strcmp(z.saved_addrs[0], "192.168.1.78") == 0);
+	// The module set static by hand (ATI9's addresses not ours) at start-up:
+	// ours given to it.
+	strcpy(z.saved_addrs[1], "8.8.8.8");
+	joins = z.joins;
+	modem_start(&m, now);
+	run(60000);
+	CHECK_EQ(z.joins, joins + 1);
+	CHECK(strcmp(z.saved_addrs[1], "9.9.9.9") == 0);
+	CHECK(m.problem == NULL);
+}
+
+// Static back to DHCP: ATW without the addresses, AT&W, then a reset, after
+// which the module asks DHCP (its station kept the static address till then).
+static void test_static_to_dhcp(void) {
+	fresh_module();
+	modem_config_t cfg = static_cfg();
+	start_cfg(&cfg);
+	run(60000);
+	CHECK(strcmp(m.ip, "192.168.1.77") == 0);
+	unsigned joins = z.joins, resets = z.resets;
+	m.cfg.fixed = false;
+	modem_join(&m, now);
+	run(80000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK(m.problem == NULL);
+	CHECK_EQ(z.joins, joins + 1);
+	CHECK_EQ(z.resets, resets + 1);
+	CHECK(!z.saved_fixed);
+	CHECK(!m.fixed);
+	CHECK(strcmp(m.ip, "192.168.1.50") == 0);
+	// The same at start-up (the settings changed while it was off).
+	fresh_module();
+	start_cfg(&cfg);
+	run(60000);
+	cfg.fixed = false;
+	resets = z.resets;
+	start_cfg(&cfg);
+	run(80000);
+	CHECK_EQ(z.resets, resets + 2); // the start's, then the one for DHCP
+	CHECK(strcmp(m.ip, "192.168.1.50") == 0);
+	CHECK(m.problem == NULL);
+	// A module whose save keeps the static set-up: one reset, then said so.
+	fresh_module();
+	cfg.fixed = true;
+	start_cfg(&cfg);
+	run(60000);
+	z.save_keeps_static = true;
+	resets = z.resets;
+	joins = z.joins;
+	m.cfg.fixed = false;
+	modem_join(&m, now);
+	run(120000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK_EQ(z.resets, resets + 1);
+	CHECK_EQ(z.joins, joins + 2);
+	CHECK(m.problem && strstr(m.problem, "static"));
+}
+
+// ATI9 with a static set-up but no SSID: four lines, all addresses.
+static void test_ati9_no_ssid(void) {
+	fresh_module();
+	z.saved_fixed = true;
+	static const char *const addrs[4] = {"10.0.0.9", "10.0.0.1", "10.0.0.1", "255.0.0.0"};
+	for (unsigned i = 0; i < 4; ++i) {
+		strcpy(z.saved_addrs[i], addrs[i]);
+	}
+	start(false, "", "");
+	run(60000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK(m.fixed);
+	CHECK_EQ(m.ssid[0], '\0');
+	CHECK_EQ(m.address[MODEM_ADDR_MASK][1], 0);
+	CHECK_EQ(m.address[MODEM_ADDR_IP][3], 9);
+	CHECK_EQ(z.joins, 0); // no network of ours: the module's own
+}
+
 int main(void) {
 	RUN(test_fresh_module);
 	RUN(test_c3_module);
@@ -602,6 +815,10 @@ int main(void) {
 	RUN(test_network_sendable);
 	RUN(test_join_again);
 	RUN(test_factory);
+	RUN(test_ipv4);
+	RUN(test_static_address);
+	RUN(test_static_to_dhcp);
+	RUN(test_ati9_no_ssid);
 	RUN(test_carrier);
 	return tests_done();
 }

@@ -26,6 +26,10 @@ _Static_assert(HEADER_SIZE + SETTINGS_FIELDS <= SETTINGS_TEXT2_OFFSET, "the payl
 // What the network block holds now (it may grow: SETTINGS_NET_TEXT_MAX).
 #define NET_LEN_MAX (SETTINGS_SSID_MAX + 1 + SETTINGS_PASSWORD_MAX + 1 + SETTINGS_SSH_USER_MAX + 1 + SETTINGS_SSH_PASSWORD_MAX)
 _Static_assert(NET_LEN_MAX <= SETTINGS_NET_TEXT_MAX && SETTINGS_NET_TEXT_MAX <= 255, "the network block fits page 1");
+// Blocks before bd xir.17.8 (the first two parts, then the SSH login) ended
+// before the address block.
+_Static_assert(SETTINGS_NET_OFFSET + 6 + NET_LEN_MAX <= SETTINGS_ADDR_OFFSET, "no network block reaches it");
+#define ADDR_MAGIC 'A'
 #endif
 
 // Appended only: the record keeps the index. 230400 and up are for a host
@@ -309,6 +313,11 @@ void settings_encode(const settings_t *s, uint32_t seq, uint8_t out[SETTINGS_REC
 	n[0] = NET_MAGIC;
 	n[1] = (uint8_t)net_len;
 	put32(n + 2, crc32_update(0, n + 6, net_len));
+	uint8_t *a = out + SETTINGS_ADDR_OFFSET;
+	a[0] = ADDR_MAGIC;
+	a[5] = s->wifi_addressing;
+	memcpy(a + 6, s->wifi_address, sizeof s->wifi_address);
+	put32(a + 1, crc32_update(0, a + 5, SETTINGS_ADDR_SIZE - 5));
 #endif
 }
 
@@ -368,6 +377,21 @@ static void decode_net(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
 	settings_set_ssh_user(s, part[2]);
 	settings_set_ssh_password(s, part[3]);
 }
+
+// The address block, if page 1 has a valid one (else DHCP).
+static void decode_addr(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
+	const uint8_t *a = rec + SETTINGS_ADDR_OFFSET;
+	if (a[0] != ADDR_MAGIC || get32(a + 1) != crc32_update(0, a + 5, SETTINGS_ADDR_SIZE - 5) ||
+		(a[5] != SETTINGS_ADDRESSING_DHCP && a[5] != SETTINGS_ADDRESSING_STATIC)) {
+		return;
+	}
+	s->wifi_addressing = a[5];
+	memcpy(s->wifi_address, a + 6, sizeof s->wifi_address);
+}
+
+bool settings_static_ip(const settings_t *s) {
+	return s->wifi_addressing == SETTINGS_ADDRESSING_STATIC;
+}
 #endif
 
 bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uint32_t *seq) {
@@ -390,6 +414,7 @@ bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uin
 	decode_texts2(rec, s);
 #if WIFI_MODEM
 	decode_net(rec, s);
+	decode_addr(rec, s);
 #endif
 	*seq = get32(rec + 8);
 	return true;

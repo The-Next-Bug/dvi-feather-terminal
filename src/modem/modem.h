@@ -4,7 +4,8 @@
 // The WiFi modem's start-up (bd xir.17.2, docs/ideas/wifi-modem.md): reset
 // the module, find it on the line (its ROM's boot text at 74880, then the
 // link rate, else a scan of the rates), move it to the link rate, give it
-// the settings the firmware needs (the profile) and the network, save them
+// the settings the firmware needs (the profile) and the network (its
+// address from DHCP or static, bd xir.17.8), save them
 // in the module only when something changed, then ask its version (ATI4)
 // and the module our build is for (ATI13). Portable C, host-tested
 // against a fake Zimodem (test_modem); apps/terminal/modem_glue.c runs it.
@@ -18,6 +19,13 @@
 // not text). The driver waits at the link rate, probing, until an OK, noise
 // (then it scans the other rates at once) or MODEM_JOIN_WAIT_MS of silence
 // (then it scans too); a scan that finds nothing resets the module again.
+//
+// Static addressing is Zimodem's own: ATW"ssid,password,ip,dns,gateway,mask"
+// sets it, AT&W saves it, ATI9 reports it (the SSID, then the four
+// addresses when static). ATW without them clears it, but the ESP's
+// station keeps the static address until it restarts (the ESP8266 core
+// starts DHCP again only through WiFi.config), so going back to DHCP
+// resets the module after the save, once.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -43,6 +51,13 @@
 #define MODEM_IP_MAX 15
 #define MODEM_MODULE_MAX 15
 
+// A static set-up's addresses, in this order (settings.h's SETTINGS_ADDR_*).
+#define MODEM_ADDRESSES 4
+#define MODEM_ADDR_IP 0
+#define MODEM_ADDR_MASK 1
+#define MODEM_ADDR_GATEWAY 2
+#define MODEM_ADDR_DNS 3
+
 typedef struct {
 	void *ctx;
 	void (*hold_reset)(void *ctx, bool hold); // RST: true = held low
@@ -56,6 +71,8 @@ typedef struct {
 	bool echo;             // command echo: off for terminal mode, on (Hayes) for CP/M
 	const char *ssid;      // the network to join; "" leaves the module's own
 	const char *password;
+	bool fixed;            // a static address (with an ssid only): address[] ...
+	uint8_t address[MODEM_ADDRESSES][4]; // ... MODEM_ADDR_*; else DHCP
 } modem_config_t;
 
 typedef enum {
@@ -78,6 +95,11 @@ typedef struct {
 	bool changed;     // the module's settings changed: AT&W at the end
 	bool join_tried;  // ATW sent in this attempt
 	bool force_join;  // ATW even if the module is on the network (its password changed)
+	bool dhcp_reset;  // back to DHCP: reset after the save (once per modem_start)
+	bool dhcp_reset_done;
+	uint8_t lines;    // ATI9's lines so far
+	uint8_t got[5][4]; // ... each as an address, if it is one
+	uint8_t got_ok;   // ... bit n: line n is one
 	uint32_t since;   // when the step began
 	uint32_t probed;  // when AT was last sent while waiting
 	unsigned baud;    // the rate we are at
@@ -90,7 +112,9 @@ typedef struct {
 	// What the start-up learned, for the Modem panel, HWINFO and the status line.
 	char rom[MODEM_ROM_MAX + 1];         // the ROM's reset cause and boot mode
 	char version[MODEM_VERSION_MAX + 1]; // ATI4
-	char ssid[MODEM_SSID_MAX + 1];       // ATI3: the network it is set to
+	char ssid[MODEM_SSID_MAX + 1];       // ATI9: the network it is set to
+	bool fixed;                          // ATI9: it has a static address ...
+	uint8_t address[MODEM_ADDRESSES][4]; // ... these (MODEM_ADDR_*)
 	char ip[MODEM_IP_MAX + 1];           // ATI2: "0.0.0.0" when not joined
 	char module[MODEM_MODULE_MAX + 1];   // ATI13: "esp12f", "xhc3f" (bd xir.17.12.3); empty: an older build
 	const char *problem;                 // the last thing that went wrong, or NULL
@@ -108,8 +132,10 @@ void modem_feed(modem_t *m, uint8_t c, uint32_t now_ms);
 void modem_poll(modem_t *m, uint32_t now_ms);
 
 // The network changed (cfg's ssid and password, which point at the
-// owner's text, are as wanted now): ATW, even if the module is on that
-// network, then AT&W. A module that is not ready is started over.
+// owner's text, and its addressing, set by the owner, are as wanted now):
+// ATW, even if the module is on that network, then AT&W (and a reset when
+// it leaves a static address for DHCP). A module that is not ready is
+// started over.
 void modem_join(modem_t *m, uint32_t now_ms);
 
 // The module's factory settings (AT&F: no network, 115200, Zimodem's

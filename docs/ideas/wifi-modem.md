@@ -22,7 +22,7 @@ Decisions (user, 2026-11-19):
 - WiFi credentials are kept in our settings (and pushed to the module), so
   a reflashed or swapped module joins by itself. A scan list in the panel
   is a nice-to-have.
-- DHCP to start; DHCP/static as a setting later.
+- DHCP to start; DHCP/static as a setting later (done: bd xir.17.8).
 - The settings record grows to 512 bytes if that is safe, otherwise a
   separate record (below: it is safe).
 - The Modem panel opens from the Port row in SET-UP (Return: edit) when
@@ -99,8 +99,13 @@ telnet dials are dropped, print jobs wait.
    its README), S54=0 (DTR active low), S63=2 (DTR hang-up). Not S47/S55
    since bd xir.17.12: our Zimodem builds fix the pins for their module
    (FIXED_MODEM_PINS; the start-up set S47=4, S55=12 before).
-6. Network: ATI3 (the SSID it is set to), ATI2 (its address, 0.0.0.0 when
-   not joined). Ours set and the module not on it (or not joined):
+6. Network: ATI3 (the SSID it is set to; ATI9 since bd xir.17.8: the
+   SSID, then IP, DNS, gateway and mask when static), ATI2 (its address,
+   0.0.0.0 when not joined). Static addressing (xir.17.8):
+   ATW"ssid,password,ip,dns,gateway,mask" when ATI9's differ from ours;
+   back to DHCP, AT&W then one reset (the ESP8266 core restarts DHCP only
+   through WiFi.config, so the station keeps the static address until
+   then). Ours set and the module not on it (or not joined):
    ATW"ssid,password" (up to 40 s). Zimodem splits at the first comma and a
    quote ends the text: an SSID with a comma or quote, or a password with a
    quote, is not sent (said so). Ours empty: the module's own kept.
@@ -146,7 +151,7 @@ work from the main loop (as drives_work, clock_service).
 |---|---|
 | Network | SSID typed (Return: scan list, later) |
 | Password | typed, masked |
-| Address | DHCP (Static later, with its fields) |
+| Address | DHCP or static; static: IP address, Subnet mask, Gateway, DNS server (bd xir.17.8) |
 | Status | SSID, IP, RSSI / not joined / modem? (read-only) |
 | Firmware | version, ROM reset cause, ATI12 (read-only) |
 | Reset modem | Return: section 3 again |
@@ -224,3 +229,9 @@ Next: 17.11 (the image built into our firmware), 17.8 (deferred: static
 address; the address mode field was left out of 17.1; static parts go
 after the password in the page-1 block, ATW"ssid,pw,ip,dns,gw,subnet"),
 17.12 (ESP32).
+
+2026-12-06: 17.11 closed as won't do (one image per module type, too many
+combinations; ZIMODEM.ZMI stays the way). 17.8 done: the addressing and
+the four addresses in their own block at page 1's end ('A', CRC-32, mode,
+4 x 4 bytes; not in the network block, which had no room for four texts),
+no Zimodem change (its ATW and ATI9 already carry them).

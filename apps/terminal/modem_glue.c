@@ -131,6 +131,16 @@ static bool io_drained(void *ctx) {
 
 static const modem_io_t io = {NULL, io_reset, io_baud, io_send, io_drained};
 
+static_assert(SETTINGS_ADDRESSES == MODEM_ADDRESSES && SETTINGS_ADDR_IP == MODEM_ADDR_IP &&
+	SETTINGS_ADDR_MASK == MODEM_ADDR_MASK && SETTINGS_ADDR_GATEWAY == MODEM_ADDR_GATEWAY &&
+	SETTINGS_ADDR_DNS == MODEM_ADDR_DNS, "the static addresses in the same order");
+
+// The addressing for the start-up and joins (bd xir.17.8).
+static void address_cfg(modem_config_t *cfg, const settings_t *s) {
+	cfg->fixed = settings_static_ip(s);
+	memcpy(cfg->address, s->wifi_address, sizeof cfg->address);
+}
+
 void modem_glue_start(void) {
 	if (!settings_wifi(&settings)) {
 		return;
@@ -141,6 +151,7 @@ void modem_glue_start(void) {
 		.ssid = settings.wifi_ssid,
 		.password = settings.wifi_password,
 	};
+	address_cfg(&cfg, &settings);
 	modem_init(&modem, &io, &cfg);
 	modem_start(&modem, to_ms_since_boot(get_absolute_time()));
 	started = true;
@@ -228,8 +239,8 @@ size_t modem_record(uint8_t *buf) {
 		snprintf(text, sizeof text, "%s: %s; " MODEM_LINES, chip, modem_step_name(&modem));
 		break;
 	case MODEM_STATUS_WIFI:
-		snprintf(text, sizeof text, "%s, Zimodem %s, on %s as %s%s; " MODEM_LINES, chip, version, modem.ssid,
-			modem.ip, modem_glue_carrier() ? ", connected" : "");
+		snprintf(text, sizeof text, "%s, Zimodem %s, on %s as %s%s%s; " MODEM_LINES, chip, version, modem.ssid,
+			modem.ip, modem.fixed ? " (static)" : "", modem_glue_carrier() ? ", connected" : "");
 		break;
 	case MODEM_STATUS_NO_WIFI:
 		snprintf(text, sizeof text, "%s, Zimodem %s, no network (SET-UP's Modem panel); " MODEM_LINES, chip,
@@ -494,6 +505,7 @@ static void panel_status(modempanel_status_t *st) {
 		.joined = started && modem_joined(&modem),
 		.ssid = modem.ssid,
 		.ip = modem.ip,
+		.fixed = modem.fixed,
 		.version = modem.version,
 		.rom = modem.rom,
 		.module = found_module || modem.module[0] ? module_text() : NULL,
@@ -536,8 +548,9 @@ void modem_panel_feed(uint8_t c, uint32_t now) {
 	}
 }
 
-// Return on Network or Password: the network saved (into SET-UP's edited
-// settings too, so its own Return keeps it), then pushed to the module.
+// Return on Network to DNS server: the network and its addressing saved
+// (into SET-UP's edited settings too, so its own Return keeps it), then
+// pushed to the module.
 static void panel_join(uint32_t now) {
 	const settings_t *v = &setup.modem.values;
 	if (v->wifi_ssid[0] && !modem_network_sendable(v->wifi_ssid, v->wifi_password)) {
@@ -547,6 +560,8 @@ static void panel_join(uint32_t now) {
 	settings_t s = settings;
 	settings_set_wifi_ssid(&s, v->wifi_ssid);
 	settings_set_wifi_password(&s, v->wifi_password);
+	s.wifi_addressing = v->wifi_addressing;
+	memcpy(s.wifi_address, v->wifi_address, sizeof s.wifi_address);
 	setup.modem.message = "Saving...";
 	modem_draw_panel();
 	video_update(&screen);
@@ -556,6 +571,9 @@ static void panel_join(uint32_t now) {
 	}
 	settings_set_wifi_ssid(&setup.ui.values, v->wifi_ssid);
 	settings_set_wifi_password(&setup.ui.values, v->wifi_password);
+	setup.ui.values.wifi_addressing = v->wifi_addressing;
+	memcpy(setup.ui.values.wifi_address, v->wifi_address, sizeof v->wifi_address);
+	address_cfg(&modem.cfg, &settings);
 	modem_join(&modem, now); // cfg points at settings' texts, saved just now
 	modem_owns_line = modem_busy(&modem);
 	setup.modem.message = v->wifi_ssid[0] ? "Saved; joining the network" : "Saved: the module keeps its own network";

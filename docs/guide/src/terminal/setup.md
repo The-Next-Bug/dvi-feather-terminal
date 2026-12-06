@@ -96,7 +96,16 @@ With Port on the WiFi modem (boards wired for one: the Frankless),
   empty, the modem keeps the network it was given some other way.
   Zimodem cannot take a comma or a quote in the name, or a quote in the
   password.
-- **Address**: DHCP.
+- **Address**: `DHCP` (the network gives the modem its address) or
+  `static`, the current one highlighted; Left, Right or Space change it. Static adds **IP address**,
+  **Subnet mask**, **Gateway** and **DNS server** (digits and dots, e.g.
+  `192.168.1.20`, `255.255.255.0`); under DHCP they show `-` and are
+  skipped, but kept for the next time. **Return** on Address or any of
+  them saves the network and has the modem join with that addressing,
+  once the addresses make sense together: a mask like `255.255.255.0`,
+  the address and the gateway two different hosts on that subnet, a DNS
+  server set, and a network name. Going back to DHCP restarts the module
+  after the join: until then it keeps its static address.
 - **Reset modem**: resets the module and sets it up again, as at power-on.
 - **Defaults** (Return twice): the module's factory settings, then the
   terminal's own (rate, flow control, the DCD and DTR lines, the network).

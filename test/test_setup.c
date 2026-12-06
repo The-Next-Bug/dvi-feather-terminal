@@ -988,23 +988,31 @@ static void test_modem_panel(void) {
 	CHECK(row_contains(&s, 2, "*****"));
 	CHECK(!row_contains(&s, 2, "pa ss"));
 	CHECK(row_contains(&s, 3, "DHCP"));
-	CHECK(row_contains(&s, 6, "Update firmware"));
-	CHECK(row_contains(&s, 8, "ready, on My Net, 192.168.1.50"));
-	CHECK(row_contains(&s, 9, "4.0.3-frankless"));
-	CHECK(row_contains(&s, 9, "on ESP8266 (esp12f), boot: rst cause:2"));
-	CHECK_EQ(screen_glyph(&s, 79, 9), screen_glyph(&s, 79, 8)); // the box's side kept
-	CHECK(row_contains(&s, 10, "none"));
+	CHECK(row_contains(&s, 4, "IP address"));
+	CHECK(row_contains(&s, 7, "DNS server"));
+	CHECK(row_contains(&s, 10, "Update firmware"));
+	CHECK(row_contains(&s, 12, "ready, on My Net, 192.168.1.50"));
+	CHECK(!row_contains(&s, 12, "static"));
+	CHECK(row_contains(&s, 13, "4.0.3-frankless"));
+	CHECK(row_contains(&s, 13, "on ESP8266 (esp12f), boot: rst cause:2"));
+	CHECK_EQ(screen_glyph(&s, 79, 13), screen_glyph(&s, 79, 12)); // the box's side kept
+	CHECK(row_contains(&s, 14, "none"));
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_JOIN);
 	CHECK(strcmp(p.values.wifi_password, "pa ss") == 0);
 	// Starting: the step; not joined: what it is set to.
 	p.status = (modempanel_status_t){.state = "finding its rate", .busy = true};
 	modempanel_draw(&p, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, 8, "finding its rate..."));
+	CHECK(row_contains(&s, 12, "finding its rate..."));
 	p.status = (modempanel_status_t){.state = "ready", .ssid = "Other", .problem = "it did not join the network"};
 	modempanel_draw(&p, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, 8, "no network: set to Other"));
-	CHECK(row_contains(&s, 10, "it did not join the network"));
-	// Reset modem; Defaults twice; moving away forgets the first.
+	CHECK(row_contains(&s, 12, "no network: set to Other"));
+	CHECK(row_contains(&s, 14, "it did not join the network"));
+	// Reset modem (Address, then the static addresses skipped under DHCP);
+	// Defaults twice; moving away forgets the first.
+	modempanel_input(&p, 0x1b, 0);
+	modempanel_input(&p, '[', 0);
+	modempanel_input(&p, 'B', 0);
+	CHECK_EQ(p.line, MODEMPANEL_ADDRESSING);
 	modempanel_input(&p, 0x1b, 0);
 	modempanel_input(&p, '[', 0);
 	modempanel_input(&p, 'B', 0);
@@ -1061,6 +1069,119 @@ static void test_modem_panel(void) {
 	CHECK_EQ(modempanel_tick(&p, 1000 + MODEMPANEL_ESC_TIMEOUT_MS), MODEMPANEL_CANCEL);
 }
 
+static void panel_key(modempanel_t *p, uint8_t final) {
+	modempanel_input(p, 0x1b, 0);
+	modempanel_input(p, '[', 0);
+	modempanel_input(p, final, 0);
+}
+
+static void panel_type(modempanel_t *p, const char *text) {
+	for (; *text; ++text) {
+		modempanel_input(p, (uint8_t)*text, 0);
+	}
+}
+
+// Static addressing on the Modem panel (bd xir.17.8): Space or Left/Right
+// on Address; the four rows then, digits and dots only; Return checks them
+// and puts them into the values; back to DHCP keeps them.
+static void test_modem_panel_static(void) {
+	static screen_t s;
+	screen_init(&s, 80, FG, BG);
+	static modempanel_t p;
+	settings_t v;
+	settings_defaults(&v);
+	settings_set_wifi_ssid(&v, "My Net");
+	modempanel_open(&p, &v);
+	panel_key(&p, 'B');
+	panel_key(&p, 'B');
+	CHECK_EQ(p.line, MODEMPANEL_ADDRESSING);
+	CHECK_EQ(modempanel_input(&p, ' ', 0), MODEMPANEL_REDRAW);
+	CHECK(settings_static_ip(&p.values));
+	panel_key(&p, 'C');
+	CHECK(!settings_static_ip(&p.values));
+	panel_key(&p, 'D');
+	CHECK(settings_static_ip(&p.values));
+	// Return with the addresses empty: says which, goes there.
+	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_REDRAW);
+	CHECK(p.message && strstr(p.message, "IP address"));
+	CHECK_EQ(p.line, MODEMPANEL_IP);
+	panel_type(&p, "192.168.1.7x7"); // the x dropped
+	CHECK(strcmp(p.address[SETTINGS_ADDR_IP], "192.168.1.77") == 0);
+	panel_key(&p, 'B');
+	panel_type(&p, "255.255.255.0");
+	panel_key(&p, 'B');
+	panel_type(&p, "192.168.2.1"); // not on the subnet
+	panel_key(&p, 'B');
+	CHECK_EQ(p.line, MODEMPANEL_DNS);
+	panel_type(&p, "1.1.1.1");
+	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_REDRAW);
+	CHECK(p.message && strstr(p.message, "gateway"));
+	CHECK(!settings_static_ip(&v) && ipv4_is_zero(p.values.wifi_address[SETTINGS_ADDR_IP]));
+	panel_key(&p, 'A');
+	modempanel_input(&p, 0x7f, 0);
+	modempanel_input(&p, 0x7f, 0);
+	modempanel_input(&p, 0x7f, 0);
+	panel_type(&p, "1.1");
+	CHECK(strcmp(p.address[SETTINGS_ADDR_GATEWAY], "192.168.1.1") == 0);
+	modempanel_draw(&p, &s, 0, FG, BG, BORDER);
+	// Both choices, as SET-UP's rows; the current one reversed.
+	CHECK(row_contains(&s, 3, " DHCP  static "));
+	{
+		unsigned dhcp = 0, stat = 0;
+		for (unsigned c = 0; c + 6 < 80; ++c) {
+			if (screen_glyph(&s, c, 3) == 'D' && screen_glyph(&s, c + 1, 3) == 'H') {
+				dhcp = c;
+			}
+			if (screen_glyph(&s, c, 3) == 's' && screen_glyph(&s, c + 1, 3) == 't') {
+				stat = c;
+			}
+		}
+		CHECK(dhcp && stat);
+		uint8_t fg, bg;
+		screen_colors(&s, stat, 3, &fg, &bg);
+		CHECK(fg == BG && bg == FG);
+		screen_colors(&s, dhcp, 3, &fg, &bg);
+		CHECK(fg == FG && bg == BG);
+	}
+	CHECK(row_contains(&s, 4, "192.168.1.77"));
+	CHECK(row_contains(&s, 5, "> Subnet mask") == false);
+	CHECK(row_contains(&s, 6, "> Gateway"));
+	CHECK(row_contains(&s, 6, "192.168.1.1"));
+	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_JOIN);
+	CHECK_EQ(p.values.wifi_address[SETTINGS_ADDR_IP][3], 77);
+	CHECK_EQ(p.values.wifi_address[SETTINGS_ADDR_MASK][2], 255);
+	CHECK_EQ(p.values.wifi_address[SETTINGS_ADDR_DNS][0], 1);
+	p.status = (modempanel_status_t){.state = "ready", .joined = true, .ssid = "My Net", .ip = "192.168.1.77",
+		.fixed = true};
+	modempanel_draw(&p, &s, 0, FG, BG, BORDER);
+	CHECK(row_contains(&s, 12, "192.168.1.77 (static)"));
+	// Opened again: the saved addresses shown; DHCP hides them and skips the rows.
+	settings_t saved = p.values;
+	modempanel_open(&p, &saved);
+	CHECK(strcmp(p.address[SETTINGS_ADDR_MASK], "255.255.255.0") == 0);
+	panel_key(&p, 'B');
+	panel_key(&p, 'B');
+	modempanel_input(&p, ' ', 0);
+	CHECK(!settings_static_ip(&p.values));
+	modempanel_draw(&p, &s, 0, FG, BG, BORDER);
+	CHECK(row_contains(&s, 3, " DHCP  static "));
+	CHECK(!row_contains(&s, 4, "192.168.1.77"));
+	panel_key(&p, 'B');
+	CHECK_EQ(p.line, MODEMPANEL_RESET_LINE);
+	panel_key(&p, 'A');
+	CHECK_EQ(p.line, MODEMPANEL_ADDRESSING);
+	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_JOIN);
+	CHECK_EQ(p.values.wifi_address[SETTINGS_ADDR_IP][3], 77); // kept for next time
+	// Static without a network's name: refused, Network selected.
+	settings_defaults(&v);
+	v.wifi_addressing = SETTINGS_ADDRESSING_STATIC;
+	memcpy(v.wifi_address, saved.wifi_address, sizeof v.wifi_address);
+	modempanel_open(&p, &v);
+	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_REDRAW);
+	CHECK(p.message && strstr(p.message, "network's name"));
+	CHECK_EQ(p.line, MODEMPANEL_NETWORK);
+}
+
 int main(void) {
 	RUN(test_space_and_arrows_change_columns);
 	RUN(test_down_selects_next_setting);
@@ -1075,6 +1196,7 @@ int main(void) {
 	RUN(test_flow_control_row);
 	RUN(test_port_row);
 	RUN(test_modem_panel);
+	RUN(test_modem_panel_static);
 	RUN(test_colors_preview);
 	RUN(test_machine_menu_key);
 	RUN(test_demo_key);

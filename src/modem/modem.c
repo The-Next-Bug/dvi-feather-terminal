@@ -1,5 +1,7 @@
 #include "modem.h"
 
+#include "ipv4.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,9 +17,9 @@ enum {
 	ST_SETTLE,      // after a probe's OK: let a second OK (the bare CR's) go by
 	ST_PROFILE_ASK, // ATI5: the settings in use
 	ST_PROFILE_SET, // the ones that differ
-	ST_SSID_ASK,    // ATI3: the network it is set to
+	ST_SSID_ASK,    // ATI9: the network it is set to, a static address
 	ST_IP_ASK,      // ATI2: its address
-	ST_JOIN,        // ATW"ssid,password"
+	ST_JOIN,        // ATW"ssid,password" (,ip,dns,gateway,mask when static)
 	ST_SAVE,        // AT&W, if anything changed
 	ST_VERSION,     // ATI4
 	ST_MODULE,      // ATI13: the module our build is for (older builds: ERROR)
@@ -101,6 +103,8 @@ void modem_start(modem_t *m, uint32_t now_ms) {
 	m->attempt = 0;
 	m->problem = NULL;
 	m->version[0] = m->ssid[0] = m->ip[0] = m->module[0] = '\0';
+	m->fixed = false;
+	m->dhcp_reset = m->dhcp_reset_done = false;
 	start_attempt(m, now_ms);
 }
 
@@ -134,6 +138,37 @@ static void handle_line(modem_t *m, const char *line) {
 		m->failed = true;
 	} else if (!m->command || strcmp(line, m->command) != 0) {
 		copy_text(m->info, MODEM_LINE_MAX, line);
+		if (m->step == ST_SSID_ASK && m->lines < 5) {
+			// ATI9: the SSID (no line when there is none), then four
+			// addresses when static.
+			if (m->lines == 0) {
+				copy_text(m->ssid, MODEM_SSID_MAX, line);
+			}
+			if (ipv4_parse(line, m->got[m->lines])) {
+				m->got_ok |= (uint8_t)(1u << m->lines);
+			}
+			++m->lines;
+		}
+	}
+}
+
+// ATI9's lines: the SSID and whether (and how) the module is static.
+// Zimodem lists the addresses as ATW takes them: IP, DNS, gateway, mask.
+static void ati9_done(modem_t *m) {
+	unsigned first = m->lines == 5 && (m->got_ok & 0x1e) == 0x1e ? 1 :
+		m->lines == 4 && (m->got_ok & 0x0f) == 0x0f ? 0 : 5;
+	m->fixed = first < 5;
+	if (!m->replied || (m->lines == 4 && m->fixed)) {
+		m->ssid[0] = '\0'; // no SSID line (or no answer)
+	}
+	if (!m->replied) {
+		m->fixed = false;
+	}
+	if (m->fixed) {
+		memcpy(m->address[MODEM_ADDR_IP], m->got[first], 4);
+		memcpy(m->address[MODEM_ADDR_DNS], m->got[first + 1], 4);
+		memcpy(m->address[MODEM_ADDR_GATEWAY], m->got[first + 2], 4);
+		memcpy(m->address[MODEM_ADDR_MASK], m->got[first + 3], 4);
 	}
 }
 
@@ -248,14 +283,30 @@ bool modem_joined(const modem_t *m) {
 	return m->ip[0] && strcmp(m->ip, "0.0.0.0") != 0;
 }
 
-// The network: ours, if set, unless the module is on it already.
+// Whether the module's addressing is ours.
+static bool addressing_matches(const modem_t *m) {
+	return m->fixed == m->cfg.fixed && (!m->fixed || memcmp(m->address, m->cfg.address, sizeof m->address) == 0);
+}
+
+// The network: ours, if set, unless the module is on it already (with our
+// addressing).
 static void network_step(modem_t *m, uint32_t now) {
 	const char *want = m->cfg.ssid;
-	if (want[0] && !m->join_tried && (m->force_join || strcmp(m->ssid, want) != 0 || !modem_joined(m))) {
+	if (want[0] && !m->join_tried &&
+		(m->force_join || strcmp(m->ssid, want) != 0 || !modem_joined(m) || !addressing_matches(m))) {
 		if (modem_network_sendable(want, m->cfg.password)) {
 			m->join_tried = true;
 			m->force_join = false;
-			snprintf(m->cmd, sizeof m->cmd, "ATW\"%s,%s\"", want, m->cfg.password);
+			int n = snprintf(m->cmd, sizeof m->cmd, "ATW\"%s,%s", want, m->cfg.password);
+			if (m->cfg.fixed) {
+				static const uint8_t order[] = {MODEM_ADDR_IP, MODEM_ADDR_DNS, MODEM_ADDR_GATEWAY, MODEM_ADDR_MASK};
+				for (unsigned i = 0; i < sizeof order; ++i) {
+					char a[IPV4_TEXT_MAX + 1];
+					ipv4_format(m->cfg.address[order[i]], a);
+					n += snprintf(m->cmd + n, sizeof m->cmd - (size_t)n, ",%s", a);
+				}
+			}
+			snprintf(m->cmd + n, sizeof m->cmd - (size_t)n, "\"");
 			issue(m, ST_JOIN, m->cmd, now);
 			return;
 		}
@@ -278,6 +329,7 @@ void modem_join(modem_t *m, uint32_t now_ms) {
 	m->problem = NULL;
 	m->join_tried = false;
 	m->changed = false;
+	m->dhcp_reset = m->dhcp_reset_done = false;
 	network_step(m, now_ms);
 }
 
@@ -289,6 +341,13 @@ void modem_factory(modem_t *m, uint32_t now_ms) {
 	}
 	m->state = MODEM_STARTING;
 	issue(m, ST_FACTORY, "AT&F", now_ms);
+}
+
+static void ask_ati9(modem_t *m, uint32_t now) {
+	m->lines = 0;
+	m->got_ok = 0;
+	m->ssid[0] = '\0';
+	issue(m, ST_SSID_ASK, "ATI9", now);
 }
 
 static void ready(modem_t *m) {
@@ -392,7 +451,7 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 			if (cmd[0]) {
 				issue(m, ST_PROFILE_SET, cmd, now);
 			} else {
-				issue(m, ST_SSID_ASK, "ATI3", now);
+				ask_ati9(m, now);
 			}
 		}
 		break;
@@ -403,12 +462,12 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 			} else {
 				m->problem = "it refused the settings";
 			}
-			issue(m, ST_SSID_ASK, "ATI3", now);
+			ask_ati9(m, now);
 		}
 		break;
 	case ST_SSID_ASK:
 		if (done(m, now, MODEM_REPLY_MS)) {
-			copy_text(m->ssid, MODEM_SSID_MAX, m->replied ? m->info : "");
+			ati9_done(m);
 			issue(m, ST_IP_ASK, "ATI2", now);
 		}
 		break;
@@ -423,6 +482,11 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 			if (m->replied) {
 				m->changed = true;
 				copy_text(m->ssid, MODEM_SSID_MAX, m->cfg.ssid);
+				// Static to DHCP: its station keeps the old address until
+				// it restarts.
+				m->dhcp_reset = m->fixed && !m->cfg.fixed;
+				m->fixed = m->cfg.fixed;
+				memcpy(m->address, m->cfg.address, sizeof m->address);
 			} else {
 				m->problem = "it did not join the network";
 			}
@@ -435,6 +499,19 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 				m->problem = "it did not save its settings";
 			}
 			m->changed = false;
+			if (m->dhcp_reset && m->replied && !m->dhcp_reset_done) {
+				// Started over from the reset, the network now saved with DHCP.
+				const char *problem = m->problem;
+				m->dhcp_reset = false;
+				m->attempt = 0;
+				start_attempt(m, now);
+				m->dhcp_reset_done = true;
+				m->problem = problem;
+				break;
+			}
+			if (m->dhcp_reset && m->replied) {
+				m->problem = "it kept its static address through a reset";
+			}
 			issue(m, ST_VERSION, "ATI4", now);
 		}
 		break;

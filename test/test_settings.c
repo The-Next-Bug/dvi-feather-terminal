@@ -47,7 +47,11 @@ static void test_round_trip(void) {
 	CHECK_EQ(out.status_line, 0); // hidden
 	CHECK_EQ(out.blank_after, 30);
 	CHECK_EQ(seq, 0x12345678);
+#if WIFI_MODEM
+	CHECK_EQ(rec[SETTINGS_ADDR_OFFSET - 1], 0xff); // unused bytes stay erased (the address block ends page 1)
+#else
 	CHECK_EQ(rec[SETTINGS_RECORD_SIZE - 1], 0xff); // unused bytes stay erased
+#endif
 }
 
 static void test_erased_flash_gives_defaults(void) {
@@ -723,7 +727,7 @@ static void test_wifi_settings(void) {
 	settings_encode(&in, 9, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
-	CHECK_EQ(rec[SETTINGS_RECORD_SIZE - 1], 0xff);
+	CHECK_EQ(rec[SETTINGS_ADDR_OFFSET - 1], 0xff); // the longest network block stops short of the addresses
 	// A later firmware's block with more parts: the first four are read.
 	static const char later[] = "lab\0secret12\0" "me\0" "pw\0" "10.0.0.5";
 	uint8_t *n = rec + SETTINGS_NET_OFFSET;
@@ -762,6 +766,65 @@ static void test_wifi_settings(void) {
 	CHECK_EQ(out.ssh_password[0], '\0');
 }
 
+static bool ipv4_zero_all(const uint8_t a[SETTINGS_ADDRESSES][4]) {
+	for (unsigned i = 0; i < SETTINGS_ADDRESSES; ++i) {
+		for (unsigned j = 0; j < 4; ++j) {
+			if (a[i][j]) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// Static addressing (bd xir.17.8): the address block at page 1's end;
+// without one (older firmware's records, a torn block), DHCP.
+static void test_wifi_address(void) {
+	settings_t in, out;
+	uint8_t rec[SETTINGS_RECORD_SIZE];
+	uint32_t seq;
+	settings_defaults(&in);
+	CHECK_EQ(in.wifi_addressing, SETTINGS_ADDRESSING_DHCP);
+	CHECK(!settings_static_ip(&in));
+	settings_set_wifi_ssid(&in, "Home Net");
+	in.wifi_addressing = SETTINGS_ADDRESSING_STATIC;
+	static const uint8_t addr[SETTINGS_ADDRESSES][4] = {{192, 168, 1, 77}, {255, 255, 255, 0}, {192, 168, 1, 1},
+		{1, 1, 1, 1}};
+	memcpy(in.wifi_address, addr, sizeof addr);
+	settings_encode(&in, 3, rec);
+	CHECK_EQ(rec[SETTINGS_ADDR_OFFSET], 'A');
+	CHECK_EQ(rec[SETTINGS_RECORD_SIZE - 1], 1); // the DNS server's last byte
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK(memcmp(&in, &out, sizeof in) == 0);
+	CHECK(settings_static_ip(&out));
+	CHECK_EQ(out.wifi_address[SETTINGS_ADDR_GATEWAY][3], 1);
+	// A torn block: DHCP, the network kept.
+	rec[SETTINGS_ADDR_OFFSET + 8] ^= 1;
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK(!settings_static_ip(&out));
+	CHECK(ipv4_zero_all(out.wifi_address));
+	CHECK(strcmp(out.wifi_ssid, "Home Net") == 0);
+	// Erased (a record from before it): DHCP.
+	memset(rec + SETTINGS_ADDR_OFFSET, 0xff, SETTINGS_ADDR_SIZE);
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK(!settings_static_ip(&out));
+	// An addressing value we do not know: DHCP.
+	settings_encode(&in, 4, rec);
+	uint8_t *a = rec + SETTINGS_ADDR_OFFSET;
+	a[5] = 7;
+	uint32_t crc = crc32_update(0, a + 5, SETTINGS_ADDR_SIZE - 5);
+	for (unsigned i = 0; i < 4; ++i) {
+		a[1 + i] = (uint8_t)(crc >> 8 * i);
+	}
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK(!settings_static_ip(&out));
+	// DHCP keeps the static addresses for the next time.
+	in.wifi_addressing = SETTINGS_ADDRESSING_DHCP;
+	settings_encode(&in, 5, rec);
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK(memcmp(out.wifi_address, addr, sizeof addr) == 0);
+}
+
 int main(void) {
 	RUN(test_round_trip);
 	RUN(test_erased_flash_gives_defaults);
@@ -781,6 +844,7 @@ int main(void) {
 	RUN(test_retired_wide80);
 	RUN(test_telnet_settings);
 	RUN(test_wifi_settings);
+	RUN(test_wifi_address);
 	RUN(test_term_type);
 	RUN(test_columns_in_use);
 	RUN(test_charset);
