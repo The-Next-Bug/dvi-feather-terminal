@@ -145,19 +145,30 @@ file(GLOB _machine_sources "${Z80PACK_DIR}/z80core/*.[ch]" "${Z80PACK_DIR}/iodev
 # DRI's own parts come from John Elliott's build tree, lib/dri-cpm/cpm3,
 # made by cpm3/dri3.py (bd y6u.11): the BDOS modules and CPMLDR.REL (for
 # the CPM3GEN work disk), and programs that replace picosim's on CPM31 and
-# CPM32 (all system files there, as picosim's).
+# CPM32 (system files there, as picosim's; DRI3_*_DATA: not), the PL/M
+# ones built with the PL/M-80 toolchain (bd y6u.8).
 file(GLOB _dri_cpm3_sources "${CMAKE_CURRENT_LIST_DIR}/../../lib/dri-cpm/cpm3/*")
-set(DRI3_CPM31 CCP.COM DUMP.COM HEXCOM.COM SAVE.COM SID.COM)
-set(DRI3_CPM32 COPYSYS.COM PATCH.COM)
+set(DRI3_CPM31 CCP.COM DATE.COM DEVICE.COM DIR.COM DUMP.COM ED.COM ERASE.COM GENCOM.COM
+  GET.COM HELP.COM HEXCOM.COM PIP.COM PUT.COM RENAME.COM SAVE.COM SET.COM SETDEF.COM
+  SHOW.COM SID.COM SUBMIT.COM TYPE.COM)
+set(DRI3_CPM31_DATA HELP.HLP)
+set(DRI3_CPM32 COPYSYS.COM GENCPM.COM PATCH.COM)
+set(DRI3_CPM32_DATA)
 set(_dri3_outputs)
 set(_dri3_deletes)
 set(_dri3_files)
 foreach(_disk CPM31 CPM32)
-  foreach(_file IN LISTS DRI3_${_disk})
-    string(TOLOWER ${_file} _host)
-    list(APPEND _dri3_outputs ${CPM3_OUT}/${_host})
-    list(APPEND _dri3_deletes --delete ${_disk} ${_file})
-    list(APPEND _dri3_files --file ${_disk} ${_file}[SYS] ${CPM3_OUT}/${_host})
+  foreach(_list ${_disk} ${_disk}_DATA)
+    foreach(_file IN LISTS DRI3_${_list})
+      string(TOLOWER ${_file} _host)
+      set(_attr "[SYS]")
+      if(_list MATCHES "_DATA$")
+        set(_attr "")
+      endif()
+      list(APPEND _dri3_outputs ${CPM3_OUT}/${_host})
+      list(APPEND _dri3_deletes --delete ${_disk} ${_file})
+      list(APPEND _dri3_files --file ${_disk} ${_file}${_attr} ${CPM3_OUT}/${_host})
+    endforeach()
   endforeach()
 endforeach()
 add_custom_command(

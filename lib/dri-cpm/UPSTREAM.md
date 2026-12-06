@@ -69,6 +69,11 @@ with its bd issue.
   instead of 24 (the boot no longer scrolls the screen away); z80pack
   picosim's change, found by comparing (bd y6u.4): with it, `CPMLDR.REL`
   is picosim's byte for byte.
+- `cpm3/ERASE.MAK`: links `mcd80a.obj,ERASE.obj,parse.obj` (Elliott's
+  had `parse` before `ERASE`): the order the shipped ERASE.COM was
+  linked in, found by comparing (bd y6u.6); with it ERASE.COM is
+  picosim's byte for byte. An ISIS command file has no comments, so the
+  change is only marked here.
 - `cpm3/COPYSYS.ASM`: `SKEW equ 1` (DRI's sample has 2): picosim's
   disks keep their system tracks in order; z80pack picosim's change,
   found by comparing (bd y6u.5).
@@ -102,13 +107,26 @@ with its bd issue.
   MAKEFILE has no recipe, and picosim's copies are not DRI's original
   ones either; they stay picosim's binaries. The RSXes (`DIRLBL`,
   `GETRSX`, `PUTRSX`, `SUBRSX`) wait for the PL/M programs that carry
-  them (bd y6u.8).
-- The PL/M programs (bd y6u.6): Ogden's C ports of Intel's PL/M-80
-  tools (`lib/c-ports`) with `plm80.lib` built from
-  `lib/intel80tools`, by `src/machine/cpm/plm80/build.sh`. Run on
-  Elliott's `*.MAK` recipes they make every CP/M 3 PL/M program
-  picosim's byte for byte (`ERASE.MAK` linked in the shipped file's
-  order); CP/M 2.2's PIP and LOAD are DRI's files, STAT, ED and SUBMIT
-  need PL/M-80 V3.1, which c-ports lacks. Details:
-  `lib/intel80tools/UPSTREAM.md`. Wired into the disks in bd y6u.8
-  (CP/M 3) and y6u.7 (CP/M 2.2).
+  them (below).
+- `cpm3/`, the PL/M programs (bd y6u.8): DATE, DEVICE, DIR, ED, ERASE,
+  GENCOM, GENCPM, GET, HELP, PIP, PUT, RENAME, SET, SETDEF, SHOW, SUBMIT,
+  TYPE (and MINHLP, only to make HELP.HLP), each by its `*.MAK`, run on
+  the host by `dri3.py` with Ogden's C ports of Intel's PL/M-80 tools
+  (`lib/c-ports`) and `plm80.lib` built from `lib/intel80tools`
+  (`src/machine/cpm/plm80/build.sh`, bd y6u.6; how the ISIS command
+  lines are translated: `dri3.py`'s `isis`), then HEXCOM's conversion,
+  the last record filled with ^Z as picosim's are. GET, PUT, SET and
+  SUBMIT get their RSXes (GETRSX, PUTRSX, DIRLBL; GETRSX again as
+  SUB.RSX) from RMAC, LINK `[OP]` and our GENCOM under CP/M 3, as the
+  MAKEFILE does; GET's RSX is assembled with `GETRSX.LIB` saying
+  `submit equ true`, as the tree's GETRSX.LIB does (the MAKEFILE writes
+  false first, but the shipped GET.COM's RSX is the true one). HELP.HLP
+  is MINHLP `[CREATE]` from HELP.DAT. All are picosim's byte for byte but
+  HELP.HLP, whose text and index are, while bytes nothing reads (the two
+  `$` index entries' numbers, the last record after the text) hold what
+  memory held (`dri3.py`'s EXPECTED_DIFFERENCES). GENCPM is built before
+  CP/M 3's system is made with it (cpm3/build.sh puts it on the CPM3GEN
+  work disk). INITDIR (PL/I; Elliott's tree has no source for it) stays
+  picosim's binary.
+- `cpm22/`, the PL/M programs: bd y6u.7 (findings in
+  `lib/intel80tools/UPSTREAM.md`).

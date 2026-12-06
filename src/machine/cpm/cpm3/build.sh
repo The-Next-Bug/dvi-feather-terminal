@@ -13,12 +13,12 @@
 # with our sources and this build's RELs, SPRs and CPM3.SYS: the same
 # SYSGEN.SUB run on the machine makes the same system), the console
 # log OUTDIR/sysgen.log, and dri3.py's outputs from DRI's sources (the
-# BDOS modules RESBDOS3.SPR and BNKBDOS3.SPR, CCP.COM, CPMLDR.REL; its
-# log OUTDIR/dri3.log). Fails if a step reports an error or the
-# common part of the system grows (the TPA must stay 61K). Run by
-# src/disks/diskimg.cmake (PYTHON: the interpreter for diskimg_gen.py;
-# PLM80: the PL/M-80 toolchain's directory, src/machine/cpm/plm80/build.sh's
-# output, for the PL/M programs' recipes, bd y6u.8).
+# BDOS modules RESBDOS3.SPR and BNKBDOS3.SPR, CCP.COM, CPMLDR.REL, the
+# utilities, the PL/M ones too since bd y6u.8; its log OUTDIR/dri3.log).
+# Fails if a step reports an error or the common part of the system grows
+# (the TPA must stay 61K). Run by src/disks/diskimg.cmake (PYTHON: the
+# interpreter for diskimg_gen.py; PLM80: the PL/M-80 toolchain's
+# directory, src/machine/cpm/plm80/build.sh's output, for dri3.py).
 set -euo pipefail
 
 out="$1"
@@ -55,14 +55,15 @@ cp "$disks/cpm3gen.dsk" "$work/b.dsk"
 cp "$disks/cpm3-2.dsk" "$work/c.dsk"
 # Off with picosim's BIOS and everything made from it, so nothing stale
 # is left if a step makes nothing.
-# picosim's BDOS modules and CPMLDR.REL give way to the ones built from
-# source (GENCPM makes CPM3.SYS from the former; CPM3GEN ships them).
+# picosim's BDOS modules, CPMLDR.REL and GENCPM.COM give way to the ones
+# built from source (GENCPM makes CPM3.SYS from the former; CPM3GEN ships
+# them). GENCPM is built on the host (PL/M), so it can make this system.
 edit "$work/b.dsk" --delete BNKBIOS3.ASM --delete GENCPM.DAT \
   --delete BNKBIOS3.REL --delete BNKBIOS3.SPR --delete SCB.REL --delete CPM3.SYS \
-  --delete RESBDOS3.SPR --delete BNKBDOS3.SPR --delete CPMLDR.REL \
+  --delete RESBDOS3.SPR --delete BNKBDOS3.SPR --delete CPMLDR.REL --delete GENCPM.COM \
   --file BNKBIOS3.ASM "$work/bnkbios3.asm" --file GENCPM.DAT "$work/gencpm.dat" \
   --file RESBDOS3.SPR "$out/resbdos3.spr" --file BNKBDOS3.SPR "$out/bnkbdos3.spr" \
-  --file CPMLDR.REL "$out/cpmldr.rel"
+  --file CPMLDR.REL "$out/cpmldr.rel" --file GENCPM.COM "$out/gencpm.com"
 
 if ! "$out/cpmrun" "$here/sysgen.run" "$work/a.dsk" "$work/b.dsk" "$work/c.dsk" \
     > "$out/sysgen.log" 2> "$work/cpmrun.err"; then

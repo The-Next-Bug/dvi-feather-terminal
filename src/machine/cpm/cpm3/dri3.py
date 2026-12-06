@@ -5,7 +5,12 @@ CP/M 3 on the Z80 machine (cpmrun) instead of ZXCC.
 
 Usage: dri3.py [--compare] OUTDIR
 
-CPMRUN names cpmrun (built by build.sh). Each step boots picosim's
+CPMRUN names cpmrun (built by build.sh), PLM80 the PL/M-80 toolchain's
+directory (src/machine/cpm/plm80/build.sh: c-ports' plm80c, asm80, link,
+locate, objhex and plm80.lib; bd y6u.6). The PL/M programs (bd y6u.8)
+come first, on the host: every *.MAK of the tree's that PLM_PROGRAMS
+names, run line by line with those tools (isis()), the HEX made a COM
+file as HEXCOM does. Each cpmrun step then boots picosim's
 cpm3-1.dsk on A: with a blank 8" work disk on B: holding the step's
 sources and the tools disk on C: (RMAC, MAC and LINK from the tree), runs
 the step's commands on B: and takes its outputs off the disk into OUTDIR
@@ -42,6 +47,24 @@ TOOLS = {"RMAC.COM": "RMAC.CPM", "MAC.COM": "MAC.CPM", "LINK.COM": "LINK.CPM"}
 
 # Where picosim keeps each output (its disk), for --compare.
 REFERENCE = {
+    "DATE.COM": "cpm3-1.dsk",
+    "DEVICE.COM": "cpm3-1.dsk",
+    "DIR.COM": "cpm3-1.dsk",
+    "ED.COM": "cpm3-1.dsk",
+    "ERASE.COM": "cpm3-1.dsk",
+    "GENCOM.COM": "cpm3-1.dsk",
+    "GENCPM.COM": "cpm3-2.dsk",
+    "GET.COM": "cpm3-1.dsk",
+    "HELP.COM": "cpm3-1.dsk",
+    "HELP.HLP": "cpm3-1.dsk",
+    "PIP.COM": "cpm3-1.dsk",
+    "PUT.COM": "cpm3-1.dsk",
+    "RENAME.COM": "cpm3-1.dsk",
+    "SET.COM": "cpm3-1.dsk",
+    "SETDEF.COM": "cpm3-1.dsk",
+    "SHOW.COM": "cpm3-1.dsk",
+    "SUBMIT.COM": "cpm3-1.dsk",
+    "TYPE.COM": "cpm3-1.dsk",
     "RESBDOS3.SPR": "cpm3gen.dsk",
     "BNKBDOS3.SPR": "cpm3gen.dsk",
     "CCP.COM": "cpm3-1.dsk",
@@ -54,8 +77,12 @@ REFERENCE = {
     "SID.COM": "cpm3-1.dsk",
 }
 
-# Outputs --compare lets differ from picosim's, with the reason (none yet).
-EXPECTED_DIFFERENCES = {}
+# Outputs --compare lets differ from picosim's, with the reason.
+EXPECTED_DIFFERENCES = {
+    "HELP.HLP": "MINHLP writes what memory held into bytes nothing reads: the record "
+                "and offset words of the index's two $ (end) entries and the last "
+                "record after the text (Elliott ran it under ZXCC; text and index the same)",
+}
 
 
 def concat(*names):
@@ -119,13 +146,92 @@ def ccp_phase(errors):
     return rest
 
 
+# The PL/M programs (bd y6u.8): each built by its .MAK (Elliott's ISIS
+# command files), after the objects every one links (MCD80A, MCD80F:
+# the start-up for programs at 0100H; PARSE: the file name parser).
+# MINHLP is HELP cut down to make HELP.HLP (a step below). GET, PUT, SET
+# and SUBMIT get their RSXes from GENCOM in the steps below.
+PLM_OBJECTS = ["MCD80A", "MCD80F", "PARSE"]
+PLM_PROGRAMS = ["DATE", "DEVICE", "DIR", "ED", "ERASE", "GENCOM", "GENCPM", "GET", "HELP",
+                "MINHLP", "PIP", "PUT", "RENAME", "SET", "SETDEF", "SHOW", "SUBMIT", "TYPE"]
+
+
+def isis(work, mak, log):
+    """Runs one of the tree's ISIS command files (NAME.MAK) in work, which
+    holds the tree's files under lower-case names, with c-ports' tools in
+    PLM80. Elliott ran them under an ISIS emulator with Intel's tools, :F1:
+    to :F3: their directories; here: :Fn: dropped, names lower-cased (ISIS
+    knew no case), PLM80 is plm80c, asm80 takes ISISNAME (Intel's ASM80
+    told names apart by 6 characters: PUTF.ASM uses ccpflg for ccpflg1),
+    locate gets its TO (c-ports' locate crashes making the default name).
+    An error fails the build."""
+    tools = os.environ["PLM80"]
+    with open(os.path.join(TREE, mak), "rb") as f:
+        lines = f.read().split(b"\x1a")[0].decode("ascii").replace("\r", "").split("\n")
+    for line in lines:
+        words = re.sub(r":[Ff]\d:", "", line).lower().split()
+        if not words or words == ["exit"]:
+            continue
+        tool, args = words[0], words[1:]
+        if tool == "plm80":
+            tool = "plm80c"
+        elif tool == "asm80":
+            args.append("isisname")
+        elif tool == "locate" and "to" not in args:
+            args[1:1] = ["to", args[0].rsplit(".", 1)[0]]
+        if tool not in ("plm80c", "asm80", "link", "locate", "objhex"):
+            sys.exit(f"dri3.py: {mak}: unknown tool in {line!r}")
+        result = subprocess.run([os.path.join(tools, tool)] + args, cwd=work,
+                                capture_output=True, text=True)
+        out = result.stdout + result.stderr
+        log.write(f"{mak}: {tool} {' '.join(args)}\n{out}")
+        listing = os.path.join(work, args[0].rsplit(".", 1)[0] + ".lst")
+        if tool in ("plm80c", "asm80") and os.path.exists(listing):
+            with open(listing, errors="replace") as f:
+                text = f.read()
+        else:
+            text = out
+        failed = (result.returncode != 0
+                  or re.search(r"\b[1-9]\d* (PROGRAM )?ERRORS?\b", text)
+                  or re.search(r"UNRESOLVED|OVERLAP|open error|fatal", out, re.I))
+        if failed:
+            sys.exit(f"{out}dri3.py: {mak}: {line.strip()} failed")
+
+
+def plm_programs(work, log):
+    """The PL/M programs as COM files ({NAME.COM: data}), from the tree."""
+    os.makedirs(work, exist_ok=True)
+    for name in os.listdir(TREE):
+        with open(os.path.join(TREE, name), "rb") as f:
+            data = f.read()
+        with open(os.path.join(work, name.lower()), "wb") as f:
+            f.write(data)
+    with open(os.path.join(os.environ["PLM80"], "plm80.lib"), "rb") as f:
+        lib = f.read()
+    with open(os.path.join(work, "plm80.lib"), "wb") as f:
+        f.write(lib)
+    for name in PLM_OBJECTS + PLM_PROGRAMS:
+        isis(work, f"{name}.MAK", log)
+    built = {}
+    for name in PLM_PROGRAMS:
+        with open(os.path.join(work, f"{name.lower()}.hex"), "rb") as f:
+            built[f"{name}.COM"] = pad(hexcom(f.read()))
+    return built
+
+
+class Built:
+    """A step's source that an earlier output is (by its CP/M name)."""
+    def __init__(self, name):
+        self.name = name
+
+
 def step(sources, commands, take, make=None, check=None):
     """A step: sources on B: ({CP/M name: bytes}), commands run on B:,
     the files it takes off B:, optionally make (given {name: data} of
     those, returns the outputs; else they are the outputs) and check
     (given the assembler's error lines, returns the real ones). Commands
-    name the tools on C: (and, on A:, picosim's SID and GENCOM until they
-    are built here); a tuple of cpmrun lines in a command's place talks
+    name the tools on C: (and, on A:, picosim's SID until it is built
+    here); a source given as Built(name) is an earlier output; a tuple of cpmrun lines in a command's place talks
     to a program's own prompts."""
     return {"sources": sources, "commands": commands, "take": take, "make": make,
             "check": check}
@@ -144,6 +250,17 @@ def mac_com(name):
         return {f"{name}.COM": data.ljust(-(-len(data) // diskimg_gen.SECTOR)
                                           * diskimg_gen.SECTOR, b"\0")}
     return step(with_date(f"{name}.ASM"), [f"C:MAC {name} $PZ SZ"], [f"{name}.HEX"], make)
+
+
+def rsx_com(program, source, rsx, lib=None):
+    """A PL/M program (built) with an RSX (source.ASM, RMAC and LINK
+    [OP] as rsx.RSX) attached by GENCOM."""
+    sources = {**with_date(f"{source}.ASM"), f"{program}.COM": Built(f"{program}.COM"),
+               "GENCOM.COM": Built("GENCOM.COM")}
+    if lib is not None:
+        sources["GETRSX.LIB"] = lib
+    return step(sources, [f"C:RMAC {source} $PZ SZ", f"C:LINK {rsx}.RSX={source}[OP]",
+                          f"GENCOM {program}.COM {rsx}.RSX"], [f"{program}.COM"])
 
 
 STEPS = [
@@ -177,9 +294,21 @@ STEPS = [
     mac_com("HEXCOM"),
     mac_com("PATCH"),
     # SAVE.COM: an RSX (SAVE.RSX, a PRL) on an empty program, by GENCOM.
-    step(with_date("SAVE.ASM"),
-         ["C:RMAC SAVE $PZ SZ", "C:LINK SAVE.RSX=SAVE[OP]", "A:GENCOM SAVE [NULL]"],
+    step({**with_date("SAVE.ASM"), "GENCOM.COM": Built("GENCOM.COM")},
+         ["C:RMAC SAVE $PZ SZ", "C:LINK SAVE.RSX=SAVE[OP]", "GENCOM SAVE [NULL]"],
          ["SAVE.COM"]),
+    # GET, PUT, SET and SUBMIT: the PL/M program with its RSX attached by
+    # GENCOM, as Elliott's MAKEFILE (RMAC, LINK [OP], GENCOM PROG.COM
+    # NAME.RSX). GETRSX.ASM is GET's RSX and SUBMIT's: GETRSX.LIB says
+    # which (the MAKEFILE writes it before each).
+    rsx_com("GET", "GETRSX", "GET", lib=b"submit equ true ;true if submit RSX \r\n"),
+    rsx_com("PUT", "PUTRSX", "PUT"),
+    rsx_com("SET", "DIRLBL", "DIRLBL"),
+    rsx_com("SUBMIT", "GETRSX", "SUB", lib=b"submit equ true ;true if submit RSX \r\n"),
+    # HELP.HLP: HELP.DAT indexed by MINHLP [CREATE] (Elliott's MAKEFILE;
+    # MINHLP is HELP with only [CREATE] and [EXTRACT]).
+    step({"HELP.DAT": tree("HELP.DAT"), "MINHLP.COM": Built("MINHLP.COM")},
+         ["MINHLP [CREATE]"], ["HELP.HLP"]),
     # SID.COM: the debugger, PRS1ASM and PRS2MON linked as SID.SPR, its
     # first page the mover PRS0MOV (MAC) laid over it (Elliott's HEXPAT).
     step(with_date("PRS0MOV.ASM", "PRS1ASM.ASM", "PRS2MON.ASM"),
@@ -210,10 +339,12 @@ def pad(data):
     return data.ljust(records * diskimg_gen.SECTOR, b"\x1a")
 
 
-def run_step(work, number, step, tools, log):
+def run_step(work, number, step, tools, log, built):
     sources, commands, check = step["sources"], step["commands"], step["check"]
     image = blank()
     for name, data in sources.items():
+        if isinstance(data, Built):
+            data = built[data.name]
         diskimg_gen.put_file(image, 0, diskimg_gen.fcb_name(name), pad(data))
     paths = [os.path.join(work, f"step{number}-{d}.dsk") for d in "abc"]
     with open(os.path.join(DISKS, "cpm3-1.dsk"), "rb") as f:
@@ -278,14 +409,22 @@ def main():
     os.makedirs(work, exist_ok=True)
     tools = tools_disk()
     differ = []
+    built = {}
+
+    def output(name, data):
+        built[name] = data
+        with open(os.path.join(out, name.lower()), "wb") as f:
+            f.write(data)
+
     with open(os.path.join(out, "dri3.log"), "w") as log:
+        for name, data in plm_programs(os.path.join(work, "plm"), log).items():
+            output(name, data)
         for number, step in enumerate(STEPS, 1):
-            for name, data in run_step(work, number, step, tools, log).items():
-                with open(os.path.join(out, name.lower()), "wb") as f:
-                    f.write(data)
-                if compare and name in REFERENCE and data != reference(name) \
-                        and name not in EXPECTED_DIFFERENCES:
-                    differ.append(name)
+            for name, data in run_step(work, number, step, tools, log, built).items():
+                output(name, data)
+    if compare:
+        differ = [name for name in sorted(built) if name in REFERENCE
+                  and built[name] != reference(name) and name not in EXPECTED_DIFFERENCES]
     if differ:
         sys.exit("dri3.py: not picosim's (z80pack's CP/M 3) byte for byte: " + ", ".join(differ)
                  + f"\n(built in {out}; EXPECTED_DIFFERENCES lists the known ones)")
