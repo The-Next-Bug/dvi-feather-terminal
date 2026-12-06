@@ -173,10 +173,11 @@ line is fixed at 921600 baud, 8N1, RTS/CTS: Baud rate, Data/parity/stop
 and Flow control show that, marked `(WiFi modem)`, and are skipped, and
 CP/M programs cannot change the rate. Return on the Port row opens the
 [Modem panel](setup.md#the-modem-panel): the network, the password,
-Reset modem, Defaults and what the start-up found.
+the address (DHCP or static), Reset modem, Defaults and what the start-up
+found.
 
-The network and password are kept in the terminal's flash, the password in
-plain text, like the module's own copy.
+The network, password and addressing are kept in the terminal's flash,
+the password in plain text, like the module's own copy.
 
 ## The start-up
 
@@ -193,8 +194,12 @@ the panel's Reset modem, the terminal:
 4. sets what it needs (`ATI5`'s profile compared, only differences sent):
    echo (off in terminal mode, on for CP/M programs), result codes, DCD and
    DTR on their pins, DTR hanging up a call,
-5. gives it the network (`ATW`) when it is not on it, and saves the
-   settings in the module (`AT&W`) only after a change,
+5. gives it the network (`ATW`) when it is not on it, or not with the
+   addressing set on the Modem panel (`ATI9` lists the module's static
+   address, if it has one; a static one goes with `ATW`), and saves the
+   settings in the module (`AT&W`) only after a change. From a static
+   address back to DHCP it then resets the module once: until it
+   restarts, the module keeps the static address,
 6. reads its version and address, and asks which module it is (`ATI13`,
    the Zimodem builds released with this firmware: `esp12f` or `xhc3f`). The Modem
    panel's Firmware row and HWINFO name it (`ESP32-C3 (xhc3f)`); an older
@@ -234,7 +239,8 @@ from the Telnet panel drops DTR, which makes Zimodem drop the call at once
 ## HWINFO
 
 [HWINFO](../cpm/tools/hwinfo.md) under CP/M lists the modem as item 36,
-`WiFi modem`: the module, Zimodem's version, the network and address (and
+`WiFi modem`: the module, Zimodem's version, the network and address
+(`(static)` when it is one; and
 `connected` during a call), or `no network`, or `missing` when it did not
 answer; then the serial port, its rate and the four control lines' pins.
 With Port on the serial line it shows `no`, and the pins.

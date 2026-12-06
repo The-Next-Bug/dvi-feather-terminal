@@ -30,7 +30,10 @@
 // page holds the WiFi network (SETTINGS_NET_OFFSET): 'N', the length,
 // CRC-32, then NUL-separated texts: the SSID, the password, the SSH user
 // and password (bd xir.17.12); parts added
-// later go after them, and a block without them leaves them empty. A save
+// later go after them, and a block without them leaves them empty. The
+// page ends with the address block (SETTINGS_ADDR_OFFSET, bd xir.17.8):
+// 'A', CRC-32 of the rest, DHCP or static, then the static address, mask,
+// gateway and DNS server, 4 bytes each; without one, DHCP. A save
 // by older firmware programs page 0 only, so page 1 reads erased: no
 // network, nothing else lost.
 
@@ -62,7 +65,12 @@
 // "ssid\0password\0sshuser\0sshpassword" (the SSH login since bd
 // xir.17.12; an older block has the first two only).
 #define SETTINGS_NET_OFFSET SETTINGS_PAGE0_SIZE
-#define SETTINGS_NET_TEXT_MAX (SETTINGS_RECORD_SIZE - SETTINGS_NET_OFFSET - 6)
+// The address block, at page 1's end: 'A', CRC-32 (4), addressing (1),
+// SETTINGS_ADDRESSES x 4 bytes.
+#define SETTINGS_ADDRESSES 4
+#define SETTINGS_ADDR_SIZE (1 + 4 + 1 + SETTINGS_ADDRESSES * 4)
+#define SETTINGS_ADDR_OFFSET (SETTINGS_RECORD_SIZE - SETTINGS_ADDR_SIZE)
+#define SETTINGS_NET_TEXT_MAX (SETTINGS_ADDR_OFFSET - SETTINGS_NET_OFFSET - 6)
 #define SETTINGS_SLOTS 2         // flash sectors used in turn
 
 // One byte per setting; the payload stores them in this order (append only).
@@ -114,8 +122,19 @@ typedef struct {
 	char wifi_password[SETTINGS_PASSWORD_MAX + 1]; // its passphrase, plain text
 	char ssh_user[SETTINGS_SSH_USER_MAX + 1];     // the Telnet panel's SSH login (page 1)
 	char ssh_password[SETTINGS_SSH_PASSWORD_MAX + 1]; // its password, plain text
+	uint8_t wifi_addressing; // SETTINGS_ADDRESSING_*: the modem's address from DHCP or static (page 1)
+	uint8_t wifi_address[SETTINGS_ADDRESSES][4]; // static: SETTINGS_ADDR_* (kept under DHCP too)
 #endif
 } settings_t;
+
+// The WiFi modem's addressing (bd xir.17.8) and the static addresses, in
+// settings_t's wifi_address.
+#define SETTINGS_ADDRESSING_DHCP 0
+#define SETTINGS_ADDRESSING_STATIC 1
+#define SETTINGS_ADDR_IP 0
+#define SETTINGS_ADDR_MASK 1
+#define SETTINGS_ADDR_GATEWAY 2
+#define SETTINGS_ADDR_DNS 3
 
 // Telnet (telnet.h's telnet_mode_t, same values): off, once the host sends
 // a command, or always.
@@ -261,6 +280,8 @@ void settings_set_wifi_password(settings_t *s, const char *password);
 // The SSH login: the user (no spaces), the password (spaces allowed).
 void settings_set_ssh_user(settings_t *s, const char *user);
 void settings_set_ssh_password(settings_t *s, const char *password);
+// Whether the WiFi modem has a static address (wifi_addressing).
+bool settings_static_ip(const settings_t *s);
 #endif
 
 // The width in use: the Columns setting, but 80 for the ADM-3A.

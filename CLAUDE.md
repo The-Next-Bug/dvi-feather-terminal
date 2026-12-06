@@ -203,9 +203,15 @@ the connection is up instead of after PRINTJOB_OPEN_US. CP/M mode keeps
 DTR active (Hayes programs on SIO2). Local echo is off while
 telnet_glue_connected() (F11 call, telnet negotiated, or DCD). The Modem
 panel (bd xir.17.4): src/ui/modempanel.[ch] (portable, WIFI_MODEM only,
-test_setup's test_modem_panel; 16 rows: Network, Password (stars),
-Address DHCP, Reset modem, Defaults (Return twice), then Status/Firmware/
-Problem from modempanel_status_t), opened by SETUP_MODEM; its glue in
+test_setup's test_modem_panel; 20 rows: Network, Password (stars),
+Address DHCP/static + IP address, Subnet mask, Gateway, DNS server (bd
+xir.17.8: skipped under DHCP, ipv4_static_problem checks them before a
+join; src/modem/ipv4.[ch]; settings' address block at page 1's end, 'A',
+SETTINGS_ADDR_OFFSET; the start-up reads ATI9, sends
+ATW"ssid,pw,ip,dns,gw,mask", and resets the module once after a switch
+back to DHCP: the ESP keeps a static address until it restarts), Reset
+modem, Defaults (Return twice), then Status/Firmware/Problem from
+modempanel_status_t), opened by SETUP_MODEM; its glue in
 modem_glue.c (modem_panel_open/feed/service, setup.modem* fields under
 #if WIFI_MODEM in setup_state_t): Return on Network/Password stores the
 network (settings_store, setup.ui.values too) and modem_join (forced ATW,

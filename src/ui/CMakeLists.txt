@@ -15,5 +15,5 @@ add_library(dvt_ui STATIC
   telnetpanel.c
 )
 target_include_directories(dvt_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_ui PUBLIC dvt_clock dvt_common dvt_disks dvt_machine dvt_screen dvt_settings)
+target_link_libraries(dvt_ui PUBLIC dvt_clock dvt_common dvt_disks dvt_machine dvt_modem dvt_screen dvt_settings)
 dvt_compile_options(dvt_ui)

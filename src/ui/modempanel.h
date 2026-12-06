@@ -10,8 +10,11 @@
 //
 // Up/Down select a row. On Network and Password printable characters are
 // added at the end and Backspace (BS or DEL) takes the last one off; the
-// password shows as stars. Return on either saves the network and joins
-// it (MODEMPANEL_JOIN); on Reset modem resets and sets it up again
+// password shows as stars. Address is DHCP or static (Space, Left or Right
+// change it, bd xir.17.8); static adds the IP address, Subnet mask,
+// Gateway and DNS server rows (digits and dots; skipped under DHCP).
+// Return on any of those saves the network and joins it (MODEMPANEL_JOIN),
+// a static set-up only once it is a sound one; on Reset modem resets and sets it up again
 // (MODEMPANEL_RESET); on Defaults, pressed twice, gives the module its
 // factory settings and then ours (MODEMPANEL_DEFAULTS); on Update firmware
 // looks for ZIMODEM.ZMI and checks it (MODEMPANEL_UPDATE), then, once the
@@ -22,21 +25,22 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ipv4.h"
 #include "screen.h"
 #include "settings.h"
 
 #if WIFI_MODEM
 
-// In a box: the title line, Network, Password, Address, Reset modem,
-// Defaults, Update firmware, a gap, Status, Firmware, Problem, message, 2
-// help lines, the bottom line.
-#define MODEMPANEL_ROWS 16
+// In a box: the title line, Network, Password, Address, the four static
+// addresses, Reset modem, Defaults, Update firmware, a gap, Status,
+// Firmware, Problem, a gap, message, 2 help lines, the bottom line.
+#define MODEMPANEL_ROWS 20
 #define MODEMPANEL_ESC_TIMEOUT_MS 100
 
 typedef enum {
 	MODEMPANEL_NONE,
 	MODEMPANEL_REDRAW,
-	MODEMPANEL_JOIN,     // Return on Network or Password: save the network, join it
+	MODEMPANEL_JOIN,     // Return on Network to DNS server: save the network, join it
 	MODEMPANEL_RESET,    // Return on Reset modem
 	MODEMPANEL_DEFAULTS, // Return twice on Defaults
 	MODEMPANEL_UPDATE,   // Return on Update firmware: find and check the file
@@ -46,10 +50,13 @@ typedef enum {
 
 #define MODEMPANEL_NETWORK 0
 #define MODEMPANEL_PASSWORD 1
-#define MODEMPANEL_RESET_LINE 2
-#define MODEMPANEL_DEFAULTS_LINE 3
-#define MODEMPANEL_UPDATE_LINE 4
-#define MODEMPANEL_LINES 5
+#define MODEMPANEL_ADDRESSING 2
+#define MODEMPANEL_IP 3      // the static addresses, SETTINGS_ADDR_* after this one
+#define MODEMPANEL_DNS 6
+#define MODEMPANEL_RESET_LINE 7
+#define MODEMPANEL_DEFAULTS_LINE 8
+#define MODEMPANEL_UPDATE_LINE 9
+#define MODEMPANEL_LINES 10
 
 // The modem as the owner sees it (all its strings the owner's; NULL or ""
 // for unknown).
@@ -57,8 +64,9 @@ typedef struct {
 	const char *state;   // modem_step_name: "ready", "finding its rate", ...
 	bool busy;           // starting: the line is its own
 	bool joined;
-	const char *ssid;    // the network it is set to (ATI3)
+	const char *ssid;    // the network it is set to (ATI9)
 	const char *ip;      // its address (ATI2)
+	bool fixed;          // ... static (ATI9)
 	const char *version; // ATI4
 	const char *rom;     // the ESP's boot text: reset cause, boot mode
 	const char *module;  // what is fitted: "ESP32-C3 (xhc3f)" (ATI13 or a flash); NULL or "": unknown
@@ -67,6 +75,7 @@ typedef struct {
 
 typedef struct {
 	settings_t values; // SET-UP's edited settings, the network changed here
+	char address[SETTINGS_ADDRESSES][IPV4_TEXT_MAX + 1]; // the static addresses as typed
 	unsigned line;     // MODEMPANEL_*
 	uint8_t esc;       // 0, 1 after ESC, 2 inside ESC [ / ESC O
 	uint32_t esc_ms;
