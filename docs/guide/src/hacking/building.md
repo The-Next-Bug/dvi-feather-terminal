@@ -5,12 +5,13 @@ the host needs only `curl`, `git`, `python3`, `xz` and a C/C++ compiler
 with `make`.
 
 ```sh
-git submodule update --init      # pico-sdk, TinyUSB and Zimodem (not pico-sdk's own submodules)
+git submodule update --init      # pico-sdk, TinyUSB, Zimodem and c-ports (not pico-sdk's own submodules)
 scripts/setup-toolchain.sh       # CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, arduino-cli + ESP8266 core
 scripts/test.sh                  # host unit tests
 scripts/build.sh                 # -> build/pico2-dvi-sock/dvi_terminal.uf2
 scripts/lint.sh                  # clang-tidy over the tests' and the firmware's builds
 scripts/docs.sh                  # this guide -> build/docs/html/index.html
+scripts/disks.sh                 # the built-in CP/M disk images alone -> build/disks/generated
 scripts/build-zimodem.sh         # the WiFi modem's firmware -> build/zimodem/zimodem.bin
 MODULE=xhc3f scripts/build-zimodem.sh  # the XH-C3F's -> build/zimodem-xhc3f/zimodem-xhc3f.bin, ZIMODEM.ZMI
 scripts/package.sh               # every built target and the modem's -> dist/dvi-terminal-<rev>.zip

@@ -1,9 +1,51 @@
 # The CP/M disk images built into the firmware (diskimg.h), compressed by
 # diskimg_gen.py from z80pack's images, for dvt_disks (CMakeLists.txt here:
 # GENERATED is the output directory). Sets DISKIMG_SOURCES and the target
-# diskimg_data.
+# diskimg_data. Also included by src/disks/images, which makes them alone
+# (scripts/disks.sh; CI's disks job) for builds given them in DISKIMG_DIR.
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+# MP/M II's MPM.SYS with our XIOS (drives A-H, hard disks: bd l1j), made by
+# M80, LINK and GENSYS on the Z80 machine (src/machine/cpm/mpm/build.sh)
+# for the banks the machine has: 7 user segments of 48 KB on the PSRAM
+# boards (MP/M II's most), MACHINE_BANKS (and bank 0 below the system) on
+# the others. The host tests also make the PSRAM boards' (mpm7), which
+# test_machine boots on 15 banks.
+if(PSRAM_BANKS)
+  set(MPM_BANKS 7)
+elseif(DEFINED MACHINE_BANKS)
+  set(MPM_BANKS ${MACHINE_BANKS})
+else()
+  set(MPM_BANKS 2) # simmem.h's default, the host tests'
+endif()
+if(MPM_BANKS GREATER 7)
+  set(MPM_BANKS 7)
+elseif(MPM_BANKS LESS 1)
+  message(FATAL_ERROR "MP/M II needs a bank besides bank 0 (MACHINE_BANKS is ${MACHINE_BANKS})")
+endif()
+# DISKIMG_BANKS: the MP/M layouts to make compressed image data for
+# (diskimg_data_mpm<banks>.c each): this build's, unless src/disks/images
+# asks for more.
+if(NOT DEFINED DISKIMG_BANKS)
+  set(DISKIMG_BANKS ${MPM_BANKS})
+endif()
+
+# DISKIMG_DIR: images made once elsewhere (scripts/disks.sh's output, the
+# CI disks job's artifact): its diskimg_data_mpm<banks>.c is compiled and
+# nothing here is made (the host tests take mpm7/ and tunes/ from it too:
+# test/CMakeLists.txt). Empty: made in this build.
+set(DISKIMG_DIR "" CACHE PATH "Prebuilt disk images (scripts/disks.sh's output); empty: built here")
+if(DISKIMG_DIR)
+  set(DISKIMG_SOURCES "${DISKIMG_DIR}/diskimg_data_mpm${MPM_BANKS}.c")
+  if(NOT EXISTS "${DISKIMG_SOURCES}")
+    message(FATAL_ERROR "DISKIMG_DIR has no ${DISKIMG_SOURCES}: make it with "
+      "DISKIMG_BANKS=${MPM_BANKS} scripts/disks.sh, or leave DISKIMG_DIR empty")
+  endif()
+  message(STATUS "CP/M disk images from ${DISKIMG_DIR} (MP/M for ${MPM_BANKS} banks)")
+  add_custom_target(diskimg_data)
+  return()
+endif()
 
 set(Z80PACK_DIR "${CMAKE_CURRENT_LIST_DIR}/../../lib/z80pack")
 set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/diskimg_gen.py")
@@ -16,9 +58,8 @@ set(DISKIMG_IMAGES
   "CPM32=${GENERATED}/cpm32.dsk"
   "CPM3GEN=${GENERATED}/cpm3/cpm3gen.dsk"
   "F83=${GENERATED}/f83.dsk"
-  "WS4=${GENERATED}/ws4.dsk"
-  "MPM1=${GENERATED}/mpm/mpm1.dsk"
-  "MPM2=${GENERATED}/mpm2.dsk")
+  "WS4=${GENERATED}/ws4.dsk")
+# MPM1 and MPM2 follow, per layout (below).
 # CPM31 (boot disk) and CPM32 are picosim's banked CP/M 3: mount them on A:
 # and B: and boot (bd f8w). CPM31's CPM3.SYS is ours (below); CPM3GEN is
 # picosim's system generation disk with our BIOS sources and what they made.
@@ -76,7 +117,6 @@ add_custom_command(
   DEPENDS ${DISKIMG_GEN} ${Z80PACK_DIR}/picosim/disks/empty.dsk
   COMMENT "Making a blank 8 MB disk for WordStar 4"
   VERBATIM)
-set(DISKIMG_SOURCES "${GENERATED}/diskimg_data.c")
 add_custom_command(
   OUTPUT ${GENERATED}/f83.dsk
   COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED}
@@ -234,36 +274,18 @@ add_custom_command(
   COMMENT "Patching F83.COM's VIEW (F83 on the Z80 machine)"
   VERBATIM)
 
-# MP/M II's MPM.SYS with our XIOS (drives A-H, hard disks: bd l1j), made by
-# M80, LINK and GENSYS on the Z80 machine (src/machine/cpm/mpm/build.sh)
-# for the banks the machine has: 7 user segments of 48 KB on the PSRAM
-# boards (MP/M II's most), MACHINE_BANKS (and bank 0 below the system) on
-# the others. The host tests also make the PSRAM boards' (mpm7), which
-# test_machine boots on 15 banks.
-if(PSRAM_BANKS)
-  set(MPM_BANKS 7)
-elseif(DEFINED MACHINE_BANKS)
-  set(MPM_BANKS ${MACHINE_BANKS})
-else()
-  set(MPM_BANKS 2) # simmem.h's default, the host tests'
-endif()
-if(MPM_BANKS GREATER 7)
-  set(MPM_BANKS 7)
-elseif(MPM_BANKS LESS 1)
-  message(FATAL_ERROR "MP/M II needs a bank besides bank 0 (MACHINE_BANKS is ${MACHINE_BANKS})")
-endif()
 set(MPM_DIR "${CPM_DIR}/mpm")
 set(MPM_DEPENDS ${MPM_DIR}/build.sh ${MPM_DIR}/bnkxios.mac ${CPM3_OUT}/cpmrun ${CPM_OUT}/z80asm
   ${DISKIMG_GEN} ${Z80PACK_DIR}/picosim/disks/mpm-1.dsk ${Z80PACK_DIR}/picosim/disks/mpm-2.dsk
   ${Z80PACK_DIR}/picosim/srcmpm/boot.asm ${Z80PACK_DIR}/picosim/srcmpm/mpmldr.bin)
-set(MPM_LAYOUTS mpm=${MPM_BANKS}) # output directory=banks
+set(MPM_LAYOUTS ${DISKIMG_BANKS}) # banks; made in mpm<banks>/
 if(NOT DVT_FIRMWARE)
-  list(APPEND MPM_LAYOUTS mpm7=7)
+  list(APPEND MPM_LAYOUTS 7)
 endif()
+list(REMOVE_DUPLICATES MPM_LAYOUTS)
 set(MPM_OUTPUTS)
-foreach(_layout IN LISTS MPM_LAYOUTS)
-  string(REGEX REPLACE "=.*" "" _dir "${_layout}")
-  string(REGEX REPLACE ".*=" "" _banks "${_layout}")
+foreach(_banks IN LISTS MPM_LAYOUTS)
+  set(_dir mpm${_banks})
   add_custom_command(
     OUTPUT ${GENERATED}/${_dir}/mpm.sys ${GENERATED}/${_dir}/mpm1.dsk ${GENERATED}/${_dir}/mpm2.dsk
     COMMAND ${CMAKE_COMMAND} -E env CPMRUN=${CPM3_OUT}/cpmrun Z80ASM=${CPM_OUT}/z80asm
@@ -272,13 +294,14 @@ foreach(_layout IN LISTS MPM_LAYOUTS)
     COMMENT "Making MP/M II's MPM.SYS for ${_banks} banks (M80, LINK, GENSYS on the Z80 machine)"
     VERBATIM)
   list(APPEND MPM_OUTPUTS ${GENERATED}/${_dir}/mpm1.dsk)
+  add_custom_command(
+    OUTPUT ${GENERATED}/${_dir}/mpm2hd8.dsk
+    COMMAND Python3::Interpreter ${DISKIMG_GEN} --convert ${GENERATED}/${_dir}/mpm2.dsk HD8
+      ${GENERATED}/${_dir}/mpm2hd8.dsk
+    DEPENDS ${DISKIMG_GEN} ${GENERATED}/${_dir}/mpm2.dsk
+    COMMENT "Copying MP/M's second disk onto an 8 MB disk (MPM2, ${_banks} banks)"
+    VERBATIM)
 endforeach()
-add_custom_command(
-  OUTPUT ${GENERATED}/mpm2.dsk
-  COMMAND Python3::Interpreter ${DISKIMG_GEN} --convert ${GENERATED}/mpm/mpm2.dsk HD8 ${GENERATED}/mpm2.dsk
-  DEPENDS ${DISKIMG_GEN} ${GENERATED}/mpm/mpm2.dsk
-  COMMENT "Copying MP/M's second disk onto an 8 MB disk (MPM2)"
-  VERBATIM)
 
 # AYPLAY's example tunes (bd 1ls.18.10): our arrangements of public-domain
 # melodies, rendered into PSG files.
@@ -381,19 +404,29 @@ foreach(_image IN LISTS DISKIMG_IMAGES)
   list(APPEND _diskimg_files "${_file}")
 endforeach()
 
-add_custom_command(
-  OUTPUT ${DISKIMG_SOURCES}
-  COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED}
-  COMMAND Python3::Interpreter ${DISKIMG_GEN} ${DISKIMG_SOURCES} ${DISKIMG_SYSTEM} ${DISKIMG_FILES}
-    ${DISKIMG_IMAGES}
-  DEPENDS ${DISKIMG_GEN} ${_diskimg_files} ${CPM_OUT}/boot.bin ${CPM_OUT}/bios.bin ${CPM_OUT}/worms.com
-    ${CPM_OUT}/xls.com ${CPM_OUT}/xpip.com ${CPM_OUT}/xera.com ${CPM_OUT}/termtest.com
-    ${CPM_OUT}/altscr.com ${CPM_OUT}/mem.com ${CPM_OUT}/hwinfo.com ${CPM_OUT}/aytest.com ${CPM_OUT}/ayplay.com ${CPM_OUT}/aytrack.com ${CPM22_OUT}/ccpbdos.bin
-    ${CPM3_OUT}/cpm3.sys ${CPM3_OUT}/vt100dyn.com ${CPM3_OUT}/profile.sub
-    ${CPM3_OUT}/readme.txt ${_dri3_outputs} ${_dri22_outputs} ${GENERATED}/cpm32.dsk ${GENERATED}/f83.dsk ${_f83_paths} ${_ws4_paths} ${TUNES}
-  COMMENT "Compressing the built-in CP/M disk images"
-  VERBATIM)
+set(DISKIMG_OUTPUTS)
+foreach(_banks IN LISTS DISKIMG_BANKS)
+  set(_out ${GENERATED}/diskimg_data_mpm${_banks}.c)
+  list(APPEND DISKIMG_OUTPUTS ${_out})
+  add_custom_command(
+    OUTPUT ${_out}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED}
+    COMMAND Python3::Interpreter ${DISKIMG_GEN} ${_out} ${DISKIMG_SYSTEM} ${DISKIMG_FILES}
+      ${DISKIMG_IMAGES} MPM1=${GENERATED}/mpm${_banks}/mpm1.dsk MPM2=${GENERATED}/mpm${_banks}/mpm2hd8.dsk
+    DEPENDS ${DISKIMG_GEN} ${_diskimg_files} ${CPM_OUT}/boot.bin ${CPM_OUT}/bios.bin ${CPM_OUT}/worms.com
+      ${CPM_OUT}/xls.com ${CPM_OUT}/xpip.com ${CPM_OUT}/xera.com ${CPM_OUT}/termtest.com
+      ${CPM_OUT}/altscr.com ${CPM_OUT}/mem.com ${CPM_OUT}/hwinfo.com ${CPM_OUT}/aytest.com ${CPM_OUT}/ayplay.com ${CPM_OUT}/aytrack.com ${CPM22_OUT}/ccpbdos.bin
+      ${CPM3_OUT}/cpm3.sys ${CPM3_OUT}/vt100dyn.com ${CPM3_OUT}/profile.sub
+      ${CPM3_OUT}/readme.txt ${_dri3_outputs} ${_dri22_outputs} ${GENERATED}/cpm32.dsk ${GENERATED}/f83.dsk ${_f83_paths} ${_ws4_paths} ${TUNES}
+      ${GENERATED}/mpm${_banks}/mpm1.dsk ${GENERATED}/mpm${_banks}/mpm2hd8.dsk
+    COMMENT "Compressing the built-in CP/M disk images (MP/M for ${_banks} banks)"
+    VERBATIM)
+endforeach()
+if(NOT MPM_BANKS IN_LIST DISKIMG_BANKS)
+  message(FATAL_ERROR "DISKIMG_BANKS (${DISKIMG_BANKS}) leaves out this build's ${MPM_BANKS}")
+endif()
+set(DISKIMG_SOURCES "${GENERATED}/diskimg_data_mpm${MPM_BANKS}.c")
 
 # One target runs the generators; everything that compiles DISKIMG_SOURCES
 # depends on it (add_dependencies), so parallel builds do not race them.
-add_custom_target(diskimg_data DEPENDS ${DISKIMG_SOURCES} ${MPM_OUTPUTS})
+add_custom_target(diskimg_data DEPENDS ${DISKIMG_OUTPUTS} ${MPM_OUTPUTS})

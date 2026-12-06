@@ -8,6 +8,8 @@
 #   CPU_TESTS=1     also run the Z80 instruction exercisers (test_cpu: minutes)
 #   ALONE_TESTS=1   also run every test on its own (test/test_alone.sh, bd
 #                   55t: none may need another's state; minutes; CI does)
+#   DISKIMG_DIR     the CP/M disk images made by scripts/disks.sh (its
+#                   generated/): used instead of made here (CI)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,7 +23,8 @@ fi
 CTEST="$(dirname "$(command -v "$CMAKE")")/ctest"
 
 "$CMAKE" -S test -B "$TEST_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
-  -DCPU_TESTS="$([[ "${CPU_TESTS:-}" == 1 ]] && echo ON || echo OFF)" >/dev/null
+  -DCPU_TESTS="$([[ "${CPU_TESTS:-}" == 1 ]] && echo ON || echo OFF)" \
+  -DDISKIMG_DIR="${DISKIMG_DIR:+$(cd "$DISKIMG_DIR" && pwd)}" >/dev/null
 "$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)"
 "$CTEST" --test-dir "$TEST_BUILD_DIR" --output-on-failure --output-junit junit.xml
 if [[ "${ALONE_TESTS:-}" == 1 ]]; then

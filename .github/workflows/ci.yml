@@ -4,6 +4,11 @@
 # cached in .toolchain/ (keyed on toolchain.env and pico-sdk's commit,
 # which picotool is built against).
 #
+# The built-in CP/M disk images (our CP/M systems, DRI's programs built
+# from source, MP/M for each bank layout; ~1-2 minutes) are made once, by
+# the disks job (scripts/disks.sh), and the test and build jobs compile
+# its output in (DISKIMG_DIR) instead of each making them again.
+#
 # Runs on pushes to any branch, v* tags (which
 # also make a GitHub Release with the ZIP and, for releases, publish the
 # guide on GitHub Pages), pull requests and by hand.
@@ -28,9 +33,42 @@ env:
   TOOLCHAIN_DIR: ${{ github.workspace }}/.toolchain
 
 jobs:
+  # The CP/M disk images, once (src/disks/images): only CMake, the host C
+  # compiler and Python. The artifact holds diskimg_data_mpm<banks>.c for
+  # 2 banks (MACHINE_BANKS's default) and 7 (the PSRAM boards), and the
+  # host tests' mpm7/ and tunes/.
+  disks:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: "Check out (top-level submodules: DRI's tools, z80pack, ...)"
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Toolchain cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            .toolchain
+            !.toolchain/downloads
+          key: toolchain-disks-${{ hashFiles('toolchain.env') }}
+      - run: scripts/setup-toolchain.sh cmake
+      - run: scripts/disks.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: disks
+          path: |
+            build/disks/generated/diskimg_data_mpm*.c
+            build/disks/generated/mpm7/mpm1.dsk
+            build/disks/generated/tunes/*.psg
+          if-no-files-found: error
+          retention-days: 30
+
   # Host unit tests for the portable code, then clang-tidy over them.
   test:
     runs-on: ubuntu-24.04
+    needs: [disks]
+    env:
+      DISKIMG_DIR: ${{ github.workspace }}/build/disks/generated
     steps:
       - name: "Check out (full history for git describe, top-level submodules)"
         uses: actions/checkout@v7
@@ -52,6 +90,11 @@ jobs:
             !.toolchain/downloads
           key: toolchain-test-${{ hashFiles('toolchain.env') }}-${{ steps.sdk.outputs.sha }}
       - run: scripts/setup-toolchain.sh cmake clang-tidy
+      - name: The CP/M disk images (disks job)
+        uses: actions/download-artifact@v8
+        with:
+          name: disks
+          path: build/disks/generated
       # ALONE_TESTS: each test again on its own (bd 55t).
       - run: ALONE_TESTS=1 scripts/test.sh
       - run: scripts/lint.sh build/test
@@ -66,6 +109,9 @@ jobs:
   # The firmware for each board, and clang-tidy over its build.
   build:
     runs-on: ubuntu-24.04
+    needs: [disks]
+    env:
+      DISKIMG_DIR: ${{ github.workspace }}/build/disks/generated
     strategy:
       fail-fast: false
       matrix:
@@ -90,6 +136,11 @@ jobs:
             !.toolchain/downloads
           key: toolchain-build-${{ hashFiles('toolchain.env') }}-${{ steps.sdk.outputs.sha }}
       - run: scripts/setup-toolchain.sh cmake arm picotool clang-tidy
+      - name: The CP/M disk images (disks job)
+        uses: actions/download-artifact@v8
+        with:
+          name: disks
+          path: build/disks/generated
       - run: scripts/build.sh
         env:
           TARGET: ${{ matrix.target }}

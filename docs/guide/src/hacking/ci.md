@@ -6,6 +6,7 @@ local build. Its runners install the pinned toolchain with
 
 | Job | What it does |
 |---|---|
+| `disks` | the built-in CP/M disk images, once (`scripts/disks.sh`): `test` and `build` wait for it and compile its output in (`DISKIMG_DIR`) instead of each making them |
 | `test` | the host tests (JUnit report) and lint over them |
 | `build` | the firmware for each target (a matrix of the six boards), lint; keeps the UF2, BIN, ELF, disassembly, map and build-info |
 | `docs` | this guide (`scripts/docs.sh`) |

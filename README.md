@@ -1076,6 +1076,7 @@ scripts/build.sh                     # -> build/pico2-dvi-sock/dvi_terminal.uf2,
 scripts/package.sh                   # every built target -> dist/dvi-terminal-<rev>.zip, dist/CHANGES.md
 scripts/lint.sh                      # clang-tidy over the tests' and the firmware's builds
 scripts/docs.sh                      # the user guide -> build/docs/html/index.html (also in the release ZIP as guide/)
+scripts/disks.sh                     # the built-in CP/M disk images alone -> build/disks/generated (CI: DISKIMG_DIR)
 ```
 
 `scripts/lint.sh` runs clang-tidy with the checks in `.clang-tidy` (for
@@ -1279,6 +1280,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the same scripts as a
 local build. Its runners install the toolchain with
 `scripts/setup-toolchain.sh` and cache it.
 
+- `disks`: the built-in CP/M disk images, made once (`scripts/disks.sh`);
+  `test` and `build` compile them in (`DISKIMG_DIR`) instead of each
+  making them.
 - `test`: host unit tests (JUnit report).
 - `build`: firmware per target (a matrix: `pico2-dvi-sock`, `frankless` and
   the four Feather targets);
