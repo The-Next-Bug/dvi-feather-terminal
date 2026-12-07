@@ -193,7 +193,9 @@ name; a flash's ROM chip too), the Modem panel's Firmware row
 only for a known ESP8266. Started before the logo; while it runs
 modem_owns_line (main.c, SRAM; modem_glue_busy inline) keeps the terminal,
 SIO2, keys, dials and print jobs off the line. check_sram_only.py's
-OPTIONAL_COLD lets its cold patterns place nothing in builds without it.
+OPTIONAL_COLD (libdvt_modem) and apps/terminal/sram_check.txt's
+optional-cold (modem_glue.c) let its cold patterns place nothing in builds
+without it.
 Calls on the lines (bd xir.17.5): src/modem/carrier.[ch] (DCD debounced
 50 ms; hang-up = DTR inactive >= 100 ms until DCD drops, CARRIER_STUCK
 after 2 s), run by telnet_glue.c's carrier_service in terminal mode once
@@ -380,8 +382,11 @@ dvt_program(<target> SOURCES ... [COLD_CODE] [STDIO_UART]) (bd c0e.1.1:
 those output directories, -Wall -Wextra on its sources, copy_to_ram, with
 COLD_CODE the ld/ override, stdio off unless STDIO_UART,
 pico_add_extra_outputs); the top CMakeLists' dvt_programs_written() lists
-them in build/<target>/programs.txt as "<target> cold|ram|flash" for
-scripts/build.sh (c0e.1.4). Its own definitions, libraries and link options
+them in build/<target>/programs.txt as "<target> cold|ram|flash <source
+dir>" for scripts/build.sh (c0e.1.4), which runs check_sram_only.py
+<build> <target> on each (c0e.1.3: the platform's roots if linked, plus
+apps/<name>/sram_check.txt's require/root/window/optional-cold; ram
+programs without the cold patterns, flash ones skipped). Its own definitions, libraries and link options
 stay in its CMakeLists.txt.
 
 - `src/screen/screen.[ch]` (portable): cell buffer: glyph code, fg/bg palette
@@ -745,7 +750,7 @@ stay in its CMakeLists.txt.
   block instead of running on through SRAM (that was a burst of noise on
   every settings save); nvflash's writes and fwupdate's commit call
   audio_silence (zeroes both, SRAM) first. check_sram_only.py follows
-  audio_irq (OPTIONAL_ROOTS: boards without a DAC have none). mixer.c: the bell
+  audio_irq (a platform root, checked where linked: boards without a DAC have none). mixer.c: the bell
   (mixer_ring: 3200 frames, 100 ms, of a 1 kHz square; a BEL while it runs
   is dropped) plus the AY when attached (audio_attach_ay, CP/M mode: Q15
   gain, skipped while ay_idle), clipped. Levels from the Bell setting
@@ -1287,7 +1292,8 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   follows its calls in the .dis and fails on 0x10xxxxxx literals or code
   outside SRAM, or if the image reaches the staging area; the same for
   core1_main, dma_irq, video_init and main()'s calls up to
-  nvflash_retime, and the nvflash operations (ADDRESS_ONLY lists flash
+  nvflash_retime (the terminal's window, apps/terminal/sram_check.txt),
+  and the nvflash operations (ADDRESS_ONLY lists flash
   addresses only compared against). nvflash_erase/program/write: raw
   access, interrupts off per operation (USB handlers' code is in flash).
   newlib's localtime/scanf cost ~20 KB of SRAM, so the clock avoids them.

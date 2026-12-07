@@ -12,7 +12,8 @@
 # built into it too), run from SRAM (copy_to_ram), no stdio on USB.
 #   COLD_CODE   cold code stays in flash (ld/: the linker script override,
 #               bd qur.24), as long as COPY_TO_RAM is on; the program then
-#               has to pass scripts/check_sram_only.py. The platform's
+#               has to pass scripts/check_sram_only.py (its roots and
+#               windows in apps/<name>/sram_check.txt). The platform's
 #               libraries are named in ld/, the program's own objects in
 #               apps/<name>/ld/program_cold.incl if it has any (bd c0e.1.2).
 #   STDIO_UART  stdio on the board's UART (hstx_test); otherwise none (the
@@ -51,12 +52,14 @@ function(dvt_program target)
   endif()
   pico_enable_stdio_usb(${target} 0)
   pico_add_extra_outputs(${target})
-  set_property(GLOBAL APPEND PROPERTY DVT_PROGRAMS "${target} ${kind}")
+  set_property(GLOBAL APPEND PROPERTY DVT_PROGRAMS "${target} ${kind} ${CMAKE_CURRENT_SOURCE_DIR}")
 endfunction()
 
 # dvt_programs_written(): <build>/programs.txt, one line per program:
-# "<target> <kind>", kind cold (copy_to_ram with cold code in flash: the
-# SRAM-only check applies), ram (all in SRAM) or flash (COPY_TO_RAM off).
+# "<target> <kind> <source dir>", kind cold (copy_to_ram with cold code in
+# flash), ram (all in SRAM) or flash (COPY_TO_RAM off); the source dir
+# (apps/<name>, absolute) is where scripts/check_sram_only.py finds the
+# program's sram_check.txt (bd c0e.1.3).
 function(dvt_programs_written)
   get_property(programs GLOBAL PROPERTY DVT_PROGRAMS)
   list(JOIN programs "\n" text)

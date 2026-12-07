@@ -96,8 +96,10 @@ git_rev() { git -C "$1" rev-parse HEAD 2>/dev/null || echo unknown; }
 
 # Code that must never read the flash (the firmware update's commit, core 1,
 # the clock change, the flash operations) cannot reach cold code or
-# constants left in flash.
-python3 scripts/check_sram_only.py "$out"
+# constants left in flash: every program dvt_program made (programs.txt).
+while read -r program _; do
+  python3 scripts/check_sram_only.py "$out" "$program"
+done < "$out/programs.txt"
 
 # The name the CP/M monitor's U looks for (8.3: no long names on the card).
 cp "$out/dvi_terminal.uf2" "$out/FIRMWARE.UF2"

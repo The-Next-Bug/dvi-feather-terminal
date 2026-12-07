@@ -11,7 +11,7 @@ These must never read the flash:
   until nvflash_retime sets XIP up for the new clock;
 - the nvflash operations, which turn XIP off while they run.
 
-From the disassembly (dvi_terminal.dis), follows every direct call and
+From the program's disassembly (<program>.dis), follows every direct call and
 branch from each root and fails if any function reached is not in SRAM or
 holds a literal pointing into the flash window (0x10000000 - 0x10ffffff:
 string literals, const tables, code left in flash). Indirect calls (the
@@ -19,22 +19,32 @@ boot ROM's functions) cannot be followed; they are listed.
 
 Also checks, from the link map, that the image ends below the staging area.
 
-Usage: check_sram_only.py <build dir> [staging offset, default 0x200000]
+The roots are the platform's (PLATFORM_ROOTS, each checked if the program
+links it) plus what the program's apps/<name>/sram_check.txt says (bd
+c0e.1.3; dvt_program records the directory in <build dir>/programs.txt):
+  require NAME...      platform roots the program must link (a renamed
+                       function then fails instead of going unchecked)
+  root NAME...         roots of its own
+  window FUNC A B      calls FUNC makes between A and B are roots
+  optional-cold PAT... cold code patterns that may place nothing
+A program built all in SRAM (kind ram: no cold code) gets the roots
+checked, not the cold code patterns; one run from flash (COPY_TO_RAM off)
+is skipped.
+
+Usage: check_sram_only.py <build dir> <program> [staging offset, default 0x200000]
 """
+import os
 import re
 import sys
 
-ROOTS = ('fwupdate_commit_image', 'core1_main', 'dma_irq', 'video_init', 'nvflash_retime', 'nvflash_erase',
-         'nvflash_program', 'nvflash_read', 'nvflash_write')
-# Roots only some boards have: audio.c's refill interrupt (boards with a DAC).
-OPTIONAL_ROOTS = ('audio_irq',)
-# Cold code patterns only some builds link: the WiFi modem's start-up
-# (WIFI_MODEM builds; the glue's stubs are tiny but may still be dropped).
-OPTIONAL_COLD = ('*libdvt_modem.a:*', '*dvi_terminal.dir/modem_glue.c.o')
+# The platform's roots, checked in every program that links them (audio.c's
+# refill interrupt only on boards with a DAC).
+PLATFORM_ROOTS = ('fwupdate_commit_image', 'core1_main', 'dma_irq', 'video_init', 'nvflash_retime',
+                  'nvflash_erase', 'nvflash_program', 'nvflash_read', 'nvflash_write', 'audio_irq')
+# Cold code patterns of ld/ only some builds link: the WiFi modem's start-up
+# (WIFI_MODEM builds).
+OPTIONAL_COLD = ('*libdvt_modem.a:*',)
 FLASH_LO, FLASH_HI = 0x10000000, 0x11000000
-# Calls a function makes between two others are roots too: main() between
-# video_init (the clock change) and nvflash_retime.
-WINDOWS = (('main', 'video_init', 'nvflash_retime'),)
 # Flash addresses that code only compares against, never reads or calls.
 ADDRESS_ONLY = {
     '__unhandled_user_irq': 'hardware_irq checks a vector against the default handler',
@@ -60,15 +70,53 @@ def functions(path):
     return funcs
 
 
+def program_settings(build, program):
+    """The program's kind and its sram_check.txt (bd c0e.1.3)."""
+    kind, srcdir = None, None
+    with open(f'{build}/programs.txt') as f:
+        for line in f:
+            words = line.split()
+            if words and words[0] == program:
+                kind, srcdir = words[1], words[2] if len(words) > 2 else None
+    if kind is None:
+        sys.exit(f'check_sram_only: {program} not in {build}/programs.txt')
+    settings = {'require': [], 'root': [], 'window': [], 'optional-cold': []}
+    path = os.path.join(srcdir, 'sram_check.txt') if srcdir else None
+    if path and os.path.exists(path):
+        with open(path) as f:
+            for n, line in enumerate(f, 1):
+                words = line.split('#', 1)[0].split()
+                if not words:
+                    continue
+                if words[0] not in settings or len(words) < 2 or (words[0] == 'window' and len(words) != 4):
+                    sys.exit(f'check_sram_only: {path}:{n}: cannot read "{line.strip()}"')
+                if words[0] == 'window':
+                    settings['window'].append(tuple(words[1:]))
+                else:
+                    settings[words[0]] += words[1:]
+    return kind, settings
+
+
 def main():
-    build = sys.argv[1]
-    staging = int(sys.argv[2], 0) if len(sys.argv) > 2 else 0x200000
-    funcs = functions(f'{build}/dvi_terminal.dis')
+    if len(sys.argv) < 3:
+        sys.exit(__doc__.rsplit('Usage: ', 1)[1].strip())
+    build, program = sys.argv[1], sys.argv[2]
+    staging = int(sys.argv[3], 0) if len(sys.argv) > 3 else 0x200000
+    kind, settings = program_settings(build, program)
+    if kind == 'flash':
+        print(f'check_sram_only: {program} runs from flash (COPY_TO_RAM off): not checked')
+        return
+    funcs = functions(f'{build}/{program}.dis')
     address_only = {funcs[n][0] | 1 for n in ADDRESS_ONLY if n in funcs} | \
         {funcs[n][0] for n in ADDRESS_ONLY if n in funcs}
     errors, indirect, reached = [], [], {}
-    roots = list(ROOTS)
-    for func, start, end in WINDOWS:
+    for r in settings['require']:
+        if r not in PLATFORM_ROOTS:
+            errors.append(f'require {r}: not a platform root (root for its own)')
+        elif r not in funcs:
+            errors.append(f'{r} not found in the disassembly')
+    roots = [r for r in PLATFORM_ROOTS if r in funcs] + settings['root']
+    for func, start, end in settings['window']:
         calls = [t.group(1) for line in funcs.get(func, (0, []))[1]
                  for m in [INSN.match(line)] if m and m.group(2).startswith('bl')
                  for t in [TARGET.search(m.group(3))] if t]
@@ -77,7 +125,6 @@ def main():
             continue
         i = calls.index(start)
         roots += calls[i + 1:calls.index(end, i)]
-    roots += [r for r in OPTIONAL_ROOTS if r in funcs]
     for root in roots:
         if root not in funcs:
             sys.exit(f'check_sram_only: {root} not found in the disassembly')
@@ -115,7 +162,7 @@ def main():
     # program does not link (no LOAD line) is no error: ld/ names the
     # platform's libraries, and a program links only some (bd c0e.1.2).
     end, cold, pattern, in_cold, loaded = None, None, None, False, set()
-    with open(f'{build}/dvi_terminal.elf.map') as f:
+    with open(f'{build}/{program}.elf.map') as f:
         for line in f:
             m = re.match(r'^LOAD \S*?([^/\s]+\.a)$', line.rstrip('\n'))
             if m:
@@ -134,13 +181,13 @@ def main():
                     cold[pattern] = 0
                 elif pattern and line.startswith(' .'):
                     cold[pattern] += 1
-    if not cold:
+    if not cold and kind == 'cold':
         errors.append('no cold code patterns between __cold_text_start__ and __cold_text_end__ in the link map')
     for p, n in (cold or {}).items():
         archive = re.match(r'^\*([^/:*]+\.a):', p)
         if archive and archive.group(1) not in loaded:
             continue
-        if not n and p not in OPTIONAL_COLD:
+        if not n and p not in OPTIONAL_COLD and p not in settings['optional-cold']:
             errors.append(f'cold code pattern {p} placed nothing (its code left in SRAM?)')
     if end is None:
         errors.append('__flash_binary_end not in the link map')
@@ -148,13 +195,13 @@ def main():
         errors.append(f'the image ends at {end:#x}, past the staging area at {FLASH_LO + staging:#x}')
 
     for root, seen in reached.items():
-        print(f'check_sram_only: {len(seen)} functions from {root}')
+        print(f'check_sram_only: {program}: {len(seen)} functions from {root}')
     for i in sorted(set(indirect)):
         print(f'check_sram_only: indirect call (not followed): {i}')
     if end is not None:
         print(f'check_sram_only: image ends at {end:#x}, staging area at {FLASH_LO + staging:#x}')
     if cold:
-        print(f'check_sram_only: {len(cold)} cold code patterns, each placing something')
+        print(f'check_sram_only: {program}: {len(cold)} cold code patterns checked')
     for e in errors:
         print(f'check_sram_only: error: {e}', file=sys.stderr)
     sys.exit(1 if errors else 0)
