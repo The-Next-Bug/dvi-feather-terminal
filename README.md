@@ -1075,6 +1075,7 @@ needed.
 ```sh
 git submodule update --init          # pico-sdk, TinyUSB, Zimodem and c-ports (not pico-sdk's submodules; z80pack is vendored)
 scripts/setup-toolchain.sh           # CMake, Arm GNU Toolchain, picotool, clang-tidy
+scripts/all.sh                       # everything CI does in one call: disks, tests, every board, lint, guide, ZIP
 scripts/test.sh                      # host unit tests
 scripts/build.sh                     # -> build/pico2-dvi-sock/dvi_terminal.uf2, build-info.txt
 scripts/package.sh                   # every built target -> dist/dvi-terminal-<rev>.zip, dist/CHANGES.md
