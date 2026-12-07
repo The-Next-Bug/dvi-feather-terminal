@@ -122,8 +122,10 @@ would be a separate project.
 
 - P1 Several programs on one platform: build.sh picks the program as
   well as the board; per-program check_sram_only roots; CI builds every
-  program on every board; packaging and release tags per firmware; a
-  program can require PSRAM (as WIFI_MODEM does).
+  program on every board; a ZIP per firmware under one global release
+  tag (user, 2026-12-07: a v* tag releases every firmware in one GitHub
+  release; per-firmware tags can wait for step 2); a program can
+  require PSRAM (as WIFI_MODEM does).
 - P2 Firmware identity and per-firmware settings: an ID in the image;
   every firmware is the same UF2 family, so uf2.c accepts any of them,
   which makes SET-UP's U the way to switch firmwares: the update panel
