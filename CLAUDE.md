@@ -1446,7 +1446,12 @@ Feather with Adalogger, no PSRAM, 0x2007db2c, ~9.4 KB; Frankless
     *libdvt_<name>.a:<file>.c.o (or *libdvt_<name>.a:* for a whole
     library: ui); a pattern that places nothing (renamed, moved) would
     leave its code in SRAM silently, so check_sram_only.py fails the
-    build on one.
+    build on one (not for an archive the program does not link: no LOAD
+    line in the map). ld/ names the platform's libraries only; a
+    program's own objects (*<target>.dir/<file>.c.o) go in its
+    apps/<name>/ld/program_cold.incl, which ld/'s file INCLUDEs
+    (dvt_program puts that -L first; ld/program_cold.incl is the empty
+    default; bd c0e.1.2).
   - Core 1 must never touch flash or `const` data (which lands in flash):
     keep its data non-const/static and its code `__not_in_flash_func`.
   - The HSTX DMA reads line buffers in SRAM at high bus priority; a line

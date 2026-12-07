@@ -12,7 +12,9 @@
 # built into it too), run from SRAM (copy_to_ram), no stdio on USB.
 #   COLD_CODE   cold code stays in flash (ld/: the linker script override,
 #               bd qur.24), as long as COPY_TO_RAM is on; the program then
-#               has to pass scripts/check_sram_only.py.
+#               has to pass scripts/check_sram_only.py. The platform's
+#               libraries are named in ld/, the program's own objects in
+#               apps/<name>/ld/program_cold.incl if it has any (bd c0e.1.2).
 #   STDIO_UART  stdio on the board's UART (hstx_test); otherwise none (the
 #               terminal's UART belongs to serial.c).
 # The program is recorded for scripts/build.sh in <build>/programs.txt
@@ -27,6 +29,12 @@ function(dvt_program target)
   if(arg_COLD_CODE)
     if(COPY_TO_RAM)
       pico_set_binary_type(${target} copy_to_ram)
+      # The program's own cold objects (apps/<name>/ld/program_cold.incl,
+      # bd c0e.1.2) first: the linker takes the first -L that has a file,
+      # so it shadows ld/'s empty default.
+      if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ld/program_cold.incl)
+        pico_add_linker_script_override_path(${target} ${CMAKE_CURRENT_SOURCE_DIR}/ld GLOB_FILES)
+      endif()
       pico_add_linker_script_override_path(${target} ${PROJECT_SOURCE_DIR}/ld GLOB_FILES)
       set(kind cold)
     else()

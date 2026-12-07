@@ -2,8 +2,9 @@
 """Check that code which must never touch the flash cannot reach it.
 
 Most code runs from SRAM (COPY_TO_RAM), but cold code and constant data
-stay in flash and are read through XIP (ld/section_copy_to_ram_rodata.incl,
-bd qur.24). These must never read the flash:
+stay in flash and are read through XIP (ld/section_copy_to_ram_rodata.incl
+and the program's apps/<name>/ld/program_cold.incl, bd qur.24, c0e.1.2).
+These must never read the flash:
 - the firmware update's commit (src/platform/fwupdate.c), which rewrites it;
 - core 1 (video) and its DMA interrupt, which must not wait on XIP;
 - video_init, which changes clk_sys, and whatever main() calls after it
@@ -110,10 +111,15 @@ def main():
 
     # Every pattern of the cold code's linker script must place something:
     # one that no longer matches (an object or archive renamed or moved)
-    # silently puts that code back in SRAM.
-    end, cold, pattern, in_cold = None, None, None, False
+    # silently puts that code back in SRAM. A pattern for an archive the
+    # program does not link (no LOAD line) is no error: ld/ names the
+    # platform's libraries, and a program links only some (bd c0e.1.2).
+    end, cold, pattern, in_cold, loaded = None, None, None, False, set()
     with open(f'{build}/dvi_terminal.elf.map') as f:
         for line in f:
+            m = re.match(r'^LOAD \S*?([^/\s]+\.a)$', line.rstrip('\n'))
+            if m:
+                loaded.add(m.group(1))
             m = re.match(r'\s+0x([0-9a-f]+)\s+(?:PROVIDE \()?__flash_binary_end\b', line)
             if m:
                 end = int(m.group(1), 16)
@@ -131,6 +137,9 @@ def main():
     if not cold:
         errors.append('no cold code patterns between __cold_text_start__ and __cold_text_end__ in the link map')
     for p, n in (cold or {}).items():
+        archive = re.match(r'^\*([^/:*]+\.a):', p)
+        if archive and archive.group(1) not in loaded:
+            continue
         if not n and p not in OPTIONAL_COLD:
             errors.append(f'cold code pattern {p} placed nothing (its code left in SRAM?)')
     if end is None:
