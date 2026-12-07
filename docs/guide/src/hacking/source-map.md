@@ -15,7 +15,7 @@ it) or RP2350-only.
 | `src/render` | portable | `raster` (cells to pixels), `splash` (the logo); `font_gen.py`, `logo_gen.py` | [Displays](../start/displays.md), [How it works](how-it-works.md) |
 | `src/input` | portable | `keyboard` (keys to codes), `keyname`, `blank` | [Keyboard](../terminal/keyboard.md), [Keys sent](../reference/keys.md) |
 | `src/settings` | portable | `settings` (the records, the fields), `uf2` (firmware file checks) | [SET-UP](../terminal/setup.md), [Firmware updates](../terminal/firmware-update.md) |
-| `src/machine` | portable | `machine` (the Z80 machine on z80pack's core); `cpm/` (the BIOSes and the CP/M tools, in assembler), `cpm/cpm3/`, `cpm/mpm/`, `cpm/f83/`, `cpm/tunes/`, `cpm/ws4/` (WordStar's patches) | [The Z80 CP/M machine](../cpm/overview.md), [MP/M II](../cpm/mpm.md), [Z80 I/O ports](../reference/ports.md) |
+| `src/machine` | portable | `machine` (the Z80 machine on z80pack's core); `cpm/` (the BIOSes and the CP/M tools, in assembler), `cpm/cpm22/` (CP/M 2.2 from DRI's sources), `cpm/cpm3/` (CP/M 3: DRI's sources, `CPM3.SYS`, `cpmrun`), `cpm/plm80/` (the PL/M-80 toolchain), `cpm/mpm/`, `cpm/f83/`, `cpm/tunes/`, `cpm/ws4/` (WordStar's patches) | [The Z80 CP/M machine](../cpm/overview.md), [MP/M II](../cpm/mpm.md), [Z80 I/O ports](../reference/ports.md), [Building: the CP/M disks](building.md#the-cpm-disks) |
 | `src/printer` | portable | `printjob` (print jobs through a Zimodem's AT+PRINT) | [Printing](../cpm/printing.md) |
 | `src/modem` | portable | `modem` (the WiFi modem's start-up), `carrier` (DCD and DTR for calls), `zmi` (its firmware image container), `espflash` (writing it through the ESP8266's or the ESP32-C3's boot loader; `md5` checks the C3's read-back) | [WiFi modem](../terminal/wifi-modem.md) |
 | `src/sound` | portable | `ay8910`, `mixer`, `tune` | [Bell and sound](../terminal/sound.md) |
@@ -43,6 +43,6 @@ it) or RP2350-only.
 | `docs/guide/` | this guide: `src/` (pages), `gen/` (its generators) |
 | `scripts/` | build, test, lint, package, docs, toolchain |
 | `tools/hostbridge.py` | run a PC program with the terminal as its display |
-| `lib/` | pico-sdk and TinyUSB (submodules), Zimodem (submodule, the J8 modem's firmware, not built here), z80pack, FatFs, F83, WordStar 4 (vendored) |
+| `lib/` | pico-sdk and TinyUSB (submodules), Zimodem (submodule, the J8 modem's firmware, not built here), c-ports (submodule, the PL/M-80 tools), z80pack, DRI's CP/M sources (`dri-cpm`), `intel80tools` (`plm80.lib`'s source), FatFs, F83, WordStar 4 (vendored) |
 | `assets/` | the fonts and the logo |
 | `ld/` | the linker script override: the code that stays in flash |

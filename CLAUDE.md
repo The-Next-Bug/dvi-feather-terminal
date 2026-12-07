@@ -922,7 +922,7 @@ UF2 in the latter).
   (erase; collects names, asks Y/N on wildcards) + xfer.inc (shared
   parser for d:/SD:/USB: specs, port helpers, 32-bit decimal), assembled
   by build.sh from src/machine/cpm (INCLUDE is cwd-relative) and put on CPM22 by
-  diskimg_gen.py --file; --delete CPM22 XDIR.COM removes z80pack's XDIR.
+  diskimg_gen.py --file (XDIR, drives A/B only, is not on it).
   test_machine's test_xfer_tools runs them under CP/M.
   src/machine/cpm/termtest.asm (bd dmt.38) -> TERMTEST.COM on Z80TESTS (--file
   Z80TESTS): a page each for addressing, moves, erasing, IL/DL, scrolling,
@@ -937,9 +937,24 @@ UF2 in the latter).
   restored cursor in its bold red) and a step asking for SET-UP over it;
   test_machine's test_altscr runs it on a term_t with main.c's stash size.
   CP/M 3 (bd f8w): picosim's banked CP/M 3 disks are built in as CPM31
-  (boots), CPM32 (picosim's cpm3-2.dsk files on an 8 MB disk:
-  diskimg_gen.py --convert HD8; our WORMS/XLS/XPIP/XERA/MEM added) and
-  CPM3GEN, and F83 (bd xdu): Laxen and Perry's F83 Forth for CP/M-80,
+  (boots), CPM32 (cpm3-2's programs on an 8 MB disk; our WORMS/XLS/XPIP/
+  XERA/MEM added) and CPM3GEN. The OS disks (bd y6u.13) are made from
+  blank images, not picosim's: diskimg_gen.py NAME=@FD / @HD8 (--blank
+  LAYOUT OUT for work disks), --system NAME FILE repeated (each file
+  sector-aligned on the system tracks: CPM22 boot.bin, ccpbdos.bin,
+  bios.bin; CPM31 boot3.bin = lib/z80pack/picosim/srccpm3/boot.asm, and
+  cpmldr.com, linked by cpm3/sysgen.run from CPMLDR.REL + picosim's
+  srccpm3/ldrbios.asm), then diskimg.cmake's disk_file() lists: DRI
+  programs built from source, DRI's binary-only MAC/RMAC/LINK/LIB from
+  lib/dri-cpm, z80pack's tools from lib/z80pack/cpmtools (BYE CPU RESET
+  SW8080 SWZ80 MEMMAP SURVEY, build.sh with upstream's options), CLS
+  (cls.asm, ours), and files with no source vendored one by one in
+  lib/z80pack/picosim/files (UPSTREAM.md there: VIEW MLOAD SDIR SID WM
+  WM.HLP; XREF INITDIR HIST/TRACE.UTL VT100DYN SYSGEN.SUB CPMLDR.SUB).
+  picosim's cpm22.dsk and cpm3-1.dsk are only booted by cpmrun to run
+  DRI's tools (and, with cpm3-2/cpm3gen.dsk, dri22/dri3.py --compare's
+  references); empty.dsk is gone (user 2026-12-06: AUTO.SUB and
+  PROFILE.SUB dropped from CPM22, the rest kept). test_cpm22_disk. And F83 (bd xdu): Laxen and Perry's F83 Forth for CP/M-80,
   lib/f83 (F83V2-80.ARK's files, UPSTREAM.md) on a blank 8 MB disk
   (test_f83). Its F83.COM is lib/f83's with src/machine/cpm/f83/
   viewdrv.fth (-> VIEWDRV.BLK, also on the disk) loaded and SAVE-SYSTEMed
@@ -1160,7 +1175,11 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   CPM22_MSIZE (diskimg.cmake, = boot.asm/bios.asm MSIZE), hex2bin.py ->
   ccpbdos.bin; at 64K picosim's old cpm.bin byte for byte (its rubout
   change is a marked local change in OS3BDOS.ASM); diskimg_gen.py --system
-  writes the system tracks of CPM22 (README there); worms.asm (Z80
+  writes the system tracks of CPM22 (README there); SYSGEN from DRI's
+  SYSGEN.ASM by MAC (dri22.py, bd y6u.14: the missing ENDIF added, then
+  picosim's byte for byte; local: drives A-H, SELSYS refuses a drive
+  whose DPB is not 26 SPT / OFF >= 2, test_cpm22_sysgen; COPYSYS has no
+  such guard yet, bd y6u.16); worms.asm (Z80
   mnemonics) -> WORMS.COM, put on CPM22 by diskimg_gen.py --file (writes
   into the 8" CP/M directory); host tests in test_machine (machine_host
   answers ESC [ 6 n through host_cpr_reply). `src/ui/monitor.[ch]`
@@ -1187,8 +1206,8 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   when missing). `src/disks/drivecfg.c` (cold, in flash): the image list,
   DRIVES.CFG and the sets, split from drives.c (sector I/O, SRAM). Status line: drive letters
   only, reverse while accessed. `src/disks/diskimg.[ch]` + `src/common/lz.[ch]` (portable)
-  + `src/disks/diskimg_gen.py` (`src/disks/diskimg.cmake`): CPM22, Z80TESTS, EMPTY
-  from z80pack as raw deflate (bd pz5, was LZ4 blocks: 1529 KB of images
+  + `src/disks/diskimg_gen.py` (`src/disks/diskimg.cmake`): the images
+  as raw deflate (bd pz5, was LZ4 blocks: 1529 KB of images
   -> 1205 KB; zlib level 9, wbits -11 in diskimg_gen.py; lz.c a tinf-style
   inflate, cold: a 2 KB dictionary ring plus its Huffman tables, 1.5 KB, in
   the 4 KB `src/common/scratch.[ch]` buffer, LZ_WORK; no other RAM; a

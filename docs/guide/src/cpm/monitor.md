@@ -25,12 +25,12 @@ blank card with; files already on the card are replaced only if you say so.
 
 | Image | Format | Contents |
 |---|---|---|
-| `CPM22` | 8" floppy | CP/M 2.2 (boots) with its tools, [MEM](tools/mem.md), [HWINFO](tools/hwinfo.md), [WORMS](tools/worms.md), [XLS, XPIP, XERA](moving-files.md), [AYTEST](tools/aytest.md), [AYPLAY](tools/ayplay.md) and its tunes, [AYTRACK](tools/aytrack.md), `BYE`, `RESET` |
+| `CPM22` | 8" floppy | CP/M 2.2 (boots) with its tools, [MEM](tools/mem.md), [HWINFO](tools/hwinfo.md), [WORMS](tools/worms.md), [XLS, XPIP, XERA](moving-files.md), [AYTEST](tools/aytest.md), [AYPLAY](tools/ayplay.md) and its tunes, [AYTRACK](tools/aytrack.md), z80pack's `BYE`, `RESET`, `CPU`, `MEMMAP`, `SURVEY`, `VIEW`, `CLS` ([CP/M 2.2](cpm22.md#everyday-use)) |
 | `Z80TESTS` | 8" floppy | [TERMTEST](tools/termtest.md), [ALTSCR](tools/altscr.md), and the Z80 instruction exercisers `EXZ80DOC` and `EXZ80ALL` (about 10 minutes each) and `CPUTEST`. `PRELIM` needs an emulator that runs block moves in one go and wrecks CP/M here: reset after it |
 | `EMPTY` | 8" floppy | a blank disk |
 | `CPM31` | 8" floppy | [CP/M 3](cpm3.md) (boots) |
 | `CPM32` | 8 MB | CP/M 3's tools, with this project's tools added |
-| `CPM3GEN` | 8" floppy | CP/M 3's BIOS sources and what builds `CPM3.SYS` |
+| `CPM3GEN` | 8" floppy | CP/M 3's BIOS sources and what builds `CPM3.SYS` and `CPMLDR.COM` |
 | `MPM1` | 8" floppy | [MP/M II](mpm.md) (boots) |
 | `MPM2` | 8 MB | MP/M II's tools, XIOS source and what builds `MPM.SYS`, with this project's tools added |
 | `F83` | 8 MB | [F83 Forth](f83.md) |

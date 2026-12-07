@@ -7,9 +7,14 @@ CP/M 2.2's `src/machine/cpm/bios.asm` and CP/M 3's banked
 ## Booting
 
 At reset picosim's boot ROM loads track 0, sector 1 of drive A to 0000H and
-runs it; that boot sector (`src/machine/cpm/boot.asm`) loads the system
-from the system tracks. Drive A must be an 8" floppy image. CP/M 2.2's
-warm boot reloads the CCP and BDOS from the system tracks of drive A.
+runs it; that boot sector loads the system from the system tracks. Drive
+A must be an 8" floppy image. On `CPM22` it is `src/machine/cpm/boot.asm`,
+which loads the CCP, BDOS and BIOS (CP/M 2.2's warm boot reloads the CCP
+and BDOS from the system tracks of drive A; `SYSGEN` copies the tracks to
+another floppy); on `CPM31` picosim's CP/M 3 boot loader
+(`lib/z80pack/picosim/srccpm3/boot.asm`), which loads `CPMLDR.COM` (DRI's
+CPMLDR linked with picosim's `ldrbios.asm`) to 0100H, which loads
+`CPM3.SYS` from drive A's files.
 
 ## Disks
 
@@ -117,6 +122,7 @@ zero.
 ## Building CPM3.SYS
 
 The firmware's build assembles the CP/M 3 BIOS with DRI's RMAC and LINK and
-runs GENCPM, under CP/M 3 in a host-side copy of the machine; the
-`CPM3GEN` disk carries the result and the sources, so the same steps run on
-the board ([CP/M 3](../cpm/cpm3.md#rebuilding-cpm3sys)).
+runs GENCPM, under CP/M 3 in a host-side copy of the machine, and links
+`CPMLDR.COM` the same way; the `CPM3GEN` disk carries the results and the
+sources (`SYSGEN.SUB` and `CPMLDR.SUB` list the steps), so the same steps
+run on the board ([CP/M 3](../cpm/cpm3.md#rebuilding-cpm3sys)).

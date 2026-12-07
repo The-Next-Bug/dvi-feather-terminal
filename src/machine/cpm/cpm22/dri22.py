@@ -4,7 +4,7 @@ bd y6u.7), the counterpart of ../cpm3/dri3.py.
 
 Usage: dri22.py [--compare] OUTDIR
 
-Writes OUTDIR/{pip,load,stat,submit,ed,dump,asm,ddt,xsub}.com and the log
+Writes OUTDIR/{pip,load,stat,submit,ed,dump,asm,ddt,xsub,sysgen}.com and the log
 OUTDIR/dri22.log.
 
 - The PL/M programs (PIP, LOAD, STAT, SUBMIT, ED), on the host with the
@@ -17,7 +17,9 @@ OUTDIR/dri22.log.
   without ED20PAT, as picosim's. The last record filled with ^Z, as
   picosim's.
 - The assembler programs, by DRI's MAC under picosim's CP/M 2.2 on the Z80
-  machine (CPMRUN), as the CCP and BDOS (build.sh): DUMP; ASM, its seven
+  machine (CPMRUN), as the CCP and BDOS (build.sh): DUMP; SYSGEN (with
+  marked local changes for our system: drives A-H, only 8" floppies,
+  bd y6u.14); ASM, its seven
   modules (AS0COM-AS6MAIN, each at its own ORG) in one image from 0100H;
   DDT and XSUB, relocatable: the module (DDT1ASM + DDT2MON, XSUB1)
   assembled at 0000H and again at 0100H, the bytes that differ by one
@@ -64,6 +66,8 @@ EXPECTED_DIFFERENCES = {
     "STAT.COM": "DRI compiled it with PL/M-80 V3.1; plm80c is V4.0 (28 short runs of code)",
     "SUBMIT.COM": "DRI compiled it with PL/M-80 V3.1; plm80c is V4.0 (3 short runs of code)",
     "ED.COM": "DRI compiled it with PL/M-80 V3.1; plm80c is V4.0 (57 short runs of code)",
+    "SYSGEN.COM": "our local changes (drives A-H, the system track check, bd y6u.14); "
+                  "without them picosim's byte for byte",
 }
 
 
@@ -149,7 +153,7 @@ def plm_programs(work, log):
 def mac_sources():
     """{CP/M name: text} for MAC: the plain sources and the relocatable
     modules' two copies (NAME0 at 0000H, NAME1 at 0100H)."""
-    sources = {"DUMP.ASM": tree("DUMP.ASM")}
+    sources = {"DUMP.ASM": tree("DUMP.ASM"), "SYSGEN.ASM": tree("SYSGEN.ASM")}
     for name in ASM_MODULES:
         sources[f"{name}.ASM"] = tree(f"{name}.ASM")
     for mover, modules in RELOCATABLE.values():
@@ -167,7 +171,7 @@ def mac_sources():
 def assemble(work, log):
     """Runs MAC on every source under CP/M 2.2; {NAME.HEX: data}."""
     sources = mac_sources()
-    image = bytearray(open(os.path.join(DISKS, "empty.dsk"), "rb").read())
+    image = diskimg_gen.blank("FD")
     for name, data in sources.items():
         diskimg_gen.put_file(image, 0, diskimg_gen.fcb_name(name), dri3.pad(data))
     paths = [os.path.join(work, "a.dsk"), os.path.join(work, "b.dsk")]
@@ -216,6 +220,8 @@ def asm_programs(work, log):
     built = {}
     image, defined = records_from(hexes["DUMP.HEX"], 0x100)
     built["DUMP.COM"] = (zero_pad(bytes(image)), defined)
+    image, defined = records_from(hexes["SYSGEN.HEX"], 0x100)
+    built["SYSGEN.COM"] = (zero_pad(bytes(image)), defined)
     image, defined = merge([hexes[f"{name}.HEX"] for name in ASM_MODULES], 0x100)
     built["ASM.COM"] = (zero_pad(bytes(image)), defined)
     for program, (mover, modules) in RELOCATABLE.items():

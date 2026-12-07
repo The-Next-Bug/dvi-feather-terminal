@@ -16,7 +16,7 @@ TRUE	equ	not FALSE
 ;
 NSECTS	equ	26		;no. of sectors
 NTRKS	equ	2		;no. of systems tracks
-NDISKS	equ	4		;no. of disks drives
+NDISKS	equ	8		;no. of disks drives (local: A-H, bd y6u.16)
 SECSIZ	equ	128		;size of sector
 LOG2SEC	equ	7		;LOG2 128
 ;local: z80pack picosim's change (bd y6u.5): no skew, its disks' system
@@ -355,6 +355,8 @@ GETC:
 	adi	'A'
 	sta	GDISK		;store source disk
 	sui	'A'
+	call	SYSCHK		;local: system tracks there? (bd y6u.16)
+	jc	SOURCE		;no: ask again
 	mov	e,a		;move disk into E for select func
 	call	SEL		;select the disk
 	jmp	GETVER
@@ -362,12 +364,9 @@ GETC:
 DFLTDR:
 	mvi	c,25		;func 25 for current disk
 	call	BDOS		;get curdsk
-	adi	'A'
-	sta	GDISK
-	call	CRLF
-	lxi	d,VERGET
-	call	OUTMSG
-	jmp	VERCR
+;local (bd y6u.16): select it and check it as a named drive; DRI's
+;code read the tracks of whatever drive the BIOS had selected last
+	jmp	GETC
 ;
 GETVER:	
 ; Getsys set r/w to read and get the system
@@ -392,13 +391,17 @@ DESTIN:
 ;
 ; Invalid drive
 	call	BADDISK		;tell user bad drive
-	jmp	PUTSYS		;to try again
+;local (bd y6u.16): ask again; DRI's jumped to PUTSYS, which wrote the
+;system tracks when this came from the CPM3.SYS copy
+	jmp	DESTIN		;to try again
 ;
 PUTC:
 ; Set disk fron rA
 	adi	'A'
 	sta	PDISK		;message sent
 	sui	'A'
+	call	SYSCHK		;local: system tracks there? (bd y6u.16)
+	jc	DESTIN		;no: ask again
 	mov	e,a		;disk # in E
 	call	SEL		;select destination drive
 ; Put system, set r/w to write
@@ -606,6 +609,8 @@ PUTSYS:
 CPYCPM:
 ; Prompt the user for the source of CP/M3.SYS
 ;
+	xra	a		;local: CPM3.SYS may come from or go to
+	sta	CHKSYS		;any drive (bd y6u.16)
 	lxi	d,CPYMSG	;print copys prompt
 	call	CRMSG		;print it
 	call	GETCHAR		;obtain reply
@@ -763,6 +768,75 @@ BADDISK:
 	lxi	d,QDISK
 	call	CRMSG
 	ret
+;
+;local: SYSCHK (bd y6u.16): while system tracks are copied (CHKSYS),
+;	check that drive A has them: the BDOS selects it (under CP/M 3
+;	returning an error, not ending the program) and its DPB has
+;	NSECTS records a track and NTRKS reserved tracks, an 8" floppy.
+;	A hard disk has none: writing its tracks 0 and 1 would overwrite
+;	its directory. The BIOS's own DPH is in bank 0 under banked
+;	CP/M 3, so the DPB comes from BDOS function 31. The current drive
+;	is put back (Return for the source means it). Returns A = the
+;	drive, carry set (and the message shown) if it has none.
+SYSCHK:
+	sta	SDISK
+	lda	CHKSYS
+	ora	a
+	jz	SYSOK		;copying CPM3.SYS: any drive
+	mvi	c,25		;the current drive
+	call	BDOS
+	sta	CDISK
+	lda	V3FLG
+	ora	a
+	jz	SYSCK2
+	mvi	c,45		;BDOS errors come back to us
+	mvi	e,0FFh
+	call	BDOS
+SYSCK2:
+	lda	SDISK
+	mov	e,a
+	call	SELCT		;A = 0FFh: no such drive (CP/M 3)
+	push	psw
+	lda	V3FLG
+	ora	a
+	jz	SYSCK3
+	mvi	c,45		;BDOS errors shown again
+	mvi	e,0
+	call	BDOS
+SYSCK3:
+	pop	psw
+	inr	a
+	jz	SYSNO
+	mvi	c,31		;HL = .DPB
+	call	BDOS
+	mov	a,m		;SPT
+	cpi	NSECTS
+	jnz	SYSNO
+	inx	h
+	mov	a,m
+	ora	a
+	jnz	SYSNO
+	lxi	d,12		;.OFF (DPB+13)
+	dad	d
+	mov	a,m
+	cpi	NTRKS
+	jc	SYSNO		;too few reserved tracks
+	call	SYSBAK
+SYSOK:
+	lda	SDISK
+	ora	a		;carry clear
+	ret
+SYSNO:
+	call	SYSBAK
+	lxi	d,NOTSYS
+	call	CRMSG
+	lda	SDISK
+	stc
+	ret
+SYSBAK:
+	lda	CDISK		;the current drive back
+	mov	e,a
+	jmp	SELCT
 ;****************************
 ;*
 ;*
@@ -798,6 +872,8 @@ DFCBCR	equ	DFCB+32
 ;
 ;
 V3FLG:	db	0		;flag for version #
+CHKSYS:	db	TRUE		;local: SYSCHK checks drives (bd y6u.16)
+CDISK:	db	0		;local: SYSCHK's current drive
 TEMP:	db	0
 SDISK:	ds	1		;selected disk
 BEGIN:	dw	0
@@ -824,7 +900,8 @@ DONE:	db	'Function complete$'
 ;
 ; Error messages......
 ;
-QDISK:	db	'ERROR: Invalid drive name (Use A, B, C, or D)$'
+QDISK:	db	'ERROR: Invalid drive name (Use A through H)$'	;local
+NOTSYS:	db	'ERROR: No system tracks there (8-inch floppies only)$'	;local
 NOFILE:	db	'ERROR: No source file on disk.$'
 NODIR:	db	'ERROR: No directory space.$'
 FSPACE:	db	'ERROR: Out of data space.$'

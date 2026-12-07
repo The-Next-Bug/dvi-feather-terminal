@@ -48,7 +48,7 @@ origin "$src/OS2CCP.ASM" "$work/ccp.asm" 000h "$(printf '0%04xh' "$ccp")"
 origin "$src/OS3BDOS.ASM" "$work/bdos.asm" 0800h "$(printf '0%04xh' "$bdos")"
 
 cp "$root/lib/z80pack/picosim/disks/cpm22.dsk" "$work/a.dsk"
-cp "$root/lib/z80pack/picosim/disks/empty.dsk" "$work/b.dsk"
+"$python" "$root/src/disks/diskimg_gen.py" --blank FD "$work/b.dsk"
 edit "$work/b.dsk" --file CCP.ASM "$work/ccp.asm" --file BDOS.ASM "$work/bdos.asm"
 if ! "${CPMRUN:?}" "$here/mac.run" "$work/a.dsk" "$work/b.dsk" > "$out/mac.log" 2> "$work/cpmrun.err"; then
   cat "$out/mac.log" "$work/cpmrun.err" >&2

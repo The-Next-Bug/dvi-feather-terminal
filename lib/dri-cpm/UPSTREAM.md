@@ -71,6 +71,15 @@ with its bd issue.
   TRANS` became a jump to `GNCNS`, at the module's end, which skips it
   while `TOKEN` is `STRNG`). Found by comparing (bd y6u.7); with it,
   ASM.COM is DRI's (and picosim's) byte for byte.
+- `cpm22/SYSGEN.ASM` (bd y6u.14): the `ENDIF` DRI's source lacks after
+  the translate table's padding (MAC reported a B error at END and
+  assembled the rest wrongly); with only that, SYSGEN.COM is z80pack
+  picosim's in every byte the source defines (picosim did not change it;
+  the zip's `SYSGEN.COM` is another DRI version). Ours: drives A-H
+  (`NDISKS`), and `SELSYS` checks after selecting a drive that the BIOS
+  knows it and that its format has 26 records a track and 2 reserved
+  tracks (an 8" floppy), refusing it otherwise: our hard disk formats
+  have no system tracks, so SYSGEN would write over their directory.
 - `cpm3/CPMLDR.ASM`: the loader's sign-on starts with one line feed
   instead of 24 (the boot no longer scrolls the screen away); z80pack
   picosim's change, found by comparing (bd y6u.4): with it, `CPMLDR.REL`
@@ -83,6 +92,15 @@ with its bd issue.
 - `cpm3/COPYSYS.ASM`: `SKEW equ 1` (DRI's sample has 2): picosim's
   disks keep their system tracks in order; z80pack picosim's change,
   found by comparing (bd y6u.5).
+  Ours (bd y6u.16): drives A-H (`NDISKS`); `SYSCHK`, while the system
+  tracks are copied, selects the drive through the BDOS (CP/M 3: with
+  BDOS errors returned, function 45) and refuses it unless its DPB
+  (function 31: the BIOS's DPH is in bank 0) has 26 records a track and
+  2 reserved tracks, as SYSGEN's `SELSYS` (bd y6u.14); Return for the
+  source selects and checks the current drive (DRI's read whatever drive
+  the BIOS had selected last); a bad destination name asks again (DRI's
+  jumped to `PUTSYS`, which wrote the system tracks when the name was
+  for `CPM3.SYS`'s copy).
 
 ## How the build uses these files
 
@@ -92,6 +110,11 @@ with its bd issue.
   for the memory size). z80pack's z80asm cannot take DRI's syntax (`!`
   between statements, indented labels, long names), so MAC assembles
   every DRI CP/M 2.2 part.
+- `cpm3/SCB.ASM`: on the `CPM3GEN` work disk, where `SYSGEN.SUB` assembles
+  it with our BIOS (bd y6u.13; picosim's copy differs only in white
+  space). `cpm3/RMAC.CPM`, `MAC.CPM`, `LINK.CPM` and `cpm22/MAC.COM`,
+  `LINK.COM`, `LIB.COM` (DRI released them only as binaries) go on
+  `CPM22` and `CPM32` as they are.
 - `cpm3/`: John Elliott's `MAKEFILE` recipes, run by
   `src/machine/cpm/cpm3/dri3.py` with the tree's RMAC, MAC and LINK under
   CP/M 3 on the Z80 machine (bd y6u.11). Each output was compared with
@@ -111,7 +134,8 @@ with its bd issue.
   `HIST.UTL` and `TRACE.UTL` (`UTL0MOV`-`UTL2TRC.ASM`): DRI made them with
   GENMOD and a hand patch in SID (`UTL0MOV.ASM`'s notes), Elliott's
   MAKEFILE has no recipe, and picosim's copies are not DRI's original
-  ones either; they stay picosim's binaries. The RSXes (`DIRLBL`,
+  ones either; they stay picosim's binaries (vendored one by one in
+  `lib/z80pack/picosim/files`, bd y6u.13). The RSXes (`DIRLBL`,
   `GETRSX`, `PUTRSX`, `SUBRSX`) wait for the PL/M programs that carry
   them (below).
 - `cpm3/`, the PL/M programs (bd y6u.8): DATE, DEVICE, DIR, ED, ERASE,
@@ -133,7 +157,7 @@ with its bd issue.
   memory held (`dri3.py`'s EXPECTED_DIFFERENCES). GENCPM is built before
   CP/M 3's system is made with it (cpm3/build.sh puts it on the CPM3GEN
   work disk). INITDIR (PL/I; Elliott's tree has no source for it) stays
-  picosim's binary.
+  picosim's binary (`lib/z80pack/picosim/files`).
 - `cpm22/`, the utilities (bd y6u.7), by `src/machine/cpm/cpm22/dri22.py`:
   PIP, LOAD, STAT, SUBMIT and ED (PL/M) compiled by c-ports' plm80c,
   linked with `OS5TRINT.SRC` (DRI's BDOS interface, EQUs) and
@@ -153,6 +177,6 @@ with its bd issue.
   the page before it. All four are picosim's in every byte their
   sources define (`dri22.py --compare`, by hand); the rest of DRI's
   files is what memory held when they were saved (intel80tools' patch
-  files list it), zeros here. SYSGEN stays picosim's binary (bd
-  y6u.14: picosim changed it); MOVCPM and picosim's own 64K system files
-  are no longer on CPM22.
+  files list it), zeros here. SYSGEN (bd y6u.14) by MAC too, with the
+  local changes above. MOVCPM and picosim's own 64K system files are no
+  longer on CPM22: our system is made by the build.

@@ -1,26 +1,31 @@
 #!/usr/bin/env python3
 """Compress CP/M disk images into a C source for the firmware (diskimg.h).
 
-Usage: diskimg_gen.py OUTPUT.c [--system NAME BOOT BIOS CCPBDOS]
+Usage: diskimg_gen.py OUTPUT.c [--system NAME FILE ...]
                         [--delete NAME CPMNAME ...]
                         [--file NAME CPMNAME HOSTFILE ...]
                         NAME=IMAGE [NAME=IMAGE ...]
        diskimg_gen.py --edit IMAGE [--delete CPMNAME | --file CPMNAME HOSTFILE
                         | --extract CPMNAME HOSTFILE] ...
        diskimg_gen.py --convert IMAGE LAYOUT OUTPUT
+       diskimg_gen.py --blank LAYOUT OUTPUT
 
-Each IMAGE is compressed as an LZ4 block with match offsets below
-LZ_WORK (src/common/lz.h), which src/common/lz.c decodes a window at a time while the
-image is written to the SD card as /DISKS80/NAME.DSK. Compiled with
+Each IMAGE is compressed as raw deflate with a 2 KB window (LZ_DICT in
+src/common/lz.h), which src/common/lz.c decodes a window at a time while
+the image is written to the SD card as /DISKS80/NAME.DSK. Compiled with
 DISKIMG_IN_FLASH=1 (firmware), the compressed data goes in a .flashdata
 section, which the SDK's copy_to_ram link leaves in flash; the host tests
-compile it as ordinary const data.
+compile it as ordinary const data. An IMAGE of @FD or @HD8 is a blank
+disk of that layout (E5 throughout, as a freshly formatted one), which
+--system and --file then fill (bd y6u.13: the OS disks are made so).
 
---system puts a CP/M 2.2 system on the system tracks of image NAME (an 8"
-floppy: 128-byte sectors stored track by track): the boot loader BOOT in
-sector 1, then the CCP and BDOS CCPBDOS (5632 bytes, assembled for the
-system's memory size from DRI's sources by src/machine/cpm/cpm22/build.sh),
-then the BIOS BIOS (src/machine/cpm/build.sh).
+--system (any number) puts a system on the system tracks of image NAME
+(an 8" floppy: 128-byte sectors stored track by track): its FILEs in the
+order given, each from the start of a sector, the first in sector 1. CP/M 2.2's
+are the boot loader, the CCP and BDOS (5632 bytes, assembled for the
+system's memory size from DRI's sources by src/machine/cpm/cpm22/build.sh)
+and the BIOS (src/machine/cpm/build.sh); CP/M 3's, the boot loader and
+CPMLDR.COM (src/machine/cpm/cpm3/build.sh).
 
 The file system steps work on an 8" floppy or an 8 MB hard disk image
 (the layout comes from the size).
@@ -39,7 +44,8 @@ work disks): --delete and --file as above, and --extract, which copies
 CPMNAME off the disk into HOSTFILE (whole records), in the order given.
 
 --convert copies every file on IMAGE (all users, attributes kept) onto a
-blank image of LAYOUT (FD or HD8) written to OUTPUT.
+blank image of LAYOUT (FD or HD8) written to OUTPUT; --blank writes a
+blank image of LAYOUT.
 """
 
 import sys
@@ -62,26 +68,21 @@ def decompress(src, size):
 
 
 SECTOR = 128
-CCPBDOS_SIZE = 44 * SECTOR
 SYSTEM_SECTORS = 2 * 26  # two tracks of an 8" floppy
 
 
-def put_system(image, boot_file, bios_file, ccpbdos_file):
-    """CP/M on the system tracks of image (a bytearray)."""
-    with open(boot_file, "rb") as f:
-        boot = f.read()
-    with open(bios_file, "rb") as f:
-        bios = f.read()
-    with open(ccpbdos_file, "rb") as f:
-        ccpbdos = f.read()
-    if len(ccpbdos) != CCPBDOS_SIZE:
-        sys.exit(f"{ccpbdos_file}: the CCP and BDOS are {CCPBDOS_SIZE} bytes")
-    if len(boot) > SECTOR:
-        sys.exit("boot loader over one sector")
-    system = boot.ljust(SECTOR, b"\0") + ccpbdos + bios
+def put_system(image, files):
+    """A system on the system tracks of image (a bytearray, an 8" floppy):
+    files in order, each from the start of a sector (the gaps zero)."""
+    if len(image) != layout_by_name("FD").size:
+        sys.exit("--system: not an 8\" floppy")
+    system = b""
+    for path in files:
+        with open(path, "rb") as f:
+            data = f.read()
+        system += data.ljust(-(-len(data) // SECTOR) * SECTOR, b"\0")
     if len(system) > SYSTEM_SECTORS * SECTOR:
-        sys.exit("CP/M system over the two system tracks")
-    system = system.ljust(-(-len(system) // SECTOR) * SECTOR, b"\0")
+        sys.exit(f"the system ({len(system)} bytes) is over the two system tracks")
     image[0:len(system)] = system
 
 
@@ -152,6 +153,18 @@ LAYOUTS = [
     # 8 MB hard disk: no system tracks, no skew, 4 KB blocks.
     Layout("HD8", 256, 255, None, 0, 4096, 2040, 1024),
 ]
+
+
+def layout_by_name(name):
+    layout = next((l for l in LAYOUTS if l.name == name), None)
+    if not layout:
+        sys.exit(f"{name}: no such layout")
+    return layout
+
+
+def blank(layout_name):
+    """A blank image of layout_name: E5 throughout, as formatted."""
+    return bytearray(b"\xe5" * layout_by_name(layout_name).size)
 
 
 def layout_of(image):
@@ -297,10 +310,7 @@ def convert(source, layout_name, output):
     layout_name (users, attributes and byte counts kept)."""
     with open(source, "rb") as f:
         src = f.read()
-    layout = next((l for l in LAYOUTS if l.name == layout_name), None)
-    if not layout:
-        sys.exit(f"{layout_name}: no such layout")
-    image = bytearray(b"\xe5" * layout.size)
+    image = blank(layout_name)
     for user, name, data, last_bytes in files(src):
         put_file(image, user, name, data, last_bytes)
     with open(output, "wb") as f:
@@ -335,6 +345,10 @@ def main():
     if len(sys.argv) == 5 and sys.argv[1] == "--convert":
         convert(*sys.argv[2:])
         return
+    if len(sys.argv) == 4 and sys.argv[1] == "--blank":
+        with open(sys.argv[3], "wb") as f:
+            f.write(blank(sys.argv[2]))
+        return
     if len(sys.argv) >= 3 and sys.argv[1] == "--edit":
         edit(sys.argv[2:])
         return
@@ -342,10 +356,12 @@ def main():
         sys.exit(__doc__)
     output = sys.argv[1]
     args = sys.argv[2:]
-    system = None
-    if args and args[0] == "--system":
-        system = args[1:5]
-        args = args[5:]
+    systems = {}
+    while args and args[0] == "--system":
+        if len(args) < 3:
+            sys.exit(__doc__)
+        systems.setdefault(args[1], []).append(args[2])
+        args = args[3:]
     deletions = []
     while args and args[0] == "--delete":
         deletions.append(args[1:3])
@@ -359,11 +375,13 @@ def main():
         name, path = arg.split("=", 1)
         if not (1 <= len(name) <= 8 and name.isalnum() and name.isupper()):
             sys.exit(f"{name}: image names are 1-8 upper-case letters and digits")
-        with open(path, "rb") as f:
-            data = f.read()
-        data = bytearray(data)
-        if system and system[0] == name:
-            put_system(data, *system[1:4])
+        if path.startswith("@"):
+            data = blank(path[1:])
+        else:
+            with open(path, "rb") as f:
+                data = bytearray(f.read())
+        if name in systems:
+            put_system(data, systems.pop(name))
         for image_name, cpm_name in deletions:
             if image_name == name:
                 delete_file(data, cpm_name)
@@ -375,6 +393,8 @@ def main():
         if decompress(packed, len(data)) != data:
             sys.exit(f"{path}: compression check failed")
         images.append((name, data, packed))
+    if systems:
+        sys.exit("--system for no image: " + ", ".join(systems))
 
     with open(output, "w") as f:
         f.write("// Generated by src/disks/diskimg_gen.py: do not edit.\n\n")

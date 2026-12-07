@@ -324,8 +324,7 @@ FAILS = ["UNDEFINED SYMBOL", "NO FILE", "NO SOURCE FILE", "DISK FULL", "DIRECTOR
 
 
 def blank():
-    with open(os.path.join(DISKS, "empty.dsk"), "rb") as f:
-        return bytearray(f.read())
+    return diskimg_gen.blank("FD")
 
 
 def tools_disk():

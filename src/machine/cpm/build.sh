@@ -2,7 +2,9 @@
 # Assemble the CP/M 2.2 boot loader and BIOS (boot.asm, bios.asm) into
 # OUTDIR/boot.bin and OUTDIR/bios.bin, and WORMS, XLS, XPIP, XERA, TERMTEST,
 # ALTSCR, MEM, HWINFO, AYTEST, AYPLAY and AYTRACK (worms.asm, xls.asm, xpip.asm and xera.asm with xfer.inc,
-# termtest.asm, altscr.asm, mem.asm, hwinfo.asm, aytest.asm, ayplay.asm, aytrack.asm; Z80 mnemonics) into OUTDIR/*.com, with z80pack's z80asm, built here from
+# termtest.asm, altscr.asm, mem.asm, hwinfo.asm, aytest.asm, ayplay.asm, aytrack.asm; Z80 mnemonics) into OUTDIR/*.com,
+# CLS (cls.asm), z80pack's tools (lib/z80pack/cpmtools) and CP/M 3's boot
+# loader (OUTDIR/boot3.bin), with z80pack's z80asm, built here from
 # lib/z80pack/z80asm with the host C compiler (CC, default cc). Checks that
 # they fit the system tracks: the loader one sector, the BIOS's code and
 # tables the 7 sectors after CCP and BDOS, its data area below the boot ROM
@@ -37,9 +39,24 @@ asm "$here/hwinfo.asm" "$out/hwinfo.com" "$out/hwinfo.lis" ""
 asm "$here/aytest.asm" "$out/aytest.com" "$out/aytest.lis" ""
 asm "$here/ayplay.asm" "$out/ayplay.com" "$out/ayplay.lis" ""
 asm "$here/aytrack.asm" "$out/aytrack.com" "$out/aytrack.lis" ""
+asm "$here/cls.asm" "$out/cls.com" "$out/cls.lis" "-8"
+
+# z80pack's own tools for its machines (lib/z80pack/cpmtools, bd y6u.13),
+# with its Makefile's options: BYE, RESET (port A0h), SW8080, SWZ80, CPU
+# (the CPU switch), MEMMAP and SURVEY (Z80).
+z80pack="$here/../../../lib/z80pack"
+for tool in bye cpu reset sw8080 swz80 memmap; do
+  asm "$z80pack/cpmtools/$tool.asm" "$out/$tool.com" "$out/$tool.lis" "-8"
+done
+asm "$z80pack/cpmtools/survey.mac" "$out/survey.com" "$out/survey.lis" "-e20"
+sed 's/$/\r/' "$z80pack/cpmtools/survey.mac" > "$out/survey.mac" # CP/M text: CR LF
+# CP/M 3's boot loader (picosim's, lib/z80pack/picosim/srccpm3): track 0
+# sector 1 of CPM31, loading CPMLDR.COM from sector 2 to 0100H.
+asm "$z80pack/picosim/srccpm3/boot.asm" "$out/boot3.bin" "$out/boot3.lis" "-8"
 
 size() { stat -c %s "$1"; }
 (( $(size "$out/boot.bin") <= 128 )) || { echo "boot.bin is over one sector" >&2; exit 1; }
+(( $(size "$out/boot3.bin") <= 128 )) || { echo "boot3.bin is over one sector" >&2; exit 1; }
 (( $(size "$out/bios.bin") <= 7 * 128 )) || { echo "bios.bin is over 7 sectors" >&2; exit 1; }
 enddat=$(sed -n 's/.*ENDDAT *\([0-9a-f]\{4\}\).*/\1/p' "$out/bios.lis" | tail -1)
 [[ -n "$enddat" ]] || { echo "ENDDAT not in bios.lis" >&2; exit 1; }

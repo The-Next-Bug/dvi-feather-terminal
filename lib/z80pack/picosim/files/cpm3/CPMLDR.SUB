@@ -1,0 +1,5 @@
+b:
+a:rmac ldrbios.asm $$PZ SZ
+a:link cpmldr[L100]=cpmldr,ldrbios[NR]
+a:
+

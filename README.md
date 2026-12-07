@@ -462,8 +462,10 @@ Digital Research's own sources for CP/M 2.2 and CP/M 3 (CP/M Plus), its
 tools (MAC, RMAC, LINK, GENCPM) and much else are on
 [The Unofficial CP/M Web Site](http://www.cpm.z80.de/) (its
 [source page](http://www.cpm.z80.de/source.html); the site's HTTPS
-certificate has lapsed, so use http). The disks here are built from
-z80pack's binaries for now.
+certificate has lapsed, so use http). The firmware's build makes the
+CP/M 2.2 and CP/M 3 disks from those sources (`lib/dri-cpm`; CP/M 3 in
+John Elliott's 1998 build, with DRI's fixes and dates past 1999) on blank
+images; see `src/machine/cpm/README.md`.
 
 ### SD card
 
@@ -490,6 +492,8 @@ add it to cpmtools' `diskdefs` file, then e.g. `cpmls -f dvi-hd8 DISK.DSK`
 Drive A must hold a bootable 8" floppy: CP/M reloads itself from its system
 tracks on every warm boot. The built-in `CPM22` is a 62K CP/M 2.2 with a
 BIOS for the eight drives and the three formats (`src/machine/cpm`).
+Its `SYSGEN` (DRI's, for drives A-H, refusing hard-disk images, which
+have no system tracks) copies the system to another 8" floppy.
 
 ### Other operating systems
 
@@ -506,8 +510,8 @@ instead of reading a hard disk as a floppy and writing over it).
   formats, as under CP/M 2.2, with a 61K TPA. Mounting another image on a
   drive while CP/M 3 runs needs no `^C`: the BIOS tells the BDOS the
   media changed (port 8 gives each drive's format and a count of the
-  images mounted on it). `CPM32` is an 8 MB disk (picosim's second
-  floppy's files, with room to spare). The BIOS sets `SETDEF`'s defaults
+  images mounted on it). `CPM32` is an 8 MB disk (the second
+  floppy's tools, with room to spare). The BIOS sets `SETDEF`'s defaults
   at every cold boot: programs are found on the default drive, then A:,
   then B:, so `XLS`, `XPIP`, `XERA`, `MEM`, `HWINFO`, `AYTEST`, `AYPLAY`, `AYTRACK` and `WORMS` on `CPM32` run
   from any drive; COM files before SUB files; temporary files on B:, not
