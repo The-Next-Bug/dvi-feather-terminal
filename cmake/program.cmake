@@ -1,0 +1,56 @@
+# Firmware programs (bd c0e.1): apps/<name>/ each make one or more programs
+# over the libraries in src/, built for the board the build is configured
+# for. What every program shares is here; what is its own (definitions,
+# libraries, link options) stays in its CMakeLists.txt.
+
+# dvt_program(<target> SOURCES <source>... [COLD_CODE] [STDIO_UART])
+#
+# Makes the executable <target> (outputs <target>.uf2, .elf, .bin, .dis,
+# .elf.map next to the build's top, where scripts/build.sh, CI and
+# scripts/check_sram_only.py look: pico_add_extra_outputs writes the UF2 to
+# ARCHIVE_OUTPUT_DIRECTORY), our warnings on its sources (not the SDK's,
+# built into it too), run from SRAM (copy_to_ram), no stdio on USB.
+#   COLD_CODE   cold code stays in flash (ld/: the linker script override,
+#               bd qur.24), as long as COPY_TO_RAM is on; the program then
+#               has to pass scripts/check_sram_only.py.
+#   STDIO_UART  stdio on the board's UART (hstx_test); otherwise none (the
+#               terminal's UART belongs to serial.c).
+# The program is recorded for scripts/build.sh in <build>/programs.txt
+# (dvt_programs_written).
+function(dvt_program target)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART" "" "SOURCES")
+  add_executable(${target} ${arg_SOURCES})
+  set_target_properties(${target} PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
+    ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+  set_source_files_properties(${arg_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
+  if(arg_COLD_CODE)
+    if(COPY_TO_RAM)
+      pico_set_binary_type(${target} copy_to_ram)
+      pico_add_linker_script_override_path(${target} ${PROJECT_SOURCE_DIR}/ld GLOB_FILES)
+      set(kind cold)
+    else()
+      set(kind flash)
+    endif()
+  else()
+    pico_set_binary_type(${target} copy_to_ram)
+    set(kind ram)
+  endif()
+  if(arg_STDIO_UART)
+    pico_enable_stdio_uart(${target} 1)
+  else()
+    pico_enable_stdio_uart(${target} 0)
+  endif()
+  pico_enable_stdio_usb(${target} 0)
+  pico_add_extra_outputs(${target})
+  set_property(GLOBAL APPEND PROPERTY DVT_PROGRAMS "${target} ${kind}")
+endfunction()
+
+# dvt_programs_written(): <build>/programs.txt, one line per program:
+# "<target> <kind>", kind cold (copy_to_ram with cold code in flash: the
+# SRAM-only check applies), ram (all in SRAM) or flash (COPY_TO_RAM off).
+function(dvt_programs_written)
+  get_property(programs GLOBAL PROPERTY DVT_PROGRAMS)
+  list(JOIN programs "\n" text)
+  file(WRITE ${CMAKE_BINARY_DIR}/programs.txt "${text}\n")
+endfunction()

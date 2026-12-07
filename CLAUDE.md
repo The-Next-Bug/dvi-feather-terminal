@@ -375,7 +375,14 @@ setup_glue.c: SET-UP and its panels and demo; cpm_glue.c: CP/M mode's
 platforms; status.c: the status line; input_glue.c: keys; terminal.h
 shares them) and `apps/hstx_test/`; both write their outputs to
 build/<target>/ (RUNTIME_ and ARCHIVE_OUTPUT_DIRECTORY: picotool puts the
-UF2 in the latter).
+UF2 in the latter). A program is made by cmake/program.cmake's
+dvt_program(<target> SOURCES ... [COLD_CODE] [STDIO_UART]) (bd c0e.1.1:
+those output directories, -Wall -Wextra on its sources, copy_to_ram, with
+COLD_CODE the ld/ override, stdio off unless STDIO_UART,
+pico_add_extra_outputs); the top CMakeLists' dvt_programs_written() lists
+them in build/<target>/programs.txt as "<target> cold|ram|flash" for
+scripts/build.sh (c0e.1.4). Its own definitions, libraries and link options
+stay in its CMakeLists.txt.
 
 - `src/screen/screen.[ch]` (portable): cell buffer: glyph code, fg/bg palette
   indices and attribute bits per cell; `row_map` (display row -> line slot) so
