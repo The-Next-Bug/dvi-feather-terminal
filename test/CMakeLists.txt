@@ -60,6 +60,7 @@ target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,u
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(keyboard dvt_input)
 unit_test(hidkeys dvt_input)
+unit_test(vtkeys dvt_term)
 unit_test(blank dvt_input)
 unit_test(keyname dvt_input)
 unit_test(settings dvt_settings)
