@@ -1,0 +1,267 @@
+# Idea: other firmwares on the same hardware (TRS-80, x86/DOS)
+
+Status: analysis only (2026-12-07), branch multi-firmware. The gaps
+below are filed in bd as epic c0e (c0e.1-c0e.10 = P1-P10). Nothing has
+been built. Figures are from the Sock build at fbebfdb unless noted;
+measure again before relying on them.
+
+The user wants firmwares besides the DVI terminal / Z80 machine, built
+and released separately from it but keeping its platform: DVI output,
+the USB host (keyboards, sticks, hubs, the watchdog and workarounds),
+firmware updates from SD or USB, settings in flash, crash reports, the
+RTC, audio. Candidates:
+
+- a TRS-80 Model III/4 style machine;
+- an x86 machine running DOS, with CGA/EGA/VGA-style video.
+
+## Repository shape
+
+Two steps:
+
+1. Each new firmware starts as another program in this repo
+   (`apps/<name>/`, beside `apps/terminal` and `apps/hstx_test`), so the
+   shared platform is carved out while the terminal's tests, lint and
+   check_sram_only.py still catch regressions. The terminal must build
+   and behave as before.
+2. Once a second firmware works and the platform's API has settled, the
+   platform moves to its own repo; the terminal and each emulator become
+   repos that take it as a submodule (as pico-sdk and TinyUSB are now).
+   Splitting earlier means each platform fix is two commits and a
+   submodule bump while the API is still moving.
+
+The platform would hold: `boards/` and board.h; hstx_dvi and the
+scanout core of video.c; nvflash, extram, led, rtc, audio/mixer;
+usbkbd with the TinyUSB pin, the USB_WA_* switches and the watchdog;
+sdcard, usbmsc, usbvol, diskio, FatFs, sdformat; uf2 and fwupdate; the
+settings record engine (not the terminal's field table); crash_glue
+behind a display hook; scratch, crc32, lz; the SET-UP panel framework,
+fwpanel and clockpanel; cmake/dvt.cmake, toolchain.env, the scripts
+(setup-toolchain, build, lint, package, check_sram_only.py with
+per-program roots) and a reusable CI workflow. All MIT.
+
+The terminal keeps term, vtparse and the personalities, unicode,
+telnet, machine/z80pack's picosim configuration, disks/xfer, printer,
+modem, monitor, drivepanel and the CP/M disk images.
+
+## SRAM: the constraint that shapes everything
+
+Sock now: .text 166 KB and .data 17 KB (in SRAM), .bss 332 KB,
+`__end__` 0x2007e730. The largest .bss: Z80 banks 160 KB (bnk0 +
+sram_banks), raster 85 KB, font_copy 24 KB, stash_buf 15 KB, screen
+13 KB, line_buf 8 KB. A program without the terminal and the Z80
+machine would have roughly 350-400 KB for video memory and the guest
+(an estimate: .text of a stripped build is guessed at 50-70 KB).
+
+Framebuffer sizes, for reference:
+
+| Mode | 1 bpp | 2 bpp | 4 bpp | 8 bpp | RGB565 |
+|---|---|---|---|---|---|
+| 1024x600 | 77 KB | 154 KB | 307 KB | 614 KB (no) | 1.2 MB (no) |
+| 800x600 | 60 KB | 120 KB | 240 KB | 480 KB (no) | no |
+| 640x480 | 38 KB | 77 KB | 154 KB | 307 KB | 614 KB (no) |
+| 320x200 | | | 32 KB | 64 KB | 128 KB |
+
+Core 1 scans out from SRAM only (it never touches flash or PSRAM), so
+the guest's video memory must be in SRAM. PSRAM (Frankless, the PSRAM
+Feathers) cannot feed scanout: the QSPI bus is shared with XIP and its
+bandwidth is marginal even for 640x480 at 8 bpp. It is fine for guest
+main memory and assets. The Sock has no PSRAM, so a guest that needs
+more than ~300 KB of RAM (the x86) is PSRAM boards only.
+
+## Video: what real PCs and the TRS-80 need
+
+Real VGA used two timings, both at a 31.5 kHz line rate:
+
+| Timing | Pixel clock | PLL_SYS (10x) | For |
+|---|---|---|---|
+| 720x400 @ 70 Hz | 28.322 MHz | 283.2 MHz (12 MHz x 118 / 5) | text (9x16 cells), 200-line modes doubled, EGA 350-line letterboxed |
+| 640x480 @ 60 Hz | 25.175 MHz | 252 MHz (12 MHz x 126 / 6) | 480-line modes, mode X; the TRS-80 Model 4's 640x240 doubled |
+
+Both are lower clocks than today's 400/440 MHz. clk_sys comes from
+PLL_USB since bd cpx.1/cpx.4 and only clk_hstx uses PLL_SYS, so the mode
+can change at runtime: stop the HSTX, retune PLL_SYS, load the timing,
+resume; nothing else is touched. Monitors resync on each change (1-3 s
+on modern panels). 720x400@70 is a VESA established timing that most PC
+monitors take; some HDMI TVs do not, so a fixed-mode fallback (scaling
+into 1024x600: 320x200 x3 = 960x600 exact; 80x25 text in 12x24 cells
+= 960x600) is worth keeping as a setting.
+
+At 25-28 MHz a line has ~12,000 cycles of a 384 MHz clk_sys for 640-720
+pixels (~17-19 a pixel); today's terminal uses about half of ~10,000
+for 1024. Text, planar 16-color, CGA 2 bpp and mode 13h with the
+attribute controller and DAC all fit. RGB565 drops a bit of the VGA
+DAC's 6-bit red and blue; the HSTX can take 8 bits a lane if that
+matters. Composing each scanline from the registers' values at that
+moment gives split screens, start-address scrolling, panning and
+per-line palette changes almost for free; their timing is only as good
+as the emulated CPU's idea of the beam (3DAh).
+
+Two composers cover both guests: a character-cell one (guest video
+memory + a character generator in SRAM + cell size + attributes: TRS-80
+text and block graphics, MDA/CGA/VGA text) and a packed-pixel one (1/2/4/8
+bpp, line doubling, CGA's interleaved banks; EGA/VGA planar later through
+the same interface).
+
+The SET-UP-style panels (fwpanel, setup, clockpanel) draw into a
+screen_t. In an emulator they cannot be drawn into the framebuffer,
+which is guest memory: core 1 composes a platform overlay (a band of
+text rows from a screen_t) over the guest's image for status, crash
+reports, SET-UP, the firmware update and the file picker.
+
+VGA emulation tiers, for the x86: (A) the BIOS's standard modes 0-7 and
+Dh-13h, set by an int 10h-level API, no CRTC programming; (B) register
+level: CRTC, sequencer, graphics controller, attribute controller, DAC,
+write modes 0-3, read modes, latches, bit and map masks, chain-4,
+odd/even, line compare, panning, 3DAh, mode X and tweaked modes; most of
+it is on the CPU's write path (core 0), not scanout. DOS games need B.
+VGA memory is 256 KB (4 planes x 64 KB): it fits in SRAM, leaving
+little else there. A physical ISA card (PicoGUS-style PIO on the bus)
+would be a separate project.
+
+## The platform gaps (bd c0e.1-c0e.10)
+
+- P1 Several programs on one platform: build.sh picks the program as
+  well as the board; per-program check_sram_only roots; CI builds every
+  program on every board; packaging and release tags per firmware; a
+  program can require PSRAM (as WIFI_MODEM does).
+- P2 Firmware identity and per-firmware settings: an ID in the image;
+  every firmware is the same UF2 family, so uf2.c accepts any of them,
+  which makes SET-UP's U the way to switch firmwares: the update panel
+  names what it found and asks before a switch. Each firmware gets its
+  own settings sectors, magic and field table, so a switch does not wipe
+  the others' settings. A boot launcher (the RP2350 boot ROM's partition
+  tables and chain booting) could come later on 16 MB boards; not on the
+  Sock's 4 MB.
+- P3 Startup and main-loop services as a library: main.c's order
+  (VBUS/PSRAM CS, nvflash_init, settings, video_init, extram_retime,
+  nvflash_retime, rtc, audio, serial, crash, USB) and the loop's
+  services (usbmsc_poll, usblog_poll, led_poll, blanking, the crash
+  heartbeat).
+- P4 Scanout core, composers and overlay: video.c split into the
+  engine (core 1's line ring, frame latching, blanking, wake handling,
+  stats, palette switching) and composers: the terminal's text, the
+  character-cell and packed-pixel ones above, and the platform overlay.
+  Prior art: frank-386 (below), whose HSTX stage asks the guest's VGA
+  for each line as palette indices (hdmi_render_indices, 320 bytes of
+  two pixels) and expands them through a palette.
+- P5 Runtime video timings: 640x480@60 and 720x400@70 beside today's
+  modes, switched while running (above).
+- P6 Raw key events and a host-key policy: keyboard.c only makes VT100
+  bytes. Guests need key down/up with HID usage and modifiers (the
+  TRS-80's matrix at 3800h; PC scan codes on port 60h). One reserved key
+  opens the platform menu; the rest go to the guest (PCs use F1-F10; the
+  TRS-80 has BREAK and CLEAR). Open: which key. Also a USB boot mouse
+  (usbkbd takes boot keyboards only; DOS and Windows want a mouse).
+  Prior art: frank-386's drivers/usbhid (usbhid_get_key_action: HID
+  usage + down/up from a queue; usbhid_get_mouse_event: accumulated
+  deltas, wheel, buttons).
+- P7 Machine runner: emulated cycles in slices at real speed (Z80 2/4
+  MHz; 8088 4.77 MHz or turbo), timed events (TRS-80 heartbeat interrupt,
+  PC timer chip), cycle timestamps for sound, idle on HALT, platform
+  services between slices; generalizes cpm_glue's 10 ms slices.
+- P8 Disk images as a block device: drives.c assumes CP/M (128-byte
+  sectors, fixed formats, /DISKS80). Needed: images of any sector size
+  and layout behind format plugins (TRS-80 DMK/JV1/JV3, 256-byte
+  sectors; PC raw floppy and hard disk images, 512-byte sectors),
+  write-back flushing, mounts kept over restarts, FatFs fast seek
+  (FF_USE_FASTSEEK is 0: a seek deep into a big hard disk image walks the
+  FAT chain), and ROM loading from SD identified by checksum.
+- P9 Sound as a timed stream: the mixer knows the bell and the AY.
+  Needed: a sample-source interface, and timestamped 1-bit edges (Model
+  4 port 90h; the PC speaker through the timer chip and port 61h) turned
+  into PCM. The Sock has no DAC: PWM audio on a free GPIO, or silence
+  there (open).
+- P10 Machine shell UI and test harness: a file picker over SD and USB,
+  a mount panel, reset and cold boot, "ROM missing" messages (monitor.c
+  and drivepanel are CP/M-specific today); a portable host harness that
+  runs a machine and renders its screen to PPM, as test_machine and
+  docgen do now.
+
+Order (user, 2026-12-07): P6 first (small, portable, host-tested, no
+risk to the terminal's output or core 1); then P1 with P4, the scanout
+split, behavior-identical for the terminal; then P5, P7-P10 as the
+guests need them. The whole frank-386 build is not being pulled in, only
+its framebuffer/composer idea.
+
+## TRS-80 Model III/4: its own work
+
+- Z80: z80pack's core in a second configuration (its own sim/simmem/
+  simio headers, built with dvt_rebuild). Its CPU state is globals: one
+  machine per firmware is fine. IM 1 and NMI exist (int_mode, int_int,
+  int_nmi).
+- Memory map: ROM, RAM, video RAM, the keyboard matrix at 3800h, Model 4
+  banking (port 84h), the interrupt latch (E0h), the FDC's NMI.
+- WD1793 FDC over P8 with DMK/JV1/JV3.
+- Display: Model III 64x16, Model 4 80x24 (640x240, doubled into
+  640x480); a character generator with the 2x3 block graphics generated
+  at build time.
+- Keyboard: shifted symbols differ from a PC's (Shift+2 is "), so the
+  mapping fakes the shift state per symbol, as xtrs does.
+- Sound: 1-bit. Later: cassette, the hi-res board.
+- ROMs: Tandy's are copyrighted, so the user supplies them on the card.
+  LS-DOS 6.3.1 is believed to have been released for free distribution:
+  check before relying on it.
+- Fits every board, the Sock included. References: xtrs, sdltrs.
+
+## x86/DOS: its own work
+
+- CPU core: adopt or write. Candidates: frank-386's (below), pico-286's
+  (xrip, 8086/286, Murmulator/FRANK family; not checked out here; license
+  and state to check), 8086tiny (MIT, small, known inaccuracies), Fake86
+  (GPL).
+  Tom Harte's SingleStepTests for the 8088 would play the part of our
+  Z80 exercisers.
+- Memory: 640 KB+ in PSRAM through the XIP cache, which cold code from
+  flash shares: the emulator's hot code must be in SRAM and the main loop
+  should avoid cold code while it runs. Perhaps the first 64-128 KB of
+  RAM in SRAM. Video memory in SRAM for core 1. PSRAM boards only.
+- BIOS (open): a real ROM (GLaBIOS, GPL, loaded from SD or shipped as a
+  separate file; SeaVGABIOS, LGPL) or BIOS services in C (int 10h, 13h,
+  16h). It decides how exact the chipset must be.
+- Chipset: 8259 PIC, 8253 PIT, 8042/port 60h keyboard (HID to XT scan
+  codes), minimal 8237 DMA, CMOS clock on our RTC.
+- Disks: int 13h over P8 first; an FDC or IDE later.
+- Video: CGA first (both composers), EGA/VGA after (above).
+- USB mouse: usbkbd takes boot keyboards only; DOS wants a mouse shown
+  as a serial or PS/2 one.
+- Sound: PC speaker first; AdLib (OPL2) later, CPU-heavy.
+
+## Open decisions
+
+- The host key that opens the platform menu inside a guest.
+- Sock audio: PWM on a free GPIO, or none without a DAC.
+- x86 BIOS: a real ROM or services in C.
+- Output: native timing switches (authentic, resync on each change) or
+  one fixed mode with scaling, or both as a setting.
+- End state: a platform repo plus a repo per system, or one repo with
+  separate programs and release tags.
+
+## Prior art: frank-386
+
+../frank-386 (github.com/arlaneenalra/frank-386, MIT; upstream by
+Mikhail Matveev and Mike Vengerovich, the FRANK/Murmulator family): an
+i386 PC emulator for the RP2350 based on Tiny386 (Chunhui He; CPU code
+after Fabrice Bellard's, MIT). The user ported it to the Frankless
+(board FL) and added an HSTX output stage derived from this project's
+hstx_dvi.c (drivers/hdmi/hdmi_hstx.c). Studied 2026-12-07 at 8aae240;
+not taken in whole (user, 2026-12-07).
+
+- What it has: i386/486 with x87, up to 8 MB in PSRAM; VGA text, CGA,
+  EGA, planar and 256-color modes rendered a scanline at a time
+  (drivers/vga/vga_hw.c render_*_line, src/vga.c); 8042, 8254, 8257,
+  8259, IDE, floppy, CD-ROM; AdLib (emu8950), SB16, PC speaker, Tandy,
+  Covox; SeaBIOS and the VGA BIOS loaded from SD (386/ on the card);
+  config.ini; an OSD with a disk manager (Win+F12) and settings
+  (Win+F11).
+- Its seams match our gaps: drivers/usbhid (P6), hdmi_render_indices +
+  palette (P4), its PIO SD driver and FatFs (P8), audio_i2s.pio (P9),
+  psram_init (extram), config.ini and the OSD (P2, the overlay).
+- What it lacks next to ours: updates other than BOOTSEL, the hardened
+  USB host (watchdog, workarounds, sticks), settings in flash, crash
+  reports, board checks, host tests, CI.
+- Friction if its emulator were ever used here: it runs at 504 MHz /
+  1.65 V (or 378 / 1.60), ours 384 MHz / 1.30 V with clk_sys a multiple
+  of 48 MHz from PLL_USB; its core 1 runs audio and a 44.1 kHz timer
+  beside video (ours: video only); its SRAM use with our platform's is
+  unmeasured; it has an active upstream, so a port should leave its
+  emulator files untouched behind thin glue.
