@@ -1,0 +1,7 @@
+b:
+a:rmac bnkbios3.asm $$PZ SZ
+a:rmac scb.asm  $$PZ SZ
+a:link bnkbios3[B]=bnkbios3,scb[NR]
+gencpm auto display
+a:
+

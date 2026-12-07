@@ -19,13 +19,22 @@ used). The project's own code is under the MIT license, in `LICENSE`.
 
 ## Built-in CP/M disk images
 
-The firmware carries three disk images from z80pack, compressed, which the
-Z80 machine's monitor can write to an SD card:
+The firmware carries these disk images, compressed, which the Z80
+machine's monitor can write to an SD card. The CP/M disks are made by the
+build from blank images (bd y6u.13; `src/machine/cpm/README.md`):
 
-- `CPM22` (z80pack `picosim/disks/cpm22.dsk`): Digital Research CP/M 2.2
-  and its utilities, with z80pack's tools; its system tracks hold CP/M's
-  CCP and BDOS moved to 62K and our BIOS and boot loader (`src/machine/cpm`,
-  derived from z80pack picosim's, MIT). CP/M is © Digital
+- `CPM22`, `CPM31`, `CPM32`, `CPM3GEN`: Digital Research's CP/M 2.2 and
+  CP/M 3 (CP/M 3 in John Elliott's 1998 build from DRI's sources), their
+  CCP, BDOS, loader and utilities built from the sources vendored in
+  `lib/dri-cpm` (`lib/dri-cpm/UPSTREAM.md`: DRI's CP/M 2.2 sources and
+  Elliott's CP/M 3 build tree, from http://www.cpm.z80.de); DRI's tools
+  that were only ever released as binaries (MAC, RMAC, LINK, LIB, XREF,
+  INITDIR, SID 3.0, HIST, TRACE, SDIR); our BIOSes and CP/M 2.2 boot
+  loader (`src/machine/cpm`, derived from z80pack picosim's, MIT);
+  picosim's CP/M 3 boot loader and loader BIOS, z80pack's tools (BYE,
+  RESET, CPU, SW8080, SWZ80, MEMMAP, SURVEY, built from
+  `lib/z80pack/cpmtools`), VIEW and VT100DYN (z80pack, MIT;
+  `lib/z80pack/picosim/files`). CP/M is © Digital
   Research / Caldera. In 2001 Lineo (Caldera's successor) granted the right
   to use, distribute and modify the CP/M material made available by "The
   Unofficial CP/M Web Site"; in July 2022 Bryan Sparks for DRDOS, Inc.,
@@ -35,6 +44,14 @@ Z80 machine's monitor can write to an SD card:
   (http://www.cpm.z80.de/license.html). z80pack and this firmware
   redistribute CP/M on that basis. It is a permission statement, not a
   standard open-source license.
+  Also on `CPM22` and `CPM32`, as z80pack's disks carry them
+  (`lib/z80pack/picosim/files`): MLOAD 2.5 (© NightOwl Software, freely
+  distributed) and MicroPro's WordMaster 1.07A (`WM`; © MicroPro
+  International, no license comes with it; abandonware, as WordStar for
+  CP/M below).
+- `MPM1`, `MPM2`: Digital Research's MP/M II as z80pack's picosim ships it,
+  with our XIOS (`src/machine/cpm/mpm`, derived from picosim's, MIT); on
+  the same terms as CP/M.
 - `Z80TESTS` (z80pack `cpmsim/disks/library/z80tests.dsk`): Z80 instruction
   exercisers `EXZ80DOC`, `EXZ80ALL` and `PRELIM` (© 1994 Frank D. Cringle,
   GPL-2.0 or later, as modified for z80pack; `EXZ80ALL` is built by us from
@@ -54,6 +71,23 @@ Z80 machine's monitor can write to an SD card:
   no license comes with these files. WordStar for CP/M is effectively
   abandonware: MicroPro is long gone, and the CP/M versions have not
   been sold or supported for decades.
+
+## Build tools
+
+Used on the build host only; nothing of them is in the firmware.
+
+- PL/M-80 toolchain (bd y6u.6): Mark Ogden's C ports of Intel's ISIS-II
+  PL/M-80, ASM80, LINK, LOCATE, OBJHEX and LIB
+  ([c-ports](https://github.com/ogdenpm/c-ports), the submodule
+  `lib/c-ports`, not in the release's `source/`). Its COPYING is GPL-2.0;
+  its files say they are "released for academic interest and personal
+  use only" (the originals are Intel's).
+- PL/M-80's run-time library: Ogden's reconstructed source of Intel's
+  `PLM80.LIB` (`lib/intel80tools/plm80.lib_all.src`, from
+  [intel80tools](https://github.com/ogdenpm/intel80tools); see its
+  `UPSTREAM.md`), released by him "for hobbyist use and academic
+  interest". Its routines are linked into DRI's PL/M programs, as Intel's
+  were into the CP/M binaries the disks carry.
 
 ## WiFi modem firmware
 

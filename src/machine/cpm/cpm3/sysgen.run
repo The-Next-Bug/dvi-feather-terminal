@@ -1,5 +1,6 @@
 # cpmrun script (build.sh): picosim's SYSGEN.SUB on the work disk in B:,
-# with RMAC and LINK on C: and GENCPM on B:. A: boots (its PROFILE.SUB
+# with RMAC and LINK on C: and GENCPM on B:, then its CPMLDR.SUB (the
+# loader with picosim's LDRBIOS, for CPM31's system tracks). A: boots (its PROFILE.SUB
 # runs first; VT100DYN's cursor query takes typed keys, so wait it out).
 ! UNDEFINED SYMBOL
 ! ERROR
@@ -19,4 +20,10 @@
 > B>
 < GENCPM AUTO DISPLAY
 > SYSTEM GENERATION DONE
+> B>
+< C:RMAC LDRBIOS $PZ SZ
+> END OF ASSEMBLY
+> B>
+< C:LINK CPMLDR[L100]=CPMLDR,LDRBIOS[NR]
+> USE FACTOR
 > B>

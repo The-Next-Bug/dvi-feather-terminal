@@ -16,7 +16,9 @@ z80pack's picosim (MIT).
 | FatFs | ChaN's 1-clause BSD license |
 | F83 | public domain |
 | WordStar 4.00 | MicroPro International's; no license comes with the files (`docs/THIRD-PARTY.md`) |
-| CP/M 2.2 and CP/M 3 | Digital Research's, redistributed under the right to use, distribute and modify CP/M and its derivatives that DRDOS, Inc. stated in 2022, widening Lineo's 2001 grant to The Unofficial CP/M Web Site |
+| PL/M-80 tools (c-ports) and `plm80.lib`'s reconstructed source, used by the build only | Mark Ogden's ports and reconstruction of Intel's tools: "academic interest and personal use only" (`docs/THIRD-PARTY.md`) |
+| CP/M 2.2 and CP/M 3 | Digital Research's, redistributed under the right to use, distribute and modify CP/M and its derivatives that DRDOS, Inc. stated in 2022, widening Lineo's 2001 grant to The Unofficial CP/M Web Site; built from DRI's sources (`lib/dri-cpm`) |
+| MLOAD, WordMaster (on `CPM22`, `CPM32`) | NightOwl Software's MLOAD, freely distributed; MicroPro's WordMaster 1.07A, no license comes with it (`docs/THIRD-PARTY.md`) |
 | the Z80 exercisers | Frank D. Cringle's, GPL-2.0 or later (their sources are on the same disk image) |
 
 `THIRD-PARTY.md` in the release ZIP lists every third-party component in

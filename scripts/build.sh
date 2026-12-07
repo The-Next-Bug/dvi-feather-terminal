@@ -10,6 +10,8 @@
 #   BUILD_TYPE      CMake build type (default: Release)
 #   TOOLCHAIN_DIR   toolchain location (default: <repo>/.toolchain)
 #   CMAKE_ARGS      extra arguments for the CMake configure step
+#   DISKIMG_DIR     the CP/M disk images made by scripts/disks.sh (its
+#                   generated/): compiled in instead of made here (CI)
 #   SDCARD          a mounted SD card: FIRMWARE.UF2 is copied to its root, for
 #                   the CP/M monitor's U (update the firmware from the card)
 set -euo pipefail
@@ -65,6 +67,7 @@ mkdir -p "$out"
   -DPICO_BOARD="$pico_board" \
   -DPICO_TOOLCHAIN_PATH="$TOOLCHAIN_DIR/arm-none-eabi" \
   -Dpicotool_DIR="$TOOLCHAIN_DIR/picotool/picotool" \
+  -DDISKIMG_DIR="${DISKIMG_DIR:+$(cd "$DISKIMG_DIR" && pwd)}" \
   ${CMAKE_ARGS:-} \
   | tee "$out/configure.log"
 "$cmake" --build "$out" --parallel "$(nproc)" 2>&1 | tee "$out/compile.log"

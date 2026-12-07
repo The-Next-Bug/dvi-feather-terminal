@@ -12,8 +12,17 @@ and boot. Mount `CPM22` on A: again to go back.
   of the image formats, as under CP/M 2.2.
 - Mounting another image on a drive while CP/M 3 runs needs no `^C`: the
   BIOS tells the BDOS the media changed.
-- `CPM32` is an 8 MB disk with picosim's second floppy's files and room to
-  spare.
+- `CPM32` is an 8 MB disk with the second disk's tools (`GENCPM`, `COPYSYS`,
+  `PATCH`, `INITDIR`, `MAC`, `RMAC`, `LINK`, `LIB`, `XREF`, z80pack's `BYE`,
+  `RESET`, `CPU`, `CLS`, MicroPro's WordMaster) and room to spare.
+- It is Digital Research's CP/M 3 as John Elliott rebuilt it in 1998 from
+  DRI's sources, with DRI's patches 1-18 (but 5 and 9): dates past 1999 in
+  `DATE`, `DIR` and `SHOW`, `SETDEF [US]`, `[UK]` and `[YMD]` for the date
+  format, and a CCP fix (after a failed command, a `:` command on the same
+  line is skipped). The firmware's build makes the BDOS, the CCP, the
+  loader and every utility but `INITDIR`, `HIST` and `TRACE` from those
+  sources, and the disks from blank ones ([Building from
+  source](../hacking/building.md#the-cpm-disks)).
 
 ## Search path and defaults
 
@@ -77,4 +86,11 @@ power-off. See [Clock](../terminal/clock.md).
 and the `CPM3.SYS` the firmware's build made from them; `SYSGEN.SUB` lists
 the steps (`RMAC` and `LINK` are on `CPM32`). To change the BIOS, edit its
 source, assemble and link it, run `GENCPM`, and copy the new `CPM3.SYS` to
-`CPM31`. See [Writing a BIOS](../reference/bios.md).
+`CPM31`. `CPMLDR.SUB` links `CPMLDR.COM`, the loader on `CPM31`'s system
+tracks, from `CPMLDR.REL` and `LDRBIOS.ASM`; `COPYSYS` copies the system
+tracks (and `CPM3.SYS`) to another 8" floppy. It takes drives `A` to `H`
+and copies system tracks only from and to an 8" floppy: a hard disk image
+has no system tracks, and writing them would overwrite its directory, so
+COPYSYS says `No system tracks there` and asks again (as CP/M 2.2's
+`SYSGEN` does). `CPM3.SYS` itself may come from and go to any drive. See
+[Writing a BIOS](../reference/bios.md).

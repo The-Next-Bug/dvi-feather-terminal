@@ -65,13 +65,14 @@ Everything installs under `.toolchain/` (git-ignored); there is no system
 CMake or Arm GCC on the dev host. Use the scripts:
 
 ```bash
-git submodule update --init          # lib/pico-sdk (2.3.1) and lib/tinyusb, not pico-sdk's submodules (lib/z80pack is vendored)
+git submodule update --init          # lib/pico-sdk (2.3.1), lib/tinyusb, lib/zimodem, lib/c-ports (PL/M-80 tools, bd y6u.6; lib/intel80tools has plm80.lib's source), not pico-sdk's submodules (lib/z80pack is vendored)
 scripts/setup-toolchain.sh           # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook (toolchain.env; one by name: setup-toolchain.sh mdbook)
 scripts/test.sh                      # host unit tests (gcc + ASan/UBSan): board (test_board.sh on every board header), screen, palette, vtparse, term, raster, keyboard, blank, keyname, settings, setup, splash, clock, ay (the AY-3-8910's tones, noise, envelopes, levels), rtc (the RTC chip drivers on a fake register bus), xonxoff (the XON/XOFF decisions), sdformat (card formats on a sparse disk), uf2, lz, xfer (port 10's files on a FAT12 RAM volume), usbvol (which stick is USB:), zmi (the modem's image container), espflash (writing it through the ESP8266 ROM loader, a fake ROM), machine (boots CP/M 2.2 from a FAT32 RAM volume); ALONE_TESTS=1 also runs each test on its own (test/test_alone.sh, minutes; CI does)
 CPU_TESTS=1 scripts/test.sh          # also the Z80 exercisers (test_cpu, ~3 min, optimized, no sanitizers): EXZ80DOC, EXZ80ALL and CPUTEST under CP/M; build/test/test_cpu <PROGRAM> runs any program on B:
 scripts/build.sh                     # TARGET=pico2-dvi-sock (default; any boards/<target>.h) -> build/<target>/dvi_terminal.uf2
 scripts/package.sh                   # every built target -> dist/dvi-terminal-<describe>.zip (release notes: scripts/changelog.sh, the commits since the last tag without a hyphen)
 scripts/lint.sh                      # clang-tidy (.clang-tidy) over build/test and build/$TARGET's compile_commands.json (build them first)
+scripts/disks.sh                     # the built-in CP/M disk images alone (src/disks/images: diskimg.cmake for DISKIMG_BANKS "2;7") -> build/disks/generated: diskimg_data_mpm<banks>.c, mpm7/, tunes/; DISKIMG_DIR=<that> scripts/test.sh / build.sh compile it in and skip the whole CP/M chain (diskimg.cmake returns early; must hold the build's MPM banks); CI's disks job makes it once for test and the build matrix
 scripts/docs.sh                      # the user guide (mdBook, toolchain.env MDBOOK_*) -> build/docs/html; package.sh requires it
 scripts/build-zimodem.sh             # the WiFi modem's firmware (bd xir.17.9): lib/zimodem's own build.sh with setup-toolchain.sh's "zimodem" component (arduino-cli + ESP8266 core 2.7.4 per lib/zimodem/toolchain.env, in .toolchain/arduino15) -> build/zimodem/zimodem.bin, ZIMODEM.ZMI (bd xir.17.13: src/modem/zmi_gen.py writes it, src/modem/zmi.[ch] reads it a chunk at a time with a data callback, the ESP header held back until checked; format in zmi.h and the guide's file-formats page; test_zmi, which also reads the built one), build-info.txt, licenses/ (from the core and lib/zimodem), sources/ (zimodem-<sha>.zip, the core's esp8266-2.7.4.zip from arduino15/staging or fetched, SHA-256 from the package index; the LGPL part's source, ~35 MB in the ZIP); BUILD_ID = the submodule commit's UTC time; package.sh -> modem/ (+ docs/MODEM.txt as README.txt; REQUIRE_ZIMODEM=1 in CI's package job); CI job zimodem; licenses in docs/THIRD-PARTY.md "WiFi modem firmware" (the Frankless build has AT&U compiled out since lib/zimodem e3932d0: INCLUDE_OTH_UPDATES false, update_stem=none; the private update URL and the "frankless" file stem removed: Zimodem's defaults); DCD on GPIO14 by default (bd xir.17.12: the frankless-wifi carrier's pad 5; RI off; GPIO4 before), and every Frankless build fixes its modem-line pins (FIXED_MODEM_PINS beside FIXED_FLOW_PINS: saved S47/S53/S55/S57 ignored, other values refused; the start-up no longer sends S47/S55); MODULE=xhc3f scripts/build-zimodem.sh (bd xir.17.12.4; not yet tested on hardware, v0.16.1) builds for the XH-C3F (ESP32-C3, ESP32 core 2.0.17 from setup-toolchain.sh's zimodem-esp32 component, ~2 GB, not in the default set) -> build/zimodem-xhc3f/zimodem-xhc3f.bin (merged, flash at 0x0; DCD IO3, DTR IO4, CTS IO5, RTS IO10, 115200 RTS/CTS, AT&U off), licenses/ (from headers via scripts/header_license.py, the rest fetched at pinned SHA-256s: ESP-IDF v4.4.7's LICENSE/COPYRIGHT.rst/wpa_supplicant/newlib, SPIFFS, arduino-esp32's LGPL text), sources/ (Zimodem, the core archive minus tools/sdk and .exe: ~6 MB); package.sh -> modem/xhc3f/ (its loop skips zimodem*/ as terminal targets); CI job zimodem-xhc3f (own cache); its ZIMODEM.ZMI (bd xir.17.12.6: chip 2, module xhc3f, 4 parts: bootloader 0x0, partitions 0x8000, boot_app0 0xe000, app 0x10000; the merged image without its gaps) -> modem/xhc3f/ZIMODEM.ZMI 
 ```
@@ -921,7 +922,7 @@ UF2 in the latter).
   (erase; collects names, asks Y/N on wildcards) + xfer.inc (shared
   parser for d:/SD:/USB: specs, port helpers, 32-bit decimal), assembled
   by build.sh from src/machine/cpm (INCLUDE is cwd-relative) and put on CPM22 by
-  diskimg_gen.py --file; --delete CPM22 XDIR.COM removes z80pack's XDIR.
+  diskimg_gen.py --file (XDIR, drives A/B only, is not on it).
   test_machine's test_xfer_tools runs them under CP/M.
   src/machine/cpm/termtest.asm (bd dmt.38) -> TERMTEST.COM on Z80TESTS (--file
   Z80TESTS): a page each for addressing, moves, erasing, IL/DL, scrolling,
@@ -936,9 +937,24 @@ UF2 in the latter).
   restored cursor in its bold red) and a step asking for SET-UP over it;
   test_machine's test_altscr runs it on a term_t with main.c's stash size.
   CP/M 3 (bd f8w): picosim's banked CP/M 3 disks are built in as CPM31
-  (boots), CPM32 (picosim's cpm3-2.dsk files on an 8 MB disk:
-  diskimg_gen.py --convert HD8; our WORMS/XLS/XPIP/XERA/MEM added) and
-  CPM3GEN, and F83 (bd xdu): Laxen and Perry's F83 Forth for CP/M-80,
+  (boots), CPM32 (cpm3-2's programs on an 8 MB disk; our WORMS/XLS/XPIP/
+  XERA/MEM added) and CPM3GEN. The OS disks (bd y6u.13) are made from
+  blank images, not picosim's: diskimg_gen.py NAME=@FD / @HD8 (--blank
+  LAYOUT OUT for work disks), --system NAME FILE repeated (each file
+  sector-aligned on the system tracks: CPM22 boot.bin, ccpbdos.bin,
+  bios.bin; CPM31 boot3.bin = lib/z80pack/picosim/srccpm3/boot.asm, and
+  cpmldr.com, linked by cpm3/sysgen.run from CPMLDR.REL + picosim's
+  srccpm3/ldrbios.asm), then diskimg.cmake's disk_file() lists: DRI
+  programs built from source, DRI's binary-only MAC/RMAC/LINK/LIB from
+  lib/dri-cpm, z80pack's tools from lib/z80pack/cpmtools (BYE CPU RESET
+  SW8080 SWZ80 MEMMAP SURVEY, build.sh with upstream's options), CLS
+  (cls.asm, ours), and files with no source vendored one by one in
+  lib/z80pack/picosim/files (UPSTREAM.md there: VIEW MLOAD SDIR SID WM
+  WM.HLP; XREF INITDIR HIST/TRACE.UTL VT100DYN SYSGEN.SUB CPMLDR.SUB).
+  picosim's cpm22.dsk and cpm3-1.dsk are only booted by cpmrun to run
+  DRI's tools (and, with cpm3-2/cpm3gen.dsk, dri22/dri3.py --compare's
+  references); empty.dsk is gone (user 2026-12-06: AUTO.SUB and
+  PROFILE.SUB dropped from CPM22, the rest kept). test_cpm22_disk. And F83 (bd xdu): Laxen and Perry's F83 Forth for CP/M-80,
   lib/f83 (F83V2-80.ARK's files, UPSTREAM.md) on a blank 8 MB disk
   (test_f83). Its F83.COM is lib/f83's with src/machine/cpm/f83/
   viewdrv.fth (-> VIEWDRV.BLK, also on the disk) loaded and SAVE-SYSTEMed
@@ -985,7 +1001,21 @@ UF2 in the latter).
   so PROFILE.SUB (src/machine/cpm/cpm3/profile.sub) only loads VT100DYN, whose
   help text build.sh patches away; README.TXT (src/machine/cpm/cpm3/readme.txt)
   on CPM31 tells how to change them;
-  booted by mounting them on A:/B:, no OS setting. CPM31's CPM3.SYS is ours
+  booted by mounting them on A:/B:, no OS setting. CP/M 3's own parts
+  from DRI's sources (bd y6u): src/machine/cpm/cpm3/dri3.py runs John
+  Elliott's MAKEFILE recipes (lib/dri-cpm/cpm3, the release picosim's
+  binaries are) as cpmrun steps, CPM31 on A:, a blank 8" work disk on B:,
+  the tree's RMAC/MAC/LINK on C:; each output was picosim's byte for
+  byte when its recipe went in, but the build no longer checks that (user,
+  2026-12-06: the sources are ours to change); dri3.py --compare does, by
+  hand, for bringing up new recipes (the PL/M ones; REFERENCE,
+  EXPECTED_DIFFERENCES); RESBDOS3/BNKBDOS3.SPR (on the
+  CPM3GEN work disk before GENCPM), CPMLDR.REL (CPM3GEN; picosim's
+  one-LF sign-on is a local change), CCP.COM (CPM31; SID lays CCP3 over
+  LOADER3.PRL per CCP.MAK, ccp_phase checks their phase-error equates),
+  DUMP/HEXCOM/SAVE/SID (CPM31) and COPYSYS/PATCH (CPM32) as system files
+  (diskimg.cmake DRI3_CPM31/_CPM32; diskimg_gen.py --file NAME[SYS]);
+  HEXCOM/HEXPAT done in Python; HIST/TRACE.UTL stay binaries (GENMOD). CPM31's CPM3.SYS is ours
   (f8w.3/.4, src/machine/cpm/README.md): src/machine/cpm/cpm3/bnkbios3.asm (picosim's,
   8080/RMAC, drives A-H of any format via port 8; DPBs in common memory,
   DPHs banked, GENCPM sized by DPBMAX; READ/WRITE return 0FFH media
@@ -1139,9 +1169,17 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   `src/machine/cpm/`: our 62K CP/M 2.2 (bios.asm 8-drive BIOS picking the DPB per
   drive at SELDSK, READER/PUNCH on SIO2 (bd qtq; IOBYTE ignored, LIST a
   stub; PIP PUN: adds 40 NULs of leader before and after), boot.asm), assembled at build time by build.sh with
-  z80pack's z80asm built by the host cc; CCP+BDOS = picosim's 64K cpm.bin
-  relocated with ccpbdos.rel (from MOVCPM 62 *); diskimg_gen.py --system
-  writes the system tracks of CPM22 (README there); worms.asm (Z80
+  z80pack's z80asm built by the host cc; CCP+BDOS from DRI's sources
+  (lib/dri-cpm/cpm22 OS2CCP/OS3BDOS, bd y6u.2): cpm22/build.sh runs DRI's
+  MAC under picosim's CP/M 2.2 in cpmrun on copies with the origins for
+  CPM22_MSIZE (diskimg.cmake, = boot.asm/bios.asm MSIZE), hex2bin.py ->
+  ccpbdos.bin; at 64K picosim's old cpm.bin byte for byte (its rubout
+  change is a marked local change in OS3BDOS.ASM); diskimg_gen.py --system
+  writes the system tracks of CPM22 (README there); SYSGEN from DRI's
+  SYSGEN.ASM by MAC (dri22.py, bd y6u.14: the missing ENDIF added, then
+  picosim's byte for byte; local: drives A-H, SELSYS refuses a drive
+  whose DPB is not 26 SPT / OFF >= 2, test_cpm22_sysgen; COPYSYS has no
+  such guard yet, bd y6u.16); worms.asm (Z80
   mnemonics) -> WORMS.COM, put on CPM22 by diskimg_gen.py --file (writes
   into the 8" CP/M directory); host tests in test_machine (machine_host
   answers ESC [ 6 n through host_cpr_reply). `src/ui/monitor.[ch]`
@@ -1168,8 +1206,8 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   when missing). `src/disks/drivecfg.c` (cold, in flash): the image list,
   DRIVES.CFG and the sets, split from drives.c (sector I/O, SRAM). Status line: drive letters
   only, reverse while accessed. `src/disks/diskimg.[ch]` + `src/common/lz.[ch]` (portable)
-  + `src/disks/diskimg_gen.py` (`src/disks/diskimg.cmake`): CPM22, Z80TESTS, EMPTY
-  from z80pack as raw deflate (bd pz5, was LZ4 blocks: 1529 KB of images
+  + `src/disks/diskimg_gen.py` (`src/disks/diskimg.cmake`): the images
+  as raw deflate (bd pz5, was LZ4 blocks: 1529 KB of images
   -> 1205 KB; zlib level 9, wbits -11 in diskimg_gen.py; lz.c a tinf-style
   inflate, cold: a 2 KB dictionary ring plus its Huffman tables, 1.5 KB, in
   the 4 KB `src/common/scratch.[ch]` buffer, LZ_WORK; no other RAM; a

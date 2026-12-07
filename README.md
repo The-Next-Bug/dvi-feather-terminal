@@ -462,8 +462,10 @@ Digital Research's own sources for CP/M 2.2 and CP/M 3 (CP/M Plus), its
 tools (MAC, RMAC, LINK, GENCPM) and much else are on
 [The Unofficial CP/M Web Site](http://www.cpm.z80.de/) (its
 [source page](http://www.cpm.z80.de/source.html); the site's HTTPS
-certificate has lapsed, so use http). The disks here are built from
-z80pack's binaries for now.
+certificate has lapsed, so use http). The firmware's build makes the
+CP/M 2.2 and CP/M 3 disks from those sources (`lib/dri-cpm`; CP/M 3 in
+John Elliott's 1998 build, with DRI's fixes and dates past 1999) on blank
+images; see `src/machine/cpm/README.md`.
 
 ### SD card
 
@@ -490,6 +492,8 @@ add it to cpmtools' `diskdefs` file, then e.g. `cpmls -f dvi-hd8 DISK.DSK`
 Drive A must hold a bootable 8" floppy: CP/M reloads itself from its system
 tracks on every warm boot. The built-in `CPM22` is a 62K CP/M 2.2 with a
 BIOS for the eight drives and the three formats (`src/machine/cpm`).
+Its `SYSGEN` (DRI's, for drives A-H, refusing hard-disk images, which
+have no system tracks) copies the system to another 8" floppy.
 
 ### Other operating systems
 
@@ -506,8 +510,8 @@ instead of reading a hard disk as a floppy and writing over it).
   formats, as under CP/M 2.2, with a 61K TPA. Mounting another image on a
   drive while CP/M 3 runs needs no `^C`: the BIOS tells the BDOS the
   media changed (port 8 gives each drive's format and a count of the
-  images mounted on it). `CPM32` is an 8 MB disk (picosim's second
-  floppy's files, with room to spare). The BIOS sets `SETDEF`'s defaults
+  images mounted on it). `CPM32` is an 8 MB disk (the second
+  floppy's tools, with room to spare). The BIOS sets `SETDEF`'s defaults
   at every cold boot: programs are found on the default drive, then A:,
   then B:, so `XLS`, `XPIP`, `XERA`, `MEM`, `HWINFO`, `AYTEST`, `AYPLAY`, `AYTRACK` and `WORMS` on `CPM32` run
   from any drive; COM files before SUB files; temporary files on B:, not
@@ -1069,13 +1073,14 @@ Everything installs under `.toolchain/` in the repo (git-ignored); only
 needed.
 
 ```sh
-git submodule update --init          # pico-sdk and TinyUSB (not pico-sdk's submodules; z80pack is vendored)
+git submodule update --init          # pico-sdk, TinyUSB, Zimodem and c-ports (not pico-sdk's submodules; z80pack is vendored)
 scripts/setup-toolchain.sh           # CMake, Arm GNU Toolchain, picotool, clang-tidy
 scripts/test.sh                      # host unit tests
 scripts/build.sh                     # -> build/pico2-dvi-sock/dvi_terminal.uf2, build-info.txt
 scripts/package.sh                   # every built target -> dist/dvi-terminal-<rev>.zip, dist/CHANGES.md
 scripts/lint.sh                      # clang-tidy over the tests' and the firmware's builds
 scripts/docs.sh                      # the user guide -> build/docs/html/index.html (also in the release ZIP as guide/)
+scripts/disks.sh                     # the built-in CP/M disk images alone -> build/disks/generated (CI: DISKIMG_DIR)
 ```
 
 `scripts/lint.sh` runs clang-tidy with the checks in `.clang-tidy` (for
@@ -1223,6 +1228,9 @@ As of v0.5.0 with the default build (`MACHINE_BANKS=2`):
 | `lib/pico-sdk` | Pinned submodule (not its own submodules) |
 | `lib/tinyusb` | Pinned submodule: TinyUSB, newer than pico-sdk's 0.18 (its USB host fixes); upstream master (github.com/hathach/tinyusb), which has the RP2350 host fixes we proposed (`docs/upstream/`; merged as #4458) |
 | `lib/zimodem` | Submodule: the Zimodem firmware for the Frankless's ESP-12F modem on J8 (our fork, https://github.com/arlaneenalra/Zimodem/tree/frankless-build, of https://github.com/bozimmerman/Zimodem; its `BUILDING.md` has the arduino-cli build and the wiring), built by `scripts/build-zimodem.sh` and CI into the release ZIP's `modem/` |
+| `lib/c-ports` | Submodule: Mark Ogden's C ports of Intel's PL/M-80 tools (https://github.com/ogdenpm/c-ports), built on the host for DRI's PL/M programs (`src/machine/cpm/plm80/build.sh`); build only |
+| `lib/intel80tools` | Vendored: the reconstructed source of PL/M-80's run-time library `plm80.lib` (from https://github.com/ogdenpm/intel80tools); `UPSTREAM.md` gives the commit and terms |
+| `lib/dri-cpm` | Vendored: Digital Research's CP/M 2.2 sources and John Elliott's CP/M 3 build tree; `UPSTREAM.md` |
 | `lib/z80pack` | Vendored part of z80pack (Z80 core, z80asm, picosim disk images); `UPSTREAM.md` gives the commit and local changes |
 | `lib/fatfs` | ChaN's FatFs R0.15a, vendored (see its README) |
 | `assets/logo/` | The startup logo (PNG used by the build, JPEG original) |
@@ -1276,6 +1284,9 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the same scripts as a
 local build. Its runners install the toolchain with
 `scripts/setup-toolchain.sh` and cache it.
 
+- `disks`: the built-in CP/M disk images, made once (`scripts/disks.sh`);
+  `test` and `build` compile them in (`DISKIMG_DIR`) instead of each
+  making them.
 - `test`: host unit tests (JUnit report).
 - `build`: firmware per target (a matrix: `pico2-dvi-sock`, `frankless` and
   the four Feather targets);

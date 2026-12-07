@@ -1436,6 +1436,179 @@ static bool cpm(const char *line, const char *want) {
 	return found;
 }
 
+// Keys typed to a program, each followed by the prompt it waits for.
+struct keys_prompt {
+	const char *keys, *prompt;
+};
+
+static void type_all(const struct keys_prompt *steps, unsigned count) {
+	for (unsigned i = 0; i < count; ++i) {
+		clear_screen();
+		CHECK(type(steps[i].keys));
+		if (run_until(steps[i].prompt, 10) != MACHINE_RUNNING) {
+			fprintf(stderr, "%s: no \"%s\" in:\n%s\n", steps[i].keys, steps[i].prompt, screen);
+			CHECK(false);
+		}
+	}
+}
+
+// CP/M 2.2's utilities built from DRI's sources (bd y6u.7): STAT, SUBMIT
+// and ED are compiled with PL/M-80 V4.0 (DRI used V3.1, so their code is
+// new), DDT and XSUB put together by our GENMOD; on C: (EMPTY).
+static void test_cpm22_tools(void) {
+	cpm22_mounted();
+	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
+	CHECK_EQ(drives_mount(2, "EMPTY"), DRIVES_OK);
+	machine_init(&host_platform);
+	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
+
+	// ED: a new file, then a change to it.
+	clear_screen();
+	CHECK(type("ED C:NOTE.TXT\r"));
+	CHECK_EQ(run_until("*", 10), MACHINE_RUNNING);
+	CHECK(strstr(screen, "NEW FILE") != NULL);
+	const struct keys_prompt write[] = {
+		{"I\r", "\n"},
+		{"FIRST LINE\r", "\n"},
+		{"SECOND LINE\r", "\n"},
+		{"\x1a", "*"},
+		{"E\r", "A>"},
+	};
+	type_all(write, sizeof write / sizeof write[0]);
+	CHECK(cpm("TYPE C:NOTE.TXT", "FIRST LINE\r\nSECOND LINE\r\n"));
+	clear_screen();
+	CHECK(type("ED C:NOTE.TXT\r"));
+	CHECK_EQ(run_until("*", 10), MACHINE_RUNNING);
+	const struct keys_prompt change[] = {
+		{"#A\r", "*"},
+		{"B2SLINE\x1aROW\x1a\r", "*"},
+		{"E\r", "A>"},
+	};
+	type_all(change, sizeof change / sizeof change[0]);
+	CHECK(cpm("TYPE C:NOTE.TXT", "FIRST ROW\r\nSECOND ROW\r\n"));
+	CHECK(cpm("DIR C:", "NOTE     BAK"));
+
+	// STAT: the drive, a file, attributes, the device table.
+	CHECK(cpm("STAT C:", "Bytes Remaining On C: "));
+	CHECK(cpm("STAT C:NOTE.TXT", "NOTE.TXT"));
+	CHECK(strstr(screen, " Recs  Bytes  Ext Acc") != NULL);
+	CHECK(cpm("STAT C:NOTE.TXT $R/O", "NOTE.TXT set to R/O"));
+	CHECK(cpm("STAT C:*.*", "R/O"));
+	CHECK(cpm("STAT DEV:", "CON: is"));
+	CHECK(cpm("STAT VAL:", "Temp R/O Disk: d:=R/O"));
+
+	// SUBMIT with parameters, and XSUB feeding a program's input (DDT's)
+	// from the same file.
+	clear_screen();
+	CHECK(type("ED C:RUN.SUB\r"));
+	CHECK_EQ(run_until("*", 10), MACHINE_RUNNING);
+	const struct keys_prompt sub[] = {
+		{"I\r", "\n"},
+		{"TYPE $1\r", "\n"},
+		{"XSUB\r", "\n"},
+		{"DDT $2\r", "\n"},
+		{"D100,10F\r", "\n"},
+		{"G0\r", "\n"},
+		{"\x1a", "*"},
+		{"E\r", "A>"},
+	};
+	type_all(sub, sizeof sub / sizeof sub[0]);
+	clear_screen();
+	CHECK(type("SUBMIT C:RUN C:NOTE.TXT DUMP.COM\r"));
+	CHECK_EQ(run_until("(xsub active)\r\nA>", 20), MACHINE_RUNNING);
+	CHECK(strstr(screen, "A>TYPE C:NOTE.TXT") != NULL);
+	CHECK(strstr(screen, "SECOND ROW") != NULL);
+	CHECK(strstr(screen, "DDT VERS 2.2") != NULL);
+	CHECK(strstr(screen, "NEXT  PC") != NULL); // DDT loaded DUMP.COM
+	CHECK(strstr(screen, "0100 21 00 00 39") != NULL); // DUMP's first bytes
+	drives_unmount_all();
+}
+
+// The system tracks of the 8" image at path (2 tracks of 26 sectors).
+static bool system_tracks(const char *path, uint8_t *out) {
+	FIL f;
+	UINT n;
+	if (f_open(&f, path, FA_READ) != FR_OK) {
+		return false;
+	}
+	bool ok = f_read(&f, out, 2 * 26 * 128, &n) == FR_OK && n == 2 * 26 * 128;
+	f_close(&f);
+	return ok;
+}
+
+// SYSGEN from DRI's source with our changes (bd y6u.14): A: copied to a
+// blank 8" floppy on C:, which then boots; drives without system tracks
+// (an 8 MB disk on D:, nothing on E:) and names past H: refused.
+static void test_cpm22_sysgen(void) {
+	cpm22_mounted();
+	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
+	CHECK_EQ(drives_mount(2, "EMPTY"), DRIVES_OK);
+	CHECK_EQ(drives_mount(3, "F83"), DRIVES_OK);
+	machine_init(&host_platform);
+	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
+	clear_screen();
+	CHECK(type("SYSGEN\r"));
+	CHECK_EQ(run_until("(OR RETURN TO SKIP)", 10), MACHINE_RUNNING);
+	CHECK(strstr(screen, "SYSGEN VER 2.0") != NULL);
+	const struct keys_prompt steps[] = {
+		{"D", "SOURCE DRIVE NAME"}, // an 8 MB disk: asked again
+		{"A", "THEN TYPE RETURN"},
+		{"\r", "(OR RETURN TO REBOOT)"},
+		{"D", "(OR RETURN TO REBOOT)"},
+		{"E", "(OR RETURN TO REBOOT)"},
+		{"I", "(OR RETURN TO REBOOT)"},
+		{"C", "THEN TYPE RETURN"},
+		{"\r", "(OR RETURN TO REBOOT)"},
+	};
+	for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
+		type_all(&steps[i], 1);
+		if (i == 0 || i == 3 || i == 4) {
+			CHECK(strstr(screen, "NO SYSTEM TRACKS THERE (8-INCH FLOPPIES ONLY)") != NULL);
+		} else if (i == 5) {
+			CHECK(strstr(screen, "INVALID DRIVE NAME (USE A THROUGH H)") != NULL);
+		} else if (i == 2 || i == 7) {
+			CHECK(strstr(screen, "FUNCTION COMPLETE") != NULL);
+		}
+	}
+	clear_screen();
+	CHECK(type("\r"));
+	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
+	CHECK(cpm("DIR D:F83.COM", "F83      COM")); // D: untouched
+	CHECK(drives_flush());
+	static uint8_t from[2 * 26 * 128], to[sizeof from];
+	CHECK(system_tracks("/DISKS80/CPM22.DSK", from));
+	CHECK(system_tracks("/DISKS80/EMPTY.DSK", to));
+	CHECK(memcmp(from, to, sizeof from) == 0);
+	drives_unmount_all();
+	CHECK_EQ(drives_mount(0, "EMPTY"), DRIVES_OK);
+	machine_init(&host_platform);
+	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
+	CHECK(cpm("DIR", "NO FILE"));
+	drives_unmount_all();
+}
+
+// CPM22 made from a blank disk (bd y6u.13): z80pack's tools built from
+// their sources run, CLS (ours) clears, and picosim's leftovers are gone.
+static void test_cpm22_disk(void) {
+	cpm22_booted();
+	CHECK(cpm("CPU", "This is a Zilog Z80 CPU"));
+	const struct keys_prompt memmap[] = {
+		{"MEMMAP\r", "PRESS RETURN TO START > "},
+		{"\r", "\r\nA>"},
+	};
+	type_all(memmap, sizeof memmap / sizeof memmap[0]);
+	CHECK(strstr(screen, "F000 M M M M M M M M M M M M M M M P") != NULL); // the boot ROM page
+	CHECK(cpm("SURVEY", "K bytes remaining"));
+	CHECK(strstr(screen, "Memory map:") != NULL);
+	CHECK(cpm("CLS", "\x1b[H\x1b[2J"));
+	CHECK(cpm("DIR SURVEY.MAC", "SURVEY   MAC"));
+	CHECK(cpm("DIR AUTO.SUB", "NO FILE"));
+	CHECK(cpm("DIR PROFILE.SUB", "NO FILE"));
+	CHECK(cpm("DIR MOVCPM.COM", "NO FILE"));
+	CHECK(cpm("STAT DSK:", "A: Drive Characteristics"));
+	drives_unmount_all();
+}
+
 // The serial port (SIO2) through the BIOSes (bd qtq): a text file for PIP to
 // send, AUXTEXT.TXT on C: (EMPTY), and what came back.
 static char aux_text[3000];
@@ -2405,6 +2578,76 @@ static void test_cpm3_date(void) {
 	uint32_t want = 17827u * DATETIME_DAY + 13 * 3600 + 45 * 60; // 22.10.2026 13:45:00
 	CHECK(now >= want && now < want + 5);
 	CHECK(cpm("DATE", "Thu 10/22/2026 13:45:0"));
+	drives_unmount_all();
+}
+
+// COPYSYS from DRI's source with our changes (bd y6u.16): CPM31's system
+// tracks and CPM3.SYS copied to a blank 8" floppy on C:; drives without
+// system tracks (CPM32, an 8 MB disk on B:, and nothing on D:) and names
+// past H: refused while the tracks are copied; Return for the source is
+// the current drive, checked; a bad name during CPM3.SYS's copy is asked
+// again (DRI's wrote the system tracks then).
+static void test_cpm3_copysys(void) {
+	card();
+	drives_unmount_all();
+	CHECK_EQ(diskimg_install(diskimg_find("CPM31"), true, window, NULL, NULL), DISKIMG_WRITTEN);
+	CHECK_EQ(diskimg_install(diskimg_find("CPM32"), true, window, NULL, NULL), DISKIMG_WRITTEN);
+	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
+	CHECK_EQ(drives_mount(0, "CPM31"), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, "CPM32"), DRIVES_OK);
+	CHECK_EQ(drives_mount(2, "EMPTY"), DRIVES_OK);
+	cpm3_boot();
+	static const char nosys[] = "ERROR: No system tracks there (8-inch floppies only)";
+	static const char badname[] = "ERROR: Invalid drive name (Use A through H)";
+	static const struct {
+		const char *keys, *prompt, *also;
+	} steps[] = {
+		{"COPYSYS\r", "Source drive name (or return for default) ", "CP/M 3 COPYSYS - Version 3.0"},
+		{"B", "Source drive name (or return for default) ", nosys},
+		{"D", "Source drive name (or return for default) ", nosys},
+		{"I", "Source drive name (or return for default) ", badname},
+		{"\r", "Source on A then type return ", NULL}, // the current drive
+		{"\r", "Destination drive name (or return to reboot) ", "Function complete"},
+		{"B", "Destination drive name (or return to reboot) ", nosys},
+		{"D", "Destination drive name (or return to reboot) ", nosys},
+		{"C", "Destination on C then type return ", NULL},
+		{"\r", "Do you wish to copy CPM3.SYS? ", "Function complete"},
+		{"Y", "Source drive name (or return for default) ", NULL},
+		{"A", "Source on A then type return ", NULL},
+		{"\r", "Destination drive name (or return to reboot) ", "Function complete"},
+		{"I", "Destination drive name (or return to reboot) ", badname},
+		{"C", "Destination on C then type return ", NULL},
+		{"\r", "\r\nA>", "Function complete"},
+	};
+	for (unsigned i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
+		clear_screen();
+		CHECK(type(steps[i].keys));
+		if (run_until(steps[i].prompt, 30) != MACHINE_RUNNING) {
+			fprintf(stderr, "step %u: no \"%s\" in:\n%s\n", i, steps[i].prompt, screen);
+			CHECK(false);
+		}
+		if (steps[i].also && !strstr(screen, steps[i].also)) {
+			fprintf(stderr, "step %u: no \"%s\" in:\n%s\n", i, steps[i].also, screen);
+			CHECK(false);
+		}
+	}
+	CHECK(strstr(screen, "Do you wish") == NULL); // not asked twice
+	CHECK(cpm("DIR B:X*.COM", "XPIP     COM")); // B: untouched
+	CHECK(cpm("DIR C:", "CPM3     SYS"));
+	CHECK(drives_flush());
+	static uint8_t from[2 * 26 * 128], to[sizeof from];
+	CHECK(system_tracks("/DISKS80/CPM31.DSK", from));
+	CHECK(system_tracks("/DISKS80/EMPTY.DSK", to));
+	CHECK(memcmp(from, to, sizeof from) == 0);
+	// C: now boots up to the CCP, which COPYSYS does not copy.
+	CHECK(cpm("PIP C:=CCP.COM[R]", ""));
+	drives_unmount_all();
+	CHECK_EQ(drives_mount(0, "EMPTY"), DRIVES_OK);
+	clear_screen();
+	machine_reset();
+	CHECK_EQ(run_until("A>", 30), MACHINE_RUNNING);
+	CHECK(strstr(screen, "CP/M V3.0 Loader") != NULL);
+	CHECK(cpm("DIR", "CPM3     SYS"));
 	drives_unmount_all();
 }
 
@@ -3775,6 +4018,9 @@ int main(void) {
 	RUN(test_boot_cpm22);
 	RUN(test_write_persists);
 	RUN(test_hard_disks);
+	RUN(test_cpm22_tools);
+	RUN(test_cpm22_sysgen);
+	RUN(test_cpm22_disk);
 	RUN(test_drive_panel);
 	RUN(test_drive_sets);
 	RUN(test_benchmark);
@@ -3803,6 +4049,7 @@ int main(void) {
 	RUN(test_cpm3_tools);
 	RUN(test_cpm3_aux);
 	RUN(test_cpm3_date);
+	RUN(test_cpm3_copysys);
 	RUN(test_cpm3_drives);
 	RUN(test_hd_guard);
 	RUN(test_mem_banks);

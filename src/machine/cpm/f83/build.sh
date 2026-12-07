@@ -50,7 +50,7 @@ for src, dst in zip(sys.argv[1::2], sys.argv[2::2]):
 PY
 
 cp "$disks/cpm22.dsk" "$work/a.dsk"
-cp "$disks/empty.dsk" "$work/b.dsk"
+"${PYTHON:-python3}" "$root/src/disks/diskimg_gen.py" --blank FD "$work/b.dsk"
 edit "$work/b.dsk" --file F83.COM "$root/lib/f83/F83.COM" --file VIEWDRV.BLK "$out/viewdrv.blk"
 if ! "$CPMRUN" "$here/f83.run" "$work/a.dsk" "$work/b.dsk" > "$out/f83.log" 2> "$work/cpmrun.err"; then
   cat "$out/f83.log" "$work/cpmrun.err" >&2

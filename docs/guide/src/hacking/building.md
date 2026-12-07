@@ -5,12 +5,13 @@ the host needs only `curl`, `git`, `python3`, `xz` and a C/C++ compiler
 with `make`.
 
 ```sh
-git submodule update --init      # pico-sdk, TinyUSB and Zimodem (not pico-sdk's own submodules)
+git submodule update --init      # pico-sdk, TinyUSB, Zimodem and c-ports (not pico-sdk's own submodules)
 scripts/setup-toolchain.sh       # CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, arduino-cli + ESP8266 core
 scripts/test.sh                  # host unit tests
 scripts/build.sh                 # -> build/pico2-dvi-sock/dvi_terminal.uf2
 scripts/lint.sh                  # clang-tidy over the tests' and the firmware's builds
 scripts/docs.sh                  # this guide -> build/docs/html/index.html
+scripts/disks.sh                 # the built-in CP/M disk images alone -> build/disks/generated
 scripts/build-zimodem.sh         # the WiFi modem's firmware -> build/zimodem/zimodem.bin
 MODULE=xhc3f scripts/build-zimodem.sh  # the XH-C3F's -> build/zimodem-xhc3f/zimodem-xhc3f.bin, ZIMODEM.ZMI
 scripts/package.sh               # every built target and the modem's -> dist/dvi-terminal-<rev>.zip
@@ -90,8 +91,51 @@ Pinned in `toolchain.env`, the single source of truth for
 clang-tidy and mdBook, each with its SHA-256. To upgrade one, change its
 version and checksum there; CI's toolchain cache is keyed on the file, so
 the next run installs the new one.
-pico-sdk and TinyUSB are submodules under `lib/`; z80pack (the Z80 core and
-picosim's disks), FatFs, F83 and WordStar 4 (`lib/wordstar`) are vendored.
+pico-sdk, TinyUSB, Zimodem and c-ports are submodules under `lib/`;
+z80pack (the Z80 core, z80asm, its tools' sources and picosim's disks),
+Digital Research's CP/M sources (`lib/dri-cpm`), Intel's `plm80.lib`
+source (`lib/intel80tools`), FatFs, F83 and WordStar 4 (`lib/wordstar`) are
+vendored; each has an `UPSTREAM.md`.
+
+## The CP/M disks
+
+The built-in disks are made at every build (or once by `scripts/disks.sh`,
+as CI does) by `src/disks/diskimg.cmake`, with nothing but the host's C
+compiler and Python, and without the network:
+
+- z80asm (z80pack's, built for the host) assembles the CP/M 2.2 boot loader
+  and BIOS, this project's CP/M programs, z80pack's tools
+  (`lib/z80pack/cpmtools`) and CP/M 3's boot loader;
+- `cpmrun` (`src/machine/cpm/cpm3/cpmrun.c`: the firmware's Z80 machine on
+  the host, with plain disk image files and a script typed at the
+  console) boots picosim's CP/M 2.2 and CP/M 3 disks to run Digital
+  Research's own tools on DRI's sources (`lib/dri-cpm`): MAC for CP/M
+  2.2's CCP, BDOS and assembler utilities (`cpm22/build.sh`,
+  `cpm22/dri22.py`); RMAC, MAC, LINK, SID and GENCOM for CP/M 3's BDOS,
+  CCP, loader and programs, following John Elliott's makefile
+  (`cpm3/dri3.py`); RMAC, LINK and GENCPM for `CPM3.SYS` and `CPMLDR.COM`
+  with this project's BIOS (`cpm3/build.sh`);
+- the PL/M programs (CP/M 2.2's PIP, STAT, ED, SUBMIT, LOAD; most of CP/M
+  3's) are compiled on the host with Mark Ogden's C ports of Intel's
+  PL/M-80 tools (`lib/c-ports`, `src/machine/cpm/plm80/build.sh`);
+- `src/disks/diskimg_gen.py` puts the systems on the system tracks of
+  blank images, adds the files, and compresses the images into the
+  firmware. The few files no source exists for (DRI's XREF, INITDIR, HIST,
+  TRACE; picosim's VIEW and VT100DYN; MLOAD, SDIR, WordMaster) are vendored
+  one by one in `lib/z80pack/picosim/files`.
+
+`src/machine/cpm/README.md` gives the details, and `lib/dri-cpm/UPSTREAM.md`
+lists the changes made to DRI's sources and what each built file was
+checked against. The build does not compare its output with picosim's
+binaries, as the sources are ours to change; `dri22.py --compare` and
+`dri3.py --compare` do, by hand, with `CPMRUN` and `PLM80` set to a
+build's tools:
+
+```sh
+G=$PWD/build/test/src/disks/generated
+CPMRUN=$G/cpm3/cpmrun PLM80=$G/plm80 src/machine/cpm/cpm22/dri22.py --compare /tmp/out22
+CPMRUN=$G/cpm3/cpmrun PLM80=$G/plm80 src/machine/cpm/cpm3/dri3.py --compare /tmp/out3
+```
 
 ## This guide
 
