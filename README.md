@@ -1149,7 +1149,8 @@ clocks.
   cell with the attributes applied, and each cell's colors:
   `src/render/raster.c`, driven by `video_update` in `src/video/video.c`), and the USB
   keyboard: TinyUSB host (`src/usb/usbkbd.c`) with boot protocol reports turned
-  into VT100 key codes (`src/input/keyboard.c`). In CP/M mode it also runs the
+  into key events (`src/input/hidkeys.c`) and those into VT100 key codes
+  (`src/term/vtkeys.c`). In CP/M mode it also runs the
   Z80.
 - **Core 1** composes each scanline from those into RGB565 pixels a couple
   of lines ahead of the DMA, inverts the cursor cell in the blink-on phase,

@@ -58,7 +58,6 @@ target_link_libraries(docgen dvt_ui dvt_term dvt_render dvt_settings dvt_clock d
 target_include_directories(docgen PRIVATE ${SRC})
 target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
-unit_test(keyboard dvt_input)
 unit_test(hidkeys dvt_input)
 unit_test(vtkeys dvt_term)
 unit_test(blank dvt_input)

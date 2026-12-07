@@ -33,7 +33,8 @@ The UART's receive interrupt fills a ring buffer (`src/platform/serial.c`);
 the main loop feeds it to the escape sequence parser (`src/term/vtparse.c`)
 and the terminal (`src/term/term.c` with its personalities), renders
 changed lines, polls the USB host (TinyUSB; `src/usb/usbkbd.c` turns
-keyboard reports into key codes with `src/input/keyboard.c`), and in CP/M
+keyboard reports into key down and up events with `src/input/hidkeys.c`,
+and `src/term/vtkeys.c` turns those into key codes), and in CP/M
 mode runs the Z80 in 10 ms slices (`src/machine/machine.c` on z80pack's
 core).
 

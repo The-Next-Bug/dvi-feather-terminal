@@ -146,9 +146,12 @@ would be a separate project.
   two pixels) and expands them through a palette.
 - P5 Runtime video timings: 640x480@60 and 720x400@70 beside today's
   modes, switched while running (above).
-- P6 Raw key events and a host-key policy: keyboard.c only makes VT100
-  bytes. Guests need key down/up with HID usage and modifiers (the
-  TRS-80's matrix at 3800h; PC scan codes on port 60h). One reserved key
+- P6 Raw key events and a host-key policy (bd c0e.6; the mouse split off
+  as c0e.11): keyboard.c only made VT100 bytes. Now key events are the
+  keyboard's one interface (src/input/hidkeys.c) and the terminal makes
+  its bytes of them (src/term/vtkeys.c); the host key is still open.
+  Guests need key down/up with HID usage and modifiers (the TRS-80's
+  matrix at 3800h; PC scan codes on port 60h). One reserved key
   opens the platform menu; the rest go to the guest (PCs use F1-F10; the
   TRS-80 has BREAK and CLEAR). Open: which key. Also a USB boot mouse
   (usbkbd takes boot keyboards only; DOS and Windows want a mouse).

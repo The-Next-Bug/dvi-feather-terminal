@@ -1,7 +1,7 @@
-// Keys from the USB keyboard (terminal.h): usbkbd.c calls these from
-// inside the USB stack. They go to the host, SET-UP or the Z80 machine's
-// queue; keyboard_poll gives the keyboard the modes that change what keys
-// send.
+// Keys from the USB keyboard (terminal.h): usbkbd.c hands key events to
+// key_event from inside the USB stack, and vtkeys.c turns them into the
+// bytes a VT100 sends, with the modes keyboard_poll keeps. The bytes go to
+// the host, SET-UP or the Z80 machine's queue.
 
 #include <string.h>
 
@@ -10,8 +10,14 @@
 #include "serial.h"
 #include "terminal.h"
 #include "usbkbd.h"
+#include "vtkeys.h"
 
 last_key_t last_key;
+
+static vtkeys_t vtkeys;
+// The terminal modes that change what keys send (keyboard_poll), for the
+// events of every USB stack run until the next.
+static vtkeys_modes_t modes;
 
 // A key while the screen is blanked only wakes it (it is dropped, not
 // typed blind); any other key restarts the blanking delay.
@@ -85,13 +91,31 @@ void dial_key(void *ctx) {
 	}
 }
 
+static void key_event(void *ctx, const key_event_t *ev) {
+	(void)ctx;
+	if (vtkeys_key(&vtkeys, ev, &modes)) {
+		usbkbd_set_leds(vtkeys_leds(&vtkeys));
+	}
+}
+
+void keys_init(void) {
+	vtkeys_init(&vtkeys, send_key, NULL);
+	vtkeys_set_setup_key(&vtkeys, setup_key);
+	usbkbd_init(key_event, NULL);
+	usbkbd_set_leds(vtkeys_leds(&vtkeys));
+}
+
+void keys_set_reset_key(void (*reset)(void *ctx)) {
+	vtkeys_set_reset_key(&vtkeys, reset);
+}
+
 // The terminal modes that change what keys send (none before it starts).
 // SET-UP and the CP/M monitor read keys as a VT100 in ANSI mode sends them
 // (ESC [ A ...), whatever the host has set: only the host's program gets
 // its own modes.
 void keyboard_poll(void) {
 	crash_heartbeat(); // every loop core 0 waits in comes here
-	kbd_modes_t modes = {.backspace_bs = settings.backspace == 0x08};
+	modes = (vtkeys_modes_t){.backspace_bs = settings.backspace == 0x08};
 	if (term_started) {
 		modes.newline_mode = term.newline_mode;
 		modes.backspace_bs = term.backspace_bs;
@@ -105,5 +129,8 @@ void keyboard_poll(void) {
 			modes.vt52 = term.vt100.vt52;
 		}
 	}
-	usbkbd_poll(&modes);
+	usbkbd_poll();
+	if (vtkeys.repeat_key) { // vtkeys.c is in flash: only while a key repeats
+		vtkeys_tick(&vtkeys, &modes, to_ms_since_boot(get_absolute_time()));
+	}
 }

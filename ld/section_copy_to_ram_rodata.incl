@@ -40,6 +40,8 @@ SECTIONS
         *libdvt_disks.a:diskimg.c.o(.text* .rodata*)
         *libdvt_disks.a:sdformat.c.o(.text* .rodata*)
         *libdvt_input.a:keyname.c.o(.text* .rodata*)
+        *libdvt_input.a:hidkeys.c.o(.text* .rodata*)
+        *libdvt_term.a:vtkeys.c.o(.text* .rodata*)
         *libdvt_settings.a:settings.c.o(.text* .rodata*)
         *libdvt_term.a:telnet.c.o(.text* .rodata*)
         *libdvt_term.a:dialwatch.c.o(.text* .rodata*)

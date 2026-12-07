@@ -411,13 +411,13 @@ UF2 in the latter).
   replies (DA, DSR/CPR, DECREQTPARM) through a callback. `src/term/vt52.c`
   (dmt.16): the VT100's VT52 mode (CSI ? 2 l in, ESC < out; own small
   parser for ESC Y row col; ESC Z -> ESC / Z; ANSI G0/G1 put aside),
-  keyboard.c sends ESC x / ESC ? x when kbd_modes_t.vt52 (keys a VT52
+  vtkeys.c sends ESC x / ESC ? x when vtkeys_modes_t.vt52 (keys a VT52
   lacks, Home to Page Down and F5-F11, send nothing). `src/term/adm3a.c`
   (dmt.28): the ADM-3A personality per terminfo adm3a (^H ^J ^K ^L moves
   stopping at edges, ^Z clear, ^^ home, ESC = row+32 col+32 clamped,
   immediate wrap, 8th bit stripped, no replies, 80 columns only) plus the
   Kaypro's ^X/^W clear EOL/EOS and ESC E/R insert/delete line; keys
-  ^K ^J ^L ^H, Home ^^ (kbd_modes_t.adm3a). Changing personality
+  ^K ^J ^L ^H, Home ^^ (vtkeys_modes_t.adm3a). Changing personality
   (term_set_defaults) resets the terminal. SET-UP and the CP/M monitor
   always get VT100 ANSI-mode keys (input_glue.c keyboard_poll), whatever the
   host's modes; the host cannot open SET-UP (CSI ? 999 ~) from the ADM-3A.
@@ -516,8 +516,22 @@ UF2 in the latter).
   the DMA interrupt (also on core 1), latching mode/cursor/splash per
   frame; counts late lines. `video_update()` on core 0 rasterizes dirty
   slots and the blink phase.
-- `src/input/keyboard.[ch]` (portable): HID boot keyboard reports -> VT100 key
-  codes (DECCKM, DECKPAM, LNM, Num/Caps Lock, autorepeat via kbd_tick).
+- Keys (bd c0e.6): key events are the keyboard's one interface.
+  `src/input/hidkeys.[ch]` (portable, test_hidkeys): a boot report diffed
+  against that keyboard's last -> key_event_t {usage, down, modifiers
+  after it, time_ms}, modifiers as usages E0h-E7h first, then ups, then
+  downs; ErrorRollOver ignored; hidkeys_release = ups for all held; no
+  lock state, no repeat. usbkbd.c keeps a hidkeys_t per keyboard slot and
+  calls one key_event_fn (usbkbd_init(fn, ctx), inside tuh_task); the
+  LEDs come from the consumer (usbkbd_set_leds). `src/term/vtkeys.[ch]`
+  (portable, in dvt_term, test_vtkeys: the old test_keyboard's cases
+  through the decoder): events -> VT100 bytes (DECCKM, DECKPAM, LNM,
+  DECBKM, VT52, ADM-3A), Caps/Num Lock, autorepeat of the last key down
+  until its up (vtkeys_tick), F12/Pause SET-UP, F11 reset/dial.
+  apps/terminal/input_glue.c owns the vtkeys_t: keys_init,
+  keys_set_reset_key, key_event; keyboard_poll keeps the modes (also for
+  events during a stick's transfer, which got no modes before) and ticks
+  the repeat after usbkbd_poll.
 - `src/usb/usbkbd.[ch]` + `src/usb/tusb_config.h` (always built): TinyUSB host on the native USB port, boot keyboards (and USB
   sticks, usbmsc.c); keys
   go to the serial TX queue. The board does not power VBUS in host mode
@@ -647,7 +661,7 @@ UF2 in the latter).
   under the old PicoDVI encoder)
   (key bytes in, save/cancel out); setup_glue.c saves/restores those rows in
   the stash (tag 'S'; the demo drops them, the screen is cleared). Opened
-  by F12 or Pause (keyboard.c SET-UP callback) or host `CSI ? 999 ~` (term.c bumps
+  by F12 or Pause (vtkeys.c SET-UP callback) or host `CSI ? 999 ~` (term.c bumps
   `setup_requests` and term_write stops after it; later bytes are keys).
 - `src/input/keyname.[ch]` (portable): key bytes -> "ESC [A", "^C", ... for the
   debug serial status line's last-key field (off the normal line since xir.4: it showed passwords).
@@ -838,7 +852,7 @@ UF2 in the latter).
   1 KB per byte), 16 KB window / 4 KB packets (libssh2 queues every
   waiting packet on the heap; 2 MB default), stderr merged, a half-sent
   window adjust finished, pty 80x24, the C3 loop task 16 KB stack. F11 in terminal mode (dial_key via
-  usbkbd_set_reset_key; it sent ESC [ 23 ~ before) opens it direct (Esc
+  keys_set_reset_key; it sent ESC [ 23 ~ before) opens it direct (Esc
   leaves SET-UP, Return saves) at Host, or Call in a call.
   `apps/terminal/telnet_glue.c` (cold): ATD"host" raw (no T: Zimodem
   passes bytes), telnet on for the call; until it is up (bd xir.17.12.9)
@@ -1226,7 +1240,7 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   SET-UP's T (both modes) shows the demo until a key (setup_glue.c
   setup_demo_*; status line draws skip it), then term_set_columns clears
   the screen (no 13 KB copy) and SET-UP is redrawn over it. F11
-  is the machine's reset key in CP/M mode (kbd_set_reset_key; terminal
+  is the machine's reset key in CP/M mode (keys_set_reset_key; terminal
   mode: the telnet dial key, xir.10).
   Firmware update (bd n3k): SET-UP's U in either mode (`src/ui/fwpanel.[ch]`,
   portable, over SET-UP's rows; setup_glue.c fw_* platform: in terminal mode it

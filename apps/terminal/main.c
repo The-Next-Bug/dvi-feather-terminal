@@ -425,7 +425,7 @@ int main(void) {
 	// The WiFi modem (Port, bd xir.17.2): reset and set up while the logo
 	// shows; the line is the start-up's until it is done.
 	modem_glue_start();
-	usbkbd_init(send_key, setup_key, NULL);
+	keys_init();
 	diag_mark("usbkbd_init done");
 
 	screen_init(&screen, TERM_COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
@@ -505,10 +505,10 @@ int main(void) {
 #endif
 		machine_init(&cpm_platform);
 		audio_attach_ay(true);
-		usbkbd_set_reset_key(reset_key);
+		keys_set_reset_key(reset_key);
 		monitor_start(&cpm_monitor, true, to_ms_since_boot(get_absolute_time()));
 	} else {
-		usbkbd_set_reset_key(dial_key); // F11: the Telnet panel's Host row (bd xir.10)
+		keys_set_reset_key(dial_key); // F11: the Telnet panel's Host row (bd xir.10)
 		term_puts(&term, BOARD_UART_PINS_TEXT);
 #if BOARD_HAS_RTSCTS
 		if (serial_flow() == SERIAL_FLOW_RTSCTS) {
