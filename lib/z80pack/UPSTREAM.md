@@ -16,9 +16,9 @@ The directory layout is upstream's, so paths match the upstream tree.
 
 | Path | Used for |
 |------|----------|
-| `z80core/simglb.[ch]`, `simcore.[ch]`, `simz80.[ch]`, `simz80-{cb,dd,ddcb,ed,fd,fdcb}.[ch]`, `simdefs.h`, `log.h` | The Z80 core (`cmake/z80pack.cmake`), configured by `src/z80pack/*.h` in place of a machine's `sim.h` |
+| `z80core/simglb.[ch]`, `simcore.[ch]`, `simz80.[ch]`, `simz80-{cb,dd,ddcb,ed,fd,fdcb}.[ch]`, `simdefs.h`, `log.h` | The Z80 core (`dvt_z80pack`, `src/machine/CMakeLists.txt`), configured by `src/machine/z80pack/*.h` in place of a machine's `sim.h` |
 | `iodevices/sd-fdc.[ch]` | picosim's disk controller, port 4 |
-| `z80asm/` | The assembler, built for the host to assemble `src/cpm` (`src/cpm/build.sh`) |
+| `z80asm/` | The assembler, built for the host to assemble `src/machine/cpm` (`src/machine/cpm/build.sh`) |
 | `cpmsim/disks/library/z80tests.dsk` | The built-in Z80TESTS disk (`src/disks/diskimg.cmake`); changed, see below |
 | `picosim/disks/cpm22.dsk`, `picosim/disks/cpm3-1.dsk` | Booted by the build's cpmrun to run DRI's tools (MAC under CP/M 2.2, RMAC/LINK/GENCPM/SID under CP/M 3: `src/machine/cpm/cpm22`, `cpm3`, `f83`); and the references `dri22.py --compare` and `dri3.py --compare` check the programs built from DRI's sources against, by hand. The built-in disks are no longer made from them (bd y6u.13) |
 | `picosim/disks/cpm3-2.dsk`, `cpm3gen.dsk` | Only those references, for `dri3.py --compare` |

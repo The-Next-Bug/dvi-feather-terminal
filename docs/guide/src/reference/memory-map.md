@@ -125,7 +125,7 @@ the resident parts are in common memory.
 Banks 2 and up are not used by CP/M 3. PROFILE.SUB loads VT100DYN, an RSX
 at the TPA's top, so MEM shows `TPA 0100H-F205H` on the built-in disks.
 These addresses are from GENCPM's run in the build
-(`build/<target>/generated/cpm3/sysgen.log`) and move when the BIOS
+(`build/<target>/src/disks/generated/cpm3/sysgen.log`) and move when the BIOS
 changes; MEM shows the running system's TPA.
 
 ## The RP2350's memory

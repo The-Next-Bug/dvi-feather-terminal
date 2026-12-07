@@ -259,6 +259,7 @@ def main():
         sys.exit(__doc__)
     out = args[0]
     work = os.path.join(out, "dri22work")
+    os.makedirs(out, exist_ok=True)  # the guide's --compare example names a new one
     with open(os.path.join(out, "dri22.log"), "w") as log:
         built = plm_programs(os.path.join(work, "plm"), log)
         built.update(asm_programs(os.path.join(work, "mac"), log))

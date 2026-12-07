@@ -1004,7 +1004,8 @@ UF2 in the latter).
   booted by mounting them on A:/B:, no OS setting. CP/M 3's own parts
   from DRI's sources (bd y6u): src/machine/cpm/cpm3/dri3.py runs John
   Elliott's MAKEFILE recipes (lib/dri-cpm/cpm3, the release picosim's
-  binaries are) as cpmrun steps, CPM31 on A:, a blank 8" work disk on B:,
+  binaries are) as cpmrun steps, picosim's cpm3-1.dsk on A:, a blank 8"
+  work disk on B:,
   the tree's RMAC/MAC/LINK on C:; each output was picosim's byte for
   byte when its recipe went in, but the build no longer checks that (user,
   2026-12-06: the sources are ours to change); dri3.py --compare does, by
@@ -1178,8 +1179,9 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   writes the system tracks of CPM22 (README there); SYSGEN from DRI's
   SYSGEN.ASM by MAC (dri22.py, bd y6u.14: the missing ENDIF added, then
   picosim's byte for byte; local: drives A-H, SELSYS refuses a drive
-  whose DPB is not 26 SPT / OFF >= 2, test_cpm22_sysgen; COPYSYS has no
-  such guard yet, bd y6u.16); worms.asm (Z80
+  whose DPB is not 26 SPT / OFF >= 2, test_cpm22_sysgen; CP/M 3's
+  COPYSYS the same since bd y6u.16: SYSCHK by BDOS 14 (error mode 0FFH)
+  and 31, the current drive put back, test_cpm3_copysys); worms.asm (Z80
   mnemonics) -> WORMS.COM, put on CPM22 by diskimg_gen.py --file (writes
   into the 8" CP/M directory); host tests in test_machine (machine_host
   answers ESC [ 6 n through host_cpr_reply). `src/ui/monitor.[ch]`

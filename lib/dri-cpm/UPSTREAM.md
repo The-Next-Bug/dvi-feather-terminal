@@ -130,7 +130,8 @@ with its bd issue.
   conversion done on the host, the last record zero-filled as picosim's
   copies are), `SAVE.COM` (RMAC, LINK `[OP]`, then GENCOM `[NULL]`) and
   `SID.COM` (PRS1ASM and PRS2MON linked `[OS]`, PRS0MOV laid over its
-  first page as `HEXPAT.C` does), all picosim's byte for byte. Not built:
+  first page as `HEXPAT.C` does), all picosim's byte for byte (COPYSYS
+  without our local changes above, bd y6u.16). Not built:
   `HIST.UTL` and `TRACE.UTL` (`UTL0MOV`-`UTL2TRC.ASM`): DRI made them with
   GENMOD and a hand patch in SID (`UTL0MOV.ASM`'s notes), Elliott's
   MAKEFILE has no recipe, and picosim's copies are not DRI's original

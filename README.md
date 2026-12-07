@@ -927,7 +927,7 @@ A after 3 seconds (any key stops that), or shows its menu:
   it), `EMPTY` (a blank disk), CP/M 3's `CPM31` (boots), `CPM32` and
   `CPM3GEN`, MP/M II's `MPM1` (boots) and `MPM2` (see
   [Other operating systems](#other-operating-systems)), and
-  `F83` ([Forth](#forth-f83)).
+  `F83` ([Forth](#forth-f83)) and `WS4` ([WordStar](#wordstar-4)).
   They are kept compressed in flash (about 1.2 MB) to start a blank card
   with; existing files are only replaced if
   you say so.
@@ -1231,7 +1231,7 @@ As of v0.5.0 with the default build (`MACHINE_BANKS=2`):
 | `lib/c-ports` | Submodule: Mark Ogden's C ports of Intel's PL/M-80 tools (https://github.com/ogdenpm/c-ports), built on the host for DRI's PL/M programs (`src/machine/cpm/plm80/build.sh`); build only |
 | `lib/intel80tools` | Vendored: the reconstructed source of PL/M-80's run-time library `plm80.lib` (from https://github.com/ogdenpm/intel80tools); `UPSTREAM.md` gives the commit and terms |
 | `lib/dri-cpm` | Vendored: Digital Research's CP/M 2.2 sources and John Elliott's CP/M 3 build tree; `UPSTREAM.md` |
-| `lib/z80pack` | Vendored part of z80pack (Z80 core, z80asm, picosim disk images); `UPSTREAM.md` gives the commit and local changes |
+| `lib/z80pack` | Vendored part of z80pack (Z80 core, z80asm, its CP/M tools' sources, picosim disk images and the files on them without source); `UPSTREAM.md` gives the commit and local changes |
 | `lib/fatfs` | ChaN's FatFs R0.15a, vendored (see its README) |
 | `assets/logo/` | The startup logo (PNG used by the build, JPEG original) |
 | `assets/fonts/` | Terminus Font 10x20 and its bold face (SIL OFL 1.1) and misc-fixed 6x12 (public domain); see its README |
@@ -1329,8 +1329,9 @@ TinyUSB is MIT; pico-sdk's CMSIS headers are Apache-2.0.
 z80pack is © Udo Munk and others under the MIT license (`lib/z80pack/LICENSE`);
 `src/machine/machine.c` and `src/machine/z80pack/` follow its picosim, and its CPU core
 includes `log.h` (Apache-2.0). FatFs is © ChaN under a 1-clause BSD license
-(`lib/fatfs/LICENSE.txt`). The built-in disk images come from z80pack: CP/M
-2.2 and CP/M 3 are Digital Research's, redistributed under the right to use,
+(`lib/fatfs/LICENSE.txt`). The built-in CP/M 2.2 and CP/M 3 disks are built
+from Digital Research's sources (`lib/dri-cpm`), MP/M II and `Z80TESTS` come
+from z80pack: CP/M and MP/M are Digital Research's, redistributed under the right to use,
 distribute and modify CP/M and its derivatives that DRDOS, Inc. (Digital
 Research's successor) stated in 2022, widening Lineo's 2001 grant to "The
 Unofficial CP/M Web Site" (http://www.cpm.z80.de/license.html); the Z80 exercisers are Frank D. Cringle's, GPL-2.0 or later (their sources are

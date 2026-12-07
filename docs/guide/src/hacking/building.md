@@ -121,8 +121,10 @@ compiler and Python, and without the network:
 - `src/disks/diskimg_gen.py` puts the systems on the system tracks of
   blank images, adds the files, and compresses the images into the
   firmware. The few files no source exists for (DRI's XREF, INITDIR, HIST,
-  TRACE; picosim's VIEW and VT100DYN; MLOAD, SDIR, WordMaster) are vendored
-  one by one in `lib/z80pack/picosim/files`.
+  TRACE, SDIR and CP/M 2.2's SID 3.0; z80pack's VIEW and VT100DYN; MLOAD,
+  WordMaster) are vendored one by one in `lib/z80pack/picosim/files`, and
+  DRI's MAC, RMAC, LINK and LIB, released only as programs, come from
+  `lib/dri-cpm`.
 
 `src/machine/cpm/README.md` gives the details, and `lib/dri-cpm/UPSTREAM.md`
 lists the changes made to DRI's sources and what each built file was

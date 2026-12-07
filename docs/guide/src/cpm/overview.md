@@ -57,5 +57,7 @@ A>HWINFO
 
 Digital Research's own sources for CP/M 2.2 and CP/M 3, its tools and much
 else are on [The Unofficial CP/M Web Site](http://www.cpm.z80.de/) (its
-[source page](http://www.cpm.z80.de/source.html)). The disks here are
-built from z80pack's binaries, with BIOSes of this project's own.
+[source page](http://www.cpm.z80.de/source.html)). The firmware's build
+makes the CP/M 2.2 and CP/M 3 disks from those sources, with BIOSes of
+this project's own ([Building from source](../hacking/building.md#the-cpm-disks));
+MP/M II is z80pack's, with this project's XIOS.

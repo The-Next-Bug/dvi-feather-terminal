@@ -83,8 +83,8 @@ A-D, which never asks port 8, so the machine refuses it hard-disk images
 
 ## CP/M 3 (`cpm3/`)
 
-picosim's banked CP/M 3 disks are built in as `CPM31` (boot disk), `CPM32`
-(the second floppy's programs on an 8 MB disk, with WORMS, XLS, XPIP,
+Banked CP/M 3 is built in as `CPM31` (boot disk), `CPM32` (the programs
+of picosim's second floppy on an 8 MB disk, with WORMS, XLS, XPIP,
 XERA, MEM, HWINFO, AYTEST, AYPLAY and its tunes, AYTRACK added; HWINFO and
 AYTEST also on `CPM31`) and `CPM3GEN` (bd f8w). Since bd y6u.13 they are
 made from blank images: `CPM31` from `@FD` with CP/M 3's boot loader
@@ -133,7 +133,8 @@ default, A:, B:; COM before SUB; temporary files on B:; bd f8w.9).
 - `cpm3/dri3.py` (run by `cpm3/build.sh` first; bd y6u.11): CP/M 3's own
   parts from DRI's sources, John Elliott's build tree (`lib/dri-cpm/cpm3`,
   the 1998 release picosim's binaries are): his `MAKEFILE`'s recipes as a
-  list of steps, each a cpmrun session with `CPM31` on A:, a blank work
+  list of steps, each a cpmrun session with picosim's `cpm3-1.dsk` on A:
+  (only to run the tools), a blank work
   disk with the step's sources on B: and the tree's RMAC, MAC and LINK on
   C: (8" disks: a step carries only what it needs; sources joined as
   DOS's COPY joins text, up to each ^Z). Assembler error lines, LINK's
@@ -149,10 +150,15 @@ default, A:, B:; COM before SUB; temporary files on B:; bd f8w.9).
   assembler (bd y6u.5): `DUMP`, `HEXCOM`, `SAVE` (an RSX that picosim's
   GENCOM puts on an empty program) and `SID` on `CPM31`, `COPYSYS` and
   `PATCH` on `CPM32`, all with the system attribute as picosim's
-  (`diskimg_gen.py --file NAME[SYS]`). picosim's three changes to DRI's
-  sources (CP/M 2.2's rubout, CPMLDR's sign-on, COPYSYS's skew) are
-  marked local changes in `lib/dri-cpm` (its `UPSTREAM.md`, which also
-  says what stays a binary and why).
+  (`diskimg_gen.py --file NAME[SYS]`); and the PL/M programs (bd
+  y6u.8): DATE, DEVICE, DIR, ED, ERASE, GENCOM, GENCPM, GET, HELP (and
+  HELP.HLP), PIP, PUT, RENAME, SET, SETDEF, SHOW, SUBMIT and TYPE, each by
+  its `*.MAK` with the PL/M-80 toolchain on the host (`plm80/build.sh`),
+  GET, PUT, SET and SUBMIT with their RSXes. picosim's three changes to
+  DRI's sources (CP/M 2.2's rubout, CPMLDR's sign-on, COPYSYS's skew) are
+  marked local changes in `lib/dri-cpm`, as are ours (SYSGEN's and
+  COPYSYS's drives A-H and system-track check, bd y6u.14, y6u.16; its
+  `UPSTREAM.md` lists them and says what stays a binary and why).
 
 `diskimg_gen.py --edit IMAGE` changes a raw image in place (`--delete`,
 `--file`, `--extract`), for the work disks.

@@ -79,6 +79,9 @@ REFERENCE = {
 
 # Outputs --compare lets differ from picosim's, with the reason.
 EXPECTED_DIFFERENCES = {
+    "COPYSYS.COM": "our local changes (drives A-H, the system track check, the default "
+                   "source drive selected, a bad name asked again; bd y6u.16); without "
+                   "them picosim's byte for byte",
     "HELP.HLP": "MINHLP writes what memory held into bytes nothing reads: the record "
                 "and offset words of the index's two $ (end) entries and the last "
                 "record after the text (Elliott ran it under ZXCC; text and index the same)",

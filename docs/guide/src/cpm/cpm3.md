@@ -20,8 +20,9 @@ and boot. Mount `CPM22` on A: again to go back.
   `DATE`, `DIR` and `SHOW`, `SETDEF [US]`, `[UK]` and `[YMD]` for the date
   format, and a CCP fix (after a failed command, a `:` command on the same
   line is skipped). The firmware's build makes the BDOS, the CCP, the
-  loader and every utility but `INITDIR`, `HIST` and `TRACE` from those
-  sources, and the disks from blank ones ([Building from
+  loader and every utility but `INITDIR`, `XREF`, `HIST` and `TRACE` from
+  those sources (DRI released `MAC`, `RMAC`, `LINK`, `LIB` and `XREF` only
+  as programs), and the disks from blank ones ([Building from
   source](../hacking/building.md#the-cpm-disks)).
 
 ## Search path and defaults
