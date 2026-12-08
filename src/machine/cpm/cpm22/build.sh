@@ -20,10 +20,8 @@ set -euo pipefail
 out="$1"
 msize="$2"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$here/../../../.."
+. "$here/../common.sh"
 src="$root/lib/dri-cpm/cpm22"
-python="${PYTHON:-python3}"
-edit() { "$python" "$root/src/disks/diskimg_gen.py" --edit "$@"; }
 work="$out/work"
 mkdir -p "$work"
 

@@ -24,7 +24,7 @@ set -euo pipefail
 
 out="$1"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$here/../../../.."
+. "$here/../common.sh"
 cports="$root/lib/c-ports"
 libsrc="$root/lib/intel80tools/plm80.lib_all.src"
 mkdir -p "$out"
@@ -81,7 +81,7 @@ done
 work="$out/plm80lib"
 rm -rf "$work"
 mkdir -p "$work"
-"${PYTHON:-python3}" - "$libsrc" "$work" <<'EOF'
+"$python" - "$libsrc" "$work" <<'EOF'
 import os, sys
 src, work = sys.argv[1], sys.argv[2]
 with open(src, "rb") as f:

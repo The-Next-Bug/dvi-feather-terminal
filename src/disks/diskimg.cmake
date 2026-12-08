@@ -163,7 +163,7 @@ set(PLM80_TOOLS ${PLM80_OUT}/plm80c ${PLM80_OUT}/asm80 ${PLM80_OUT}/link ${PLM80
 add_custom_command(
   OUTPUT ${PLM80_TOOLS}
   COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} PYTHON=${Python3_EXECUTABLE} ${PLM80_DIR}/build.sh ${PLM80_OUT}
-  DEPENDS ${PLM80_DIR}/build.sh ${_cports_sources}
+  DEPENDS ${PLM80_DIR}/build.sh ${CPM_DIR}/common.sh ${_cports_sources}
     ${CMAKE_CURRENT_LIST_DIR}/../../lib/intel80tools/plm80.lib_all.src
   COMMENT "Building the PL/M-80 toolchain (c-ports) and plm80.lib"
   VERBATIM)
@@ -217,7 +217,7 @@ add_custom_command(
     ${CPM3_OUT}/cpmldr.rel ${_dri3_outputs}
   COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} PYTHON=${Python3_EXECUTABLE} PLM80=${PLM80_OUT}
     ${CPM3_DIR}/build.sh ${CPM3_OUT}
-  DEPENDS ${PLM80_TOOLS} ${CPM3_DIR}/build.sh ${CPM3_DIR}/cpmrun.c ${CPM3_DIR}/sysgen.run ${CPM3_DIR}/bnkbios3.asm
+  DEPENDS ${PLM80_TOOLS} ${CPM3_DIR}/build.sh ${CPM_DIR}/common.sh ${CPM3_DIR}/cpmrun.c ${CPM3_DIR}/sysgen.run ${CPM3_DIR}/bnkbios3.asm
     ${CPM3_DIR}/gencpm.dat ${CPM3_DIR}/profile.sub ${CPM3_DIR}/readme.txt ${CPM3_DIR}/dri3.py
     ${_dri_cpm3_sources} ${DISKIMG_GEN} ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.c
     ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.h ${_machine_sources}
@@ -249,7 +249,7 @@ add_custom_command(
   OUTPUT ${CPM22_OUT}/ccpbdos.bin ${_dri22_outputs}
   COMMAND ${CMAKE_COMMAND} -E env CPMRUN=${CPM3_OUT}/cpmrun PYTHON=${Python3_EXECUTABLE}
     PLM80=${PLM80_OUT} ${CPM_DIR}/cpm22/build.sh ${CPM22_OUT} ${CPM22_MSIZE}
-  DEPENDS ${CPM_DIR}/cpm22/build.sh ${CPM_DIR}/cpm22/mac.run ${CPM_DIR}/cpm22/dri22.py
+  DEPENDS ${CPM_DIR}/cpm22/build.sh ${CPM_DIR}/common.sh ${CPM_DIR}/cpm22/mac.run ${CPM_DIR}/cpm22/dri22.py
     ${CPM3_DIR}/dri3.py ${CPM_DIR}/hex2bin.py ${_dri_cpm22_sources} ${PLM80_TOOLS}
     ${CPM3_OUT}/cpmrun ${DISKIMG_GEN} ${Z80PACK_DIR}/picosim/disks/cpm22.dsk
   COMMENT "Assembling CP/M 2.2's CCP and BDOS and building its utilities from DRI's sources"
@@ -264,14 +264,14 @@ add_custom_command(
   COMMAND ${CMAKE_COMMAND} -E make_directory ${F83_OUT}
   COMMAND ${CMAKE_COMMAND} -E env CPMRUN=${CPM3_OUT}/cpmrun PYTHON=${Python3_EXECUTABLE}
     ${F83_SRC}/build.sh ${F83_OUT}
-  DEPENDS ${F83_SRC}/build.sh ${F83_SRC}/f83.run ${F83_SRC}/viewdrv.fth ${F83_SRC}/ay.fth
+  DEPENDS ${F83_SRC}/build.sh ${CPM_DIR}/common.sh ${F83_SRC}/f83.run ${F83_SRC}/viewdrv.fth ${F83_SRC}/ay.fth
     ${F83_DIR}/F83.COM
     ${CPM3_OUT}/cpmrun ${DISKIMG_GEN} ${Z80PACK_DIR}/picosim/disks/cpm22.dsk
   COMMENT "Patching F83.COM's VIEW (F83 on the Z80 machine)"
   VERBATIM)
 
 set(MPM_DIR "${CPM_DIR}/mpm")
-set(MPM_DEPENDS ${MPM_DIR}/build.sh ${MPM_DIR}/bnkxios.mac ${CPM3_OUT}/cpmrun ${CPM_OUT}/z80asm
+set(MPM_DEPENDS ${MPM_DIR}/build.sh ${CPM_DIR}/common.sh ${MPM_DIR}/bnkxios.mac ${CPM3_OUT}/cpmrun ${CPM_OUT}/z80asm
   ${DISKIMG_GEN} ${Z80PACK_DIR}/picosim/disks/mpm-1.dsk ${Z80PACK_DIR}/picosim/disks/mpm-2.dsk
   ${Z80PACK_DIR}/picosim/srcmpm/boot.asm ${Z80PACK_DIR}/picosim/srcmpm/mpmldr.bin)
 set(MPM_LAYOUTS ${DISKIMG_BANKS}) # banks; made in mpm<banks>/

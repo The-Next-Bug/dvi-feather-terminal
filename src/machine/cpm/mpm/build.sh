@@ -29,11 +29,10 @@ set -euo pipefail
 out="$1"
 banks="$2"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$here/../../../.."
+. "$here/../common.sh"
 z80pack="$root/lib/z80pack"
 disks="$z80pack/picosim/disks"
 srcmpm="$z80pack/picosim/srcmpm"
-edit() { "${PYTHON:-python3}" "$root/src/disks/diskimg_gen.py" --edit "$@"; }
 work="$out/mpmwork"
 mkdir -p "$work"
 [[ "$banks" =~ ^[1-7]$ ]] || { echo "build.sh: BANKS must be 1-7, not $banks" >&2; exit 1; }
@@ -114,7 +113,7 @@ edit "$work/b.dsk" --extract MPM.SYS "$out/mpm.sys" --extract BNKXIOS.SPR "$work
 
 # The XIOS's common part (COMMONBASE, its first jump's target) must be
 # above the common base, C000H: it runs with any bank selected.
-"${PYTHON:-python3}" - "$out/gensys.log" "$work/bnkxios.spr" <<'PY'
+"$python" - "$out/gensys.log" "$work/bnkxios.spr" <<'PY'
 import re, sys
 log = open(sys.argv[1], 'rb').read().decode('ascii', 'replace')
 at = re.findall(r'BNKXIOS SPR  ([0-9A-F]{4})H', log)
@@ -133,7 +132,7 @@ PY
 (cd "$work" && "${Z80ASM:?}" -T -sn -p0 -fb -l"$work/boot.lis" -o"$work/boot.bin" "$srcmpm/boot.asm") > "$work/z80asm.log" 2>&1 ||
   { cat "$work/z80asm.log" >&2; exit 1; }
 cp "$disks/mpm-1.dsk" "$out/mpm1.dsk"
-"${PYTHON:-python3}" - "$out/mpm1.dsk" "$work/boot.bin" "$srcmpm/mpmldr.bin" <<'PY'
+"$python" - "$out/mpm1.dsk" "$work/boot.bin" "$srcmpm/mpmldr.bin" <<'PY'
 import sys
 image, boot, ldr = sys.argv[1], open(sys.argv[2], 'rb').read(), open(sys.argv[3], 'rb').read()
 if len(boot) > 128 or len(ldr) > 51 * 128:
