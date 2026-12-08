@@ -1,10 +1,11 @@
 # keyview (bd c0e.1.6): the platform without the terminal: video, the USB
 # host and its key events, each event drawn as a line. A hardware check for
 # the key events and the second program dvt_program, the cold-code split
-# and the SRAM check are proven on. Built on every board; not in the
-# release ZIP (user, 2026-12-08: only the terminal is packaged). Its start
-# screen installs FIRMWARE.UF2 (bd c0e.1.8: fwpanel, fatfs, the stick).
-dvt_program(keyview SOURCES keyview.c usbname.c COLD_CODE)
+# and the SRAM check are proven on. Its start screen installs FIRMWARE.UF2
+# (bd c0e.1.8: fwpanel, fatfs, the stick). Not in the default build (EXTRA,
+# bd c0e.1.9): PROGRAMS=keyview scripts/build.sh; not in the release ZIP
+# (user, 2026-12-08: only the terminal is packaged).
+dvt_program(keyview SOURCES keyview.c usbname.c COLD_CODE EXTRA)
 target_compile_definitions(keyview PRIVATE
   KEYVIEW_BOARD="${PICO_BOARD}"
   # Nothing prints floating point.

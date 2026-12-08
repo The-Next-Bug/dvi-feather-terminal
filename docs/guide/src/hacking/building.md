@@ -68,23 +68,47 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=hstx_test` (default: all of them) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but [keyview](#keyview)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
-It builds every program in `apps/` (the terminal, `dvi_terminal`; the
-HSTX test pattern, `hstx_test`; and `keyview`, which shows each key event
-of a USB keyboard as a line: down or up, the HID usage and its name, the
-modifiers, the time; the keys held and the lock LEDs on the bottom line;
-it starts with a screen where U, within 10 seconds, installs `FIRMWARE.UF2`
-from the SD card or a USB stick, as SET-UP's U does, which is the way back
-to the terminal on a board without a BOOTSEL button),
-each as `<program>.uf2`, `.bin`, `.elf`,
+It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
+HSTX test pattern, `hstx_test`; `keyview` (below) only when asked for.
+Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
 which fails the build if code that must never read the flash could reach
 code or data left there (the firmware update's final copy, the video core,
 the clock change, the flash writes). The release ZIP has only the
 terminal.
+
+### keyview
+
+`keyview` is a hardware check for USB keyboards, and the second program
+on the platform the terminal is built on: it shows each key event as a
+line (the time, down or up, the HID usage and its name, the modifiers
+after it), the keys held and the lock LEDs on the bottom line. Caps, Num
+and Scroll Lock toggle the keyboard's LEDs; no key does anything else. It
+reads the terminal's saved Display, Colors and Palette and never writes
+the settings, so the terminal finds them as it left them.
+
+It is not in the default build, nor in CI's or the release ZIP. Build it
+for a board by naming it:
+
+```bash
+TARGET=frankless PROGRAMS=keyview scripts/build.sh
+```
+
+which writes `build/frankless/keyview.uf2` (`PROGRAMS="dvi_terminal
+keyview"` builds both). To put it on the board, copy it to the SD card or
+a USB stick as `FIRMWARE.UF2` and use SET-UP's U, or use BOOTSEL.
+
+It starts with a screen for 10 seconds: U there installs `FIRMWARE.UF2`
+from the SD card or a USB stick, as SET-UP's U does; any other key starts
+keyview at once. That is the way back to the terminal, also on a board
+without a BOOTSEL button: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
+restart and press U. The bottom line says how many keyboards it sees and
+whether a stick is mounted, so U is seen before the time runs out; N or
+Esc in the update goes back to the start screen, its countdown restarted.
 
 ## Build options
 

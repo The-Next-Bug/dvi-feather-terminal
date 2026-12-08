@@ -4,7 +4,7 @@
 # libraries, link options) stays in its CMakeLists.txt.
 
 # dvt_program(<target> SOURCES <source>... [COLD_CODE] [STDIO_UART]
-#             [CARD_NAME <8.3 name>] [REQUIRES <feature>...])
+#             [CARD_NAME <8.3 name>] [REQUIRES <feature>...] [EXTRA])
 #
 # Makes the executable <target> (outputs <target>.uf2, .elf, .bin, .dis,
 # .elf.map next to the build's top, where scripts/build.sh, CI and
@@ -28,10 +28,13 @@
 #               scripts/build.sh, and the rest of the board's build goes
 #               on: the caller follows dvt_program with
 #               if(NOT TARGET <target>) return() endif().
+#   EXTRA       not in the default build (bd c0e.1.9: keyview): left out
+#               of "all" (EXCLUDE_FROM_ALL), built by scripts/build.sh only
+#               when named in PROGRAMS.
 # The program is recorded for scripts/build.sh in <build>/programs.txt
 # (dvt_programs_written).
 function(dvt_program target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART" "CARD_NAME" "SOURCES;REQUIRES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART;EXTRA" "CARD_NAME" "SOURCES;REQUIRES")
   set(missing "")
   foreach(feature IN LISTS arg_REQUIRES)
     if(feature STREQUAL "PSRAM")
@@ -50,6 +53,9 @@ function(dvt_program target)
     return()
   endif()
   add_executable(${target} ${arg_SOURCES})
+  if(arg_EXTRA)
+    set_target_properties(${target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+  endif()
   set_target_properties(${target} PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
     ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
@@ -83,6 +89,9 @@ function(dvt_program target)
   if(arg_CARD_NAME)
     string(APPEND record " card=${arg_CARD_NAME}")
   endif()
+  if(arg_EXTRA)
+    string(APPEND record " extra=1")
+  endif()
   set_property(GLOBAL APPEND PROPERTY DVT_PROGRAMS "${record}")
 endfunction()
 
@@ -92,8 +101,8 @@ endfunction()
 # skipped (REQUIRES not met: needs=<features>, comma separated);
 # the source dir (apps/<name>, absolute) is where
 # scripts/check_sram_only.py finds the program's sram_check.txt (bd
-# c0e.1.3); then card=<name> (CARD_NAME). scripts/build.sh reads it (bd
-# c0e.1.4).
+# c0e.1.3); then card=<name> (CARD_NAME) and extra=1 (EXTRA: built only
+# when named). scripts/build.sh reads it (bd c0e.1.4).
 function(dvt_programs_written)
   get_property(programs GLOBAL PROPERTY DVT_PROGRAMS)
   list(JOIN programs "\n" text)

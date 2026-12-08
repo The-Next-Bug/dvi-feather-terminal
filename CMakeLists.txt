@@ -196,8 +196,9 @@ target_compile_definitions(dvt_usb PRIVATE
   USB_WA_CONTROL_WAIT=$<BOOL:${USB_WA_CONTROL_WAIT}>)
 
 # The programs (dvt_program, cmake/program.cmake): the terminal, the HSTX
-# test pattern and keyview (key events on the screen, bd c0e.1.6);
-# programs.txt lists them for scripts/build.sh.
+# test pattern and keyview (key events on the screen, bd c0e.1.6; built
+# only when asked for, bd c0e.1.9); programs.txt lists them for
+# scripts/build.sh.
 add_subdirectory(apps/terminal)
 add_subdirectory(apps/hstx_test)
 add_subdirectory(apps/keyview)

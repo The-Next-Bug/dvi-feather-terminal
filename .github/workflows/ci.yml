@@ -151,7 +151,6 @@ jobs:
           path: |
             build/${{ matrix.target }}/dvi_terminal.uf2
             build/${{ matrix.target }}/hstx_test.uf2
-            build/${{ matrix.target }}/keyview.uf2
             build/${{ matrix.target }}/dvi_terminal.bin
             build/${{ matrix.target }}/dvi_terminal.elf
             build/${{ matrix.target }}/dvi_terminal.dis

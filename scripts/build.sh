@@ -8,8 +8,9 @@
 # Environment overrides:
 #   TARGET          board: boards/<TARGET>.h (default: pico2-dvi-sock)
 #   PROGRAMS        programs to build, space separated (default: every
-#                   program the board can run; an unknown name, or one the
-#                   board lacks a feature for, is an error)
+#                   program the board can run but the extras, dvt_program
+#                   EXTRA, such as keyview: PROGRAMS=keyview; an unknown
+#                   name, or one the board lacks a feature for, is an error)
 #   EXPERIMENTAL    1 to build a board in boards/experimental/ (untested,
 #                   not built by CI: boards/experimental/README.md)
 #   BUILD_DIR       output root; the build lands in BUILD_DIR/TARGET (default: build)
@@ -82,24 +83,30 @@ mkdir -p "$out"
 # <source dir> [key=value...]" a line (cmake/program.cmake).
 # A program needing a feature the board lacks (dvt_program REQUIRES, bd
 # c0e.1.5) is "skipped": not built, and an error only when named.
+# An extra (dvt_program EXTRA, bd c0e.1.9) is built only when named.
 declare -A kind card needs
 known=()
 runnable=()
 skipped=()
+extras=()
 while read -r name k _ rest; do
   [[ -n "$name" ]] || continue
   known+=("$name")
   kind[$name]="$k"
   card[$name]=""
   needs[$name]=""
+  extra=0
   for kv in $rest; do
     case "$kv" in
       card=*) card[$name]="${kv#card=}" ;;
       needs=*) needs[$name]="${kv#needs=}" ;;
+      extra=1) extra=1 ;;
     esac
   done
   if [[ "$k" == skipped ]]; then
     skipped+=("$name")
+  elif [[ "$extra" == 1 ]]; then
+    extras+=("$name")
   else
     runnable+=("$name")
   fi
@@ -120,7 +127,10 @@ if [[ -n "${PROGRAMS:-}" ]]; then
   build_targets=(--target "${programs[@]}")
 else
   programs=("${runnable[@]}")
-  build_targets=() # all: skipped programs have no target
+  build_targets=() # all: skipped programs have no target, extras are not in it
+  for name in "${extras[@]}"; do
+    echo "not built by default: $name (PROGRAMS=$name builds it)"
+  done
   for name in "${skipped[@]}"; do
     echo "skipped: $name (needs ${needs[$name]}, which $TARGET lacks)"
   done
