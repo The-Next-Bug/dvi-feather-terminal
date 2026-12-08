@@ -12,6 +12,8 @@ used). The project's own code is under the MIT license, in `LICENSE`.
 | [TinyUSB](https://github.com/hathach/tinyusb) (`lib/tinyusb`) | USB host: keyboards, USB sticks | MIT | `licenses/tinyusb-MIT.txt` |
 | [z80pack](https://github.com/udo-munk/z80pack) | Z80 CPU core, disk controller, assembler, CP/M and disk images, vendored (`lib/z80pack`, see its `UPSTREAM.md`); `src/machine/machine.c` and `src/machine/z80pack/` follow its picosim | MIT | `licenses/z80pack-MIT.txt` |
 | z80pack `z80core/log.h` (David McNaughton, from ESP-IDF) | Logging macros compiled into the CPU core | Apache-2.0 | `licenses/Apache-2.0.txt` |
+| [MAME](https://github.com/mamedev/mame)'s AY-3-8910 emulation (`src/devices/sound/ay8910.cpp`, Couriersud) | `src/sound/ay8910.c`'s noise generator and envelope are derived from it | BSD-3-Clause (that file's; MAME as a whole is GPL, and no other MAME code is used) | `licenses/MAME-ay8910-BSD-3-Clause.txt` |
+| [Ayumi](https://github.com/true-grue/ayumi) (Peter Sovietov) | the AY-3-8910's measured output levels in `src/sound/ay8910.c` | MIT | `licenses/Ayumi-MIT.txt` |
 | [FatFs](http://elm-chan.org/fsw/ff/) R0.15a (ChaN) | FAT file system on the SD card (`lib/fatfs`) | 1-clause BSD | `licenses/FatFs-BSD-1-Clause.txt` |
 | [Terminus Font](https://terminus-font.sourceforge.net/) 8x16 (Dimitar Toshkov Zhekov) | 80-column glyphs (the generated table is a derivative) | SIL OFL 1.1 | `licenses/Terminus-OFL-1.1.txt` |
 | misc-fixed 6x12, 6x10 and 6x13 (X.Org) | 132-column glyphs | Public domain | - |
