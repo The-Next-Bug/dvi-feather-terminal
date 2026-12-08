@@ -2,7 +2,9 @@
 # host and its key events, each event drawn as a line. A hardware check for
 # the key events and the second program dvt_program, the cold-code split
 # and the SRAM check are proven on. Its start screen installs FIRMWARE.UF2
-# (bd c0e.1.8: fwpanel, fatfs, the stick). Not in the default build (EXTRA,
+# (bd c0e.1.8: fwpanel, fatfs, the stick). Its keys go to the event list
+# or its menu (bd c0e.6.4: keyroute.c, the menu's through vtkeys.c and
+# panel.c), the menu opened by Ctrl+Alt+Del held. Not in the default build (EXTRA,
 # bd c0e.1.9): PROGRAMS=keyview scripts/build.sh; not in the release ZIP
 # (user, 2026-12-08: only the terminal is packaged).
 dvt_program(keyview SOURCES keyview.c usbname.c COLD_CODE EXTRA)
@@ -21,6 +23,7 @@ target_link_libraries(keyview
   dvt_screen
   dvt_settings
   dvt_storage
+  dvt_term
   dvt_ui
   dvt_usb
   dvt_video
@@ -29,6 +32,7 @@ target_link_libraries(keyview
   hardware_flash
   hardware_spi
   hardware_vreg
+  hardware_watchdog
   pico_multicore
   pico_stdlib
   tinyusb_host

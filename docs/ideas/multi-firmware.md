@@ -151,11 +151,19 @@ would be a separate project.
 - P6 Raw key events and a host-key policy (bd c0e.6; the mouse split off
   as c0e.11): keyboard.c only made VT100 bytes. Now key events are the
   keyboard's one interface (src/input/hidkeys.c) and the terminal makes
-  its bytes of them (src/term/vtkeys.c); the host key is still open.
+  its bytes of them (src/term/vtkeys.c).
   Guests need key down/up with HID usage and modifiers (the TRS-80's
-  matrix at 3800h; PC scan codes on port 60h). One reserved key
-  opens the platform menu; the rest go to the guest (PCs use F1-F10; the
-  TRS-80 has BREAK and CLEAR). Open: which key. Also a USB boot mouse
+  matrix at 3800h; PC scan codes on port 60h). How the platform menu
+  opens is each program's choice, not the platform's (user, 2026-12-08;
+  bd c0e.6.4): the platform gives a menu request and the key-focus
+  switch (menu keys to its text UI, ups for the guest's held keys). The
+  terminal and CP/M machine keep F12/Pause and CSI ? 999 ~; an x86
+  firmware might take a BIOS-style hot key during its boot window and/or
+  a guest port write (a DOS SETUP.COM). Every guest also gets an
+  escape from a hang, a platform hook whose keys the program sets (a
+  chord, at once or held, passed to the guest or not); by default
+  Ctrl+Alt+Del held 2-3 s, a short press staying the guest's (the PC's
+  warm boot); the terminal's counterpart is F11. Also a USB boot mouse
   (usbkbd takes boot keyboards only; DOS and Windows want a mouse).
   Prior art: frank-386's drivers/usbhid (usbhid_get_key_action: HID
   usage + down/up from a queue; usbhid_get_mouse_event: accumulated
@@ -233,7 +241,6 @@ its framebuffer/composer idea.
 
 ## Open decisions
 
-- The host key that opens the platform menu inside a guest.
 - Sock audio: PWM on a free GPIO, or none without a DAC.
 - x86 BIOS: a real ROM or services in C.
 - Output: native timing switches (authentic, resync on each change) or

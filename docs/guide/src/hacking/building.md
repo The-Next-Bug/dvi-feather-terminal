@@ -87,9 +87,9 @@ terminal.
 on the platform the terminal is built on: it shows each key event as a
 line (the time, down or up, the HID usage and its name, the modifiers
 after it), the keys held and the lock LEDs on the bottom line. Caps, Num
-and Scroll Lock toggle the keyboard's LEDs; no key does anything else. It
-reads the terminal's saved Display, Colors and Palette and never writes
-the settings, so the terminal finds them as it left them.
+and Scroll Lock toggle the keyboard's LEDs. It reads the terminal's saved
+Display, Colors and Palette and never writes the settings, so the
+terminal finds them as it left them.
 
 It is not in the default build, nor in CI's or the release ZIP. Build it
 for a board by naming it:
@@ -109,6 +109,21 @@ without a BOOTSEL button: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
 restart and press U. The bottom line says how many keyboards it sees and
 whether a stick is mounted, so U is seen before the time runs out; N or
 Esc in the update goes back to the start screen, its countdown restarted.
+
+While the events run, hold **Ctrl+Alt+Del** for 2 seconds for keyview's
+menu: **U** the firmware update as above, **R** restarts the board, **Esc**
+or **Return** goes back to the events where they were. A shorter press is
+an event like any other. The events show what a program behind a menu
+gets from the keyboard: Ctrl, Alt and Del going down, then their ups when
+the menu takes the keys, and nothing of the keys that close it.
+
+The keys are routed by `src/input/keyroute.c`, which a program that runs
+a guest (an emulated machine) shares: it gives the key events either to
+the guest or to the program's menu, so that each sees whole key presses,
+and it watches for the escape chord, which the program sets (the key,
+its modifiers, at once or after a hold, whether the guest sees it too, or
+none). How else the menu opens, at start or by the guest, is up to the
+program.
 
 ## Build options
 
