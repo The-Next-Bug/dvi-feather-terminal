@@ -1,5 +1,6 @@
-# Build the DVI terminal firmware, and the WiFi modem's (Zimodem), on GitHub
-# Actions (bd c8q) from the same scripts as a local build. The toolchain comes from
+# Build the firmware programs (apps/: the terminal, hstx_test; extras such
+# as keyview only when named, so not here), and the WiFi modem's (Zimodem),
+# on GitHub Actions (bd c8q) from the same scripts as a local build. The toolchain comes from
 # scripts/setup-toolchain.sh at toolchain.env's pinned versions and is
 # cached in .toolchain/ (keyed on toolchain.env and pico-sdk's commit,
 # which picotool is built against).
@@ -145,16 +146,18 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
       - run: scripts/lint.sh build/${{ matrix.target }}
+      # Every program build.sh built (build-info.txt's programs=; the folder
+      # is fresh, so these match only those): <program>.uf2/.bin/.elf/.dis/
+      # .elf.map. FIRMWARE.UF2, the terminal's card copy, is left out.
       - uses: actions/upload-artifact@v7
         with:
           name: build-${{ matrix.target }}
           path: |
-            build/${{ matrix.target }}/dvi_terminal.uf2
-            build/${{ matrix.target }}/hstx_test.uf2
-            build/${{ matrix.target }}/dvi_terminal.bin
-            build/${{ matrix.target }}/dvi_terminal.elf
-            build/${{ matrix.target }}/dvi_terminal.dis
-            build/${{ matrix.target }}/dvi_terminal.elf.map
+            build/${{ matrix.target }}/*.uf2
+            build/${{ matrix.target }}/*.bin
+            build/${{ matrix.target }}/*.elf
+            build/${{ matrix.target }}/*.dis
+            build/${{ matrix.target }}/*.elf.map
             build/${{ matrix.target }}/build-info.txt
             build/${{ matrix.target }}/compile.log
           retention-days: 30
@@ -265,7 +268,8 @@ jobs:
           retention-days: 30
 
   # The release ZIP from every board's build, the modem's firmware and the
-  # guide.
+  # guide. Only the terminal is packaged (bd c0e.1.7, user 2026-12-08): the
+  # other programs are in the build-<target> artifacts only.
   package:
     runs-on: ubuntu-24.04
     needs: [test, build, zimodem, zimodem-xhc3f, docs]
@@ -303,7 +307,8 @@ jobs:
           retention-days: 90
 
   # v* tags: a GitHub Release with the ZIP and the guide's ZIP, CHANGES.md
-  # as its notes.
+  # as its notes. One tag for every firmware (user, 2026-12-07): a program
+  # packaged later gets its own ZIP in the same release, at the same version.
   release:
     runs-on: ubuntu-24.04
     needs: [package]
