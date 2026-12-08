@@ -1,24 +1,32 @@
 #ifndef USBKBD_H
 #define USBKBD_H
 
-// USB keyboards on the native USB port (TinyUSB host, boot protocol),
-// translated by keyboard.c. Runs on core 0 from the main loop.
+// USB keyboards on the native USB port (TinyUSB host, boot protocol). Its
+// one output is key events (hidkeys.h: a usage going down or up), which the
+// program turns into what it needs (the terminal: src/term/vtkeys.c). Runs
+// on core 0 from the main loop.
 //
 // The port must be powered: in host mode the board does not switch 5 V onto
 // the USB connector's VBUS itself (see README, "USB keyboard").
 
-#include "keyboard.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-// Start the USB host. Keys are passed to output as VT100 byte sequences.
-// The SET-UP key (F12 or Pause) calls setup instead.
-void usbkbd_init(kbd_output_t output, kbd_setup_t setup, void *ctx);
+#include "hidkeys.h"
 
-// F11 calls reset instead of sending a sequence (kbd_set_reset_key): the
-// Z80's reset, or terminal mode's dial.
-void usbkbd_set_reset_key(kbd_setup_t reset);
+// Start the USB host. Every key down and up on every keyboard is passed to
+// on_key (with ctx), from inside the USB stack (usbkbd_poll, or a USB
+// stick's transfer running it); when a keyboard goes, an up for each key
+// it still held.
+void usbkbd_init(key_event_fn on_key, void *ctx);
 
-// Run the USB host stack and key repeat. Call often from the main loop.
-void usbkbd_poll(const kbd_modes_t *modes);
+// The lock LEDs (HIDKEYS_LED_*) for every keyboard: sent from usbkbd_poll
+// once nothing is being set up, and to each keyboard that attaches.
+void usbkbd_set_leds(uint8_t leds);
+
+// Run the USB host stack. Call often from the main loop.
+void usbkbd_poll(void);
 
 // Keyboards (HID boot keyboard interfaces) currently attached.
 unsigned usbkbd_count(void);

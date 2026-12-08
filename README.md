@@ -1075,6 +1075,7 @@ needed.
 ```sh
 git submodule update --init          # pico-sdk, TinyUSB, Zimodem and c-ports (not pico-sdk's submodules; z80pack is vendored)
 scripts/setup-toolchain.sh           # CMake, Arm GNU Toolchain, picotool, clang-tidy
+scripts/all.sh                       # everything CI does in one call: disks, tests, every board, lint, guide, ZIP
 scripts/test.sh                      # host unit tests
 scripts/build.sh                     # -> build/pico2-dvi-sock/dvi_terminal.uf2, build-info.txt
 scripts/package.sh                   # every built target -> dist/dvi-terminal-<rev>.zip, dist/CHANGES.md
@@ -1149,7 +1150,8 @@ clocks.
   cell with the attributes applied, and each cell's colors:
   `src/render/raster.c`, driven by `video_update` in `src/video/video.c`), and the USB
   keyboard: TinyUSB host (`src/usb/usbkbd.c`) with boot protocol reports turned
-  into VT100 key codes (`src/input/keyboard.c`). In CP/M mode it also runs the
+  into key events (`src/input/hidkeys.c`) and those into VT100 key codes
+  (`src/term/vtkeys.c`). In CP/M mode it also runs the
   Z80.
 - **Core 1** composes each scanline from those into RGB565 pixels a couple
   of lines ahead of the DMA, inverts the cursor cell in the blink-on phase,

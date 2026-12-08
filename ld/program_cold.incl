@@ -1,0 +1,5 @@
+/* A program's own cold code (bd c0e.1.2): the default, for programs with
+   none. ld/section_copy_to_ram_rodata.incl INCLUDEs program_cold.incl,
+   found through the linker's -L paths; dvt_program (cmake/program.cmake)
+   puts apps/<name>/ld ahead of ld/, so a program's own
+   apps/<name>/ld/program_cold.incl is found before this one. */

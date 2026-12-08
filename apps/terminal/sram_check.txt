@@ -1,0 +1,14 @@
+# scripts/check_sram_only.py's settings for the terminal (bd c0e.1.3); the
+# format is in its docstring.
+
+# Every platform root the terminal links: one renamed or dropped fails the
+# check instead of going unchecked (audio_irq only on boards with a DAC).
+require fwupdate_commit_image core1_main dma_irq video_init
+require nvflash_retime nvflash_erase nvflash_program nvflash_read nvflash_write
+
+# main() between the clock change and XIP set up for it.
+window main video_init nvflash_retime
+
+# The WiFi modem's glue: stubs only without WIFI_MODEM, which may place
+# nothing.
+optional-cold *dvi_terminal.dir/modem_glue.c.o

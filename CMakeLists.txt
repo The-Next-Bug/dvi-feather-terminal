@@ -160,6 +160,7 @@ if(PSRAM_BANKS)
 endif()
 
 include(cmake/dvt.cmake)
+include(cmake/program.cmake)
 
 # The libraries (src/<name>, bd gr1), the RP2350 ones too. They do not
 # link the SDK's libraries, so they get here the code generation options
@@ -194,6 +195,11 @@ target_compile_definitions(dvt_usb PRIVATE
   USB_WA_POLL_PAUSE=$<BOOL:${USB_WA_POLL_PAUSE}>
   USB_WA_CONTROL_WAIT=$<BOOL:${USB_WA_CONTROL_WAIT}>)
 
-# The programs: the terminal and the HSTX test pattern.
+# The programs (dvt_program, cmake/program.cmake): the terminal, the HSTX
+# test pattern and keyview (key events on the screen, bd c0e.1.6; built
+# only when asked for, bd c0e.1.9); programs.txt lists them for
+# scripts/build.sh.
 add_subdirectory(apps/terminal)
 add_subdirectory(apps/hstx_test)
+add_subdirectory(apps/keyview)
+dvt_programs_written()

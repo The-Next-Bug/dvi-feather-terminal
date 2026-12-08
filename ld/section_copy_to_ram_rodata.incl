@@ -12,7 +12,11 @@
    *libdvt_<name>.a:<file>.c.o picks one object, *libdvt_<name>.a:* the
    whole library. A pattern that matches nothing leaves its code in SRAM
    without a word from the linker: scripts/check_sram_only.py fails the
-   build then.
+   build then, except for an archive the program does not link.
+
+   A program's own objects (apps/<name>/) go in its
+   apps/<name>/ld/program_cold.incl, INCLUDEd below (bd c0e.1.2); this file
+   holds the platform's libraries only.
 
    Code in flash may run only after nvflash_retime() and never on core 1,
    during a flash erase/program or in the firmware update's commit:
@@ -40,6 +44,8 @@ SECTIONS
         *libdvt_disks.a:diskimg.c.o(.text* .rodata*)
         *libdvt_disks.a:sdformat.c.o(.text* .rodata*)
         *libdvt_input.a:keyname.c.o(.text* .rodata*)
+        *libdvt_input.a:hidkeys.c.o(.text* .rodata*)
+        *libdvt_term.a:vtkeys.c.o(.text* .rodata*)
         *libdvt_settings.a:settings.c.o(.text* .rodata*)
         *libdvt_term.a:telnet.c.o(.text* .rodata*)
         *libdvt_term.a:dialwatch.c.o(.text* .rodata*)
@@ -47,12 +53,9 @@ SECTIONS
         *libdvt_term.a:unicode_table.c.o(.text* .rodata*)
         *libdvt_settings.a:uf2.c.o(.text* .rodata*)
         *libdvt_machine.a:machine.c.o(.rodata*)
-        *dvi_terminal.dir/hwinfo_glue.c.o(.text* .rodata*)
-        *dvi_terminal.dir/usblog_glue.c.o(.text* .rodata*)
-        *dvi_terminal.dir/printer_glue.c.o(.text* .rodata*)
-        *dvi_terminal.dir/modem_glue.c.o(.text* .rodata*)
-        *dvi_terminal.dir/telnet_glue.c.o(.text* .rodata*)
-        *dvi_terminal.dir/status.c.o(.text* .rodata*)
+        /* The program's own objects (bd c0e.1.2): apps/<name>/ld/, or
+           ld/'s empty default; see cmake/program.cmake. */
+        INCLUDE program_cold.incl
         *libg.a:libc_a-qsort.o(.text* .rodata*)
         . = ALIGN(4);
         __cold_text_end__ = .;

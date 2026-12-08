@@ -1,15 +1,22 @@
 #include <string.h>
 
-#include "keyboard.h"
+#include "hidkeys.h"
 #include "test.h"
+#include "vtkeys.h"
+
+// The old keyboard.c's tests (test_keyboard.c), the reports now going
+// through the key event decoder (hidkeys.c) into the encoder: the bytes
+// must be the same.
 
 #define LCTRL 0x01
 #define LSHIFT 0x02
 #define LALT 0x04
 #define RSHIFT 0x20
 
-static kbd_t k;
-static kbd_modes_t modes;
+static vtkeys_t k;
+static hidkeys_t h;
+static vtkeys_modes_t modes;
+static bool leds_changed;
 static char out[256];
 static uint32_t now;
 
@@ -20,16 +27,31 @@ static void on_output(void *ctx, const uint8_t *data, size_t len) {
 }
 
 static void setup(void) {
-	kbd_init(&k, on_output, NULL);
+	vtkeys_init(&k, on_output, NULL);
+	hidkeys_init(&h);
 	memset(&modes, 0, sizeof modes);
 	out[0] = 0;
 	now = 1000;
 }
 
+static void on_event(void *ctx, const key_event_t *ev) {
+	(void)ctx;
+	if (vtkeys_key(&k, ev, &modes)) {
+		leds_changed = true;
+	}
+}
+
+// A whole report through the decoder; true if the LEDs changed.
+static bool raw_report(const uint8_t r[8]) {
+	leds_changed = false;
+	hidkeys_report(&h, r, now, on_event, NULL);
+	return leds_changed;
+}
+
 // Send a report with up to two keys down.
 static bool report(uint8_t modifiers, uint8_t key1, uint8_t key2) {
 	uint8_t r[8] = {modifiers, 0, key1, key2, 0, 0, 0, 0};
-	return kbd_report(&k, r, &modes, now);
+	return raw_report(r);
 }
 
 // Press and release one key; return what it sent.
@@ -59,14 +81,14 @@ static void test_caps_lock(void) {
 	out[0] = 0;
 	CHECK(report(0, 0x39, 0)); // LEDs change
 	CHECK(!report(0, 0, 0));
-	CHECK_EQ(kbd_leds(&k), KBD_LED_NUM_LOCK | KBD_LED_CAPS_LOCK);
+	CHECK_EQ(vtkeys_leds(&k), HIDKEYS_LED_NUM_LOCK | HIDKEYS_LED_CAPS_LOCK);
 	CHECK(!strcmp(out, ""));
 	CHECK(!strcmp(tap(0, 0x04), "A"));
 	CHECK(!strcmp(tap(LSHIFT, 0x04), "a"));
 	CHECK(!strcmp(tap(0, 0x1e), "1")); // letters only
 	report(0, 0x39, 0);
 	report(0, 0, 0);
-	CHECK_EQ(kbd_leds(&k), KBD_LED_NUM_LOCK);
+	CHECK_EQ(vtkeys_leds(&k), HIDKEYS_LED_NUM_LOCK);
 	CHECK(!strcmp(tap(0, 0x04), "a"));
 }
 
@@ -146,7 +168,7 @@ static void test_keypad(void) {
 	// Num Lock off: the keypad is the editing keys, and 5 does nothing.
 	report(0, 0x53, 0);
 	report(0, 0, 0);
-	CHECK_EQ(kbd_leds(&k), 0);
+	CHECK_EQ(vtkeys_leds(&k), 0);
 	CHECK(!strcmp(tap(0, 0x60), "\x1b[A")); // keypad 8
 	CHECK(!strcmp(tap(0, 0x5d), ""));       // keypad 5
 	CHECK(!strcmp(tap(0, 0x63), "\x1b[3~"));
@@ -216,7 +238,7 @@ static void test_held_keys_and_rollover(void) {
 	// ErrorRollOver: ignored, so the held key is not pressed again after it.
 	out[0] = 0;
 	uint8_t rollover[8] = {0, 0, 1, 1, 1, 1, 1, 1};
-	kbd_report(&k, rollover, &modes, now);
+	raw_report(rollover);
 	report(0, 0, 0x05);
 	CHECK(!strcmp(out, ""));
 }
@@ -225,54 +247,54 @@ static void test_repeat(void) {
 	setup();
 	out[0] = 0;
 	report(0, 0x04, 0);
-	now += KBD_REPEAT_DELAY_MS - 1;
-	kbd_tick(&k, &modes, now);
+	now += VTKEYS_REPEAT_DELAY_MS - 1;
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, "a"));
 	now += 1;
-	kbd_tick(&k, &modes, now);
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, "aa"));
-	now += KBD_REPEAT_INTERVAL_MS;
-	kbd_tick(&k, &modes, now);
+	now += VTKEYS_REPEAT_INTERVAL_MS;
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, "aaa"));
 	// Late: one repeat, not a burst.
-	now += 10 * KBD_REPEAT_INTERVAL_MS;
-	kbd_tick(&k, &modes, now);
-	kbd_tick(&k, &modes, now);
+	now += 10 * VTKEYS_REPEAT_INTERVAL_MS;
+	vtkeys_tick(&k, &modes, now);
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, "aaaa"));
 
 	// Shift pressed while held: the repeat follows it.
 	report(LSHIFT, 0x04, 0);
-	now += KBD_REPEAT_INTERVAL_MS;
-	kbd_tick(&k, &modes, now);
+	now += VTKEYS_REPEAT_INTERVAL_MS;
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, "aaaaA"));
 
 	// The last key pressed repeats; releasing it stops the repeat.
 	out[0] = 0;
 	report(0, 0x04, 0x05);
-	now += KBD_REPEAT_DELAY_MS;
-	kbd_tick(&k, &modes, now);
+	now += VTKEYS_REPEAT_DELAY_MS;
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, "bb"));
 	report(0, 0x04, 0);
-	now += KBD_REPEAT_DELAY_MS;
-	kbd_tick(&k, &modes, now);
+	now += VTKEYS_REPEAT_DELAY_MS;
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, "bb"));
 
 	// Unplugged while held.
 	out[0] = 0;
 	report(0, 0x06, 0);
-	kbd_release_all(&k);
-	now += KBD_REPEAT_DELAY_MS;
-	kbd_tick(&k, &modes, now);
+	hidkeys_release(&h, now, on_event, NULL);
+	now += VTKEYS_REPEAT_DELAY_MS;
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, "c"));
 
 	// Lock keys do not repeat.
 	out[0] = 0;
 	report(0, 0, 0);
 	report(0, 0x39, 0);
-	now += 2 * KBD_REPEAT_DELAY_MS;
-	kbd_tick(&k, &modes, now);
+	now += 2 * VTKEYS_REPEAT_DELAY_MS;
+	vtkeys_tick(&k, &modes, now);
 	CHECK(!strcmp(out, ""));
-	CHECK_EQ(kbd_leds(&k), KBD_LED_NUM_LOCK | KBD_LED_CAPS_LOCK);
+	CHECK_EQ(vtkeys_leds(&k), HIDKEYS_LED_NUM_LOCK | HIDKEYS_LED_CAPS_LOCK);
 }
 
 static int setup_presses;
@@ -286,12 +308,12 @@ static void on_setup(void *ctx) {
 static void test_setup_key(void) {
 	setup();
 	CHECK(!strcmp(tap(0, 0x45), "")); // no callback set: nothing happens
-	kbd_set_setup_key(&k, on_setup);
+	vtkeys_set_setup_key(&k, on_setup);
 	setup_presses = 0;
 	for (uint8_t key = 0x45; key <= 0x48; key += 3) { // F12, Pause
 		report(0, key, 0);
-		now += KBD_REPEAT_DELAY_MS + 10 * KBD_REPEAT_INTERVAL_MS;
-		kbd_tick(&k, &modes, now);
+		now += VTKEYS_REPEAT_DELAY_MS + 10 * VTKEYS_REPEAT_INTERVAL_MS;
+		vtkeys_tick(&k, &modes, now);
 		report(0, 0, 0);
 	}
 	CHECK_EQ(setup_presses, 2);
@@ -310,20 +332,77 @@ static void on_reset(void *ctx) {
 static void test_reset_key(void) {
 	setup();
 	CHECK(!strcmp(tap(0, 0x44), "\x1b[23~"));
-	kbd_set_reset_key(&k, on_reset);
+	vtkeys_set_reset_key(&k, on_reset);
 	reset_presses = 0;
 	out[0] = '\0';
 	report(0, 0x44, 0);
-	now += KBD_REPEAT_DELAY_MS + 10 * KBD_REPEAT_INTERVAL_MS;
-	kbd_tick(&k, &modes, now);
+	now += VTKEYS_REPEAT_DELAY_MS + 10 * VTKEYS_REPEAT_INTERVAL_MS;
+	vtkeys_tick(&k, &modes, now);
 	report(0, 0, 0);
 	CHECK_EQ(reset_presses, 1);
 	CHECK(!strcmp(out, ""));
-	kbd_set_reset_key(&k, NULL);
+	vtkeys_set_reset_key(&k, NULL);
 	CHECK(!strcmp(tap(0, 0x44), "\x1b[23~"));
 }
 
+// Events fed straight in: a modifier sends nothing and leaves the repeat
+// running, with the new modifiers; lock keys change the LEDs on the down
+// only; ups send nothing.
+static void test_events(void) {
+	setup();
+	key_event_t ev = {.usage = 0x04, .down = true, .time_ms = now};
+	CHECK(!vtkeys_key(&k, &ev, &modes));
+	CHECK(!strcmp(out, "a"));
+	ev = (key_event_t){.usage = 0xe1, .down = true, .modifiers = LSHIFT, .time_ms = now};
+	CHECK(!vtkeys_key(&k, &ev, &modes));
+	CHECK(!strcmp(out, "a"));
+	now += VTKEYS_REPEAT_DELAY_MS;
+	vtkeys_tick(&k, &modes, now);
+	CHECK(!strcmp(out, "aA"));
+	ev = (key_event_t){.usage = 0xe1, .down = false, .time_ms = now};
+	vtkeys_key(&k, &ev, &modes);
+	now += VTKEYS_REPEAT_INTERVAL_MS;
+	vtkeys_tick(&k, &modes, now);
+	CHECK(!strcmp(out, "aAa"));
+	ev = (key_event_t){.usage = 0x04, .down = false, .time_ms = now};
+	CHECK(!vtkeys_key(&k, &ev, &modes));
+	now += VTKEYS_REPEAT_DELAY_MS;
+	vtkeys_tick(&k, &modes, now);
+	CHECK(!strcmp(out, "aAa"));
+
+	ev = (key_event_t){.usage = 0x39, .down = true, .time_ms = now};
+	CHECK(vtkeys_key(&k, &ev, &modes));
+	ev.down = false;
+	CHECK(!vtkeys_key(&k, &ev, &modes));
+	CHECK_EQ(vtkeys_leds(&k), HIDKEYS_LED_NUM_LOCK | HIDKEYS_LED_CAPS_LOCK);
+	CHECK(!strcmp(out, "aAa"));
+}
+
+// Two keyboards, each with its own decoder: the last key pressed on
+// either repeats, and its release stops the repeat.
+static void test_two_keyboards(void) {
+	setup();
+	hidkeys_t h2;
+	hidkeys_init(&h2);
+	out[0] = 0;
+	report(0, 0x04, 0);                      // a on the first
+	uint8_t b[8] = {0, 0, 0x05, 0, 0, 0, 0, 0};
+	hidkeys_report(&h2, b, now, on_event, NULL); // b on the second
+	report(0, 0x04, 0);                      // the first again: a still held, nothing new
+	now += VTKEYS_REPEAT_DELAY_MS;
+	vtkeys_tick(&k, &modes, now);
+	CHECK(!strcmp(out, "abb"));
+	uint8_t none[8] = {0};
+	hidkeys_report(&h2, none, now, on_event, NULL);
+	now += VTKEYS_REPEAT_DELAY_MS;
+	vtkeys_tick(&k, &modes, now);
+	CHECK(!strcmp(out, "abb"));
+	report(0, 0, 0);
+}
+
 int main(void) {
+	RUN(test_events);
+	RUN(test_two_keyboards);
 	RUN(test_letters_and_shift);
 	RUN(test_setup_key);
 	RUN(test_reset_key);

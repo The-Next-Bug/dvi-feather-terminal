@@ -21,6 +21,8 @@
 # Environment overrides:
 #   BUILD_DIR   build output root from build.sh (default: build)
 #   REQUIRE_ZIMODEM  1: fail without the modem's firmware
+#   TARGETS     boards to package, space separated (default: every build
+#               under BUILD_DIR)
 #   DIST_DIR    where the ZIP is written        (default: dist)
 #   DOCS_DIR    the built user guide            (default: build/docs/html)
 set -euo pipefail
@@ -40,6 +42,11 @@ for f in "$BUILD_DIR"/*/build-info.txt; do
   # the modem's (below), and builds for other modules (zimodem-xhc3f: not
   # packaged yet, bd xir.17.12)
   [[ "$(basename "$(dirname "$f")")" != zimodem* ]] || continue
+  # Only the boards named, when TARGETS names them (scripts/all.sh: other
+  # build/ folders may be left from older commits).
+  if [[ -n "${TARGETS:-}" && " $TARGETS " != *" $(basename "$(dirname "$f")") "* ]]; then
+    continue
+  fi
   if [[ "$(info "$f" experimental)" == yes ]]; then
     echo "skipping experimental build $(dirname "$f")" >&2
     continue
@@ -52,6 +59,12 @@ rev="$(info "${infos[0]}" git_describe)"
 sha="$(info "${infos[0]}" git_sha)"
 for f in "${infos[@]}"; do
   [[ "$(info "$f" git_sha)" == "$sha" ]] || { echo "error: $f is from another commit" >&2; exit 1; }
+  # Only the terminal is packaged (bd c0e.1.7, user 2026-12-08); a build of
+  # other programs alone (PROGRAMS=...) would leave an older one there.
+  [[ " $(info "$f" programs) " == *" dvi_terminal "* ]] || {
+    echo "error: $f: the terminal (dvi_terminal) was not built there; build it without PROGRAMS" >&2
+    exit 1
+  }
 done
 
 release="dvi-terminal-$rev"

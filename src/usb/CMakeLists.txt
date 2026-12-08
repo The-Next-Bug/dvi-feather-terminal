@@ -1,6 +1,7 @@
 # The USB host on the native port: TinyUSB's configuration (tusb_config.h,
 # found by TinyUSB's sources, which the program compiles) and the boot
-# keyboards (usbkbd.c: reports to keyboard.c, the LEDs, the event log).
+# keyboards (usbkbd.c: reports to key events through hidkeys.c, the LEDs,
+# the event log).
 
 # TinyUSB has no headers-only target, and linking tinyusb_host would build
 # its sources into the archive: its include directories and definitions

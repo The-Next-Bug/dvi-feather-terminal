@@ -65,11 +65,12 @@ Everything installs under `.toolchain/` (git-ignored); there is no system
 CMake or Arm GCC on the dev host. Use the scripts:
 
 ```bash
+scripts/all.sh                       # everything CI does, one call (bd i6g): disks.sh fresh -> DISKIMG_DIR for test.sh and build.sh of every board (boards/*.h but example.h; TARGETS=...), lint of build/test + each board, docs.sh, package.sh (TARGETS passed: only those boards); ZIMODEM=1 adds both modems' firmware (REQUIRE_ZIMODEM), NO_PACKAGE=1 stops after the guide, CPU_TESTS/ALONE_TESTS reach test.sh; a stale build/disks/generated as DISKIMG_DIR fails test_machine (sysgen/copysys hang)
 git submodule update --init          # lib/pico-sdk (2.3.1), lib/tinyusb, lib/zimodem, lib/c-ports (PL/M-80 tools, bd y6u.6; lib/intel80tools has plm80.lib's source), not pico-sdk's submodules (lib/z80pack is vendored)
 scripts/setup-toolchain.sh           # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook (toolchain.env; one by name: setup-toolchain.sh mdbook)
 scripts/test.sh                      # host unit tests (gcc + ASan/UBSan): board (test_board.sh on every board header), screen, palette, vtparse, term, raster, keyboard, blank, keyname, settings, setup, splash, clock, ay (the AY-3-8910's tones, noise, envelopes, levels), rtc (the RTC chip drivers on a fake register bus), xonxoff (the XON/XOFF decisions), sdformat (card formats on a sparse disk), uf2, lz, xfer (port 10's files on a FAT12 RAM volume), usbvol (which stick is USB:), zmi (the modem's image container), espflash (writing it through the ESP8266 ROM loader, a fake ROM), machine (boots CP/M 2.2 from a FAT32 RAM volume); ALONE_TESTS=1 also runs each test on its own (test/test_alone.sh, minutes; CI does)
 CPU_TESTS=1 scripts/test.sh          # also the Z80 exercisers (test_cpu, ~3 min, optimized, no sanitizers): EXZ80DOC, EXZ80ALL and CPUTEST under CP/M; build/test/test_cpu <PROGRAM> runs any program on B:
-scripts/build.sh                     # TARGET=pico2-dvi-sock (default; any boards/<target>.h) -> build/<target>/dvi_terminal.uf2
+scripts/build.sh                     # TARGET=pico2-dvi-sock (default; any boards/<target>.h) -> build/<target>/dvi_terminal.uf2 and every other program's but the extras (PROGRAMS="..." picks: PROGRAMS=keyview)
 scripts/package.sh                   # every built target -> dist/dvi-terminal-<describe>.zip (release notes: scripts/changelog.sh, the commits since the last tag without a hyphen)
 scripts/lint.sh                      # clang-tidy (.clang-tidy) over build/test and build/$TARGET's compile_commands.json (build them first)
 scripts/disks.sh                     # the built-in CP/M disk images alone (src/disks/images: diskimg.cmake for DISKIMG_BANKS "2;7") -> build/disks/generated: diskimg_data_mpm<banks>.c, mpm7/, tunes/; DISKIMG_DIR=<that> scripts/test.sh / build.sh compile it in and skip the whole CP/M chain (diskimg.cmake returns early; must hold the build's MPM banks); CI's disks job makes it once for test and the build matrix
@@ -193,7 +194,9 @@ name; a flash's ROM chip too), the Modem panel's Firmware row
 only for a known ESP8266. Started before the logo; while it runs
 modem_owns_line (main.c, SRAM; modem_glue_busy inline) keeps the terminal,
 SIO2, keys, dials and print jobs off the line. check_sram_only.py's
-OPTIONAL_COLD lets its cold patterns place nothing in builds without it.
+OPTIONAL_COLD (libdvt_modem) and apps/terminal/sram_check.txt's
+optional-cold (modem_glue.c) let its cold patterns place nothing in builds
+without it.
 Calls on the lines (bd xir.17.5): src/modem/carrier.[ch] (DCD debounced
 50 ms; hang-up = DTR inactive >= 100 ms until DCD drops, CARRIER_STUCK
 after 2 s), run by telnet_glue.c's carrier_service in terminal mode once
@@ -370,12 +373,43 @@ dvt_z80pack, VIDEO_DIAG on
 dvt_platform, DVI_DEFAULT_WIDTH on dvt_video, SETTINGS_DISPLAY_DEFAULT on dvt_settings). FatFs is the `fatfs` target
 (lib/fatfs.cmake), linking dvt_storage for disk_* (a cycle CMake repeats
 on the link line; tests add diskio_ram.c to the tests that need it).
-Programs: `apps/terminal/` (main.c: state, settings, startup, main loop;
+Programs: `apps/keyview/` (bd c0e.1.6: the platform without the
+terminal, video + USB host, each key event drawn as a line, keys held and
+lock LEDs on the status line; reads the terminal's saved Display/Colors/
+Palette, never writes; own ld/program_cold.incl (usbname.c) and
+sram_check.txt; not packaged; a start screen first, bd c0e.1.8: U within
+START_MS 10 s opens fwpanel (FIRMWARE.UF2 from card or stick, its own
+FATFS and glue, cancel back to the start screen), any other key starts it:
+the way back to the terminal on the Frankless units, which have no BOOTSEL
+button fitted; not in the default build, bd c0e.1.9: dvt_program EXTRA,
+PROGRAMS=keyview; not in CI's artifacts; __end__ 0x200306f8 on the Sock),
+`apps/terminal/` (main.c: state, settings, startup, main loop;
 setup_glue.c: SET-UP and its panels and demo; cpm_glue.c: CP/M mode's
 platforms; status.c: the status line; input_glue.c: keys; terminal.h
 shares them) and `apps/hstx_test/`; both write their outputs to
 build/<target>/ (RUNTIME_ and ARCHIVE_OUTPUT_DIRECTORY: picotool puts the
-UF2 in the latter).
+UF2 in the latter). A program is made by cmake/program.cmake's
+dvt_program(<target> SOURCES ... [COLD_CODE] [STDIO_UART] [CARD_NAME n]
+[REQUIRES PSRAM] [EXTRA]) (bd c0e.1.1; EXTRA, c0e.1.9: EXCLUDE_FROM_ALL,
+extra=1 in programs.txt, built only when named in PROGRAMS, build.sh says
+"not built by default"; REQUIRES, c0e.1.5: on a board without it
+(PSRAM = PSRAM_BANKS) no target, a STATUS line, "skipped ... needs=PSRAM"
+in programs.txt, the caller's if(NOT TARGET) return(); build.sh reports
+it, build-info skipped=, an error only if named in PROGRAMS; unknown
+features FATAL_ERROR:
+those output directories, -Wall -Wextra on its sources, copy_to_ram, with
+COLD_CODE the ld/ override, stdio off unless STDIO_UART,
+pico_add_extra_outputs); the top CMakeLists' dvt_programs_written() lists
+them in build/<target>/programs.txt as "<target> cold|ram|flash <source
+dir> [card=NAME] [extra=1]" for scripts/build.sh (c0e.1.4: PROGRAMS="a b" builds
+only those, --target; default all but the extras; build-info.txt programs= and
+program_<name>= lines; CARD_NAME's copy, the terminal's FIRMWARE.UF2, also
+to SDCARD; package.sh packages only the terminal, user 2026-12-08, and
+refuses a build whose programs= lacks it), which runs check_sram_only.py
+<build> <target> on each (c0e.1.3: the platform's roots if linked, plus
+apps/<name>/sram_check.txt's require/root/window/optional-cold; ram
+programs without the cold patterns, flash ones skipped). Its own definitions, libraries and link options
+stay in its CMakeLists.txt.
 
 - `src/screen/screen.[ch]` (portable): cell buffer: glyph code, fg/bg palette
   indices and attribute bits per cell; `row_map` (display row -> line slot) so
@@ -411,13 +445,13 @@ UF2 in the latter).
   replies (DA, DSR/CPR, DECREQTPARM) through a callback. `src/term/vt52.c`
   (dmt.16): the VT100's VT52 mode (CSI ? 2 l in, ESC < out; own small
   parser for ESC Y row col; ESC Z -> ESC / Z; ANSI G0/G1 put aside),
-  keyboard.c sends ESC x / ESC ? x when kbd_modes_t.vt52 (keys a VT52
+  vtkeys.c sends ESC x / ESC ? x when vtkeys_modes_t.vt52 (keys a VT52
   lacks, Home to Page Down and F5-F11, send nothing). `src/term/adm3a.c`
   (dmt.28): the ADM-3A personality per terminfo adm3a (^H ^J ^K ^L moves
   stopping at edges, ^Z clear, ^^ home, ESC = row+32 col+32 clamped,
   immediate wrap, 8th bit stripped, no replies, 80 columns only) plus the
   Kaypro's ^X/^W clear EOL/EOS and ESC E/R insert/delete line; keys
-  ^K ^J ^L ^H, Home ^^ (kbd_modes_t.adm3a). Changing personality
+  ^K ^J ^L ^H, Home ^^ (vtkeys_modes_t.adm3a). Changing personality
   (term_set_defaults) resets the terminal. SET-UP and the CP/M monitor
   always get VT100 ANSI-mode keys (input_glue.c keyboard_poll), whatever the
   host's modes; the host cannot open SET-UP (CSI ? 999 ~) from the ADM-3A.
@@ -516,8 +550,22 @@ UF2 in the latter).
   the DMA interrupt (also on core 1), latching mode/cursor/splash per
   frame; counts late lines. `video_update()` on core 0 rasterizes dirty
   slots and the blink phase.
-- `src/input/keyboard.[ch]` (portable): HID boot keyboard reports -> VT100 key
-  codes (DECCKM, DECKPAM, LNM, Num/Caps Lock, autorepeat via kbd_tick).
+- Keys (bd c0e.6): key events are the keyboard's one interface.
+  `src/input/hidkeys.[ch]` (portable, test_hidkeys): a boot report diffed
+  against that keyboard's last -> key_event_t {usage, down, modifiers
+  after it, time_ms}, modifiers as usages E0h-E7h first, then ups, then
+  downs; ErrorRollOver ignored; hidkeys_release = ups for all held; no
+  lock state, no repeat. usbkbd.c keeps a hidkeys_t per keyboard slot and
+  calls one key_event_fn (usbkbd_init(fn, ctx), inside tuh_task); the
+  LEDs come from the consumer (usbkbd_set_leds). `src/term/vtkeys.[ch]`
+  (portable, in dvt_term, test_vtkeys: the old test_keyboard's cases
+  through the decoder): events -> VT100 bytes (DECCKM, DECKPAM, LNM,
+  DECBKM, VT52, ADM-3A), Caps/Num Lock, autorepeat of the last key down
+  until its up (vtkeys_tick), F12/Pause SET-UP, F11 reset/dial.
+  apps/terminal/input_glue.c owns the vtkeys_t: keys_init,
+  keys_set_reset_key, key_event; keyboard_poll keeps the modes (also for
+  events during a stick's transfer, which got no modes before) and ticks
+  the repeat after usbkbd_poll.
 - `src/usb/usbkbd.[ch]` + `src/usb/tusb_config.h` (always built): TinyUSB host on the native USB port, boot keyboards (and USB
   sticks, usbmsc.c); keys
   go to the serial TX queue. The board does not power VBUS in host mode
@@ -647,7 +695,7 @@ UF2 in the latter).
   under the old PicoDVI encoder)
   (key bytes in, save/cancel out); setup_glue.c saves/restores those rows in
   the stash (tag 'S'; the demo drops them, the screen is cleared). Opened
-  by F12 or Pause (keyboard.c SET-UP callback) or host `CSI ? 999 ~` (term.c bumps
+  by F12 or Pause (vtkeys.c SET-UP callback) or host `CSI ? 999 ~` (term.c bumps
   `setup_requests` and term_write stops after it; later bytes are keys).
 - `src/input/keyname.[ch]` (portable): key bytes -> "ESC [A", "^C", ... for the
   debug serial status line's last-key field (off the normal line since xir.4: it showed passwords).
@@ -724,7 +772,7 @@ UF2 in the latter).
   block instead of running on through SRAM (that was a burst of noise on
   every settings save); nvflash's writes and fwupdate's commit call
   audio_silence (zeroes both, SRAM) first. check_sram_only.py follows
-  audio_irq (OPTIONAL_ROOTS: boards without a DAC have none). mixer.c: the bell
+  audio_irq (a platform root, checked where linked: boards without a DAC have none). mixer.c: the bell
   (mixer_ring: 3200 frames, 100 ms, of a 1 kHz square; a BEL while it runs
   is dropped) plus the AY when attached (audio_attach_ay, CP/M mode: Q15
   gain, skipped while ay_idle), clipped. Levels from the Bell setting
@@ -838,7 +886,7 @@ UF2 in the latter).
   1 KB per byte), 16 KB window / 4 KB packets (libssh2 queues every
   waiting packet on the heap; 2 MB default), stderr merged, a half-sent
   window adjust finished, pty 80x24, the C3 loop task 16 KB stack. F11 in terminal mode (dial_key via
-  usbkbd_set_reset_key; it sent ESC [ 23 ~ before) opens it direct (Esc
+  keys_set_reset_key; it sent ESC [ 23 ~ before) opens it direct (Esc
   leaves SET-UP, Return saves) at Host, or Call in a call.
   `apps/terminal/telnet_glue.c` (cold): ATD"host" raw (no T: Zimodem
   passes bytes), telnet on for the call; until it is up (bd xir.17.12.9)
@@ -1226,7 +1274,7 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   SET-UP's T (both modes) shows the demo until a key (setup_glue.c
   setup_demo_*; status line draws skip it), then term_set_columns clears
   the screen (no 13 KB copy) and SET-UP is redrawn over it. F11
-  is the machine's reset key in CP/M mode (kbd_set_reset_key; terminal
+  is the machine's reset key in CP/M mode (keys_set_reset_key; terminal
   mode: the telnet dial key, xir.10).
   Firmware update (bd n3k): SET-UP's U in either mode (`src/ui/fwpanel.[ch]`,
   portable, over SET-UP's rows; setup_glue.c fw_* platform: in terminal mode it
@@ -1266,7 +1314,8 @@ TTY2[9600], no space) made by build.sh at build time: cpmrun.c (machine.c on the
   follows its calls in the .dis and fails on 0x10xxxxxx literals or code
   outside SRAM, or if the image reaches the staging area; the same for
   core1_main, dma_irq, video_init and main()'s calls up to
-  nvflash_retime, and the nvflash operations (ADDRESS_ONLY lists flash
+  nvflash_retime (the terminal's window, apps/terminal/sram_check.txt),
+  and the nvflash operations (ADDRESS_ONLY lists flash
   addresses only compared against). nvflash_erase/program/write: raw
   access, interrupts off per operation (USB handlers' code is in flash).
   newlib's localtime/scanf cost ~20 KB of SRAM, so the clock avoids them.
@@ -1425,7 +1474,12 @@ Feather with Adalogger, no PSRAM, 0x2007db2c, ~9.4 KB; Frankless
     *libdvt_<name>.a:<file>.c.o (or *libdvt_<name>.a:* for a whole
     library: ui); a pattern that places nothing (renamed, moved) would
     leave its code in SRAM silently, so check_sram_only.py fails the
-    build on one.
+    build on one (not for an archive the program does not link: no LOAD
+    line in the map). ld/ names the platform's libraries only; a
+    program's own objects (*<target>.dir/<file>.c.o) go in its
+    apps/<name>/ld/program_cold.incl, which ld/'s file INCLUDEs
+    (dvt_program puts that -L first; ld/program_cold.incl is the empty
+    default; bd c0e.1.2).
   - Core 1 must never touch flash or `const` data (which lands in flash):
     keep its data non-const/static and its code `__not_in_flash_func`.
   - The HSTX DMA reads line buffers in SRAM at high bus priority; a line

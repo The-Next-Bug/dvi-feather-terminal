@@ -14,10 +14,13 @@
 
 #include "board.h"
 
-// Attached keyboard interfaces, for the lock LEDs.
+// Attached keyboard interfaces: what each holds (its own decoder, so two
+// keyboards' reports say nothing about each other's keys), and where to
+// send the lock LEDs.
 static struct {
 	bool used;
 	uint8_t dev_addr, instance;
+	hidkeys_t keys;
 } keyboards[CFG_TUH_HID];
 
 // Devices TinyUSB has finished setting up (tuh_mount_cb: every interface's
@@ -38,10 +41,9 @@ static struct {
 } usb_log[LOG_SIZE];
 static unsigned log_next;
 
-static kbd_t kbd;
-static const kbd_modes_t no_modes;
-// The modes for reports that arrive during this usbkbd_poll.
-static const kbd_modes_t *poll_modes = &no_modes;
+// Where the key events go (usbkbd_init).
+static key_event_fn key_fn;
+static void *key_ctx;
 // The LED output report; must stay valid until the transfer completes.
 static uint8_t led_report;
 
@@ -454,9 +456,14 @@ void usbkbd_reset(const char *why) {
 #else
 	tusb_deinit(0); // TinyUSB's fix (#4310): its devices go after the controller is stopped
 #endif
+	// Keys still held on a keyboard whose unmount callback did not run.
+	for (size_t i = 0; i < count_of(keyboards); ++i) {
+		if (keyboards[i].used) {
+			hidkeys_release(&keyboards[i].keys, now_ms(), key_fn, key_ctx);
+		}
+	}
 	memset(keyboards, 0, sizeof keyboards);
 	memset(ready, 0, sizeof ready);
-	kbd_release_all(&kbd);
 	leds_pending = false;
 	uint8_t backoff = dog.backoff;
 	memset(&dog, 0, sizeof dog);
@@ -642,21 +649,22 @@ static void watchdog(bool quiet) {
 	usbkbd_polls_resume(polls);
 }
 
-void usbkbd_init(kbd_output_t output, kbd_setup_t setup, void *ctx) {
-	kbd_init(&kbd, output, ctx);
-	kbd_set_setup_key(&kbd, setup);
-	led_report = kbd_leds(&kbd);
+void usbkbd_init(key_event_fn on_key, void *ctx) {
+	key_fn = on_key;
+	key_ctx = ctx;
 	// A board's BOARD_USB_VBUS_EN_PIN is on already: main() sets it before
 	// the video.
 	host_start();
 }
 
-void usbkbd_set_reset_key(kbd_setup_t reset) {
-	kbd_set_reset_key(&kbd, reset);
+void usbkbd_set_leds(uint8_t leds) {
+	if (leds != led_report) {
+		led_report = leds;
+		leds_pending = true;
+	}
 }
 
-void usbkbd_poll(const kbd_modes_t *modes) {
-	poll_modes = modes;
+void usbkbd_poll(void) {
 	tuh_task();
 	usbkbd_data_seq_error();
 	if (reset_requested) {
@@ -675,8 +683,6 @@ void usbkbd_poll(const kbd_modes_t *modes) {
 	bool quiet = usb_quiet();
 	send_leds(quiet);
 	watchdog(quiet);
-	kbd_tick(&kbd, modes, now_ms());
-	poll_modes = &no_modes;
 }
 
 unsigned usbkbd_count(void) {
@@ -718,6 +724,7 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const *desc_re
 			keyboards[i].used = true;
 			keyboards[i].dev_addr = dev_addr;
 			keyboards[i].instance = instance;
+			hidkeys_init(&keyboards[i].keys);
 			break;
 		}
 	}
@@ -730,8 +737,8 @@ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
 		if (keyboards[i].used && keyboards[i].dev_addr == dev_addr && keyboards[i].instance == instance) {
 			usbkbd_log("kbd-", dev_addr);
 			keyboards[i].used = false;
-			// Its keys can no longer be released: stop any repeat.
-			kbd_release_all(&kbd);
+			// Its keys can no longer be released: they go up now.
+			hidkeys_release(&keyboards[i].keys, now_ms(), key_fn, key_ctx);
 		}
 	}
 }
@@ -740,9 +747,11 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t cons
 	if (tuh_hid_interface_protocol(dev_addr, instance) == HID_ITF_PROTOCOL_KEYBOARD) {
 		uint8_t boot[8] = {0};
 		memcpy(boot, report, len < sizeof boot ? len : sizeof boot);
-		if (kbd_report(&kbd, boot, poll_modes, now_ms())) {
-			led_report = kbd_leds(&kbd);
-			leds_pending = true;
+		for (size_t i = 0; i < count_of(keyboards); ++i) {
+			if (keyboards[i].used && keyboards[i].dev_addr == dev_addr && keyboards[i].instance == instance) {
+				hidkeys_report(&keyboards[i].keys, boot, now_ms(), key_fn, key_ctx);
+				break;
+			}
 		}
 	}
 	tuh_hid_receive_report(dev_addr, instance);

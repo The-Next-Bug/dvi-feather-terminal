@@ -212,6 +212,10 @@ void setup_key(void *ctx);
 void reset_key(void *ctx);
 void dial_key(void *ctx);
 void keyboard_poll(void);
+// Start the USB host with the keys going to send_key and SET-UP's key to
+// setup_key; F11 calls reset (NULL: sends its sequence).
+void keys_init(void);
+void keys_set_reset_key(void (*reset)(void *ctx));
 
 // ---- telnet_glue.c ----
 

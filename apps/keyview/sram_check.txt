@@ -1,0 +1,9 @@
+# scripts/check_sram_only.py's settings for keyview (bd c0e.1.6); the
+# format is in its docstring.
+
+# The platform roots keyview links: one renamed or dropped fails the check.
+require fwupdate_commit_image core1_main dma_irq video_init
+require nvflash_retime nvflash_erase nvflash_program
+
+# main() between the clock change and XIP set up for it.
+window main video_init nvflash_retime

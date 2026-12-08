@@ -12,7 +12,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `screen`, `palette` | the cell buffer, saved rows, the palettes |
 | `vtparse`, `term` | the escape sequence parser and the terminal personalities |
 | `raster`, `splash` | lines to pixels at both widths (every pixel of the demo checked), the logo |
-| `keyboard`, `blank`, `keyname` | key codes, screen blanking, key names |
+| `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
 | `settings`, `setup` | the settings records, SET-UP and its panels |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |
 | `ay` | the AY-3-8910: tones, noise, envelopes, levels, stereo, tunes |

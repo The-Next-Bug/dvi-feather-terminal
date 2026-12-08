@@ -11,9 +11,9 @@ it) or RP2350-only.
 | `src/clock` | portable | `datetime` (dates, FAT timestamps), `wallclock` (the time between reads of the RTC) | [Clock](../terminal/clock.md) |
 | `src/rtc` | both | the RTC chip drivers `ds3231`, `pcf8523` (portable); `rtc` (the board's chip on I2C, RP2350) | [Clock](../terminal/clock.md) |
 | `src/screen` | portable | `screen` (cells, saved rows), `palette`, `font.h` (glyph codes) | [Colors](../terminal/colors.md), [Character set](../reference/charset.md) |
-| `src/term` | portable | `term` (the terminal), `vt100`, `vt52`, `adm3a` (its personalities), `vtparse` (the parser), `telnet` (telnet in front of it) | [Terminal types](../terminal/terminal-types.md), [VT100](../reference/vt100.md), [VT52 and ADM-3A](../reference/vt52-adm3a.md), [Telnet](../terminal/telnet.md) |
+| `src/term` | portable | `term` (the terminal), `vt100`, `vt52`, `adm3a` (its personalities), `vtparse` (the parser), `telnet` (telnet in front of it), `vtkeys` (key events to the codes sent) | [Terminal types](../terminal/terminal-types.md), [VT100](../reference/vt100.md), [VT52 and ADM-3A](../reference/vt52-adm3a.md), [Telnet](../terminal/telnet.md) |
 | `src/render` | portable | `raster` (cells to pixels), `splash` (the logo); `font_gen.py`, `logo_gen.py` | [Displays](../start/displays.md), [How it works](how-it-works.md) |
-| `src/input` | portable | `keyboard` (keys to codes), `keyname`, `blank` | [Keyboard](../terminal/keyboard.md), [Keys sent](../reference/keys.md) |
+| `src/input` | portable | `hidkeys` (keyboard reports to key events), `keyname`, `blank` | [Keyboard](../terminal/keyboard.md), [Keys sent](../reference/keys.md) |
 | `src/settings` | portable | `settings` (the records, the fields), `uf2` (firmware file checks) | [SET-UP](../terminal/setup.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/machine` | portable | `machine` (the Z80 machine on z80pack's core); `cpm/` (the BIOSes and the CP/M tools, in assembler), `cpm/cpm22/` (CP/M 2.2 from DRI's sources), `cpm/cpm3/` (CP/M 3: DRI's sources, `CPM3.SYS`, `cpmrun`), `cpm/plm80/` (the PL/M-80 toolchain), `cpm/mpm/`, `cpm/f83/`, `cpm/tunes/`, `cpm/ws4/` (WordStar's patches) | [The Z80 CP/M machine](../cpm/overview.md), [MP/M II](../cpm/mpm.md), [Z80 I/O ports](../reference/ports.md), [Building: the CP/M disks](building.md#the-cpm-disks) |
 | `src/printer` | portable | `printjob` (print jobs through a Zimodem's AT+PRINT) | [Printing](../cpm/printing.md) |
@@ -33,6 +33,7 @@ it) or RP2350-only.
 |---|---|
 | `apps/terminal/` | the firmware: `main.c` (start-up, the main loop, the Display prompt), `setup_glue.c` (SET-UP and its panels), `cpm_glue.c` (the Z80 machine's platform), `status.c` (the status line), `input_glue.c` (keys), `hwinfo_glue.c` (port 0Ch's records), `printer_glue.c` (the printer on TTY2), `telnet_glue.c` (telnet, the dial and the Telnet panel), `modem_glue.c` (the WiFi modem's start-up, the Modem panel, its status and HWINFO record), `crash_glue.c`, `usblog_glue.c` |
 | `apps/hstx_test/` | the HSTX test pattern |
+| `apps/keyview/` | key events on the screen (`keyview.uf2`, not in the release ZIP): the video and USB host without the terminal, `usbname.c` (key names); its start screen's U installs `FIRMWARE.UF2` (`fwpanel.c`) |
 
 ## Elsewhere
 

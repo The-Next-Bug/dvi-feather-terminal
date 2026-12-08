@@ -1,0 +1,17 @@
+#ifndef USBNAME_H
+#define USBNAME_H
+// Names of USB HID keyboard usages (page 07h) for keyview's event lines.
+// Cold code (apps/keyview/ld/program_cold.incl): call only after
+// nvflash_retime, never on core 1.
+#include <stddef.h>
+#include <stdint.h>
+
+// The key's name ("A", "Enter", "F12", "LShift", ...), or "" for a usage
+// without one.
+const char *usbname_key(uint8_t usage);
+
+// The modifier bits (key_event_t.modifiers) as names separated by spaces
+// into out ("" for none).
+void usbname_modifiers(uint8_t modifiers, char *out, size_t size);
+
+#endif

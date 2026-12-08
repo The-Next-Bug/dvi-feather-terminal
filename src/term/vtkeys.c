@@ -1,15 +1,9 @@
-#include "keyboard.h"
+#include "vtkeys.h"
 
 #include <string.h>
 
-// Boot report modifier bits.
-#define MOD_CTRL 0x11  // left, right
-#define MOD_SHIFT 0x22
-#define MOD_ALT 0x44
-
 // HID keyboard usages (USB HID Usage Tables, page 0x07).
 enum {
-	KEY_ERROR_ROLLOVER = 0x01,
 	KEY_A = 0x04,
 	KEY_Z = 0x1d,
 	KEY_1 = 0x1e,
@@ -88,7 +82,7 @@ static void seq_add(seq_t *s, uint8_t c) {
 
 // ESC [ x, or ESC O x in the given application mode; ESC x in VT52 mode
 // (cursor and PF keys).
-static void seq_ss3(seq_t *s, const kbd_modes_t *modes, bool app, char final) {
+static void seq_ss3(seq_t *s, const vtkeys_modes_t *modes, bool app, char final) {
 	seq_add(s, 0x1b);
 	if (!modes->vt52) {
 		seq_add(s, app ? 'O' : '[');
@@ -97,7 +91,7 @@ static void seq_ss3(seq_t *s, const kbd_modes_t *modes, bool app, char final) {
 }
 
 // A keypad key in application mode: ESC O x, or ESC ? x in VT52 mode.
-static void seq_keypad(seq_t *s, const kbd_modes_t *modes, char final) {
+static void seq_keypad(seq_t *s, const vtkeys_modes_t *modes, char final) {
 	seq_add(s, 0x1b);
 	seq_add(s, modes->vt52 ? '?' : 'O');
 	seq_add(s, (uint8_t)final);
@@ -114,7 +108,7 @@ static void seq_tilde(seq_t *s, unsigned n) {
 	seq_add(s, '~');
 }
 
-static void seq_return(seq_t *s, const kbd_modes_t *modes) {
+static void seq_return(seq_t *s, const vtkeys_modes_t *modes) {
 	seq_add(s, '\r');
 	if (modes->newline_mode) {
 		seq_add(s, '\n');
@@ -161,7 +155,7 @@ static bool adm3a_editing_key(seq_t *s, uint8_t key) {
 }
 
 // Editing and cursor keys (also the keypad with Num Lock off).
-static bool editing_key(seq_t *s, uint8_t key, const kbd_modes_t *modes) {
+static bool editing_key(seq_t *s, uint8_t key, const vtkeys_modes_t *modes) {
 	if (modes->adm3a) {
 		return adm3a_editing_key(s, key);
 	}
@@ -208,7 +202,7 @@ static bool editing_key(seq_t *s, uint8_t key, const kbd_modes_t *modes) {
 }
 
 // A keypad key in numeric or application mode: the character, or ESC O x.
-static void keypad_key(seq_t *s, const kbd_modes_t *modes, char numeric, char app) {
+static void keypad_key(seq_t *s, const vtkeys_modes_t *modes, char numeric, char app) {
 	if (modes->keypad_app) {
 		seq_keypad(s, modes, app);
 	} else {
@@ -217,8 +211,8 @@ static void keypad_key(seq_t *s, const kbd_modes_t *modes, char numeric, char ap
 }
 
 // What key sends with these modifiers; empty for keys that send nothing.
-static void translate(const kbd_t *k, uint8_t key, uint8_t modifiers, const kbd_modes_t *modes, seq_t *s) {
-	bool shift = modifiers & MOD_SHIFT, ctrl = modifiers & MOD_CTRL;
+static void translate(const vtkeys_t *k, uint8_t key, uint8_t modifiers, const vtkeys_modes_t *modes, seq_t *s) {
+	bool shift = modifiers & HIDKEYS_MOD_SHIFT, ctrl = modifiers & HIDKEYS_MOD_CTRL;
 	int c = -1; // a single character, which Ctrl and Alt modify
 
 	if (key >= KEY_A && key <= KEY_Z) {
@@ -278,14 +272,14 @@ static void translate(const kbd_t *k, uint8_t key, uint8_t modifiers, const kbd_
 	}
 
 	if (c >= 0) {
-		if (modifiers & MOD_ALT) {
+		if (modifiers & HIDKEYS_MOD_ALT) {
 			seq_add(s, 0x1b);
 		}
 		seq_add(s, ctrl ? control((uint8_t)c) : (uint8_t)c);
 	}
 }
 
-static void send(kbd_t *k, uint8_t key, const kbd_modes_t *modes) {
+static void send(vtkeys_t *k, uint8_t key, const vtkeys_modes_t *modes) {
 	seq_t s = {.len = 0};
 	translate(k, key, k->modifiers, modes, &s);
 	if (s.len && k->output) {
@@ -293,89 +287,68 @@ static void send(kbd_t *k, uint8_t key, const kbd_modes_t *modes) {
 	}
 }
 
-static bool in_report(const uint8_t *keys, uint8_t key) {
-	for (int i = 0; i < KBD_REPORT_KEYS; ++i) {
-		if (keys[i] == key) {
-			return true;
-		}
-	}
-	return false;
-}
-
-void kbd_init(kbd_t *k, kbd_output_t output, void *ctx) {
+void vtkeys_init(vtkeys_t *k, vtkeys_output_t output, void *ctx) {
 	memset(k, 0, sizeof *k);
 	k->num_lock = true;
 	k->output = output;
 	k->output_ctx = ctx;
 }
 
-void kbd_set_setup_key(kbd_t *k, kbd_setup_t setup) {
+void vtkeys_set_setup_key(vtkeys_t *k, vtkeys_action_t setup) {
 	k->setup = setup;
 }
 
-void kbd_set_reset_key(kbd_t *k, kbd_setup_t reset) {
+void vtkeys_set_reset_key(vtkeys_t *k, vtkeys_action_t reset) {
 	k->reset = reset;
 }
 
-bool kbd_report(kbd_t *k, const uint8_t report[8], const kbd_modes_t *modes, uint32_t now_ms) {
-	const uint8_t *keys = report + 2;
-	// Too many keys down: the keyboard reports ErrorRollOver in every slot
-	// and the previous state stands.
-	if (keys[0] == KEY_ERROR_ROLLOVER) {
+bool vtkeys_key(vtkeys_t *k, const key_event_t *ev, const vtkeys_modes_t *modes) {
+	k->modifiers = ev->modifiers;
+	uint8_t key = ev->usage;
+	if (!ev->down) {
+		if (key == k->repeat_key) {
+			k->repeat_key = 0;
+		}
 		return false;
 	}
-
-	k->modifiers = report[0];
-	bool leds_changed = false;
-	for (int i = 0; i < KBD_REPORT_KEYS; ++i) {
-		uint8_t key = keys[i];
-		if (key < KEY_A || in_report(k->keys, key)) {
-			continue; // empty slot, error code or still held
-		}
-		if (key == KEY_CAPS_LOCK) {
-			k->caps_lock = !k->caps_lock;
-			leds_changed = true;
-		} else if (key == KEY_NUM_LOCK) {
-			k->num_lock = !k->num_lock;
-			leds_changed = true;
-		} else if (key == KEY_F12 || key == KEY_PAUSE) {
-			if (k->setup) {
-				k->setup(k->output_ctx);
-			}
-		} else if (key == KEY_F11 && k->reset) {
-			k->reset(k->output_ctx); // no repeat
-		} else {
-			send(k, key, modes);
-			k->repeat_key = key;
-			k->repeat_at = now_ms + KBD_REPEAT_DELAY_MS;
-		}
+	if (key >= HIDKEYS_LEFT_CTRL && key <= HIDKEYS_RIGHT_GUI) {
+		return false; // a modifier: it only changes what other keys send
 	}
-	memcpy(k->keys, keys, KBD_REPORT_KEYS);
-	if (k->repeat_key && !in_report(keys, k->repeat_key)) {
-		k->repeat_key = 0;
+	if (key == KEY_CAPS_LOCK) {
+		k->caps_lock = !k->caps_lock;
+		return true;
 	}
-	return leds_changed;
+	if (key == KEY_NUM_LOCK) {
+		k->num_lock = !k->num_lock;
+		return true;
+	}
+	if (key == KEY_F12 || key == KEY_PAUSE) {
+		if (k->setup) {
+			k->setup(k->output_ctx);
+		}
+	} else if (key == KEY_F11 && k->reset) {
+		k->reset(k->output_ctx); // no repeat
+	} else {
+		send(k, key, modes);
+		k->repeat_key = key;
+		k->repeat_at = ev->time_ms + VTKEYS_REPEAT_DELAY_MS;
+	}
+	return false;
 }
 
-void kbd_tick(kbd_t *k, const kbd_modes_t *modes, uint32_t now_ms) {
+void vtkeys_tick(vtkeys_t *k, const vtkeys_modes_t *modes, uint32_t now_ms) {
 	if (!k->repeat_key || (int32_t)(now_ms - k->repeat_at) < 0) {
 		return;
 	}
 	send(k, k->repeat_key, modes);
 	// If the caller was late, carry on from now rather than catching up
 	// with a burst.
-	k->repeat_at += KBD_REPEAT_INTERVAL_MS;
+	k->repeat_at += VTKEYS_REPEAT_INTERVAL_MS;
 	if ((int32_t)(now_ms - k->repeat_at) >= 0) {
-		k->repeat_at = now_ms + KBD_REPEAT_INTERVAL_MS;
+		k->repeat_at = now_ms + VTKEYS_REPEAT_INTERVAL_MS;
 	}
 }
 
-void kbd_release_all(kbd_t *k) {
-	k->modifiers = 0;
-	memset(k->keys, 0, sizeof k->keys);
-	k->repeat_key = 0;
-}
-
-uint8_t kbd_leds(const kbd_t *k) {
-	return (k->num_lock ? KBD_LED_NUM_LOCK : 0) | (k->caps_lock ? KBD_LED_CAPS_LOCK : 0);
+uint8_t vtkeys_leds(const vtkeys_t *k) {
+	return (k->num_lock ? HIDKEYS_LED_NUM_LOCK : 0) | (k->caps_lock ? HIDKEYS_LED_CAPS_LOCK : 0);
 }

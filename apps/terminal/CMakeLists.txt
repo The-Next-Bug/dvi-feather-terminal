@@ -1,7 +1,7 @@
 # The terminal (dvi_terminal.uf2): main.c and its pieces (terminal.h) over
-# the libraries in src/. Its outputs go next to the build's top, where CI,
-# scripts/check_sram_only.py and test_uf2 look (pico_add_extra_outputs
-# writes the UF2 to ARCHIVE_OUTPUT_DIRECTORY).
+# the libraries in src/. dvt_program (cmake/program.cmake) puts its outputs
+# next to the build's top, where CI, scripts/check_sram_only.py and test_uf2
+# look, and keeps its cold code in flash (ld/).
 
 set(GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
 # Runs on every build; rewrites term_build.h only when git state changes.
@@ -25,15 +25,13 @@ set(TERMINAL_SOURCES
   telnet_glue.c
   usblog_glue.c
 )
-add_executable(dvi_terminal ${TERMINAL_SOURCES})
+# No stdio: the UART belongs to the terminal (serial.c).
+# FIRMWARE.UF2: the name SET-UP's firmware update looks for (8.3: no long
+# names on the card); scripts/build.sh writes the copy.
+dvt_program(dvi_terminal SOURCES ${TERMINAL_SOURCES} COLD_CODE CARD_NAME FIRMWARE.UF2)
 add_dependencies(dvi_terminal build_info)
-set_target_properties(dvi_terminal PROPERTIES
-  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
-  ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 target_include_directories(dvi_terminal PRIVATE ${GENERATED})
 
-# Warnings for our sources only, not the SDK's (built here too).
-set_source_files_properties(${TERMINAL_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra")
 # TinyUSB's MSC host is cold code (it runs only while a USB stick comes or
 # goes, or files move): small rather than fast, as all code takes SRAM.
 set_property(SOURCE
@@ -101,17 +99,7 @@ if(PSRAM_BANKS)
   target_link_libraries(dvi_terminal hardware_psram)
 endif()
 
-# UART0 belongs to the terminal (serial.c): no stdio on it or on USB.
 if(VIDEO_DIAG)
   # Stack overflows fault (and are reported) instead of corrupting memory.
   target_compile_definitions(dvi_terminal PRIVATE PICO_USE_STACK_GUARDS=1)
 endif()
-if(COPY_TO_RAM)
-  pico_set_binary_type(dvi_terminal copy_to_ram)
-  # Cold code runs from flash (XIP) to save SRAM: ld/ (bd qur.24).
-  pico_add_linker_script_override_path(dvi_terminal ${PROJECT_SOURCE_DIR}/ld GLOB_FILES)
-endif()
-
-pico_enable_stdio_uart(dvi_terminal 0)
-pico_enable_stdio_usb(dvi_terminal 0)
-pico_add_extra_outputs(dvi_terminal)
