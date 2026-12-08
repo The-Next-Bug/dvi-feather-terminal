@@ -3,6 +3,8 @@
 #include "test.h"
 #include "usbvol.h"
 
+#include "test_helpers.h"
+
 static usbvol_t v;
 
 // Run the main loop's side: the next action, done as asked (mount_ok:

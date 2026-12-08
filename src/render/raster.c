@@ -63,6 +63,7 @@ void raster_select_font(raster_layout_t l) {
 	font_copied = f;
 }
 
+#if DVT_TESTING
 unsigned raster_glyph_row(raster_layout_t l, bool bold, uint8_t g, unsigned r) {
 	const font_set_t *f = font_set(l);
 	const void *table = bold && f->bold ? f->bold : f->normal;
@@ -72,6 +73,7 @@ unsigned raster_glyph_row(raster_layout_t l, bool bold, uint8_t g, unsigned r) {
 bool raster_has_bold_face(raster_layout_t l) {
 	return font_set(l)->bold != NULL;
 }
+#endif
 
 const char *raster_font_name(raster_layout_t l) {
 	return font_set(l)->name;

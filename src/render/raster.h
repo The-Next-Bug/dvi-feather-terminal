@@ -147,10 +147,12 @@ static inline unsigned raster_cell_bits(const uint8_t row[RASTER_ROW_BYTES], uns
 // it itself; calling it first keeps the copy out of a render's time.
 void raster_select_font(raster_layout_t l);
 
+#if DVT_TESTING
 // Row r of glyph g in the layout's font (bold: its bold face, if it has
-// one), from the flash tables: for tests and checks, not the render.
+// one), from the flash tables: for the tests, not the render.
 unsigned raster_glyph_row(raster_layout_t l, bool bold, uint8_t g, unsigned r);
 bool raster_has_bold_face(raster_layout_t l);
+#endif
 
 // The layout's font, for the demo screen.
 const char *raster_font_name(raster_layout_t l);

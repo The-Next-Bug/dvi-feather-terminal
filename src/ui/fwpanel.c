@@ -12,9 +12,11 @@
 static const char *const paths[FWPANEL_SOURCES] = {"0:" FWPANEL_FILE, "1:" FWPANEL_FILE};
 static const char *const old_paths[FWPANEL_SOURCES] = {"0:" FWPANEL_FILE_OLD, "1:" FWPANEL_FILE_OLD};
 
+#if DVT_TESTING
 const char *fwpanel_path(fwpanel_source_t source) {
 	return paths[source];
 }
+#endif
 
 void fwpanel_open(fwpanel_t *p) {
 	*p = (fwpanel_t){.state = FWPANEL_SEARCH, .step = "Looking for FIRMWARE.UF2 on the SD card and USB stick..."};

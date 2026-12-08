@@ -450,10 +450,6 @@ void term_set_columns(term_t *t, unsigned cols) {
 	sync_cursor(t);
 }
 
-void term_putc(term_t *t, uint8_t c) {
-	term_write(t, &c, 1);
-}
-
 void term_puts(term_t *t, const char *text) {
 	term_write(t, (const uint8_t *)text, strlen(text));
 }

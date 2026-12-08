@@ -4,6 +4,7 @@
 #include "diskimg.h"
 #include "lz.h"
 #include "test.h"
+#include "test_helpers.h"
 
 static uint8_t work[LZ_WORK] __attribute__((aligned(4)));
 

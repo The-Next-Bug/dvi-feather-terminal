@@ -31,9 +31,6 @@ typedef enum {
 	DISKIMG_FAILED,  // FatFs error, or the data did not check out
 } diskimg_result_t;
 
-// The image named name (case-insensitive), or NULL.
-const diskimg_t *diskimg_find(const char *name);
-
 // Progress of an install: done of total bytes written.
 typedef void (*diskimg_progress_t)(void *ctx, uint32_t done, uint32_t total);
 

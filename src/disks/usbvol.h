@@ -33,8 +33,6 @@ typedef struct {
 	bool gone;      // the active stick was detached: unmount before all else
 } usbvol_t;
 
-void usbvol_init(usbvol_t *v);
-
 // TinyUSB's mass storage mount and unmount callbacks.
 void usbvol_attach(usbvol_t *v, uint8_t dev);
 void usbvol_detach(usbvol_t *v, uint8_t dev);

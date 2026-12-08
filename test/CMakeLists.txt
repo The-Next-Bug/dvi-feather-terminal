@@ -18,6 +18,9 @@ set(DVT_C_OPTIONS -fsanitize=address,undefined)
 set(DVT_WARNING_OPTIONS -Werror)
 # The tests cover the WiFi modem's code (a firmware option, WIFI_MODEM).
 add_compile_definitions(WIFI_MODEM=1)
+# Test-only functions that need a library's internals (raster_glyph_row,
+# fwpanel_path, ...): a firmware build calling one fails to compile.
+add_compile_definitions(DVT_TESTING=1)
 add_subdirectory(../src src)
 
 # unit_test(<name> <sources or libraries>...): builds test_<name> from

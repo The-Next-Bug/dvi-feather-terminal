@@ -23,6 +23,7 @@
 #include "setup.h"
 #include "term.h"
 #include "test.h"
+#include "test_helpers.h"
 
 #define VOLUME_SECTORS (64u * 1024 * 1024 / 512) // FAT32 needs 65525+ clusters
 

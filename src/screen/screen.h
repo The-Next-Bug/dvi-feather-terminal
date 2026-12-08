@@ -73,10 +73,6 @@ void screen_put_attr(screen_t *s, unsigned col, unsigned row, uint8_t glyph, uin
 	uint8_t attr);
 void screen_puts(screen_t *s, unsigned col, unsigned row, const char *text, uint8_t fg, uint8_t bg);
 
-uint8_t screen_glyph(const screen_t *s, unsigned col, unsigned row);
-void screen_colors(const screen_t *s, unsigned col, unsigned row, uint8_t *fg, uint8_t *bg);
-uint8_t screen_attr(const screen_t *s, unsigned col, unsigned row);
-
 // Show the display rows in mask reversed (and the rest normal).
 void screen_set_reverse_rows(screen_t *s, uint32_t mask);
 
