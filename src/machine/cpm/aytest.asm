@@ -21,8 +21,7 @@
 ;	the CPM22, CPM31 and CPM32 disks by diskimg_gen.py.
 
 BDOS	EQU	5
-TICKL	EQU	68		;the millisecond tick: low (latches the high)
-TICKH	EQU	69
+AYPORTS	EQU	1		;ay.inc: PROBE, AYW and AYR are ours
 NOISE	EQU	6		;the chip's registers
 MIXER	EQU	7
 AMPA	EQU	8
@@ -33,6 +32,7 @@ STEREO	EQU	16		;ours: the layout (machine.h MACHINE_AY_STEREO)
 ENVBIT	EQU	10H		;an amplitude: the envelope's
 CR	EQU	0DH
 LF	EQU	0AH
+CONFN	EQU	6		;console.inc: direct console I/O
 
 	ORG	100H
 
@@ -470,49 +470,9 @@ TONEHL:	LD	E,(HL)
 	INC	HL
 	JR	TONE
 
-;	Everything off: periods and volumes 0, the mixer all off.
-QUIET:	LD	B,0
-Q1:	LD	A,B
-	LD	E,0
-	CALL	AYW
-	INC	B
-	LD	A,B
-	CP	SHAPE+1
-	JR	C,Q1
-	LD	A,MIXER
-	LD	E,3FH
-	JP	AYW
+	INCLUDE	ay.inc		;QUIET, TICK, TICKOK
 
 ;	---- time ----
-
-;	HL = the millisecond tick.
-TICK:	IN	A,(TICKL)
-	LD	L,A
-	IN	A,(TICKH)
-	LD	H,A
-	RET
-
-;	Z if the tick moves within 4 x 65536 reads.
-TICKOK:	CALL	TICK
-	LD	(T0),HL
-	LD	B,4
-TK0:	LD	DE,0
-TK1:	PUSH	DE
-	CALL	TICK
-	LD	DE,(T0)
-	OR	A
-	SBC	HL,DE
-	POP	DE
-	JR	NZ,TK2		;it moved
-	DEC	DE
-	LD	A,D
-	OR	E
-	JR	NZ,TK1
-	DJNZ	TK0
-	OR	1		;never moved: NZ
-	RET
-TK2:	XOR	A
-	RET
 
 ;	HL milliseconds; a key meanwhile stops the part (back to the menu).
 ;	Keeps BC.
@@ -560,35 +520,7 @@ NAME:	LD	A,(HL)
 	LD	A,' '
 	JP	PUTC
 
-;	A to the console; keeps AF, BC, DE, HL. Through direct console I/O
-;	(6), as the keys are read: CP/M 2.2's console output (2) takes a key
-;	typed meanwhile into a buffer of its own, which 6 never sees, so a
-;	key that came while a line was going out did not stop the part.
-PUTC:	PUSH	AF
-	PUSH	BC
-	PUSH	DE
-	PUSH	HL
-	LD	E,A
-	LD	C,6
-	CALL	BDOS
-	POP	HL
-	POP	DE
-	POP	BC
-	POP	AF
-	RET
-
-;	Text HL (to its 0) to the console.
-PUTS:	LD	A,(HL)
-	OR	A
-	RET	Z
-	CALL	PUTC
-	INC	HL
-	JR	PUTS
-
-CRLF:	LD	A,CR
-	CALL	PUTC
-	LD	A,LF
-	JP	PUTC
+	INCLUDE	console.inc
 
 ;	---- data ----
 

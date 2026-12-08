@@ -32,7 +32,10 @@ picosim's `cpm22.dsk`, which the build only boots to run DRI's MAC:
 3. `build.sh` also assembles `worms.asm`, `xls.asm`, `xpip.asm` and
    `xera.asm` (Z80 mnemonics; the last three include `xfer.inc`, the port 10 constants and a
    command-tail parser for `SD:`/`USB:` specs, so z80asm runs from this
-   folder) into `.com` files, and `diskimg_gen.py --file CPM22 WORMS.COM`
+   folder) into `.com` files. Most of our tools include `console.inc`
+   (PUTC, PUTS, CRLF and PUTDEC; the program picks BDOS function 6 or 2
+   with CONFN), and the AY tools `ay.inc` (the chip on D8H/D0H, QUIET and
+   the port 68/69 tick). `diskimg_gen.py --file CPM22 WORMS.COM`
    (and XLS, XPIP, XERA) writes them into the image's CP/M directory (user 0; the
    build fails if the name is taken or the disk is full). Programs of our
    own go on the disk the same way. Also on it: CLS (`cls.asm`), z80pack's

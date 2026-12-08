@@ -17,10 +17,7 @@ PAGE	EQU	22		;lines a screen: 24 rows, with the prompt below
 	ORG	100H
 
 START:	LD	SP,STACK
-	LD	HL,TAIL
-	LD	B,(HL)
-	INC	HL
-	CALL	PARSE
+	CALL	TPARSE
 	JP	C,USAGE
 	CALL	SKIPSP
 	JP	NZ,USAGE	;more after the spec
@@ -116,6 +113,7 @@ USAGE:	LD	HL,SUSAGE
 	JP	0
 
 	INCLUDE	xfer.inc
+	INCLUDE	console.inc
 
 SUSAGE:	DB	'Usage: XLS [SD:|USB:][afn]',13,10
 	DB	'  lists /XFER on the SD card (SD:, the default) or a USB stick',13,10,0

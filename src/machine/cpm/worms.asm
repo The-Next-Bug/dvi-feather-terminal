@@ -32,6 +32,8 @@ TAIL	EQU	80H		;command tail: length, then the text
 CLKCMD	EQU	65		;clock: register select
 CLKDAT	EQU	66		;clock: register data (0: seconds)
 ESC	EQU	1BH
+CONFN	EQU	6		;console.inc: direct console I/O
+CONDEC	EQU	1		;console.inc: PUTDEC too
 MAXW	EQU	40
 NWHEEL	EQU	30		;colors on the -C hue wheel
 NONE	EQU	0FFH		;x of a segment not on the screen yet
@@ -829,57 +831,7 @@ RAIN1:	LD	(HL),A
 	LD	A,'m'
 	JP	PUTC
 
-;	A in decimal (0-255); keeps BC, DE.
-PUTDEC:	PUSH	BC
-	PUSH	DE
-	LD	C,0		;digits printed
-	LD	B,100
-	CALL	PUTD1
-	LD	B,10
-	CALL	PUTD1
-	ADD	A,'0'
-	CALL	PUTC
-	POP	DE
-	POP	BC
-	RET
-PUTD1:	LD	D,'0'-1
-PUTD2:	INC	D
-	SUB	B
-	JR	NC,PUTD2
-	ADD	A,B
-	LD	E,A
-	LD	A,D
-	CP	'0'
-	JR	NZ,PUTD3
-	LD	A,C		;no leading zeros
-	OR	A
-	LD	A,E
-	RET	Z
-	LD	A,D
-PUTD3:	CALL	PUTC
-	INC	C
-	LD	A,E
-	RET
-
-;	The string at HL, up to a 0.
-PUTS:	LD	A,(HL)
-	OR	A
-	RET	Z
-	CALL	PUTC
-	INC	HL
-	JR	PUTS
-
-;	A to the console (BDOS direct console I/O); keeps BC, DE, HL.
-PUTC:	PUSH	BC
-	PUSH	DE
-	PUSH	HL
-	LD	E,A
-	LD	C,6
-	CALL	BDOS
-	POP	HL
-	POP	DE
-	POP	BC
-	RET
+	INCLUDE	console.inc
 
 ;	---- data ----
 

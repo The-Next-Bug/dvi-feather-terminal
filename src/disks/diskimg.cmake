@@ -139,6 +139,7 @@ add_custom_command(
   COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} ${CPM_DIR}/build.sh ${CPM_OUT}
   DEPENDS ${CPM_DIR}/build.sh ${CPM_DIR}/boot.asm ${CPM_DIR}/bios.asm ${CPM_DIR}/worms.asm
     ${CPM_DIR}/xls.asm ${CPM_DIR}/xpip.asm ${CPM_DIR}/xera.asm ${CPM_DIR}/xfer.inc
+    ${CPM_DIR}/console.inc ${CPM_DIR}/ay.inc
     ${CPM_DIR}/termtest.asm ${CPM_DIR}/altscr.asm ${CPM_DIR}/mem.asm ${CPM_DIR}/hwinfo.asm
     ${CPM_DIR}/aytest.asm ${CPM_DIR}/ayplay.asm ${CPM_DIR}/aytrack.asm ${CPM_DIR}/cls.asm
     ${_cpmtools_sources} ${Z80PACK_DIR}/picosim/srccpm3/boot.asm

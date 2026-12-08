@@ -2,7 +2,8 @@
 # Assemble the CP/M 2.2 boot loader and BIOS (boot.asm, bios.asm) into
 # OUTDIR/boot.bin and OUTDIR/bios.bin, and WORMS, XLS, XPIP, XERA, TERMTEST,
 # ALTSCR, MEM, HWINFO, AYTEST, AYPLAY and AYTRACK (worms.asm, xls.asm, xpip.asm and xera.asm with xfer.inc,
-# termtest.asm, altscr.asm, mem.asm, hwinfo.asm, aytest.asm, ayplay.asm, aytrack.asm; Z80 mnemonics) into OUTDIR/*.com,
+# termtest.asm, altscr.asm, mem.asm, hwinfo.asm, aytest.asm, ayplay.asm, aytrack.asm; Z80 mnemonics; most
+# with console.inc, the AY tools with ay.inc) into OUTDIR/*.com,
 # CLS (cls.asm), z80pack's tools (lib/z80pack/cpmtools) and CP/M 3's boot
 # loader (OUTDIR/boot3.bin), with z80pack's z80asm, built here from
 # lib/z80pack/z80asm with the host C compiler (CC, default cc). Checks that

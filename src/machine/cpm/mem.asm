@@ -28,6 +28,7 @@ BDOS	EQU	5
 MMU	EQU	64
 CR	EQU	0DH
 LF	EQU	0AH
+CONFN	EQU	2		;console.inc: console output, with ^S and ^C
 
 	ORG	100H
 
@@ -363,28 +364,7 @@ PUTNIB:	AND	0FH
 	ADD	A,'A'-'9'-1
 	JR	PUTC
 
-CRLF:	LD	A,CR
-	CALL	PUTC
-	LD	A,LF
-;	A to the console; keeps BC, DE, HL.
-PUTC:	PUSH	BC
-	PUSH	DE
-	PUSH	HL
-	LD	E,A
-	LD	C,2
-	CALL	BDOS
-	POP	HL
-	POP	DE
-	POP	BC
-	RET
-
-;	The 0-ended text at HL; keeps BC.
-PUTS:	LD	A,(HL)
-	OR	A
-	RET	Z
-	CALL	PUTC
-	INC	HL
-	JR	PUTS
+	INCLUDE	console.inc
 
 SCPM:	DB	'CP/M ',0
 SMPM:	DB	'MP/M ',0

@@ -30,10 +30,6 @@
 
 BDOS	EQU	5
 FCB	EQU	5CH
-AYSEL	EQU	0D8H
-AYDAT	EQU	0D0H
-TICKL	EQU	68
-TICKH	EQU	69
 NROWS	EQU	32		;rows a pattern
 NPATS	EQU	16
 NINST	EQU	8
@@ -45,6 +41,7 @@ TOP	EQU	3		;the screen row of the first
 MSGROW	EQU	20
 CR	EQU	0DH
 LF	EQU	0AH
+CONFN	EQU	6		;console.inc: direct console I/O
 ESC	EQU	1BH
 KUP	EQU	80H		;keys: cursor and editing
 KDOWN	EQU	81H
@@ -686,7 +683,7 @@ PL1:	LD	(PPAT),A
 
 STOP:	XOR	A
 	LD	(PMODE),A
-	CALL	QUIET
+	CALL	SILENT
 	CALL	DRAWPAN
 	JP	DRAWHDR
 
@@ -1060,7 +1057,7 @@ PV2:	CALL	TICK
 	DJNZ	PV1
 	LD	A,(CURINS)
 	LD	(PVINS),A
-	JP	QUIET
+	JP	SILENT
 
 ;	---- files ----
 
@@ -1204,7 +1201,7 @@ EX5:	LD	A,(EPOS)	;the last record, padded
 EX6:	XOR	A
 	LD	(PMODE),A
 	LD	(OUTMOD),A
-	CALL	QUIET
+	CALL	SILENT
 	LD	A,(EERR)
 	OR	A
 	JP	NZ,SV2
@@ -1673,7 +1670,7 @@ QU1:	CALL	PLAYTK
 	JR	Z,QU2
 	LD	HL,SBLANK
 	JP	MSG
-QU2:	CALL	QUIET
+QU2:	CALL	SILENT
 	LD	HL,SCLS
 	CALL	PUTS
 	JP	0
@@ -1770,100 +1767,17 @@ PHEX1:	AND	0FH
 	ADD	A,7
 PH1:	JP	PUTC
 
-;	A to the console through BDOS 6; keeps AF, BC, DE, HL.
-PUTC:	PUSH	AF
-	PUSH	BC
-	PUSH	DE
-	PUSH	HL
-	LD	E,A
-	LD	C,6
-	CALL	BDOS
-	POP	HL
-	POP	DE
-	POP	BC
-	POP	AF
-	RET
-
-;	Text HL (to its 0), HL left on the 0.
-PUTS:	LD	A,(HL)
-	OR	A
-	RET	Z
-	CALL	PUTC
-	INC	HL
-	JR	PUTS
+	INCLUDE	console.inc
 
 ;	---- the chip ----
 
-PROBE:	LD	A,1
-	LD	E,0FFH
-	CALL	AYW
-	LD	A,1
-	CALL	AYR
-	CP	0FH
-	RET	NZ
-	LD	A,2
-	LD	E,5AH
-	CALL	AYW
-	LD	A,2
-	CALL	AYR
-	CP	5AH
-	RET
-
-;	Register A = E. Keeps AF, BC, DE, HL.
-AYW:	OUT	(AYSEL),A
-	PUSH	AF
-	LD	A,E
-	OUT	(AYDAT),A
-	POP	AF
-	RET
-
-AYR:	OUT	(AYSEL),A
-	IN	A,(AYDAT)
-	RET
+	INCLUDE	ay.inc		;PROBE, AYW, AYR, QUIET, TICK, TICKOK
 
 ;	The chip silent (without one: nothing).
-QUIET:	LD	A,(HASAY)
+SILENT:	LD	A,(HASAY)
 	OR	A
 	RET	Z
-	LD	B,0
-Q1:	LD	A,B
-	LD	E,0
-	CALL	AYW
-	INC	B
-	LD	A,B
-	CP	14
-	JR	C,Q1
-	LD	A,7
-	LD	E,3FH
-	JP	AYW
-
-TICK:	IN	A,(TICKL)
-	LD	L,A
-	IN	A,(TICKH)
-	LD	H,A
-	RET
-
-;	Z if the tick moves within 4 x 65536 reads.
-TICKOK:	CALL	TICK
-	LD	(PDUE),HL
-	LD	B,4
-TK0:	LD	DE,0
-TK1:	PUSH	DE
-	CALL	TICK
-	LD	DE,(PDUE)
-	OR	A
-	SBC	HL,DE
-	POP	DE
-	JR	NZ,TK2
-	DEC	DE
-	LD	A,D
-	OR	E
-	JR	NZ,TK1
-	DJNZ	TK0
-	OR	1
-	RET
-TK2:	XOR	A
-	RET
+	JP	QUIET
 
 ;	---- data ----
 
