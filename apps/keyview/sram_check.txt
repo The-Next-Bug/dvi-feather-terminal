@@ -2,7 +2,8 @@
 # format is in its docstring.
 
 # The platform roots keyview links: one renamed or dropped fails the check.
-require core1_main dma_irq video_init nvflash_retime
+require fwupdate_commit_image core1_main dma_irq video_init
+require nvflash_retime nvflash_erase nvflash_program
 
 # main() between the clock change and XIP set up for it.
 window main video_init nvflash_retime

@@ -377,7 +377,11 @@ Programs: `apps/keyview/` (bd c0e.1.6: the platform without the
 terminal, video + USB host, each key event drawn as a line, keys held and
 lock LEDs on the status line; reads the terminal's saved Display/Colors/
 Palette, never writes; own ld/program_cold.incl (usbname.c) and
-sram_check.txt; not packaged; __end__ 0x2002ced0 on the Sock),
+sram_check.txt; not packaged; a start screen first, bd c0e.1.8: U within
+START_MS 10 s opens fwpanel (FIRMWARE.UF2 from card or stick, its own
+FATFS and glue, cancel back to the start screen), any other key starts it:
+the way back to the terminal on the Frankless units, which have no BOOTSEL
+button fitted; __end__ 0x200306f8 on the Sock),
 `apps/terminal/` (main.c: state, settings, startup, main loop;
 setup_glue.c: SET-UP and its panels and demo; cpm_glue.c: CP/M mode's
 platforms; status.c: the status line; input_glue.c: keys; terminal.h

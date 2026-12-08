@@ -33,7 +33,7 @@ it) or RP2350-only.
 |---|---|
 | `apps/terminal/` | the firmware: `main.c` (start-up, the main loop, the Display prompt), `setup_glue.c` (SET-UP and its panels), `cpm_glue.c` (the Z80 machine's platform), `status.c` (the status line), `input_glue.c` (keys), `hwinfo_glue.c` (port 0Ch's records), `printer_glue.c` (the printer on TTY2), `telnet_glue.c` (telnet, the dial and the Telnet panel), `modem_glue.c` (the WiFi modem's start-up, the Modem panel, its status and HWINFO record), `crash_glue.c`, `usblog_glue.c` |
 | `apps/hstx_test/` | the HSTX test pattern |
-| `apps/keyview/` | key events on the screen (`keyview.uf2`, not in the release ZIP): the video and USB host without the terminal, `usbname.c` (key names) |
+| `apps/keyview/` | key events on the screen (`keyview.uf2`, not in the release ZIP): the video and USB host without the terminal, `usbname.c` (key names); its start screen's U installs `FIRMWARE.UF2` (`fwpanel.c`) |
 
 ## Elsewhere
 

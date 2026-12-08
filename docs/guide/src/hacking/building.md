@@ -74,7 +74,10 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 It builds every program in `apps/` (the terminal, `dvi_terminal`; the
 HSTX test pattern, `hstx_test`; and `keyview`, which shows each key event
 of a USB keyboard as a line: down or up, the HID usage and its name, the
-modifiers, the time; the keys held and the lock LEDs on the bottom line),
+modifiers, the time; the keys held and the lock LEDs on the bottom line;
+it starts with a screen where U, within 10 seconds, installs `FIRMWARE.UF2`
+from the SD card or a USB stick, as SET-UP's U does, which is the way back
+to the terminal on a board without a BOOTSEL button),
 each as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
