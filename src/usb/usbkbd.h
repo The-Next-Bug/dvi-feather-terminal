@@ -64,12 +64,9 @@ void usbkbd_log_line(const char *line);
 uint32_t usbkbd_polls_pause(void);
 void usbkbd_polls_resume(uint32_t saved);
 
-// Restart the USB host: every device goes and the one on the port is set
-// up again, as at power-on. usbkbd_poll does it by itself when the host
-// looks stuck (a device being set up for over 20 s, or the hub not
-// answering); why is logged.
-void usbkbd_reset(const char *why);
-// Restarts since power-on.
+// USB host restarts since power-on: every device goes and the one on the
+// port is set up again. usbkbd_poll restarts by itself when the host looks
+// stuck (a device being set up for over 20 s, or the hub not answering).
 unsigned usbkbd_resets(void);
 // Devices refused since power-on (past tusb_config.h's limits: their hub
 // port turned off, bd rsu); *hub and *port say where the last one was.

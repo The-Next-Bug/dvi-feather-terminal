@@ -210,7 +210,8 @@ static bool is_tab(const term_t *t, unsigned col) {
 	return t->tabs[col / 8] >> col % 8 & 1;
 }
 
-void term_reset_tabs(term_t *t) {
+// Every 8 columns.
+static void term_reset_tabs(term_t *t) {
 	memset(t->tabs, 0, sizeof t->tabs);
 	for (unsigned col = 8; col < SCREEN_MAX_COLS; col += 8) {
 		term_set_tab(t, col, true);

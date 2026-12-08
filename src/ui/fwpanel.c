@@ -66,7 +66,9 @@ static void progress(void *ctx, uint32_t done, uint32_t total) {
 	}
 }
 
-bool fwpanel_retire_file(fwpanel_source_t source) {
+// Rename the installed file to FIRMWARE.OLD on its volume (replacing an
+// older one). False if it could not be renamed.
+static bool fwpanel_retire_file(fwpanel_source_t source) {
 	f_unlink(old_paths[source]);
 	return f_rename(paths[source], old_paths[source]) == FR_OK;
 }

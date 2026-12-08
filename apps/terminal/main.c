@@ -85,7 +85,7 @@ bool keys_held;
 bool modem_owns_line; // modem_glue.c's start-up has the terminal UART
 
 settings_t settings;
-settings_target_t save_target;
+static settings_target_t save_target;
 settings_colors_t colors;
 unsigned default_columns;
 blank_t blank;

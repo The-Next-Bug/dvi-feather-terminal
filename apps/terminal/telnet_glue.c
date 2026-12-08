@@ -150,7 +150,8 @@ void telnet_glue_send(const uint8_t *data, size_t len) {
 	telnet_send_data(&tn, data, len);
 }
 
-const char *telnet_type_default(void) {
+// TTYPE from the Terminal type now.
+static const char *telnet_type_default(void) {
 	return term.personality == TERM_ADM3A ? "ADM3A" : term.vt100.vt52 ? "VT52" : "VT100";
 }
 
@@ -178,7 +179,9 @@ void telnet_glue_poll(void) {
 	}
 }
 
-const char *telnet_glue_dial(const char *host) {
+// ATD"host", telnet on for the call; or by settings.call_proto SSH,
+// ATDS"user:password@host" (telnet off). NULL: dialed, else why not.
+static const char *telnet_glue_dial(const char *host) {
 	if (cpm.on || call.hangup != HANG_NONE || !host[0] || modem_glue_busy()) {
 		return "Not now: CP/M mode, a hang-up or the modem's start-up";
 	}
@@ -221,7 +224,7 @@ const char *telnet_glue_dial(const char *host) {
 	return NULL;
 }
 
-void telnet_glue_hangup(void) {
+static void telnet_glue_hangup(void) {
 	if (call.active && call.hangup == HANG_NONE) {
 		call.at_ms = to_ms_since_boot(get_absolute_time());
 #if WIFI_MODEM
@@ -248,7 +251,8 @@ bool telnet_glue_connected(void) {
 	return call.active || tn.seen;
 }
 
-const char *telnet_glue_call(void) {
+// The call's host, NULL: none.
+static const char *telnet_glue_call(void) {
 	return call.active ? call.host : NULL;
 }
 

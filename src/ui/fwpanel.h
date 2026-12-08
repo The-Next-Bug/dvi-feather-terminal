@@ -100,8 +100,4 @@ void fwpanel_draw(const fwpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uin
 // The file's path on a volume.
 const char *fwpanel_path(fwpanel_source_t source);
 
-// Rename the installed file to FIRMWARE.OLD on its volume (replacing an
-// older one). False if it could not be renamed.
-bool fwpanel_retire_file(fwpanel_source_t source);
-
 #endif

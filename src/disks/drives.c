@@ -46,7 +46,8 @@ const drives_geometry_t *drives_geometry(drives_format_t f) {
 	return f > DRIVES_NONE && f < DRIVES_FORMATS ? &geometries[f] : NULL;
 }
 
-drives_format_t drives_format_of_size(uint32_t size) {
+// The format of an image of size bytes, DRIVES_NONE if none.
+static drives_format_t drives_format_of_size(uint32_t size) {
 	for (drives_format_t f = DRIVES_FLOPPY; f < DRIVES_FORMATS; ++f) {
 		if (geometries[f].size == size) {
 			return f;

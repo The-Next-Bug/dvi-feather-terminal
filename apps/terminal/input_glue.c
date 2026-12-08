@@ -27,7 +27,7 @@ static bool key_wakes(void) {
 
 // Keystrokes go to the host like replies, through the TX queue (or to
 // SET-UP while it is open). With local echo they are shown too.
-void send_key(void *ctx, const uint8_t *data, size_t len) {
+static void send_key(void *ctx, const uint8_t *data, size_t len) {
 	(void)ctx;
 	key_pressed = true;
 	if (keys_held) {
@@ -57,7 +57,7 @@ void send_key(void *ctx, const uint8_t *data, size_t len) {
 }
 
 // The SET-UP key opens SET-UP, or leaves it without saving.
-void setup_key(void *ctx) {
+static void setup_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
 	if (!term_started || key_wakes()) {

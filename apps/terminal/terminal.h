@@ -56,7 +56,6 @@ extern bool key_pressed; // before the terminal started: ends the logo and demo
 extern bool keys_held;   // keys only set key_pressed, going nowhere (the Display prompt)
 
 extern settings_t settings;          // as saved in flash
-extern settings_target_t save_target;
 extern settings_colors_t colors;   // in use: the status line's
 extern unsigned default_columns;     // the SET-UP width in use: what F11 goes back to
 extern blank_t blank;                // the Blank after setting: keys keep the screen lit
@@ -207,13 +206,11 @@ typedef struct {
 
 extern last_key_t last_key;
 
-void send_key(void *ctx, const uint8_t *data, size_t len);
-void setup_key(void *ctx);
 void reset_key(void *ctx);
 void dial_key(void *ctx);
 void keyboard_poll(void);
-// Start the USB host with the keys going to send_key and SET-UP's key to
-// setup_key; F11 calls reset (NULL: sends its sequence).
+// Start the USB host with the keys going to the host (or SET-UP) and
+// SET-UP's key opening it; F11 calls reset (NULL: sends its sequence).
 void keys_init(void);
 void keys_set_reset_key(void (*reset)(void *ctx));
 
@@ -234,16 +231,10 @@ void telnet_glue_apply(void); // the Telnet setting changed (apply_settings)
 size_t telnet_glue_filter(const uint8_t *in, size_t n, uint8_t *out);
 void telnet_glue_send(const uint8_t *data, size_t len); // keys and replies to the host
 void telnet_glue_poll(void);  // each main-loop pass: RIS, size, type, the hang-up
-// ATD"host", telnet on for the call; or by settings.call_proto SSH,
-// ATDS"user:password@host" (telnet off). NULL: dialed, else why not.
-const char *telnet_glue_dial(const char *host);
-void telnet_glue_hangup(void);
-const char *telnet_glue_call(void);   // the call's host, NULL: none
 // A connection is open (a call dialed here, a server negotiating telnet,
 // or the WiFi modem's DCD): local echo is off meanwhile, as the far end
 // echoes.
 bool telnet_glue_connected(void);
-const char *telnet_type_default(void); // TTYPE from the Terminal type now
 telnet_status_t telnet_glue_status(void);
 
 // ---- setup_glue.c: the card and the stick for SET-UP's panels ----

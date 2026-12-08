@@ -24,7 +24,8 @@ size_t extram_size(void) {
 	return psram_get_size();
 }
 
-uint8_t *extram_base(void) {
+// Cached, writable; NULL: none.
+static uint8_t *extram_base(void) {
 	// The CS1 window starts where the largest flash could end.
 	return psram_get_size() ? (uint8_t *)(XIP_BASE + flash_devinfo_size_to_bytes(FLASH_DEVINFO_SIZE_MAX)) : NULL;
 }
@@ -51,10 +52,6 @@ size_t extram_retime(void) {
 
 size_t extram_size(void) {
 	return 0;
-}
-
-uint8_t *extram_base(void) {
-	return NULL;
 }
 
 uint8_t *extram_take(size_t size) {

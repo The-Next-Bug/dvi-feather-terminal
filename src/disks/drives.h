@@ -51,9 +51,6 @@ typedef struct {
 // The geometry of format f (DRIVES_FLOPPY .. DRIVES_HD8), else NULL.
 const drives_geometry_t *drives_geometry(drives_format_t f);
 
-// The format of an image of size bytes, DRIVES_NONE if none.
-drives_format_t drives_format_of_size(uint32_t size);
-
 // The largest format whose image fits in size bytes, DRIVES_NONE if none.
 drives_format_t drives_format_fit(size_t size);
 
