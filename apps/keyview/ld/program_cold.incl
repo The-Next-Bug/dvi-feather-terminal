@@ -1,0 +1,6 @@
+/* keyview's own cold code (bd c0e.1.6), INCLUDEd by
+   ld/section_copy_to_ram_rodata.incl: the key names, used only after
+   nvflash_retime and never on core 1. A pattern placing nothing fails
+   scripts/check_sram_only.py. */
+
+*keyview.dir/usbname.c.o(.text* .rodata*)

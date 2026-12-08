@@ -71,8 +71,11 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `PROGRAMS` | the programs to build, e.g. `PROGRAMS=hstx_test` (default: all of them) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
-It builds every program in `apps/` (the terminal, `dvi_terminal`, and the
-HSTX test pattern, `hstx_test`), each as `<program>.uf2`, `.bin`, `.elf`,
+It builds every program in `apps/` (the terminal, `dvi_terminal`; the
+HSTX test pattern, `hstx_test`; and `keyview`, which shows each key event
+of a USB keyboard as a line: down or up, the HID usage and its name, the
+modifiers, the time; the keys held and the lock LEDs on the bottom line),
+each as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
 which fails the build if code that must never read the flash could reach

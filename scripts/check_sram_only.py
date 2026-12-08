@@ -33,6 +33,7 @@ is skipped.
 
 Usage: check_sram_only.py <build dir> <program> [staging offset, default 0x200000]
 """
+import fnmatch
 import os
 import re
 import sys
@@ -41,9 +42,9 @@ import sys
 # refill interrupt only on boards with a DAC).
 PLATFORM_ROOTS = ('fwupdate_commit_image', 'core1_main', 'dma_irq', 'video_init', 'nvflash_retime',
                   'nvflash_erase', 'nvflash_program', 'nvflash_read', 'nvflash_write', 'audio_irq')
-# Cold code patterns of ld/ only some builds link: the WiFi modem's start-up
-# (WIFI_MODEM builds).
-OPTIONAL_COLD = ('*libdvt_modem.a:*',)
+# Cold code patterns of ld/ that may place nothing although the link took
+# the member (none now: an archive member not taken is never an error).
+OPTIONAL_COLD = ()
 FLASH_LO, FLASH_HI = 0x10000000, 0x11000000
 # Flash addresses that code only compares against, never reads or calls.
 ADDRESS_ONLY = {
@@ -158,15 +159,17 @@ def main():
 
     # Every pattern of the cold code's linker script must place something:
     # one that no longer matches (an object or archive renamed or moved)
-    # silently puts that code back in SRAM. A pattern for an archive the
-    # program does not link (no LOAD line) is no error: ld/ names the
-    # platform's libraries, and a program links only some (bd c0e.1.2).
-    end, cold, pattern, in_cold, loaded = None, None, None, False, set()
+    # silently puts that code back in SRAM. A pattern for archive members
+    # the link took none of is no error: ld/ names the platform's
+    # libraries, and a program uses only some of them, or only some of a
+    # library's files (bd c0e.1.2, c0e.1.6). The map's first part lists
+    # every member taken, as "<path>/libX.a(member)".
+    end, cold, pattern, in_cold, members = None, None, None, False, set()
     with open(f'{build}/{program}.elf.map') as f:
         for line in f:
-            m = re.match(r'^LOAD \S*?([^/\s]+\.a)$', line.rstrip('\n'))
+            m = re.match(r'^\S*?([^/\s(]+\.a)\(([^)]+)\)', line)
             if m:
-                loaded.add(m.group(1))
+                members.add((m.group(1), m.group(2)))
             m = re.match(r'\s+0x([0-9a-f]+)\s+(?:PROVIDE \()?__flash_binary_end\b', line)
             if m:
                 end = int(m.group(1), 16)
@@ -184,8 +187,9 @@ def main():
     if not cold and kind == 'cold':
         errors.append('no cold code patterns between __cold_text_start__ and __cold_text_end__ in the link map')
     for p, n in (cold or {}).items():
-        archive = re.match(r'^\*([^/:*]+\.a):', p)
-        if archive and archive.group(1) not in loaded:
+        archive = re.match(r'^\*([^/:*]+\.a):(\S+)$', p)
+        if archive and not any(a == archive.group(1) and fnmatch.fnmatchcase(m, archive.group(2))
+                               for a, m in members):
             continue
         if not n and p not in OPTIONAL_COLD and p not in settings['optional-cold']:
             errors.append(f'cold code pattern {p} placed nothing (its code left in SRAM?)')

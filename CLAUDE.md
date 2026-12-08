@@ -373,7 +373,12 @@ dvt_z80pack, VIDEO_DIAG on
 dvt_platform, DVI_DEFAULT_WIDTH on dvt_video, SETTINGS_DISPLAY_DEFAULT on dvt_settings). FatFs is the `fatfs` target
 (lib/fatfs.cmake), linking dvt_storage for disk_* (a cycle CMake repeats
 on the link line; tests add diskio_ram.c to the tests that need it).
-Programs: `apps/terminal/` (main.c: state, settings, startup, main loop;
+Programs: `apps/keyview/` (bd c0e.1.6: the platform without the
+terminal, video + USB host, each key event drawn as a line, keys held and
+lock LEDs on the status line; reads the terminal's saved Display/Colors/
+Palette, never writes; own ld/program_cold.incl (usbname.c) and
+sram_check.txt; not packaged; __end__ 0x2002ced0 on the Sock),
+`apps/terminal/` (main.c: state, settings, startup, main loop;
 setup_glue.c: SET-UP and its panels and demo; cpm_glue.c: CP/M mode's
 platforms; status.c: the status line; input_glue.c: keys; terminal.h
 shares them) and `apps/hstx_test/`; both write their outputs to
