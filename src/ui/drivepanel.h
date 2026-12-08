@@ -31,10 +31,11 @@
 #include <stdint.h>
 
 #include "drives.h"
+#include "panel.h"
 #include "screen.h"
 
 #define DRIVEPANEL_ROWS (DRIVES + 7) // in a box: the title line, the Set row, the drives, message, 2 help lines, the bottom line
-#define DRIVEPANEL_ESC_TIMEOUT_MS 100
+#define DRIVEPANEL_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
 	DRIVEPANEL_NONE,
@@ -76,9 +77,7 @@ typedef struct {
 	bool disks_page;     // the Disks page, not the drives
 	unsigned disk;       // the disk selected there (index into images)
 	unsigned disk_top;   // the first one shown
-	uint8_t esc;         // 0, 1 after ESC, 2 inside ESC [ / ESC O
-	uint8_t esc_param;   // the CSI's first parameter digit (3: Delete)
-	uint32_t esc_ms;
+	panel_keys_t keys;   // the key decoder
 	const char *message;
 	char message_buf[64];
 } drivepanel_t;

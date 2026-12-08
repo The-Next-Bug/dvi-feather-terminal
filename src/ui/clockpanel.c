@@ -7,7 +7,7 @@
 #include "datetime.h"
 
 // The text starts inside the box (screen_frame).
-#define LEFT 1
+#define LEFT PANEL_LEFT
 #define NAME_WIDTH 18
 #define VALUE_COL (LEFT + 3 + NAME_WIDTH)
 
@@ -72,14 +72,7 @@ static void change(clockpanel_t *p, int step) {
 	if (fixed_why(p, p->line)) {
 		return;
 	}
-	const settings_field_t *it = &settings_fields[field_of(p->line)];
-	uint8_t *value = settings_field(&p->values, field_of(p->line));
-	unsigned i = 0;
-	while (i < it->n_choices && it->values[i] != *value) {
-		++i;
-	}
-	i = i < it->n_choices ? (i + it->n_choices + (unsigned)step) % it->n_choices : 0;
-	*value = it->values[i];
+	panel_step_choice(&p->values, field_of(p->line), step);
 }
 
 // The next line that can be changed (Date and Time always can).
@@ -90,20 +83,20 @@ static void select_line(clockpanel_t *p, int dir) {
 	p->cursor = 0;
 }
 
-static clockpanel_action_t cursor_key(clockpanel_t *p, uint8_t final) {
-	switch (final) {
-	case 'A':
+static clockpanel_action_t cursor_key(clockpanel_t *p, panel_key_t key) {
+	switch (key) {
+	case PANEL_KEY_UP:
 		select_line(p, -1);
 		return CLOCKPANEL_REDRAW;
-	case 'B':
+	case PANEL_KEY_DOWN:
 		select_line(p, 1);
 		return CLOCKPANEL_REDRAW;
-	case 'C':
-	case 'D':
+	case PANEL_KEY_RIGHT:
+	case PANEL_KEY_LEFT:
 		if (p->line <= CLOCKPANEL_TIME) {
-			move_cursor(p, final == 'C' ? 1 : -1);
+			move_cursor(p, key == PANEL_KEY_RIGHT ? 1 : -1);
 		} else {
-			change(p, final == 'C' ? 1 : -1);
+			change(p, key == PANEL_KEY_RIGHT ? 1 : -1);
 		}
 		return CLOCKPANEL_REDRAW;
 	default:
@@ -132,24 +125,13 @@ clockpanel_action_t clockpanel_input(clockpanel_t *p, uint8_t c, uint32_t now_ms
 	bool had_message = p->message != NULL;
 	p->message = NULL;
 	clockpanel_action_t action = CLOCKPANEL_NONE;
-	if (p->esc == 1) {
-		if (c == '[' || c == 'O') {
-			p->esc = 2;
-			return had_message ? CLOCKPANEL_REDRAW : CLOCKPANEL_NONE;
-		}
-		p->esc = 0;
-		return CLOCKPANEL_CANCEL; // ESC and something else: the Escape key (or Alt+key)
+	panel_key_t key = panel_keys_input(&p->keys, c, now_ms);
+	if (key == PANEL_KEY_ESCAPE) {
+		return CLOCKPANEL_CANCEL;
 	}
-	if (p->esc == 2) {
-		// Parameters (e.g. ESC [ 3 ~) are skipped up to the final byte.
-		if (c >= 0x40 && c <= 0x7e) {
-			p->esc = 0;
-			action = cursor_key(p, c);
-		}
-	} else if (c == 0x1b) {
-		p->esc = 1;
-		p->esc_ms = now_ms;
-	} else if (c == '\r' || c == '\n') {
+	if (key != PANEL_KEY_BYTE) {
+		action = cursor_key(p, key);
+	} else if (panel_is_enter(c)) {
 		uint32_t secs;
 		if (p->edited && !typed_time(p, &secs)) {
 			p->message = "That is not a date and time from 1978 to 2114";
@@ -163,7 +145,7 @@ clockpanel_action_t clockpanel_input(clockpanel_t *p, uint8_t c, uint32_t now_ms
 			p->edited = true;
 			move_cursor(p, 1);
 			action = CLOCKPANEL_REDRAW;
-		} else if (c == 0x08 || c == 0x7f) {
+		} else if (panel_is_backspace(c)) {
 			move_cursor(p, -1);
 			action = CLOCKPANEL_REDRAW;
 		}
@@ -175,8 +157,7 @@ clockpanel_action_t clockpanel_input(clockpanel_t *p, uint8_t c, uint32_t now_ms
 }
 
 clockpanel_action_t clockpanel_tick(clockpanel_t *p, uint32_t now_ms, uint32_t now_secs) {
-	if (p->esc == 1 && now_ms - p->esc_ms >= CLOCKPANEL_ESC_TIMEOUT_MS) {
-		p->esc = 0;
+	if (panel_keys_tick(&p->keys, now_ms)) {
 		return CLOCKPANEL_CANCEL;
 	}
 	if (!p->edited && now_secs != p->shown_secs) {
@@ -190,20 +171,11 @@ bool clockpanel_time(const clockpanel_t *p, uint32_t *secs) {
 	return p->edited && typed_time(p, secs);
 }
 
-// A row's name, the selected one marked and in bold.
-static void draw_name(screen_t *s, unsigned row, const char *name, bool selected, uint8_t fg, uint8_t bg) {
-	char text[SCREEN_MAX_COLS + 1];
-	snprintf(text, sizeof text, " %c %s", selected ? '>' : ' ', name);
-	for (unsigned c = 0; text[c]; ++c) {
-		screen_put_attr(s, LEFT + c, row, (uint8_t)text[c], fg, bg, selected ? SCREEN_ATTR_BOLD : 0);
-	}
-}
-
 // Date or Time: the text, the cursor's digit reversed on the selected line.
 static void draw_entry(const clockpanel_t *p, screen_t *s, unsigned row, unsigned line, const char *name,
 	const char *text, uint8_t fg, uint8_t bg) {
 	bool selected = p->line == line;
-	draw_name(s, row, name, selected, fg, bg);
+	panel_draw_name(s, row, name, selected, fg, bg);
 	for (unsigned c = 0; text[c]; ++c) {
 		bool cursor = selected && c == p->cursor;
 		screen_put(s, VALUE_COL + 1 + c, row, (uint8_t)text[c], cursor ? bg : fg, cursor ? fg : bg);
@@ -217,24 +189,16 @@ static void draw_choices(const clockpanel_t *p, screen_t *s, unsigned row, unsig
 	const settings_field_t *it = &settings_fields[f];
 	settings_t values = p->values;
 	uint8_t value = *settings_field(&values, f);
-	draw_name(s, row, it->name, p->line == line, fg, bg);
+	panel_draw_name(s, row, it->name, p->line == line, fg, bg);
 	unsigned col = VALUE_COL;
-	char text[SCREEN_MAX_COLS + 1];
 	const char *fixed = fixed_why(p, line);
 	if (fixed) {
 		// Off, or the DAC not fitted.
-		const char *label = it->labels[f == offsetof(settings_t, sound_dac) ? 1 : 0];
-		snprintf(text, sizeof text, " %s ", label);
-		screen_puts(s, col, row, text, bg, fg);
-		snprintf(text, sizeof text, "(%s)", fixed);
-		screen_puts(s, col + (unsigned)strlen(label) + 3, row, text, fg, bg);
+		panel_draw_fixed(s, col, row, it->labels[f == offsetof(settings_t, sound_dac) ? 1 : 0], fixed, fg, bg);
 		return;
 	}
 	for (unsigned c = 0; c < it->n_choices; ++c) {
-		snprintf(text, sizeof text, " %s ", it->labels[c]);
-		bool on = it->values[c] == value;
-		screen_puts(s, col, row, text, on ? bg : fg, on ? fg : bg);
-		col += (unsigned)strlen(it->labels[c]) + 3;
+		col = panel_draw_choice(s, col, row, it->labels[c], it->values[c] == value, fg, bg) + 1; // a gap between
 	}
 }
 
@@ -259,7 +223,7 @@ void clockpanel_draw(const clockpanel_t *p, screen_t *s, unsigned top, uint8_t f
 			p->values.clock_date};
 		datetime_clock_text(clock, secs, true, &format);
 	}
-	draw_name(s, top + 2 + CLOCKPANEL_BELL, "Status line shows", false, fg, bg);
+	panel_draw_name(s, top + 2 + CLOCKPANEL_BELL, "Status line shows", false, fg, bg);
 	snprintf(text, sizeof text, " %s", clock);
 	screen_puts(s, VALUE_COL, top + 2 + CLOCKPANEL_BELL, text, fg, bg);
 	if (p->message) {

@@ -12,6 +12,7 @@
 #include "ff.h"
 #include "lz.h"
 #include "machine.h"
+#include "panel.h"
 #include "scratch.h"
 #include "sdformat.h"
 #include "xfer.h"
@@ -32,7 +33,7 @@ static const monitor_platform_t *plat;
 static FATFS fs;
 static FRESULT mount_result = FR_NOT_READY;
 static monitor_mode_t mode;
-static uint8_t esc; // 0, 1 after ESC, 2 inside ESC [ / ESC O
+static panel_keys_t keys = {.escape_at_once = true}; // a key's sequence is swallowed
 static unsigned drive_asked;
 static char line[DRIVES_NAME_MAX + 1];
 static size_t line_len;
@@ -532,31 +533,22 @@ static monitor_action_t line_key(uint8_t c) {
 }
 
 monitor_action_t monitor_key(uint8_t c, uint32_t now_ms) {
-	(void)now_ms;
 	if (autobooting) {
 		autobooting = false;
 		show_menu();
 		return MONITOR_NONE;
 	}
-	if (esc == 1) {
-		esc = c == '[' || c == 'O' ? 2 : 0;
-		if (esc) {
-			return MONITOR_NONE;
-		}
-	} else if (esc == 2) {
-		if (c >= 0x40 && c <= 0x7e) {
-			esc = 0;
-		}
-		return MONITOR_NONE;
-	}
-	if (c == 0x1b) {
-		esc = 1;
+	panel_key_t key = panel_keys_input(&keys, c, now_ms);
+	if (key == PANEL_KEY_ESCAPE) {
 		if (mode != MODE_MENU) { // Escape cancels a question
 			mode = MODE_MENU;
 			say("\r\n");
 			show_menu();
 		}
 		return MONITOR_NONE;
+	}
+	if (key != PANEL_KEY_BYTE) {
+		return MONITOR_NONE; // the cursor and function keys do nothing here
 	}
 
 	switch (mode) {
@@ -605,7 +597,7 @@ monitor_action_t monitor_tick(uint32_t now_ms) {
 void monitor_start(const monitor_platform_t *platform, bool autoboot, uint32_t now_ms) {
 	plat = platform;
 	mode = MODE_MENU;
-	esc = 0;
+	panel_keys_reset(&keys);
 	can_resume = false;
 	mount_card();
 	if (autoboot && drives_name(0)) {
@@ -627,7 +619,7 @@ void monitor_start(const monitor_platform_t *platform, bool autoboot, uint32_t n
 void monitor_enter(const char *reason, bool resume) {
 	drives_flush();
 	mode = MODE_MENU;
-	esc = 0;
+	panel_keys_reset(&keys);
 	autobooting = false;
 	can_resume = resume;
 	if (reason) {

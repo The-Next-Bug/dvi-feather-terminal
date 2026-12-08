@@ -23,6 +23,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "panel.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -33,7 +34,7 @@
 // Password,) Call, a gap, three lines of what it means, a gap, message, 2
 // help lines, the bottom line.
 #define TELNETPANEL_ROWS (14 + 3 * TELNETPANEL_SSH)
-#define TELNETPANEL_ESC_TIMEOUT_MS 100
+#define TELNETPANEL_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
 	TELNETPANEL_NONE,
@@ -67,8 +68,7 @@ bool telnetpanel_ssh_term(const char *type, const char *fallback, char *out, siz
 typedef struct {
 	settings_t values;  // SET-UP's edited settings, telnet's changed here
 	unsigned line;      // TELNETPANEL_*
-	uint8_t esc;        // 0, 1 after ESC, 2 inside ESC [ / ESC O
-	uint32_t esc_ms;
+	panel_keys_t keys;  // the key decoder
 	const char *message;
 	const char *type_default; // the Terminal type's name (shown when no override); the owner's
 	const char *call;   // the host of the call dialed from here, NULL: none; the owner's

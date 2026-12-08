@@ -5,7 +5,7 @@
 #include <string.h>
 
 // The text starts inside the box (screen_frame).
-#define LEFT 1
+#define LEFT PANEL_LEFT
 #define NAME_WIDTH 16
 #define VALUE_COL (LEFT + 3 + NAME_WIDTH)
 
@@ -68,31 +68,23 @@ void telnetpanel_open(telnetpanel_t *p, const settings_t *values, unsigned line)
 }
 
 static void change(telnetpanel_t *p, int step) {
-	size_t field = p->line == TELNETPANEL_PROTO ? PROTO_FIELD : MODE_FIELD;
 	if (p->line != TELNETPANEL_MODE && p->line != TELNETPANEL_PROTO) {
 		return;
 	}
-	const settings_field_t *it = &settings_fields[field];
-	uint8_t *value = settings_field(&p->values, field);
-	unsigned i = 0;
-	while (i < it->n_choices && it->values[i] != *value) {
-		++i;
-	}
-	i = i < it->n_choices ? (i + it->n_choices + (unsigned)step) % it->n_choices : 0;
-	*value = it->values[i];
+	panel_step_choice(&p->values, p->line == TELNETPANEL_PROTO ? PROTO_FIELD : MODE_FIELD, step);
 }
 
-static telnetpanel_action_t cursor_key(telnetpanel_t *p, uint8_t final) {
-	switch (final) {
-	case 'A':
+static telnetpanel_action_t cursor_key(telnetpanel_t *p, panel_key_t key) {
+	switch (key) {
+	case PANEL_KEY_UP:
 		select_line(p, -1);
 		return TELNETPANEL_REDRAW;
-	case 'B':
+	case PANEL_KEY_DOWN:
 		select_line(p, 1);
 		return TELNETPANEL_REDRAW;
-	case 'C':
-	case 'D':
-		change(p, final == 'C' ? 1 : -1);
+	case PANEL_KEY_RIGHT:
+	case PANEL_KEY_LEFT:
+		change(p, key == PANEL_KEY_RIGHT ? 1 : -1);
 		return TELNETPANEL_REDRAW;
 	default:
 		return TELNETPANEL_NONE;
@@ -134,23 +126,15 @@ static telnetpanel_action_t text_key(telnetpanel_t *p, uint8_t c) {
 	if (!t) {
 		return TELNETPANEL_NONE;
 	}
-	size_t n = strlen(t);
-	if (c == 0x08 || c == 0x7f) {
-		if (n) {
-			t[n - 1] = '\0'; // NUL-padded still
-			return TELNETPANEL_REDRAW;
-		}
-		return TELNETPANEL_NONE;
-	}
-	if (c > (p->line == TELNETPANEL_PASSWORD ? 0x1f : 0x20) && c < 0x7f) {
-		if (n < max) {
-			t[n] = (char)c;
-			return TELNETPANEL_REDRAW;
-		}
+	switch (panel_text_key(t, max, c, c > (p->line == TELNETPANEL_PASSWORD ? 0x1f : 0x20) && c < 0x7f)) {
+	case PANEL_TEXT_CHANGED:
+		return TELNETPANEL_REDRAW;
+	case PANEL_TEXT_FULL:
 		p->message = full;
 		return TELNETPANEL_REDRAW;
+	default:
+		return TELNETPANEL_NONE;
 	}
-	return TELNETPANEL_NONE;
 }
 
 static telnetpanel_action_t enter(telnetpanel_t *p) {
@@ -184,24 +168,13 @@ telnetpanel_action_t telnetpanel_input(telnetpanel_t *p, uint8_t c, uint32_t now
 	bool had_message = p->message != NULL;
 	p->message = NULL;
 	telnetpanel_action_t action = TELNETPANEL_NONE;
-	if (p->esc == 1) {
-		if (c == '[' || c == 'O') {
-			p->esc = 2;
-			return had_message ? TELNETPANEL_REDRAW : TELNETPANEL_NONE;
-		}
-		p->esc = 0;
-		return TELNETPANEL_CANCEL; // ESC and something else: the Escape key (or Alt+key)
+	panel_key_t key = panel_keys_input(&p->keys, c, now_ms);
+	if (key == PANEL_KEY_ESCAPE) {
+		return TELNETPANEL_CANCEL;
 	}
-	if (p->esc == 2) {
-		// Parameters (e.g. ESC [ 3 ~) are skipped up to the final byte.
-		if (c >= 0x40 && c <= 0x7e) {
-			p->esc = 0;
-			action = cursor_key(p, c);
-		}
-	} else if (c == 0x1b) {
-		p->esc = 1;
-		p->esc_ms = now_ms;
-	} else if (c == '\r' || c == '\n') {
+	if (key != PANEL_KEY_BYTE) {
+		action = cursor_key(p, key);
+	} else if (panel_is_enter(c)) {
 		return enter(p);
 	} else if (p->line == TELNETPANEL_TYPE || p->line == TELNETPANEL_HOST || p->line == TELNETPANEL_USER ||
 		p->line == TELNETPANEL_PASSWORD) {
@@ -214,20 +187,7 @@ telnetpanel_action_t telnetpanel_input(telnetpanel_t *p, uint8_t c, uint32_t now
 }
 
 telnetpanel_action_t telnetpanel_tick(telnetpanel_t *p, uint32_t now_ms) {
-	if (p->esc == 1 && now_ms - p->esc_ms >= TELNETPANEL_ESC_TIMEOUT_MS) {
-		p->esc = 0;
-		return TELNETPANEL_CANCEL;
-	}
-	return TELNETPANEL_NONE;
-}
-
-// A row's name, the selected one marked and in bold.
-static void draw_name(screen_t *s, unsigned row, const char *name, bool selected, uint8_t fg, uint8_t bg) {
-	char text[SCREEN_MAX_COLS + 1];
-	snprintf(text, sizeof text, " %c %s", selected ? '>' : ' ', name);
-	for (unsigned c = 0; text[c]; ++c) {
-		screen_put_attr(s, LEFT + c, row, (uint8_t)text[c], fg, bg, selected ? SCREEN_ATTR_BOLD : 0);
-	}
+	return panel_keys_tick(&p->keys, now_ms) ? TELNETPANEL_CANCEL : TELNETPANEL_NONE;
 }
 
 // A text row: the text, or what stands for none, a block cursor while
@@ -235,32 +195,25 @@ static void draw_name(screen_t *s, unsigned row, const char *name, bool selected
 static void draw_text(const telnetpanel_t *p, screen_t *s, unsigned row, unsigned line, const char *name,
 	const char *text, const char *none, uint8_t fg, uint8_t bg) {
 	bool on = p->line == line;
-	draw_name(s, row, name, on, fg, bg);
-	screen_puts(s, VALUE_COL + 1, row, text[0] || on ? text : none, fg, bg);
-	if (on) {
-		screen_put(s, VALUE_COL + 1 + (unsigned)strlen(text), row, ' ', bg, fg);
-	}
+	panel_draw_name(s, row, name, on, fg, bg);
+	panel_draw_text(s, VALUE_COL + 1, row, text, none, on, fg, bg);
 }
 
 // A choice row: the field's choices, the one set in reverse.
 static void draw_choices(const telnetpanel_t *p, screen_t *s, unsigned row, size_t field, unsigned line, uint8_t fg,
 	uint8_t bg) {
 	const settings_field_t *it = &settings_fields[field];
-	char text[SCREEN_MAX_COLS + 1];
-	draw_name(s, row, it->name, p->line == line, fg, bg);
+	panel_draw_name(s, row, it->name, p->line == line, fg, bg);
 	unsigned col = VALUE_COL;
 	uint8_t set = ((const uint8_t *)&p->values)[field]; // one byte per field (settings_field)
 	for (unsigned c = 0; c < it->n_choices; ++c) {
-		snprintf(text, sizeof text, " %s ", it->labels[c]);
-		bool on = it->values[c] == set;
-		screen_puts(s, col, row, text, on ? bg : fg, on ? fg : bg);
-		col += (unsigned)strlen(text);
+		col = panel_draw_choice(s, col, row, it->labels[c], it->values[c] == set, fg, bg);
 	}
 }
 
 // A row the protocol does not use: its name and why.
 static void draw_unused(screen_t *s, unsigned row, const char *name, const char *why, uint8_t fg, uint8_t bg) {
-	draw_name(s, row, name, false, fg, bg);
+	panel_draw_name(s, row, name, false, fg, bg);
 	screen_puts(s, VALUE_COL + 1, row, why, fg, bg);
 }
 
@@ -304,7 +257,7 @@ void telnetpanel_draw(const telnetpanel_t *p, screen_t *s, unsigned top, uint8_t
 		draw_unused(s, row++, "Password", "(SSH only)", fg, bg);
 	}
 #endif
-	draw_name(s, row, "Call", p->line == TELNETPANEL_CALL, fg, bg);
+	panel_draw_name(s, row, "Call", p->line == TELNETPANEL_CALL, fg, bg);
 	if (p->call) {
 		snprintf(text, sizeof text, "%.24s (Return hangs up)", p->call);
 	} else {

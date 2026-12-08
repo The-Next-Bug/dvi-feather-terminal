@@ -375,7 +375,11 @@ dvt_platform, DVI_DEFAULT_WIDTH on dvt_video, SETTINGS_DISPLAY_DEFAULT on dvt_se
 on the link line; tests add diskio_ram.c to the tests that need it).
 Programs: `apps/keyview/` (bd c0e.1.6: the platform without the
 terminal, video + USB host, each key event drawn as a line, keys held and
-lock LEDs on the status line; reads the terminal's saved Display/Colors/
+lock LEDs on the status line; the event list is its guest behind keyroute
+(bd c0e.6.4): Ctrl+Alt+Del held 2 s opens its menu (U update, R restart,
+Esc/Return back; the rows under it stashed), the menu side's keys through
+vtkeys (ANSI) and panel.c's decoder, the start screen the menu side's boot
+window; reads the terminal's saved Display/Colors/
 Palette, never writes; own ld/program_cold.incl (usbname.c) and
 sram_check.txt; not packaged; a start screen first, bd c0e.1.8: U within
 START_MS 10 s opens fwpanel (FIRMWARE.UF2 from card or stick, its own
@@ -557,7 +561,18 @@ stay in its CMakeLists.txt.
   downs; ErrorRollOver ignored; hidkeys_release = ups for all held; no
   lock state, no repeat. usbkbd.c keeps a hidkeys_t per keyboard slot and
   calls one key_event_fn (usbkbd_init(fn, ctx), inside tuh_task); the
-  LEDs come from the consumer (usbkbd_set_leds). `src/term/vtkeys.[ch]`
+  LEDs come from the consumer (usbkbd_set_leds). `src/input/keyroute.[ch]`
+  (portable, cold, test_keyroute; bd c0e.6.4): a program with a guest
+  gives events to the guest or its menu (keyroute_menu(open)); the side
+  losing the keys gets ups for what it saw go down, no side an up without
+  its down, each event's modifiers the side's own. How the menu opens is
+  the program's (user, 2026-12-08: a boot-window hot key, a guest port
+  write, ...); every program sets its escape (keyroute_set_escape: usage,
+  HIDKEYS_MOD_* either side, hold_ms 0 = at once, pass to the guest or
+  withhold the key's down until the hold is over; NULL none);
+  KEYROUTE_ESCAPE_DEFAULT Ctrl+Alt+Del held 2 s, passed (a short press is
+  the PC's warm boot); firing switches to the menu and calls escaped. The
+  terminal has no guest and keeps vtkeys' F12/Pause and F11. `src/term/vtkeys.[ch]`
   (portable, in dvt_term, test_vtkeys: the old test_keyboard's cases
   through the decoder): events -> VT100 bytes (DECCKM, DECKPAM, LNM,
   DECBKM, VT52, ADM-3A), Caps/Num Lock, autorepeat of the last key down
@@ -697,6 +712,15 @@ stay in its CMakeLists.txt.
   the stash (tag 'S'; the demo drops them, the screen is cleared). Opened
   by F12 or Pause (vtkeys.c SET-UP callback) or host `CSI ? 999 ~` (term.c bumps
   `setup_requests` and term_write stops after it; later bytes are keys).
+- `src/ui/panel.[ch]` (portable, bd 3fc.3): what the panels share. The
+  key decoder (panel_keys_t: bytes -> PANEL_KEY_* cursor/editing keys,
+  Escape after PANEL_ESC_TIMEOUT_MS 100 or ESC + a byte starting no
+  sequence, which is dropped; escape_at_once for the monitor: ESC at once,
+  the byte after it itself; only a ~ sequence's first parameter counts),
+  panel_text_key (append/Backspace, IGNORED/CHANGED/FULL), panel_step_choice,
+  and the rows (panel_draw_name/_text/_choice/_fixed; SET-UP's and the Clock
+  panel's choices have a one-column gap, the others none). Every panel's
+  *_ESC_TIMEOUT_MS is PANEL_ESC_TIMEOUT_MS; test_panel.
 - `src/input/keyname.[ch]` (portable): key bytes -> "ESC [A", "^C", ... for the
   debug serial status line's last-key field (off the normal line since xir.4: it showed passwords).
 - `src/platform/nvflash.[ch]`: the 2 flash sectors before the last (UF2 files' E10

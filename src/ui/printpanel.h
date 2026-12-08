@@ -15,6 +15,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "panel.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -22,7 +23,7 @@
 // of what it means, the last job, a gap, message, 2 help lines, the bottom
 // line.
 #define PRINTPANEL_ROWS 14
-#define PRINTPANEL_ESC_TIMEOUT_MS 100
+#define PRINTPANEL_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
 	PRINTPANEL_NONE,
@@ -37,8 +38,7 @@ typedef enum {
 typedef struct {
 	settings_t values;  // SET-UP's edited settings, the printer's changed here
 	unsigned line;      // 0-2 the settings, PRINTPANEL_TARGET
-	uint8_t esc;        // 0, 1 after ESC, 2 inside ESC [ / ESC O
-	uint32_t esc_ms;
+	panel_keys_t keys;  // the key decoder
 	const char *message;
 	const char *last_job; // what the last job did (the owner's; NULL: none yet)
 } printpanel_t;

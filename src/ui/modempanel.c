@@ -9,7 +9,7 @@
 #define MODEMPANEL_TEXT_MAX 77
 
 // The text starts inside the box (screen_frame).
-#define LEFT 1
+#define LEFT PANEL_LEFT
 #define NAME_WIDTH 16
 #define VALUE_COL (LEFT + 3 + NAME_WIDTH)
 
@@ -42,16 +42,16 @@ static void flip_addressing(modempanel_t *p) {
 	p->values.wifi_addressing = is_static(p) ? SETTINGS_ADDRESSING_DHCP : SETTINGS_ADDRESSING_STATIC;
 }
 
-static modempanel_action_t cursor_key(modempanel_t *p, uint8_t final) {
-	if (final == 'A' || final == 'B') {
+static modempanel_action_t cursor_key(modempanel_t *p, panel_key_t key) {
+	if (key == PANEL_KEY_UP || key == PANEL_KEY_DOWN) {
 		// The static addresses are skipped under DHCP.
 		do {
-			p->line = (p->line + MODEMPANEL_LINES + (final == 'A' ? -1u : 1u)) % MODEMPANEL_LINES;
+			p->line = (p->line + MODEMPANEL_LINES + (key == PANEL_KEY_UP ? -1u : 1u)) % MODEMPANEL_LINES;
 		} while (address_line(p->line) && !is_static(p));
 		p->confirm = p->update_ready = false;
 		return MODEMPANEL_REDRAW;
 	}
-	if ((final == 'C' || final == 'D') && p->line == MODEMPANEL_ADDRESSING) {
+	if ((key == PANEL_KEY_RIGHT || key == PANEL_KEY_LEFT) && p->line == MODEMPANEL_ADDRESSING) {
 		flip_addressing(p);
 		return MODEMPANEL_REDRAW;
 	}
@@ -61,22 +61,8 @@ static modempanel_action_t cursor_key(modempanel_t *p, uint8_t final) {
 // A key on a static address: digits and dots, Backspace.
 static modempanel_action_t address_key(modempanel_t *p, uint8_t c) {
 	char *t = p->address[p->line - MODEMPANEL_IP];
-	size_t n = strlen(t);
-	if (c == 0x08 || c == 0x7f) {
-		if (n) {
-			t[n - 1] = '\0';
-			return MODEMPANEL_REDRAW;
-		}
-		return MODEMPANEL_NONE;
-	}
-	if ((c >= '0' && c <= '9') || c == '.') {
-		if (n < IPV4_TEXT_MAX) {
-			t[n] = (char)c;
-			t[n + 1] = '\0';
-		}
-		return MODEMPANEL_REDRAW;
-	}
-	return MODEMPANEL_NONE;
+	return panel_text_key(t, IPV4_TEXT_MAX, c, (c >= '0' && c <= '9') || c == '.') == PANEL_TEXT_IGNORED
+		? MODEMPANEL_NONE : MODEMPANEL_REDRAW; // full: nothing added, no message
 }
 
 // Before a join: a static set-up's addresses read and checked into values,
@@ -120,23 +106,15 @@ static modempanel_action_t text_key(modempanel_t *p, uint8_t c) {
 	bool ssid = p->line == MODEMPANEL_NETWORK;
 	char *t = ssid ? p->values.wifi_ssid : p->values.wifi_password;
 	size_t max = ssid ? SETTINGS_SSID_MAX : SETTINGS_PASSWORD_MAX;
-	size_t n = strlen(t);
-	if (c == 0x08 || c == 0x7f) {
-		if (n) {
-			t[n - 1] = '\0'; // NUL-padded still
-			return MODEMPANEL_REDRAW;
-		}
-		return MODEMPANEL_NONE;
-	}
-	if (c >= 0x20 && c < 0x7f) {
-		if (n < max) {
-			t[n] = (char)c;
-			return MODEMPANEL_REDRAW;
-		}
+	switch (panel_text_key(t, max, c, c >= 0x20 && c < 0x7f)) {
+	case PANEL_TEXT_CHANGED:
+		return MODEMPANEL_REDRAW;
+	case PANEL_TEXT_FULL:
 		p->message = ssid ? "The network's name is at its longest" : "The password is at its longest";
 		return MODEMPANEL_REDRAW;
+	default:
+		return MODEMPANEL_NONE;
 	}
-	return MODEMPANEL_NONE;
 }
 
 static modempanel_action_t enter(modempanel_t *p) {
@@ -172,24 +150,13 @@ modempanel_action_t modempanel_input(modempanel_t *p, uint8_t c, uint32_t now_ms
 	bool had_message = p->message != NULL;
 	p->message = NULL;
 	modempanel_action_t action = MODEMPANEL_NONE;
-	if (p->esc == 1) {
-		if (c == '[' || c == 'O') {
-			p->esc = 2;
-			return had_message ? MODEMPANEL_REDRAW : MODEMPANEL_NONE;
-		}
-		p->esc = 0;
-		return MODEMPANEL_CANCEL; // ESC and something else: the Escape key (or Alt+key)
+	panel_key_t key = panel_keys_input(&p->keys, c, now_ms);
+	if (key == PANEL_KEY_ESCAPE) {
+		return MODEMPANEL_CANCEL;
 	}
-	if (p->esc == 2) {
-		// Parameters (e.g. ESC [ 3 ~) are skipped up to the final byte.
-		if (c >= 0x40 && c <= 0x7e) {
-			p->esc = 0;
-			action = cursor_key(p, c);
-		}
-	} else if (c == 0x1b) {
-		p->esc = 1;
-		p->esc_ms = now_ms;
-	} else if (c == '\r' || c == '\n') {
+	if (key != PANEL_KEY_BYTE) {
+		action = cursor_key(p, key);
+	} else if (panel_is_enter(c)) {
 		return enter(p);
 	} else if (p->line == MODEMPANEL_NETWORK || p->line == MODEMPANEL_PASSWORD) {
 		action = text_key(p, c);
@@ -206,20 +173,10 @@ modempanel_action_t modempanel_input(modempanel_t *p, uint8_t c, uint32_t now_ms
 }
 
 modempanel_action_t modempanel_tick(modempanel_t *p, uint32_t now_ms) {
-	if (p->esc == 1 && !p->flashing && now_ms - p->esc_ms >= MODEMPANEL_ESC_TIMEOUT_MS) {
-		p->esc = 0;
+	if (!p->flashing && panel_keys_tick(&p->keys, now_ms)) {
 		return MODEMPANEL_CANCEL;
 	}
 	return MODEMPANEL_NONE;
-}
-
-// A row's name, the selected one marked and in bold.
-static void draw_name(screen_t *s, unsigned row, const char *name, bool selected, uint8_t fg, uint8_t bg) {
-	char text[SCREEN_MAX_COLS + 1];
-	snprintf(text, sizeof text, " %c %s", selected ? '>' : ' ', name);
-	for (unsigned c = 0; text[c]; ++c) {
-		screen_put_attr(s, LEFT + c, row, (uint8_t)text[c], fg, bg, selected ? SCREEN_ATTR_BOLD : 0);
-	}
 }
 
 static const char *or_none(const char *t, const char *none) {
@@ -234,49 +191,38 @@ void modempanel_draw(const modempanel_t *p, screen_t *s, unsigned top, uint8_t f
 	// password as stars.
 	const char *ssid = p->values.wifi_ssid;
 	bool on = p->line == MODEMPANEL_NETWORK;
-	draw_name(s, top + 1, "Network", on, fg, bg);
-	screen_puts(s, VALUE_COL + 1, top + 1, ssid[0] || on ? ssid : "(the module's own)", fg, bg);
-	if (on) {
-		screen_put(s, VALUE_COL + 1 + (unsigned)strlen(ssid), top + 1, ' ', bg, fg);
-	}
+	panel_draw_name(s, top + 1, "Network", on, fg, bg);
+	panel_draw_text(s, VALUE_COL + 1, top + 1, ssid, "(the module's own)", on, fg, bg);
 	on = p->line == MODEMPANEL_PASSWORD;
 	size_t n = strlen(p->values.wifi_password);
 	memset(text, '*', n);
 	text[n] = '\0';
-	draw_name(s, top + 2, "Password", on, fg, bg);
-	screen_puts(s, VALUE_COL + 1, top + 2, n || on ? text : "(none)", fg, bg);
-	if (on) {
-		screen_put(s, VALUE_COL + 1 + (unsigned)n, top + 2, ' ', bg, fg);
-	}
+	panel_draw_name(s, top + 2, "Password", on, fg, bg);
+	panel_draw_text(s, VALUE_COL + 1, top + 2, text, "(none)", on, fg, bg);
 	// Address: both choices, the current one reversed (as SET-UP's rows).
 	bool fixed = is_static(p);
-	draw_name(s, top + 3, "Address", p->line == MODEMPANEL_ADDRESSING, fg, bg);
-	static const char *const addressing[] = {" DHCP ", " static "};
+	panel_draw_name(s, top + 3, "Address", p->line == MODEMPANEL_ADDRESSING, fg, bg);
+	static const char *const addressing[] = {"DHCP", "static"};
 	unsigned col = VALUE_COL;
 	for (unsigned c = 0; c < 2; ++c) {
-		bool chosen = (c == 1) == fixed;
-		screen_puts(s, col, top + 3, addressing[c], chosen ? bg : fg, chosen ? fg : bg);
-		col += (unsigned)strlen(addressing[c]);
+		col = panel_draw_choice(s, col, top + 3, addressing[c], (c == 1) == fixed, fg, bg);
 	}
 	// The static addresses: shown (and selectable) only when static.
 	for (unsigned i = 0; i < SETTINGS_ADDRESSES; ++i) {
 		unsigned row = top + 4 + i;
 		on = p->line == MODEMPANEL_IP + i;
-		draw_name(s, row, address_names[i], on, fg, bg);
+		panel_draw_name(s, row, address_names[i], on, fg, bg);
 		if (fixed) {
-			screen_puts(s, VALUE_COL + 1, row, p->address[i], fg, bg);
-			if (on) {
-				screen_put(s, VALUE_COL + 1 + (unsigned)strlen(p->address[i]), row, ' ', bg, fg);
-			}
+			panel_draw_text(s, VALUE_COL + 1, row, p->address[i], "", on, fg, bg);
 		} else {
 			screen_puts(s, VALUE_COL + 1, row, "-", fg, bg);
 		}
 	}
-	draw_name(s, top + 8, "Reset modem", p->line == MODEMPANEL_RESET_LINE, fg, bg);
+	panel_draw_name(s, top + 8, "Reset modem", p->line == MODEMPANEL_RESET_LINE, fg, bg);
 	screen_puts(s, VALUE_COL + 1, top + 8, "Return: reset it and set it up again", fg, bg);
-	draw_name(s, top + 9, "Defaults", p->line == MODEMPANEL_DEFAULTS_LINE, fg, bg);
+	panel_draw_name(s, top + 9, "Defaults", p->line == MODEMPANEL_DEFAULTS_LINE, fg, bg);
 	screen_puts(s, VALUE_COL + 1, top + 9, "Return twice: its factory settings, then ours", fg, bg);
-	draw_name(s, top + 10, "Update firmware", p->line == MODEMPANEL_UPDATE_LINE, fg, bg);
+	panel_draw_name(s, top + 10, "Update firmware", p->line == MODEMPANEL_UPDATE_LINE, fg, bg);
 	screen_puts(s, VALUE_COL + 1, top + 10, "Return: ZIMODEM.ZMI from the SD card or a stick", fg, bg);
 
 	// The modem as it is.
