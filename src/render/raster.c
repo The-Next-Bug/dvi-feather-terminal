@@ -134,6 +134,13 @@ void raster_blank_line(raster_line_t *line, uint8_t color) {
 	memset(line->bits, 0, sizeof line->bits);
 }
 
+// From here to raster_compose is core 1's code: it must never read flash.
+// Its tables are non-const statics (const data lands in flash), and its
+// helpers choose with ternaries, not switch statements: GCC may turn a
+// switch into a CSWTCH lookup table in .rodata, which is in flash. After
+// changing them, check the .dis for CSWTCH (check_sram_only.py follows
+// core1_main's calls and fails on flash addresses).
+
 // Pixel-pair masks for two bits of a cell (bit 0: the pair's first pixel,
 // the word's low half). Not const: core 1 must not read flash.
 static uint32_t pair_masks[4] = { 0, 0x0000ffffu, 0xffff0000u, 0xffffffffu };
