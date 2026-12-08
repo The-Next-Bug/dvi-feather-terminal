@@ -8,7 +8,7 @@
 
 #define NAME_WIDTH 18
 // The panel's text starts inside its box (screen_frame).
-#define LEFT 1
+#define LEFT PANEL_LEFT
 // Settings with more choices than this show only the current one, as
 // "< value >", so the row fits in 80 columns.
 #define INLINE_CHOICES 4
@@ -60,54 +60,33 @@ void setup_open(setup_t *u, const settings_t *values) {
 	}
 }
 
-// The final byte of a cursor key sequence (ESC [ x or ESC O x).
-static setup_action_t cursor_key(setup_t *u, uint8_t final) {
-	switch (final) {
-	case 'A':
-		select_next(u, -1);
-		return SETUP_REDRAW;
-	case 'B':
-		select_next(u, 1);
-		return SETUP_REDRAW;
-	case 'C':
-		change(u, 1);
-		return SETUP_REDRAW;
-	case 'D':
-		change(u, -1);
-		return SETUP_REDRAW;
-	default:
-		return SETUP_NONE;
-	}
-}
-
 setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms) {
 	bool had_message = u->message != NULL;
 	u->message = NULL;
 	setup_action_t action = SETUP_NONE;
 
-	if (u->esc == 1) {
-		if (c == '[' || c == 'O') {
-			u->esc = 2;
-			return had_message ? SETUP_REDRAW : SETUP_NONE;
-		}
-		// ESC and something else: the Escape key (or Alt+key).
-		u->esc = 0;
+	switch (panel_keys_input(&u->keys, c, now_ms)) {
+	case PANEL_KEY_ESCAPE:
 		return SETUP_CANCEL;
-	}
-	if (u->esc == 2) {
-		// Parameters (e.g. ESC [ 2 ~) are skipped up to the final byte.
-		if (c >= 0x40 && c <= 0x7e) {
-			u->esc = 0;
-			action = cursor_key(u, c);
-		}
-		return action == SETUP_NONE && had_message ? SETUP_REDRAW : action;
+	case PANEL_KEY_UP:
+		select_next(u, -1);
+		return SETUP_REDRAW;
+	case PANEL_KEY_DOWN:
+		select_next(u, 1);
+		return SETUP_REDRAW;
+	case PANEL_KEY_RIGHT:
+		change(u, 1);
+		return SETUP_REDRAW;
+	case PANEL_KEY_LEFT:
+		change(u, -1);
+		return SETUP_REDRAW;
+	case PANEL_KEY_BYTE:
+		break;
+	default:
+		return had_message ? SETUP_REDRAW : SETUP_NONE;
 	}
 
 	switch (c) {
-	case 0x1b:
-		u->esc = 1;
-		u->esc_ms = now_ms;
-		break;
 	case ' ':
 		change(u, 1);
 		action = SETUP_REDRAW;
@@ -161,11 +140,7 @@ setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms) {
 }
 
 setup_action_t setup_tick(setup_t *u, uint32_t now_ms) {
-	if (u->esc == 1 && now_ms - u->esc_ms >= SETUP_ESC_TIMEOUT_MS) {
-		u->esc = 0;
-		return SETUP_CANCEL;
-	}
-	return SETUP_NONE;
+	return panel_keys_tick(&u->keys, now_ms) ? SETUP_CANCEL : SETUP_NONE;
 }
 
 // The preview rows: samples of default text, bold and the status line,
@@ -226,20 +201,13 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 		}
 		// The selected setting: marked, and its name in bold.
 		bool selected = i == u->item;
-		snprintf(text, sizeof text, " %c %s", selected ? '>' : ' ', it->name);
-		for (unsigned c = 0; text[c]; ++c) {
-			screen_put_attr(s, LEFT + c, row, (uint8_t)text[c], fg, bg, selected ? SCREEN_ATTR_BOLD : 0);
-		}
+		panel_draw_name(s, row, it->name, selected, fg, bg);
 		unsigned col = LEFT + 3 + NAME_WIDTH;
 		const char *fixed = settings_field_fixed(&values, f);
 		if (fixed) {
 			// Only the value in use (Columns under the ADM-3A, the
 			// WiFi modem's line), then what decides it.
-			const char *label = it->labels[choice_index(&used, f)];
-			snprintf(text, sizeof text, " %s ", label);
-			screen_puts(s, col, row, text, bg, fg);
-			snprintf(text, sizeof text, "(%s)", fixed);
-			screen_puts(s, col + (unsigned)strlen(label) + 3, row, text, fg, bg);
+			panel_draw_fixed(s, col, row, it->labels[choice_index(&used, f)], fixed, fg, bg);
 			continue;
 		}
 		unsigned current = choice_index(&values, f);
@@ -253,10 +221,7 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 			if (!offered(u, f, c)) {
 				continue;
 			}
-			snprintf(text, sizeof text, " %s ", it->labels[c]);
-			bool on = c == current;
-			screen_puts(s, col, row, text, on ? bg : fg, on ? fg : bg);
-			col += (unsigned)strlen(it->labels[c]) + 3;
+			col = panel_draw_choice(s, col, row, it->labels[c], c == current, fg, bg) + 1; // a gap between
 		}
 		if (f == offsetof(settings_t, port) && values.port != u->saved_port) {
 			screen_puts(s, col + 1, row, "Return saves and restarts", fg, bg);

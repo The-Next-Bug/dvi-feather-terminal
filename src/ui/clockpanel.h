@@ -20,6 +20,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "panel.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -27,7 +28,7 @@
 // what the status line shows, a gap, the four sound settings, message, 2
 // help lines, the bottom line.
 #define CLOCKPANEL_ROWS 17
-#define CLOCKPANEL_ESC_TIMEOUT_MS 100
+#define CLOCKPANEL_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
 	CLOCKPANEL_NONE,
@@ -51,8 +52,7 @@ typedef struct {
 	unsigned cursor;      // in the Date or Time text
 	bool has_rtc;         // the board keeps the time over power-off
 	bool has_dac;         // the board has a DAC (BOARD_AUDIO_I2S)
-	uint8_t esc;          // 0, 1 after ESC, 2 inside ESC [ / ESC O
-	uint32_t esc_ms;
+	panel_keys_t keys;    // the key decoder
 	const char *message;
 } clockpanel_t;
 

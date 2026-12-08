@@ -1,14 +1,16 @@
 # What core 0 draws over the terminal and the keys it takes there: the
 # SET-UP panel (setup.c) and its Drives (drivepanel.c), Clock
 # (clockpanel.c), Printer (printpanel.c), Telnet (telnetpanel.c) and firmware update (fwpanel.c) panels, the CP/M machine's
-# monitor (monitor.c) and the startup demo (demo.c). All cold: the firmware
-# keeps them in flash.
+# monitor (monitor.c) and the startup demo (demo.c), and what they share:
+# the key decoder and the row drawing (panel.c, bd 3fc.3). All cold: the
+# firmware keeps them in flash.
 add_library(dvt_ui STATIC
   clockpanel.c
   demo.c
   drivepanel.c
   fwpanel.c
   monitor.c
+  panel.c
   printpanel.c
   setup.c
   modempanel.c

@@ -20,7 +20,7 @@ it) or RP2350-only.
 | `src/modem` | portable | `modem` (the WiFi modem's start-up), `carrier` (DCD and DTR for calls), `zmi` (its firmware image container), `espflash` (writing it through the ESP8266's or the ESP32-C3's boot loader; `md5` checks the C3's read-back) | [WiFi modem](../terminal/wifi-modem.md) |
 | `src/sound` | portable | `ay8910`, `mixer`, `tune` | [Bell and sound](../terminal/sound.md) |
 | `src/disks` | portable | `drives`, `drivecfg` (images, DRIVES.CFG, sets), `diskimg` (the built-in disks), `xfer` (port 0Ah), `usbvol`, `sdformat` | [Drives](../cpm/drives.md), [Moving files](../cpm/moving-files.md), [File transfer](../reference/xfer.md) |
-| `src/ui` | portable | `setup`, `clockpanel`, `printpanel`, `telnetpanel`, `modempanel`, `drivepanel`, `fwpanel`, `monitor`, `demo` | [SET-UP](../terminal/setup.md), [The monitor](../cpm/monitor.md) |
+| `src/ui` | portable | `setup`, `clockpanel`, `printpanel`, `telnetpanel`, `modempanel`, `drivepanel`, `fwpanel`, `monitor`, `demo`, `panel` (their key decoder and rows) | [SET-UP](../terminal/setup.md), [The monitor](../cpm/monitor.md) |
 | `src/board` | RP2350 | `board.h` (the board header, checked) | [Adding a board](boards.md) |
 | `src/platform` | RP2350 | `serial`, `led`, `audio`, `modem_lines` (the WiFi modem's pins), `nvflash` (the settings' flash), `fwupdate`, `extram` (PSRAM), `diag` | [Troubleshooting](../terminal/troubleshooting.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/usb` | RP2350 | `usbkbd` (keyboards, the USB log, the watchdog), `tusb_config.h` | [Keyboard](../terminal/keyboard.md) |

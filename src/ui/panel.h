@@ -1,0 +1,108 @@
+#ifndef PANEL_H
+#define PANEL_H
+
+// What the panels drawn over the screen share (bd 3fc.3): SET-UP and its
+// Clock, Printer, Telnet, Modem and Drives panels, the CP/M machine's
+// monitor, and a program's own menu (keyview's). Portable C, host-tested
+// through the panels (test_setup, test_machine) and test_panel.
+//
+// The key decoder: panels take keys as the bytes a VT100 keyboard sends
+// (vtkeys.c in ANSI mode, or a host), and need the cursor and editing keys
+// out of their escape sequences. A lone ESC is the Escape key only once
+// PANEL_ESC_TIMEOUT_MS pass without the rest of a sequence (panel_keys_tick),
+// or when the next byte starts none (that byte is then dropped: ESC x is
+// Alt+x, not x). With escape_at_once (the monitor, which has no tick) ESC
+// is the Escape key at once, a sequence after it is still swallowed, and
+// any other byte after it counts as itself.
+//
+// The rows: a name with the selection mark, a text field with its block
+// cursor, a choice in reverse when it is the current one, a value fixed
+// by something else, as SET-UP has drawn them since the start.
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "screen.h"
+#include "settings.h"
+
+#define PANEL_ESC_TIMEOUT_MS 100
+
+// The panels' text starts inside their box (screen_frame).
+#define PANEL_LEFT 1
+
+typedef enum {
+	PANEL_KEY_NONE,      // nothing yet: part of a sequence (ESC itself, ESC [, its parameters)
+	PANEL_KEY_BYTE,      // an ordinary byte: the panel's own (letters, digits, Return, Backspace, Tab ...)
+	PANEL_KEY_ESCAPE,    // the Escape key
+	PANEL_KEY_UP,        // ESC [ A or ESC O A
+	PANEL_KEY_DOWN,      // ... B
+	PANEL_KEY_RIGHT,     // ... C
+	PANEL_KEY_LEFT,      // ... D
+	PANEL_KEY_HOME,      // ESC [ H, ESC O H, ESC [ 1 ~, ESC [ 7 ~
+	PANEL_KEY_END,       // ESC [ F, ESC O F, ESC [ 4 ~, ESC [ 8 ~
+	PANEL_KEY_INSERT,    // ESC [ 2 ~
+	PANEL_KEY_DELETE,    // ESC [ 3 ~
+	PANEL_KEY_PAGE_UP,   // ESC [ 5 ~
+	PANEL_KEY_PAGE_DOWN, // ESC [ 6 ~
+	PANEL_KEY_OTHER,     // any other sequence (function keys, ...): ignored
+} panel_key_t;
+
+typedef struct {
+	uint8_t state;       // 0, 1 after ESC, 2 inside ESC [ / ESC O
+	uint8_t param;       // the first parameter, up to 255
+	bool more;           // past the first parameter (after a ';')
+	bool escape_at_once; // the owner's: ESC is the Escape key at once (above)
+	uint32_t esc_ms;     // when the ESC came
+} panel_keys_t;
+
+// Forget a sequence begun (escape_at_once is kept).
+void panel_keys_reset(panel_keys_t *k);
+
+// One byte at now_ms.
+panel_key_t panel_keys_input(panel_keys_t *k, uint8_t c, uint32_t now_ms);
+
+// Call regularly: true once a lone ESC has waited out the timeout (the
+// Escape key).
+bool panel_keys_tick(panel_keys_t *k, uint32_t now_ms);
+
+// Return (CR or LF), Backspace (BS or DEL).
+static inline bool panel_is_enter(uint8_t c) {
+	return c == '\r' || c == '\n';
+}
+static inline bool panel_is_backspace(uint8_t c) {
+	return c == 0x08 || c == 0x7f;
+}
+
+typedef enum {
+	PANEL_TEXT_IGNORED, // not a key for the text
+	PANEL_TEXT_CHANGED, // added or taken off
+	PANEL_TEXT_FULL,    // a key for it, but it is at its longest
+} panel_text_t;
+
+// A key for a text of at most max characters (its buffer max + 1):
+// Backspace takes the last one off, c is added at the end if accept.
+panel_text_t panel_text_key(char *text, size_t max, uint8_t c, bool accept);
+
+// The next (step 1) or previous (-1) choice of settings field f, round;
+// a value that is none of them becomes the first.
+void panel_step_choice(settings_t *v, unsigned f, int step);
+
+// A row's name from PANEL_LEFT, the selected one marked with '>' and in
+// bold.
+void panel_draw_name(screen_t *s, unsigned row, const char *name, bool selected, uint8_t fg, uint8_t bg);
+
+// A text at col, or none when it is empty and not selected; while
+// selected a block cursor after it.
+void panel_draw_text(screen_t *s, unsigned col, unsigned row, const char *text, const char *none, bool selected,
+	uint8_t fg, uint8_t bg);
+
+// A choice " label " at col, reversed when on; returns the column after it.
+unsigned panel_draw_choice(screen_t *s, unsigned col, unsigned row, const char *label, bool on, uint8_t fg,
+	uint8_t bg);
+
+// A value fixed by something else: " label " reversed, then "(why)".
+void panel_draw_fixed(screen_t *s, unsigned col, unsigned row, const char *label, const char *why, uint8_t fg,
+	uint8_t bg);
+
+#endif

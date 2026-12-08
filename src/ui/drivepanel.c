@@ -4,9 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
-
 // The text starts inside the box (screen_frame).
-#define LEFT 1
+#define LEFT PANEL_LEFT
 #define NAME_COL (LEFT + 6)
 
 static int index_of(const drivepanel_t *p, const char *name) {
@@ -134,32 +133,28 @@ static void start_disk_prompt(drivepanel_t *p, drivepanel_prompt_t prompt) {
 	}
 }
 
-static drivepanel_action_t disks_cursor_key(drivepanel_t *p, uint8_t final, uint8_t param) {
+static drivepanel_action_t disks_cursor_key(drivepanel_t *p, panel_key_t key) {
 	unsigned last = p->n_images ? p->n_images - 1 : 0;
-	if (final == '~') {
-		final = param == 3 ? 'X' : param == 5 ? 'P' : param == 6 ? 'N' : param == 1 || param == 7 ? 'H'
-			: param == 4 || param == 8 ? 'F' : 0;
-	}
-	switch (final) {
-	case 'A':
+	switch (key) {
+	case PANEL_KEY_UP:
 		p->disk = p->disk ? p->disk - 1 : 0;
 		break;
-	case 'B':
+	case PANEL_KEY_DOWN:
 		p->disk = p->disk < last ? p->disk + 1 : last;
 		break;
-	case 'P': // Page Up
+	case PANEL_KEY_PAGE_UP:
 		p->disk = p->disk > DRIVEPANEL_DISK_ROWS ? p->disk - DRIVEPANEL_DISK_ROWS : 0;
 		break;
-	case 'N': // Page Down
+	case PANEL_KEY_PAGE_DOWN:
 		p->disk = p->disk + DRIVEPANEL_DISK_ROWS < last ? p->disk + DRIVEPANEL_DISK_ROWS : last;
 		break;
-	case 'H':
+	case PANEL_KEY_HOME:
 		p->disk = 0;
 		break;
-	case 'F':
+	case PANEL_KEY_END:
 		p->disk = last;
 		break;
-	case 'X': // Delete
+	case PANEL_KEY_DELETE:
 		start_disk_prompt(p, DRIVEPANEL_PROMPT_DELETE);
 		break;
 	default:
@@ -220,9 +215,9 @@ static void start_remove(drivepanel_t *p) {
 	p->prompt = DRIVEPANEL_PROMPT_REMOVE;
 }
 
-static drivepanel_action_t cursor_key(drivepanel_t *p, uint8_t final, uint8_t param) {
-	switch (final) {
-	case 'A': // the Set row, then A: to H:, round
+static drivepanel_action_t cursor_key(drivepanel_t *p, panel_key_t key) {
+	switch (key) {
+	case PANEL_KEY_UP: // the Set row, then A: to H:, round
 		if (p->on_set) {
 			p->on_set = false;
 			p->drive = DRIVES - 1;
@@ -232,7 +227,7 @@ static drivepanel_action_t cursor_key(drivepanel_t *p, uint8_t final, uint8_t pa
 			--p->drive;
 		}
 		return DRIVEPANEL_REDRAW;
-	case 'B':
+	case PANEL_KEY_DOWN:
 		if (p->on_set) {
 			p->on_set = false;
 			p->drive = 0;
@@ -242,18 +237,15 @@ static drivepanel_action_t cursor_key(drivepanel_t *p, uint8_t final, uint8_t pa
 			++p->drive;
 		}
 		return DRIVEPANEL_REDRAW;
-	case 'C':
-	case 'D':
+	case PANEL_KEY_RIGHT:
+	case PANEL_KEY_LEFT:
 		if (p->on_set) {
-			step_set(p, final == 'C' ? 1 : -1);
+			step_set(p, key == PANEL_KEY_RIGHT ? 1 : -1);
 		} else {
-			step(p, final == 'C' ? 1 : -1);
+			step(p, key == PANEL_KEY_RIGHT ? 1 : -1);
 		}
 		return DRIVEPANEL_REDRAW;
-	case '~':
-		if (param != 3) { // Delete: ESC [ 3 ~
-			return DRIVEPANEL_NONE;
-		}
+	case PANEL_KEY_DELETE:
 		start_remove(p);
 		return DRIVEPANEL_REDRAW;
 	default:
@@ -271,8 +263,7 @@ static drivepanel_action_t prompt_key(drivepanel_t *p, uint8_t c) {
 		p->prompt = DRIVEPANEL_PROMPT_NONE;
 		return c == 'y' || c == 'Y' ? DRIVEPANEL_DELETE_DISK : DRIVEPANEL_REDRAW;
 	}
-	size_t n = strlen(p->name);
-	if ((c == '\r' || c == '\n') && p->prompt == DRIVEPANEL_PROMPT_RENAME) {
+	if (panel_is_enter(c) && p->prompt == DRIVEPANEL_PROMPT_RENAME) {
 		if (!drives_set_name_ok(p->name)) { // the same rule as images' names (drives_normalize)
 			p->message = "A disk's name is 1-8 letters and digits";
 			return DRIVEPANEL_REDRAW;
@@ -280,7 +271,7 @@ static drivepanel_action_t prompt_key(drivepanel_t *p, uint8_t c) {
 		p->prompt = DRIVEPANEL_PROMPT_NONE;
 		return strcmp(p->name, p->images[p->disk]) == 0 ? DRIVEPANEL_REDRAW : DRIVEPANEL_RENAME_DISK;
 	}
-	if (c == '\r' || c == '\n') {
+	if (panel_is_enter(c)) {
 		if (!drives_set_name_ok(p->name)) {
 			p->message = "A set's name is 1-8 letters and digits";
 			return DRIVEPANEL_REDRAW;
@@ -288,12 +279,7 @@ static drivepanel_action_t prompt_key(drivepanel_t *p, uint8_t c) {
 		p->prompt = DRIVEPANEL_PROMPT_NONE;
 		return DRIVEPANEL_SAVE_SET;
 	}
-	if ((c == 0x08 || c == 0x7f) && n > 0) {
-		p->name[n - 1] = '\0';
-	} else if (isalnum(c) && n < DRIVES_NAME_MAX) {
-		p->name[n] = (char)toupper(c);
-		p->name[n + 1] = '\0';
-	}
+	panel_text_key(p->name, DRIVES_NAME_MAX, (uint8_t)toupper(c), isalnum(c));
 	return DRIVEPANEL_REDRAW;
 }
 
@@ -310,29 +296,14 @@ drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms
 	bool had_message = p->message != NULL;
 	p->message = NULL;
 	drivepanel_action_t action = DRIVEPANEL_NONE;
-	if (p->esc == 1) {
-		if (c == '[' || c == 'O') {
-			p->esc = 2;
-			p->esc_param = 0;
-			return had_message ? DRIVEPANEL_REDRAW : DRIVEPANEL_NONE;
-		}
-		p->esc = 0;
+	panel_key_t key = panel_keys_input(&p->keys, c, now_ms);
+	if (key == PANEL_KEY_ESCAPE) {
 		return escape(p);
 	}
-	if (p->esc == 2) {
-		if (c >= 0x40 && c <= 0x7e) {
-			p->esc = 0;
-			action = p->prompt      ? DRIVEPANEL_NONE
-				: p->disks_page ? disks_cursor_key(p, c, p->esc_param)
-				: cursor_key(p, c, p->esc_param);
-		} else if (c >= '0' && c <= '9' && p->esc_param == 0) {
-			p->esc_param = (uint8_t)(c - '0');
-		} else if (c == ';') {
-			p->esc_param = 0xff; // only the first parameter counts
-		}
-	} else if (c == 0x1b) {
-		p->esc = 1;
-		p->esc_ms = now_ms;
+	if (key != PANEL_KEY_BYTE) {
+		action = p->prompt      ? DRIVEPANEL_NONE
+			: p->disks_page ? disks_cursor_key(p, key)
+			: cursor_key(p, key);
 	} else if (p->prompt) {
 		action = prompt_key(p, c);
 	} else if (c == '\t') {
@@ -358,18 +329,14 @@ drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms
 	} else if (c == 'r' || c == 'R') {
 		start_remove(p);
 		action = DRIVEPANEL_REDRAW;
-	} else if (c == '\r' || c == '\n') {
+	} else if (panel_is_enter(c)) {
 		return DRIVEPANEL_APPLY;
 	}
 	return action == DRIVEPANEL_NONE && had_message ? DRIVEPANEL_REDRAW : action;
 }
 
 drivepanel_action_t drivepanel_tick(drivepanel_t *p, uint32_t now_ms) {
-	if (p->esc == 1 && now_ms - p->esc_ms >= DRIVEPANEL_ESC_TIMEOUT_MS) {
-		p->esc = 0;
-		return escape(p);
-	}
-	return DRIVEPANEL_NONE;
+	return panel_keys_tick(&p->keys, now_ms) ? escape(p) : DRIVEPANEL_NONE;
 }
 
 unsigned drivepanel_apply(drivepanel_t *p, bool *failed) {
@@ -483,10 +450,7 @@ void drivepanel_delete_disk(drivepanel_t *p) {
 static void draw_row(screen_t *s, unsigned row, const char *label, bool selected, const char *choice,
 	const char *info, uint8_t fg, uint8_t bg) {
 	char text[SCREEN_MAX_COLS + 1];
-	snprintf(text, sizeof text, " %c %s", selected ? '>' : ' ', label);
-	for (unsigned c = 0; text[c]; ++c) {
-		screen_put_attr(s, LEFT + c, row, (uint8_t)text[c], fg, bg, selected ? SCREEN_ATTR_BOLD : 0);
-	}
+	panel_draw_name(s, row, label, selected, fg, bg);
 	snprintf(text, sizeof text, "< %-8s >", choice);
 	screen_puts(s, NAME_COL, row, text, bg, fg);
 	snprintf(text, sizeof text, " %s", info);

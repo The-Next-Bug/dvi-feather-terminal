@@ -697,6 +697,15 @@ stay in its CMakeLists.txt.
   the stash (tag 'S'; the demo drops them, the screen is cleared). Opened
   by F12 or Pause (vtkeys.c SET-UP callback) or host `CSI ? 999 ~` (term.c bumps
   `setup_requests` and term_write stops after it; later bytes are keys).
+- `src/ui/panel.[ch]` (portable, bd 3fc.3): what the panels share. The
+  key decoder (panel_keys_t: bytes -> PANEL_KEY_* cursor/editing keys,
+  Escape after PANEL_ESC_TIMEOUT_MS 100 or ESC + a byte starting no
+  sequence, which is dropped; escape_at_once for the monitor: ESC at once,
+  the byte after it itself; only a ~ sequence's first parameter counts),
+  panel_text_key (append/Backspace, IGNORED/CHANGED/FULL), panel_step_choice,
+  and the rows (panel_draw_name/_text/_choice/_fixed; SET-UP's and the Clock
+  panel's choices have a one-column gap, the others none). Every panel's
+  *_ESC_TIMEOUT_MS is PANEL_ESC_TIMEOUT_MS; test_panel.
 - `src/input/keyname.[ch]` (portable): key bytes -> "ESC [A", "^C", ... for the
   debug serial status line's last-key field (off the normal line since xir.4: it showed passwords).
 - `src/platform/nvflash.[ch]`: the 2 flash sectors before the last (UF2 files' E10

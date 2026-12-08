@@ -20,6 +20,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "panel.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -28,7 +29,7 @@
 // two preview rows under the color ones, message, two help rows, the
 // bottom line.
 #define SETUP_ROWS (SETUP_ITEMS + 7)
-#define SETUP_ESC_TIMEOUT_MS 100
+#define SETUP_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
 	SETUP_NONE,   // nothing changed
@@ -49,8 +50,7 @@ typedef enum {
 typedef struct {
 	settings_t values;   // as edited
 	unsigned item;       // the selected setting
-	uint8_t esc;         // 0, or 1 after ESC, 2 inside ESC [ / ESC O
-	uint32_t esc_ms;     // when the ESC arrived
+	panel_keys_t keys;   // the key decoder
 	const char *message; // shown in the panel until the next key; NULL: none
 	bool machine_menu;   // offer M for the Z80 machine's menu (set after setup_open)
 	bool no_rtscts;      // the board has no CTS/RTS pins: Flow control offers no RTS/CTS

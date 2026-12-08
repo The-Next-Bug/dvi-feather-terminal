@@ -26,6 +26,7 @@
 #include <stdint.h>
 
 #include "ipv4.h"
+#include "panel.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -35,7 +36,7 @@
 // addresses, Reset modem, Defaults, Update firmware, a gap, Status,
 // Firmware, Problem, a gap, message, 2 help lines, the bottom line.
 #define MODEMPANEL_ROWS 20
-#define MODEMPANEL_ESC_TIMEOUT_MS 100
+#define MODEMPANEL_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
 	MODEMPANEL_NONE,
@@ -77,8 +78,7 @@ typedef struct {
 	settings_t values; // SET-UP's edited settings, the network changed here
 	char address[SETTINGS_ADDRESSES][IPV4_TEXT_MAX + 1]; // the static addresses as typed
 	unsigned line;     // MODEMPANEL_*
-	uint8_t esc;       // 0, 1 after ESC, 2 inside ESC [ / ESC O
-	uint32_t esc_ms;
+	panel_keys_t keys; // the key decoder
 	bool confirm;      // Defaults pressed once
 	bool update_ready; // the owner's: a file was found and checked; moving off forgets it
 	bool flashing;     // the owner's: writing the module, keys ignored
