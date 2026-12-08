@@ -8,7 +8,8 @@
 # Environment overrides:
 #   TARGET          board: boards/<TARGET>.h (default: pico2-dvi-sock)
 #   PROGRAMS        programs to build, space separated (default: every
-#                   program; an unknown name is an error)
+#                   program the board can run; an unknown name, or one the
+#                   board lacks a feature for, is an error)
 #   EXPERIMENTAL    1 to build a board in boards/experimental/ (untested,
 #                   not built by CI: boards/experimental/README.md)
 #   BUILD_DIR       output root; the build lands in BUILD_DIR/TARGET (default: build)
@@ -79,16 +80,29 @@ mkdir -p "$out"
 
 # The programs the configure step made (bd c0e.1.4): "<target> <kind>
 # <source dir> [key=value...]" a line (cmake/program.cmake).
-declare -A kind card
+# A program needing a feature the board lacks (dvt_program REQUIRES, bd
+# c0e.1.5) is "skipped": not built, and an error only when named.
+declare -A kind card needs
 known=()
+runnable=()
+skipped=()
 while read -r name k _ rest; do
   [[ -n "$name" ]] || continue
   known+=("$name")
   kind[$name]="$k"
   card[$name]=""
+  needs[$name]=""
   for kv in $rest; do
-    [[ "$kv" != card=* ]] || card[$name]="${kv#card=}"
+    case "$kv" in
+      card=*) card[$name]="${kv#card=}" ;;
+      needs=*) needs[$name]="${kv#needs=}" ;;
+    esac
   done
+  if [[ "$k" == skipped ]]; then
+    skipped+=("$name")
+  else
+    runnable+=("$name")
+  fi
 done < "$out/programs.txt"
 if [[ -n "${PROGRAMS:-}" ]]; then
   programs=()
@@ -97,12 +111,19 @@ if [[ -n "${PROGRAMS:-}" ]]; then
       echo "error: no program '$name' in $out/programs.txt; programs: ${known[*]}" >&2
       exit 1
     }
+    [[ "${kind[$name]}" != skipped ]] || {
+      echo "error: $name needs ${needs[$name]}, which $TARGET lacks" >&2
+      exit 1
+    }
     programs+=("$name")
   done
   build_targets=(--target "${programs[@]}")
 else
-  programs=("${known[@]}")
-  build_targets=()
+  programs=("${runnable[@]}")
+  build_targets=() # all: skipped programs have no target
+  for name in "${skipped[@]}"; do
+    echo "skipped: $name (needs ${needs[$name]}, which $TARGET lacks)"
+  done
 fi
 
 "$cmake" --build "$out" --parallel "$(nproc)" "${build_targets[@]}" 2>&1 | tee "$out/compile.log"
@@ -115,6 +136,7 @@ git_rev() { git -C "$1" rev-parse HEAD 2>/dev/null || echo unknown; }
   echo "dvi_mode=$(sed -n 's/^DVI_MODE_USED:INTERNAL=//p' "$out/CMakeCache.txt")"
   echo "build_type=$BUILD_TYPE"
   echo "programs=${programs[*]}"
+  echo "skipped=$(for name in "${skipped[@]}"; do printf '%s(needs %s) ' "$name" "${needs[$name]}"; done)"
   for name in "${programs[@]}"; do
     echo "program_$name=$name.uf2 ${kind[$name]}${card[$name]:+ card=${card[$name]}}"
   done

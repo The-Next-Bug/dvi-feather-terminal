@@ -379,7 +379,12 @@ platforms; status.c: the status line; input_glue.c: keys; terminal.h
 shares them) and `apps/hstx_test/`; both write their outputs to
 build/<target>/ (RUNTIME_ and ARCHIVE_OUTPUT_DIRECTORY: picotool puts the
 UF2 in the latter). A program is made by cmake/program.cmake's
-dvt_program(<target> SOURCES ... [COLD_CODE] [STDIO_UART] [CARD_NAME n]) (bd c0e.1.1:
+dvt_program(<target> SOURCES ... [COLD_CODE] [STDIO_UART] [CARD_NAME n]
+[REQUIRES PSRAM]) (bd c0e.1.1; REQUIRES, c0e.1.5: on a board without it
+(PSRAM = PSRAM_BANKS) no target, a STATUS line, "skipped ... needs=PSRAM"
+in programs.txt, the caller's if(NOT TARGET) return(); build.sh reports
+it, build-info skipped=, an error only if named in PROGRAMS; unknown
+features FATAL_ERROR:
 those output directories, -Wall -Wextra on its sources, copy_to_ram, with
 COLD_CODE the ld/ override, stdio off unless STDIO_UART,
 pico_add_extra_outputs); the top CMakeLists' dvt_programs_written() lists

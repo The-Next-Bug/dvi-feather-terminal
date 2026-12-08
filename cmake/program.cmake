@@ -4,7 +4,7 @@
 # libraries, link options) stays in its CMakeLists.txt.
 
 # dvt_program(<target> SOURCES <source>... [COLD_CODE] [STDIO_UART]
-#             [CARD_NAME <8.3 name>])
+#             [CARD_NAME <8.3 name>] [REQUIRES <feature>...])
 #
 # Makes the executable <target> (outputs <target>.uf2, .elf, .bin, .dis,
 # .elf.map next to the build's top, where scripts/build.sh, CI and
@@ -22,10 +22,33 @@
 #   CARD_NAME   scripts/build.sh also copies <target>.uf2 to this name (and
 #               to SDCARD): the file the program's own firmware update looks
 #               for on a card (the terminal's FIRMWARE.UF2).
+#   REQUIRES    board features the program cannot run without (bd c0e.1.5):
+#               PSRAM (PSRAM_BANKS, the board header's). On a board without
+#               one the program is not added, only recorded as skipped for
+#               scripts/build.sh, and the rest of the board's build goes
+#               on: the caller follows dvt_program with
+#               if(NOT TARGET <target>) return() endif().
 # The program is recorded for scripts/build.sh in <build>/programs.txt
 # (dvt_programs_written).
 function(dvt_program target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART" "CARD_NAME" "SOURCES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART" "CARD_NAME" "SOURCES;REQUIRES")
+  set(missing "")
+  foreach(feature IN LISTS arg_REQUIRES)
+    if(feature STREQUAL "PSRAM")
+      if(NOT PSRAM_BANKS)
+        list(APPEND missing PSRAM)
+      endif()
+    else()
+      message(FATAL_ERROR "dvt_program(${target}): REQUIRES ${feature}: known features: PSRAM")
+    endif()
+  endforeach()
+  if(missing)
+    list(JOIN missing "," needs)
+    message(STATUS "${target}: not built for ${PICO_BOARD}, which lacks ${needs}")
+    set_property(GLOBAL APPEND PROPERTY DVT_PROGRAMS
+      "${target} skipped ${CMAKE_CURRENT_SOURCE_DIR} needs=${needs}")
+    return()
+  endif()
   add_executable(${target} ${arg_SOURCES})
   set_target_properties(${target} PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
@@ -65,7 +88,8 @@ endfunction()
 
 # dvt_programs_written(): <build>/programs.txt, one line per program:
 # "<target> <kind> <source dir> [key=value...]", kind cold (copy_to_ram
-# with cold code in flash), ram (all in SRAM) or flash (COPY_TO_RAM off);
+# with cold code in flash), ram (all in SRAM), flash (COPY_TO_RAM off) or
+# skipped (REQUIRES not met: needs=<features>, comma separated);
 # the source dir (apps/<name>, absolute) is where
 # scripts/check_sram_only.py finds the program's sram_check.txt (bd
 # c0e.1.3); then card=<name> (CARD_NAME). scripts/build.sh reads it (bd
