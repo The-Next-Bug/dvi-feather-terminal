@@ -3,7 +3,8 @@
 # for. What every program shares is here; what is its own (definitions,
 # libraries, link options) stays in its CMakeLists.txt.
 
-# dvt_program(<target> SOURCES <source>... [COLD_CODE] [STDIO_UART])
+# dvt_program(<target> SOURCES <source>... [COLD_CODE] [STDIO_UART]
+#             [CARD_NAME <8.3 name>])
 #
 # Makes the executable <target> (outputs <target>.uf2, .elf, .bin, .dis,
 # .elf.map next to the build's top, where scripts/build.sh, CI and
@@ -18,10 +19,13 @@
 #               apps/<name>/ld/program_cold.incl if it has any (bd c0e.1.2).
 #   STDIO_UART  stdio on the board's UART (hstx_test); otherwise none (the
 #               terminal's UART belongs to serial.c).
+#   CARD_NAME   scripts/build.sh also copies <target>.uf2 to this name (and
+#               to SDCARD): the file the program's own firmware update looks
+#               for on a card (the terminal's FIRMWARE.UF2).
 # The program is recorded for scripts/build.sh in <build>/programs.txt
 # (dvt_programs_written).
 function(dvt_program target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART" "" "SOURCES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART" "CARD_NAME" "SOURCES")
   add_executable(${target} ${arg_SOURCES})
   set_target_properties(${target} PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}
@@ -52,14 +56,20 @@ function(dvt_program target)
   endif()
   pico_enable_stdio_usb(${target} 0)
   pico_add_extra_outputs(${target})
-  set_property(GLOBAL APPEND PROPERTY DVT_PROGRAMS "${target} ${kind} ${CMAKE_CURRENT_SOURCE_DIR}")
+  set(record "${target} ${kind} ${CMAKE_CURRENT_SOURCE_DIR}")
+  if(arg_CARD_NAME)
+    string(APPEND record " card=${arg_CARD_NAME}")
+  endif()
+  set_property(GLOBAL APPEND PROPERTY DVT_PROGRAMS "${record}")
 endfunction()
 
 # dvt_programs_written(): <build>/programs.txt, one line per program:
-# "<target> <kind> <source dir>", kind cold (copy_to_ram with cold code in
-# flash), ram (all in SRAM) or flash (COPY_TO_RAM off); the source dir
-# (apps/<name>, absolute) is where scripts/check_sram_only.py finds the
-# program's sram_check.txt (bd c0e.1.3).
+# "<target> <kind> <source dir> [key=value...]", kind cold (copy_to_ram
+# with cold code in flash), ram (all in SRAM) or flash (COPY_TO_RAM off);
+# the source dir (apps/<name>, absolute) is where
+# scripts/check_sram_only.py finds the program's sram_check.txt (bd
+# c0e.1.3); then card=<name> (CARD_NAME). scripts/build.sh reads it (bd
+# c0e.1.4).
 function(dvt_programs_written)
   get_property(programs GLOBAL PROPERTY DVT_PROGRAMS)
   list(JOIN programs "\n" text)

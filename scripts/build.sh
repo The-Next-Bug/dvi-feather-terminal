@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# Build the terminal firmware for one target board with the pinned toolchain
-# from scripts/setup-toolchain.sh.
+# Build the firmware programs (apps/: the terminal, hstx_test, ...) for one
+# target board with the pinned toolchain from scripts/setup-toolchain.sh.
+# Each program (dvt_program, cmake/program.cmake; listed in
+# <build>/programs.txt) gets the SRAM-only check, its card copy if it has
+# one (the terminal's FIRMWARE.UF2) and its lines in build-info.txt.
 #
 # Environment overrides:
 #   TARGET          board: boards/<TARGET>.h (default: pico2-dvi-sock)
+#   PROGRAMS        programs to build, space separated (default: every
+#                   program; an unknown name is an error)
 #   EXPERIMENTAL    1 to build a board in boards/experimental/ (untested,
 #                   not built by CI: boards/experimental/README.md)
 #   BUILD_DIR       output root; the build lands in BUILD_DIR/TARGET (default: build)
@@ -12,8 +17,9 @@
 #   CMAKE_ARGS      extra arguments for the CMake configure step
 #   DISKIMG_DIR     the CP/M disk images made by scripts/disks.sh (its
 #                   generated/): compiled in instead of made here (CI)
-#   SDCARD          a mounted SD card: FIRMWARE.UF2 is copied to its root, for
-#                   the CP/M monitor's U (update the firmware from the card)
+#   SDCARD          a mounted SD card: each program's card copy (the
+#                   terminal's FIRMWARE.UF2, for SET-UP's U: update the
+#                   firmware from the card) is copied to its root
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,7 +76,36 @@ mkdir -p "$out"
   -DDISKIMG_DIR="${DISKIMG_DIR:+$(cd "$DISKIMG_DIR" && pwd)}" \
   ${CMAKE_ARGS:-} \
   | tee "$out/configure.log"
-"$cmake" --build "$out" --parallel "$(nproc)" 2>&1 | tee "$out/compile.log"
+
+# The programs the configure step made (bd c0e.1.4): "<target> <kind>
+# <source dir> [key=value...]" a line (cmake/program.cmake).
+declare -A kind card
+known=()
+while read -r name k _ rest; do
+  [[ -n "$name" ]] || continue
+  known+=("$name")
+  kind[$name]="$k"
+  card[$name]=""
+  for kv in $rest; do
+    [[ "$kv" != card=* ]] || card[$name]="${kv#card=}"
+  done
+done < "$out/programs.txt"
+if [[ -n "${PROGRAMS:-}" ]]; then
+  programs=()
+  for name in $PROGRAMS; do
+    [[ -n "${kind[$name]:-}" ]] || {
+      echo "error: no program '$name' in $out/programs.txt; programs: ${known[*]}" >&2
+      exit 1
+    }
+    programs+=("$name")
+  done
+  build_targets=(--target "${programs[@]}")
+else
+  programs=("${known[@]}")
+  build_targets=()
+fi
+
+"$cmake" --build "$out" --parallel "$(nproc)" "${build_targets[@]}" 2>&1 | tee "$out/compile.log"
 
 git_rev() { git -C "$1" rev-parse HEAD 2>/dev/null || echo unknown; }
 {
@@ -79,6 +114,10 @@ git_rev() { git -C "$1" rev-parse HEAD 2>/dev/null || echo unknown; }
   echo "experimental=$experimental"
   echo "dvi_mode=$(sed -n 's/^DVI_MODE_USED:INTERNAL=//p' "$out/CMakeCache.txt")"
   echo "build_type=$BUILD_TYPE"
+  echo "programs=${programs[*]}"
+  for name in "${programs[@]}"; do
+    echo "program_$name=$name.uf2 ${kind[$name]}${card[$name]:+ card=${card[$name]}}"
+  done
   echo "machine_banks=$(sed -n 's/^MACHINE_BANKS:STRING=//p' "$out/CMakeCache.txt")"
   echo "wifi_modem=$(sed -n 's/^WIFI_MODEM_USED:INTERNAL=//p' "$out/CMakeCache.txt")"
   # TinyUSB workarounds kept (ON) or built out for testing (bd nxv)
@@ -96,20 +135,26 @@ git_rev() { git -C "$1" rev-parse HEAD 2>/dev/null || echo unknown; }
 
 # Code that must never read the flash (the firmware update's commit, core 1,
 # the clock change, the flash operations) cannot reach cold code or
-# constants left in flash: every program dvt_program made (programs.txt).
-while read -r program _; do
-  python3 scripts/check_sram_only.py "$out" "$program"
-done < "$out/programs.txt"
+# constants left in flash: every program built.
+for name in "${programs[@]}"; do
+  python3 scripts/check_sram_only.py "$out" "$name"
+done
 
-# The name the CP/M monitor's U looks for (8.3: no long names on the card).
-cp "$out/dvi_terminal.uf2" "$out/FIRMWARE.UF2"
-if [[ -n "${SDCARD:-}" ]]; then
-  [[ -d "$SDCARD" ]] || { echo "error: SDCARD=$SDCARD is not a directory" >&2; exit 1; }
-  cp "$out/FIRMWARE.UF2" "$SDCARD/FIRMWARE.UF2"
-  sync
-  echo "copied FIRMWARE.UF2 to $SDCARD"
-fi
+# Card copies: the name a program's own firmware update looks for (8.3: no
+# long names on the card).
+[[ -z "${SDCARD:-}" || -d "$SDCARD" ]] || { echo "error: SDCARD=$SDCARD is not a directory" >&2; exit 1; }
+for name in "${programs[@]}"; do
+  [[ -n "${card[$name]}" ]] || continue
+  cp "$out/$name.uf2" "$out/${card[$name]}"
+  if [[ -n "${SDCARD:-}" ]]; then
+    cp "$out/${card[$name]}" "$SDCARD/${card[$name]}"
+    sync
+    echo "copied ${card[$name]} ($name) to $SDCARD"
+  fi
+done
 
 cat "$out/build-info.txt"
-"$TOOLCHAIN_DIR/arm-none-eabi/bin/arm-none-eabi-size" "$out/dvi_terminal.elf"
-ls -l "$out/dvi_terminal.uf2"
+for name in "${programs[@]}"; do
+  "$TOOLCHAIN_DIR/arm-none-eabi/bin/arm-none-eabi-size" "$out/$name.elf"
+  ls -l "$out/$name.uf2"
+done

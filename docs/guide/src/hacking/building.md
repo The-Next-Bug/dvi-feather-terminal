@@ -68,13 +68,17 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=hstx_test` (default: all of them) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
-It writes `dvi_terminal.uf2`, `.bin`, `.elf`, the disassembly and map,
-`FIRMWARE.UF2` and `build-info.txt`, and runs `scripts/check_sram_only.py`,
+It builds every program in `apps/` (the terminal, `dvi_terminal`, and the
+HSTX test pattern, `hstx_test`), each as `<program>.uf2`, `.bin`, `.elf`,
+the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
+writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
 which fails the build if code that must never read the flash could reach
 code or data left there (the firmware update's final copy, the video core,
-the clock change, the flash writes).
+the clock change, the flash writes). The release ZIP has only the
+terminal.
 
 ## Build options
 

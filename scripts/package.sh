@@ -59,6 +59,12 @@ rev="$(info "${infos[0]}" git_describe)"
 sha="$(info "${infos[0]}" git_sha)"
 for f in "${infos[@]}"; do
   [[ "$(info "$f" git_sha)" == "$sha" ]] || { echo "error: $f is from another commit" >&2; exit 1; }
+  # Only the terminal is packaged (bd c0e.1.7, user 2026-12-08); a build of
+  # other programs alone (PROGRAMS=...) would leave an older one there.
+  [[ " $(info "$f" programs) " == *" dvi_terminal "* ]] || {
+    echo "error: $f: the terminal (dvi_terminal) was not built there; build it without PROGRAMS" >&2
+    exit 1
+  }
 done
 
 release="dvi-terminal-$rev"

@@ -26,7 +26,9 @@ set(TERMINAL_SOURCES
   usblog_glue.c
 )
 # No stdio: the UART belongs to the terminal (serial.c).
-dvt_program(dvi_terminal SOURCES ${TERMINAL_SOURCES} COLD_CODE)
+# FIRMWARE.UF2: the name SET-UP's firmware update looks for (8.3: no long
+# names on the card); scripts/build.sh writes the copy.
+dvt_program(dvi_terminal SOURCES ${TERMINAL_SOURCES} COLD_CODE CARD_NAME FIRMWARE.UF2)
 add_dependencies(dvi_terminal build_info)
 target_include_directories(dvi_terminal PRIVATE ${GENERATED})
 

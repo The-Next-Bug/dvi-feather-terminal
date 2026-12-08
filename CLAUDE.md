@@ -70,7 +70,7 @@ git submodule update --init          # lib/pico-sdk (2.3.1), lib/tinyusb, lib/zi
 scripts/setup-toolchain.sh           # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook (toolchain.env; one by name: setup-toolchain.sh mdbook)
 scripts/test.sh                      # host unit tests (gcc + ASan/UBSan): board (test_board.sh on every board header), screen, palette, vtparse, term, raster, keyboard, blank, keyname, settings, setup, splash, clock, ay (the AY-3-8910's tones, noise, envelopes, levels), rtc (the RTC chip drivers on a fake register bus), xonxoff (the XON/XOFF decisions), sdformat (card formats on a sparse disk), uf2, lz, xfer (port 10's files on a FAT12 RAM volume), usbvol (which stick is USB:), zmi (the modem's image container), espflash (writing it through the ESP8266 ROM loader, a fake ROM), machine (boots CP/M 2.2 from a FAT32 RAM volume); ALONE_TESTS=1 also runs each test on its own (test/test_alone.sh, minutes; CI does)
 CPU_TESTS=1 scripts/test.sh          # also the Z80 exercisers (test_cpu, ~3 min, optimized, no sanitizers): EXZ80DOC, EXZ80ALL and CPUTEST under CP/M; build/test/test_cpu <PROGRAM> runs any program on B:
-scripts/build.sh                     # TARGET=pico2-dvi-sock (default; any boards/<target>.h) -> build/<target>/dvi_terminal.uf2
+scripts/build.sh                     # TARGET=pico2-dvi-sock (default; any boards/<target>.h) -> build/<target>/dvi_terminal.uf2 and every other program's (PROGRAMS="..." picks)
 scripts/package.sh                   # every built target -> dist/dvi-terminal-<describe>.zip (release notes: scripts/changelog.sh, the commits since the last tag without a hyphen)
 scripts/lint.sh                      # clang-tidy (.clang-tidy) over build/test and build/$TARGET's compile_commands.json (build them first)
 scripts/disks.sh                     # the built-in CP/M disk images alone (src/disks/images: diskimg.cmake for DISKIMG_BANKS "2;7") -> build/disks/generated: diskimg_data_mpm<banks>.c, mpm7/, tunes/; DISKIMG_DIR=<that> scripts/test.sh / build.sh compile it in and skip the whole CP/M chain (diskimg.cmake returns early; must hold the build's MPM banks); CI's disks job makes it once for test and the build matrix
@@ -379,12 +379,16 @@ platforms; status.c: the status line; input_glue.c: keys; terminal.h
 shares them) and `apps/hstx_test/`; both write their outputs to
 build/<target>/ (RUNTIME_ and ARCHIVE_OUTPUT_DIRECTORY: picotool puts the
 UF2 in the latter). A program is made by cmake/program.cmake's
-dvt_program(<target> SOURCES ... [COLD_CODE] [STDIO_UART]) (bd c0e.1.1:
+dvt_program(<target> SOURCES ... [COLD_CODE] [STDIO_UART] [CARD_NAME n]) (bd c0e.1.1:
 those output directories, -Wall -Wextra on its sources, copy_to_ram, with
 COLD_CODE the ld/ override, stdio off unless STDIO_UART,
 pico_add_extra_outputs); the top CMakeLists' dvt_programs_written() lists
 them in build/<target>/programs.txt as "<target> cold|ram|flash <source
-dir>" for scripts/build.sh (c0e.1.4), which runs check_sram_only.py
+dir> [card=NAME]" for scripts/build.sh (c0e.1.4: PROGRAMS="a b" builds
+only those, --target; default all; build-info.txt programs= and
+program_<name>= lines; CARD_NAME's copy, the terminal's FIRMWARE.UF2, also
+to SDCARD; package.sh packages only the terminal, user 2026-12-08, and
+refuses a build whose programs= lacks it), which runs check_sram_only.py
 <build> <target> on each (c0e.1.3: the platform's roots if linked, plus
 apps/<name>/sram_check.txt's require/root/window/optional-cold; ram
 programs without the cold patterns, flash ones skipped). Its own definitions, libraries and link options
