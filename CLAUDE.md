@@ -342,6 +342,13 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
   third-party texts. A new source goes into its library's CMakeLists.txt;
   a new library into `src/CMakeLists.txt` (RP2350 ones under
   DVT_FIRMWARE) and the programs' `target_link_libraries`.
+- Code or data derived from another project (even reworked, or used only
+  as a reference for logic) is credited in the file's header comment
+  (project, file, copyright holder, license), listed in
+  `docs/THIRD-PARTY.md` and the guide's `hacking/licenses.md`, and its
+  license text is shipped: from the submodule, or from `docs/licenses/`
+  via `license` lines in `scripts/package.sh`. Check the upstream file's
+  own license: MAME is GPL as a whole, but `ay8910.cpp` is BSD-3-Clause.
 - When writing C sources from a Python script, keep escapes such as `\r`,
   `\n` and `\x1b` escaped (raw strings or a quoted heredoc); otherwise
   they become raw control bytes. Check with

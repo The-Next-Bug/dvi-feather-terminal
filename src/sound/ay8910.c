@@ -1,3 +1,11 @@
+// The AY-3-8910 (ay8910.h). The noise generator (17-bit LFSR, taps 0 and 3)
+// and the envelope (env_restart, env_tick) are derived from MAME's
+// AY-3-8910 emulation, src/devices/sound/ay8910.cpp (Copyright (c)
+// Couriersud, BSD-3-Clause; that file's license, not MAME's GPL). The
+// output levels are Ayumi's measured AY table (Copyright (c) Peter
+// Sovietov, MIT). License texts: docs/licenses/MAME-ay8910-BSD-3-Clause.txt
+// and docs/licenses/Ayumi-MIT.txt; docs/THIRD-PARTY.md lists both.
+
 #include "ay8910.h"
 
 #include <string.h>
@@ -37,7 +45,8 @@ void ay_init(ay8910_t *ay, uint32_t clock_hz, uint32_t rate) {
 	ay_reset(ay);
 }
 
-// The envelope from the start, as the shape register says: CONT 0 holds
+// The envelope from the start, as the shape register says (after MAME's
+// envelope_t::set_shape): CONT 0 holds
 // at 0 after the first ramp, HOLD keeps the ramp's end (ALT: the other
 // end), ALT alone turns each ramp around.
 static void env_restart(ay8910_t *ay) {
