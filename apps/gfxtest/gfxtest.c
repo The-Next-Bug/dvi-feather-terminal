@@ -7,56 +7,36 @@
 // time per line (video_stats), so each mode's cost can be read on the
 // board.
 //
-// Keys go to the pages (1-8, Left/Right, Space) or to a menu, as in keyview
-// (keyroute.c, vtkeys.c, panel.c):
-//   - at start, a screen for START_MS: U there installs FIRMWARE.UF2 from
-//     the SD card or a USB stick (fwpanel.c), the way back to the terminal
-//     on boards without a BOOTSEL button (the Frankless units); any other
-//     key starts the pages;
-//   - on the pages, Ctrl+Alt+Del held for 2 s opens the menu: the update,
-//     a restart, back. The menu and the firmware panel are text rows over
-//     the picture.
-// Its start-up is keyview's, until the platform's start-up library (bd
-// c0e.3) takes it over.
+// The pages are the guest in the platform's shell (shell.h, bd c0e.3.4),
+// as keyview's event list is: their keys (1-8, Left/Right, Space), a
+// start screen whose U installs FIRMWARE.UF2 (the way back to the
+// terminal on boards without a BOOTSEL button, the Frankless units), and
+// on the pages Ctrl+Alt+Del held for 2 s for the menu: the update, a
+// restart, back. The menu and the firmware panel are text rows over the
+// picture.
 #include <stdio.h>
 #include <string.h>
 
 #include "pico/stdlib.h"
-#include "hardware/watchdog.h"
 
-#include "board.h"
 #include "crash.h"
-#include "ff.h"
 #include "font.h"
-#include "fwpanel.h"
-#include "fwupdate.h"
 #include "gfx.h"
-#include "keyroute.h"
 #include "palette.h"
-#include "panel.h"
 #include "raster.h"
 #include "screen.h"
-#include "sdcard.h"
 #include "settings.h"
+#include "shell.h"
 #include "system.h"
 #include "usbkbd.h"
-#include "usbmsc.h"
 #include "video.h"
-#include "vtkeys.h"
 
 #define COLS 80
-#define STATUS_ROW (SCREEN_ROWS - 1)
-#define START_MS 10000 // as the terminal's logo: monitors take seconds to show a new signal
-#define START_HINT_ROW 2
-#define START_COUNT_ROW 6
-#define FW_TOP 9 // the firmware panel's box
-#define MENU_TOP 12
-#define MENU_ROWS 7
+#define STATUS_ROW SHELL_STATUS_ROW
 // The text rows over the picture: the status line, and the rows the menu
 // or the firmware panel use while open (the picture shows around them).
 #define ROWS_STATUS (1u << STATUS_ROW)
-#define ROWS_MENU (((1u << (MENU_TOP + MENU_ROWS)) - 1) & ~((1u << MENU_TOP) - 1))
-#define ROWS_PANEL (((1u << STATUS_ROW) - 1) & ~((1u << FW_TOP) - 1))
+#define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
 #define USAGE_1 0x1E
 #define USAGE_8 0x25
@@ -330,50 +310,10 @@ static void draw_status(uint32_t now) {
 	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
 }
 
-// ---- keys, the menu and the firmware panel (keyview's) ----
+// ---- the pages in the shell ----
 
-typedef enum {
-	MODE_START,  // the start screen: U or the countdown
-	MODE_UPDATE, // the firmware panel
-	MODE_MENU,   // the menu over the pages
-	MODE_PAGES,  // the pages have the keys
-} gfxtest_mode_t;
-
-static gfxtest_mode_t mode = MODE_START;
-static keyroute_t route;
-static vtkeys_t menu_keys;
-static const vtkeys_modes_t menu_modes; // ANSI, cursor keys ESC [ x: what SET-UP takes
-static uint8_t menu_bytes[64];
-static unsigned menu_head, menu_tail;
-static panel_keys_t menu_decoder;
-static bool menu_requested;
 static int page_requested = -1;
 
-static void menu_output(void *ctx, const uint8_t *data, size_t len) {
-	(void)ctx;
-	for (size_t i = 0; i < len; ++i) {
-		unsigned next = (menu_tail + 1) % sizeof menu_bytes;
-		if (next == menu_head) {
-			return;
-		}
-		menu_bytes[menu_tail] = data[i];
-		menu_tail = next;
-	}
-}
-
-static void on_menu_key(void *ctx, const key_event_t *ev) {
-	(void)ctx;
-	vtkeys_key(&menu_keys, ev, &menu_modes);
-}
-
-static void on_escape(void *ctx) {
-	(void)ctx;
-	menu_requested = true;
-}
-
-static void on_usb_key(void *ctx, const key_event_t *ev) {
-	keyroute_event(ctx, ev);
-}
 
 // The pages' keys (inside usbkbd_poll: the switch is the main loop's).
 static void on_key(void *ctx, const key_event_t *ev) {
@@ -390,206 +330,32 @@ static void on_key(void *ctx, const key_event_t *ev) {
 	}
 }
 
-static FATFS card_fs;
-static fwpanel_t fw;
-static bool fw_work;
-static bool fw_from_menu;
-
-static bool fw_stick(void) {
-	return usbmsc_status().mounted;
-}
-
-static bool fw_mount(char *info, size_t n) {
-	FRESULT r = f_mount(&card_fs, "", 1);
-	if (r == FR_OK) {
-		return true;
-	}
-	if (sdcard_type() == SDCARD_NONE) {
-		snprintf(info, n, "none found (" BOARD_SD_PINS_TEXT ")");
-	} else {
-		snprintf(info, n, "no FAT file system on it (error %d)", (int)r);
-	}
-	return false;
-}
-
-static void fw_unmount(bool commit) {
-	(void)commit;
-	f_unmount("");
-}
-
-static void fw_draw(void) {
-	fwpanel_draw(&fw, &screen, FW_TOP, PALETTE_TEXT, PALETTE_BACKGROUND, settings_colors(&settings).status_bg);
-}
-
-// The long steps hold up the main loop: the panel shown now. The commit
-// leaves the screen as drawn last; core 1 shows it from SRAM meanwhile.
-static void fw_show(const fwpanel_t *p) {
-	(void)p;
-	fw_draw();
-	video_update(&screen);
-}
-
-static const fwpanel_platform_t fw_platform = {
-	.mount = fw_mount,
-	.stick = fw_stick,
-	.check = fwupdate_check,
-	.stage = fwupdate_stage,
-	.unmount = fw_unmount,
-	.commit = fwupdate_commit,
-	.show = fw_show,
-};
-
-static uint32_t start_deadline;
-static unsigned start_shown;
-
-static void clear_rows(unsigned from, unsigned to) {
-	for (unsigned r = from; r <= to; ++r) {
-		screen_clear_line(&screen, r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-}
-
-static void start_open(void) {
-	mode = MODE_START;
-	keyroute_menu(&route, true, to_ms_since_boot(get_absolute_time()));
-	video_set_guest(NULL);
-	clear_rows(0, STATUS_ROW);
-	screen_puts(&screen, 0, 0, "gfxtest: guest video composers on " GFXTEST_BOARD, PALETTE_BOLD_TEXT,
-		PALETTE_BACKGROUND);
-	screen_puts(&screen, 0, START_HINT_ROW, "U  updates the firmware from FIRMWARE.UF2 on the SD card or a USB stick",
-		PALETTE_TEXT, PALETTE_BACKGROUND);
-	screen_puts(&screen, 0, START_HINT_ROW + 1, "   (back to the terminal: its dvi_terminal.uf2 named FIRMWARE.UF2).",
-		PALETTE_DIM, PALETTE_BACKGROUND);
-	screen_puts(&screen, 0, START_HINT_ROW + 3, "Any other key starts the test pages now.", PALETTE_TEXT,
-		PALETTE_BACKGROUND);
-	start_deadline = to_ms_since_boot(get_absolute_time()) + START_MS;
-	start_shown = ~0u;
-}
-
-static void pages_open(void) {
-	mode = MODE_PAGES;
-	keyroute_menu(&route, false, to_ms_since_boot(get_absolute_time()));
-	keyroute_escape_t escape = KEYROUTE_ESCAPE_DEFAULT;
-	keyroute_set_escape(&route, &escape, on_escape, NULL);
-	clear_rows(0, STATUS_ROW);
+static void pages_start(void) {
 	video_set_text_rows(ROWS_STATUS);
 	status_at = 0;
 	page_show(page);
 }
 
-static void menu_draw(void) {
-	screen_frame(&screen, MENU_TOP, MENU_ROWS, "gfxtest menu", PALETTE_TEXT, PALETTE_BACKGROUND,
-		settings_colors(&settings).status_bg);
-	static const char *const rows[] = {
-		" U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)",
-		" R  restart the board",
-		" Esc or Return  back to the pages",
-		"",
-		" Pages: 1-8, Left/Right or Space. The menu is text rows over the picture.",
-	};
-	for (unsigned i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
-		screen_puts(&screen, PANEL_LEFT, MENU_TOP + 1 + i, rows[i], PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
+static void pages_cover(unsigned top, unsigned rows) {
+	video_set_text_rows(ROWS_STATUS | ROWS(top, rows));
 }
 
-static void menu_open(void) {
-	mode = MODE_MENU;
-	keyroute_menu(&route, true, to_ms_since_boot(get_absolute_time()));
-	clear_rows(FW_TOP, STATUS_ROW - 1);
-	menu_draw();
-	video_set_text_rows(ROWS_STATUS | ROWS_MENU);
-}
-
-static void menu_close(void) {
-	clear_rows(FW_TOP, STATUS_ROW - 1);
+static void pages_uncover(void) {
 	video_set_text_rows(ROWS_STATUS);
-	mode = MODE_PAGES;
-	keyroute_menu(&route, false, to_ms_since_boot(get_absolute_time()));
 }
 
-static void fw_open(bool from_menu) {
-	mode = MODE_UPDATE;
-	fw_from_menu = from_menu;
-	clear_rows(from_menu ? FW_TOP : START_COUNT_ROW, STATUS_ROW - 1);
-	if (from_menu) {
-		video_set_text_rows(ROWS_STATUS | ROWS_PANEL); // the panel is taller than the menu
-	}
-	fwpanel_open(&fw);
-	fw_work = true; // the search
-	fw_draw();
-}
-
-static void start_service(panel_key_t key, uint8_t c) {
-	if (key == PANEL_KEY_BYTE && (c == 'u' || c == 'U')) {
-		fw_open(false);
-		return;
-	}
-	uint32_t now = to_ms_since_boot(get_absolute_time());
-	if (key != PANEL_KEY_NONE || (int32_t)(now - start_deadline) >= 0) {
-		pages_open();
-		return;
-	}
-	unsigned left = (start_deadline - now + 999) / 1000;
-	if (left != start_shown) {
-		start_shown = left;
-		char text[COLS + 1];
-		snprintf(text, sizeof text, "The test pages start in %u s.", left);
-		screen_clear_line(&screen, START_COUNT_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
-		screen_puts(&screen, 0, START_COUNT_ROW, text, PALETTE_DIM, PALETTE_BACKGROUND);
-	}
-}
-
-static void menu_service(panel_key_t key, uint8_t c) {
-	if (key == PANEL_KEY_ESCAPE || (key == PANEL_KEY_BYTE && panel_is_enter(c))) {
-		menu_close();
-	} else if (key == PANEL_KEY_BYTE && (c == 'u' || c == 'U')) {
-		fw_open(true);
-	} else if (key == PANEL_KEY_BYTE && (c == 'r' || c == 'R')) {
-		watchdog_reboot(0, 0, 0);
-		for (;;) {
-			tight_loop_contents();
-		}
-	}
-}
-
-static void fw_service(panel_key_t key, uint8_t c) {
-	if (key != PANEL_KEY_NONE) {
-		uint8_t byte = key == PANEL_KEY_BYTE ? (uint8_t)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c)
-			: key == PANEL_KEY_ESCAPE ? 0x1b : 0;
-		fwpanel_action_t a = fwpanel_input(&fw, byte);
-		if (a == FWPANEL_CANCEL) {
-			fwpanel_close(&fw, &fw_platform);
-			fw_work = false;
-			if (fw_from_menu) {
-				menu_open();
-			} else {
-				start_open();
-			}
-			return;
-		}
-		if (a == FWPANEL_WORK) {
-			fw_work = true;
-		}
-		fw_draw();
-	}
-	if (fw_work) {
-		fw_work = false;
-		fwpanel_run(&fw, &fw_platform); // staging ends in the restart
-		fw_draw();
-	}
-}
-
-static panel_key_t menu_key(uint8_t *c, uint32_t now) {
-	while (menu_head != menu_tail) {
-		*c = menu_bytes[menu_head];
-		menu_head = (menu_head + 1) % sizeof menu_bytes;
-		panel_key_t key = panel_keys_input(&menu_decoder, *c, now);
-		if (key != PANEL_KEY_NONE) {
-			return key;
-		}
-	}
-	*c = 0;
-	return panel_keys_tick(&menu_decoder, now) ? PANEL_KEY_ESCAPE : PANEL_KEY_NONE;
-}
+static shell_config_t shell = {
+	.screen = &screen,
+	.title = "gfxtest: guest video composers on " GFXTEST_BOARD,
+	.menu_title = "gfxtest menu",
+	.menu_note = " Pages: 1-8, Left/Right or Space. The menu is text rows over the picture.",
+	.starts_now = "Any other key starts the test pages now.",
+	.countdown = "The test pages start in %u s.",
+	.guest_key = on_key,
+	.guest_start = pages_start,
+	.cover = pages_cover,
+	.uncover = pages_uncover,
+};
 
 int main(void) {
 	// The board up as the terminal brings it up (system.h), with the
@@ -602,43 +368,27 @@ int main(void) {
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
-	keyroute_init(&route, on_key, NULL, on_menu_key, NULL);
-	vtkeys_init(&menu_keys, menu_output, NULL);
-	usbkbd_init(on_usb_key, &route);
+	shell.previous_crash = start.previous_crash;
+	shell.box_bg = settings_colors(&settings).status_bg;
+	shell_init(&shell);
+	usbkbd_init(shell_usb_key, NULL);
 	video_start(&screen);
-	start_open();
 
 	for (;;) {
 		usbkbd_poll();
 		system_poll(); // the hang check, a USB stick coming or going, the LED
-		uint32_t now = to_ms_since_boot(get_absolute_time());
-		keyroute_tick(&route, now);
 		if (crash_redraw_status()) {
 			status_at = 0; // a hang report was over the status line
 		}
-		if (menu_requested) {
-			menu_requested = false;
-			menu_open();
-		}
-		uint8_t c = 0;
-		panel_key_t key = PANEL_KEY_NONE;
-		if (keyroute_menu_open(&route)) {
-			vtkeys_tick(&menu_keys, &menu_modes, now);
-			key = menu_key(&c, now);
-		}
-		if (mode == MODE_START) {
-			start_service(key, c);
-		} else if (mode == MODE_UPDATE) {
-			fw_service(key, c);
-		} else if (mode == MODE_MENU) {
-			menu_service(key, c);
-		} else if (page_requested >= 0) {
+		shell_mode_t mode = shell_poll();
+		if (mode == SHELL_GUEST && page_requested >= 0) {
 			unsigned n = (unsigned)page_requested;
 			page_requested = -1;
 			page_show(n);
 			status_at = 0;
 		}
-		if (mode != MODE_START) {
+		if (mode != SHELL_START) {
+			uint32_t now = to_ms_since_boot(get_absolute_time());
 			animate(now);
 			draw_status(now);
 		}

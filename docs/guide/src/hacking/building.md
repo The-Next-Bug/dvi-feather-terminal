@@ -132,6 +132,7 @@ without a BOOTSEL button: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
 restart and press U. The bottom line says how many keyboards it sees and
 whether a stick is mounted, so U is seen before the time runs out; N or
 Esc in the update goes back to the start screen, its countdown restarted.
+If the last run ended in a crash, its report is shown there too.
 
 While the events run, hold **Ctrl+Alt+Del** for 2 seconds for keyview's
 menu: **U** the firmware update as above, **R** restarts the board, **Esc**
@@ -147,6 +148,13 @@ and it watches for the escape chord, which the program sets (the key,
 its modifiers, at once or after a hold, whether the guest sees it too, or
 none). How else the menu opens, at start or by the guest, is up to the
 program.
+
+The start screen, the menu and the firmware update are the platform's
+shell (`src/system/shell.c`), which keyview and gfxtest share and any
+program with a guest can use: the program gives its titles, the guest's
+key handler, what to draw when the guest starts, and what to do when the
+menu or the update covers some of the guest's rows (keyview keeps them
+and puts them back; gfxtest shows them as text rows over its picture).
 
 ### gfxtest
 

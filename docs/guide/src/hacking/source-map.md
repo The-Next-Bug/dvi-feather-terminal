@@ -27,7 +27,7 @@ it) or RP2350-only.
 | `src/usb` | RP2350 | `usbkbd` (keyboards, the USB log, the watchdog), `tusb_config.h` | [Keyboard](../terminal/keyboard.md) |
 | `src/storage` | RP2350 | `diskio` (FatFs drives: the SD card, a USB stick), `sdcard`, `usbmsc` | [SD card and USB sticks](../cpm/storage.md) |
 | `src/video` | RP2350 | `hstx_dvi` (the DVI output, the modes), `video` (scanlines on core 1: the screen's rows, a guest's picture) | [Displays](../start/displays.md), [How it works](how-it-works.md) |
-| `src/system` | RP2350 | `system` (the start-up every program calls: the board's pins, the saved settings, the clocks, the flash and PSRAM timed for them, the RTC, the audio, the UART; the palette; settings saves; the main loop's services: sticks, the LED, blanking), `usblog` (USBLOG.TXT), `crash` (panics, hard faults and hangs on the program's status line, kept across the reboot) | [Building: a program's start-up](building.md#a-programs-start-up) |
+| `src/system` | RP2350 | `system` (the start-up every program calls: the board's pins, the saved settings, the clocks, the flash and PSRAM timed for them, the RTC, the audio, the UART; the palette; settings saves; the main loop's services: sticks, the LED, blanking), `usblog` (USBLOG.TXT), `shell` (the start screen, menu and firmware update around a guest program), `crash` (panics, hard faults and hangs on the program's status line, kept across the reboot) | [Building: a program's start-up](building.md#a-programs-start-up) |
 
 ## Programs
 

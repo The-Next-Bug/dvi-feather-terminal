@@ -139,7 +139,10 @@ would be a separate project.
   (VBUS/PSRAM CS, nvflash_init, settings, video_init, extram_retime,
   nvflash_retime, rtc, audio, serial, crash, USB) and the loop's
   services (usbmsc_poll, usblog_poll, led_poll, blanking, the crash
-  heartbeat).
+  heartbeat). Built as src/system (bd c0e.3.1-.4):
+  system_start, system_poll, crash.c behind crash_set_display, the USB
+  log, and the shell (start screen, menu, firmware update) keyview and
+  gfxtest share.
 - P4 Scanout core, composers and overlay: video.c split into the
   engine (core 1's line ring, frame latching, blanking, wake handling,
   stats, palette switching) and composers: the terminal's text, the
