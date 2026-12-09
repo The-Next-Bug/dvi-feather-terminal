@@ -72,8 +72,9 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
-HSTX test pattern, `hstx_test`; `keyview` and `gfxtest` (below) only when
-asked for.
+HSTX test pattern, `hstx_test` (only the video and the board's early
+pins: the first program to try on a new board); `keyview` and `gfxtest`
+(below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -84,14 +85,19 @@ terminal.
 
 ### A program's start-up
 
-Every program brings the board up with `system_start` (`src/system`),
-in the order the hardware needs: the pins that must be set first (the
-PSRAM's select, the USB port's 5 V, the WiFi modem's lines), the saved
-settings, read while the flash is still in its boot-time setup, the
-video with the saved Display (which sets the final system clock), the
-PSRAM and the flash timed for that clock, the RTC, the audio, the status
-LED and the crash reports, and the UART at the saved line if the program
-asks for it. Then the program sets its palette, says which screen row
+Every program but `hstx_test` brings the board up with `system_start`
+(`src/system`), in the order the hardware needs: the pins that must be
+set first (the PSRAM's select, the USB port's 5 V), the saved settings,
+read while the flash is still in its boot-time setup, the video with the
+saved Display (which sets the final system clock), the PSRAM and the
+flash timed for that clock, the status LED and the crash reports. The
+board's extras only come up for a program that asks for them in its
+`system_config_t` (the terminal asks for all four; keyview and gfxtest
+for none, as they have no SET-UP for them): `serial`, the UART at the
+saved line; `rtc`, the time from the RTC chip (otherwise the clock starts
+at 1.1.2026); `sound`, the DAC by the Sound setting; `modem`, the WiFi
+modem's control lines. Left out, or on a board without it, the part stays
+as the reset left it. Then the program sets its palette, says which screen row
 crash reports go on (`crash_set_display`: its status line), starts the
 USB host with its own key handler and starts the video with its screen.
 Every program so gets the terminal's `PANIC`, `HARD FAULT` and `STUCK`

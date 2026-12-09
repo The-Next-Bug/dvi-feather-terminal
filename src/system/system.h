@@ -3,8 +3,9 @@
 
 // The platform's start-up and services for every program (bd c0e.3): the
 // bring-up order the hardware needs, done once in system_start, so a new
-// program (apps/<name>) gets the clocks, the flash, the video, the RTC,
-// the audio and the crash reports the way the terminal does.
+// program (apps/<name>) gets the clocks, the flash, the video, the crash
+// reports and, if it asks, the RTC, the audio and the WiFi modem's lines,
+// the way the terminal does.
 //
 // A program's main() is then:
 //   system_start(&config, &start);   // the hardware, the saved settings
@@ -32,6 +33,14 @@ typedef struct {
 	// (system_serial_apply): programs that talk on it. Without it the
 	// pins are left alone.
 	bool serial;
+	// The board's extras, for a program that uses them (the terminal: its
+	// SET-UP has their settings). Off, or on a board without one, the
+	// part is left as the reset left it. rtc: the time from the board's
+	// RTC chip (rtc_init); otherwise the clock starts at rtc.h's default
+	// date. sound: the DAC, by the Sound setting (audio_set_fitted,
+	// bell_init); otherwise bell_ring is silent. modem: the WiFi modem's
+	// control lines (modem_lines_init, WIFI_MODEM boards).
+	bool rtc, sound, modem;
 } system_config_t;
 
 typedef struct {
@@ -40,11 +49,13 @@ typedef struct {
 	const char *previous_crash;  // the report the last run ended with (crash.h), or NULL
 } system_start_t;
 
-// Bring the board up: the pins that must be set first (PSRAM select, USB
-// VBUS, the WiFi modem's lines), the saved settings (read while the flash
-// is still in its boot-time setup), video_init with the saved Display
-// (clk_sys final from here), the PSRAM and the flash timed for it, the
-// RTC, the audio (bell_init), the status LED and the crash reports
+// Bring the board up: the pins that must be set first (early_pins.h; the
+// WiFi modem's lines with config.modem), the saved settings (read while
+// the flash is still in its boot-time setup), video_init with the saved
+// Display (clk_sys final from here), the PSRAM and the flash timed for
+// it, the wall clock (the RTC chip with config.rtc), the audio with
+// config.sound, the serial port with config.serial, the status LED and
+// the crash reports
 // (crash_init: before the USB host logs anything). The palette, the USB
 // host and where crash reports show are the program's
 // (system_show_palette, usbkbd_init, crash_set_display), as is

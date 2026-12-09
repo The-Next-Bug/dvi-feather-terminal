@@ -23,7 +23,7 @@ it) or RP2350-only.
 | `src/disks` | portable | `drives`, `drivecfg` (images, DRIVES.CFG, sets), `diskimg` (the built-in disks), `xfer` (port 0Ah), `usbvol`, `sdformat` | [Drives](../cpm/drives.md), [Moving files](../cpm/moving-files.md), [File transfer](../reference/xfer.md) |
 | `src/ui` | portable | `setup`, `clockpanel`, `printpanel`, `telnetpanel`, `modempanel`, `drivepanel`, `fwpanel`, `monitor`, `demo`, `panel` (their key decoder and rows) | [SET-UP](../terminal/setup.md), [The monitor](../cpm/monitor.md) |
 | `src/board` | RP2350 | `board.h` (the board header, checked) | [Adding a board](boards.md) |
-| `src/platform` | RP2350 | `serial`, `led`, `audio`, `modem_lines` (the WiFi modem's pins), `nvflash` (the settings' flash), `fwupdate`, `extram` (PSRAM), `diag` | [Troubleshooting](../terminal/troubleshooting.md), [Firmware updates](../terminal/firmware-update.md) |
+| `src/platform` | RP2350 | `serial`, `led`, `audio`, `modem_lines` (the WiFi modem's pins), `early_pins` (the pins set first), `nvflash` (the settings' flash), `fwupdate`, `extram` (PSRAM), `diag` | [Troubleshooting](../terminal/troubleshooting.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/usb` | RP2350 | `usbkbd` (keyboards, the USB log, the watchdog), `tusb_config.h` | [Keyboard](../terminal/keyboard.md) |
 | `src/storage` | RP2350 | `diskio` (FatFs drives: the SD card, a USB stick), `sdcard`, `usbmsc` | [SD card and USB sticks](../cpm/storage.md) |
 | `src/video` | RP2350 | `hstx_dvi` (the DVI output, the modes), `video` (scanlines on core 1: the screen's rows, a guest's picture) | [Displays](../start/displays.md), [How it works](how-it-works.md) |

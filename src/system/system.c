@@ -13,6 +13,7 @@
 #include "board.h"
 #include "crash.h"
 #include "diag.h"
+#include "early_pins.h"
 #include "extram.h"
 #include "led.h"
 #include "modem_lines.h"
@@ -41,32 +42,19 @@ static struct {
 	uint8_t hue, mono;
 } palette;
 
-static inline void output_pin(unsigned pin, bool level) {
-	gpio_init(pin);
-	gpio_put(pin, level);
-	gpio_set_dir(pin, GPIO_OUT);
-}
-
 void system_start(const system_config_t *config, system_start_t *start) {
 	if (config->name) {
 		system_name = config->name;
 	}
-#if defined(BOARD_PSRAM_CS_PIN) && !PSRAM_BANKS
-	// The PSRAM shares the QSPI bus with the flash. Its CE pull-up against
-	// the pad's reset pull-down leaves CE barely above its input-high level,
-	// so drive it high: nothing uses the PSRAM in this build (PSRAM_BANKS
-	// builds leave the pin to the SDK's PSRAM setup, XIP_CS1).
-	output_pin(BOARD_PSRAM_CS_PIN, 1);
-#endif
-#ifdef BOARD_USB_VBUS_EN_PIN
-	// The board switches the USB port's 5 V (the RP2350 cannot supply it),
-	// on the PicoTop also the HDMI connector's +5V, which some monitors
-	// want before they look at the signal: so before video_init (bd gy1).
-	output_pin(BOARD_USB_VBUS_EN_PIN, BOARD_USB_VBUS_EN_LEVEL);
-#endif
-	// The WiFi modem's lines (bd xir.15): DTR active and RST/BOOT released
-	// from the start, so the module boots from its flash as before.
-	modem_lines_init();
+	// The PSRAM's select and the USB port's 5 V (on the PicoTop also the
+	// HDMI +5V, which some monitors want before they look at the signal):
+	// so before video_init.
+	early_pins_init();
+	if (config->modem) {
+		// The WiFi modem's lines (bd xir.15): DTR active and RST/BOOT
+		// released from the start, so the module boots from its flash.
+		modem_lines_init();
+	}
 	diag_init();
 	// Read the settings while the flash is still in its boot-time setup.
 	nvflash_init();
@@ -85,11 +73,13 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	// a logo kept in flash, and the cold code left there
 	// (ld/section_copy_to_ram_rodata.incl), palette.c's included.
 	nvflash_retime();
-	// The wall clock from the board's RTC (I2C clocked from clk_peri, final
-	// now).
-	rtc_init();
-	audio_set_fitted(s->sound_dac != 0); // not started at all when not fitted
-	bell_init(); // its sample rate from clk_sys, final now
+	// The wall clock, from the board's RTC if asked for (I2C clocked from
+	// clk_peri, final now).
+	rtc_init(config->rtc);
+	if (config->sound) {
+		audio_set_fitted(s->sound_dac != 0); // not started at all when not fitted
+		bell_init(); // its sample rate from clk_sys, final now
+	}
 	if (config->serial) {
 		// After video_init: the baud divisor depends on the final clk_peri.
 		// Diagnostic builds write to the UART with blocking calls, which a

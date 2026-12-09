@@ -319,7 +319,8 @@ int main(void) {
 	// The board up (system.h): the saved settings, the clocks, the flash
 	// and PSRAM timed for them, the RTC, the audio, UART0 at the saved line.
 	system_start_t start;
-	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")", .serial = true}, &start);
+	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")", .serial = true,
+		.rtc = true, .sound = true, .modem = true}, &start);
 	settings = start.settings;
 	size_t psram = start.psram;
 	const char *previous_crash = start.previous_crash;

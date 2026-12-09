@@ -3,6 +3,7 @@
 # picks the timing (src/video/hstx_dvi.h).
 dvt_program(hstx_test SOURCES hstx_test.c STDIO_UART)
 target_link_libraries(hstx_test
+  dvt_platform
   dvt_video
   hardware_dma
   hardware_vreg

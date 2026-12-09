@@ -19,8 +19,10 @@ typedef enum {
 	RTC_OK,      // its time is in use (read at start-up, or set since)
 } rtc_state_t;
 
-// After video_init (the I2C clock comes from clk_peri).
-void rtc_init(void);
+// After video_init (the I2C clock comes from clk_peri). chip false: the
+// board's chip is left alone, as on a board without one (RTC_NONE, the
+// default date), for programs that do not need the time.
+void rtc_init(bool chip);
 uint32_t rtc_now(void);
 // Microseconds into the current second: from the chip's last 1 Hz edge
 // while it ticks.

@@ -74,9 +74,12 @@ static void sqw_start(void) {
 #endif
 #endif
 
-void rtc_init(void) {
+void rtc_init(bool chip) {
 	wallclock_start(&clock, DATETIME_DEFAULT_DAYS * DATETIME_DAY, time_us_64(), false);
 #ifdef RTC_CHIP
+	if (!chip) {
+		return;
+	}
 	i2c_init(BOARD_RTC_I2C_INST, RTC_I2C_HZ);
 	gpio_set_function(BOARD_RTC_SDA_PIN, GPIO_FUNC_I2C);
 	gpio_set_function(BOARD_RTC_SCL_PIN, GPIO_FUNC_I2C);
@@ -100,6 +103,8 @@ void rtc_init(void) {
 #ifdef BOARD_RTC_SQW_PIN
 	sqw_start();
 #endif
+#else
+	(void)chip;
 #endif
 }
 
