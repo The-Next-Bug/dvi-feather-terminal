@@ -29,18 +29,16 @@ typedef struct {
 	// The program, for the USB log's header (its build, e.g. "dvi_terminal
 	// v0.17.0 (abc1234)").
 	const char *name;
-	// The terminal UART (the board's BOARD_UART_*), at the saved line
-	// (system_serial_apply): programs that talk on it. Without it the
-	// pins are left alone.
-	bool serial;
-	// The board's extras, for a program that uses them (the terminal: its
-	// SET-UP has their settings). Off, or on a board without one, the
-	// part is left as the reset left it. rtc: the time from the board's
-	// RTC chip (rtc_init); otherwise the clock starts at rtc.h's default
-	// date. sound: the DAC, by the Sound setting (audio_set_fitted,
-	// bell_init); otherwise bell_ring is silent. modem: the WiFi modem's
-	// control lines (modem_lines_init, WIFI_MODEM boards).
-	bool rtc, sound, modem;
+	// The board's extras, for a program that uses them (the terminal:
+	// its SET-UP has their settings). Each is the function below that
+	// starts it, or NULL: a function, not a flag, so a program that leaves
+	// one out does not link its code at all (the RTC chip's driver and
+	// I2C, the audio engine and the AY, the UART's). Left out, or on a
+	// board without the part, the part stays as the reset left it.
+	void (*serial)(const settings_t *s); // system_serial
+	void (*rtc)(void);                   // system_rtc
+	void (*sound)(const settings_t *s);  // system_sound
+	void (*modem)(void);                 // system_modem
 } system_config_t;
 
 typedef struct {
@@ -62,6 +60,19 @@ typedef struct {
 // video_start.
 void system_start(const system_config_t *config, system_start_t *start);
 
+// The extras system_start starts when named in system_config_t, each at
+// its place in the order (not to be called by themselves):
+// system_serial: the terminal UART (the board's BOARD_UART_*) at s's line
+// (system_serial_apply). system_rtc: the time from the board's RTC chip
+// (rtc_init); without it the clock starts at rtc.h's default date.
+// system_sound: the DAC by the Sound setting (audio_set_fitted,
+// bell_init); without it bell_ring is silent. system_modem: the WiFi
+// modem's control lines (modem_lines_init, WIFI_MODEM boards).
+void system_serial(const settings_t *s);
+void system_rtc(void);
+void system_sound(const settings_t *s);
+void system_modem(void);
+
 // Show the palette of s's Colors and Palette settings (from the next
 // frame; nothing if those did not change). From the main loop only: it
 // may wait for a frame.
@@ -69,7 +80,7 @@ void system_show_palette(const settings_t *s);
 
 // The terminal UART at s's line: rate, framing and flow control
 // (settings_baud_rate, settings_flow: the WiFi modem's own when the Port
-// is the modem). Only with config.serial.
+// is the modem). Only after system_serial.
 void system_serial_apply(const settings_t *s);
 
 // Save s in flash as the next settings record (the two sectors in turn);

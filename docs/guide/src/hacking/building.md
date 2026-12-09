@@ -91,13 +91,15 @@ set first (the PSRAM's select, the USB port's 5 V), the saved settings,
 read while the flash is still in its boot-time setup, the video with the
 saved Display (which sets the final system clock), the PSRAM and the
 flash timed for that clock, the status LED and the crash reports. The
-board's extras only come up for a program that asks for them in its
-`system_config_t` (the terminal asks for all four; keyview and gfxtest
-for none, as they have no SET-UP for them): `serial`, the UART at the
-saved line; `rtc`, the time from the RTC chip (otherwise the clock starts
-at 1.1.2026); `sound`, the DAC by the Sound setting; `modem`, the WiFi
-modem's control lines. Left out, or on a board without it, the part stays
-as the reset left it. Then the program sets its palette, says which screen row
+board's extras only come up for a program that names them in its
+`system_config_t`, each by the function that starts it, so a program
+that leaves one out does not even link its code (the terminal names all
+four; keyview and gfxtest none, as they have no SET-UP for them):
+`serial = system_serial`, the UART at the saved line; `rtc = system_rtc`,
+the time from the RTC chip (otherwise the clock runs from 1.1.2026);
+`sound = system_sound`, the DAC by the Sound setting; `modem =
+system_modem`, the WiFi modem's control lines. Left out, or on a board
+without it, the part stays as the reset left it. Then the program sets its palette, says which screen row
 crash reports go on (`crash_set_display`: its status line), starts the
 USB host with its own key handler and starts the video with its screen.
 Every program so gets the terminal's `PANIC`, `HARD FAULT` and `STUCK`

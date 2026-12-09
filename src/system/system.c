@@ -51,9 +51,7 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	// so before video_init.
 	early_pins_init();
 	if (config->modem) {
-		// The WiFi modem's lines (bd xir.15): DTR active and RST/BOOT
-		// released from the start, so the module boots from its flash.
-		modem_lines_init();
+		config->modem();
 	}
 	diag_init();
 	// Read the settings while the flash is still in its boot-time setup.
@@ -73,31 +71,51 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	// a logo kept in flash, and the cold code left there
 	// (ld/section_copy_to_ram_rodata.incl), palette.c's included.
 	nvflash_retime();
-	// The wall clock, from the board's RTC if asked for (I2C clocked from
-	// clk_peri, final now).
-	rtc_init(config->rtc);
+	// From here clk_sys and clk_peri are final, and flash may be read:
+	// the extras, through pointers so a program without one does not link
+	// it (system.h).
+	if (config->rtc) {
+		config->rtc();
+	}
 	if (config->sound) {
-		audio_set_fitted(s->sound_dac != 0); // not started at all when not fitted
-		bell_init(); // its sample rate from clk_sys, final now
+		config->sound(s);
 	}
 	if (config->serial) {
-		// After video_init: the baud divisor depends on the final clk_peri.
-		// Diagnostic builds write to the UART with blocking calls, which a
-		// CTS that is unwired or held off would block forever: RTS only
-		// there.
-		serial_init(BOARD_UART_INST, settings_baud_rate(s), BOARD_UART_TX_PIN, BOARD_UART_RX_PIN,
-#if BOARD_HAS_RTSCTS
-			VIDEO_DIAG ? SERIAL_NO_PIN : BOARD_UART_CTS_PIN, BOARD_UART_RTS_PIN);
-#else
-			SERIAL_NO_PIN, SERIAL_NO_PIN);
-#endif
-		serial_used = true;
-		system_serial_apply(s);
-		diag_mark("serial_init done");
+		config->serial(s);
 	}
 	led_init();
 	// Before the USB host logs anything: it may keep a crash's log text.
 	start->previous_crash = crash_init();
+}
+
+void system_modem(void) {
+	// The WiFi modem's lines (bd xir.15): DTR active and RST/BOOT released
+	// from the start, so the module boots from its flash.
+	modem_lines_init();
+}
+
+void system_rtc(void) {
+	rtc_init(); // the I2C clocked from clk_peri, final now
+}
+
+void system_sound(const settings_t *s) {
+	audio_set_fitted(s->sound_dac != 0); // not started at all when not fitted
+	bell_init(); // its sample rate from clk_sys, final now
+}
+
+void system_serial(const settings_t *s) {
+	// After video_init: the baud divisor depends on the final clk_peri.
+	// Diagnostic builds write to the UART with blocking calls, which a CTS
+	// that is unwired or held off would block forever: RTS only there.
+	serial_init(BOARD_UART_INST, settings_baud_rate(s), BOARD_UART_TX_PIN, BOARD_UART_RX_PIN,
+#if BOARD_HAS_RTSCTS
+		VIDEO_DIAG ? SERIAL_NO_PIN : BOARD_UART_CTS_PIN, BOARD_UART_RTS_PIN);
+#else
+		SERIAL_NO_PIN, SERIAL_NO_PIN);
+#endif
+	serial_used = true;
+	system_serial_apply(s);
+	diag_mark("serial_init done");
 }
 
 void system_show_palette(const settings_t *s) {

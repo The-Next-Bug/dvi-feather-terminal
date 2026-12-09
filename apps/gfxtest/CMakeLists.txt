@@ -29,10 +29,7 @@ target_link_libraries(gfxtest
   fatfs
   hardware_dma
   hardware_flash
-  hardware_i2c
-  hardware_pio
   hardware_spi
-  hardware_uart
   hardware_vreg
   hardware_watchdog
   pico_multicore

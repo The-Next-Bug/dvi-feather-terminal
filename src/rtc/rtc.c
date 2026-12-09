@@ -27,7 +27,9 @@
 
 // The time; the 1 Hz output's interrupt moves it on, so read and changed
 // with interrupts off.
-static wallclock_t clock;
+// From boot at the default date: a program without rtc_init (system.h's
+// rtc left out) still has a valid time for the card's file dates.
+static wallclock_t clock = {.base_secs = DATETIME_DEFAULT_DAYS * DATETIME_DAY};
 static rtc_state_t state = RTC_NONE;
 static bool valid, square_wave;
 
@@ -74,12 +76,9 @@ static void sqw_start(void) {
 #endif
 #endif
 
-void rtc_init(bool chip) {
+void rtc_init(void) {
 	wallclock_start(&clock, DATETIME_DEFAULT_DAYS * DATETIME_DAY, time_us_64(), false);
 #ifdef RTC_CHIP
-	if (!chip) {
-		return;
-	}
 	i2c_init(BOARD_RTC_I2C_INST, RTC_I2C_HZ);
 	gpio_set_function(BOARD_RTC_SDA_PIN, GPIO_FUNC_I2C);
 	gpio_set_function(BOARD_RTC_SCL_PIN, GPIO_FUNC_I2C);
@@ -103,8 +102,6 @@ void rtc_init(bool chip) {
 #ifdef BOARD_RTC_SQW_PIN
 	sqw_start();
 #endif
-#else
-	(void)chip;
 #endif
 }
 
