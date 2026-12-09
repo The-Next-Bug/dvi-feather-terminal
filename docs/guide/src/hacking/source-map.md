@@ -13,6 +13,7 @@ it) or RP2350-only.
 | `src/screen` | portable | `screen` (cells, saved rows), `palette`, `font.h` (glyph codes) | [Colors](../terminal/colors.md), [Character set](../reference/charset.md) |
 | `src/term` | portable | `term` (the terminal), `vt100`, `vt52`, `adm3a` (its personalities), `vtparse` (the parser), `telnet` (telnet in front of it), `vtkeys` (key events to the codes sent) | [Terminal types](../terminal/terminal-types.md), [VT100](../reference/vt100.md), [VT52 and ADM-3A](../reference/vt52-adm3a.md), [Telnet](../terminal/telnet.md) |
 | `src/render` | portable | `raster` (cells to pixels), `splash` (the logo); `font_gen.py`, `logo_gen.py` | [Displays](../start/displays.md), [How it works](how-it-works.md) |
+| `src/gfx` | portable | `gfx` (a guest's video as scanlines: packed pixels, character cells) | [How it works](how-it-works.md) |
 | `src/input` | portable | `hidkeys` (keyboard reports to key events), `keyroute` (key events to a guest or its menu, the escape chord), `keyname`, `blank` | [Keyboard](../terminal/keyboard.md), [Keys sent](../reference/keys.md) |
 | `src/settings` | portable | `settings` (the records, the fields), `uf2` (firmware file checks) | [SET-UP](../terminal/setup.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/machine` | portable | `machine` (the Z80 machine on z80pack's core); `cpm/` (the BIOSes and the CP/M tools, in assembler), `cpm/cpm22/` (CP/M 2.2 from DRI's sources), `cpm/cpm3/` (CP/M 3: DRI's sources, `CPM3.SYS`, `cpmrun`), `cpm/plm80/` (the PL/M-80 toolchain), `cpm/mpm/`, `cpm/f83/`, `cpm/tunes/`, `cpm/ws4/` (WordStar's patches) | [The Z80 CP/M machine](../cpm/overview.md), [MP/M II](../cpm/mpm.md), [Z80 I/O ports](../reference/ports.md), [Building: the CP/M disks](building.md#the-cpm-disks) |
@@ -25,7 +26,7 @@ it) or RP2350-only.
 | `src/platform` | RP2350 | `serial`, `led`, `audio`, `modem_lines` (the WiFi modem's pins), `nvflash` (the settings' flash), `fwupdate`, `extram` (PSRAM), `diag` | [Troubleshooting](../terminal/troubleshooting.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/usb` | RP2350 | `usbkbd` (keyboards, the USB log, the watchdog), `tusb_config.h` | [Keyboard](../terminal/keyboard.md) |
 | `src/storage` | RP2350 | `diskio` (FatFs drives: the SD card, a USB stick), `sdcard`, `usbmsc` | [SD card and USB sticks](../cpm/storage.md) |
-| `src/video` | RP2350 | `hstx_dvi` (the DVI output, the modes), `video` (scanlines on core 1) | [Displays](../start/displays.md), [How it works](how-it-works.md) |
+| `src/video` | RP2350 | `hstx_dvi` (the DVI output, the modes), `video` (scanlines on core 1: the screen's rows, a guest's picture) | [Displays](../start/displays.md), [How it works](how-it-works.md) |
 
 ## Programs
 

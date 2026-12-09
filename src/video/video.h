@@ -1,10 +1,11 @@
 #ifndef VIDEO_H
 #define VIDEO_H
 
-// DVI output at 800x600 through the RP2350 HSTX (hstx_dvi.c). Changed
-// screen lines are rasterized on core 0 (video_update); core 1 composes
-// each scanline from them into RGB565 (raster_compose), shows the cursor and
-// the startup logo, and the HSTX's TMDS encoder does the rest.
+// DVI output at 800x600 or 1024x600 through the RP2350 HSTX (hstx_dvi.c).
+// Changed screen lines are rasterized on core 0 (video_update); core 1
+// composes each scanline into RGB565 from them (raster_compose, with the
+// cursor and the startup logo) or from a guest's video (video_set_guest),
+// and the HSTX's TMDS encoder does the rest.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -36,6 +37,50 @@ void video_set_blank(bool blank);
 // Rasterize every dirty line of the screen and clear its dirty flags. Call
 // from core 0 after changing the screen; changes are not shown until then.
 void video_update(screen_t *screen);
+
+// The output's active size in pixels (the mode's), from video_init on.
+unsigned video_width(void);
+unsigned video_height(void);
+
+// A guest's picture (bd c0e.4.1): an emulator's video composed by core 1
+// line by line from the guest's memory, with text rows of the screen
+// (the status line, a menu or panel) over it (bd c0e.4.4), so nothing is
+// ever drawn into guest memory. Without one (the terminal) every row is
+// the screen's.
+//
+// Both functions run on core 1, for every frame and line the guest
+// shows, so they and everything they reach must be in SRAM: no flash
+// code, no const tables, no switch statements compiled to tables, no
+// PSRAM. Each must be listed as a root in the program's sram_check.txt:
+// scripts/check_sram_only.py cannot follow calls through a pointer.
+typedef struct {
+	// At the start of each frame, before its first line (may be NULL):
+	// latch what must not change within a frame. frame_no counts frames.
+	void (*frame)(void *ctx, uint32_t frame_no);
+	// Line y (0 to video_height() - 1) into px: video_width() pixels of
+	// RGB565, two to a word, the first in the low half; every pixel
+	// written. prev, if not NULL, holds line y - 1 as the guest drew it
+	// (NULL after a text row or at the top), so a repeated line can be
+	// copied rather than drawn again. Must finish well within a line's
+	// time (video_stats: cycles_budget), as must the text rows'.
+	void (*line)(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
+	void *ctx;
+} video_guest_t;
+
+// Every text row: the screen's SCREEN_ROWS rows of RASTER_ROW_HEIGHT
+// scanlines each (row r covers lines r * 24 to r * 24 + 23).
+#define VIDEO_ALL_TEXT_ROWS ((1u << SCREEN_ROWS) - 1)
+
+// Show guest (NULL: none) from the next frame; once core 1 is running,
+// returns after the last frame that used the previous one. The guest must
+// outlive its use; its state may change at any time (the next line it
+// composes shows the change).
+void video_set_guest(const video_guest_t *guest);
+
+// With a guest, the screen rows shown as text over it, bit r for row r
+// (VIDEO_ALL_TEXT_ROWS: all, as at start); the rest are the guest's. From
+// the next frame.
+void video_set_text_rows(uint32_t rows);
 
 // Diagnostics, collected in every build (the debug status line; VIDEO_DIAG
 // prints them on UART0 too).

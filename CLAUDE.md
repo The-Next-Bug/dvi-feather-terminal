@@ -153,7 +153,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   next to the sources; a header only the library's own files share is
   `<name>_internal.h`.
 - **Portable** (host-tested, no pico-sdk includes): common, clock, rtc's
-  `dvt_rtc_chips`, screen, term, render, input, settings, machine (+
+  `dvt_rtc_chips`, screen, term, render, gfx, input, settings, machine (+
   `dvt_z80pack`), disks, ui, sound, printer, modem. **RP2350 only**
   (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, rtc's
   `dvt_rtc`. RP2350 libraries link only the SDK's `*_headers` targets;
@@ -187,7 +187,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `__not_in_flash_func`, its data non-const; its helpers use ternaries,
   not switch tables (GCC's CSWTCH tables; check the .dis). A late line
   shows stale pixels (`video_stats().late`), it does not break sync.
-  About 49% of a line at 1024x600, peaks 59% at 132 columns.
+  About 49% of a line at 1024x600, peaks 59% at 132 columns. A guest
+  (`video_set_guest`, bd c0e.4) composes its lines itself from its video
+  memory (src/gfx), the screen's rows only where `video_set_text_rows`
+  says; composers are called through a pointer, so each is a `root` in
+  the program's sram_check.txt.
 - **Core 0** runs the main loop: UART RX ring -> telnet filter -> vtparse
   -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
   -> in CP/M mode the Z80 in 10 ms slices, unthrottled (new core 0 work
