@@ -68,11 +68,12 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but [keyview](#keyview)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview) and [gfxtest](#gfxtest)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
-HSTX test pattern, `hstx_test`; `keyview` (below) only when asked for.
+HSTX test pattern, `hstx_test`; `keyview` and `gfxtest` (below) only when
+asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -124,6 +125,37 @@ and it watches for the escape chord, which the program sets (the key,
 its modifiers, at once or after a hold, whether the guest sees it too, or
 none). How else the menu opens, at start or by the guest, is up to the
 program.
+
+### gfxtest
+
+`gfxtest` shows test pages through the video core's guest composers
+(`src/gfx`): the way an emulated machine's video will be shown, from its
+own video memory, scaled into the 1024x600 or 800x600 output:
+
+| Page | Mode | Composer |
+|---|---|---|
+| 1 | CGA 320x200, 4 colors (two banks of 8 KB, even and odd lines) | packed pixels |
+| 2 | CGA 640x200, 2 colors | packed pixels |
+| 3 | Tandy 160x200, 16 colors (four banks, by line) | packed pixels |
+| 4 | Tandy 320x200, 16 colors | packed pixels |
+| 5 | Tandy 640x200, 4 colors | packed pixels |
+| 6 | VGA 320x200, 256 colors, colors 32-255 cycling | packed pixels |
+| 7 | VGA 320x200, the start address scrolling the top, a split screen (line compare) from line 150 | packed pixels |
+| 8 | PC text, 80x25, every attribute, blinking cells, the cursor | character cells |
+
+Each graphics page has a frame on the image's edge, bars of every color,
+diagonals, a one-pixel checkerboard (each pixel the same width and
+height means the scaling is even) and a band of all the colors. **1**-**8**
+pick a page, **Left** and **Right** or **Space** step through them. The
+bottom line stays the screen's text over the picture: the page, and core
+1's longest line in the last half second as a share of a line's time
+("core 1"), with the lines it was late for ("late", which should stay 0).
+
+It starts, and has a menu, as keyview does: a start screen for 10 seconds
+whose U installs `FIRMWARE.UF2` (the way back to the terminal on a board
+without BOOTSEL), and **Ctrl+Alt+Del** held for 2 seconds on the pages
+for the menu (U, R, Esc), drawn as text rows over the picture. Build it
+with `PROGRAMS=gfxtest` (not in CI or the release ZIP).
 
 ## Build options
 

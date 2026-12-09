@@ -8,7 +8,7 @@ local build. Its runners install the pinned toolchain with
 |---|---|
 | `disks` | the built-in CP/M disk images, once (`scripts/disks.sh`): `test` and `build` wait for it and compile its output in (`DISKIMG_DIR`) instead of each making them |
 | `test` | the host tests (JUnit report) and lint over them |
-| `build` | the firmware programs for each target (a matrix of the six boards), lint; keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. The extras (keyview) are not built: `PROGRAMS=keyview` locally |
+| `build` | the firmware programs for each target (a matrix of the six boards), lint; keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. The extras (keyview, gfxtest) are not built: `PROGRAMS=keyview` locally |
 | `docs` | this guide (`scripts/docs.sh`) |
 | `package` | the release ZIP (the terminal only) |
 | `release` | `v*` tags only: a GitHub Release with the ZIP, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |

@@ -89,8 +89,8 @@ Useful knobs:
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
-- `PROGRAMS="keyview"` builds only the named programs; keyview is an
-  extra, built only when named. `EXPERIMENTAL=1` is needed for
+- `PROGRAMS="keyview"` builds only the named programs; keyview and
+  gfxtest are extras, built only when named. `EXPERIMENTAL=1` is needed for
   `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
 - `DISKIMG_DIR=build/disks/generated` lets test.sh/build.sh skip the
   whole CP/M chain. A stale directory makes test_machine hang (sysgen,
@@ -167,7 +167,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Programs: `apps/terminal/` (the firmware: `main.c` start-up and main
   loop, `*_glue.c` connecting libraries to the platform, `terminal.h`),
   `apps/keyview/` (key events on screen; the way back to the terminal on
-  boards without BOOTSEL; not packaged), `apps/hstx_test/`. package.sh
+  boards without BOOTSEL; not packaged), `apps/gfxtest/` (guest video
+  test pages, src/gfx's composers; also starts with U for an update; not
+  packaged), `apps/hstx_test/`. package.sh
   packages only the terminal.
 - FatFs is the `fatfs` target (`lib/fatfs.cmake`, R0.15a vendored; its
   `ffconf.h` has CRLF line endings: edit it byte-wise). Host tests use

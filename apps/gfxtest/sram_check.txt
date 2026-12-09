@@ -1,0 +1,13 @@
+# scripts/check_sram_only.py's settings for gfxtest (bd c0e.4.5); the
+# format is in its docstring.
+
+# The platform roots gfxtest links: one renamed or dropped fails the check.
+require fwupdate_commit_image core1_main dma_irq video_init
+require nvflash_retime nvflash_erase nvflash_program
+
+# The guest's composers: core 1 calls them through video_guest_t's
+# pointer, which the check cannot follow.
+root gfx_packed_line gfx_cells_line
+
+# main() between the clock change and XIP set up for it.
+window main video_init nvflash_retime
