@@ -40,7 +40,6 @@
 #include "board.h"
 #include "diag.h"
 #include "extram.h"
-#include "led.h"
 #include "palette.h"
 #include "rtc.h"
 #include "serial.h"
@@ -49,7 +48,6 @@
 #include "term_build.h"
 #include "terminal.h"
 #include "usbkbd.h"
-#include "usbmsc.h"
 #include "video.h"
 
 #ifndef STARTUP_LOGO
@@ -83,8 +81,6 @@ bool modem_owns_line; // modem_glue.c's start-up has the terminal UART
 settings_t settings;
 settings_colors_t colors;
 unsigned default_columns;
-blank_t blank;
-bool screen_blanked;
 
 // With VIDEO_DIAG, report core 1's timing on UART0 TX twice a second.
 static void diag_poll(void) {
@@ -131,7 +127,10 @@ void apply_settings(const settings_t *s) {
 		.utf8 = settings_utf8(s) && !cpm.on,
 		.personality = s->term_type == SETTINGS_TERM_ADM3A ? TERM_ADM3A : TERM_VT100});
 	default_columns = settings_columns(s);
-	blank_init(&blank, s->blank_after * 60000u, to_ms_since_boot(get_absolute_time()));
+	system_set_blank_after(s->blank_after * 60000u);
+	// In CP/M mode the monitor mounts the card; in terminal mode nothing
+	// else does, so the log does.
+	system_set_usb_log(monitor_card_fs(), !cpm.on, s->usb_log == SETTINGS_USB_LOG_SD);
 	colors = settings_colors(s);
 	system_show_palette(s);
 	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
@@ -320,7 +319,7 @@ int main(void) {
 	// The board up (system.h): the saved settings, the clocks, the flash
 	// and PSRAM timed for them, the RTC, the audio, UART0 at the saved line.
 	system_start_t start;
-	system_start(&(system_config_t){.serial = true}, &start);
+	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")", .serial = true}, &start);
 	settings = start.settings;
 	size_t psram = start.psram;
 	const char *previous_crash = start.previous_crash;
@@ -475,8 +474,6 @@ int main(void) {
 			}
 		}
 		keyboard_poll();
-		usbmsc_poll(); // a USB stick plugged in or pulled: mount or unmount it
-		usblog_poll();
 		if (modem_glue_busy()) {
 			modem_glue_poll();
 		}
@@ -498,14 +495,10 @@ int main(void) {
 			setup_service();
 		}
 		serial_poll();
-		led_poll(screen_blanked);
-
-		uint32_t now = to_ms_since_boot(get_absolute_time());
 		if (setup.active) {
-			blank_activity(&blank, now); // not idle while SET-UP is open
+			system_keep_lit(); // not idle while SET-UP is open
 		}
-		screen_blanked = blank_tick(&blank, now);
-		video_set_blank(screen_blanked);
+		system_poll(); // a stick, the USB log, the LED, blanking
 
 		// DECCOLM re-initializes the whole screen, status line included,
 		// whether or not the width changes.

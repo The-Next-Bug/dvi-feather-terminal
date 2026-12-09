@@ -6,7 +6,6 @@
    and a pattern placing nothing fails the build. */
 
 *dvi_terminal.dir/hwinfo_glue.c.o(.text* .rodata*)
-*dvi_terminal.dir/usblog_glue.c.o(.text* .rodata*)
 *dvi_terminal.dir/printer_glue.c.o(.text* .rodata*)
 *dvi_terminal.dir/modem_glue.c.o(.text* .rodata*)
 *dvi_terminal.dir/telnet_glue.c.o(.text* .rodata*)

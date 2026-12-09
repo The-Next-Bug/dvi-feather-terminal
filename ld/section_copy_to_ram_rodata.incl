@@ -40,6 +40,7 @@ SECTIONS
         *libdvt_screen.a:palette.c.o(.text* .rodata*)
         *libdvt_disks.a:xfer.c.o(.text* .rodata*)
         *libdvt_storage.a:usbmsc.c.o(.text* .rodata*)
+        *libdvt_system.a:usblog.c.o(.text* .rodata*)
         *libdvt_common.a:lz.c.o(.text* .rodata*)
         *libdvt_disks.a:diskimg.c.o(.text* .rodata*)
         *libdvt_disks.a:sdformat.c.o(.text* .rodata*)

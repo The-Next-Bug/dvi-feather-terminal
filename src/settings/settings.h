@@ -227,7 +227,7 @@ typedef struct {
 #define SETTINGS_DISPLAY_WIDTH(d) ((d) == SETTINGS_DISPLAY_1024 ? 1024u : 800u)
 
 #define SETTINGS_USB_LOG_OFF 0
-#define SETTINGS_USB_LOG_SD 1 // appended to the SD card's USBLOG.TXT (apps/terminal/usblog_glue.c)
+#define SETTINGS_USB_LOG_SD 1 // appended to the SD card's USBLOG.TXT (src/system/usblog.c)
 
 // The settings, in settings_t order, with the values each can take (the
 // first choice need not be the default), their names and the SET-UP page

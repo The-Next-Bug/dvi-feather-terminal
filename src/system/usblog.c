@@ -1,23 +1,37 @@
-// The USB log on the SD card (bd xv0): usbkbd.c's events and TinyUSB's
-// error messages, appended to USBLOG.TXT in the card's root (created if
-// missing) every few seconds while SET-UP's USB log setting is on, as
-// saved. From the main loop only, never inside FatFs or the USB stack.
+// The USB log on the SD card (bd xv0; in dvt_system since bd c0e.3.3):
+// usbkbd.c's events and TinyUSB's error messages, appended to USBLOG.TXT
+// in the card's root (created if missing) every few seconds while the
+// program has it on (system_set_usb_log: the terminal's USB log setting,
+// as saved). From system_poll only, never inside FatFs or the USB stack.
 // Cold code in flash (ld/).
 
 #include <stdio.h>
 #include <string.h>
 
+#include "pico/time.h"
+
 #include "datetime.h"
 #include "ff.h"
 #include "rtc.h"
-#include "terminal.h"
-#include "term_build.h"
+#include "system_internal.h"
 #include "usbkbd.h"
 
 #define LOG_FILE "0:/USBLOG.TXT"
 #define WRITE_EVERY_MS 2000
-// In terminal mode nothing else mounts the card: try again this seldom.
+// When the program leaves the mount to the log: try again this seldom.
 #define MOUNT_EVERY_MS 60000
+
+// What system_set_usb_log said.
+static struct {
+	FATFS *fs;
+	bool mount, on;
+} log_to;
+
+void system_set_usb_log(FATFS *fs, bool mount, bool on) {
+	log_to.fs = fs;
+	log_to.mount = mount;
+	log_to.on = on && fs;
+}
 
 static uint32_t now_ms(void) {
 	return to_ms_since_boot(get_absolute_time());
@@ -26,12 +40,13 @@ static uint32_t now_ms(void) {
 static bool card_mounted(uint32_t now) {
 	static uint32_t next_mount;
 	static bool tried;
-	FATFS *fs = monitor_card_fs();
+	FATFS *fs = log_to.fs;
 	if (fs->fs_type) {
 		return true;
 	}
-	// In CP/M mode the monitor mounts the card (and says why it could not).
-	if (cpm.on || (tried && (int32_t)(now - next_mount) < 0)) {
+	// Mounted by the program (the CP/M monitor, which says why it could
+	// not), or by the log, at most every MOUNT_EVERY_MS.
+	if (!log_to.mount || (tried && (int32_t)(now - next_mount) < 0)) {
 		return false;
 	}
 	tried = true;
@@ -47,7 +62,9 @@ static void put(FIL *f, const char *s) {
 // The first lines of a boot's log: which firmware, and when.
 static void put_header(FIL *f, uint32_t now) {
 	char line[96];
-	put(f, "\r\n--- " TERM_BUILD_ID " (" TERM_BUILD_COMMIT ") started");
+	put(f, "\r\n--- ");
+	put(f, system_name);
+	put(f, " started");
 	if (rtc_valid()) {
 		const datetime_clock_t iso = {.seconds = true, .date = DATETIME_DATE_ISO};
 		char clock[DATETIME_CLOCK_MAX + 1];
@@ -73,7 +90,7 @@ void usblog_poll(void) {
 	if (!n) {
 		return;
 	}
-	if (settings.usb_log != SETTINGS_USB_LOG_SD) {
+	if (!log_to.on) {
 		usbkbd_log_done(n);
 		return;
 	}

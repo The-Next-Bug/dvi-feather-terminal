@@ -10,9 +10,9 @@
 // - hwinfo_glue.c: the machine's hardware information (port 12);
 // - status.c: the status line (terminal, CP/M, debug);
 // - input_glue.c: keys from the USB keyboard;
-// - usblog_glue.c: the USB log on the SD card (USBLOG.TXT);
 // - printer_glue.c: the Z80's printer through a Zimodem on TTY2.
-// Core 0's crash reports are dvt_system's (crash.h), on the status line.
+// Core 0's crash reports, the USB log and blanking are dvt_system's
+// (crash.h, system.h).
 // Everything here is core 0's, from the main loop or the USB stack's
 // callbacks (keys).
 
@@ -22,7 +22,6 @@
 
 #include "pico/time.h"
 
-#include "blank.h"
 #include "clockpanel.h"
 #include "crash.h"
 #include "drivepanel.h"
@@ -59,8 +58,6 @@ extern bool keys_held;   // keys only set key_pressed, going nowhere (the Displa
 extern settings_t settings;          // as saved in flash
 extern settings_colors_t colors;   // in use: the status line's
 extern unsigned default_columns;     // the SET-UP width in use: what F11 goes back to
-extern blank_t blank;                // the Blank after setting: keys keep the screen lit
-extern bool screen_blanked;          // blank_tick's answer: the LED's heartbeat runs then
 
 void apply_settings(const settings_t *s);
 // The serial line at rate with the saved framing, until apply_settings
@@ -303,9 +300,5 @@ void printer_end(void);
 printer_status_t printer_status(void);
 void printer_last_job(char *out, size_t size); // the Printer panel's last line
 size_t printer_record(uint8_t *buf);           // HWINFO_PRINTER
-
-// ---- usblog_glue.c ----
-
-void usblog_poll(void); // each main-loop pass
 
 #endif

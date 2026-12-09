@@ -428,7 +428,7 @@ int main(void) {
 	// terminal's saved Display, Colors and Palette: the mode the monitor
 	// already takes. The settings are never written here.
 	system_start_t start;
-	system_start(&(system_config_t){0}, &start);
+	system_start(&(system_config_t){.name = "keyview"}, &start);
 	settings = start.settings;
 	system_show_palette(&settings);
 
@@ -443,9 +443,8 @@ int main(void) {
 
 	unsigned keyboards = ~0u;
 	for (;;) {
-		crash_heartbeat(); // the main loop runs (crash.h's hang check)
 		usbkbd_poll();
-		usbmsc_poll(); // a USB stick plugged in or pulled: mount or unmount it
+		system_poll(); // the hang check, a USB stick coming or going, the LED
 		usbkbd_set_leds(leds);
 		uint32_t now = to_ms_since_boot(get_absolute_time());
 		keyroute_tick(&route, now); // the escape's hold

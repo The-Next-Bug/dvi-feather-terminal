@@ -9,7 +9,11 @@
 // A program's main() is then:
 //   system_start(&config, &start);   // the hardware, the saved settings
 //   ...its own set-up, usbkbd_init(...), screen_init, video_start...
-//   for (;;) { usbkbd_poll(); ...its work...; video_update(&screen); }
+//   for (;;) {
+//       usbkbd_poll(); ...its work...;
+//       system_poll();               // the services every pass needs
+//       video_update(&screen);
+//   }
 //
 // Core 0's, from main() and the main loop.
 
@@ -17,9 +21,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "ff.h"
 #include "settings.h"
 
 typedef struct {
+	// The program, for the USB log's header (its build, e.g. "dvi_terminal
+	// v0.17.0 (abc1234)").
+	const char *name;
 	// The terminal UART (the board's BOARD_UART_*), at the saved line
 	// (system_serial_apply): programs that talk on it. Without it the
 	// pins are left alone.
@@ -57,4 +65,29 @@ void system_serial_apply(const settings_t *s);
 // false if the write failed.
 bool system_settings_store(const settings_t *s);
 
+// ---- the main loop's services ----
+
+// Once every main-loop pass: the hang check's heartbeat (crash.h), a USB
+// stick plugged in or pulled (usbmsc_poll), the USB log written to the
+// card, the status LED, and the screen blanked after the Blank after time
+// (video_set_blank).
+void system_poll(void);
+
+// Blank the screen after ms without input (0, the default: never); from
+// now, the screen shown again.
+void system_set_blank_after(uint32_t ms);
+// Input (a key): returns true if it only woke the screen, so the caller
+// drops it rather than have it typed blind. Also from the USB stack's key
+// callbacks.
+bool system_wake(void);
+// Not idle (a menu open): the blanking delay starts again.
+void system_keep_lit(void);
+bool system_blanked(void); // as system_poll last left it
+
+// The USB log (usbkbd.h's events and TinyUSB's messages) appended to
+// USBLOG.TXT on the card of fs every few seconds while on; off (the
+// default), the text is dropped. mount: the log mounts fs itself when it
+// is not mounted (once a minute at most); otherwise it waits for the
+// program to mount it.
+void system_set_usb_log(FATFS *fs, bool mount, bool on);
 #endif

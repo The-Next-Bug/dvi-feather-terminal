@@ -95,8 +95,11 @@ asks for it. Then the program sets its palette, says which screen row
 crash reports go on (`crash_set_display`: its status line), starts the
 USB host with its own key handler and starts the video with its screen.
 Every program so gets the terminal's `PANIC`, `HARD FAULT` and `STUCK`
-reports ([Troubleshooting](../terminal/troubleshooting.md)); its main
-loop calls `crash_heartbeat` on every pass. Between the clock change
+reports ([Troubleshooting](../terminal/troubleshooting.md)). Its main
+loop calls `system_poll` on every pass: the hang check's heartbeat, USB
+sticks coming and going, the USB log on the card (if the program turns
+it on: `system_set_usb_log`), the status LED and the screen blanking
+(`system_set_blank_after`, with `system_wake` for each key). Between the clock change
 and the flash's new timing nothing may run from flash; that window is in
 `system_start`, which `scripts/check_sram_only.py` checks in every
 program that links it.

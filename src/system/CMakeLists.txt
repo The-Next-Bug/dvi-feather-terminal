@@ -1,19 +1,25 @@
 # The platform's start-up and main-loop services for every program (bd
-# c0e.3, system.h): the bring-up order (system.c), core 0's crash and hang
-# reports (crash.c).
+# c0e.3, system.h): the bring-up order and the main loop's services
+# (system.c), core 0's crash and hang reports (crash.c), the USB log on the
+# card (usblog.c, cold code: ld/).
 add_library(dvt_system STATIC
   crash.c
   system.c
+  usblog.c
 )
 target_include_directories(dvt_system PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(dvt_system
   PUBLIC
     dvt_screen
     dvt_settings
+    fatfs
   PRIVATE
     dvt_board
+    dvt_clock
+    dvt_input
     dvt_platform
     dvt_rtc
+    dvt_storage
     dvt_usb
     dvt_video
     hardware_gpio_headers
