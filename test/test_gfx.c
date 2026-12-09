@@ -23,6 +23,21 @@ static void sentinel(void) {
 	memset(line, 0xa5, sizeof line);
 }
 
+// The table and the decoded cells core 0 makes; the tests make them
+// before every line, as a program does when anything changed.
+static uint32_t table[GFX_EXPAND_TABLE_WORDS];
+static uint32_t decoded[80 * 25];
+
+static void packed_line(gfx_packed_t *g, const uint32_t *prev, unsigned y) {
+	gfx_packed_prepare(g, table);
+	gfx_packed_line(g, line, prev, y);
+}
+
+static void cells_line(gfx_cells_t *g, unsigned y) {
+	gfx_cells_refresh(g);
+	gfx_cells_line(g, line, NULL, y);
+}
+
 static bool all_written(void) {
 	for (unsigned x = 0; x < OUT_W; ++x) {
 		if (px[x] == 0xa5a5) {
@@ -71,7 +86,7 @@ static void test_packed_cga_banks(void) {
 	mem[80] = 0xff;         // line 2: 3 3 3 3
 	gfx_packed_t g = cga();
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 0);
+	packed_line(&g, NULL, 0);
 	CHECK(all_written());
 	CHECK_EQ(px[31], BORDER);
 	for (unsigned i = 0; i < 4; ++i) {
@@ -83,11 +98,11 @@ static void test_packed_cga_banks(void) {
 	CHECK_EQ(px[32 + 959], 0x100);
 	CHECK_EQ(px[32 + 960], BORDER);
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 3); // guest line 1
+	packed_line(&g, NULL, 3); // guest line 1
 	CHECK_EQ(px[32], 0x103);
 	CHECK_EQ(px[32 + 9], 0x100);
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 7); // guest line 2, its second output line
+	packed_line(&g, NULL, 7); // guest line 2, its second output line
 	CHECK_EQ(px[32 + 9], 0x103);
 }
 
@@ -101,13 +116,13 @@ static void test_packed_repeat(void) {
 		prev[i] = 0x12345678;
 	}
 	sentinel();
-	gfx_packed_line(&g, line, prev, 1);
+	packed_line(&g, prev, 1);
 	CHECK_EQ(line[100], 0x12345678);
 	sentinel();
-	gfx_packed_line(&g, line, prev, 3); // a new guest line: drawn
+	packed_line(&g, prev, 3); // a new guest line: drawn
 	CHECK_EQ(px[100], 0x100);
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 1);
+	packed_line(&g, NULL, 1);
 	CHECK_EQ(px[100], 0x100);
 }
 
@@ -129,7 +144,7 @@ static void test_packed_tandy(void) {
 	g.split = 0xffff;
 	g.lut = lut;
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 7 * 3);
+	packed_line(&g, NULL, 7 * 3);
 	CHECK(all_written());
 	CHECK_EQ(px[32], 0x109);
 	CHECK_EQ(px[32 + 5], 0x109);
@@ -157,12 +172,12 @@ static void test_packed_8bpp_start_split(void) {
 	g.split = 100;
 	g.lut = lut;
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 0);
+	packed_line(&g, NULL, 0);
 	CHECK(all_written());
 	CHECK_EQ(px[32], 0x142);
 	CHECK_EQ(px[35], 0x143);
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 101 * 3); // guest line 101: split line 1
+	packed_line(&g, NULL, 101 * 3); // guest line 101: split line 1
 	CHECK_EQ(px[32], 0x144);
 }
 
@@ -174,59 +189,89 @@ static void test_packed_border_and_clip(void) {
 	gfx_place_center(&g.place, OUT_W, OUT_H, 320, 200, 2, 2); // 640x400 at y 100
 	g.place.border = BORDER;
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 99);
+	packed_line(&g, NULL, 99);
 	CHECK(all_written());
 	CHECK_EQ(px[500], BORDER);
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 500);
+	packed_line(&g, NULL, 500);
 	CHECK_EQ(px[500], BORDER);
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 100);
+	packed_line(&g, NULL, 100);
 	CHECK_EQ(px[500], 0x101);
 	// 640 pixels doubled in 800: the first 400 shown, the edge reached.
 	gfx_place_center(&g.place, 800, OUT_H, 640, 200, 2, 3);
 	g.bpp = 1;
 	sentinel();
-	gfx_packed_line(&g, line, NULL, 0);
+	packed_line(&g, NULL, 0);
 	for (unsigned x = 0; x < 800; ++x) {
 		CHECK(px[x] == 0x100 || px[x] == 0x101);
 	}
 	CHECK_EQ(px[800], 0xa5a5);
 }
 
-// Every scale widens each pixel to xs output pixels, whatever path it
-// takes (word pairs, words, a pixel at a time), and fills the rest.
+// Every depth and scale widens each pixel to xs output pixels, whatever
+// path it takes (the table, word pairs, a pixel at a time), and fills the
+// rest; an odd width ends part way through a byte.
 static void test_packed_scales(void) {
 	lut_init();
 	for (unsigned i = 0; i < 0x10000; ++i) {
-		mem[i] = (uint8_t)(i * 7);
+		mem[i] = (uint8_t)(i * 7 + 3);
 	}
-	for (unsigned xs = 1; xs <= 6; ++xs) {
-		for (unsigned w = 159; w <= 160; ++w) {
-			gfx_packed_t g = {0};
-			gfx_place_center(&g.place, OUT_W, OUT_H, w, 200, xs, 3);
-			g.place.border = BORDER;
-			g.mem = mem;
-			g.mem_mask = 0xffff;
-			g.stride = 320;
-			g.bpp = 8;
-			g.banks = 1;
-			g.split = 0xffff;
-			g.lut = lut;
-			CHECK_EQ(g.place.x0 & 1, 0);
-			sentinel();
-			gfx_packed_line(&g, line, NULL, 0);
-			CHECK(all_written());
-			unsigned x0 = g.place.x0;
-			for (unsigned i = 0; i < w; ++i) {
-				for (unsigned s = 0; s < xs; ++s) {
-					CHECK_EQ(px[x0 + i * xs + s], 0x100 + (uint8_t)(i * 7));
+	for (unsigned bpp = 1; bpp <= 8; bpp *= 2) {
+		for (unsigned xs = 1; xs <= 6; ++xs) {
+			for (unsigned w = 159; w <= 160; ++w) {
+				gfx_packed_t g = {0};
+				gfx_place_center(&g.place, OUT_W, OUT_H, w, 200, xs, 3);
+				g.place.border = BORDER;
+				g.mem = mem;
+				g.mem_mask = 0xffff;
+				g.stride = 320;
+				g.bpp = (uint8_t)bpp;
+				g.banks = 1;
+				g.split = 0xffff;
+				g.lut = lut;
+				CHECK_EQ(g.place.x0 & 1, 0);
+				sentinel();
+				packed_line(&g, NULL, 0);
+				CHECK(all_written());
+				unsigned x0 = g.place.x0, per = 8 / bpp;
+				for (unsigned i = 0; i < w; ++i) {
+					unsigned b = mem[i / per], sh = 8 - bpp * (i % per + 1);
+					unsigned want = 0x100 + (b >> sh & ((1u << bpp) - 1));
+					for (unsigned s = 0; s < xs; ++s) {
+						CHECK_EQ(px[x0 + i * xs + s], want);
+					}
 				}
+				CHECK_EQ(px[x0 + w * xs], BORDER);
+				CHECK_EQ(px[x0 - 1], BORDER);
 			}
-			CHECK_EQ(px[x0 + w * xs], BORDER);
-			CHECK_EQ(px[x0 - 1], BORDER);
 		}
 	}
+}
+
+// Without a table yet (gfx_packed_prepare not called) the line is border.
+static void test_packed_no_table(void) {
+	gfx_packed_t g = cga();
+	g.place.border = BORDER;
+	sentinel();
+	gfx_packed_line(&g, line, NULL, 0);
+	CHECK(all_written());
+	CHECK_EQ(px[500], BORDER);
+}
+
+// A line that runs past the end of the memory wraps to its start.
+static void test_packed_wrap(void) {
+	lut_init();
+	memset(mem, 0, sizeof mem);
+	mem[0x3fff] = 0x40; // the line's first byte: pixel 0 in color 1
+	mem[0] = 0xc0;      // its second: pixel 4 in color 3
+	gfx_packed_t g = cga();
+	g.start = 0x3fff;
+	sentinel();
+	packed_line(&g, NULL, 0);
+	CHECK_EQ(px[32], 0x101);
+	CHECK_EQ(px[32 + 3], 0x100);
+	CHECK_EQ(px[32 + 12], 0x103);
 }
 
 // Text cells at every scale and width path: 8 (pairs), 9 (one at a time),
@@ -260,6 +305,7 @@ static gfx_cells_t text_mode(void) {
 	g.cursor_row = -1;
 	g.cursor_col = -1;
 	g.lut = lut;
+	g.decoded = decoded;
 	return g;
 }
 
@@ -275,7 +321,7 @@ static void test_cells_attributes(void) {
 	mem[5] = 0x07;
 	unsigned x0 = g.place.x0, y0 = g.place.y0;
 	sentinel();
-	gfx_cells_line(&g, line, NULL, y0);
+	cells_line(&g, y0);
 	CHECK(all_written());
 	CHECK_EQ(px[x0], 0x10e);
 	CHECK_EQ(px[x0 + 1], 0x101);
@@ -297,16 +343,16 @@ static void test_cells_blink_and_cursor(void) {
 	mem[161] = 0x9f;  // blinks; background 1 (bit 7 is blink, not bright)
 	unsigned x0 = g.place.x0, y = g.place.y0 + 2;
 	sentinel();
-	gfx_cells_line(&g, line, NULL, y);
+	cells_line(&g, y);
 	CHECK_EQ(px[x0], 0x10f);
 	CHECK_EQ(px[x0 + 1], 0x101);
 	g.blink_hidden = true;
 	sentinel();
-	gfx_cells_line(&g, line, NULL, y);
+	cells_line(&g, y);
 	CHECK_EQ(px[x0], 0x101);
 	g.blink_attr = false; // bit 7: bright background 9, no blink
 	sentinel();
-	gfx_cells_line(&g, line, NULL, y);
+	cells_line(&g, y);
 	CHECK_EQ(px[x0], 0x10f);
 	CHECK_EQ(px[x0 + 1], 0x109);
 	// The cursor on row 1, column 1, glyph row 1 only: all foreground.
@@ -316,16 +362,16 @@ static void test_cells_blink_and_cursor(void) {
 	g.cursor_bottom = 1;
 	mem[163] = 0x07;
 	sentinel();
-	gfx_cells_line(&g, line, NULL, y);
+	cells_line(&g, y);
 	CHECK_EQ(px[x0 + 9 + 3], 0x100);
 	sentinel();
-	gfx_cells_line(&g, line, NULL, y + 1);
+	cells_line(&g, y + 1);
 	for (unsigned i = 0; i < 9; ++i) {
 		CHECK_EQ(px[x0 + 9 + i], 0x107);
 	}
 	g.cursor_hidden = true;
 	sentinel();
-	gfx_cells_line(&g, line, NULL, y + 1);
+	cells_line(&g, y + 1);
 	CHECK_EQ(px[x0 + 9 + 8], 0x100); // row 1 of glyph 0: 8 pixels, the ninth background
 }
 
@@ -345,7 +391,7 @@ static void test_cells_char_only(void) {
 	mem[1] = 0x03;
 	unsigned x0 = g.place.x0;
 	sentinel();
-	gfx_cells_line(&g, line, NULL, g.place.y0);
+	cells_line(&g, g.place.y0);
 	CHECK(all_written());
 	CHECK_EQ(px[x0 + 16], 0x10a);
 	CHECK_EQ(px[x0 + 19], 0x10a);
@@ -368,7 +414,7 @@ static void test_cells_paths(void) {
 			g.place.border = BORDER;
 			unsigned n = OUT_W / (cw * xs) < 80 ? OUT_W / (cw * xs) : 80;
 			sentinel();
-			gfx_cells_line(&g, line, NULL, g.place.y0);
+			cells_line(&g, g.place.y0);
 			CHECK(all_written());
 			unsigned x0 = g.place.x0;
 			for (unsigned c = 0; c < n; ++c) {
@@ -393,6 +439,8 @@ int main(void) {
 	RUN(test_packed_8bpp_start_split);
 	RUN(test_packed_border_and_clip);
 	RUN(test_packed_scales);
+	RUN(test_packed_no_table);
+	RUN(test_packed_wrap);
 	RUN(test_cells_paths);
 	RUN(test_cells_attributes);
 	RUN(test_cells_blink_and_cursor);

@@ -72,6 +72,11 @@ static settings_t settings;
 static uint8_t vmem[0x10000];
 static uint16_t lut[2][256]; // [1]: the next colors while cycling
 static uint16_t font_sram[FONT_GLYPHS * FONT_12X24_HEIGHT];
+// Core 0's work for core 1 (gfx.h): the packed pages' byte tables, two so
+// a palette change does not tear; the text page's decoded cells.
+static uint32_t tables[2][GFX_EXPAND_TABLE_WORDS];
+static unsigned table_used;
+static uint32_t decoded[80 * 25];
 static gfx_packed_t packed;
 static gfx_cells_t cells;
 static video_guest_t guest;
@@ -111,7 +116,10 @@ static page_t pages[] = {
 	{"Tandy 320x200, 16 colors, 4 banks", 4, 4, 320, 200, 160, 3, 3, 0, 0},
 	{"Tandy 640x200, 4 colors, 4 banks", 2, 4, 640, 200, 160, 1, 3, 0, 0},
 	{"VGA 320x200, 256 colors, palette cycling", 8, 1, 320, 200, 320, 3, 3, 0, 1},
-	{"VGA 320x200: start address scroll, split at line 150", 8, 1, 320, 200, 320, 3, 3, 0, 2},
+	// 256 lines of 256 bytes fill the 64 KB exactly, so the start address
+	// wraps cleanly (320-byte lines do not: past the end they come back
+	// 256 bytes along, as on a VGA).
+	{"256x200, 256 colors: start address scroll, split at line 150", 8, 1, 256, 200, 256, 4, 3, 0, 2},
 	{"Text 80x25, 16 colors, blink and cursor", 0, 0, 80, 25, 160, 1, 1, 1, 0},
 };
 #define PAGES (sizeof pages / sizeof pages[0])
@@ -203,7 +211,7 @@ static void text_page(void) {
 		.mem = vmem, .mem_mask = 0xffff, .cols = 80, .rows = 25, .stride = 160, .cell_bytes = 2,
 		.font = font_sram, .font_rows = (uint8_t)rows, .glyph_w = wide ? 12 : 10, .cell_w = wide ? 12 : 10,
 		.blink_attr = true, .cursor_row = 3, .cursor_col = 10, .cursor_top = (uint8_t)(rows - 3),
-		.cursor_bottom = (uint8_t)(rows - 2), .lut = lut[0],
+		.cursor_bottom = (uint8_t)(rows - 2), .lut = lut[0], .decoded = decoded,
 	};
 	gfx_place_center(&cells.place, video_width(), video_height(), 80u * cells.cell_w, 25u * rows, 1, 1);
 	memset(vmem, 0, 4000);
@@ -235,6 +243,7 @@ static void text_page(void) {
 			vmem[a + 3] = (uint8_t)attr;
 		}
 	}
+	gfx_cells_refresh(&cells);
 	guest.line = gfx_cells_line;
 	guest.ctx = &cells;
 }
@@ -256,10 +265,12 @@ static void page_show(unsigned n) {
 		unsigned xs = p->xs, fit = video_width() / p->w;
 		gfx_place_center(&packed.place, video_width(), video_height(), p->w, p->h, xs < fit ? xs : fit, p->ys);
 		memset(vmem, 0, sizeof vmem);
-		pattern(&packed, p->w, p->h);
+		pattern(&packed, p->w, p->anim == 2 ? 256 : p->h); // page 7: the whole memory
 		if (p->anim == 2) {
 			packed.split = 150;
 		}
+		table_used = 0;
+		gfx_packed_prepare(&packed, tables[0]);
 		guest.line = gfx_packed_line;
 		guest.ctx = &packed;
 	}
@@ -282,9 +293,11 @@ static void animate(uint32_t now) {
 		}
 		cycle_lut ^= 1;
 		packed.lut = to;
+		table_used ^= 1;
+		gfx_packed_prepare(&packed, tables[table_used]);
 	} else if (p->anim == 2 && (int32_t)(now - anim_at) >= 0) {
 		anim_at = now + 16;
-		packed.start = (packed.start + 320) % 64000;
+		packed.start = (packed.start + 256) & 0xffff;
 	}
 	if (p->text) {
 		if ((int32_t)(now - blink_at) >= 0) {
@@ -295,6 +308,7 @@ static void animate(uint32_t now) {
 			cursor_at = now + 266;
 			cells.cursor_hidden = !cells.cursor_hidden;
 		}
+		gfx_cells_refresh(&cells); // what changed, blink included, shown
 	}
 }
 

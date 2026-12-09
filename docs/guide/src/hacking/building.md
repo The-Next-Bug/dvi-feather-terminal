@@ -140,7 +140,7 @@ own video memory, scaled into the 1024x600 or 800x600 output:
 | 4 | Tandy 320x200, 16 colors | packed pixels |
 | 5 | Tandy 640x200, 4 colors | packed pixels |
 | 6 | VGA 320x200, 256 colors, colors 32-255 cycling | packed pixels |
-| 7 | VGA 320x200, the start address scrolling the top, a split screen (line compare) from line 150 | packed pixels |
+| 7 | 256x200, 256 colors in lines of 256 bytes (so the start address wraps cleanly), the start address scrolling the top, a split screen (line compare) from line 150 | packed pixels |
 | 8 | PC text, 80x25, every attribute, blinking cells, the cursor | character cells |
 
 Each graphics page has a frame on the image's edge, bars of every color,

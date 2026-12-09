@@ -16,14 +16,24 @@
 //               cursor
 // Planar modes (EGA, VGA 16-color, mode X) are not here yet.
 //
-// Both run on core 1, once per output line: no const tables, no switch
-// statements (GCC makes tables of them, which land in flash), and memory,
-// font and colors in SRAM. Their state may change at any time from core 0
-// (start address, colors, cursor): each line reads it as it is then, so a
-// change mid-frame splits the picture there, as on the real hardware.
-// Colors are RGB565, made by the emulator from its palette registers (EGA's
-// attribute controller, VGA's DAC, Tandy's palette): switch the lut
-// pointer, rather than write the table core 1 reads, for a clean change.
+// The line functions run on core 1, once per output line: no const
+// tables, no switch statements (GCC makes tables of them, which land in
+// flash), and memory, font and colors in SRAM. Core 1 has about 10,000
+// cycles a line (384 MHz, 1024x600), and the work per pixel is what
+// costs, so core 0 does what it can ahead (bd c0e.4, measured on a Pico 2):
+//   - gfx_packed_prepare turns the colors into a table of each guest
+//     byte's finished output words, so core 1 only copies words; call it
+//     when the colors or the scale change, into a second table for a
+//     change without tearing;
+//   - gfx_cells_refresh decodes the guest's text memory into a word per
+//     cell (character, colors, blink applied), so core 1 only looks up a
+//     glyph row and writes words; call it often (once a frame, or each
+//     time round the main loop): what the guest wrote shows from then on.
+// The rest of the state may change at any time from core 0 (start
+// address, split, cursor): each line reads it as it is then, so a change
+// mid-frame splits the picture there, as on the real hardware. Colors are
+// RGB565, made by the emulator from its palette registers (EGA's
+// attribute controller, VGA's DAC, Tandy's palette).
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -53,8 +63,24 @@ typedef struct {
 	uint8_t banks;       // 1, 2 or 4: line y in bank y % banks, row y / banks
 	uint16_t split;      // from this guest line on, memory from address 0 again
 	                     // (VGA line compare); place.h or more: none
-	const uint16_t *lut; // 1 << bpp colors
+	const uint16_t *lut; // 1 << bpp colors (gfx_packed_prepare's source)
+	// gfx_packed_prepare's: each byte value's output words (8 bpp: each
+	// color in both halves of a word). NULL: none yet, lines are border.
+	const uint32_t *volatile expand;
+	uint8_t expand_words; // words a byte becomes; 0 (8 bpp): see above
 } gfx_packed_t;
+
+// The largest table gfx_packed_prepare makes, in words: 256 byte values of
+// up to 12 words each (1 bpp at x3, 2 bpp at x3 or 4 bpp at x6 take 12,
+// 6 and 6). Scales past that draw a pixel at a time, from lut.
+#define GFX_EXPAND_MAX 12
+#define GFX_EXPAND_TABLE_WORDS (256 * GFX_EXPAND_MAX)
+
+// Core 0: build g's table in table (GFX_EXPAND_TABLE_WORDS words, SRAM)
+// from g->lut, bpp and place.xs, then point g->expand at it. table must
+// not be the one core 1 is reading (g->expand) unless a torn frame does
+// not matter.
+void gfx_packed_prepare(gfx_packed_t *g, uint32_t *table);
 
 // Output line y (0 to place.out_h - 1) into px (place.out_w pixels, two a
 // word): video_guest_t's line function, ctx a gfx_packed_t.
@@ -83,7 +109,15 @@ typedef struct {
 	uint8_t cursor_top, cursor_bottom; // glyph rows the cursor covers (inclusive)
 	bool cursor_hidden;  // cursor blink phase
 	const uint16_t *lut; // 16 colors: the attribute's low nibble foreground, high background
+	// gfx_cells_refresh's (cols x rows words, SRAM): a cell's glyph (its
+	// offset in font), foreground and background (blink applied), and
+	// ninth-column flag.
+	uint32_t *decoded;
+	uint32_t colors[16]; // lut's colors in both halves of a word (refresh's)
 } gfx_cells_t;
+
+// Core 0: decode the text memory (and lut) for core 1; see above.
+void gfx_cells_refresh(gfx_cells_t *g);
 
 // As gfx_packed_line, ctx a gfx_cells_t.
 void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);

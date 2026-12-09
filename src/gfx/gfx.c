@@ -43,7 +43,15 @@ static void fill(uint16_t *o, unsigned from, unsigned to, uint16_t c) {
 }
 
 static void copy_words(uint32_t *to, const uint32_t *from, unsigned n) {
-	for (unsigned i = 0; i < n; ++i) {
+	unsigned i = 0;
+	for (; i + 4 <= n; i += 4) {
+		uint32_t a = from[i], b = from[i + 1], c = from[i + 2], d = from[i + 3];
+		to[i] = a;
+		to[i + 1] = b;
+		to[i + 2] = c;
+		to[i + 3] = d;
+	}
+	for (; i < n; ++i) {
 		to[i] = from[i];
 	}
 }
@@ -88,8 +96,10 @@ static bool line_start(const gfx_place_t *p, uint32_t *px, const uint32_t *prev,
 	return true;
 }
 
-// One guest line's colors (gfx_packed_line's first step; core 1 only).
+// One guest line's colors (the slow path's first step; core 1 only).
 static uint16_t colors[1024];
+// One guest line's bytes when they wrap round the end of the memory.
+static uint8_t line_bytes[1024];
 
 // n colors, each xs pixels wide, from o (a whole word); returns the end.
 static uint16_t *widen(uint16_t *o, const uint16_t *c, unsigned n, unsigned xs) {
@@ -126,11 +136,118 @@ static uint16_t *widen(uint16_t *o, const uint16_t *c, unsigned n, unsigned xs) 
 	return q;
 }
 
+void gfx_packed_prepare(gfx_packed_t *g, uint32_t *table) {
+	const unsigned bpp = g->bpp, xs = g->place.xs ? g->place.xs : 1;
+	const uint16_t *lut = g->lut;
+	unsigned words = 0;
+	if (bpp == 8) {
+		for (unsigned c = 0; c < 256; ++c) {
+			table[c] = pair(lut[c], lut[c]);
+		}
+	} else {
+		const unsigned per = 8u / bpp, mask = (1u << bpp) - 1;
+		words = per * xs / 2; // per is even: whole words
+		if (words <= GFX_EXPAND_MAX) {
+			for (unsigned v = 0; v < 256; ++v) {
+				uint16_t *q = (uint16_t *)(void *)(table + v * words);
+				for (unsigned k = 0; k < per; ++k) {
+					uint16_t c = lut[v >> (8 - bpp * (k + 1)) & mask];
+					for (unsigned s = 0; s < xs; ++s) {
+						*q++ = c;
+					}
+				}
+			}
+		} else {
+			words = 0; // drawn a pixel at a time
+		}
+	}
+	g->expand_words = (uint8_t)words;
+	__atomic_thread_fence(__ATOMIC_RELEASE); // the table before core 1 sees it
+	g->expand = table;
+}
+
+// k words from e to w, k a constant in each caller's branch (unrolled).
+static inline uint32_t *put_words(uint32_t *w, const uint32_t *e, unsigned k) {
+	for (unsigned j = 0; j < k; ++j) {
+		w[j] = e[j];
+	}
+	return w + k;
+}
+
+// Bytes to output words through the table, k words a byte.
+static uint32_t *expand_bytes(uint32_t *w, const uint8_t *b, unsigned n, const uint32_t *t, unsigned k) {
+	if (k == 4) {
+		for (unsigned i = 0; i < n; ++i) {
+			w = put_words(w, t + b[i] * 4u, 4);
+		}
+	} else if (k == 6) {
+		for (unsigned i = 0; i < n; ++i) {
+			w = put_words(w, t + b[i] * 6u, 6);
+		}
+	} else if (k == 2) {
+		for (unsigned i = 0; i < n; ++i) {
+			w = put_words(w, t + b[i] * 2u, 2);
+		}
+	} else if (k == 12) {
+		for (unsigned i = 0; i < n; ++i) {
+			w = put_words(w, t + b[i] * 12u, 12);
+		}
+	} else {
+		for (unsigned i = 0; i < n; ++i) {
+			w = put_words(w, t + b[i] * k, k);
+		}
+	}
+	return w;
+}
+
+// 8 bpp: d is each color in both halves of a word.
+static uint16_t *expand_8bpp(uint16_t *o, const uint8_t *b, unsigned n, const uint32_t *d, unsigned xs) {
+	uint32_t *w = (uint32_t *)(void *)o;
+	unsigned i = 0;
+	if (xs == 1) {
+		for (; i + 1 < n; i += 2) {
+			*w++ = (d[b[i]] & 0xffff) | (d[b[i + 1]] & 0xffff0000);
+		}
+	} else if (xs == 2) {
+		for (; i < n; ++i) {
+			*w++ = d[b[i]];
+		}
+	} else if (xs == 3) {
+		for (; i + 1 < n; i += 2) {
+			uint32_t A = d[b[i]], B = d[b[i + 1]];
+			w[0] = A;
+			w[1] = (A & 0xffff) | (B & 0xffff0000);
+			w[2] = B;
+			w += 3;
+		}
+	} else if (!(xs & 1)) {
+		for (; i < n; ++i) {
+			uint32_t A = d[b[i]];
+			for (unsigned k = 0; k < xs / 2; ++k) {
+				*w++ = A;
+			}
+		}
+	}
+	uint16_t *q = (uint16_t *)(void *)w;
+	for (; i < n; ++i) {
+		for (unsigned s = 0; s < xs; ++s) {
+			*q++ = (uint16_t)d[b[i]];
+		}
+	}
+	return q;
+}
+
 void gfx_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	const gfx_packed_t *g = ctx;
 	const gfx_place_t *p = &g->place;
+	uint16_t *o = (uint16_t *)(void *)px;
 	unsigned gy;
 	if (!line_start(p, px, prev, y, &gy)) {
+		return;
+	}
+	const uint32_t *t = g->expand;
+	if (!t) {
+		fill(o, p->x0, p->out_w, p->border);
 		return;
 	}
 	uint32_t base = g->start;
@@ -140,96 +257,176 @@ void gfx_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) 
 	}
 	unsigned bank_shift = g->banks == 4 ? 2u : g->banks == 2 ? 1u : 0u;
 	uint32_t a = base + (gy & ((1u << bank_shift) - 1)) * g->bank_size + (gy >> bank_shift) * g->stride;
-	const uint8_t *mem = g->mem;
-	const uint16_t *lut = g->lut;
 	const uint32_t m = g->mem_mask;
-	const unsigned bpp = g->bpp;
+	const unsigned bpp = g->bpp, per = 8u / bpp;
 	unsigned n = visible(p, p->w, 1);
 	n = n < sizeof colors / sizeof colors[0] ? n : sizeof colors / sizeof colors[0];
-	if (bpp == 8) {
-		for (unsigned i = 0; i < n; ++i) {
-			colors[i] = lut[mem[(a + i) & m]];
+	// The line's bytes in one run: in place, or copied out where they wrap.
+	unsigned nbytes = (n + per - 1) / per;
+	const uint8_t *b = g->mem + (a & m);
+	if ((a & m) + nbytes > m + 1) {
+		for (unsigned i = 0; i < nbytes; ++i) {
+			line_bytes[i] = g->mem[(a + i) & m];
 		}
+		b = line_bytes;
+	}
+	uint16_t *end;
+	if (bpp == 8) {
+		end = expand_8bpp(o + p->x0, b, n, t, p->xs);
+	} else if (g->expand_words && n % per == 0) {
+		end = (uint16_t *)(void *)expand_bytes((uint32_t *)(void *)(o + p->x0), b, nbytes, t, g->expand_words);
 	} else {
-		const unsigned per = 8u / bpp, pmask = (1u << bpp) - 1;
-		for (unsigned i = 0; i < n; ++a) {
-			unsigned b = mem[a & m];
+		// A pixel at a time: past the table's scales, or part of a byte.
+		const uint16_t *lut = g->lut;
+		const unsigned pmask = (1u << bpp) - 1;
+		for (unsigned i = 0, j = 0; i < n; ++j) {
+			unsigned v = b[j];
 			for (unsigned k = 0; k < per && i < n; ++k, ++i) {
-				b <<= bpp; // the leftmost pixel in the high bits
-				colors[i] = lut[b >> 8 & pmask];
+				v <<= bpp; // the leftmost pixel in the high bits
+				colors[i] = lut[v >> 8 & pmask];
 			}
 		}
+		end = widen(o + p->x0, colors, n, p->xs);
 	}
-	uint16_t *o = (uint16_t *)(void *)px;
-	uint16_t *end = widen(o + p->x0, colors, n, p->xs);
 	fill(o, (unsigned)(end - o), p->out_w, p->border);
 }
 
-// The pixel-pair masks of a cell's next two bits (bit 0: the first pixel).
-static inline uint32_t pair_mask(unsigned bits) {
-	return (0u - (bits & 1)) >> 16 | (0u - (bits >> 1 & 1)) << 16;
+void gfx_cells_refresh(gfx_cells_t *g) {
+	for (unsigned i = 0; i < 16; ++i) {
+		g->colors[i] = pair(g->lut[i], g->lut[i]);
+	}
+	const uint8_t *mem = g->mem;
+	const uint32_t m = g->mem_mask;
+	uint32_t *d = g->decoded;
+	for (unsigned r = 0; r < g->rows; ++r) {
+		uint32_t a = g->start + r * g->stride;
+		for (unsigned c = 0; c < g->cols; ++c, a += g->cell_bytes) {
+			unsigned ch = mem[a & m];
+			unsigned at = g->cell_bytes == 2 ? mem[(a + 1) & m] : g->attr;
+			unsigned fg = at & 15, bg = at >> 4;
+			if (g->blink_attr) {
+				bg &= 7;
+				if (at & 0x80 && g->blink_hidden) {
+					fg = bg;
+				}
+			}
+			unsigned dup = g->line_dup && ch >= 0xC0 && ch <= 0xDF;
+			*d++ = ch * g->font_rows | fg << 16 | bg << 20 | dup << 24;
+		}
+	}
+}
+
+// The pixel-pair masks of two bits (bit 0: the first pixel). Not const:
+// core 1 reads it.
+static uint32_t pair_masks[4] = {0, 0xffff, 0xffff0000, 0xffffffff};
+
+// A cell's bits as pixel pairs, n pairs (a constant in each caller).
+static inline __attribute__((always_inline)) uint32_t *cell_pairs(uint32_t *w, unsigned bits, uint32_t bb,
+	uint32_t diff, unsigned n) {
+	for (unsigned x = 0; x < n; ++x, bits >>= 2) {
+		w[x] = bb ^ (diff & pair_masks[bits & 3]);
+	}
+	return w + n;
+}
+
+// What a line's cells share, for the loops below.
+typedef struct {
+	const uint32_t *d;      // the row's decoded cells
+	const uint16_t *rows;   // the font from the line's glyph row on
+	const uint32_t *colors; // each color in both halves of a word
+	unsigned n;             // cells shown
+	unsigned gw, gmask;     // glyph width, its mask
+} cells_run_t;
+
+// A cell's pixel bits on this line: its glyph row, and with dup (a
+// constant in each caller) the ninth column carried on.
+static inline __attribute__((always_inline)) unsigned cell_bits(const cells_run_t *r, uint32_t v, bool dup) {
+	unsigned bits = r->rows[v & 0xffff] & r->gmask;
+	if (dup && v >> 24) {
+		bits |= bits >> (r->gw - 1) & 1 ? ~0u << r->gw : 0;
+	}
+	return bits;
+}
+
+// Cells np pairs wide at x1 (np and dup constants: each call its own loop).
+static inline __attribute__((always_inline)) uint32_t *cells_pairs(const cells_run_t *r, uint32_t *w, unsigned np,
+	bool dup) {
+	for (unsigned col = 0; col < r->n; ++col) {
+		uint32_t v = r->d[col];
+		uint32_t bb = r->colors[v >> 20 & 15], diff = r->colors[v >> 16 & 15] ^ bb;
+		w = cell_pairs(w, cell_bits(r, v, dup), bb, diff, np);
+	}
+	return w;
+}
+
+// Cell col's pixels from q with these bits, at any width and scale (the
+// slow path, and the cursor's cell drawn again).
+static uint16_t *cell_pixels(uint16_t *q, uint32_t v, unsigned bits, const cells_run_t *r, unsigned cw,
+	unsigned xs) {
+	uint16_t bb = (uint16_t)r->colors[v >> 20 & 15], ff = (uint16_t)r->colors[v >> 16 & 15];
+	for (unsigned x = 0; x < cw; ++x, bits >>= 1) {
+		uint16_t c = bits & 1 ? ff : bb;
+		for (unsigned s = 0; s < xs; ++s) {
+			*q++ = c;
+		}
+	}
+	return q;
 }
 
 void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	const gfx_cells_t *g = ctx;
 	const gfx_place_t *p = &g->place;
+	uint16_t *o = (uint16_t *)(void *)px;
 	unsigned gy;
 	if (!line_start(p, px, prev, y, &gy)) {
 		return;
 	}
 	const unsigned frows = g->font_rows, trow = gy / frows, frow = gy - trow * frows;
-	const unsigned cw = g->cell_w, gw = g->glyph_w, xs = p->xs, cb = g->cell_bytes;
-	const uint8_t *mem = g->mem;
-	const uint16_t *lut = g->lut, *font = g->font;
-	const uint32_t m = g->mem_mask;
-	const bool cursor_line = !g->cursor_hidden && (int)trow == g->cursor_row && frow >= g->cursor_top &&
-		frow <= g->cursor_bottom;
-	// Cells a whole number of words wide go a word at a time.
-	const bool pairs = xs == 1 && !(cw & 1), doubled = xs == 2;
-	const unsigned n = visible(p, g->cols, cw);
-	uint32_t a = g->start + trow * g->stride;
-	uint16_t *o = (uint16_t *)(void *)px;
+	if (!g->decoded || trow >= g->rows) {
+		fill(o, p->x0, p->out_w, p->border);
+		return;
+	}
+	const unsigned cw = g->cell_w, xs = p->xs;
+	const cells_run_t r = {
+		.d = g->decoded + trow * g->cols,
+		.rows = g->font + frow,
+		.colors = g->colors,
+		.n = visible(p, g->cols, cw),
+		.gw = g->glyph_w,
+		.gmask = (1u << g->glyph_w) - 1,
+	};
+	const bool dup = g->line_dup && cw > r.gw;
 	uint16_t *q = o + p->x0;
-	for (unsigned col = 0; col < n; ++col, a += cb) {
-		unsigned ch = mem[a & m];
-		unsigned at = cb == 2 ? mem[(a + 1) & m] : g->attr;
-		unsigned bits = font[ch * frows + frow] & ((1u << gw) - 1);
-		unsigned bg = at >> 4;
-		if (g->blink_attr) {
-			bg &= 7;
-			if (at & 0x80 && g->blink_hidden) {
-				bits = 0;
-			}
-		}
-		// Past the glyph: background, or its last column (line drawing).
-		unsigned extra = g->line_dup && ch >= 0xC0 && ch <= 0xDF ? (bits >> (gw - 1) & 1) : 0;
-		bits |= extra ? ~0u << gw : 0;
-		if (cursor_line && (int)col == g->cursor_col) {
-			bits = ~0u;
-		}
-		uint16_t fgc = lut[at & 15], bgc = lut[bg];
-		if (pairs) {
-			uint32_t *w = (uint32_t *)(void *)q;
-			uint32_t bb = pair(bgc, bgc), diff = pair(fgc, fgc) ^ bb;
-			for (unsigned x = 0; x < cw; x += 2, bits >>= 2) {
-				*w++ = bb ^ (diff & pair_mask(bits));
-			}
-			q = (uint16_t *)(void *)w;
-		} else if (doubled) {
-			uint32_t *w = (uint32_t *)(void *)q;
-			uint32_t ff = pair(fgc, fgc), bb = pair(bgc, bgc);
+	uint32_t *w = (uint32_t *)(void *)q;
+	if (xs == 1 && cw == 12 && !dup) {
+		q = (uint16_t *)(void *)cells_pairs(&r, w, 6, false);
+	} else if (xs == 1 && cw == 8 && !dup) {
+		q = (uint16_t *)(void *)cells_pairs(&r, w, 4, false);
+	} else if (xs == 1 && cw == 10 && !dup) {
+		q = (uint16_t *)(void *)cells_pairs(&r, w, 5, false);
+	} else if (xs == 1 && !(cw & 1)) {
+		q = (uint16_t *)(void *)cells_pairs(&r, w, cw / 2, dup);
+	} else if (xs == 2) {
+		for (unsigned col = 0; col < r.n; ++col) {
+			uint32_t v = r.d[col];
+			uint32_t bb = r.colors[v >> 20 & 15], ff = r.colors[v >> 16 & 15];
+			unsigned bits = cell_bits(&r, v, dup);
 			for (unsigned x = 0; x < cw; ++x, bits >>= 1) {
 				*w++ = bits & 1 ? ff : bb;
 			}
-			q = (uint16_t *)(void *)w;
-		} else {
-			for (unsigned x = 0; x < cw; ++x, bits >>= 1) {
-				uint16_t c = bits & 1 ? fgc : bgc;
-				for (unsigned s = 0; s < xs; ++s) {
-					*q++ = c;
-				}
-			}
+		}
+		q = (uint16_t *)(void *)w;
+	} else {
+		// Odd widths (VGA's 9) and other scales: a pixel at a time.
+		for (unsigned col = 0; col < r.n; ++col) {
+			q = cell_pixels(q, r.d[col], cell_bits(&r, r.d[col], dup), &r, cw, xs);
 		}
 	}
 	fill(o, (unsigned)(q - o), p->out_w, p->border);
+	// The cursor's cell again, all foreground: once a line, not a test a cell.
+	if (!g->cursor_hidden && (int)trow == g->cursor_row && frow >= g->cursor_top && frow <= g->cursor_bottom &&
+		g->cursor_col >= 0 && (unsigned)g->cursor_col < r.n) {
+		unsigned c = (unsigned)g->cursor_col;
+		cell_pixels(o + p->x0 + c * cw * xs, r.d[c], ~0u, &r, cw, xs);
+	}
 }
