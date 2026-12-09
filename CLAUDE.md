@@ -280,7 +280,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   "Hardware constraints" below. Debug with SET-UP's USB log setting
   (0:/USBLOG.TXT gets usbkbd's events and TinyUSB's TU_LOG1 lines, so a
   temporary TU_LOG1 in lib/tinyusb is the quickest probe) and
-  `apps/terminal/crash_glue.c` (panic, hard fault and hang reports on the
+  `src/system/crash.c` (panic, hard fault and hang reports on the
   status line via an NMI watchdog; they survive the reboot; decode PCs
   with addr2line against the same build's .elf).
 - **Z80 machine** (`src/machine/machine.c`): z80pack's CPU state is

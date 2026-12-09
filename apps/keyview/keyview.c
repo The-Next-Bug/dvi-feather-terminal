@@ -33,6 +33,7 @@
 #include "hardware/watchdog.h"
 
 #include "board.h"
+#include "crash.h"
 #include "ff.h"
 #include "fwpanel.h"
 #include "fwupdate.h"
@@ -432,6 +433,7 @@ int main(void) {
 	system_show_palette(&settings);
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
+	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
 	screen_stash_init(&menu_stash, menu_stash_buf, sizeof menu_stash_buf);
 	keyroute_init(&route, on_key, NULL, on_menu_key, NULL);
 	vtkeys_init(&menu_keys, menu_output, NULL);
@@ -441,11 +443,18 @@ int main(void) {
 
 	unsigned keyboards = ~0u;
 	for (;;) {
+		crash_heartbeat(); // the main loop runs (crash.h's hang check)
 		usbkbd_poll();
 		usbmsc_poll(); // a USB stick plugged in or pulled: mount or unmount it
 		usbkbd_set_leds(leds);
 		uint32_t now = to_ms_since_boot(get_absolute_time());
 		keyroute_tick(&route, now); // the escape's hold
+		if (crash_redraw_status()) { // a hang report was over the status line
+			if (mode == MODE_START) {
+				start_draw_status();
+			}
+			status_changed = true;
+		}
 		if (menu_requested) {
 			menu_requested = false;
 			menu_open();

@@ -89,10 +89,14 @@ in the order the hardware needs: the pins that must be set first (the
 PSRAM's select, the USB port's 5 V, the WiFi modem's lines), the saved
 settings, read while the flash is still in its boot-time setup, the
 video with the saved Display (which sets the final system clock), the
-PSRAM and the flash timed for that clock, the RTC, the audio and the
-status LED, and the UART at the saved line if the program asks for it.
-Then the program sets its palette, starts the USB host with its own key
-handler and starts the video with its screen. Between the clock change
+PSRAM and the flash timed for that clock, the RTC, the audio, the status
+LED and the crash reports, and the UART at the saved line if the program
+asks for it. Then the program sets its palette, says which screen row
+crash reports go on (`crash_set_display`: its status line), starts the
+USB host with its own key handler and starts the video with its screen.
+Every program so gets the terminal's `PANIC`, `HARD FAULT` and `STUCK`
+reports ([Troubleshooting](../terminal/troubleshooting.md)); its main
+loop calls `crash_heartbeat` on every pass. Between the clock change
 and the flash's new timing nothing may run from flash; that window is in
 `system_start`, which `scripts/check_sram_only.py` checks in every
 program that links it.

@@ -134,6 +134,7 @@ void apply_settings(const settings_t *s) {
 	blank_init(&blank, s->blank_after * 60000u, to_ms_since_boot(get_absolute_time()));
 	colors = settings_colors(s);
 	system_show_palette(s);
+	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
 	bell_set_level(s->bell);
 	audio_set_ay_level(s->sound_level);
 	audio_set_stereo(s->sound_stereo);
@@ -322,11 +323,11 @@ int main(void) {
 	system_start(&(system_config_t){.serial = true}, &start);
 	settings = start.settings;
 	size_t psram = start.psram;
+	const char *previous_crash = start.previous_crash;
 	colors = settings_colors(&settings);
+	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
 	display_booted = settings.display;
 	system_show_palette(&settings);
-	// Before the USB host logs anything: it may keep a crash's log text.
-	const char *previous_crash = crash_init();
 	// Before the keyboard: send_key goes through telnet_glue_send from the
 	// first key (one during the logo jumped to tn.send == NULL).
 	telnet_glue_init();

@@ -25,6 +25,7 @@
 #include "hardware/watchdog.h"
 
 #include "board.h"
+#include "crash.h"
 #include "ff.h"
 #include "font.h"
 #include "fwpanel.h"
@@ -600,6 +601,7 @@ int main(void) {
 	system_show_palette(&settings);
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
+	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
 	keyroute_init(&route, on_key, NULL, on_menu_key, NULL);
 	vtkeys_init(&menu_keys, menu_output, NULL);
 	usbkbd_init(on_usb_key, &route);
@@ -607,10 +609,14 @@ int main(void) {
 	start_open();
 
 	for (;;) {
+		crash_heartbeat(); // the main loop runs (crash.h's hang check)
 		usbkbd_poll();
 		usbmsc_poll();
 		uint32_t now = to_ms_since_boot(get_absolute_time());
 		keyroute_tick(&route, now);
+		if (crash_redraw_status()) {
+			status_at = 0; // a hang report was over the status line
+		}
 		if (menu_requested) {
 			menu_requested = false;
 			menu_open();

@@ -11,8 +11,8 @@
 // - status.c: the status line (terminal, CP/M, debug);
 // - input_glue.c: keys from the USB keyboard;
 // - usblog_glue.c: the USB log on the SD card (USBLOG.TXT);
-// - printer_glue.c: the Z80's printer through a Zimodem on TTY2;
-// - crash_glue.c: core 0's panics, hard faults and hangs, reported.
+// - printer_glue.c: the Z80's printer through a Zimodem on TTY2.
+// Core 0's crash reports are dvt_system's (crash.h), on the status line.
 // Everything here is core 0's, from the main loop or the USB stack's
 // callbacks (keys).
 
@@ -24,6 +24,7 @@
 
 #include "blank.h"
 #include "clockpanel.h"
+#include "crash.h"
 #include "drivepanel.h"
 #include "drives.h"
 #include "fwpanel.h"
@@ -306,13 +307,5 @@ size_t printer_record(uint8_t *buf);           // HWINFO_PRINTER
 // ---- usblog_glue.c ----
 
 void usblog_poll(void); // each main-loop pass
-
-// ---- crash_glue.c ----
-
-// Before usbkbd_init: the report a crash's reboot kept (NULL if none), also
-// put in the USB log with the log text it kept; starts the hang check.
-const char *crash_init(void);
-void crash_heartbeat(void);     // core 0 is not stuck (keyboard_poll, the monitor's long writes)
-bool crash_redraw_status(void); // a hang report covered the status line
 
 #endif

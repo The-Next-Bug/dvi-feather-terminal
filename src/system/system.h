@@ -29,14 +29,17 @@ typedef struct {
 typedef struct {
 	settings_t settings;         // as saved (defaults if no record is valid)
 	size_t psram;                // the PSRAM's size (PSRAM_BANKS builds), 0: none
+	const char *previous_crash;  // the report the last run ended with (crash.h), or NULL
 } system_start_t;
 
 // Bring the board up: the pins that must be set first (PSRAM select, USB
 // VBUS, the WiFi modem's lines), the saved settings (read while the flash
 // is still in its boot-time setup), video_init with the saved Display
 // (clk_sys final from here), the PSRAM and the flash timed for it, the
-// RTC, the audio (bell_init) and the status LED. The palette and the USB
-// host are the program's (system_show_palette, usbkbd_init), as is
+// RTC, the audio (bell_init), the status LED and the crash reports
+// (crash_init: before the USB host logs anything). The palette, the USB
+// host and where crash reports show are the program's
+// (system_show_palette, usbkbd_init, crash_set_display), as is
 // video_start.
 void system_start(const system_config_t *config, system_start_t *start);
 

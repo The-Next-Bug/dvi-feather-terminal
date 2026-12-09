@@ -1,14 +1,15 @@
 // Core 0 crash and hang reports (bd xv0). There is no stdio: without this
 // a panic(), a hard fault or a stuck interrupt handler just stops core 0,
 // with the picture left as it was (core 1 keeps the video going).
-// - panic() (every caller, TinyUSB's too: --wrap=panic) and a hard fault
-//   show what happened on the status line;
+// - panic() (every caller, TinyUSB's too: --wrap=panic, dvt_system's link
+//   option) and a hard fault show what happened on the program's display
+//   row (crash_set_display: its status line);
 // - a timer alarm, core 0's NMI (EPPB NMI_MASK: it gets through with
 //   interrupts disabled, e.g. a spin inside TinyUSB's critical section),
 //   checks that the main loop still runs (crash_heartbeat); once it has
 //   not for HANG_MS, it shows where core 0 is (the interrupted PC, LR and
 //   exception) and the USB controller's state, every second, and once
-//   things move again has the status line redrawn;
+//   things move again has the row redrawn (crash_redraw_status);
 // - a panic, a hard fault, or core 0 stuck inside an interrupt handler for
 //   REBOOT_MS reboots the board, keeping the report and the USB log text
 //   not yet written (SRAM the boot does not clear): the next start shows
@@ -27,8 +28,8 @@
 #include "hardware/watchdog.h"
 #include "pico/platform.h"
 
+#include "crash.h"
 #include "nvflash.h"
-#include "terminal.h"
 #include "usbkbd.h"
 #include "video.h"
 
@@ -46,6 +47,12 @@ static volatile bool report_final;
 static volatile bool rebooting; // core 0 shows its report until the reboot
 static uint alarm_num;
 static uint32_t seen_beat, still_ms, in_handler_ms, shown_ms;
+// Where reports are drawn (crash_set_display).
+static struct {
+	screen_t *screen;
+	unsigned row;
+	uint8_t fg, bg;
+} display;
 
 // The report, kept across the reboot.
 typedef struct {
@@ -71,16 +78,24 @@ static void keep_report(const char *text) {
 	last.magic = REPORT_MAGIC;
 }
 
-// On the status line, whatever core 0 was doing (it may never come back).
+// On the display row, whatever core 0 was doing (it may never come back).
 static void show(const char *text) {
-	if (!screen.cols) {
-		return; // before screen_init
+	screen_t *screen = display.screen;
+	if (!screen || !screen->cols) {
+		return; // none yet, or before screen_init
 	}
 	char line[SCREEN_MAX_COLS + 1];
-	snprintf(line, sizeof line, "%-*s", (int)screen.cols, text);
-	line[screen.cols] = '\0';
-	screen_puts(&screen, 0, TERM_ROWS, line, colors.status_fg, colors.status_bg);
-	video_update(&screen);
+	snprintf(line, sizeof line, "%-*s", (int)screen->cols, text);
+	line[screen->cols] = '\0';
+	screen_puts(screen, 0, display.row, line, display.fg, display.bg);
+	video_update(screen);
+}
+
+void crash_set_display(screen_t *screen, unsigned row, uint8_t fg, uint8_t bg) {
+	display.row = row;
+	display.fg = fg;
+	display.bg = bg;
+	display.screen = screen;
 }
 
 // Show the report for a while, then reboot (never returns).

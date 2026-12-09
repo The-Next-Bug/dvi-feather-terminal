@@ -10,6 +10,7 @@
 #include "audio.h"
 #include "bell.h"
 #include "board.h"
+#include "crash.h"
 #include "diag.h"
 #include "extram.h"
 #include "led.h"
@@ -96,6 +97,8 @@ void system_start(const system_config_t *config, system_start_t *start) {
 		diag_mark("serial_init done");
 	}
 	led_init();
+	// Before the USB host logs anything: it may keep a crash's log text.
+	start->previous_crash = crash_init();
 }
 
 void system_show_palette(const settings_t *s) {
