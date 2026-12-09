@@ -22,7 +22,6 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
-#include "hardware/gpio.h"
 #include "hardware/watchdog.h"
 
 #include "board.h"
@@ -32,13 +31,13 @@
 #include "fwupdate.h"
 #include "gfx.h"
 #include "keyroute.h"
-#include "nvflash.h"
 #include "palette.h"
 #include "panel.h"
 #include "raster.h"
 #include "screen.h"
 #include "sdcard.h"
 #include "settings.h"
+#include "system.h"
 #include "usbkbd.h"
 #include "usbmsc.h"
 #include "video.h"
@@ -65,7 +64,6 @@
 #define USAGE_LEFT 0x50
 
 static screen_t screen;
-static uint16_t palette_table[PALETTE_SIZE];
 static settings_t settings;
 
 // ---- the guest: its video memory, colors and composers ----
@@ -593,33 +591,13 @@ static panel_key_t menu_key(uint8_t *c, uint32_t now) {
 }
 
 int main(void) {
-#ifdef BOARD_PSRAM_CS_PIN
-	// The PSRAM shares the QSPI bus with the flash and is not used here: its
-	// select held high.
-	gpio_init(BOARD_PSRAM_CS_PIN);
-	gpio_put(BOARD_PSRAM_CS_PIN, 1);
-	gpio_set_dir(BOARD_PSRAM_CS_PIN, GPIO_OUT);
-#endif
-#ifdef BOARD_USB_VBUS_EN_PIN
-	gpio_init(BOARD_USB_VBUS_EN_PIN);
-	gpio_put(BOARD_USB_VBUS_EN_PIN, BOARD_USB_VBUS_EN_LEVEL);
-	gpio_set_dir(BOARD_USB_VBUS_EN_PIN, GPIO_OUT);
-#endif
-	// The terminal's saved Display, Colors and Palette: the mode the
-	// monitor already takes. Read in the boot-time flash setup; never
-	// written.
-	nvflash_init();
-	const uint8_t *slots[SETTINGS_SLOTS];
-	for (unsigned i = 0; i < SETTINGS_SLOTS; ++i) {
-		slots[i] = nvflash_sector(i);
-	}
-	settings_target_t unused;
-	settings_load(slots, &settings, &unused);
-
-	video_init(SETTINGS_DISPLAY_WIDTH(settings.display));
-	nvflash_retime(); // cold code may run from here on
-	palette_build(palette_table, settings.colors, settings.palette);
-	video_set_palette(palette_table);
+	// The board up as the terminal brings it up (system.h), with the
+	// terminal's saved Display, Colors and Palette: the mode the monitor
+	// already takes. The settings are never written here.
+	system_start_t start;
+	system_start(&(system_config_t){0}, &start);
+	settings = start.settings;
+	system_show_palette(&settings);
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	keyroute_init(&route, on_key, NULL, on_menu_key, NULL);

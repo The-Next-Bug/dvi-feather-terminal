@@ -21,6 +21,7 @@ target_link_libraries(gfxtest
   dvt_screen
   dvt_settings
   dvt_storage
+  dvt_system
   dvt_term
   dvt_ui
   dvt_usb
@@ -28,10 +29,18 @@ target_link_libraries(gfxtest
   fatfs
   hardware_dma
   hardware_flash
+  hardware_i2c
+  hardware_pio
   hardware_spi
+  hardware_uart
   hardware_vreg
   hardware_watchdog
   pico_multicore
   pico_stdlib
   tinyusb_host
 )
+# The SDK's PSRAM support, which system_start's extram_retime times for the
+# new clock on PSRAM boards (nothing else here uses the PSRAM).
+if(PSRAM_BANKS)
+  target_link_libraries(gfxtest hardware_psram)
+endif()

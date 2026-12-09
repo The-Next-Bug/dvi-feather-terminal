@@ -155,7 +155,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Portable** (host-tested, no pico-sdk includes): common, clock, rtc's
   `dvt_rtc_chips`, screen, term, render, gfx, input, settings, machine (+
   `dvt_z80pack`), disks, ui, sound, printer, modem. **RP2350 only**
-  (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, rtc's
+  (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, system
+  (the start-up every program calls), rtc's
   `dvt_rtc`. RP2350 libraries link only the SDK's `*_headers` targets;
   only programs link SDK libraries.
 - `cmake/dvt.cmake`: `dvt_compile_options` (firmware: -ffunction-sections

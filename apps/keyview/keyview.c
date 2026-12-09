@@ -30,7 +30,6 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
-#include "hardware/gpio.h"
 #include "hardware/watchdog.h"
 
 #include "board.h"
@@ -39,12 +38,12 @@
 #include "fwupdate.h"
 #include "hidkeys.h"
 #include "keyroute.h"
-#include "nvflash.h"
 #include "palette.h"
 #include "panel.h"
 #include "screen.h"
 #include "sdcard.h"
 #include "settings.h"
+#include "system.h"
 #include "usbkbd.h"
 #include "usbmsc.h"
 #include "usbname.h"
@@ -76,7 +75,6 @@
 #define USAGE_NUM_LOCK 0x53
 
 static screen_t screen;
-static uint16_t palette_table[PALETTE_SIZE];
 static uint8_t held[256 / 8]; // usages down
 static uint32_t events;
 static uint8_t leds;
@@ -425,37 +423,13 @@ static panel_key_t menu_key(uint8_t *c, uint32_t now) {
 }
 
 int main(void) {
-#ifdef BOARD_PSRAM_CS_PIN
-	// The PSRAM shares the QSPI bus with the flash and keyview never uses
-	// it: its select held high (as the terminal's main() without
-	// PSRAM_BANKS).
-	gpio_init(BOARD_PSRAM_CS_PIN);
-	gpio_put(BOARD_PSRAM_CS_PIN, 1);
-	gpio_set_dir(BOARD_PSRAM_CS_PIN, GPIO_OUT);
-#endif
-#ifdef BOARD_USB_VBUS_EN_PIN
-	// The board switches the USB port's 5 V: on before anything else.
-	gpio_init(BOARD_USB_VBUS_EN_PIN);
-	gpio_put(BOARD_USB_VBUS_EN_PIN, BOARD_USB_VBUS_EN_LEVEL);
-	gpio_set_dir(BOARD_USB_VBUS_EN_PIN, GPIO_OUT);
-#endif
-	// The terminal's saved Display, Colors and Palette, so keyview shows
-	// in the mode the monitor already takes. Read while the flash is in its
-	// boot-time setup; never written.
-	nvflash_init();
-	const uint8_t *slots[SETTINGS_SLOTS];
-	for (unsigned i = 0; i < SETTINGS_SLOTS; ++i) {
-		slots[i] = nvflash_sector(i);
-	}
-	settings_target_t unused;
-	settings_load(slots, &settings, &unused);
-
-	video_init(SETTINGS_DISPLAY_WIDTH(settings.display));
-	// XIP set up for the new clock: cold code (usbname.c, TinyUSB's
-	// enumeration, palette.c) may run from here on.
-	nvflash_retime();
-	palette_build(palette_table, settings.colors, settings.palette);
-	video_set_palette(palette_table);
+	// The board up as the terminal brings it up (system.h), with the
+	// terminal's saved Display, Colors and Palette: the mode the monitor
+	// already takes. The settings are never written here.
+	system_start_t start;
+	system_start(&(system_config_t){0}, &start);
+	settings = start.settings;
+	system_show_palette(&settings);
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	screen_stash_init(&menu_stash, menu_stash_buf, sizeof menu_stash_buf);

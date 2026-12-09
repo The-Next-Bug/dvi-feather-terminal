@@ -69,6 +69,7 @@ target_link_libraries(dvi_terminal
   dvt_settings
   dvt_sound
   dvt_storage
+  dvt_system
   dvt_term
   dvt_ui
   dvt_usb

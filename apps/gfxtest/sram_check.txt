@@ -8,6 +8,3 @@ require nvflash_retime nvflash_erase nvflash_program
 # The guest's composers: core 1 calls them through video_guest_t's
 # pointer, which the check cannot follow.
 root gfx_packed_line gfx_cells_line
-
-# main() between the clock change and XIP set up for it.
-window main video_init nvflash_retime

@@ -61,7 +61,6 @@ extern unsigned default_columns;     // the SET-UP width in use: what F11 goes b
 extern blank_t blank;                // the Blank after setting: keys keep the screen lit
 extern bool screen_blanked;          // blank_tick's answer: the LED's heartbeat runs then
 
-void show_palette(const settings_t *s);
 void apply_settings(const settings_t *s);
 // The serial line at rate with the saved framing, until apply_settings
 // (SET-UP's save) or line_rate(0), which puts the saved line back (CP/M
