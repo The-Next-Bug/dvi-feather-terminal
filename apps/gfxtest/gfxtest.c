@@ -52,9 +52,10 @@
 #define FW_TOP 9 // the firmware panel's box
 #define MENU_TOP 12
 #define MENU_ROWS 7
-// The text rows over the picture: the status line, and with the menu or
-// the firmware panel open the rows they use.
+// The text rows over the picture: the status line, and the rows the menu
+// or the firmware panel use while open (the picture shows around them).
 #define ROWS_STATUS (1u << STATUS_ROW)
+#define ROWS_MENU (((1u << (MENU_TOP + MENU_ROWS)) - 1) & ~((1u << MENU_TOP) - 1))
 #define ROWS_PANEL (((1u << STATUS_ROW) - 1) & ~((1u << FW_TOP) - 1))
 
 #define USAGE_1 0x1E
@@ -496,7 +497,7 @@ static void menu_open(void) {
 	keyroute_menu(&route, true, to_ms_since_boot(get_absolute_time()));
 	clear_rows(FW_TOP, STATUS_ROW - 1);
 	menu_draw();
-	video_set_text_rows(ROWS_STATUS | ROWS_PANEL);
+	video_set_text_rows(ROWS_STATUS | ROWS_MENU);
 }
 
 static void menu_close(void) {
@@ -510,6 +511,9 @@ static void fw_open(bool from_menu) {
 	mode = MODE_UPDATE;
 	fw_from_menu = from_menu;
 	clear_rows(from_menu ? FW_TOP : START_COUNT_ROW, STATUS_ROW - 1);
+	if (from_menu) {
+		video_set_text_rows(ROWS_STATUS | ROWS_PANEL); // the panel is taller than the menu
+	}
 	fwpanel_open(&fw);
 	fw_work = true; // the search
 	fw_draw();

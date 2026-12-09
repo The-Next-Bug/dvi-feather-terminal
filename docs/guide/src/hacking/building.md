@@ -154,7 +154,8 @@ bottom line stays the screen's text over the picture: the page, and core
 It starts, and has a menu, as keyview does: a start screen for 10 seconds
 whose U installs `FIRMWARE.UF2` (the way back to the terminal on a board
 without BOOTSEL), and **Ctrl+Alt+Del** held for 2 seconds on the pages
-for the menu (U, R, Esc), drawn as text rows over the picture. Build it
+for the menu (U, R, Esc), drawn as text rows over the picture: the
+picture shows above and below its box. Build it
 with `PROGRAMS=gfxtest` (not in CI or the release ZIP).
 
 ## Build options
