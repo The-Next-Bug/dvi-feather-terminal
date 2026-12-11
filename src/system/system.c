@@ -42,6 +42,15 @@ static struct {
 	uint8_t hue, mono;
 } palette;
 
+// The video driver's mode for a SETTINGS_DISPLAY_*.
+static video_mode_t display_mode(uint8_t display) {
+	return display == SETTINGS_DISPLAY_1024 ? VIDEO_MODE_1024X600
+		: display == SETTINGS_DISPLAY_640X480 ? VIDEO_MODE_640X480
+		: display == SETTINGS_DISPLAY_720X400 ? VIDEO_MODE_720X400
+		: display == SETTINGS_DISPLAY_720X480 ? VIDEO_MODE_720X480
+		: display == SETTINGS_DISPLAY_720X576 ? VIDEO_MODE_720X576 : VIDEO_MODE_800X600;
+}
+
 void system_start(const system_config_t *config, system_start_t *start) {
 	if (config->name) {
 		system_name = config->name;
@@ -63,7 +72,7 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	settings_load(slots, &start->settings, &save_target);
 	const settings_t *s = &start->settings;
 
-	video_init(s->display == SETTINGS_DISPLAY_1024 ? VIDEO_MODE_1024X600 : VIDEO_MODE_800X600);
+	video_init(display_mode(s->display));
 	// The PSRAM's timing for the new clock; it leaves the flash's XIP set
 	// up for the boot clock, so first.
 	start->psram = extram_retime();

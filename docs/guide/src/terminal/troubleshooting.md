@@ -5,10 +5,12 @@
 - **At power-on**: monitors take a few seconds to show a new signal; the
   logo shows for 10 seconds. Check the DVI/HDMI cable and that the monitor
   takes 1024x600 at 60 Hz; if not, use 800x600 (below).
-- **After changing the Display mode**: wait 15 seconds, or switch the board
+- **After changing the Display mode**: wait 20 seconds, or switch the board
   off and on; it goes back to the old mode (see
   [Displays](../start/displays.md#changing-the-display-mode)).
-- **The monitor shows neither mode**: flash a firmware built with
+- **A capture device shows nothing**: try Display 720x480 or 640x480;
+  many take neither 1024x600 nor 800x600.
+- **The monitor shows no mode it starts in**: flash a firmware built with
   `-DDVI_MODE=800x600` (see [Building from source](../hacking/building.md));
   its default is 800x600 until a mode is saved. A saved Display setting
   still wins over it.

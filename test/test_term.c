@@ -1050,6 +1050,21 @@ static void test_adm3a_from_vt52_and_132(void) {
 	cols = 80;
 }
 
+// A display with room for 80 columns only: DECCOLM to 132 clears the screen
+// and homes the cursor, as ever, at 80.
+static void test_max_columns(void) {
+	setup();
+	term_set_max_columns(&t, 80);
+	put("ab\x1b[?3hcd");
+	CHECK_EQ(s.cols, 80);
+	CHECK(row_is(0, "cd"));
+	put("\x1b""c\x1b[?3l");
+	CHECK_EQ(s.cols, 80);
+	term_set_max_columns(&t, 132);
+	put("\x1b[?3h");
+	CHECK_EQ(s.cols, 132);
+}
+
 static void test_adm3a_cursor(void) {
 	adm3a();
 	put("\x1b[2Jz"); // no CSI: ESC [ means nothing, the rest prints
@@ -1317,6 +1332,7 @@ int main(void) {
 	printf("-- ADM-3A\n");
 	RUN(test_adm3a_switch);
 	RUN(test_adm3a_from_vt52_and_132);
+	RUN(test_max_columns);
 	RUN(test_adm3a_cursor);
 	RUN(test_adm3a_controls_dont_erase);
 	RUN(test_adm3a_immediate_wrap);

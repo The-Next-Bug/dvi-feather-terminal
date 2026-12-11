@@ -91,9 +91,12 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 		{"mono", "ABC", "ACB"}, SETTINGS_PAGE_CLOCK},
 	{"Flow control", 3, {SETTINGS_FLOW_NONE, SETTINGS_FLOW_RTSCTS, SETTINGS_FLOW_XONXOFF},
 		{"none", "RTS/CTS", "XON/XOFF"}, SETTINGS_PAGE_MAIN},
-	{"Display", 2, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800}, {"1024x600", "800x600"}, SETTINGS_PAGE_MAIN},
-	{"Display before", 3, {SETTINGS_DISPLAY_NONE, SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800},
-		{"none", "1024x600", "800x600"}, SETTINGS_PAGE_NONE},
+	{"Display", 6, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400,
+		SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
+		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_MAIN},
+	{"Display before", 7, {SETTINGS_DISPLAY_NONE, SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800,
+		SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400, SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
+		{"none", "1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_NONE},
 	{"Printer on TTY2", 2, {SETTINGS_PRINTER_OFF, SETTINGS_PRINTER_IPP},
 		{"off", "IPP (AT+PRINT)"}, SETTINGS_PAGE_PRINTER},
 	{"IPP sends", 2, {1, 0}, {"text (AT+PRINTA)", "raw (AT+PRINTR)"}, SETTINGS_PAGE_PRINTER},
@@ -146,12 +149,25 @@ unsigned settings_baud_rate(const settings_t *s) {
 }
 
 unsigned settings_columns(const settings_t *s) {
-	return s->term_type == SETTINGS_TERM_ADM3A ? 80 : s->columns;
+	return s->term_type == SETTINGS_TERM_ADM3A || settings_display_only_80(s->display) ? 80 : s->columns;
+}
+
+const char *settings_display_name(uint8_t display) {
+	const settings_field_t *f = &settings_fields[offsetof(settings_t, display)];
+	for (unsigned i = 0; i < f->n_choices; ++i) {
+		if (f->values[i] == display) {
+			return f->labels[i];
+		}
+	}
+	return "";
 }
 
 const char *settings_field_fixed(const settings_t *s, unsigned i) {
 	if (i == offsetof(settings_t, columns) && s->term_type == SETTINGS_TERM_ADM3A) {
 		return "ADM-3A";
+	}
+	if (i == offsetof(settings_t, columns) && settings_display_only_80(s->display)) {
+		return settings_display_name(s->display);
 	}
 	if ((i == offsetof(settings_t, baud) || i == offsetof(settings_t, framing) || i == offsetof(settings_t, flow)) &&
 		settings_wifi(s)) {

@@ -100,6 +100,7 @@ typedef struct {
 typedef struct {
 	screen_t *screen;
 	unsigned top, rows;
+	unsigned max_cols;    // 132, or 80 (term_set_max_columns)
 	term_defaults_t defaults;
 	term_personality_t personality;
 
@@ -161,5 +162,9 @@ void term_set_defaults(term_t *t, const term_defaults_t *d);
 // Switch to 80 or 132 columns, as DECCOLM does (clears the whole screen).
 // The ADM-3A has 80 only.
 void term_set_columns(term_t *t, unsigned cols);
+
+// The widest the display shows, 132 (term_init's) or 80: then a switch to
+// 132, the host's too, clears the screen as ever but stays at 80.
+void term_set_max_columns(term_t *t, unsigned cols);
 
 #endif

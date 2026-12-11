@@ -357,7 +357,7 @@ void term_set_reverse_screen(term_t *t, bool on) {
 // also when the width does not change (status line included; its owner
 // redraws it when it sees screen_resets change).
 static void set_columns(term_t *t, unsigned n) {
-	if (t->personality == TERM_ADM3A) {
+	if (t->personality == TERM_ADM3A || n > t->max_cols) {
 		n = 80;
 	}
 	bool visible = t->screen->cursor_visible;
@@ -374,7 +374,7 @@ static void set_columns(term_t *t, unsigned n) {
 // API
 
 void term_init(term_t *t, screen_t *screen, unsigned top, unsigned rows) {
-	*t = (term_t){ .screen = screen, .top = top, .rows = rows, .personality = TERM_VT100 };
+	*t = (term_t){ .screen = screen, .top = top, .rows = rows, .max_cols = 132, .personality = TERM_VT100 };
 	vt100_init(t);
 	reset(t);
 	sync_cursor(t);
@@ -448,6 +448,10 @@ void term_set_defaults(term_t *t, const term_defaults_t *d) {
 void term_set_columns(term_t *t, unsigned cols) {
 	set_columns(t, cols);
 	sync_cursor(t);
+}
+
+void term_set_max_columns(term_t *t, unsigned cols) {
+	t->max_cols = cols;
 }
 
 void term_puts(term_t *t, const char *text) {

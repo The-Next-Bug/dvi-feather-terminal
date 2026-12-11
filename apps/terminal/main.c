@@ -156,7 +156,11 @@ bool settings_store(const settings_t *s) {
 // DISPLAY_CONFIRM_MS the old mode is saved back and the board reboots into
 // it. In flash, so a power cycle during the prompt (no picture: the
 // monitor cannot show the mode) asks again rather than keeping it.
-#define DISPLAY_CONFIRM_MS 15000
+#define DISPLAY_CONFIRM_MS 20000
+// The signal first goes off for this long, then comes on as after a wake:
+// with a second start 3 s later (video.c). A capture device mostly missed
+// the new mode when it started once, and the prompt ran out unseen.
+#define DISPLAY_GAP_MS 1000
 uint8_t display_booted;
 
 static void display_prompt(uint8_t previous, unsigned seconds) {
@@ -165,11 +169,11 @@ static void display_prompt(uint8_t previous, unsigned seconds) {
 	for (unsigned r = row; r < row + 4; ++r) {
 		screen_clear_line(&screen, r, PALETTE_TEXT, PALETTE_BACKGROUND);
 	}
-	snprintf(text, sizeof text, "Display: %ux600", SETTINGS_DISPLAY_WIDTH(settings.display));
+	snprintf(text, sizeof text, "Display: %s", settings_display_name(settings.display));
 	screen_puts(&screen, (screen.cols - (unsigned)strlen(text)) / 2, row, text, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
 	snprintf(text, sizeof text, "Press any key to keep it.");
 	screen_puts(&screen, (screen.cols - (unsigned)strlen(text)) / 2, row + 2, text, PALETTE_TEXT, PALETTE_BACKGROUND);
-	snprintf(text, sizeof text, "Back to %ux600 in %2u s", SETTINGS_DISPLAY_WIDTH(previous), seconds);
+	snprintf(text, sizeof text, "Back to %s in %2u s", settings_display_name(previous), seconds);
 	screen_puts(&screen, (screen.cols - (unsigned)strlen(text)) / 2, row + 3, text, PALETTE_TEXT, PALETTE_BACKGROUND);
 	video_update(&screen);
 }
@@ -191,8 +195,13 @@ static bool display_confirm(void) {
 	keys_held = true;
 	key_pressed = false;
 	absolute_time_t end = make_timeout_time_ms(DISPLAY_CONFIRM_MS);
+	absolute_time_t on = make_timeout_time_ms(DISPLAY_GAP_MS);
+	video_set_blank(true);
 	unsigned shown = 0;
 	while (!key_pressed && !time_reached(end)) {
+		if (time_reached(on)) {
+			video_set_blank(false);
+		}
 		unsigned left = (unsigned)((absolute_time_diff_us(get_absolute_time(), end) + 999999) / 1000000);
 		if (left != shown) {
 			shown = left;
@@ -203,6 +212,7 @@ static bool display_confirm(void) {
 		diag_poll();
 	}
 	keys_held = false;
+	video_set_blank(false); // a key during the gap
 	if (key_pressed) {
 		key_pressed = false;
 		settings_store(&now); // kept
@@ -280,7 +290,8 @@ static bool show_logo(uint8_t *buf, size_t max, size_t *n) {
 	// or with the mono palette shows it gray).
 	splash_tint_t tint = splash_tint(&splash_logo, colors.logo_fg, settings.palette);
 	if (!video_splash(&splash_logo, &tint)) {
-		return false;
+		logo_status = NULL;
+		return false; // too tall for the 480-line modes and their like: no logo
 	}
 	bool input = wait_for_input(make_timeout_time_ms(LOGO_MS), buf, max, n);
 	logo_status = NULL;
@@ -358,6 +369,7 @@ int main(void) {
 	term_init(&term, &screen, 0, TERM_ROWS);
 	screen_stash_init(&stash, stash_buf, sizeof stash_buf);
 	term_set_stash(&term, &stash);
+	term_set_max_columns(&term, settings_display_only_80(display_booted) ? 80 : 132);
 	apply_settings(&settings);
 	term_set_reply(&term, send_reply, NULL);
 	term_started = true;

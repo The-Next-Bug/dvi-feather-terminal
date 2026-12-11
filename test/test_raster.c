@@ -541,7 +541,7 @@ static void test_blank_line(void) {
 static void test_demo(void) {
 	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
-		demo_draw(&s, cols, "800x600p60", raster_font_name(l), " status");
+		demo_draw(&s, cols, "800x600p60", raster_font_name(l), true, " status");
 		unsigned bad = 0;
 		for (unsigned row = 0; row < SCREEN_ROWS; ++row) {
 			bad += mismatches(row, l);

@@ -89,6 +89,10 @@ static void write_ppm(const char *name, bool cursor) {
 			}
 		}
 	}
+	// Black below the last row, as on the screen (5 lines at 480).
+	for (unsigned i = SCREEN_ROWS * raster_row_height() * width * 3; i < raster_height() * width * 3; ++i) {
+		fputc(0, f);
+	}
 	fclose(f);
 }
 
@@ -167,13 +171,13 @@ static void setup_rows_table(void) {
 	fclose(f);
 }
 
-static void shot_demo(unsigned width, unsigned cols, const char *name) {
-	raster_set_size(width, RASTER_MAX_HEIGHT);
+static void shot_demo(unsigned width, unsigned height, unsigned cols, const char *name) {
+	raster_set_size(width, height);
 	char mode[24];
-	snprintf(mode, sizeof mode, "%ux600p60", width);
+	snprintf(mode, sizeof mode, "%ux%up60", width, height);
 	char status[SCREEN_MAX_COLS + 1];
 	snprintf(status, sizeof status, " demo | %u x 24 | build %s | any key: back to SET-UP", cols, BUILD);
-	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), status);
+	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
 	write_ppm(name, false);
 }
 
@@ -299,10 +303,11 @@ int main(int argc, char **argv) {
 	settings_table("settings-panel.md", SETTINGS_PAGE_CLOCK);
 	settings_table("settings-printer.md", SETTINGS_PAGE_PRINTER);
 	settings_table("settings-telnet.md", SETTINGS_PAGE_TELNET);
-	shot_demo(RASTER_WIDTH_1024, 80, "demo-1024-80.ppm");
-	shot_demo(RASTER_WIDTH_1024, 132, "demo-1024-132.ppm");
-	shot_demo(RASTER_WIDTH_800, 80, "demo-800-80.ppm");
-	shot_demo(RASTER_WIDTH_800, 132, "demo-800-132.ppm");
+	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 80, "demo-1024-80.ppm");
+	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 132, "demo-1024-132.ppm");
+	shot_demo(RASTER_WIDTH_800, RASTER_MAX_HEIGHT, 80, "demo-800-80.ppm");
+	shot_demo(720, 480, 80, "demo-720x480.ppm");
+	shot_demo(RASTER_WIDTH_800, RASTER_MAX_HEIGHT, 132, "demo-800-132.ppm");
 	shot_terminal("terminal.ppm", 0, false);
 	shot_terminal("terminal-green.ppm", 1, true);
 	shot_terminal("terminal-amber.ppm", 2, true);

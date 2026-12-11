@@ -209,7 +209,7 @@ static inline __attribute__((always_inline)) uint32_t *compose_cell_pair(uint32_
 // cell, and compared each cell with the cursor's column). Odd widths go
 // two cells at a time (cols is even).
 static inline __attribute__((always_inline)) void compose_layout(uint32_t *px, const raster_line_t *line,
-		const uint8_t *row, unsigned width, unsigned w, unsigned cols, int cursor_col, const uint32_t colors[256]) {
+		const uint8_t *row, unsigned width, unsigned w, unsigned cols, const uint32_t colors[256]) {
 	const unsigned border = (width - cols * w) / 4; // words: the cells centered
 	const unsigned pairs = w / 2;
 	uint32_t *p = px;
@@ -229,18 +229,22 @@ static inline __attribute__((always_inline)) void compose_layout(uint32_t *px, c
 	while (p < px + width / 2) {
 		*p++ = 0;
 	}
-	// The cursor's cell again, inverted: once per line, not a test per cell.
-	if (cursor_col >= 0 && (unsigned)cursor_col < cols) {
-		unsigned c = (unsigned)cursor_col;
-		if (w % 2) {
-			c &= ~1u; // its pair, only its own bits inverted
-			uint32_t flip = ((1u << w) - 1) << ((unsigned)cursor_col % 2 * w);
-			compose_cell_pair(px + border + c / 2 * w, cell_word(row, c * w) ^ flip, w, colors[line->fg[c]],
-				colors[line->bg[c]], colors[line->fg[c + 1]], colors[line->bg[c + 1]]);
-		} else {
-			compose_cell(px + border + c * pairs, ~cell_word(row, c * w), pairs, colors[line->fg[c]],
-				colors[line->bg[c]]);
-		}
+}
+
+// The cursor's cell again, inverted: once per line, not a test per cell,
+// and one routine for every layout (cells w pixels wide), as its time does
+// not matter and its size would, six times over.
+static __attribute__((noinline)) void compose_cursor(uint32_t *px, const raster_line_t *line, const uint8_t *row,
+		raster_layout_t l, unsigned cursor, const uint32_t colors[256]) {
+	const unsigned w = raster_cell_width(l);
+	unsigned c = w % 2 ? cursor & ~1u : cursor; // an odd one's pair, only its own bits inverted
+	px += (raster_x_offset(l) + c * w) / 2;
+	if (w % 2) {
+		uint32_t flip = ((1u << w) - 1) << (cursor % 2 * w);
+		compose_cell_pair(px, cell_word(row, c * w) ^ flip, w, colors[line->fg[c]], colors[line->bg[c]],
+			colors[line->fg[c + 1]], colors[line->bg[c + 1]]);
+	} else {
+		compose_cell(px, ~cell_word(row, c * w), w / 2, colors[line->fg[c]], colors[line->bg[c]]);
 	}
 }
 
@@ -250,17 +254,20 @@ void raster_compose(uint32_t *px, const raster_line_t *line, raster_layout_t l, 
 	const uint8_t *row = line->bits[sr];
 	if (raster_width() == RASTER_WIDTH_1024) {
 		if (l == RASTER_132) {
-			compose_layout(px, line, row, RASTER_WIDTH_1024, 7, 132, cursor_col, colors);
+			compose_layout(px, line, row, RASTER_WIDTH_1024, 7, 132, colors);
 		} else {
-			compose_layout(px, line, row, RASTER_WIDTH_1024, 12, 80, cursor_col, colors);
+			compose_layout(px, line, row, RASTER_WIDTH_1024, 12, 80, colors);
 		}
 	} else if (raster_width() == 640) {
-		compose_layout(px, line, row, 640, 8, 80, cursor_col, colors);
+		compose_layout(px, line, row, 640, 8, 80, colors);
 	} else if (raster_width() == 720) {
-		compose_layout(px, line, row, 720, 9, 80, cursor_col, colors);
+		compose_layout(px, line, row, 720, 9, 80, colors);
 	} else if (l == RASTER_132) {
-		compose_layout(px, line, row, RASTER_WIDTH_800, 6, 132, cursor_col, colors);
+		compose_layout(px, line, row, RASTER_WIDTH_800, 6, 132, colors);
 	} else {
-		compose_layout(px, line, row, RASTER_WIDTH_800, 10, 80, cursor_col, colors);
+		compose_layout(px, line, row, RASTER_WIDTH_800, 10, 80, colors);
+	}
+	if (cursor_col >= 0 && (unsigned)cursor_col < raster_cols(l)) {
+		compose_cursor(px, line, row, l, (unsigned)cursor_col, colors);
 	}
 }

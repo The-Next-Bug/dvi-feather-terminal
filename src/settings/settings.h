@@ -219,12 +219,22 @@ typedef struct {
 #define SETTINGS_DISPLAY_800 0  // 800x600
 #define SETTINGS_DISPLAY_1024 1 // 1024x600
 #define SETTINGS_DISPLAY_NONE 2 // display_was: no change waiting to be kept
+// PC and video modes, 80 columns only (bd c0e.5.5):
+#define SETTINGS_DISPLAY_640X480 3 // 60 Hz
+#define SETTINGS_DISPLAY_720X400 4 // 70 Hz
+#define SETTINGS_DISPLAY_720X480 5 // 59.94 Hz (480p)
+#define SETTINGS_DISPLAY_720X576 6 // 50 Hz (576p)
 #ifndef SETTINGS_DISPLAY_DEFAULT
 #define SETTINGS_DISPLAY_DEFAULT SETTINGS_DISPLAY_1024
 #endif
 
-// The width of the mode s->display picks: 800 or 1024.
-#define SETTINGS_DISPLAY_WIDTH(d) ((d) == SETTINGS_DISPLAY_1024 ? 1024u : 800u)
+// A SETTINGS_DISPLAY_* mode's name, as SET-UP shows it: "1024x600".
+const char *settings_display_name(uint8_t display);
+
+// Whether the mode has room for 80 columns only.
+static inline bool settings_display_only_80(uint8_t display) {
+	return display >= SETTINGS_DISPLAY_640X480;
+}
 
 #define SETTINGS_USB_LOG_OFF 0
 #define SETTINGS_USB_LOG_SD 1 // appended to the SD card's USBLOG.TXT (src/system/usblog.c)
@@ -284,7 +294,8 @@ void settings_set_ssh_password(settings_t *s, const char *password);
 bool settings_static_ip(const settings_t *s);
 #endif
 
-// The width in use: the Columns setting, but 80 for the ADM-3A.
+// The width in use: the Columns setting, but 80 for the ADM-3A and in the
+// Display modes with no room for more.
 unsigned settings_columns(const settings_t *s);
 
 // Whether the terminal UART is the WiFi modem (Port, in a WIFI_MODEM build).
@@ -306,7 +317,8 @@ unsigned settings_flow(const settings_t *s);
 settings_t settings_in_use(const settings_t *s);
 
 // Why field i is decided by the other settings and has no effect as it is
-// (Columns under the ADM-3A: "ADM-3A"; Baud rate, Data/parity/stop and Flow
+// (Columns under the ADM-3A: "ADM-3A", or in a Display mode with room for
+// 80 only: its name; Baud rate, Data/parity/stop and Flow
 // control for the WiFi modem: "WiFi modem"), or NULL when it can be
 // changed.
 // SET-UP skips such a field and shows the value in use; the stored value is

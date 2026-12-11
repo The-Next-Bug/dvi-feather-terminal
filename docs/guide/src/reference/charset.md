@@ -61,6 +61,8 @@ that cut it short then acts as usual. The tables come from
 |---|---|---|
 | 1024x600 | Terminus 12x24 and its bold face, 12-pixel cells | misc-fixed 6x12 at double height, in 7-pixel cells (a blank 7th column; line drawing and blocks fill it) |
 | 800x600 | Terminus 10x20 and its bold face, 10-pixel cells | misc-fixed 6x12 at double height, 6-pixel cells |
+| 720x400, 720x480, 720x576 | Terminus 8x16 and its bold face, in 9-pixel cells (a blank 9th column; line drawing and blocks fill it) | none |
+| 640x480 | Terminus 8x16 and its bold face, 8-pixel cells | none |
 
 In 132 columns no bold face fits, so bold text is only brighter, as on a
 VT100. Glyphs a font lacks (control pictures, scan lines, half blocks,

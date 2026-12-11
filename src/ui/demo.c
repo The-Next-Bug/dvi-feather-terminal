@@ -79,7 +79,8 @@ static void color_row(screen_t *s, unsigned row, const char *label, int style) {
 	}
 }
 
-void demo_draw(screen_t *s, unsigned cols, const char *mode, const char *font, const char *status) {
+void demo_draw(screen_t *s, unsigned cols, const char *mode, const char *font, bool switches,
+		const char *status) {
 	screen_init(s, cols, GRAY, BLACK);
 	const unsigned w = s->cols;
 	char text[SCREEN_MAX_COLS + 1];
@@ -146,8 +147,8 @@ void demo_draw(screen_t *s, unsigned cols, const char *mode, const char *font, c
 		screen_put(s, 7 + c, 21, ' ', BLACK, (uint8_t)(16 + c * 240 / swatches));
 	}
 
-	screen_puts(s, 1, 23, "Switches between 80 and 132 columns every 5 s; any key ends the demo.",
-		DIM, BLACK);
+	screen_puts(s, 1, 23, switches ? "Switches between 80 and 132 columns every 5 s; any key ends the demo."
+		: "Any key ends the demo.", DIM, BLACK);
 
 	screen_clear_line(s, SCREEN_ROWS - 1, WHITE, TITLE_BG);
 	screen_puts(s, 0, SCREEN_ROWS - 1, status, WHITE, TITLE_BG);

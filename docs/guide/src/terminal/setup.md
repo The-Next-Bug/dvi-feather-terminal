@@ -40,7 +40,7 @@ setting's current choice is shown in reverse video.
 
 | Setting | Notes |
 |---|---|
-| Columns | the width at power-on, and after F11 in CP/M mode. With Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A has 80 columns only |
+| Columns | the width at power-on, and after F11 in CP/M mode. With Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A has 80 columns only. So have the Display modes smaller than 800x600, whose name it then shows |
 | Backspace sends | what Backspace sends at power-on and after a reset (DECBKM); BS suits vttest and CP/M software |
 | Local echo | keys typed are shown on the terminal as well as sent |
 | Port | boards with a WiFi modem only (the Frankless): the serial port as a plain serial line, or the WiFi modem wired to it. Saving a new Port restarts the board. With the WiFi modem, Baud rate, Data/parity/stop and Flow control show its fixed line (`921600`, `8N1`, `RTS/CTS`, each marked `(WiFi modem)`) and are skipped, and Return on the Port row opens the modem's settings |
@@ -48,7 +48,7 @@ setting's current choice is shown in reverse video.
 | Flow control | see [Connecting a host](../start/host.md#flow-control); RTS/CTS only on boards with the pins |
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
 | Colors, Palette | see [Colors and palettes](colors.md). Two preview rows under Palette show the default text, bold, the status line and the 16 ANSI colors as text and as backgrounds |
-| Display | 1024x600 or 800x600; saving a new one restarts the board and asks to keep it (see [Displays](../start/displays.md)) |
+| Display | 1024x600, 800x600, 640x480, 720x400, 720x480 or 720x576; saving a new one restarts the board and asks to keep it (see [Displays](../start/displays.md)) |
 | Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
 | Status line | shown, hidden (row 24 stays blank), or the [debug lines](status-line.md#debug-lines) |
 | Blank after | the [screen blanking](../start/displays.md#screen-blanking) time |
