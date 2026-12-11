@@ -5,10 +5,16 @@
 // address, palette cycling, and a PC-style text page. The status line
 // stays a text row over the picture (video_set_text_rows), with core 1's
 // time per line (video_stats), so each mode's cost can be read on the
-// board.
+// board. The last page, Mystify (mystify.h, bd c0e.5.6), has the whole
+// screen: its status line only shows while the menu is open.
+//
+// It starts in the terminal's saved Display mode. On the pages M goes
+// through every mode of the video driver (video_mode.h) and F1-F6 pick one
+// (bd c0e.5.4); nothing is saved, and without a key within MODE_KEEP_MS the
+// last mode a key kept comes back, as the monitor may not show the new one.
 //
 // The pages are the guest in the platform's shell (shell.h, bd c0e.3.4),
-// as keyview's event list is: their keys (1-8, Left/Right, Space), a
+// as keyview's event list is: their keys (1-9, Left/Right, Space), a
 // start screen whose U installs FIRMWARE.UF2 (the way back to the
 // terminal on boards without a BOOTSEL button, the Frankless units), and
 // on the pages Ctrl+Alt+Del held for 2 s for the menu: the update, a
@@ -22,7 +28,11 @@
 #include "crash.h"
 #include "font.h"
 #include "gfx.h"
+#include "gfx_lines.h"
+#include "hstx_dvi.h"
+#include "mystify.h"
 #include "palette.h"
+#include "panel.h"
 #include "raster.h"
 #include "screen.h"
 #include "settings.h"
@@ -38,9 +48,16 @@
 #define ROWS_STATUS (1u << STATUS_ROW)
 #define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
+// The question after a change of mode, a box over the page.
+#define MODE_BOX_TOP 10
+#define MODE_BOX_ROWS 4
+#define MODE_KEEP_MS 15000
+
+#define USAGE_M 0x10
 #define USAGE_1 0x1E
-#define USAGE_8 0x25
+#define USAGE_9 0x26
 #define USAGE_SPACE 0x2C
+#define USAGE_F1 0x3A
 #define USAGE_RIGHT 0x4F
 #define USAGE_LEFT 0x50
 
@@ -76,13 +93,15 @@ static uint16_t cga_color(unsigned i) {
 	return rgb(r, g, b);
 }
 
+enum { ANIM_NONE, ANIM_CYCLE, ANIM_SCROLL, ANIM_MYSTIFY }; // palette cycling; scroll and split; its own
+
 typedef struct {
 	const char *name;
 	uint8_t bpp, banks;
 	uint16_t w, h, stride;
-	uint8_t xs, ys;      // at 1024 wide (fewer if they do not fit)
+	uint8_t xs, ys;      // at 1024x600 (fewer if they do not fit)
 	uint8_t text;        // a text page
-	uint8_t anim;        // 1 palette cycling, 2 scroll and split
+	uint8_t anim;        // ANIM_*
 } page_t;
 
 // Animation state (animate), reset by page_show.
@@ -95,12 +114,13 @@ static page_t pages[] = {
 	{"Tandy 160x200, 16 colors, 4 banks", 4, 4, 160, 200, 80, 6, 3, 0, 0},
 	{"Tandy 320x200, 16 colors, 4 banks", 4, 4, 320, 200, 160, 3, 3, 0, 0},
 	{"Tandy 640x200, 4 colors, 4 banks", 2, 4, 640, 200, 160, 1, 3, 0, 0},
-	{"VGA 320x200, 256 colors, palette cycling", 8, 1, 320, 200, 320, 3, 3, 0, 1},
+	{"VGA 320x200x256, palette cycling", 8, 1, 320, 200, 320, 3, 3, 0, ANIM_CYCLE},
 	// 256 lines of 256 bytes fill the 64 KB exactly, so the start address
 	// wraps cleanly (320-byte lines do not: past the end they come back
 	// 256 bytes along, as on a VGA).
-	{"256x200, 256 colors: start address scroll, split at line 150", 8, 1, 256, 200, 256, 4, 3, 0, 2},
+	{"256x200x256: scroll, split at 150", 8, 1, 256, 200, 256, 4, 3, 0, ANIM_SCROLL},
 	{"Text 80x25, 16 colors, blink and cursor", 0, 0, 80, 25, 160, 1, 1, 1, 0},
+	{"Mystify", 0, 0, 0, 0, 0, 0, 0, 0, ANIM_MYSTIFY}, // the whole output
 };
 #define PAGES (sizeof pages / sizeof pages[0])
 static unsigned page;
@@ -181,15 +201,16 @@ static void lut_for(const page_t *p) {
 }
 
 static void text_page(void) {
-	bool wide = video_width() >= 1024;
-	unsigned rows = wide ? FONT_12X24_HEIGHT : FONT_10X20_HEIGHT;
-	const uint16_t *src = wide ? font_12x24 : font_10x20;
+	// The raster's font for this width, its cells too.
+	unsigned w = video_width(), cw = w / 80;
+	unsigned rows = w >= 1024 ? FONT_12X24_HEIGHT : w >= 800 ? FONT_10X20_HEIGHT : FONT_8X16_HEIGHT;
+	const uint16_t *src = w >= 1024 ? font_12x24 : w >= 800 ? font_10x20 : font_9x16;
 	for (unsigned i = 0; i < FONT_GLYPHS * rows; ++i) {
-		font_sram[i] = src[i]; // flash to SRAM: core 1 must not read flash
+		font_sram[i] = w == 640 ? font_8x16[i] : src[i]; // flash to SRAM: core 1 must not read flash
 	}
 	cells = (gfx_cells_t){
 		.mem = vmem, .mem_mask = 0xffff, .cols = 80, .rows = 25, .stride = 160, .cell_bytes = 2,
-		.font = font_sram, .font_rows = (uint8_t)rows, .glyph_w = wide ? 12 : 10, .cell_w = wide ? 12 : 10,
+		.font = font_sram, .font_rows = (uint8_t)rows, .glyph_w = (uint8_t)cw, .cell_w = (uint8_t)cw,
 		.blink_attr = true, .cursor_row = 3, .cursor_col = 10, .cursor_top = (uint8_t)(rows - 3),
 		.cursor_bottom = (uint8_t)(rows - 2), .lut = lut[0], .decoded = decoded,
 	};
@@ -228,10 +249,23 @@ static void text_page(void) {
 	guest.ctx = &cells;
 }
 
+// The text rows over the page while no menu is open.
+static uint32_t page_text_rows(void) {
+	return pages[page].anim == ANIM_MYSTIFY ? 0 : ROWS_STATUS;
+}
+
 static void page_show(unsigned n) {
 	page = n % PAGES;
 	const page_t *p = &pages[page];
 	video_set_guest(NULL); // core 1 off the old one before it changes
+	guest.frame = NULL;
+	video_set_text_rows(page_text_rows());
+	if (p->anim == ANIM_MYSTIFY) {
+		mystify_start(video_width(), video_height());
+		guest = (video_guest_t){.frame = gfx_lines_frame, .line = gfx_lines_line, .ctx = mystify_lines()};
+		video_set_guest(&guest);
+		return;
+	}
 	lut_for(p);
 	cycle_lut = 0;
 	anim_at = 0;
@@ -242,11 +276,12 @@ static void page_show(unsigned n) {
 			.mem = vmem, .mem_mask = 0xffff, .stride = p->stride, .bank_size = 0x2000, .bpp = p->bpp,
 			.banks = p->banks, .split = 0xffff, .lut = lut[0],
 		};
-		unsigned xs = p->xs, fit = video_width() / p->w;
-		gfx_place_center(&packed.place, video_width(), video_height(), p->w, p->h, xs < fit ? xs : fit, p->ys);
+		unsigned fit_x = video_width() / p->w, fit_y = video_height() / p->h;
+		gfx_place_center(&packed.place, video_width(), video_height(), p->w, p->h, p->xs < fit_x ? p->xs : fit_x,
+			p->ys < fit_y ? p->ys : fit_y);
 		memset(vmem, 0, sizeof vmem);
-		pattern(&packed, p->w, p->anim == 2 ? 256 : p->h); // page 7: the whole memory
-		if (p->anim == 2) {
+		pattern(&packed, p->w, p->anim == ANIM_SCROLL ? 256 : p->h); // page 7: the whole memory
+		if (p->anim == ANIM_SCROLL) {
 			packed.split = 150;
 		}
 		table_used = 0;
@@ -261,7 +296,9 @@ static void page_show(unsigned n) {
 
 static void animate(uint32_t now) {
 	const page_t *p = &pages[page];
-	if (p->anim == 1 && (int32_t)(now - anim_at) >= 0) {
+	if (p->anim == ANIM_MYSTIFY) {
+		mystify_poll();
+	} else if (p->anim == ANIM_CYCLE && (int32_t)(now - anim_at) >= 0) {
 		anim_at = now + 40;
 		// Colors 32-255 rotate by one: the next table filled, then switched.
 		uint16_t *from = lut[cycle_lut], *to = lut[cycle_lut ^ 1];
@@ -275,7 +312,7 @@ static void animate(uint32_t now) {
 		packed.lut = to;
 		table_used ^= 1;
 		gfx_packed_prepare(&packed, tables[table_used]);
-	} else if (p->anim == 2 && (int32_t)(now - anim_at) >= 0) {
+	} else if (p->anim == ANIM_SCROLL && (int32_t)(now - anim_at) >= 0) {
 		anim_at = now + 16;
 		packed.start = (packed.start + 256) & 0xffff;
 	}
@@ -296,6 +333,13 @@ static void animate(uint32_t now) {
 
 static uint32_t status_at;
 
+// The mode's name as monitors show it, e.g. "720x400 70 Hz".
+static const char *mode_text(char *text, size_t n) {
+	const uint32_t us = hstx_dvi_frame_us();
+	snprintf(text, n, "%ux%u %u Hz", video_width(), video_height(), (unsigned)((1000000u + us / 2) / us));
+	return text;
+}
+
 static void draw_status(uint32_t now) {
 	if ((int32_t)(now - status_at) < 0) {
 		return;
@@ -303,17 +347,89 @@ static void draw_status(uint32_t now) {
 	status_at = now + 500;
 	video_stats_t st = video_stats(); // the worst line since the last call
 	unsigned pct = st.cycles_budget ? st.max_line_cycles * 100u / st.cycles_budget : 0;
-	char text[COLS + 1];
-	snprintf(text, sizeof text, " %u/%u %s  core 1 %u%%  late %lu", page + 1, (unsigned)PAGES,
-		pages[page].name, pct, (unsigned long)st.late);
+	char text[COLS + 1], mode[24];
+	snprintf(text, sizeof text, " %u/%u %s  %s  core 1 %u%%  late %lu", page + 1, (unsigned)PAGES,
+		mode_text(mode, sizeof mode), pages[page].name, pct, (unsigned long)st.late);
 	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
+}
+
+// ---- the video mode ----
+
+static int mode_requested = -1;
+static video_mode_t mode_kept;  // the last one a key kept
+static bool mode_asking;        // the box is up
+static bool mode_keep;          // a key came
+static uint32_t mode_deadline;
+static unsigned mode_seconds;   // as drawn
+
+static void mode_box_clear(void) {
+	for (unsigned r = MODE_BOX_TOP; r < MODE_BOX_TOP + MODE_BOX_ROWS; ++r) {
+		screen_clear_line(&screen, r, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
+}
+
+static void mode_box_draw(unsigned seconds) {
+	char text[COLS + 1], mode[24];
+	mode_box_clear();
+	screen_frame(&screen, MODE_BOX_TOP, MODE_BOX_ROWS, "Video mode", PALETTE_TEXT, PALETTE_BACKGROUND,
+		settings_colors(&settings).status_bg);
+	snprintf(text, sizeof text, " %s: any key keeps it, M or F1-F6 tries another.",
+		mode_text(mode, sizeof mode));
+	screen_puts(&screen, PANEL_LEFT, MODE_BOX_TOP + 1, text, PALETTE_TEXT, PALETTE_BACKGROUND);
+	snprintf(text, sizeof text, " Back to the last one in %u s.", seconds);
+	screen_puts(&screen, PANEL_LEFT, MODE_BOX_TOP + 2, text, PALETTE_DIM, PALETTE_BACKGROUND);
+	mode_seconds = seconds;
+}
+
+static void mode_change(video_mode_t mode) {
+	video_set_mode(mode);
+	page_show(page); // placed for the new size
+	status_at = 0;
+}
+
+static void mode_done(void) {
+	mode_asking = false;
+	mode_box_clear();
+	video_set_text_rows(page_text_rows());
+}
+
+// On the pages, each main-loop pass: a mode asked for, and the question.
+static void mode_service(uint32_t now) {
+	if (mode_requested >= 0) {
+		video_mode_t mode = (video_mode_t)mode_requested;
+		mode_requested = -1;
+		mode_keep = false;
+		if (mode != video_mode()) {
+			mode_change(mode);
+		}
+		if (mode == mode_kept) {
+			mode_done();
+			return;
+		}
+		mode_asking = true;
+		mode_deadline = now + MODE_KEEP_MS;
+		mode_box_draw(MODE_KEEP_MS / 1000);
+		video_set_text_rows(page_text_rows() | ROWS(MODE_BOX_TOP, MODE_BOX_ROWS));
+	}
+	if (!mode_asking) {
+		return;
+	}
+	int32_t left = (int32_t)(mode_deadline - now);
+	if (mode_keep) {
+		mode_kept = video_mode();
+		mode_done();
+	} else if (left <= 0) {
+		mode_done();
+		mode_change(mode_kept);
+	} else if ((unsigned)(left + 999) / 1000 != mode_seconds) {
+		mode_box_draw((unsigned)(left + 999) / 1000);
+	}
 }
 
 // ---- the pages in the shell ----
 
 static int page_requested = -1;
-
 
 // The pages' keys (inside usbkbd_poll: the switch is the main loop's).
 static void on_key(void *ctx, const key_event_t *ev) {
@@ -321,7 +437,19 @@ static void on_key(void *ctx, const key_event_t *ev) {
 	if (!ev->down) {
 		return;
 	}
-	if (ev->usage >= USAGE_1 && ev->usage <= USAGE_8) {
+	if (ev->usage == USAGE_M) {
+		mode_requested = (int)((video_mode() + 1) % VIDEO_MODES);
+		return;
+	}
+	if (ev->usage >= USAGE_F1 && ev->usage < USAGE_F1 + VIDEO_MODES) {
+		mode_requested = ev->usage - USAGE_F1;
+		return;
+	}
+	if (mode_asking) {
+		mode_keep = true; // the answer, and no page's key
+		return;
+	}
+	if (ev->usage >= USAGE_1 && ev->usage <= USAGE_9) {
 		page_requested = ev->usage - USAGE_1;
 	} else if (ev->usage == USAGE_RIGHT || ev->usage == USAGE_SPACE) {
 		page_requested = (int)((page + 1) % PAGES);
@@ -331,7 +459,6 @@ static void on_key(void *ctx, const key_event_t *ev) {
 }
 
 static void pages_start(void) {
-	video_set_text_rows(ROWS_STATUS);
 	status_at = 0;
 	page_show(page);
 }
@@ -341,14 +468,14 @@ static void pages_cover(unsigned top, unsigned rows) {
 }
 
 static void pages_uncover(void) {
-	video_set_text_rows(ROWS_STATUS);
+	video_set_text_rows(page_text_rows());
 }
 
 static shell_config_t shell = {
 	.screen = &screen,
 	.title = "gfxtest: guest video composers on " GFXTEST_BOARD,
 	.menu_title = "gfxtest menu",
-	.menu_note = " Pages: 1-8, Left/Right or Space. The menu is text rows over the picture.",
+	.menu_note = " On the pages: 1-9, Left/Right, Space; M or F1-F6 change the video mode.",
 	.starts_now = "Any other key starts the test pages now.",
 	.countdown = "The test pages start in %u s.",
 	.guest_key = on_key,
@@ -364,6 +491,7 @@ int main(void) {
 	system_start_t start;
 	system_start(&(system_config_t){.name = "gfxtest"}, &start);
 	settings = start.settings;
+	mode_kept = video_mode();
 	system_show_palette(&settings);
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
@@ -381,6 +509,9 @@ int main(void) {
 			status_at = 0; // a hang report was over the status line
 		}
 		shell_mode_t mode = shell_poll();
+		if (mode == SHELL_GUEST) {
+			mode_service(to_ms_since_boot(get_absolute_time()));
+		}
 		if (mode == SHELL_GUEST && page_requested >= 0) {
 			unsigned n = (unsigned)page_requested;
 			page_requested = -1;

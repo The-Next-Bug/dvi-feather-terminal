@@ -1,11 +1,11 @@
 # gfxtest (bd c0e.4.5): the scanout engine's guest pictures on a board,
 # test pages through the composers of src/gfx (packed pixels: CGA, Tandy,
-# VGA mode 13h; character cells: PC text), with the status line, a menu
-# and the firmware update as text rows over them. Its start screen and
+# VGA mode 13h; character cells: PC text; lines: Mystify), with the status
+# line, a menu and the firmware update as text rows over them. Its start screen and
 # menu install FIRMWARE.UF2 (fwpanel), the way back to the terminal on
 # boards without BOOTSEL. Not in the default build (EXTRA):
 # PROGRAMS=gfxtest scripts/build.sh; not in the release ZIP.
-dvt_program(gfxtest SOURCES gfxtest.c COLD_CODE EXTRA)
+dvt_program(gfxtest SOURCES gfxtest.c mystify.c COLD_CODE EXTRA)
 target_compile_definitions(gfxtest PRIVATE
   GFXTEST_BOARD="${PICO_BOARD}"
   PICO_PRINTF_SUPPORT_FLOAT=0

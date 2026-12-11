@@ -359,6 +359,22 @@ static inline __attribute__((always_inline)) uint32_t *cells_pairs(const cells_r
 	return w;
 }
 
+// Cells 9 pixels wide at x1 (VGA text at 720 pixels, bd c0e.5.4), two at a
+// time: nine words, the middle one a pixel of each.
+static inline __attribute__((always_inline)) uint32_t *cells_nines(const cells_run_t *r, uint32_t *w, bool dup) {
+	for (unsigned col = 0; col + 1 < r->n; col += 2) {
+		uint32_t v = r->d[col], u = r->d[col + 1];
+		uint32_t bg0 = r->colors[v >> 20 & 15], diff0 = r->colors[v >> 16 & 15] ^ bg0;
+		uint32_t bg1 = r->colors[u >> 20 & 15], diff1 = r->colors[u >> 16 & 15] ^ bg1;
+		unsigned b0 = cell_bits(r, v, dup), b1 = cell_bits(r, u, dup);
+		w = cell_pairs(w, b0, bg0, diff0, 4);
+		*w++ = ((bg0 ^ (diff0 & pair_masks[b0 >> 8 & 1])) & 0xffff) |
+			((bg1 ^ (diff1 & pair_masks[(b1 & 1) << 1])) & 0xffff0000);
+		w = cell_pairs(w, b1 >> 1, bg1, diff1, 4);
+	}
+	return w;
+}
+
 // Cell col's pixels from q with these bits, at any width and scale (the
 // slow path, and the cursor's cell drawn again).
 static uint16_t *cell_pixels(uint16_t *q, uint32_t v, unsigned bits, const cells_run_t *r, unsigned cw,
@@ -404,6 +420,8 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 		q = (uint16_t *)(void *)cells_pairs(&r, w, 4, false);
 	} else if (xs == 1 && cw == 10 && !dup) {
 		q = (uint16_t *)(void *)cells_pairs(&r, w, 5, false);
+	} else if (xs == 1 && cw == 9 && !(r.n & 1)) {
+		q = (uint16_t *)(void *)(dup ? cells_nines(&r, w, true) : cells_nines(&r, w, false));
 	} else if (xs == 1 && !(cw & 1)) {
 		q = (uint16_t *)(void *)cells_pairs(&r, w, cw / 2, dup);
 	} else if (xs == 2) {
@@ -417,7 +435,7 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 		}
 		q = (uint16_t *)(void *)w;
 	} else {
-		// Odd widths (VGA's 9) and other scales: a pixel at a time.
+		// Other odd widths and scales: a pixel at a time.
 		for (unsigned col = 0; col < r.n; ++col) {
 			q = cell_pixels(q, r.d[col], cell_bits(&r, r.d[col], dup), &r, cw, xs);
 		}
