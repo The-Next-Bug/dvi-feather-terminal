@@ -63,7 +63,7 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	settings_load(slots, &start->settings, &save_target);
 	const settings_t *s = &start->settings;
 
-	video_init(SETTINGS_DISPLAY_WIDTH(s->display));
+	video_init(s->display == SETTINGS_DISPLAY_1024 ? VIDEO_MODE_1024X600 : VIDEO_MODE_800X600);
 	// The PSRAM's timing for the new clock; it leaves the flash's XIP set
 	// up for the boot clock, so first.
 	start->psram = extram_retime();

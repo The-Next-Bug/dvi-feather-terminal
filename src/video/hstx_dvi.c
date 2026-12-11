@@ -17,13 +17,13 @@
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/vreg.h"
 
-// The two modes, [0] 800x600, [1] 1024x600 (hstx_dvi_select). In SRAM,
-// as hstx_timing: chosen before the clock change, when check_sram_only.py
-// allows no flash reads.
-static hstx_timing_t modes[2] = {
+// The modes (hstx_dvi_select). In SRAM, as hstx_timing: chosen before the
+// clock change, when check_sram_only.py allows no flash reads. Every
+// pll_khz must come out of the 12 MHz crystal exactly (hstx_clock).
+static hstx_timing_t modes[VIDEO_MODES] = {
 	// What libdvi's dvi_timing_800x600p_60hz sends (and monitors took from
 	// PicoDVI): VESA's except a 44-pixel front porch and negative syncs.
-	{ 44, 128, 88, 800, 1, 4, 23, 600, false, false, 400000, BOARD_SYS_KHZ },
+	[VIDEO_MODE_800X600] = { 44, 128, 88, 800, 1, 4, 23, 600, false, false, 400000, BOARD_SYS_KHZ },
 	// CVT reduced blanking 1024x600 60 Hz (+hsync, -vsync; 10 lines of
 	// vsync: no standard aspect ratio): 1184 x 619 at 44 MHz, 60.03 Hz.
 	// The panels' own 1344 x 635 at 51.2 MHz (clk_hstx 256 MHz) gave a
@@ -31,17 +31,24 @@ static hstx_timing_t modes[2] = {
 	// nothing at 1.30 V (bd cpx.4). clk_sys 432 MHz needed 1.35 V and then
 	// went without a picture after waking (cpx.5); with qur.22's compose
 	// core 1 took 42% of a 132-column line at 432, 49% at 384.
-	{ 48, 32, 80, 1024, 3, 10, 6, 600, true, false, 440000, BOARD_SYS_KHZ },
+	[VIDEO_MODE_1024X600] = { 48, 32, 80, 1024, 3, 10, 6, 600, true, false, 440000, BOARD_SYS_KHZ },
+	// VGA's (VESA DMT): 800 x 525, -hsync -vsync. Its 25.175 MHz is out of
+	// the PLL's reach; 25.2 MHz is 0.1% fast, 60.00 Hz.
+	[VIDEO_MODE_640X480] = { 16, 96, 48, 640, 10, 2, 33, 480, false, false, 252000, BOARD_SYS_KHZ },
+	// VGA's text timing: 900 x 449, -hsync +vsync (the polarity told old
+	// monitors 400 lines from 480); 28.32 MHz for 28.322, 70.08 Hz.
+	[VIDEO_MODE_720X400] = { 18, 108, 54, 720, 12, 2, 35, 400, false, true, 283200, BOARD_SYS_KHZ },
+	// CEA-861 480p (VIC 2, 3): 858 x 525 at 27 MHz, 59.94 Hz, both syncs
+	// negative, as 576p (VIC 17, 18): 864 x 625, 50 Hz.
+	[VIDEO_MODE_720X480] = { 16, 62, 60, 720, 9, 6, 30, 480, false, false, 270000, BOARD_SYS_KHZ },
+	[VIDEO_MODE_720X576] = { 12, 64, 68, 720, 5, 5, 39, 576, false, false, 270000, BOARD_SYS_KHZ },
 };
 
-#if DVI_DEFAULT_WIDTH != 800 && DVI_DEFAULT_WIDTH != 1024
-#error "DVI_DEFAULT_WIDTH: 800 or 1024"
-#endif
 hstx_timing_t hstx_timing =
 	{ 44, 128, 88, 800, 1, 4, 23, 600, false, false, 400000, BOARD_SYS_KHZ }; // until selected
 
-void hstx_dvi_select(unsigned width) {
-	hstx_timing = modes[width == 1024];
+void hstx_dvi_select(video_mode_t mode) {
+	hstx_timing = modes[(unsigned)mode < VIDEO_MODES ? mode : VIDEO_MODE_800X600];
 }
 
 volatile uint32_t hstx_dvi_frames;
@@ -148,6 +155,20 @@ static void __not_in_flash_func(setup_dma)(void) {
 	pixels_next = false;
 }
 
+// PLL_SYS at t->pll_khz and clk_hstx, half of it; nothing else runs from
+// either once split_clocks is done.
+static void hstx_clock(const hstx_timing_t *t) {
+	uint vco, pd1, pd2;
+	if (!check_sys_clock_khz(t->pll_khz, &vco, &pd1, &pd2)) {
+		panic("PLL_SYS %lu kHz", (unsigned long)t->pll_khz);
+	}
+	// clk_hstx off while its PLL changes, then half of it.
+	clock_stop(clk_hstx);
+	pll_init(pll_sys, 1, vco, pd1, pd2);
+	clock_configure_int_divider(clk_hstx, 0, CLOCKS_CLK_HSTX_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS,
+		t->pll_khz * 1000u, 2);
+}
+
 // clk_sys from PLL_USB at t->sys_khz, PLL_SYS at t->pll_khz for clk_hstx
 // alone (bd cpx.1, cpx.4). clk_usb and clk_adc stay at 48 MHz, divided from
 // PLL_USB. clk_peri's divider has only 2 bits (1-3; an 8 wrote 0, which
@@ -172,12 +193,31 @@ static void split_clocks(const hstx_timing_t *t) {
 		panic("clk_peri from %lu kHz", (unsigned long)t->sys_khz);
 	}
 	clock_configure_int_divider(clk_peri, 0, CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB, sys_hz, peri_div);
-	if (!check_sys_clock_khz(t->pll_khz, &vco, &pd1, &pd2)) {
-		panic("PLL_SYS %lu kHz", (unsigned long)t->pll_khz);
-	}
-	pll_init(pll_sys, 1, vco, pd1, pd2);
+	hstx_clock(t);
 	clock_configure_undivided(clk_sys, CLOCKS_CLK_SYS_CTRL_SRC_VALUE_CLKSRC_CLK_SYS_AUX,
 		CLOCKS_CLK_SYS_CTRL_AUXSRC_VALUE_CLKSRC_PLL_USB, sys_hz);
+}
+
+// What the interrupt goes by: the command lists and the frame's parts.
+static void load_timing(const hstx_timing_t *t) {
+	build_lists(t);
+	v_sync_start = t->v_front;
+	v_sync_end = v_sync_start + t->v_sync;
+	v_active_start = v_sync_end + t->v_back;
+	v_total = v_active_start + t->v_active;
+	pixel_words = t->h_active / 2;
+}
+
+// Connect the HSTX to the pins, or leave them undriven (pads' output
+// disable): to the monitor, as if the cable were pulled.
+static void __not_in_flash_func(pins_connect)(bool on) {
+	for (uint gpio = BOARD_HSTX_FIRST_PIN; gpio < BOARD_HSTX_FIRST_PIN + 8; ++gpio) {
+		if (on) {
+			hw_clear_bits(&pads_bank0_hw->io[gpio], PADS_BANK0_GPIO0_OD_BITS);
+		} else {
+			hw_set_bits(&pads_bank0_hw->io[gpio], PADS_BANK0_GPIO0_OD_BITS);
+		}
+	}
 }
 
 void hstx_dvi_init(void) {
@@ -187,17 +227,7 @@ void hstx_dvi_init(void) {
 	vreg_set_voltage(VREG_VOLTAGE_1_30);
 	sleep_ms(10);
 	split_clocks(t);
-	// clk_hstx runs undivided from clk_sys after boot; the HSTX wants half
-	// of PLL_SYS.
-	clock_configure_int_divider(clk_hstx, 0, CLOCKS_CLK_HSTX_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS,
-		t->pll_khz * 1000u, 2);
-
-	build_lists(t);
-	v_sync_start = t->v_front;
-	v_sync_end = v_sync_start + t->v_sync;
-	v_active_start = v_sync_end + t->v_back;
-	v_total = v_active_start + t->v_active;
-	pixel_words = t->h_active / 2;
+	load_timing(t);
 
 	// RGB565, two pixels per word, the first in the low half. Each lane
 	// takes the top NBITS + 1 bits of the rotated pixel: red (lane 2) is
@@ -244,18 +274,6 @@ void hstx_dvi_init(void) {
 		dma_ch[i] = (uint)dma_claim_unused_channel(true);
 	}
 	setup_dma();
-}
-
-// Connect the HSTX to the pins, or leave them undriven (pads' output
-// disable): to the monitor, as if the cable were pulled.
-static void __not_in_flash_func(pins_connect)(bool on) {
-	for (uint gpio = BOARD_HSTX_FIRST_PIN; gpio < BOARD_HSTX_FIRST_PIN + 8; ++gpio) {
-		if (on) {
-			hw_clear_bits(&pads_bank0_hw->io[gpio], PADS_BANK0_GPIO0_OD_BITS);
-		} else {
-			hw_set_bits(&pads_bank0_hw->io[gpio], PADS_BANK0_GPIO0_OD_BITS);
-		}
-	}
 }
 
 void hstx_dvi_start(hstx_line_fn fn) {
@@ -306,12 +324,18 @@ void __not_in_flash_func(hstx_dvi_resume)(void) {
 	// The pins once the HSTX sends whole lines, so the monitor never sees a
 	// signal starting mid-line (as pico_hdmi's resync: bd cpx.5). The
 	// interrupt, on this core, moves `line` on as each one is queued (a
-	// line is ~25 us; 1 ms at most, so a stalled DMA cannot hang core 1).
+	// line is ~32 us; 1 ms at most, so a stalled DMA cannot hang core 1).
 	uint64_t until = time_us_64() + 1000;
 	while (*(volatile uint *)&line < 4 && time_us_64() < until) {
 		tight_loop_contents();
 	}
 	pins_connect(true);
+}
+
+void hstx_dvi_change(video_mode_t mode) {
+	hstx_dvi_select(mode);
+	hstx_clock(&hstx_timing);
+	load_timing(&hstx_timing);
 }
 
 uint32_t hstx_dvi_frame_us(void) {

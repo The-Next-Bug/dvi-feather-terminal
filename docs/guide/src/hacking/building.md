@@ -200,7 +200,8 @@ with `PROGRAMS=gfxtest` (not in CI or the release ZIP).
 
 | CMake option | Default | Meaning |
 |---|---|---|
-| `DVI_MODE` | the board's, else `1024x600` | the Display setting's default until one is saved, and `hstx_test`'s mode: `1024x600` or `800x600` |
+| `DVI_MODE` | the board's, else `1024x600` | the Display setting's default until one is saved, and the mode `hstx_test` starts in: `1024x600` or `800x600` |
+| `HSTX_TEST_MODE` | `DVI_MODE`'s | the mode `hstx_test` starts in, if not that: also `640x480`, `720x400`, `720x480`, `720x576` |
 | `STARTUP_LOGO` | ON | the startup logo |
 | `LOGO_IMAGE` | `assets/logo/ColorLogo-576.png` | the logo's PNG: non-interlaced 8-bit, at most 800x576, a multiple of 8 wide, one hue on black |
 | `LOGO_MS` | 10000 | how long the logo shows, in ms |

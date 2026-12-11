@@ -1,7 +1,7 @@
 #include "splash.h"
 
 bool splash_check(const splash_image_t *img) {
-	if (img->width % 2 || img->width > raster_width() || img->height > SPLASH_HEIGHT) {
+	if (img->width % 2 || img->width > raster_width() || img->height > splash_height()) {
 		return false;
 	}
 	size_t pixels = 0;
@@ -19,7 +19,7 @@ splash_decoder_t splash_decoder_init(const splash_image_t *img, const uint8_t *d
 		.height = img->height,
 		// Even, so the image starts on a whole word of pixels.
 		.x0 = (uint16_t)((raster_width() - img->width) / 4 * 2),
-		.y0 = (uint16_t)((SPLASH_HEIGHT - img->height) / 2),
+		.y0 = (uint16_t)((splash_height() - img->height) / 2),
 	};
 	return d;
 }

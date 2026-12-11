@@ -62,4 +62,9 @@ mode.
 test pattern instead of the terminal: a border on the outermost pixels,
 the 64 basic colors, a 1-pixel checkerboard with a moving line, and level
 ramps; the serial port prints the clocks and the frame rate every second.
-It shows the build's default mode.
+It starts in the build's default mode. A key sent to the serial port
+(115200 baud, 8N1) restarts it in another, to see what a monitor or a
+capture device takes: 1 800x600, 2 1024x600, 3 640x480 (60 Hz),
+4 720x400 (70 Hz), 5 720x480 (59.94 Hz), 6 720x576 (50 Hz). The terminal
+itself only has the first two so far. [gfxtest](../hacking/building.md#gfxtest)
+changes between them from the keyboard.

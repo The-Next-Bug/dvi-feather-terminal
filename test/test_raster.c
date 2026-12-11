@@ -90,7 +90,7 @@ static unsigned mismatches(unsigned row, raster_layout_t l) {
 	const screen_line_t *line = screen_line(&s, row);
 	render(line, l, 0);
 	unsigned bad = 0;
-	for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+	for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 		for (unsigned x = 0; x < raster_width(); ++x) {
 			bad += shown(l, sy, x) != wanted(line, l, sy, x);
 		}
@@ -100,8 +100,14 @@ static unsigned mismatches(unsigned row, raster_layout_t l) {
 
 static void test_layout(void) {
 	CHECK_EQ(raster_layout(80), RASTER_80);
-	CHECK_EQ(raster_layout(132), RASTER_132);
-	if (raster_width() == RASTER_WIDTH_1024) {
+	CHECK_EQ(raster_layout(132), raster_width() >= 800 ? RASTER_132 : RASTER_80);
+	if (raster_width() < RASTER_WIDTH_800) {
+		CHECK_EQ(raster_layouts(), 1);
+		CHECK_EQ(raster_cell_width(RASTER_80), raster_width() == 640 ? 8 : 9);
+		CHECK_EQ(raster_x_offset(RASTER_80), 0);
+		CHECK_EQ(raster_row_height(), raster_height() == 400 ? 16 : raster_height() == 480 ? 19 : 23);
+		CHECK_EQ(raster_pad_top(RASTER_80), raster_height() == 400 ? 0 : raster_height() == 480 ? 1 : 3);
+	} else if (raster_width() == RASTER_WIDTH_1024) {
 		CHECK_EQ(raster_cell_width(RASTER_80), 12);
 		CHECK_EQ(raster_x_offset(RASTER_80), 32); // centered
 		CHECK_EQ(raster_cell_width(RASTER_132), 7);
@@ -114,23 +120,28 @@ static void test_layout(void) {
 		CHECK_EQ(raster_x_offset(RASTER_132), 4); // centered
 		CHECK_EQ(raster_pad_top(RASTER_80), 2); // 20 glyph rows in 24
 	}
-	CHECK_EQ(raster_x_offset(RASTER_132) * 2 + 132 * raster_cell_width(RASTER_132), raster_width());
 	CHECK_EQ(raster_x_offset(RASTER_80) * 2 + 80 * raster_cell_width(RASTER_80), raster_width());
-	CHECK_EQ(SCREEN_ROWS * RASTER_ROW_HEIGHT, RASTER_ACTIVE_HEIGHT);
-	CHECK_EQ(raster_pad_top(RASTER_132), 0); // 12 rows doubled fill them
+	// The rows fit, and no taller ones would.
+	CHECK(SCREEN_ROWS * raster_row_height() <= raster_height());
+	CHECK(SCREEN_ROWS * (raster_row_height() + 1) > raster_height());
 	CHECK(raster_has_bold_face(RASTER_80));
-	CHECK(!raster_has_bold_face(RASTER_132));
+	if (raster_layouts() > RASTER_132) {
+		CHECK_EQ(raster_x_offset(RASTER_132) * 2 + 132 * raster_cell_width(RASTER_132), raster_width());
+		CHECK_EQ(SCREEN_ROWS * raster_row_height(), raster_height());
+		CHECK_EQ(raster_pad_top(RASTER_132), 0); // 12 rows doubled fill them
+		CHECK(!raster_has_bold_face(RASTER_132));
+	}
 	// Scanlines map onto top padding, every glyph row in order, bottom padding.
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		unsigned rows = raster_font_rows(l), top = raster_pad_top(l), k = raster_font_scale(l);
 		CHECK(rows + 2 <= RASTER_STORED_ROWS);
 		// The cells fit a stored row, with the byte after the last one's
 		// start (raster_cell_bits reads two, put_cell_bits writes two).
 		CHECK((raster_cols(l) * raster_cell_width(l) - 1) / 8 < RASTER_ROW_BYTES);
 		CHECK((raster_cols(l) - 1) * raster_cell_width(l) / 8 + 1 < RASTER_ROW_BYTES);
-		CHECK(top + rows * k <= RASTER_ROW_HEIGHT); // padding may be empty (6x12)
+		CHECK(top + rows * k <= raster_row_height()); // padding may be empty (6x12)
 		CHECK_EQ(raster_x_offset(l) % 2, 0); // cells start on whole words
-		for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+		for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 			unsigned want = sy < top ? 0 : sy < top + rows * k ? (sy - top) / k + 1 : rows + 1;
 			CHECK_EQ(raster_stored_row(l, sy), want);
 		}
@@ -140,7 +151,7 @@ static void test_layout(void) {
 // Any fg/bg per cell is exact, in both widths: neighboring cells no longer
 // share color levels.
 static void test_any_colors_exact(void) {
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
 		screen_init(&s, cols, 0, 0);
 		for (unsigned c = 0; c < cols; ++c) {
@@ -162,7 +173,7 @@ static void test_any_colors_exact(void) {
 }
 
 static void test_glyph_bits(void) {
-	const unsigned w80 = raster_cell_width(RASTER_80), w132 = raster_cell_width(RASTER_132);
+	const unsigned w80 = raster_cell_width(RASTER_80), w132 = raster_cell_width(RASTER_132); // w132 from 800 wide
 	const unsigned rows80 = raster_font_rows(RASTER_80);
 	screen_init(&s, 80, RGB222(2, 2, 2), 0);
 	screen_put(&s, 0, 0, 'A', RGB222(3, 0, 0), RGB222(0, 0, 1));
@@ -178,6 +189,16 @@ static void test_glyph_bits(void) {
 	}
 	if (raster_width() == RASTER_WIDTH_1024) {
 		CHECK_EQ(raster_glyph_row(RASTER_80, false, 'A', 4), font_12x24['A' * FONT_12X24_HEIGHT + 4]);
+	} else if (raster_width() == 640) {
+		CHECK_EQ(raster_glyph_row(RASTER_80, false, 'A', 4), font_8x16['A' * FONT_8X16_HEIGHT + 4]);
+	} else if (raster_width() == 720) {
+		// The 9th column: blank in a letter, carried on in line drawing.
+		unsigned h_row = 0;
+		for (unsigned gy = 0; gy < FONT_8X16_HEIGHT; ++gy) {
+			CHECK_EQ(raster_glyph_row(RASTER_80, false, 'A', gy), font_8x16['A' * FONT_8X16_HEIGHT + gy]);
+			h_row |= raster_glyph_row(RASTER_80, false, GLYPH_DEC_GRAPHICS('q'), gy); // ─
+		}
+		CHECK_EQ(h_row, 0x1ffu);
 	} else {
 		CHECK_EQ(raster_glyph_row(RASTER_80, false, 'A', 4), font_10x20['A' * FONT_10X20_HEIGHT + 4]);
 	}
@@ -186,6 +207,9 @@ static void test_glyph_bits(void) {
 	// Padding rows above and below the glyph are blank.
 	CHECK_EQ(raster_cell_bits(out.bits[0], w80, 0), 0);
 	CHECK_EQ(raster_cell_bits(out.bits[rows80 + 1], w80, 0), 0);
+	if (raster_layouts() == 1) {
+		return;
+	}
 	// 6- or 7-pixel cells keep only their bits; the 8-bit font is widened
 	// as copied.
 	screen_init(&s, 132, RGB222(2, 2, 2), 0);
@@ -228,8 +252,8 @@ static void fill_busy(unsigned cols, unsigned seed) {
 }
 
 static void test_render_over(void) {
-	for (raster_layout_t from = 0; from < RASTER_LAYOUTS; ++from) {
-		for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t from = 0; from < raster_layouts(); ++from) {
+		for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 			for (unsigned flags = 0; flags < 4; ++flags) {
 				fill_busy(raster_cols(l), 2);
 				memset(&fresh, 0, sizeof fresh);
@@ -251,6 +275,9 @@ static void test_render_over(void) {
 			}
 		}
 	}
+	if (raster_layouts() == 1) {
+		return;
+	}
 	// A cell's neighbors keep their pixels when it changes.
 	screen_init(&s, 132, RGB222(2, 2, 2), 0);
 	for (unsigned c = 0; c < 132; ++c) {
@@ -266,12 +293,12 @@ static void test_render_over(void) {
 }
 
 static void test_border_is_black(void) {
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
 		screen_init(&s, cols, RGB222(3, 3, 3), RGB222(3, 3, 3));
 		render(screen_line(&s, 0), l, 0);
 		const unsigned x0 = raster_x_offset(l), x_end = x0 + cols * raster_cell_width(l);
-		for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+		for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 			for (unsigned x = 0; x < raster_width(); ++x) {
 				CHECK_EQ(shown(l, sy, x), x >= x0 && x < x_end ? RGB222(3, 3, 3) : 0);
 			}
@@ -286,7 +313,7 @@ static void test_connectors_join(void) {
 	static const uint8_t verticals[] = {
 		GLYPH_DEC_GRAPHICS('x'), GLYPH_DEC_GRAPHICS('n'), GLYPH_DOUBLE_V, GLYPH_FULL_BLOCK,
 	};
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
 		unsigned x0 = raster_x_offset(l), w = raster_cell_width(l);
 		screen_init(&s, cols, RGB222(2, 2, 2), 0);
@@ -297,7 +324,7 @@ static void test_connectors_join(void) {
 		for (unsigned i = 0; i < sizeof verticals; ++i) {
 			// Some column of the glyph is lit on every scanline.
 			unsigned always = (1u << w) - 1;
-			for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+			for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 				unsigned lit = 0;
 				for (unsigned b = 0; b < w; ++b) {
 					lit |= (shown(l, sy, x0 + i * w + b) != 0) << b;
@@ -311,7 +338,7 @@ static void test_connectors_join(void) {
 		screen_puts(&s, 0, 0, "\xc5\xc9gjpqy|", RGB222(2, 2, 2), 0); // Å É descenders and a bar
 		render(screen_line(&s, 0), l, 0);
 		unsigned top = raster_pad_top(l), height = raster_glyph_height(l);
-		for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+		for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 			if (sy >= top && sy < top + height) {
 				continue;
 			}
@@ -325,7 +352,7 @@ static void test_connectors_join(void) {
 // Double-line box drawing is double in every font (qur.11: the Terminus
 // console fonts map it to the single lines, so font_gen.py draws it).
 static void test_double_lines(void) {
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		unsigned rows = raster_font_rows(l), h_lines = 0, v_lines = 0;
 		for (unsigned r = 0; r < rows; ++r) {
 			h_lines += raster_glyph_row(l, false, GLYPH_DOUBLE_H, r) != 0;
@@ -342,7 +369,7 @@ static void test_double_lines(void) {
 // cell becomes a block of the fg, a glyph's pixels swap fg and bg. Other
 // cells are untouched.
 static void test_cursor_inverts_cell(void) {
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
 		unsigned x0 = raster_x_offset(l), w = raster_cell_width(l);
 		const uint8_t fg = RGB222(2, 2, 2), bg = RGB222(0, 0, 1);
@@ -350,7 +377,7 @@ static void test_cursor_inverts_cell(void) {
 		screen_put(&s, 6, 0, 'H', fg, bg);
 		const screen_line_t *line = screen_line(&s, 0);
 		render(line, l, 0);
-		for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+		for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 			for (unsigned i = 0; i < w; ++i) {
 				unsigned x5 = x0 + 5 * w + i, x6 = x0 + 6 * w + i;
 				unsigned inv = wanted(line, l, sy, x6) == fg ? bg : fg;
@@ -369,7 +396,7 @@ static void test_cursor_inverts_cell(void) {
 // Underline: the glyph's bottom row lit across the whole cell in the fg, so
 // underlined runs join up.
 static void test_underline(void) {
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
 		unsigned x0 = raster_x_offset(l), w = raster_cell_width(l);
 		// The bottom glyph row covers raster_font_scale scanlines.
@@ -384,7 +411,7 @@ static void test_underline(void) {
 				CHECK_EQ(shown(l, bottom - i, x), RGB222(0, 3, 0));
 			}
 			CHECK_EQ(shown(l, bottom - k, x), 0);
-			if (bottom + 1 < RASTER_ROW_HEIGHT) {
+			if (bottom + 1 < raster_row_height()) {
 				CHECK_EQ(shown(l, bottom + 1, x), 0);
 			}
 		}
@@ -403,21 +430,21 @@ static void test_blink(void) {
 	CHECK(raster_render_line(&out, screen_line(&s, 0), RASTER_80, 0));
 	render(screen_line(&s, 0), RASTER_80, 0);
 	unsigned lit = 0;
-	for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+	for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 		for (unsigned x = x0 + w; x < x0 + 2 * w; ++x) {
 			lit += shown(RASTER_80, sy, x) != 0;
 		}
 	}
 	CHECK(lit > 0);
 	render(screen_line(&s, 0), RASTER_80, RASTER_BLINK_OFF);
-	for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+	for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 		for (unsigned x = x0 + w; x < x0 + 2 * w; ++x) {
 			CHECK_EQ(shown(RASTER_80, sy, x), 0);
 		}
 	}
 	// The non-blinking neighbor is unaffected.
 	lit = 0;
-	for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+	for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 		for (unsigned x = x0; x < x0 + w; ++x) {
 			lit += shown(RASTER_80, sy, x) != 0;
 		}
@@ -429,7 +456,7 @@ static void test_blink(void) {
 // normal glyph, bold being only the brighter color. Line-drawing glyphs keep their shape so they
 // still join.
 static void test_bold(void) {
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
 		unsigned x0 = raster_x_offset(l), w = raster_cell_width(l);
 		unsigned rows = raster_font_rows(l), top = raster_pad_top(l), k = raster_font_scale(l);
@@ -450,14 +477,14 @@ static void test_bold(void) {
 	}
 	// Bold 'm' (qur.9): its stems stay apart and the gap column stays clear,
 	// in both widths.
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
 		unsigned x0 = raster_x_offset(l), w = raster_cell_width(l);
 		screen_init(&s, cols, RGB222(2, 2, 2), 0);
 		screen_put_attr(&s, 0, 0, 'm', RGB222(3, 3, 3), 0, SCREEN_ATTR_BOLD);
 		render(screen_line(&s, 0), l, 0);
 		unsigned gaps = 0;
-		for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+		for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 			CHECK_EQ(shown(l, sy, x0 + w - 1), 0);
 			unsigned lit = 0;
 			for (unsigned i = 0; i < w; ++i) {
@@ -480,7 +507,7 @@ static void test_reverse(void) {
 	// A blank cell shows the (old) fg everywhere; a glyph pixel shows black.
 	CHECK_EQ(shown(RASTER_80, 0, x0 + 10 * w), RGB222(2, 2, 2));
 	unsigned dark = 0;
-	for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+	for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 		for (unsigned x = x0; x < x0 + w; ++x) {
 			dark += shown(RASTER_80, sy, x) == 0;
 		}
@@ -491,14 +518,14 @@ static void test_reverse(void) {
 // A blanked line (a slot a scroll reuses) shows one color over every cell,
 // whatever it held, with the border black.
 static void test_blank_line(void) {
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		fill_busy(raster_cols(l), 3);
 		render(screen_line(&s, 0), l, 0);
 		raster_blank_line(&out, RGB222(0, 1, 1));
 		composed.valid = false;
 		const unsigned x0 = raster_x_offset(l), x_end = x0 + raster_cols(l) * raster_cell_width(l);
 		unsigned bad = 0;
-		for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+		for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 			for (unsigned x = 0; x < raster_width(); ++x) {
 				bad += shown(l, sy, x) != (x >= x0 && x < x_end ? RGB222(0, 1, 1) : 0);
 			}
@@ -512,7 +539,7 @@ static void test_blank_line(void) {
 // The demo screen, the xterm colors as adjacent backgrounds included, is
 // pixel-exact in both widths.
 static void test_demo(void) {
-	for (raster_layout_t l = 0; l < RASTER_LAYOUTS; ++l) {
+	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		const unsigned cols = raster_cols(l);
 		demo_draw(&s, cols, "800x600p60", raster_font_name(l), " status");
 		unsigned bad = 0;
@@ -523,11 +550,34 @@ static void test_demo(void) {
 	}
 }
 
+// A 132-column screen where only 80 fit shows its first 80; sizes there are
+// no fonts for are 800x600.
+static void test_set_size(void) {
+	const unsigned w = raster_width(), h = raster_height();
+	raster_set_size(640, 480);
+	screen_init(&s, 132, RGB222(2, 2, 2), 0);
+	for (unsigned c = 0; c < 132; ++c) {
+		screen_put(&s, c, 0, (uint8_t)(0x21 + c % 94), (uint8_t)c, (uint8_t)(c * 3));
+	}
+	CHECK_EQ(mismatches(0, raster_layout(s.cols)), 0);
+	static const uint16_t wrong[][2] = {{0, 0}, {1024, 480}, {800, 480}, {720, 399}, {640, 601}, {1280, 600}};
+	for (unsigned i = 0; i < sizeof wrong / sizeof wrong[0]; ++i) {
+		raster_set_size(wrong[i][0], wrong[i][1]);
+		CHECK_EQ(raster_width(), 800);
+		CHECK_EQ(raster_height(), 600);
+		CHECK_EQ(raster_row_height(), 24);
+	}
+	raster_set_size(w, h);
+}
+
 int main(void) {
-	// Every test at both widths (bd cpx.6: the Display setting picks one at
-	// boot).
-	for (unsigned i = 0; i < 2; ++i) {
-		raster_set_width(i ? RASTER_WIDTH_1024 : RASTER_WIDTH_800);
+	// Every test in every mode's size (video_mode.h).
+	static const uint16_t sizes[][2] = {{800, 600}, {1024, 600}, {640, 480}, {720, 400}, {720, 480}, {720, 576}};
+	for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+		raster_set_size(sizes[i][0], sizes[i][1]);
+		CHECK_EQ(raster_width(), sizes[i][0]);
+		CHECK_EQ(raster_height(), sizes[i][1]);
+		RUN(test_set_size);
 		RUN(test_layout);
 		RUN(test_any_colors_exact);
 		RUN(test_glyph_bits);

@@ -199,6 +199,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
   -> in CP/M mode the Z80 in 10 ms slices, unthrottled (new core 0 work
   costs Z80 speed). Its stack is 2 KB: big scratch arrays are static.
+- Video modes have IDs (`src/video/video_mode.h`): besides the Display
+  setting's two, 640x480, 720x400, 720x480 and 720x576 (hstx_test's keys
+  1-6, gfxtest's M), 80 columns of 8x16 only, text rows
+  `raster_row_height()` high. `video_set_mode` changes mode while running:
+  core 1 stops the output and waits while core 0 retunes PLL_SYS and
+  renders everything again.
 - Clocks: clk_sys 384 MHz from PLL_USB (`BOARD_SYS_KHZ`, multiple of 48
   MHz; the Feathers 336, as two hard-faulted at random at 400 MHz) at
   1.30 V; PLL_SYS 440/400 MHz feeds only clk_hstx (5 x the pixel clock).
@@ -323,13 +329,13 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-08) | `__end__` | Headroom |
+| Build (2026-12-11) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007de98 | ~6.5 KB |
-| feather-rp2350-hstx | 0x2007deb0 | ~6.5 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e848 | ~4 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x20066674 | ~100 KB |
-| frankless | 0x2006ac98 | ~83 KB |
+| pico2-dvi-sock | 0x2007e66c | ~4.4 KB |
+| feather-rp2350-hstx | 0x2007e68c | ~4.4 KB |
+| feather-rp2350-hstx-adalogger | 0x2007f01c | ~2 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x20066e58 | ~100 KB |
+| frankless | 0x2006b4a4 | ~83 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

@@ -16,6 +16,10 @@
 //              columns (16-bit rows)
 //   font_132_7 font_132 widened to 7 pixels: a blank 7th column, which line
 //              drawing, blocks and shades carry on into
+// and for the 640- and 720-pixel-wide modes (bd c0e.5.2), 80 columns:
+//   font_8x16, font_8x16_bold  Terminus 8x16 and its bold face
+//   font_9x16, font_9x16_bold  the same with a 9th column, as font_132_7's
+//              7th (16-bit rows)
 //
 // Glyph codes, as stored in the screen buffer (the same in both fonts):
 //   0x00        blank
@@ -26,7 +30,7 @@
 //   0xA0-0xFF   Latin-1
 //
 // Layout is glyph-major: font[glyph * height + row], one byte per glyph
-// row (16 bits for the 10x20 and 12x24 fonts), least-significant bit = leftmost
+// row (16 bits for the fonts wider than 8), least-significant bit = leftmost
 // pixel; only the low `width` bits are used.
 
 #define FONT_GLYPHS 256
@@ -34,6 +38,7 @@
 #define FONT_132_HEIGHT 12
 #define FONT_132_SCALE 2 // scanlines per glyph row: 6x12 fills the 24-scanline rows
 #define FONT_12X24_HEIGHT 24
+#define FONT_8X16_HEIGHT 16 // font_9x16 too
 
 #if FONT_FLASH
 #define FONT_FLASH_DATA __attribute__((section(".flashdata.font")))
@@ -63,6 +68,10 @@ extern const uint8_t font_132[FONT_GLYPHS * FONT_132_HEIGHT];
 extern const uint16_t font_12x24[FONT_GLYPHS * FONT_12X24_HEIGHT];
 extern const uint16_t font_12x24_bold[FONT_GLYPHS * FONT_12X24_HEIGHT];
 extern const uint8_t font_132_7[FONT_GLYPHS * FONT_132_HEIGHT];
+extern const uint8_t font_8x16[FONT_GLYPHS * FONT_8X16_HEIGHT];
+extern const uint8_t font_8x16_bold[FONT_GLYPHS * FONT_8X16_HEIGHT];
+extern const uint16_t font_9x16[FONT_GLYPHS * FONT_8X16_HEIGHT];
+extern const uint16_t font_9x16_bold[FONT_GLYPHS * FONT_8X16_HEIGHT];
 
 // Glyphs that join the cells above and below (line drawing, blocks,
 // shades): the renderer extends their top and bottom rows into the blank
