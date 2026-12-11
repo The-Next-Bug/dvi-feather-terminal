@@ -259,9 +259,9 @@ static void test_display_setting(void) {
 	uint32_t seq;
 	settings_defaults(&in);
 	CHECK_EQ(in.display, SETTINGS_DISPLAY_1024);
-	CHECK_EQ(SETTINGS_DISPLAY_WIDTH(in.display), 1024u);
+	CHECK(strcmp(settings_display_name(in.display), "1024x600") == 0);
 	in.display = SETTINGS_DISPLAY_800;
-	CHECK_EQ(SETTINGS_DISPLAY_WIDTH(in.display), 800u);
+	CHECK(strcmp(settings_display_name(in.display), "800x600") == 0);
 	settings_encode(&in, 3, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.display, SETTINGS_DISPLAY_800);
@@ -279,6 +279,27 @@ static void test_display_setting(void) {
 	CHECK_EQ(out.display, SETTINGS_DISPLAY_1024);
 	const settings_field_t *f = &settings_fields[offsetof(settings_t, display)];
 	CHECK(strcmp(f->name, "Display") == 0);
+	// Every mode is kept, also as the one before, by the same name, never
+	// the "none" value; those after it have 80 columns whatever is saved.
+	const settings_field_t *was = &settings_fields[offsetof(settings_t, display_was)];
+	CHECK_EQ(was->n_choices, f->n_choices + 1);
+	for (unsigned i = 0; i < f->n_choices; ++i) {
+		settings_defaults(&in);
+		in.columns = 132;
+		in.display = in.display_was = f->values[i];
+		settings_encode(&in, 5, rec);
+		CHECK(settings_decode(rec, &out, &seq));
+		CHECK_EQ(out.display, f->values[i]);
+		CHECK_EQ(out.display_was, f->values[i]);
+		CHECK(f->values[i] != SETTINGS_DISPLAY_NONE);
+		CHECK_EQ(was->values[i + 1], f->values[i]);
+		CHECK(strcmp(was->labels[i + 1], f->labels[i]) == 0);
+		CHECK(strcmp(settings_display_name(f->values[i]), f->labels[i]) == 0);
+		CHECK_EQ(settings_columns(&out), i < 2 ? 132 : 80);
+		const char *fixed = settings_field_fixed(&out, offsetof(settings_t, columns));
+		CHECK(i < 2 ? !fixed : fixed && strcmp(fixed, f->labels[i]) == 0);
+		CHECK_EQ(out.columns, 132); // kept for a wider mode
+	}
 	CHECK_EQ(f->page, SETTINGS_PAGE_MAIN);
 	// The mode before an unconfirmed change: none unless saved, kept
 	// through a record, not shown.

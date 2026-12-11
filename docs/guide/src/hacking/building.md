@@ -168,7 +168,7 @@ and puts them back; gfxtest shows them as text rows over its picture).
 
 `gfxtest` shows test pages through the video core's guest composers
 (`src/gfx`): the way an emulated machine's video will be shown, from its
-own video memory, scaled into the 1024x600 or 800x600 output:
+own video memory, scaled into the output:
 
 | Page | Mode | Composer |
 |---|---|---|
@@ -180,14 +180,25 @@ own video memory, scaled into the 1024x600 or 800x600 output:
 | 6 | VGA 320x200, 256 colors, colors 32-255 cycling | packed pixels |
 | 7 | 256x200, 256 colors in lines of 256 bytes (so the start address wraps cleanly), the start address scrolling the top, a split screen (line compare) from line 150 | packed pixels |
 | 8 | PC text, 80x25, every attribute, blinking cells, the cursor | character cells |
+| 9 | Mystify: bouncing figures with trails, after the classic screen saver, on the whole screen at its own resolution | lines |
 
 Each graphics page has a frame on the image's edge, bars of every color,
 diagonals, a one-pixel checkerboard (each pixel the same width and
-height means the scaling is even) and a band of all the colors. **1**-**8**
+height means the scaling is even) and a band of all the colors. **1**-**9**
 pick a page, **Left** and **Right** or **Space** step through them. The
 bottom line stays the screen's text over the picture: the page, and core
 1's longest line in the last half second as a share of a line's time
 ("core 1"), with the lines it was late for ("late", which should stay 0).
+Mystify has no bottom line: it shows while the menu is open.
+
+It starts in the terminal's saved Display mode. **M** on the pages goes to
+the next of the video driver's modes and **F1**-**F6** pick one: 800x600,
+1024x600 (both 60 Hz), 640x480 (60 Hz), 720x400 (70 Hz), 720x480 (59.94
+Hz), 720x576 (50 Hz). The signal stops for half a second and the monitor
+locks to the new one, or does not: a box asks for a key, and without one
+within 15 seconds the last mode a key kept comes back. Nothing is saved.
+The pages are scaled to fit each mode, and the text is 80 columns of
+Terminus 8x16 in the 640 and 720 wide ones.
 
 It starts, and has a menu, as keyview does: a start screen for 10 seconds
 whose U installs `FIRMWARE.UF2` (the way back to the terminal on a board
@@ -200,7 +211,8 @@ with `PROGRAMS=gfxtest` (not in CI or the release ZIP).
 
 | CMake option | Default | Meaning |
 |---|---|---|
-| `DVI_MODE` | the board's, else `1024x600` | the Display setting's default until one is saved, and `hstx_test`'s mode: `1024x600` or `800x600` |
+| `DVI_MODE` | the board's, else `1024x600` | the Display setting's default until one is saved, and the mode `hstx_test` starts in: `1024x600` or `800x600` |
+| `HSTX_TEST_MODE` | `DVI_MODE`'s | the mode `hstx_test` starts in, if not that: also `640x480`, `720x400`, `720x480`, `720x576` |
 | `STARTUP_LOGO` | ON | the startup logo |
 | `LOGO_IMAGE` | `assets/logo/ColorLogo-576.png` | the logo's PNG: non-interlaced 8-bit, at most 800x576, a multiple of 8 wide, one hue on black |
 | `LOGO_MS` | 10000 | how long the logo shows, in ms |

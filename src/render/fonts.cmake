@@ -44,5 +44,12 @@ font_table(font_132 "${GENERATED}/font_132.c" misc-fixed-6x12.bdf 6 12 FLASH)
 font_table(font_12x24 "${GENERATED}/font_12x24.c" Uni2-Terminus24x12.psf.gz 12 24 FLASH)
 font_table(font_12x24_bold "${GENERATED}/font_12x24_bold.c" Uni2-TerminusBold24x12.psf.gz 12 24 FLASH)
 font_table(font_132_7 "${GENERATED}/font_132_7.c" misc-fixed-6x12.bdf 7 12 FLASH PAD_X 1)
+# The 640- and 720-wide modes (bd c0e.5.2), 80 columns only: Terminus 8x16
+# and its bold face in 8-pixel cells, or widened to 9 as VGA text was.
+font_table(font_8x16 "${GENERATED}/font_8x16.c" Uni2-Terminus16.psf.gz 8 16 FLASH)
+font_table(font_8x16_bold "${GENERATED}/font_8x16_bold.c" Uni2-TerminusBold16.psf.gz 8 16 FLASH)
+font_table(font_9x16 "${GENERATED}/font_9x16.c" Uni2-Terminus16.psf.gz 9 16 FLASH PAD_X 1)
+font_table(font_9x16_bold "${GENERATED}/font_9x16_bold.c" Uni2-TerminusBold16.psf.gz 9 16 FLASH PAD_X 1)
 set(FONT_SOURCES "${GENERATED}/font_10x20.c" "${GENERATED}/font_10x20_bold.c" "${GENERATED}/font_132.c"
-  "${GENERATED}/font_12x24.c" "${GENERATED}/font_12x24_bold.c" "${GENERATED}/font_132_7.c")
+  "${GENERATED}/font_12x24.c" "${GENERATED}/font_12x24_bold.c" "${GENERATED}/font_132_7.c"
+  "${GENERATED}/font_8x16.c" "${GENERATED}/font_8x16_bold.c" "${GENERATED}/font_9x16.c" "${GENERATED}/font_9x16_bold.c")

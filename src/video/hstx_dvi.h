@@ -21,19 +21,21 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// Video timing, by width (hstx_dvi_select; the terminal's Display setting,
-// bd cpx.6):
-//   800:  800x600 60 Hz, 40 MHz (libdvi's timing, as PicoDVI used): clk_hstx 200 MHz
-//   1024: 1024x600 60 Hz reduced blanking, 44 MHz (CVT-RB): clk_hstx 220 MHz
+#include "video_mode.h"
+
+// Video timing, by mode (hstx_dvi_select, video_mode.h): the terminal's
+// Display setting picks one of the first two (bd cpx.6).
+//   800x600   60 Hz, 40 MHz (libdvi's timing, as PicoDVI used): clk_hstx 200 MHz
+//   1024x600  60 Hz reduced blanking, 44 MHz (CVT-RB): clk_hstx 220 MHz
+//   640x480   60 Hz, 25.2 MHz: clk_hstx 126 MHz (bd c0e.5.1, as the rest)
+//   720x400   70 Hz, 28.32 MHz: clk_hstx 141.6 MHz
+//   720x480   59.94 Hz, 27 MHz: clk_hstx 135 MHz
+//   720x576   50 Hz, 27 MHz: clk_hstx 135 MHz
 // (bd cpx.7: the 56 Hz and reduced-blanking 800x600 modes, which only
 // lowered clk_sys while it was 10 x the pixel clock, are retired.)
-// DVI_DEFAULT_WIDTH, from the build option DVI_MODE: the Display setting's
-// default, and hstx_test's mode.
-#ifndef DVI_DEFAULT_WIDTH
-#define DVI_DEFAULT_WIDTH 1024
-#endif
+// The largest of them, for buffers:
 #define HSTX_MAX_WIDTH 1024
-#define HSTX_ACTIVE_HEIGHT 600
+#define HSTX_MAX_HEIGHT 600
 
 typedef struct {
 	uint16_t h_front, h_sync, h_back, h_active;
@@ -47,9 +49,8 @@ typedef struct {
 // The mode in use: 800x600 until hstx_dvi_select.
 extern hstx_timing_t hstx_timing;
 
-// Use the mode `width` pixels wide (800 or 1024; anything else is 800).
-// Before hstx_dvi_init.
-void hstx_dvi_select(unsigned width);
+// Use this mode (anything else is 800x600). Before hstx_dvi_init.
+void hstx_dvi_select(video_mode_t mode);
 
 // Bytes in one active line of RGB565 pixels.
 #define HSTX_LINE_BYTES(t) ((t)->h_active * 2u)
@@ -65,7 +66,9 @@ void hstx_dvi_init(void);
 // order; y == 0 starts a frame. Must be quick and must not touch flash.
 typedef const uint32_t *(*hstx_line_fn)(unsigned y);
 
-// Start the output, with the interrupt on this core.
+// Start the output, with the interrupt on this core: as hstx_dvi_resume, the
+// pins (undriven until now) connected once whole lines go out, and half a
+// second after the reset at the earliest. Waits for that.
 void hstx_dvi_start(hstx_line_fn line);
 
 // Stop the output (the DMA, then the HSTX once its FIFO has drained) and
@@ -76,6 +79,13 @@ void hstx_dvi_start(hstx_line_fn line);
 // core that called hstx_dvi_start, from outside its interrupt.
 void hstx_dvi_stop(void);
 void hstx_dvi_resume(void);
+
+// Change the mode while the output is stopped (hstx_dvi_stop; then
+// hstx_dvi_resume), from either core: PLL_SYS, which clocks the HSTX
+// alone, and the timing (hstx_timing, its frame length included). clk_sys
+// and everything clocked from it or PLL_USB stay as they are (bd c0e.5.3).
+// Before hstx_dvi_init, hstx_dvi_select instead.
+void hstx_dvi_change(video_mode_t mode);
 
 // How long a frame lasts, in microseconds.
 uint32_t hstx_dvi_frame_us(void);

@@ -283,10 +283,13 @@ static void setup_cover(void) {
 void setup_enter(bool from_host) {
 	// The modes now, whatever set them.
 	settings_t current = settings;
-	current.columns = screen.cols;
 	current.backspace = term.backspace_bs ? 0x08 : 0x7f;
 	current.term_type = term.personality == TERM_ADM3A ? SETTINGS_TERM_ADM3A
 		: term.vt100.vt52 ? SETTINGS_TERM_VT52 : SETTINGS_TERM_VT100;
+	// Where something else makes it 80, the saved choice stands.
+	if (!settings_field_fixed(&current, offsetof(settings_t, columns))) {
+		current.columns = screen.cols;
+	}
 	// CP/M mode keeps LNM off (apply_settings): the saved choice stands.
 	current.newline = cpm.on ? settings.newline : term.newline_mode;
 	setup_open(&setup.ui, &current);
@@ -482,6 +485,7 @@ static void print_service(void) {
 
 // The demo screen at cols, with `what` on its status line.
 void draw_demo(unsigned cols, const char *what) {
+	cols = settings_display_only_80(display_booted) ? 80 : cols;
 	char status[SCREEN_MAX_COLS + 1];
 	snprintf(status, sizeof status, " demo | %u x 24 | build %s (%s, %s) | %s",
 		cols, TERM_BUILD_ID, TERM_BUILD_COMMIT, TERM_BUILD_DATE, what);
@@ -490,7 +494,7 @@ void draw_demo(unsigned cols, const char *what) {
 	char mode[24];
 	snprintf(mode, sizeof mode, "%ux%up%lu", hstx_timing.h_active, hstx_timing.v_active,
 		(unsigned long)((1000000u + frame_us / 2) / frame_us));
-	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), status);
+	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
 }
 
 // SET-UP's sounds on the AY (tune.c): the demo's tune, and the chime for a

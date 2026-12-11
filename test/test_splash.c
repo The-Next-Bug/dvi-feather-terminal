@@ -28,8 +28,8 @@ static const splash_image_t small = { 16, 2, 0x2, small_data, sizeof small_data 
 static void test_small_image_centered(void) {
 	CHECK(splash_check(&small));
 	splash_decoder_t d = splash_decoder_init(&small, small_data);
-	unsigned x0 = (raster_width() - 16) / 2, y0 = (SPLASH_HEIGHT - 2) / 2;
-	for (unsigned y = 0; y < SPLASH_HEIGHT; ++y) {
+	unsigned x0 = (raster_width() - 16) / 2, y0 = (splash_height() - 2) / 2;
+	for (unsigned y = 0; y < splash_height(); ++y) {
 		memset(px, 0xa5, sizeof px); // every pixel must be written
 		splash_compose(px, &d, y, colors);
 		if (y == y0) {
@@ -70,7 +70,7 @@ static void test_bad_images_rejected(void) {
 	img.width = 15; // odd
 	CHECK(!splash_check(&img));
 	img = small;
-	img.height = SPLASH_HEIGHT + 1;
+	img.height = splash_height() + 1;
 	CHECK(!splash_check(&img));
 
 	// Short data while decoding (an unchecked image) leaves the rest black
@@ -78,7 +78,7 @@ static void test_bad_images_rejected(void) {
 	img = small;
 	img.size = 2;
 	splash_decoder_t d = splash_decoder_init(&img, small_data);
-	unsigned y0 = (SPLASH_HEIGHT - 2) / 2, x0 = (raster_width() - 16) / 2;
+	unsigned y0 = (splash_height() - 2) / 2, x0 = (raster_width() - 16) / 2;
 	for (unsigned y = 0; y <= y0; ++y) {
 		splash_compose(px, &d, y, colors);
 	}
@@ -93,14 +93,14 @@ static void test_built_in_logo(void) {
 	CHECK(splash_check(&splash_logo));
 	splash_decoder_t d = splash_decoder_init(&splash_logo, splash_logo.data);
 	unsigned lit = 0;
-	for (unsigned y = 0; y < SPLASH_HEIGHT; ++y) {
+	for (unsigned y = 0; y < splash_height(); ++y) {
 		splash_compose(px, &d, y, colors);
 		for (unsigned x = 0; x < raster_width(); ++x) {
 			lit += px[x] > 0x10;
 		}
 	}
 	CHECK(d.data == d.end && d.left == 0);
-	CHECK(lit > SPLASH_HEIGHT);
+	CHECK(lit > splash_height());
 }
 
 // The tint follows the text color's hue: its brightest plane at the
@@ -135,9 +135,14 @@ static void test_tint_color(void) {
 }
 
 int main(void) {
-	// At both widths (bd cpx.6): the logo is centered in either.
+	// At both of the terminal's sizes (bd cpx.6): the logo is centered in
+	// either. In the smaller modes it does not fit, and is refused.
+	raster_set_size(720, 576);
+	CHECK(!splash_check(&splash_logo));
+	raster_set_size(640, 480);
+	CHECK(!splash_check(&splash_logo));
 	for (unsigned i = 0; i < 2; ++i) {
-		raster_set_width(i ? RASTER_WIDTH_1024 : RASTER_WIDTH_800);
+		raster_set_size(i ? RASTER_WIDTH_1024 : RASTER_WIDTH_800, RASTER_MAX_HEIGHT);
 		RUN(test_small_image_centered);
 		RUN(test_start_even);
 		RUN(test_bad_images_rejected);

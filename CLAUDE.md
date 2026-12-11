@@ -140,8 +140,9 @@ and docs the same way.
 ## Architecture Overview
 
 A VT100 serial terminal with DVI output on the RP2350 (RP2040 support was
-dropped: out of SRAM). 1024x600p60 (default) or 800x600p60 by the Display
-setting; 80 or 132 columns x 24 rows plus a status line. A second mode
+dropped: out of SRAM). 1024x600p60 (default), 800x600p60 or one of
+four PC/CEA modes by the Display setting; 80 or 132 columns (80 only in
+those four) x 24 rows plus a status line. A second mode
 turns the screen and keyboard into the console of a Z80 CP/M machine
 (z80pack picosim-compatible). Read the guide's `hacking/how-it-works.md`
 and `hacking/source-map.md` first; this section is what they leave out.
@@ -199,6 +200,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
   -> in CP/M mode the Z80 in 10 ms slices, unthrottled (new core 0 work
   costs Z80 speed). Its stack is 2 KB: big scratch arrays are static.
+- Video modes have IDs (`src/video/video_mode.h`), all in the Display
+  setting (and hstx_test's keys 1-6, gfxtest's M): 640x480, 720x400,
+  720x480 and 720x576 have 80 columns of 8x16 only and no logo, text rows
+  `raster_row_height()` high. `video_set_mode` changes mode while running:
+  core 1 stops the output and waits while core 0 retunes PLL_SYS and
+  renders everything again.
 - Clocks: clk_sys 384 MHz from PLL_USB (`BOARD_SYS_KHZ`, multiple of 48
   MHz; the Feathers 336, as two hard-faulted at random at 400 MHz) at
   1.30 V; PLL_SYS 440/400 MHz feeds only clk_hstx (5 x the pixel clock).
@@ -323,13 +330,13 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-08) | `__end__` | Headroom |
+| Build (2026-12-11) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007de98 | ~6.5 KB |
-| feather-rp2350-hstx | 0x2007deb0 | ~6.5 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e848 | ~4 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x20066674 | ~100 KB |
-| frankless | 0x2006ac98 | ~83 KB |
+| pico2-dvi-sock | 0x2007e4f0 | ~4.8 KB |
+| feather-rp2350-hstx | 0x2007e510 | ~4.8 KB |
+| feather-rp2350-hstx-adalogger | 0x2007eea8 | ~2.4 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x20066cec | ~100 KB |
+| frankless | 0x2006b4a8 | ~83 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

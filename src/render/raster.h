@@ -12,12 +12,18 @@
 // the screen: the glyph is centered with blank padding above and below
 // (none for 6x12, which fills the row).
 //
-// Or, at 1024 wide (the 1024x600 mode, bd cpx.4; raster_set_width, from
+// Or, at 1024 wide (the 1024x600 mode, bd cpx.4; raster_set_size, from
 // the Display setting at boot, bd cpx.6), 1024x600: 80 columns of 12-pixel
 // cells and Terminus 12x24, which fills the rows (960 px, centered), or
 // 132 of 7-pixel cells (924 px, centered) and 6x12 widened by a column
 // (font_132_7). Cells of an odd width start on whole words in pairs:
 // raster_compose draws two at a time. The buffers are sized for 1024.
+//
+// Or the modes of PCs and capture devices (bd c0e.5.2), 640x480 and 720 x
+// 400, 480 or 576: 80 columns only, Terminus 8x16 in cells of 8 pixels
+// (640) or 9 (720), the full width. The text rows are as high as 25 of
+// them fit (raster_row_height: 16 scanlines at 400, 19 at 480, 23 at 576);
+// the few lines left below (5 at 480, 1 at 576) belong to no row.
 //
 // Line-drawing, block and shade glyphs (glyph_is_connector) extend their
 // top and bottom rows into that padding so vertical lines join up. Each
@@ -42,12 +48,11 @@
 #include "font.h"
 #include "screen.h"
 
-// The widths: 800 or 1024 pixels (raster_width).
+// The terminal's two widths; 640 and 720 have no names of their own.
 #define RASTER_WIDTH_800 800
 #define RASTER_WIDTH_1024 1024
 #define RASTER_MAX_WIDTH RASTER_WIDTH_1024
-#define RASTER_ACTIVE_HEIGHT 600
-#define RASTER_ROW_HEIGHT 24
+#define RASTER_MAX_HEIGHT 600
 #define RASTER_MAX_FONT_ROWS FONT_12X24_HEIGHT
 #define RASTER_STORED_ROWS (RASTER_MAX_FONT_ROWS + 2)
 // A stored row's pixel bits: the widest layout's cells, 80 x 12 (raster_cell_bits
@@ -57,17 +62,30 @@
 // in the low half (raster_compose writes raster_width() / 2 words).
 #define RASTER_LINE_WORDS (RASTER_MAX_WIDTH / 2)
 
-// The width in use (raster_set_width). Not const: core 1 reads it.
-extern uint16_t raster_active_width;
+// The size in use and its text rows' height (raster_set_size). Not const:
+// core 1 reads them.
+extern uint16_t raster_active_width, raster_active_height;
+extern uint8_t raster_active_row_height;
 
 static inline unsigned raster_width(void) {
 	return raster_active_width;
 }
 
-// Use width w (RASTER_WIDTH_800 or _1024; anything else is 800): the
-// cells, fonts and offsets that go with it. Before any line is rendered or
-// composed (at boot, and in tests): lines rendered before are not redrawn.
-void raster_set_width(unsigned w);
+static inline unsigned raster_height(void) {
+	return raster_active_height;
+}
+
+// Scanlines per text row.
+static inline unsigned raster_row_height(void) {
+	return raster_active_row_height;
+}
+
+// Use a w x h picture: w 640, 720, 800 or 1024, h 400 to 600 (600 for the
+// last two, whose fonts are taller; anything else is 800x600), with the
+// cells, fonts and offsets that go with it. While no line is rendered or
+// composed (at boot, in tests, in video_set_mode): every line rendered
+// before has to be rendered again.
+void raster_set_size(unsigned w, unsigned h);
 
 typedef enum {
 	RASTER_80,  // 80 columns, 10x20 in 10-pixel cells, the full width (12x24 in 12)
@@ -80,19 +98,25 @@ typedef struct {
 	uint8_t fg[SCREEN_MAX_COLS], bg[SCREEN_MAX_COLS];   // palette indices, as shown
 } raster_line_t;
 
-// The layout of a screen `cols` wide.
+// The layouts this width has room for: RASTER_80, and from 800 on
+// RASTER_132 (the functions below take no other).
+static inline unsigned raster_layouts(void) {
+	return raster_width() >= RASTER_WIDTH_800 ? RASTER_LAYOUTS : RASTER_132;
+}
+
+// The layout of a screen `cols` wide. Without room for 132 columns, the
+// first 80 of them show.
 static inline raster_layout_t raster_layout(unsigned cols) {
-	return cols > 80 ? RASTER_132 : RASTER_80;
+	return cols > 80 && raster_layouts() > RASTER_132 ? RASTER_132 : RASTER_80;
 }
 
 static inline unsigned raster_cols(raster_layout_t l) {
 	return l == RASTER_132 ? 132 : 80;
 }
 
-// Pixels per cell: 10 and 6 at 800 wide, 12 and 7 at 1024.
+// Pixels per cell: 10 and 6 at 800 wide, 12 and 7 at 1024, 8 at 640, 9 at 720.
 static inline unsigned raster_cell_width(raster_layout_t l) {
-	bool wide = raster_width() == RASTER_WIDTH_1024;
-	return l == RASTER_132 ? (wide ? 7u : 6u) : (wide ? 12u : 10u);
+	return l == RASTER_132 ? (raster_width() == RASTER_WIDTH_1024 ? 7u : 6u) : raster_width() / 80;
 }
 
 // The cells centered (800 wide: 80 columns fill it, 132 start at 4 px).
@@ -105,7 +129,8 @@ static inline unsigned raster_x_offset(raster_layout_t l) {
 // Glyph rows in the font, and the scanlines each one is shown on.
 static inline unsigned raster_font_rows(raster_layout_t l) {
 	return l == RASTER_132 ? FONT_132_HEIGHT
-		: raster_width() == RASTER_WIDTH_1024 ? FONT_12X24_HEIGHT : FONT_10X20_HEIGHT;
+		: raster_width() == RASTER_WIDTH_1024 ? FONT_12X24_HEIGHT
+		: raster_width() == RASTER_WIDTH_800 ? FONT_10X20_HEIGHT : FONT_8X16_HEIGHT;
 }
 
 static inline unsigned raster_font_scale(raster_layout_t l) {
@@ -118,10 +143,10 @@ static inline unsigned raster_glyph_height(raster_layout_t l) {
 }
 
 static inline unsigned raster_pad_top(raster_layout_t l) {
-	return (RASTER_ROW_HEIGHT - raster_glyph_height(l)) / 2;
+	return (raster_row_height() - raster_glyph_height(l)) / 2;
 }
 
-// The stored row shown on scanline sy (0-23) of a text row.
+// The stored row shown on scanline sy (0 to raster_row_height() - 1) of a text row.
 static inline unsigned raster_stored_row(raster_layout_t l, unsigned sy) {
 	unsigned top = raster_pad_top(l);
 	if (sy < top) {
@@ -134,7 +159,7 @@ static inline unsigned raster_stored_row(raster_layout_t l, unsigned sy) {
 }
 
 // Cell c's pixels (w of them, up to 12) in a stored row: two bytes hold
-// them wherever they start (at most 7 + 7 or 4 + 12 bits).
+// them wherever they start (at most 7 + 9 or 4 + 12 bits).
 static inline unsigned raster_cell_bits(const uint8_t row[RASTER_ROW_BYTES], unsigned w, unsigned c) {
 	unsigned bit = c * w;
 	unsigned v = row[bit >> 3] | (unsigned)row[(bit >> 3) + 1] << 8;

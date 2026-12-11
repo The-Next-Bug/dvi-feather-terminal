@@ -18,7 +18,9 @@
 #include "raster.h"
 
 // The logo covers the text rows; the status line stays below it.
-#define SPLASH_HEIGHT (RASTER_ROW_HEIGHT * (SCREEN_ROWS - 1))
+static inline unsigned splash_height(void) {
+	return raster_row_height() * (SCREEN_ROWS - 1);
+}
 
 typedef struct {
 	uint16_t width, height; // width even
@@ -27,7 +29,7 @@ typedef struct {
 	size_t size;
 } splash_image_t;
 
-// Whether img fits (at most raster_width() x SPLASH_HEIGHT, width
+// Whether img fits (at most raster_width() x splash_height(), width
 // even) and its runs cover exactly width x height pixels.
 bool splash_check(const splash_image_t *img);
 
@@ -44,7 +46,7 @@ typedef struct {
 // copy of it, so the decoder never touches img itself.
 splash_decoder_t splash_decoder_init(const splash_image_t *img, const uint8_t *data);
 
-// Scanline y (0 .. SPLASH_HEIGHT - 1, called in order) into
+// Scanline y (0 .. splash_height() - 1, called in order) into
 // raster_width() pixels: colors[level] inside the image, 0 (black)
 // around it.
 void splash_compose(uint16_t *px, splash_decoder_t *d, unsigned y, const uint16_t colors[4]);

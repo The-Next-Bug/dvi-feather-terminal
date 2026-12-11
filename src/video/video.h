@@ -1,7 +1,7 @@
 #ifndef VIDEO_H
 #define VIDEO_H
 
-// DVI output at 800x600 or 1024x600 through the RP2350 HSTX (hstx_dvi.c).
+// DVI output in one of video_mode.h's modes through the RP2350 HSTX (hstx_dvi.c).
 // Changed screen lines are rasterized on core 0 (video_update); core 1
 // composes each scanline into RGB565 from them (raster_compose, with the
 // cursor and the startup logo) or from a guest's video (video_set_guest),
@@ -13,12 +13,25 @@
 #include "palette.h"
 #include "screen.h"
 #include "splash.h"
+#include "video_mode.h"
 
-// Use the mode `width` pixels wide (800 or 1024: the raster's layouts and
-// the DVI timing; raster_set_width, hstx_dvi_select), raise the core
+// Use this mode (the DVI timing and the raster's layouts: hstx_dvi_select,
+// raster_set_size), raise the core
 // voltage, set the clocks and set up the HSTX. Call before any peripheral
 // that depends on clk_sys/clk_peri (e.g. the UART) is initialized.
-void video_init(unsigned width);
+void video_init(video_mode_t mode);
+
+// Change the mode (bd c0e.5.3), from core 0's main loop: the signal goes off
+// for half a second, as if the cable were pulled, and comes back in the new
+// mode, which the monitor may take seconds to show (or not show at all: ask
+// for a key, and go back without one). Returns as soon as the screen is
+// rendered for the new mode, before the signal is back. A guest is taken
+// off (its picture was placed for the old size): set it again. Not while
+// the splash shows.
+void video_set_mode(video_mode_t mode);
+
+// The mode in use.
+video_mode_t video_mode(void);
 
 // Show the screen's palette indices in these colors (RGB565; see
 // palette_build) from the next frame, without re-rendering anything. Call
@@ -67,8 +80,10 @@ typedef struct {
 	void *ctx;
 } video_guest_t;
 
-// Every text row: the screen's SCREEN_ROWS rows of RASTER_ROW_HEIGHT
-// scanlines each (row r covers lines r * 24 to r * 24 + 23).
+// Every text row: the screen's SCREEN_ROWS rows of raster_row_height()
+// scanlines each, from the top (24 at 600 lines: row r covers lines r * 24
+// to r * 24 + 23). Lines left below the last row (5 at 480) are the
+// guest's, or black.
 #define VIDEO_ALL_TEXT_ROWS ((1u << SCREEN_ROWS) - 1)
 
 // Show guest (NULL: none) from the next frame; once core 1 is running,

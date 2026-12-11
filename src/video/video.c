@@ -13,8 +13,7 @@
 #include "raster.h"
 #include "splash.h"
 
-_Static_assert(SCREEN_ROWS * RASTER_ROW_HEIGHT == RASTER_ACTIVE_HEIGHT, "rows fill the screen");
-_Static_assert(RASTER_ACTIVE_HEIGHT == HSTX_ACTIVE_HEIGHT, "the raster's height is the mode's");
+_Static_assert(RASTER_MAX_HEIGHT == HSTX_MAX_HEIGHT, "the raster takes the tallest mode");
 _Static_assert(RASTER_MAX_WIDTH == HSTX_MAX_WIDTH, "line buffers for the widest mode");
 
 // Cursor blink: on for 32 frames, off for 32 (about 1 Hz at 60 Hz).
@@ -36,7 +35,7 @@ static uint32_t line_buf[LINE_BUFS][RASTER_LINE_WORDS]; // the widest; the mode'
 // Scanlines are numbered in order from the first one of the first frame.
 // Unsigned and compared by difference, so they may wrap (every 33 hours);
 // seq % LINE_BUFS survives that, as LINE_BUFS divides 2^32, but
-// RASTER_ACTIVE_HEIGHT does not: the frame and the line within it are
+// the frame's height does not: the frame and the line within it are
 // counted apart (frame_no, frame_y), or the picture shifts at the wrap.
 static volatile uint32_t requested = UINT32_MAX; // last line handed to the DMA
 static volatile uint32_t composed;               // lines composed so far
@@ -56,6 +55,11 @@ static volatile bool blank_next; // video_set_blank, latched per frame
 // The output's active size (the mode's, video_init): what blank lines
 // cover and where a frame ends.
 static uint16_t video_w, video_h;
+static video_mode_t mode_now;
+// video_set_mode, between the cores: core 0 asks, core 1 stops the output
+// and waits, core 0 changes everything and hands back.
+enum { MODE_KEEP, MODE_ASKED, MODE_STOPPED };
+static volatile uint8_t mode_change;
 // The guest's picture (video_set_guest) and the text rows shown over it,
 // latched per frame.
 static const video_guest_t *volatile guest_next;
@@ -149,7 +153,7 @@ static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
 		black_line(px);
 		return;
 	}
-	if (frame.splash != SPLASH_OFF && y < SPLASH_HEIGHT) {
+	if (frame.splash != SPLASH_OFF && y < splash_height()) {
 		if (frame.splash == SPLASH_SHOW) {
 			splash_compose((uint16_t *)px, &frame.decoder, y, frame.colors);
 		} else {
@@ -157,8 +161,12 @@ static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
 		}
 		return;
 	}
-	uint row = y / RASTER_ROW_HEIGHT;
-	if (frame.guest && !(frame.text_rows >> row & 1)) {
+	uint row = y / raster_row_height();
+	if (row >= SCREEN_ROWS && !frame.guest) {
+		black_line(px); // below the last row
+		return;
+	}
+	if (frame.guest && (row >= SCREEN_ROWS || !(frame.text_rows >> row & 1))) {
 		// Line seq - 1 is still whole: it is overwritten only by line
 		// seq - 1 + LINE_BUFS, composed after this one.
 		const uint32_t *prev = guest_prev ? line_buf[(seq - 1) % LINE_BUFS] : NULL;
@@ -167,7 +175,7 @@ static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
 		return;
 	}
 	const raster_line_t *line = &raster[frame.s->row_map[row]];
-	uint sr = raster_stored_row(frame.layout, y % RASTER_ROW_HEIGHT);
+	uint sr = raster_stored_row(frame.layout, y - row * raster_row_height());
 	raster_compose(px, line, frame.layout, sr, row == frame.cursor_row ? frame.cursor_col : -1,
 		frame.palette);
 }
@@ -210,6 +218,20 @@ static const uint32_t *__not_in_flash_func(next_line)(unsigned y) {
 #define RESYNC_AFTER_US 3000000u
 #define RESYNC_OFF_US 500000u
 
+// The signal back on from a frame start, next the first line to compose: as
+// at power-on, the first lines ready before the output starts. Returns the
+// next line.
+static uint32_t __not_in_flash_func(signal_on)(uint32_t next) {
+	requested = next - 1;
+	composed = next;
+	while ((int32_t)(next - requested) <= AHEAD) {
+		compose(next);
+		composed = ++next;
+	}
+	hstx_dvi_resume();
+	return next;
+}
+
 // No DVI signal at all while blanked (video_set_blank), so the monitor can
 // power down (its backlight too), and for at least off_us. Frame time goes
 // on meanwhile (frames counted, the palette switched), as core 0 waits on
@@ -221,7 +243,7 @@ static uint32_t __not_in_flash_func(signal_off)(uint32_t next, uint32_t off_us) 
 	const uint32_t frame_us = hstx_dvi_frame_us();
 	uint64_t frame_end = time_us_64() + frame_us;
 	const uint64_t on_at = time_us_64() + off_us;
-	while (blank_next || time_us_64() < on_at) {
+	while ((blank_next && mode_change == MODE_KEEP) || time_us_64() < on_at) {
 		if (time_us_64() >= frame_end) {
 			frame_end += frame_us;
 			next += video_h;
@@ -230,15 +252,25 @@ static uint32_t __not_in_flash_func(signal_off)(uint32_t next, uint32_t off_us) 
 		}
 		tight_loop_contents();
 	}
-	// As at power-on: the first lines ready before the output starts.
-	requested = next - 1;
-	composed = next;
-	while ((int32_t)(next - requested) <= AHEAD) {
-		compose(next);
-		composed = ++next;
+	return signal_on(next);
+}
+
+// video_set_mode's other half: the output stopped, then nothing of the
+// raster, the timing or the guest read until core 0 has changed them.
+static uint32_t __not_in_flash_func(mode_switch)(uint32_t next) {
+	hstx_dvi_stop();
+	next = to_frame_start(next);
+	const uint64_t on_at = time_us_64() + RESYNC_OFF_US;
+	__dmb();
+	mode_change = MODE_STOPPED;
+	while (mode_change != MODE_KEEP) {
+		tight_loop_contents();
 	}
-	hstx_dvi_resume();
-	return next;
+	__dmb();
+	while (time_us_64() < on_at) {
+		tight_loop_contents();
+	}
+	return signal_on(next);
 }
 
 static void __not_in_flash_func(core1_main)(void) {
@@ -262,7 +294,10 @@ static void __not_in_flash_func(core1_main)(void) {
 	uint64_t resync_at = 0; // 0: none due
 	for (;;) {
 		diag_core1_stage = 4;
-		if (blank_next) {
+		if (mode_change == MODE_ASKED) {
+			next = mode_switch(next);
+			resync_at = 0;
+		} else if (blank_next) {
 			next = signal_off(next, 0);
 			resync_at = time_us_64() + RESYNC_AFTER_US;
 		} else if (resync_at && time_us_64() >= resync_at) {
@@ -292,11 +327,17 @@ static void wait_frame(void) {
 	}
 }
 
-void video_init(unsigned width) {
-	raster_set_width(width);
-	hstx_dvi_select(raster_width()); // the same, 800 for anything else
+// The raster and the frame in mode's size (hstx_timing's).
+static void mode_size(video_mode_t mode) {
+	mode_now = mode;
 	video_w = hstx_timing.h_active;
 	video_h = hstx_timing.v_active;
+	raster_set_size(video_w, video_h);
+}
+
+void video_init(video_mode_t mode) {
+	hstx_dvi_select(mode);
+	mode_size(mode);
 	hstx_dvi_init();
 	diag_reinit(115200);
 	diag_mark("clocks and HSTX set up");
@@ -317,6 +358,27 @@ void video_set_palette(const uint16_t colors[PALETTE_SIZE]) {
 	}
 	__dmb(); // the table before core 1 can pick it
 	palette_next = t;
+}
+
+void video_set_mode(video_mode_t mode) {
+	if (!core1_launched || (unsigned)mode >= VIDEO_MODES) {
+		return;
+	}
+	video_set_guest(NULL);
+	mode_change = MODE_ASKED;
+	while (mode_change != MODE_STOPPED) {
+		tight_loop_contents();
+	}
+	hstx_dvi_change(mode);
+	mode_size(mode);
+	video_screen->dirty = (1u << SCREEN_ROWS) - 1;
+	video_update(video_screen);
+	__dmb(); // all of that before core 1 goes on
+	mode_change = MODE_KEEP;
+}
+
+video_mode_t video_mode(void) {
+	return mode_now;
 }
 
 unsigned video_width(void) {

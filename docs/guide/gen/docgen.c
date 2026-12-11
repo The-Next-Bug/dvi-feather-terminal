@@ -72,13 +72,13 @@ static void write_ppm(const char *name, bool cursor) {
 	}
 	const unsigned width = raster_width();
 	FILE *f = open_out(name);
-	fprintf(f, "P6\n%u %u\n255\n", width, RASTER_ACTIVE_HEIGHT);
+	fprintf(f, "P6\n%u %u\n255\n", width, raster_height());
 	raster_layout_t layout = raster_layout(screen.cols);
 	for (unsigned row = 0; row < SCREEN_ROWS; ++row) {
 		unsigned flags = screen.reverse_rows >> row & 1 ? RASTER_REVERSE : 0;
 		raster_render_line(&line, screen_line(&screen, row), layout, flags);
 		int cursor_col = cursor && screen.cursor_visible && row == screen.cursor_row ? screen.cursor_col : -1;
-		for (unsigned sy = 0; sy < RASTER_ROW_HEIGHT; ++sy) {
+		for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
 			raster_compose(px, &line, layout, raster_stored_row(layout, sy), cursor_col, words);
 			for (unsigned x = 0; x < width; ++x) {
 				unsigned p = px[x / 2] >> 16 * (x & 1) & 0xffff;
@@ -88,6 +88,10 @@ static void write_ppm(const char *name, bool cursor) {
 				fputc((int)(b << 3 | b >> 2), f);
 			}
 		}
+	}
+	// Black below the last row, as on the screen (5 lines at 480).
+	for (unsigned i = SCREEN_ROWS * raster_row_height() * width * 3; i < raster_height() * width * 3; ++i) {
+		fputc(0, f);
 	}
 	fclose(f);
 }
@@ -167,18 +171,18 @@ static void setup_rows_table(void) {
 	fclose(f);
 }
 
-static void shot_demo(unsigned width, unsigned cols, const char *name) {
-	raster_set_width(width);
+static void shot_demo(unsigned width, unsigned height, unsigned cols, const char *name) {
+	raster_set_size(width, height);
 	char mode[24];
-	snprintf(mode, sizeof mode, "%ux600p60", width);
+	snprintf(mode, sizeof mode, "%ux%up60", width, height);
 	char status[SCREEN_MAX_COLS + 1];
 	snprintf(status, sizeof status, " demo | %u x 24 | build %s | any key: back to SET-UP", cols, BUILD);
-	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), status);
+	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
 	write_ppm(name, false);
 }
 
 static void shot_setup(void) {
-	raster_set_width(RASTER_WIDTH_1024);
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	start_terminal(80);
 	setup_t u;
 	setup_open(&u, &settings);
@@ -194,7 +198,7 @@ static void shot_setup(void) {
 }
 
 static void shot_clockpanel(void) {
-	raster_set_width(RASTER_WIDTH_1024);
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	start_terminal(80);
 	clockpanel_t p;
 	clockpanel_open(&p, &settings, sample_time(), true, true);
@@ -207,7 +211,7 @@ static void shot_clockpanel(void) {
 }
 
 static void shot_printpanel(void) {
-	raster_set_width(RASTER_WIDTH_1024);
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	start_terminal(80);
 	settings_t v = settings;
 	v.printer = SETTINGS_PRINTER_IPP;
@@ -225,7 +229,7 @@ static void shot_printpanel(void) {
 }
 
 static void shot_telnetpanel(void) {
-	raster_set_width(RASTER_WIDTH_1024);
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	start_terminal(80);
 	settings_t v = settings;
 	v.telnet = SETTINGS_TELNET_AUTO;
@@ -242,7 +246,7 @@ static void shot_telnetpanel(void) {
 }
 
 static void shot_terminal(const char *name, unsigned hue, bool mono) {
-	raster_set_width(RASTER_WIDTH_1024);
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	settings.colors = (uint8_t)hue;
 	settings.palette = mono;
 	start_terminal(80);
@@ -252,7 +256,7 @@ static void shot_terminal(const char *name, unsigned hue, bool mono) {
 
 // main.c's display_prompt, as the first boot in a new Display mode shows it.
 static void shot_display_prompt(void) {
-	raster_set_width(RASTER_WIDTH_800);
+	raster_set_size(RASTER_WIDTH_800, RASTER_MAX_HEIGHT);
 	colors = settings_colors(&settings);
 	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
 	const char *lines[] = {"Display: 800x600", "", "Press any key to keep it.", "Back to 1024x600 in 12 s"};
@@ -266,7 +270,7 @@ static void shot_display_prompt(void) {
 
 // The 256 glyph codes as a 16 x 16 table, at cols (the layout's font).
 static void shot_charset(unsigned width, unsigned cols, const char *name) {
-	raster_set_width(width);
+	raster_set_size(width, RASTER_MAX_HEIGHT);
 	colors = settings_colors(&settings);
 	screen_init(&screen, cols, PALETTE_TEXT, PALETTE_BACKGROUND);
 	static const char hex[] = "0123456789ABCDEF";
@@ -299,10 +303,11 @@ int main(int argc, char **argv) {
 	settings_table("settings-panel.md", SETTINGS_PAGE_CLOCK);
 	settings_table("settings-printer.md", SETTINGS_PAGE_PRINTER);
 	settings_table("settings-telnet.md", SETTINGS_PAGE_TELNET);
-	shot_demo(RASTER_WIDTH_1024, 80, "demo-1024-80.ppm");
-	shot_demo(RASTER_WIDTH_1024, 132, "demo-1024-132.ppm");
-	shot_demo(RASTER_WIDTH_800, 80, "demo-800-80.ppm");
-	shot_demo(RASTER_WIDTH_800, 132, "demo-800-132.ppm");
+	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 80, "demo-1024-80.ppm");
+	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 132, "demo-1024-132.ppm");
+	shot_demo(RASTER_WIDTH_800, RASTER_MAX_HEIGHT, 80, "demo-800-80.ppm");
+	shot_demo(720, 480, 80, "demo-720x480.ppm");
+	shot_demo(RASTER_WIDTH_800, RASTER_MAX_HEIGHT, 132, "demo-800-132.ppm");
 	shot_terminal("terminal.ppm", 0, false);
 	shot_terminal("terminal-green.ppm", 1, true);
 	shot_terminal("terminal-amber.ppm", 2, true);
