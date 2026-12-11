@@ -66,7 +66,9 @@ void hstx_dvi_init(void);
 // order; y == 0 starts a frame. Must be quick and must not touch flash.
 typedef const uint32_t *(*hstx_line_fn)(unsigned y);
 
-// Start the output, with the interrupt on this core.
+// Start the output, with the interrupt on this core: as hstx_dvi_resume, the
+// pins (undriven until now) connected once whole lines go out, and half a
+// second after the reset at the earliest. Waits for that.
 void hstx_dvi_start(hstx_line_fn line);
 
 // Stop the output (the DMA, then the HSTX once its FIFO has drained) and

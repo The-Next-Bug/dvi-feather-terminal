@@ -244,8 +244,7 @@ void hstx_dvi_init(void) {
 	// lane's period is the same 5 cycles.
 	csr_on = HSTX_CTRL_CSR_EXPAND_EN_BITS | 5u << HSTX_CTRL_CSR_CLKDIV_LSB | 5u << HSTX_CTRL_CSR_N_SHIFTS_LSB |
 		2u << HSTX_CTRL_CSR_SHIFT_LSB | HSTX_CTRL_CSR_EN_BITS;
-	hstx_ctrl_hw->csr = 0;
-	hstx_ctrl_hw->csr = csr_on;
+	hstx_ctrl_hw->csr = 0; // on from hstx_dvi_start
 
 	// Pins from the board header (board.h): HSTX bit n drives GPIO 12 + n.
 	// The clock pair carries the clock; a data pair its lane's shift
@@ -270,11 +269,18 @@ void hstx_dvi_init(void) {
 			PADS_BANK0_GPIO0_DRIVE_BITS | PADS_BANK0_GPIO0_SLEWFAST_BITS | PADS_BANK0_GPIO0_IE_BITS);
 	}
 
+	// Undriven until whole lines go out (hstx_dvi_start): a capture card that
+	// saw the clock without a picture from here on showed none at all
+	// (bd 7m3). gpio_set_function connected them.
+	pins_connect(false);
+
 	for (int i = 0; i < 2; ++i) {
 		dma_ch[i] = (uint)dma_claim_unused_channel(true);
 	}
-	setup_dma();
 }
+
+// Since the reset, which starts the timer at 0.
+#define START_AFTER_US 500000u
 
 void hstx_dvi_start(hstx_line_fn fn) {
 	line_fn = fn;
@@ -285,8 +291,12 @@ void hstx_dvi_start(hstx_line_fn fn) {
 	for (int i = 0; i < 2; ++i) {
 		dma_channel_set_irq0_enabled(dma_ch[i], true);
 	}
-	irq_set_enabled(DMA_IRQ_0, true);
-	dma_channel_start(dma_ch[0]);
+	// After a restart of the board too, the signal was gone for long enough
+	// to count as a pulled cable.
+	while (time_us_64() < START_AFTER_US) {
+		tight_loop_contents();
+	}
+	hstx_dvi_resume();
 }
 
 void __not_in_flash_func(hstx_dvi_stop)(void) {
