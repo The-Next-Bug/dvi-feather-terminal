@@ -108,7 +108,7 @@ static void io_reset(void *ctx, bool hold) {
 
 static void io_baud(void *ctx, unsigned baud) {
 	(void)ctx;
-	serial_configure(baud, 8, 'N', 1); // RTS/CTS stays as apply_line set it
+	serial_configure(baud, 8, 'N', 1); // RTS/CTS stays as system_serial_apply set it
 }
 
 static void io_send(void *ctx, const char *text) {

@@ -45,11 +45,6 @@ typedef enum {
 	UF2_BLOCK_BAD,
 } uf2_block_kind_t;
 
-// One block on its own: whether it is a valid UF2 block, and one of ours
-// (family, main flash). For ours, *addr, *block_no and *num_blocks are set.
-uf2_block_kind_t uf2_block_check(const uint8_t blk[UF2_BLOCK_SIZE], uint32_t family, uint32_t *addr,
-	uint32_t *block_no, uint32_t *num_blocks);
-
 // The payload of a block.
 static inline const uint8_t *uf2_payload(const uint8_t blk[UF2_BLOCK_SIZE]) {
 	return blk + 32;

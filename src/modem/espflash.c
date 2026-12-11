@@ -109,7 +109,9 @@ static void send_sync(espflash_t *f, uint32_t now) {
 	command(f, CMD_SYNC, data, sizeof data, NULL, 0, ESPFLASH_SYNC_MS, now);
 }
 
-bool espflash_c3_magic(uint32_t magic) {
+// The magic numbers at ESPFLASH_ESP8266_MAGIC_REG on the C3's revisions
+// (esptool's ESP32C3ROM.CHIP_DETECT_MAGIC_VALUE).
+static bool espflash_c3_magic(uint32_t magic) {
 	return magic == 0x6921506fu || magic == 0x1b31506fu || magic == 0x4881606fu || magic == 0x4361606fu;
 }
 

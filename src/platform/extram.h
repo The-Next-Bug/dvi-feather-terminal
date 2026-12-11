@@ -17,8 +17,7 @@
 // XIP set up for the boot clock. Returns the size found (0: none).
 size_t extram_retime(void);
 
-size_t extram_size(void);   // 0: none
-uint8_t *extram_base(void); // cached, writable; NULL: none
+size_t extram_size(void); // 0: none
 
 // The PSRAM handed out from its start, in main()'s order: the Z80 banks
 // first, the RAM disk (drives.h) last from what is left, so a new user of

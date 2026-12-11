@@ -13,6 +13,7 @@ it) or RP2350-only.
 | `src/screen` | portable | `screen` (cells, saved rows), `palette`, `font.h` (glyph codes) | [Colors](../terminal/colors.md), [Character set](../reference/charset.md) |
 | `src/term` | portable | `term` (the terminal), `vt100`, `vt52`, `adm3a` (its personalities), `vtparse` (the parser), `telnet` (telnet in front of it), `vtkeys` (key events to the codes sent) | [Terminal types](../terminal/terminal-types.md), [VT100](../reference/vt100.md), [VT52 and ADM-3A](../reference/vt52-adm3a.md), [Telnet](../terminal/telnet.md) |
 | `src/render` | portable | `raster` (cells to pixels), `splash` (the logo); `font_gen.py`, `logo_gen.py` | [Displays](../start/displays.md), [How it works](how-it-works.md) |
+| `src/gfx` | portable | `gfx` (a guest's video as scanlines: packed pixels, character cells) | [Building: gfxtest](building.md#gfxtest) |
 | `src/input` | portable | `hidkeys` (keyboard reports to key events), `keyroute` (key events to a guest or its menu, the escape chord), `keyname`, `blank` | [Keyboard](../terminal/keyboard.md), [Keys sent](../reference/keys.md) |
 | `src/settings` | portable | `settings` (the records, the fields), `uf2` (firmware file checks) | [SET-UP](../terminal/setup.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/machine` | portable | `machine` (the Z80 machine on z80pack's core); `cpm/` (the BIOSes and the CP/M tools, in assembler), `cpm/cpm22/` (CP/M 2.2 from DRI's sources), `cpm/cpm3/` (CP/M 3: DRI's sources, `CPM3.SYS`, `cpmrun`), `cpm/plm80/` (the PL/M-80 toolchain), `cpm/mpm/`, `cpm/f83/`, `cpm/tunes/`, `cpm/ws4/` (WordStar's patches) | [The Z80 CP/M machine](../cpm/overview.md), [MP/M II](../cpm/mpm.md), [Z80 I/O ports](../reference/ports.md), [Building: the CP/M disks](building.md#the-cpm-disks) |
@@ -22,18 +23,20 @@ it) or RP2350-only.
 | `src/disks` | portable | `drives`, `drivecfg` (images, DRIVES.CFG, sets), `diskimg` (the built-in disks), `xfer` (port 0Ah), `usbvol`, `sdformat` | [Drives](../cpm/drives.md), [Moving files](../cpm/moving-files.md), [File transfer](../reference/xfer.md) |
 | `src/ui` | portable | `setup`, `clockpanel`, `printpanel`, `telnetpanel`, `modempanel`, `drivepanel`, `fwpanel`, `monitor`, `demo`, `panel` (their key decoder and rows) | [SET-UP](../terminal/setup.md), [The monitor](../cpm/monitor.md) |
 | `src/board` | RP2350 | `board.h` (the board header, checked) | [Adding a board](boards.md) |
-| `src/platform` | RP2350 | `serial`, `led`, `audio`, `modem_lines` (the WiFi modem's pins), `nvflash` (the settings' flash), `fwupdate`, `extram` (PSRAM), `diag` | [Troubleshooting](../terminal/troubleshooting.md), [Firmware updates](../terminal/firmware-update.md) |
+| `src/platform` | RP2350 | `serial`, `led`, `audio`, `modem_lines` (the WiFi modem's pins), `early_pins` (the pins set first), `nvflash` (the settings' flash), `fwupdate`, `extram` (PSRAM), `diag` | [Troubleshooting](../terminal/troubleshooting.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/usb` | RP2350 | `usbkbd` (keyboards, the USB log, the watchdog), `tusb_config.h` | [Keyboard](../terminal/keyboard.md) |
 | `src/storage` | RP2350 | `diskio` (FatFs drives: the SD card, a USB stick), `sdcard`, `usbmsc` | [SD card and USB sticks](../cpm/storage.md) |
-| `src/video` | RP2350 | `hstx_dvi` (the DVI output, the modes), `video` (scanlines on core 1) | [Displays](../start/displays.md), [How it works](how-it-works.md) |
+| `src/video` | RP2350 | `hstx_dvi` (the DVI output, the modes), `video` (scanlines on core 1: the screen's rows, a guest's picture) | [Displays](../start/displays.md), [How it works](how-it-works.md) |
+| `src/system` | RP2350 | `system` (the start-up every program calls: the board's pins, the saved settings, the clocks, the flash and PSRAM timed for them, the RTC, the audio, the UART; the palette; settings saves; the main loop's services: sticks, the LED, blanking), `usblog` (USBLOG.TXT), `shell` (the start screen, menu and firmware update around a guest program), `crash` (panics, hard faults and hangs on the program's status line, kept across the reboot) | [Building: a program's start-up](building.md#a-programs-start-up) |
 
 ## Programs
 
 | Path | Contents |
 |---|---|
-| `apps/terminal/` | the firmware: `main.c` (start-up, the main loop, the Display prompt), `setup_glue.c` (SET-UP and its panels), `cpm_glue.c` (the Z80 machine's platform), `status.c` (the status line), `input_glue.c` (keys), `hwinfo_glue.c` (port 0Ch's records), `printer_glue.c` (the printer on TTY2), `telnet_glue.c` (telnet, the dial and the Telnet panel), `modem_glue.c` (the WiFi modem's start-up, the Modem panel, its status and HWINFO record), `crash_glue.c`, `usblog_glue.c` |
+| `apps/terminal/` | the firmware: `main.c` (start-up, the main loop, the Display prompt), `setup_glue.c` (SET-UP and its panels), `cpm_glue.c` (the Z80 machine's platform), `status.c` (the status line), `input_glue.c` (keys), `hwinfo_glue.c` (port 0Ch's records), `printer_glue.c` (the printer on TTY2), `telnet_glue.c` (telnet, the dial and the Telnet panel), `modem_glue.c` (the WiFi modem's start-up, the Modem panel, its status and HWINFO record) |
 | `apps/hstx_test/` | the HSTX test pattern |
 | `apps/keyview/` | key events on the screen (`keyview.uf2`, not in the release ZIP): the video and USB host without the terminal, `usbname.c` (key names); its start screen's U installs `FIRMWARE.UF2` (`fwpanel.c`); Ctrl+Alt+Del held opens its menu (`keyroute.c`) |
+| `apps/gfxtest/` | test pages of guest video (`gfxtest.uf2`, not in the release ZIP): CGA, Tandy and VGA packed pixels and PC text through `src/gfx`, the status line and menu as text rows over them; starts and updates as keyview does |
 
 ## Elsewhere
 

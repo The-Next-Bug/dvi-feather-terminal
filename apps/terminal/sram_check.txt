@@ -6,9 +6,6 @@
 require fwupdate_commit_image core1_main dma_irq video_init
 require nvflash_retime nvflash_erase nvflash_program nvflash_read nvflash_write
 
-# main() between the clock change and XIP set up for it.
-window main video_init nvflash_retime
-
 # The WiFi modem's glue: stubs only without WIFI_MODEM, which may place
 # nothing.
 optional-cold *dvi_terminal.dir/modem_glue.c.o

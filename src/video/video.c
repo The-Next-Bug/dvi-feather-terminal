@@ -53,6 +53,13 @@ static volatile uint8_t palette_next; // core 0: the table for the next frame
 static volatile uint8_t palette_used; // core 1: the table of the current frame
 static bool core1_launched;
 static volatile bool blank_next; // video_set_blank, latched per frame
+// The output's active size (the mode's, video_init): what blank lines
+// cover and where a frame ends.
+static uint16_t video_w, video_h;
+// The guest's picture (video_set_guest) and the text rows shown over it,
+// latched per frame.
+static const video_guest_t *volatile guest_next;
+static volatile uint32_t text_rows_next = VIDEO_ALL_TEXT_ROWS;
 
 // diag_frames counts frames in every build: video_splash waits on it.
 static volatile uint32_t diag_frames, diag_max_cycles;
@@ -94,6 +101,9 @@ static struct {
 	splash_decoder_t decoder;
 	uint16_t colors[4];
 	const uint32_t *palette;
+	const video_guest_t *guest; // NULL: text rows only
+	uint32_t text_rows;         // with a guest: the rows that are text
+	bool guest_prev;            // the guest composed the line before
 } frame;
 
 static void __not_in_flash_func(start_frame)(uint32_t n) {
@@ -108,6 +118,12 @@ static void __not_in_flash_func(start_frame)(uint32_t n) {
 	uint8_t p = palette_next;
 	palette_used = p;
 	frame.palette = palette_words[p];
+	frame.guest = guest_next;
+	frame.text_rows = text_rows_next;
+	frame.guest_prev = false;
+	if (frame.guest && frame.guest->frame) {
+		frame.guest->frame(frame.guest->ctx, n);
+	}
 	if (frame.splash == SPLASH_SHOW) {
 		frame.decoder = splash_start;
 		for (int i = 0; i < 4; ++i) {
@@ -116,28 +132,40 @@ static void __not_in_flash_func(start_frame)(uint32_t n) {
 	}
 }
 
+static void __not_in_flash_func(black_line)(uint32_t *px) {
+	for (uint i = 0; i < video_w / 2u; ++i) {
+		px[i] = 0;
+	}
+}
+
 static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
 	if (y == 0) {
 		start_frame(frame_no);
 	}
 	uint32_t *px = line_buf[seq % LINE_BUFS];
+	bool guest_prev = frame.guest_prev;
+	frame.guest_prev = false;
 	if (frame.blank) {
-		for (uint i = 0; i < raster_width() / 2; ++i) {
-			px[i] = 0;
-		}
+		black_line(px);
 		return;
 	}
 	if (frame.splash != SPLASH_OFF && y < SPLASH_HEIGHT) {
 		if (frame.splash == SPLASH_SHOW) {
 			splash_compose((uint16_t *)px, &frame.decoder, y, frame.colors);
 		} else {
-			for (uint i = 0; i < raster_width() / 2; ++i) {
-				px[i] = 0;
-			}
+			black_line(px);
 		}
 		return;
 	}
 	uint row = y / RASTER_ROW_HEIGHT;
+	if (frame.guest && !(frame.text_rows >> row & 1)) {
+		// Line seq - 1 is still whole: it is overwritten only by line
+		// seq - 1 + LINE_BUFS, composed after this one.
+		const uint32_t *prev = guest_prev ? line_buf[(seq - 1) % LINE_BUFS] : NULL;
+		frame.guest->line(frame.guest->ctx, px, prev, y);
+		frame.guest_prev = true;
+		return;
+	}
 	const raster_line_t *line = &raster[frame.s->row_map[row]];
 	uint sr = raster_stored_row(frame.layout, y % RASTER_ROW_HEIGHT);
 	raster_compose(px, line, frame.layout, sr, row == frame.cursor_row ? frame.cursor_col : -1,
@@ -147,7 +175,7 @@ static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
 // Compose line seq: frame line frame_y, then step to the next.
 static void __not_in_flash_func(compose)(uint32_t seq) {
 	compose_line(seq, frame_y);
-	if (++frame_y == RASTER_ACTIVE_HEIGHT) {
+	if (++frame_y == video_h) {
 		frame_y = 0;
 		diag_frames = ++frame_no;
 	}
@@ -156,7 +184,7 @@ static void __not_in_flash_func(compose)(uint32_t seq) {
 // Skip the rest of the frame being composed (none at a frame start).
 static uint32_t __not_in_flash_func(to_frame_start)(uint32_t next) {
 	if (frame_y) {
-		next += RASTER_ACTIVE_HEIGHT - frame_y;
+		next += video_h - frame_y;
 		frame_y = 0;
 		diag_frames = ++frame_no;
 	}
@@ -196,7 +224,7 @@ static uint32_t __not_in_flash_func(signal_off)(uint32_t next, uint32_t off_us) 
 	while (blank_next || time_us_64() < on_at) {
 		if (time_us_64() >= frame_end) {
 			frame_end += frame_us;
-			next += RASTER_ACTIVE_HEIGHT;
+			next += video_h;
 			diag_frames = ++frame_no;
 			palette_used = palette_next;
 		}
@@ -255,9 +283,20 @@ static void __not_in_flash_func(core1_main)(void) {
 	}
 }
 
+// Wait until core 1 has finished a frame after this call, so any frame it
+// composes next latched the current state.
+static void wait_frame(void) {
+	uint32_t frame = diag_frames;
+	while (diag_frames == frame) {
+		tight_loop_contents();
+	}
+}
+
 void video_init(unsigned width) {
 	raster_set_width(width);
 	hstx_dvi_select(raster_width()); // the same, 800 for anything else
+	video_w = hstx_timing.h_active;
+	video_h = hstx_timing.v_active;
 	hstx_dvi_init();
 	diag_reinit(115200);
 	diag_mark("clocks and HSTX set up");
@@ -278,6 +317,25 @@ void video_set_palette(const uint16_t colors[PALETTE_SIZE]) {
 	}
 	__dmb(); // the table before core 1 can pick it
 	palette_next = t;
+}
+
+unsigned video_width(void) {
+	return video_w;
+}
+
+unsigned video_height(void) {
+	return video_h;
+}
+
+void video_set_guest(const video_guest_t *guest) {
+	guest_next = guest;
+	if (core1_launched) {
+		wait_frame(); // the old guest no longer in use
+	}
+}
+
+void video_set_text_rows(uint32_t rows) {
+	text_rows_next = rows;
 }
 
 void video_set_blank(bool blank) {
@@ -372,15 +430,6 @@ void video_start(screen_t *screen) {
 	diag_mark("screen rasterized; launching core 1");
 	core1_launched = true;
 	multicore_launch_core1(core1_main);
-}
-
-// Wait until core 1 has finished a frame after this call, so any frame it
-// composes next latched the current state.
-static void wait_frame(void) {
-	uint32_t frame = diag_frames;
-	while (diag_frames == frame) {
-		tight_loop_contents();
-	}
 }
 
 bool video_splash(const splash_image_t *img, const splash_tint_t *tint) {

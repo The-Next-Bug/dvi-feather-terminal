@@ -19,7 +19,9 @@ typedef enum {
 	RTC_OK,      // its time is in use (read at start-up, or set since)
 } rtc_state_t;
 
-// After video_init (the I2C clock comes from clk_peri).
+// After video_init (the I2C clock comes from clk_peri). A program that
+// never calls it (system.h's rtc left out) has the clock running from the
+// default date since boot, RTC_NONE, and no chip driver linked in.
 void rtc_init(void);
 uint32_t rtc_now(void);
 // Microseconds into the current second: from the chip's last 1 Hz edge

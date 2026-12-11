@@ -44,10 +44,10 @@ extern const char *aux_input;
 // busy). host_aux_waits counts those reads, host_aux_overruns the bytes
 // written while busy (lost on the board).
 extern unsigned host_aux_busy, host_aux_waits, host_aux_overruns;
-// SIO2's rate (port 14): host_aux_rate in use, back to host_aux_saved on
-// a set to 0 (SET-UP's); rates below host_aux_min_rate refused, as the
-// board's UART cannot go that slow. host_aux_rate_sets counts the calls.
-extern unsigned host_aux_rate, host_aux_saved, host_aux_min_rate, host_aux_rate_sets;
+// SIO2's rate (port 14): host_aux_rate in use, back to SET-UP's 115200
+// on a set to 0; rates below 120 refused, as the board's UART cannot go
+// that slow. host_aux_rate_sets counts the calls.
+extern unsigned host_aux_rate, host_aux_rate_sets;
 
 // The printer (ports 5/6): what was printed since host_printer_clear (the
 // first HOST_PRINTED_SIZE - 1 bytes, NUL-terminated); after each byte the

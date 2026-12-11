@@ -151,7 +151,6 @@ void term_set_stash(term_t *t, screen_stash_t *stash);
 // Returns how many bytes were used: all of them, unless a SET-UP request
 // (CSI ? 999 ~) ended the call early.
 size_t term_write(term_t *t, const uint8_t *data, size_t len);
-void term_putc(term_t *t, uint8_t c);
 void term_puts(term_t *t, const char *text);
 
 // Set these modes now and as the values RIS resets them to. A different

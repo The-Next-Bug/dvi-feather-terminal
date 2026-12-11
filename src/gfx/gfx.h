@@ -1,0 +1,125 @@
+#ifndef GFX_H
+#define GFX_H
+
+// Composers for a guest's video (bd c0e.4.2, c0e.4.3): an emulated
+// machine's picture made line by line from its video memory, for the
+// scanout engine (video.h's video_guest_t) to show. Portable C (no
+// pico-sdk), host-tested. Design notes: docs/ideas/pc-video.md.
+//
+//   gfx_packed  packed pixels, 1, 2, 4 or 8 bits each (CGA 320x200x4 and
+//               640x200x2, Tandy/PCjr 160x200x16, 320x200x16 and 640x200x4,
+//               VGA mode 13h), with memory in 1, 2 or 4 banks taken by line
+//               (CGA's two, Tandy's four)
+//   gfx_cells   character cells: a character and an attribute per cell (PC
+//               text modes), or a character alone (TRS-80), through a
+//               character generator, with 8- or 9-pixel cells, blink and a
+//               cursor
+// Planar modes (EGA, VGA 16-color, mode X) are not here yet.
+//
+// The line functions run on core 1, once per output line: no const
+// tables, no switch statements (GCC makes tables of them, which land in
+// flash), and memory, font and colors in SRAM. Core 1 has about 10,000
+// cycles a line (384 MHz, 1024x600), and the work per pixel is what
+// costs, so core 0 does what it can ahead (bd c0e.4, measured on a Pico 2):
+//   - gfx_packed_prepare turns the colors into a table of each guest
+//     byte's finished output words, so core 1 only copies words; call it
+//     when the colors or the scale change, into a second table for a
+//     change without tearing;
+//   - gfx_cells_refresh decodes the guest's text memory into a word per
+//     cell (character, colors, blink applied), so core 1 only looks up a
+//     glyph row and writes words; call it often (once a frame, or each
+//     time round the main loop): what the guest wrote shows from then on.
+// The rest of the state may change at any time from core 0 (start
+// address, split, cursor): each line reads it as it is then, so a change
+// mid-frame splits the picture there, as on the real hardware. Colors are
+// RGB565, made by the emulator from its palette registers (EGA's
+// attribute controller, VGA's DAC, Tandy's palette).
+
+#include <stdbool.h>
+#include <stdint.h>
+
+// Where the guest's image goes in the output and how it is scaled.
+typedef struct {
+	uint16_t out_w, out_h; // the output's size (video_width, video_height)
+	uint16_t x0, y0;       // the image's top-left corner in the output
+	uint16_t w, h;         // the image in guest pixels and lines
+	uint8_t xs, ys;        // output pixels per guest pixel, lines per guest line
+	uint16_t border;       // the color around it
+} gfx_place_t;
+
+// The image (w x h guest pixels at xs x ys) centered in out_w x out_h,
+// clipped to it.
+void gfx_place_center(gfx_place_t *p, unsigned out_w, unsigned out_h, unsigned w, unsigned h, unsigned xs,
+	unsigned ys);
+
+typedef struct {
+	gfx_place_t place;
+	const uint8_t *mem;  // the guest's video memory (SRAM)
+	uint32_t mem_mask;   // its size - 1, a power of two: addresses wrap
+	uint32_t start;      // the first line's address (CRTC start address)
+	uint16_t stride;     // bytes from a line to the next in its bank
+	uint16_t bank_size;  // bytes between banks
+	uint8_t bpp;         // 1, 2, 4 or 8; the leftmost pixel in the high bits
+	uint8_t banks;       // 1, 2 or 4: line y in bank y % banks, row y / banks
+	uint16_t split;      // from this guest line on, memory from address 0 again
+	                     // (VGA line compare); place.h or more: none
+	const uint16_t *lut; // 1 << bpp colors (gfx_packed_prepare's source)
+	// gfx_packed_prepare's: each byte value's output words (8 bpp: each
+	// color in both halves of a word). NULL: none yet, lines are border.
+	const uint32_t *volatile expand;
+	uint8_t expand_words; // words a byte becomes; 0 (8 bpp): see above
+} gfx_packed_t;
+
+// The largest table gfx_packed_prepare makes, in words: 256 byte values of
+// up to 12 words each (1 bpp at x3, 2 bpp at x3 or 4 bpp at x6 take 12,
+// 6 and 6). Scales past that draw a pixel at a time, from lut.
+#define GFX_EXPAND_MAX 12
+#define GFX_EXPAND_TABLE_WORDS (256 * GFX_EXPAND_MAX)
+
+// Core 0: build g's table in table (GFX_EXPAND_TABLE_WORDS words, SRAM)
+// from g->lut, bpp and place.xs, then point g->expand at it. table must
+// not be the one core 1 is reading (g->expand) unless a torn frame does
+// not matter.
+void gfx_packed_prepare(gfx_packed_t *g, uint32_t *table);
+
+// Output line y (0 to place.out_h - 1) into px (place.out_w pixels, two a
+// word): video_guest_t's line function, ctx a gfx_packed_t.
+void gfx_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
+
+typedef struct {
+	gfx_place_t place;   // place.w = cols * cell_w, place.h = rows * font_rows
+	const uint8_t *mem;  // the guest's video memory (SRAM)
+	uint32_t mem_mask;   // its size - 1, a power of two
+	uint32_t start;      // the first row's address
+	uint16_t cols, rows;
+	uint16_t stride;     // bytes from a text row to the next
+	uint8_t cell_bytes;  // 2: character, attribute (PC); 1: character only
+	uint8_t attr;        // cell_bytes 1: every cell's attribute
+	// The character generator (SRAM): glyph g's row r at font[g * font_rows
+	// + r], bit 0 the leftmost pixel (src/screen/font.h's order).
+	const uint16_t *font;
+	uint8_t font_rows;   // glyph rows, one guest line each (8, 14, 16, 24)
+	uint8_t glyph_w;     // pixels a glyph row has (up to 16)
+	uint8_t cell_w;      // pixels a cell is wide: glyph_w or more
+	bool line_dup;       // VGA's ninth column: glyphs C0h-DFh carry their last
+	                     // column on to the cell's edge (others get background)
+	bool blink_attr;     // attribute bit 7 blinks the cell; false: bright background
+	bool blink_hidden;   // blink phase (core 0 toggles it): blinking glyphs hidden
+	int16_t cursor_row, cursor_col; // -1: no cursor
+	uint8_t cursor_top, cursor_bottom; // glyph rows the cursor covers (inclusive)
+	bool cursor_hidden;  // cursor blink phase
+	const uint16_t *lut; // 16 colors: the attribute's low nibble foreground, high background
+	// gfx_cells_refresh's (cols x rows words, SRAM): a cell's glyph (its
+	// offset in font), foreground and background (blink applied), and
+	// ninth-column flag.
+	uint32_t *decoded;
+	uint32_t colors[16]; // lut's colors in both halves of a word (refresh's)
+} gfx_cells_t;
+
+// Core 0: decode the text memory (and lut) for core 1; see above.
+void gfx_cells_refresh(gfx_cells_t *g);
+
+// As gfx_packed_line, ctx a gfx_cells_t.
+void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
+
+#endif

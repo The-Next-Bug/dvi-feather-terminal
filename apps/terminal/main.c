@@ -40,17 +40,14 @@
 #include "board.h"
 #include "diag.h"
 #include "extram.h"
-#include "led.h"
-#include "modem_lines.h"
-#include "nvflash.h"
 #include "palette.h"
 #include "rtc.h"
 #include "serial.h"
 #include "splash.h"
+#include "system.h"
 #include "term_build.h"
 #include "terminal.h"
 #include "usbkbd.h"
-#include "usbmsc.h"
 #include "video.h"
 
 #ifndef STARTUP_LOGO
@@ -65,9 +62,6 @@
 #ifndef LOGO_MS
 #define LOGO_MS 10000
 #endif
-
-static_assert(NVFLASH_SECTORS == SETTINGS_SLOTS && NVFLASH_RECORD_SIZE == SETTINGS_RECORD_SIZE,
-	"a settings slot is a flash sector holding one record");
 
 screen_t screen;
 term_t term;
@@ -85,17 +79,8 @@ bool keys_held;
 bool modem_owns_line; // modem_glue.c's start-up has the terminal UART
 
 settings_t settings;
-settings_target_t save_target;
 settings_colors_t colors;
 unsigned default_columns;
-blank_t blank;
-bool screen_blanked;
-// The palette shown (built from the Colors and Palette settings).
-static struct {
-	uint16_t table[PALETTE_SIZE];
-	bool built;
-	uint8_t hue, mono;
-} palette;
 
 // With VIDEO_DIAG, report core 1's timing on UART0 TX twice a second.
 static void diag_poll(void) {
@@ -115,38 +100,9 @@ static void diag_poll(void) {
 	diag_heartbeat();
 }
 
-// Show the palette of s's Colors and Palette settings (from the next
-// frame). From the main loop only: it may wait for a frame.
-void show_palette(const settings_t *s) {
-	if (palette.built && palette.hue == s->colors && palette.mono == s->palette) {
-		return;
-	}
-	palette_build(palette.table, s->colors, s->palette);
-	video_set_palette(palette.table);
-	palette.built = true;
-	palette.hue = s->colors;
-	palette.mono = s->palette;
-}
-
-#if WIFI_MODEM
-static_assert(BOARD_MODEM_BAUD == SETTINGS_MODEM_BAUD, "the WiFi modem's rate is the settings' SETTINGS_MODEM_BAUD");
-#endif
-
-// The serial line settings of s (the WiFi modem's fixed rate and RTS/CTS
-// when the Port is the modem: settings_baud_rate, settings_flow).
-static void apply_line(const settings_t *s) {
-	unsigned data_bits, stop_bits;
-	char parity;
-	settings_framing(s, &data_bits, &parity, &stop_bits);
-	serial_configure(settings_baud_rate(s), data_bits, parity, stop_bits);
-	unsigned flow = settings_flow(s);
-	serial_set_flow(flow == SETTINGS_FLOW_RTSCTS ? SERIAL_FLOW_RTSCTS
-		: flow == SETTINGS_FLOW_XONXOFF ? SERIAL_FLOW_XONXOFF : SERIAL_FLOW_NONE);
-}
-
 bool line_rate(unsigned rate) {
 	if (!rate) {
-		apply_line(&settings);
+		system_serial_apply(&settings);
 		return true;
 	}
 	if (settings_wifi(&settings) || !serial_baud_possible(rate)) { // the modem's rate is fixed
@@ -165,15 +121,19 @@ bool line_rate(unsigned rate) {
 // CR LF itself. The width is used at power-on, by SET-UP and by F11 (RIS
 // keeps the current one); local echo is read from `settings` as keys are sent.
 void apply_settings(const settings_t *s) {
-	apply_line(s);
+	system_serial_apply(s);
 	term_set_defaults(&term, &(term_defaults_t){.backspace_bs = s->backspace == 0x08,
 		.newline_mode = s->newline && !cpm.on, .vt52 = s->term_type == SETTINGS_TERM_VT52,
 		.utf8 = settings_utf8(s) && !cpm.on,
 		.personality = s->term_type == SETTINGS_TERM_ADM3A ? TERM_ADM3A : TERM_VT100});
 	default_columns = settings_columns(s);
-	blank_init(&blank, s->blank_after * 60000u, to_ms_since_boot(get_absolute_time()));
+	system_set_blank_after(s->blank_after * 60000u);
+	// In CP/M mode the monitor mounts the card; in terminal mode nothing
+	// else does, so the log does.
+	system_set_usb_log(monitor_card_fs(), !cpm.on, s->usb_log == SETTINGS_USB_LOG_SD);
 	colors = settings_colors(s);
-	show_palette(s);
+	system_show_palette(s);
+	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
 	bell_set_level(s->bell);
 	audio_set_ay_level(s->sound_level);
 	audio_set_stereo(s->sound_stereo);
@@ -183,14 +143,10 @@ void apply_settings(const settings_t *s) {
 }
 
 bool settings_store(const settings_t *s) {
-	static uint8_t record[SETTINGS_RECORD_SIZE]; // RAM, for the flash ROM routines
-	settings_encode(s, save_target.seq, record);
-	if (!nvflash_write(save_target.slot, record)) {
+	if (!system_settings_store(s)) {
 		return false;
 	}
 	settings = *s;
-	save_target.slot = (save_target.slot + 1) % SETTINGS_SLOTS;
-	++save_target.seq;
 	return true;
 }
 
@@ -360,65 +316,18 @@ static void send_reply(void *ctx, const uint8_t *data, size_t len) {
 }
 
 int main(void) {
-#if defined(BOARD_PSRAM_CS_PIN) && !PSRAM_BANKS
-	// The PSRAM shares the QSPI bus with the flash. Its CE pull-up against
-	// the pad's reset pull-down leaves CE barely above its input-high level,
-	// so drive it high: nothing uses the PSRAM in this build (PSRAM_BANKS
-	// builds leave the pin to the SDK's PSRAM setup, XIP_CS1).
-	gpio_init(BOARD_PSRAM_CS_PIN);
-	gpio_put(BOARD_PSRAM_CS_PIN, 1);
-	gpio_set_dir(BOARD_PSRAM_CS_PIN, GPIO_OUT);
-#endif
-#ifdef BOARD_USB_VBUS_EN_PIN
-	// The board switches the USB port's 5 V (the RP2350 cannot supply it),
-	// on the PicoTop also the HDMI connector's +5V, which some monitors
-	// want before they look at the signal: so before video_init (bd gy1).
-	gpio_init(BOARD_USB_VBUS_EN_PIN);
-	gpio_put(BOARD_USB_VBUS_EN_PIN, BOARD_USB_VBUS_EN_LEVEL);
-	gpio_set_dir(BOARD_USB_VBUS_EN_PIN, GPIO_OUT);
-#endif
-	// The WiFi modem's lines (bd xir.15): DTR active and RST/BOOT released
-	// from the start, so the module boots from its flash as before.
-	modem_lines_init();
-	diag_init();
-	// Read the settings while the flash is still in its boot-time setup.
-	nvflash_init();
-	const uint8_t *slots[SETTINGS_SLOTS];
-	for (unsigned i = 0; i < SETTINGS_SLOTS; ++i) {
-		slots[i] = nvflash_sector(i);
-	}
-	settings_load(slots, &settings, &save_target);
-	colors = settings_colors(&settings); // the status line under the logo uses them
-
+	// The board up (system.h): the saved settings, the clocks, the flash
+	// and PSRAM timed for them, the RTC, the audio, UART0 at the saved line.
+	system_start_t start;
+	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")",
+		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem}, &start);
+	settings = start.settings;
+	size_t psram = start.psram;
+	const char *previous_crash = start.previous_crash;
+	colors = settings_colors(&settings);
+	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
 	display_booted = settings.display;
-	video_init(SETTINGS_DISPLAY_WIDTH(settings.display));
-	// The PSRAM's timing for the new clock; it leaves the flash's XIP set
-	// up for the boot clock, so first.
-	size_t psram = extram_retime();
-	// Before anything reads flash at the new clock: the settings saves,
-	// with LOGO_IN_FLASH the logo, and the cold code left in flash
-	// (ld/section_copy_to_ram_rodata.incl), palette.c's included.
-	nvflash_retime();
-	// The wall clock from the board's RTC (I2C clocked from clk_peri, final
-	// now).
-	rtc_init();
-	audio_set_fitted(settings.sound_dac != 0); // not started at all when not fitted
-	bell_init(); // its sample rate from clk_sys, final now
-	show_palette(&settings);
-	// After video_init: the baud divisor depends on the final clk_peri.
-	// Diagnostic builds write to UART0 with blocking calls, which a CTS that
-	// is unwired or held off would block forever: RTS only there.
-	serial_init(BOARD_UART_INST, settings_baud_rate(&settings), BOARD_UART_TX_PIN, BOARD_UART_RX_PIN,
-#if BOARD_HAS_RTSCTS
-		VIDEO_DIAG ? SERIAL_NO_PIN : BOARD_UART_CTS_PIN, BOARD_UART_RTS_PIN);
-#else
-		SERIAL_NO_PIN, SERIAL_NO_PIN);
-#endif
-	apply_line(&settings);
-	diag_mark("serial_init done");
-	led_init();
-	// Before the USB host logs anything: it may keep a crash's log text.
-	const char *previous_crash = crash_init();
+	system_show_palette(&settings);
 	// Before the keyboard: send_key goes through telnet_glue_send from the
 	// first key (one during the logo jumped to tn.send == NULL).
 	telnet_glue_init();
@@ -566,8 +475,6 @@ int main(void) {
 			}
 		}
 		keyboard_poll();
-		usbmsc_poll(); // a USB stick plugged in or pulled: mount or unmount it
-		usblog_poll();
 		if (modem_glue_busy()) {
 			modem_glue_poll();
 		}
@@ -589,14 +496,10 @@ int main(void) {
 			setup_service();
 		}
 		serial_poll();
-		led_poll(screen_blanked);
-
-		uint32_t now = to_ms_since_boot(get_absolute_time());
 		if (setup.active) {
-			blank_activity(&blank, now); // not idle while SET-UP is open
+			system_keep_lit(); // not idle while SET-UP is open
 		}
-		screen_blanked = blank_tick(&blank, now);
-		video_set_blank(screen_blanked);
+		system_poll(); // a stick, the USB log, the LED, blanking
 
 		// DECCOLM re-initializes the whole screen, status line included,
 		// whether or not the width changes.

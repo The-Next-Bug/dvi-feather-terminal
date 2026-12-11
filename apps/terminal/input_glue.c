@@ -8,6 +8,7 @@
 #include "pico/stdlib.h"
 
 #include "serial.h"
+#include "system.h"
 #include "terminal.h"
 #include "usbkbd.h"
 #include "vtkeys.h"
@@ -22,12 +23,12 @@ static vtkeys_modes_t modes;
 // A key while the screen is blanked only wakes it (it is dropped, not
 // typed blind); any other key restarts the blanking delay.
 static bool key_wakes(void) {
-	return term_started && blank_activity(&blank, to_ms_since_boot(get_absolute_time()));
+	return term_started && system_wake();
 }
 
 // Keystrokes go to the host like replies, through the TX queue (or to
 // SET-UP while it is open). With local echo they are shown too.
-void send_key(void *ctx, const uint8_t *data, size_t len) {
+static void send_key(void *ctx, const uint8_t *data, size_t len) {
 	(void)ctx;
 	key_pressed = true;
 	if (keys_held) {
@@ -57,7 +58,7 @@ void send_key(void *ctx, const uint8_t *data, size_t len) {
 }
 
 // The SET-UP key opens SET-UP, or leaves it without saving.
-void setup_key(void *ctx) {
+static void setup_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
 	if (!term_started || key_wakes()) {

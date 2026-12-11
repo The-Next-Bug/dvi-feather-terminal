@@ -26,14 +26,13 @@ set -euo pipefail
 
 out="$1"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$here/../../../.."
+. "$here/../common.sh"
 disks="$root/lib/z80pack/picosim/disks"
-edit() { "${PYTHON:-python3}" "$root/src/disks/diskimg_gen.py" --edit "$@"; }
 work="$out/f83work"
 mkdir -p "$work"
 
 # SOURCE.fth -> SOURCE.blk, for each argument pair.
-"${PYTHON:-python3}" - "$here/viewdrv.fth" "$out/viewdrv.blk" "$here/ay.fth" "$out/ay.blk" <<'PY'
+"$python" - "$here/viewdrv.fth" "$out/viewdrv.blk" "$here/ay.fth" "$out/ay.blk" <<'PY'
 import sys
 for src, dst in zip(sys.argv[1::2], sys.argv[2::2]):
     halves = [h.strip("\n").split("\n---\n") for h in open(src).read().split("\n===\n")]
@@ -50,7 +49,7 @@ for src, dst in zip(sys.argv[1::2], sys.argv[2::2]):
 PY
 
 cp "$disks/cpm22.dsk" "$work/a.dsk"
-"${PYTHON:-python3}" "$root/src/disks/diskimg_gen.py" --blank FD "$work/b.dsk"
+blank "$work/b.dsk"
 edit "$work/b.dsk" --file F83.COM "$root/lib/f83/F83.COM" --file VIEWDRV.BLK "$out/viewdrv.blk"
 if ! "$CPMRUN" "$here/f83.run" "$work/a.dsk" "$work/b.dsk" > "$out/f83.log" 2> "$work/cpmrun.err"; then
   cat "$out/f83.log" "$work/cpmrun.err" >&2

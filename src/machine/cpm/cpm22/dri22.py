@@ -72,8 +72,7 @@ EXPECTED_DIFFERENCES = {
 
 
 def tree(name):
-    with open(os.path.join(TREE, name), "rb") as f:
-        return f.read()
+    return dri3.tree(name, TREE)
 
 
 def records_from(data, base):
@@ -124,16 +123,9 @@ def zero_pad(data):
 
 def plm_programs(work, log):
     """{NAME.COM: (data, defined offsets)} for the PL/M programs."""
-    os.makedirs(work, exist_ok=True)
-    for name in os.listdir(TREE):
-        with open(os.path.join(work, name.lower()), "wb") as f:
-            f.write(tree(name))
+    dri3.plm_work(work, TREE)
     with open(os.path.join(work, "os5trint.asm"), "wb") as f:
         f.write(tree("OS5TRINT.SRC"))
-    with open(os.path.join(os.environ["PLM80"], "plm80.lib"), "rb") as f:
-        lib = f.read()
-    with open(os.path.join(work, "plm80.lib"), "wb") as f:
-        f.write(lib)
     dri3.isis(work, "OS5TRINT", log, ["asm80 os5trint.asm"])
     built = {}
     for name in PLM_PROGRAMS:

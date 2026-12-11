@@ -25,16 +25,13 @@ FCBTYP	EQU	FCB+9
 FCBEX	EQU	FCB+12
 FCBCR	EQU	FCB+32
 TAIL	EQU	80H
-AYSEL	EQU	0D8H		;the chip's ports
-AYDAT	EQU	0D0H
-TICKL	EQU	68		;the millisecond tick: low (latches the high)
-TICKH	EQU	69
 MIXER	EQU	7
 SHAPE	EQU	13
 STEREO	EQU	16		;ours: the layout
 FRAMEMS	EQU	20		;50 frames a second
 CR	EQU	0DH
 LF	EQU	0AH
+CONFN	EQU	6		;console.inc: direct console I/O
 
 	ORG	100H
 
@@ -225,35 +222,6 @@ STOP:	LD	HL,SSTOP
 	CALL	PUTS
 	JP	DONE
 
-;	HL = the millisecond tick.
-TICK:	IN	A,(TICKL)
-	LD	L,A
-	IN	A,(TICKH)
-	LD	H,A
-	RET
-
-;	Z if the tick moves within 4 x 65536 reads.
-TICKOK:	CALL	TICK
-	LD	(DUE),HL
-	LD	B,4
-TK0:	LD	DE,0
-TK1:	PUSH	DE
-	CALL	TICK
-	LD	DE,(DUE)
-	OR	A
-	SBC	HL,DE
-	POP	DE
-	JR	NZ,TK2		;it moved
-	DEC	DE
-	LD	A,D
-	OR	E
-	JR	NZ,TK1
-	DJNZ	TK0
-	OR	1		;never moved: NZ
-	RET
-TK2:	XOR	A
-	RET
-
 ;	---- the file ----
 
 ;	Open it from its start (extent 0, record 0); A = the BDOS's answer
@@ -420,47 +388,7 @@ MA3:	LD	A,(DE)
 
 ;	---- the chip ----
 
-;	Z if it is there: register 1 keeps 4 bits, register 2 all 8.
-PROBE:	LD	A,1
-	LD	E,0FFH
-	CALL	AYW
-	LD	A,1
-	CALL	AYR
-	CP	0FH
-	RET	NZ
-	LD	A,2
-	LD	E,5AH
-	CALL	AYW
-	LD	A,2
-	CALL	AYR
-	CP	5AH
-	RET
-
-;	Register A = E. Keeps AF, BC, DE, HL.
-AYW:	OUT	(AYSEL),A
-	PUSH	AF
-	LD	A,E
-	OUT	(AYDAT),A
-	POP	AF
-	RET
-
-;	A = register A. Keeps BC, DE, HL.
-AYR:	OUT	(AYSEL),A
-	IN	A,(AYDAT)
-	RET
-
-;	Everything off: periods and volumes 0, the mixer all off.
-QUIET:	LD	B,0
-Q1:	LD	A,B
-	LD	E,0
-	CALL	AYW
-	INC	B
-	LD	A,B
-	CP	SHAPE+1
-	JR	C,Q1
-	LD	A,MIXER
-	LD	E,3FH
-	JP	AYW
+	INCLUDE	ay.inc		;PROBE, AYW, AYR, QUIET, TICK, TICKOK
 
 ;	A = the layout in use: 0 mono, 1 ABC, 2 ACB (mono without the
 ;	stereo register).
@@ -594,35 +522,7 @@ DV1:	ADD	HL,HL
 DV2:	DJNZ	DV1
 	RET
 
-;	A to the console; keeps AF, BC, DE, HL. Through direct console I/O
-;	(6), as the keys are read: CP/M 2.2's console output (2) takes a key
-;	typed meanwhile into a buffer of its own, which 6 never sees, so a
-;	key that came while a line was going out did not stop the part.
-PUTC:	PUSH	AF
-	PUSH	BC
-	PUSH	DE
-	PUSH	HL
-	LD	E,A
-	LD	C,6
-	CALL	BDOS
-	POP	HL
-	POP	DE
-	POP	BC
-	POP	AF
-	RET
-
-;	Text HL (to its 0) to the console.
-PUTS:	LD	A,(HL)
-	OR	A
-	RET	Z
-	CALL	PUTC
-	INC	HL
-	JR	PUTS
-
-CRLF:	LD	A,CR
-	CALL	PUTC
-	LD	A,LF
-	JP	PUTC
+	INCLUDE	console.inc
 
 ;	---- data ----
 

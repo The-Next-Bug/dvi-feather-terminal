@@ -64,10 +64,6 @@ typedef enum {
 	ESPFLASH_CHIP_ESP32C3,
 } espflash_chip_t;
 
-// The magic numbers at ESPFLASH_ESP8266_MAGIC_REG on the C3's revisions
-// (esptool's ESP32C3ROM.CHIP_DETECT_MAGIC_VALUE).
-bool espflash_c3_magic(uint32_t magic);
-
 typedef struct {
 	void *ctx;
 	void (*hold_reset)(void *ctx, bool hold); // RST: true = held low

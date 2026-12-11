@@ -92,7 +92,10 @@ static bool aux_out_ready(void) {
 	return true;
 }
 
-unsigned host_aux_rate = 115200, host_aux_saved = 115200, host_aux_min_rate = 120, host_aux_rate_sets;
+#define AUX_SAVED_RATE 115200 // SET-UP's, back on a set to 0
+#define AUX_MIN_RATE 120      // the board's UART goes no slower
+
+unsigned host_aux_rate = AUX_SAVED_RATE, host_aux_rate_sets;
 
 static unsigned aux_rate(void) {
 	return host_aux_rate;
@@ -101,10 +104,10 @@ static unsigned aux_rate(void) {
 static bool aux_set_rate(unsigned rate) {
 	++host_aux_rate_sets;
 	if (!rate) {
-		host_aux_rate = host_aux_saved;
+		host_aux_rate = AUX_SAVED_RATE;
 		return true;
 	}
-	if (rate < host_aux_min_rate) {
+	if (rate < AUX_MIN_RATE) {
 		return false;
 	}
 	host_aux_rate = rate;
@@ -230,8 +233,7 @@ void host_reset(void) {
 	aux_sent[0] = '\0';
 	host_aux_busy = host_aux_waits = host_aux_overruns = 0;
 	aux_busy_left = printer_busy_left = 0;
-	host_aux_rate = host_aux_saved = 115200;
-	host_aux_min_rate = 120;
+	host_aux_rate = AUX_SAVED_RATE;
 	host_aux_rate_sets = 0;
 	host_printer_clear();
 	host_printer_busy = host_printer_waits = host_printer_ends = 0;

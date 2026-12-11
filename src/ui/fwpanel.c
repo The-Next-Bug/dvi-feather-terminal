@@ -12,9 +12,11 @@
 static const char *const paths[FWPANEL_SOURCES] = {"0:" FWPANEL_FILE, "1:" FWPANEL_FILE};
 static const char *const old_paths[FWPANEL_SOURCES] = {"0:" FWPANEL_FILE_OLD, "1:" FWPANEL_FILE_OLD};
 
+#if DVT_TESTING
 const char *fwpanel_path(fwpanel_source_t source) {
 	return paths[source];
 }
+#endif
 
 void fwpanel_open(fwpanel_t *p) {
 	*p = (fwpanel_t){.state = FWPANEL_SEARCH, .step = "Looking for FIRMWARE.UF2 on the SD card and USB stick..."};
@@ -66,7 +68,9 @@ static void progress(void *ctx, uint32_t done, uint32_t total) {
 	}
 }
 
-bool fwpanel_retire_file(fwpanel_source_t source) {
+// Rename the installed file to FIRMWARE.OLD on its volume (replacing an
+// older one). False if it could not be renamed.
+static bool fwpanel_retire_file(fwpanel_source_t source) {
 	f_unlink(old_paths[source]);
 	return f_rename(paths[source], old_paths[source]) == FR_OK;
 }

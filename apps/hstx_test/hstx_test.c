@@ -14,14 +14,19 @@
 //     right in blocks W / 16 wide, to compare brightness with the PicoDVI
 //     build.
 //
-// UART0 (GP0 TX, 115200 8N1) prints the clocks and the frame count every
-// second; the LED blinks (1 s on, 1 s off) while frames are being sent.
+// The board's UART (its TX pin, 115200 8N1) prints the clocks and the
+// frame count every second; the LED blinks (1 s on, 1 s off) while frames
+// are being sent. Only the video is brought up (no settings, card, USB or
+// dvt_system), so it is the first program to try on a new board; the
+// board's early pins (early_pins.h: the USB/HDMI 5 V switch, an unused
+// PSRAM's select) are set first, as the terminal sets them.
 
 #include <stdio.h>
 
 #include "pico/stdlib.h"
 #include "hardware/clocks.h"
 
+#include "early_pins.h"
 #include "hstx_dvi.h"
 #include "screen.h"
 
@@ -90,6 +95,7 @@ static const uint32_t *__not_in_flash_func(line)(unsigned y) {
 }
 
 int main(void) {
+	early_pins_init();
 	hstx_dvi_select(W);
 	hstx_dvi_init();
 	// After the clock change: the UART's divisor depends on clk_peri.

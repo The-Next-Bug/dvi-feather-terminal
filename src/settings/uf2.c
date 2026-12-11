@@ -14,7 +14,9 @@ static uint32_t word(const uint8_t *p) {
 	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
-uf2_block_kind_t uf2_block_check(const uint8_t blk[UF2_BLOCK_SIZE], uint32_t family, uint32_t *addr,
+// One block on its own: whether it is a valid UF2 block, and one of ours
+// (family, main flash). For ours, *addr, *block_no and *num_blocks are set.
+static uf2_block_kind_t uf2_block_check(const uint8_t blk[UF2_BLOCK_SIZE], uint32_t family, uint32_t *addr,
 	uint32_t *block_no, uint32_t *num_blocks) {
 	if (word(blk) != MAGIC_START0 || word(blk + 4) != MAGIC_START1 || word(blk + 508) != MAGIC_END) {
 		return UF2_BLOCK_BAD;

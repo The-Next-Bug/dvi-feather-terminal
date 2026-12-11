@@ -14,7 +14,6 @@ add_custom_target(build_info
 
 set(TERMINAL_SOURCES
   cpm_glue.c
-  crash_glue.c
   hwinfo_glue.c
   input_glue.c
   modem_glue.c
@@ -23,7 +22,6 @@ set(TERMINAL_SOURCES
   setup_glue.c
   status.c
   telnet_glue.c
-  usblog_glue.c
 )
 # No stdio: the UART belongs to the terminal (serial.c).
 # FIRMWARE.UF2: the name SET-UP's firmware update looks for (8.3: no long
@@ -50,9 +48,6 @@ target_compile_definitions(dvi_terminal PRIVATE
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
 )
 
-# Every panic() goes to crash_glue.c, which shows it (there is no stdio).
-target_link_options(dvi_terminal PRIVATE -Wl,--wrap=panic)
-
 target_link_libraries(dvi_terminal
   dvt_board
   dvt_clock
@@ -69,6 +64,7 @@ target_link_libraries(dvi_terminal
   dvt_settings
   dvt_sound
   dvt_storage
+  dvt_system
   dvt_term
   dvt_ui
   dvt_usb

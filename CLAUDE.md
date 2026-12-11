@@ -89,8 +89,8 @@ Useful knobs:
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
-- `PROGRAMS="keyview"` builds only the named programs; keyview is an
-  extra, built only when named. `EXPERIMENTAL=1` is needed for
+- `PROGRAMS="keyview"` builds only the named programs; keyview and
+  gfxtest are extras, built only when named. `EXPERIMENTAL=1` is needed for
   `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
 - `DISKIMG_DIR=build/disks/generated` lets test.sh/build.sh skip the
   whole CP/M chain. A stale directory makes test_machine hang (sysgen,
@@ -153,9 +153,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   next to the sources; a header only the library's own files share is
   `<name>_internal.h`.
 - **Portable** (host-tested, no pico-sdk includes): common, clock, rtc's
-  `dvt_rtc_chips`, screen, term, render, input, settings, machine (+
+  `dvt_rtc_chips`, screen, term, render, gfx, input, settings, machine (+
   `dvt_z80pack`), disks, ui, sound, printer, modem. **RP2350 only**
-  (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, rtc's
+  (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, system
+  (the start-up every program calls), rtc's
   `dvt_rtc`. RP2350 libraries link only the SDK's `*_headers` targets;
   only programs link SDK libraries.
 - `cmake/dvt.cmake`: `dvt_compile_options` (firmware: -ffunction-sections
@@ -167,7 +168,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Programs: `apps/terminal/` (the firmware: `main.c` start-up and main
   loop, `*_glue.c` connecting libraries to the platform, `terminal.h`),
   `apps/keyview/` (key events on screen; the way back to the terminal on
-  boards without BOOTSEL; not packaged), `apps/hstx_test/`. package.sh
+  boards without BOOTSEL; not packaged), `apps/gfxtest/` (guest video
+  test pages, src/gfx's composers; also starts with U for an update; not
+  packaged), `apps/hstx_test/`. package.sh
   packages only the terminal.
 - FatFs is the `fatfs` target (`lib/fatfs.cmake`, R0.15a vendored; its
   `ffconf.h` has CRLF line endings: edit it byte-wise). Host tests use
@@ -187,7 +190,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `__not_in_flash_func`, its data non-const; its helpers use ternaries,
   not switch tables (GCC's CSWTCH tables; check the .dis). A late line
   shows stale pixels (`video_stats().late`), it does not break sync.
-  About 49% of a line at 1024x600, peaks 59% at 132 columns.
+  About 49% of a line at 1024x600, peaks 59% at 132 columns. A guest
+  (`video_set_guest`, bd c0e.4) composes its lines itself from its video
+  memory (src/gfx), the screen's rows only where `video_set_text_rows`
+  says; composers are called through a pointer, so each is a `root` in
+  the program's sram_check.txt.
 - **Core 0** runs the main loop: UART RX ring -> telnet filter -> vtparse
   -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
   -> in CP/M mode the Z80 in 10 ms slices, unthrottled (new core 0 work
@@ -273,7 +280,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   "Hardware constraints" below. Debug with SET-UP's USB log setting
   (0:/USBLOG.TXT gets usbkbd's events and TinyUSB's TU_LOG1 lines, so a
   temporary TU_LOG1 in lib/tinyusb is the quickest probe) and
-  `apps/terminal/crash_glue.c` (panic, hard fault and hang reports on the
+  `src/system/crash.c` (panic, hard fault and hang reports on the
   status line via an NMI watchdog; they survive the reboot; decode PCs
   with addr2line against the same build's .elf).
 - **Z80 machine** (`src/machine/machine.c`): z80pack's CPU state is

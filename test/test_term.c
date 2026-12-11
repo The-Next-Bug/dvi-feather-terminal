@@ -4,6 +4,7 @@
 #include "palette.h"
 #include "term.h"
 #include "test.h"
+#include "test_helpers.h"
 #include "unicode.h"
 
 // Cells hold palette indices.

@@ -32,10 +32,7 @@ SWILD	EQU	14
 	ORG	100H
 
 START:	LD	SP,STACK
-	LD	HL,TAIL
-	LD	B,(HL)
-	INC	HL
-	CALL	PARSE		;dest
+	CALL	TPARSE		;dest
 	JP	C,USAGE
 	LD	DE,DST
 	CALL	SAVSPEC
@@ -360,6 +357,7 @@ USAGE:	LD	HL,SUSAGE
 	JP	0
 
 	INCLUDE	xfer.inc
+	INCLUDE	console.inc
 
 SUSAGE:	DB	'Usage: XPIP dest=source [T]',13,10
 	DB	'  one side a CP/M drive, the other SD: or USB: (their /XFER folder):',13,10

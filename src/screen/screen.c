@@ -63,30 +63,6 @@ void screen_puts(screen_t *s, unsigned col, unsigned row, const char *text, uint
 	}
 }
 
-uint8_t screen_glyph(const screen_t *s, unsigned col, unsigned row) {
-	if (col >= s->cols || row >= SCREEN_ROWS) {
-		return 0;
-	}
-	return screen_line(s, row)->glyph[col];
-}
-
-void screen_colors(const screen_t *s, unsigned col, unsigned row, uint8_t *fg, uint8_t *bg) {
-	*fg = *bg = 0;
-	if (col >= s->cols || row >= SCREEN_ROWS) {
-		return;
-	}
-	const screen_line_t *line = screen_line(s, row);
-	*fg = line->fg[col];
-	*bg = line->bg[col];
-}
-
-uint8_t screen_attr(const screen_t *s, unsigned col, unsigned row) {
-	if (col >= s->cols || row >= SCREEN_ROWS) {
-		return 0;
-	}
-	return screen_line(s, row)->attr[col];
-}
-
 void screen_set_reverse_rows(screen_t *s, uint32_t mask) {
 	uint32_t changed = s->reverse_rows ^ mask;
 	s->reverse_rows = mask;

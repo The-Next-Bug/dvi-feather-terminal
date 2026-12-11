@@ -1,0 +1,115 @@
+#ifndef SYSTEM_H
+#define SYSTEM_H
+
+// The platform's start-up and services for every program (bd c0e.3): the
+// bring-up order the hardware needs, done once in system_start, so a new
+// program (apps/<name>) gets the clocks, the flash, the video, the crash
+// reports and, if it asks, the RTC, the audio and the WiFi modem's lines,
+// the way the terminal does.
+//
+// A program's main() is then:
+//   system_start(&config, &start);   // the hardware, the saved settings
+//   ...its own set-up, usbkbd_init(...), screen_init, video_start...
+//   for (;;) {
+//       usbkbd_poll(); ...its work...;
+//       system_poll();               // the services every pass needs
+//       video_update(&screen);
+//   }
+//
+// Core 0's, from main() and the main loop.
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "ff.h"
+#include "settings.h"
+
+typedef struct {
+	// The program, for the USB log's header (its build, e.g. "dvi_terminal
+	// v0.17.0 (abc1234)").
+	const char *name;
+	// The board's extras, for a program that uses them (the terminal:
+	// its SET-UP has their settings). Each is the function below that
+	// starts it, or NULL: a function, not a flag, so a program that leaves
+	// one out does not link its code at all (the RTC chip's driver and
+	// I2C, the audio engine and the AY, the UART's). Left out, or on a
+	// board without the part, the part stays as the reset left it.
+	void (*serial)(const settings_t *s); // system_serial
+	void (*rtc)(void);                   // system_rtc
+	void (*sound)(const settings_t *s);  // system_sound
+	void (*modem)(void);                 // system_modem
+} system_config_t;
+
+typedef struct {
+	settings_t settings;         // as saved (defaults if no record is valid)
+	size_t psram;                // the PSRAM's size (PSRAM_BANKS builds), 0: none
+	const char *previous_crash;  // the report the last run ended with (crash.h), or NULL
+} system_start_t;
+
+// Bring the board up: the pins that must be set first (early_pins.h; the
+// WiFi modem's lines with config.modem), the saved settings (read while
+// the flash is still in its boot-time setup), video_init with the saved
+// Display (clk_sys final from here), the PSRAM and the flash timed for
+// it, the wall clock (the RTC chip with config.rtc), the audio with
+// config.sound, the serial port with config.serial, the status LED and
+// the crash reports
+// (crash_init: before the USB host logs anything). The palette, the USB
+// host and where crash reports show are the program's
+// (system_show_palette, usbkbd_init, crash_set_display), as is
+// video_start.
+void system_start(const system_config_t *config, system_start_t *start);
+
+// The extras system_start starts when named in system_config_t, each at
+// its place in the order (not to be called by themselves):
+// system_serial: the terminal UART (the board's BOARD_UART_*) at s's line
+// (system_serial_apply). system_rtc: the time from the board's RTC chip
+// (rtc_init); without it the clock starts at rtc.h's default date.
+// system_sound: the DAC by the Sound setting (audio_set_fitted,
+// bell_init); without it bell_ring is silent. system_modem: the WiFi
+// modem's control lines (modem_lines_init, WIFI_MODEM boards).
+void system_serial(const settings_t *s);
+void system_rtc(void);
+void system_sound(const settings_t *s);
+void system_modem(void);
+
+// Show the palette of s's Colors and Palette settings (from the next
+// frame; nothing if those did not change). From the main loop only: it
+// may wait for a frame.
+void system_show_palette(const settings_t *s);
+
+// The terminal UART at s's line: rate, framing and flow control
+// (settings_baud_rate, settings_flow: the WiFi modem's own when the Port
+// is the modem). Only after system_serial.
+void system_serial_apply(const settings_t *s);
+
+// Save s in flash as the next settings record (the two sectors in turn);
+// false if the write failed.
+bool system_settings_store(const settings_t *s);
+
+// ---- the main loop's services ----
+
+// Once every main-loop pass: the hang check's heartbeat (crash.h), a USB
+// stick plugged in or pulled (usbmsc_poll), the USB log written to the
+// card, the status LED, and the screen blanked after the Blank after time
+// (video_set_blank).
+void system_poll(void);
+
+// Blank the screen after ms without input (0, the default: never); from
+// now, the screen shown again.
+void system_set_blank_after(uint32_t ms);
+// Input (a key): returns true if it only woke the screen, so the caller
+// drops it rather than have it typed blind. Also from the USB stack's key
+// callbacks.
+bool system_wake(void);
+// Not idle (a menu open): the blanking delay starts again.
+void system_keep_lit(void);
+bool system_blanked(void); // as system_poll last left it
+
+// The USB log (usbkbd.h's events and TinyUSB's messages) appended to
+// USBLOG.TXT on the card of fs every few seconds while on; off (the
+// default), the text is dropped. mount: the log mounts fs itself when it
+// is not mounted (once a minute at most); otherwise it waits for the
+// program to mount it.
+void system_set_usb_log(FATFS *fs, bool mount, bool on);
+#endif

@@ -1,6 +1,5 @@
 #include "diskimg.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -31,18 +30,6 @@ static bool write_chunk(void *ctx, const uint8_t *data, size_t len) {
 	return true;
 }
 
-const diskimg_t *diskimg_find(const char *name) {
-	for (unsigned i = 0; i < diskimg_count; ++i) {
-		const char *a = diskimg_list[i].name, *b = name;
-		while (*a && toupper((unsigned char)*b) == *a) {
-			++a, ++b;
-		}
-		if (!*a && !*b) {
-			return &diskimg_list[i];
-		}
-	}
-	return NULL;
-}
 
 diskimg_result_t diskimg_install(const diskimg_t *img, bool overwrite, uint8_t *window,
 	diskimg_progress_t progress, void *ctx) {

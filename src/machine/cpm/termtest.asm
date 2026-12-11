@@ -25,6 +25,8 @@ BDOS	EQU	5
 ESC	EQU	1BH
 CR	EQU	0DH
 LF	EQU	0AH
+CONFN	EQU	6		;console.inc: direct console I/O
+CONDEC	EQU	1		;console.inc: PUTDEC too
 BS	EQU	08H
 BUFMAX	EQU	32		;reply / key bytes kept
 
@@ -753,36 +755,7 @@ POLL2:	POP	HL
 	POP	BC
 	RET
 
-;	A in decimal; keeps BC, DE, HL.
-PUTDEC:	PUSH	BC
-	PUSH	HL
-	LD	L,0		;L: a digit printed
-	LD	B,100
-	CALL	PUTD1
-	LD	B,10
-	CALL	PUTD1
-	ADD	A,'0'
-	CALL	PUTC
-	POP	HL
-	POP	BC
-	RET
-PUTD1:	LD	H,'0'
-PUTD2:	SUB	B
-	JR	C,PUTD3
-	INC	H
-	JR	PUTD2
-PUTD3:	ADD	A,B
-	LD	C,A
-	LD	A,H
-	CP	'0'
-	JR	NZ,PUTD4
-	INC	L
-	DEC	L
-	JR	Z,PUTD5		;a leading zero
-PUTD4:	CALL	PUTC
-	LD	L,1
-PUTD5:	LD	A,C
-	RET
+	INCLUDE	console.inc
 
 ;	A in hex, two digits.
 PUTHEX:	PUSH	AF
@@ -798,28 +771,6 @@ PUTH1:	AND	0FH
 	JP	C,PUTC
 	ADD	A,7
 	JP	PUTC
-
-;	The string at HL (to its 0) to the console; HL ends on the 0.
-PUTS:	LD	A,(HL)
-	OR	A
-	RET	Z
-	CALL	PUTC
-	INC	HL
-	JR	PUTS
-
-;	A to the console (BDOS direct console I/O); keeps BC, DE, HL.
-PUTC:	PUSH	AF
-	PUSH	BC
-	PUSH	DE
-	PUSH	HL
-	LD	E,A
-	LD	C,6
-	CALL	BDOS
-	POP	HL
-	POP	DE
-	POP	BC
-	POP	AF
-	RET
 
 ;	---- the personalities ----
 

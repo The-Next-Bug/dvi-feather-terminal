@@ -12,6 +12,7 @@
 #include "rtc.h"
 #include "sdcard.h"
 #include "serial.h"
+#include "system.h"
 #include "terminal.h"
 #include "usbmsc.h"
 #include "video.h"
@@ -93,7 +94,7 @@ static void cpm_idle(void) {
 		modem_glue_poll();
 	}
 	printer_poll();
-	led_poll(screen_blanked);
+	led_poll(system_blanked());
 	if (cpm.running) {
 		cpm_feed_keys(to_ms_since_boot(get_absolute_time()));
 	}

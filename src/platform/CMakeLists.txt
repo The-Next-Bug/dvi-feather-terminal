@@ -3,10 +3,12 @@
 # sectors (nvflash.c), the firmware update's staging and commit
 # (fwupdate.c), the PSRAM (extram.c, PSRAM_BANKS builds) and the audio
 # engine on its DAC: the bell and the AY-3-8910 (audio.c), the WiFi
-# modem's control lines (modem_lines.c).
+# modem's control lines (modem_lines.c), the pins set before anything else
+# (early_pins.c).
 add_library(dvt_platform STATIC
   audio.c
   diag.c
+  early_pins.c
   extram.c
   fwupdate.c
   led.c

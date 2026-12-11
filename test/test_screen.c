@@ -2,6 +2,7 @@
 
 #include "screen.h"
 #include "test.h"
+#include "test_helpers.h"
 
 #define FG RGB222(2, 2, 2)
 #define BG RGB222(0, 0, 1)

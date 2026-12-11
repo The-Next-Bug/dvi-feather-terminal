@@ -22,7 +22,11 @@ per pixel: the CPU supplies RGB565 scanlines and the HSTX serializes them
 - **Core 1** composes each scanline from those bits and the palette into
   RGB565 pixels a couple of lines ahead of the DMA, and inverts the cursor
   cell (`src/video/video.c`, `raster_compose`). At 132 columns it takes
-  about half of the time a scanline lasts.
+  about half of the time a scanline lasts. A program running an emulated
+  machine gives it a guest instead (`video_set_guest`): its lines are
+  composed from the guest's own video memory (`src/gfx`: packed pixels,
+  character cells), and only the text rows it names (the status line, a
+  menu) come from the screen.
 - **Blanking**: the HSTX stops and its pins are left undriven, so the
   monitor sleeps; waking restarts it at a frame start, and a second start
   follows 3 s later.

@@ -68,11 +68,13 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but [keyview](#keyview)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview) and [gfxtest](#gfxtest)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
-HSTX test pattern, `hstx_test`; `keyview` (below) only when asked for.
+HSTX test pattern, `hstx_test` (only the video and the board's early
+pins: the first program to try on a new board); `keyview` and `gfxtest`
+(below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -80,6 +82,35 @@ which fails the build if code that must never read the flash could reach
 code or data left there (the firmware update's final copy, the video core,
 the clock change, the flash writes). The release ZIP has only the
 terminal.
+
+### A program's start-up
+
+Every program but `hstx_test` brings the board up with `system_start`
+(`src/system`), in the order the hardware needs: the pins that must be
+set first (the PSRAM's select, the USB port's 5 V), the saved settings,
+read while the flash is still in its boot-time setup, the video with the
+saved Display (which sets the final system clock), the PSRAM and the
+flash timed for that clock, the status LED and the crash reports. The
+board's extras only come up for a program that names them in its
+`system_config_t`, each by the function that starts it, so a program
+that leaves one out does not even link its code (the terminal names all
+four; keyview and gfxtest none, as they have no SET-UP for them):
+`serial = system_serial`, the UART at the saved line; `rtc = system_rtc`,
+the time from the RTC chip (otherwise the clock runs from 1.1.2026);
+`sound = system_sound`, the DAC by the Sound setting; `modem =
+system_modem`, the WiFi modem's control lines. Left out, or on a board
+without it, the part stays as the reset left it. Then the program sets its palette, says which screen row
+crash reports go on (`crash_set_display`: its status line), starts the
+USB host with its own key handler and starts the video with its screen.
+Every program so gets the terminal's `PANIC`, `HARD FAULT` and `STUCK`
+reports ([Troubleshooting](../terminal/troubleshooting.md)). Its main
+loop calls `system_poll` on every pass: the hang check's heartbeat, USB
+sticks coming and going, the USB log on the card (if the program turns
+it on: `system_set_usb_log`), the status LED and the screen blanking
+(`system_set_blank_after`, with `system_wake` for each key). Between the clock change
+and the flash's new timing nothing may run from flash; that window is in
+`system_start`, which `scripts/check_sram_only.py` checks in every
+program that links it.
 
 ### keyview
 
@@ -109,6 +140,7 @@ without a BOOTSEL button: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
 restart and press U. The bottom line says how many keyboards it sees and
 whether a stick is mounted, so U is seen before the time runs out; N or
 Esc in the update goes back to the start screen, its countdown restarted.
+If the last run ended in a crash, its report is shown there too.
 
 While the events run, hold **Ctrl+Alt+Del** for 2 seconds for keyview's
 menu: **U** the firmware update as above, **R** restarts the board, **Esc**
@@ -124,6 +156,45 @@ and it watches for the escape chord, which the program sets (the key,
 its modifiers, at once or after a hold, whether the guest sees it too, or
 none). How else the menu opens, at start or by the guest, is up to the
 program.
+
+The start screen, the menu and the firmware update are the platform's
+shell (`src/system/shell.c`), which keyview and gfxtest share and any
+program with a guest can use: the program gives its titles, the guest's
+key handler, what to draw when the guest starts, and what to do when the
+menu or the update covers some of the guest's rows (keyview keeps them
+and puts them back; gfxtest shows them as text rows over its picture).
+
+### gfxtest
+
+`gfxtest` shows test pages through the video core's guest composers
+(`src/gfx`): the way an emulated machine's video will be shown, from its
+own video memory, scaled into the 1024x600 or 800x600 output:
+
+| Page | Mode | Composer |
+|---|---|---|
+| 1 | CGA 320x200, 4 colors (two banks of 8 KB, even and odd lines) | packed pixels |
+| 2 | CGA 640x200, 2 colors | packed pixels |
+| 3 | Tandy 160x200, 16 colors (four banks, by line) | packed pixels |
+| 4 | Tandy 320x200, 16 colors | packed pixels |
+| 5 | Tandy 640x200, 4 colors | packed pixels |
+| 6 | VGA 320x200, 256 colors, colors 32-255 cycling | packed pixels |
+| 7 | 256x200, 256 colors in lines of 256 bytes (so the start address wraps cleanly), the start address scrolling the top, a split screen (line compare) from line 150 | packed pixels |
+| 8 | PC text, 80x25, every attribute, blinking cells, the cursor | character cells |
+
+Each graphics page has a frame on the image's edge, bars of every color,
+diagonals, a one-pixel checkerboard (each pixel the same width and
+height means the scaling is even) and a band of all the colors. **1**-**8**
+pick a page, **Left** and **Right** or **Space** step through them. The
+bottom line stays the screen's text over the picture: the page, and core
+1's longest line in the last half second as a share of a line's time
+("core 1"), with the lines it was late for ("late", which should stay 0).
+
+It starts, and has a menu, as keyview does: a start screen for 10 seconds
+whose U installs `FIRMWARE.UF2` (the way back to the terminal on a board
+without BOOTSEL), and **Ctrl+Alt+Del** held for 2 seconds on the pages
+for the menu (U, R, Esc), drawn as text rows over the picture: the
+picture shows above and below its box. Build it
+with `PROGRAMS=gfxtest` (not in CI or the release ZIP).
 
 ## Build options
 

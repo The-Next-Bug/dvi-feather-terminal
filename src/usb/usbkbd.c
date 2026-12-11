@@ -436,7 +436,11 @@ static void log_devices(void) {
 	}
 }
 
-void usbkbd_reset(const char *why) {
+// Restart the USB host: every device goes and the one on the port is set
+// up again, as at power-on. usbkbd_poll does it by itself when the host
+// looks stuck (a device being set up for over 20 s, or the hub not
+// answering); why is logged.
+static void usbkbd_reset(const char *why) {
 	usbkbd_log(why, dog.addr);
 	log_devices();
 	// Every device goes (their unmount callbacks run, so a stick's volume

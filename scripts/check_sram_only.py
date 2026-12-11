@@ -7,8 +7,9 @@ and the program's apps/<name>/ld/program_cold.incl, bd qur.24, c0e.1.2).
 These must never read the flash:
 - the firmware update's commit (src/platform/fwupdate.c), which rewrites it;
 - core 1 (video) and its DMA interrupt, which must not wait on XIP;
-- video_init, which changes clk_sys, and whatever main() calls after it
-  until nvflash_retime sets XIP up for the new clock;
+- video_init, which changes clk_sys, and whatever the start-up
+  (system_start) calls after it until nvflash_retime sets XIP up for the
+  new clock;
 - the nvflash operations, which turn XIP off while they run.
 
 From the program's disassembly (<program>.dis), follows every direct call and
@@ -19,9 +20,10 @@ boot ROM's functions) cannot be followed; they are listed.
 
 Also checks, from the link map, that the image ends below the staging area.
 
-The roots are the platform's (PLATFORM_ROOTS, each checked if the program
-links it) plus what the program's apps/<name>/sram_check.txt says (bd
-c0e.1.3; dvt_program records the directory in <build dir>/programs.txt):
+The roots are the platform's (PLATFORM_ROOTS and PLATFORM_WINDOWS, each
+checked if the program links it) plus what the program's
+apps/<name>/sram_check.txt says (bd c0e.1.3; dvt_program records the
+directory in <build dir>/programs.txt):
   require NAME...      platform roots the program must link (a renamed
                        function then fails instead of going unchecked)
   root NAME...         roots of its own
@@ -42,6 +44,10 @@ import sys
 # refill interrupt only on boards with a DAC).
 PLATFORM_ROOTS = ('fwupdate_commit_image', 'core1_main', 'dma_irq', 'video_init', 'nvflash_retime',
                   'nvflash_erase', 'nvflash_program', 'nvflash_read', 'nvflash_write', 'audio_irq')
+# The platform's windows (as a program's window lines), each checked if the
+# program links the function: system_start (src/system, bd c0e.3.1) between
+# the clock change and XIP set up for it.
+PLATFORM_WINDOWS = (('system_start', 'video_init', 'nvflash_retime'),)
 # Cold code patterns of ld/ that may place nothing although the link took
 # the member (none now: an archive member not taken is never an error).
 OPTIONAL_COLD = ()
@@ -117,7 +123,8 @@ def main():
         elif r not in funcs:
             errors.append(f'{r} not found in the disassembly')
     roots = [r for r in PLATFORM_ROOTS if r in funcs] + settings['root']
-    for func, start, end in settings['window']:
+    windows = [w for w in PLATFORM_WINDOWS if w[0] in funcs] + settings['window']
+    for func, start, end in windows:
         calls = [t.group(1) for line in funcs.get(func, (0, []))[1]
                  for m in [INSN.match(line)] if m and m.group(2).startswith('bl')
                  for t in [TARGET.search(m.group(3))] if t]

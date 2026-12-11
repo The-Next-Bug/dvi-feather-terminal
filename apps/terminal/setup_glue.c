@@ -25,6 +25,7 @@
 #include "raster.h"
 #include "rtc.h"
 #include "sdcard.h"
+#include "system.h"
 #include "term_build.h"
 #include "terminal.h"
 #include "tune.h"
@@ -337,7 +338,7 @@ void setup_leave(bool apply) {
 	fw_close();
 	ay_give_back(); // a chime still sounding
 	if (!apply) {
-		show_palette(&settings); // back from SET-UP's preview
+		system_show_palette(&settings); // back from SET-UP's preview
 		bell_set_level(settings.bell);
 		audio_set_ay_level(settings.sound_level);
 		audio_set_stereo(settings.sound_stereo);
@@ -580,7 +581,7 @@ static void restart(void) {
 // Run SET-UP's pending save or cancel, the demo, the reboot, or the Escape
 // key timeout; show the edited Colors and Palette and sound the edited Bell.
 void setup_service(void) {
-	show_palette(&setup.ui.values);
+	system_show_palette(&setup.ui.values);
 	// The sound levels as edited (in the Clock and sound panel while it is
 	// open): a new Bell heard at once, as the palette is seen; the AY's
 	// level heard on whatever it plays. Back from the panel without them:

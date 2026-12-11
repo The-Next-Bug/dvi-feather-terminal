@@ -1,11 +1,5 @@
 #include "usbvol.h"
 
-#include <string.h>
-
-void usbvol_init(usbvol_t *v) {
-	memset(v, 0, sizeof *v);
-}
-
 static int index_of(const usbvol_t *v, uint8_t dev) {
 	for (unsigned i = 0; i < v->n; ++i) {
 		if (v->dev[i] == dev) {

@@ -98,9 +98,21 @@ def concat(*names):
     return data + b"\x1a"
 
 
-def tree(name):
-    with open(os.path.join(TREE, name), "rb") as f:
+def tree(name, top=TREE):
+    """A file of DRI's sources (dri22.py passes the CP/M 2.2 tree)."""
+    with open(os.path.join(top, name), "rb") as f:
         return f.read()
+
+
+def plm_work(work, top=TREE):
+    """work set up for the PL/M toolchain: every file of the tree, named in
+    lower case, and plm80.lib (from PLM80, plm80/build.sh's output)."""
+    os.makedirs(work, exist_ok=True)
+    for name in os.listdir(top):
+        with open(os.path.join(work, name.lower()), "wb") as f:
+            f.write(tree(name, top))
+    with open(os.path.join(work, "plm80.lib"), "wb") as f:
+        f.write(tree("plm80.lib", os.environ["PLM80"]))
 
 
 def hexcom(data):
@@ -204,16 +216,7 @@ def isis(work, mak, log, lines=None):
 
 def plm_programs(work, log):
     """The PL/M programs as COM files ({NAME.COM: data}), from the tree."""
-    os.makedirs(work, exist_ok=True)
-    for name in os.listdir(TREE):
-        with open(os.path.join(TREE, name), "rb") as f:
-            data = f.read()
-        with open(os.path.join(work, name.lower()), "wb") as f:
-            f.write(data)
-    with open(os.path.join(os.environ["PLM80"], "plm80.lib"), "rb") as f:
-        lib = f.read()
-    with open(os.path.join(work, "plm80.lib"), "wb") as f:
-        f.write(lib)
+    plm_work(work)
     for name in PLM_OBJECTS + PLM_PROGRAMS:
         isis(work, f"{name}.MAK", log)
     built = {}

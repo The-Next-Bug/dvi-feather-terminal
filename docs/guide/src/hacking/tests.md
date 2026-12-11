@@ -24,6 +24,12 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 `CPU_TESTS=1 scripts/test.sh` also runs the Z80 exercisers (EXZ80DOC,
 EXZ80ALL, CPUTEST under CP/M; about 3 minutes, optimized, no sanitizers).
 
+Code only the tests use lives in `test/`: helpers built on a library's
+public API go in `test/test_helpers.h` (included after the libraries'
+headers). One that needs a library's internals stays in the library
+under `#if DVT_TESTING`, in its header too; only the test build defines
+`DVT_TESTING`, so firmware calling it does not compile.
+
 ## Lint
 
 `scripts/lint.sh` runs clang-tidy (`.clang-tidy`: braces around every

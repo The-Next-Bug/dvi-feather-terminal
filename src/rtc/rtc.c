@@ -27,7 +27,9 @@
 
 // The time; the 1 Hz output's interrupt moves it on, so read and changed
 // with interrupts off.
-static wallclock_t clock;
+// From boot at the default date: a program without rtc_init (system.h's
+// rtc left out) still has a valid time for the card's file dates.
+static wallclock_t clock = {.base_secs = DATETIME_DEFAULT_DAYS * DATETIME_DAY};
 static rtc_state_t state = RTC_NONE;
 static bool valid, square_wave;
 

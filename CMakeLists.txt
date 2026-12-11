@@ -202,4 +202,5 @@ target_compile_definitions(dvt_usb PRIVATE
 add_subdirectory(apps/terminal)
 add_subdirectory(apps/hstx_test)
 add_subdirectory(apps/keyview)
+add_subdirectory(apps/gfxtest)
 dvt_programs_written()

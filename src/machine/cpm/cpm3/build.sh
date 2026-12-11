@@ -26,11 +26,9 @@ set -euo pipefail
 
 out="$1"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-root="$here/../../../.."
+. "$here/../common.sh"
 z80pack="$root/lib/z80pack"
 disks="$z80pack/picosim/disks"
-edit() { "${PYTHON:-python3}" "$root/src/disks/diskimg_gen.py" --edit "$@"; }
-blank() { "${PYTHON:-python3}" "$root/src/disks/diskimg_gen.py" --blank FD "$1"; }
 files="$z80pack/picosim/files/cpm3"
 dri="$root/lib/dri-cpm/cpm3"
 work="$out/cpm3work"
@@ -45,7 +43,7 @@ mkdir -p "$work"
 # CP/M 3's own parts from DRI's sources (John Elliott's build tree,
 # lib/dri-cpm/cpm3; bd y6u.11): RMAC, MAC and LINK under CP/M 3 in
 # cpmrun (dri3.py --compare, by hand, checks them against picosim's).
-CPMRUN="$out/cpmrun" "${PYTHON:-python3}" "$here/dri3.py" "$out"
+CPMRUN="$out/cpmrun" "$python" "$here/dri3.py" "$out"
 
 # CP/M text files end their lines in CR LF.
 sed 's/$/\r/' "$here/bnkbios3.asm" > "$work/bnkbios3.asm"
@@ -98,7 +96,7 @@ edit "$work/b.dsk" --extract CPM3.SYS "$out/cpm3.sys" --extract CPMLDR.COM "$out
 # VT100DYN (PROFILE.SUB's RSX) without its "Try DEVICE CONSOLE [PAGE]"
 # help (bd f8w.9): a $ after "RSX loaded and initialized." ends the
 # BDOS 9 message there; nothing moves.
-"${PYTHON:-python3}" - "$files/VT100DYN.COM" "$out/vt100dyn.com" <<'PY'
+"$python" - "$files/VT100DYN.COM" "$out/vt100dyn.com" <<'PY'
 import sys
 data = open(sys.argv[1], 'rb').read()
 text = b'RSX loaded and initialized.\r\n'

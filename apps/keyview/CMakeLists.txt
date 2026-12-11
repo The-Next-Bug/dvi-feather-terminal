@@ -23,6 +23,7 @@ target_link_libraries(keyview
   dvt_screen
   dvt_settings
   dvt_storage
+  dvt_system
   dvt_term
   dvt_ui
   dvt_usb
@@ -37,3 +38,8 @@ target_link_libraries(keyview
   pico_stdlib
   tinyusb_host
 )
+# The SDK's PSRAM support, which system_start's extram_retime times for the
+# new clock on PSRAM boards (nothing else here uses the PSRAM).
+if(PSRAM_BANKS)
+  target_link_libraries(keyview hardware_psram)
+endif()

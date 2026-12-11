@@ -44,7 +44,6 @@ void term_print(term_t *t, uint8_t ch);
 void term_print_code(term_t *t, uint32_t code); // UTF-8: a code point from 0x80
 
 void term_set_tab(term_t *t, unsigned col, bool on);
-void term_reset_tabs(term_t *t); // every 8 columns
 void term_tab(term_t *t);        // to the next tab stop or the last column
 
 void term_reset_cursor(term_cursor_t *c); // home, default attributes, ASCII

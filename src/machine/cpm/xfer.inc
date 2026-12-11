@@ -1,9 +1,11 @@
-;	XFER.INC: shared by XLS and XPIP (included at their end): the file
+;	XFER.INC: shared by XLS, XPIP and XERA (included at their end, before
+;	CONSOLE.INC, whose PUTC goes through CONFN here): the file
 ;	transfer device (port 10, src/machine/machine.h) and a command-tail parser
 ;	for file specs that may name SD: or USB: (the /XFER folder of the SD
 ;	card or a USB stick), which the CCP's FCBs cannot hold.
 
 BDOS	EQU	5
+CONFN	EQU	2		;console.inc: console output, with ^S and ^C
 TAIL	EQU	80H		;command tail: length, then the text
 DMABUF	EQU	80H		;the default DMA buffer: records go through it
 
@@ -91,6 +93,12 @@ STOP:	LD	A,XRESET
 	JP	0
 
 ;	---- the command tail ----
+
+;	PARSE the command tail's first spec.
+TPARSE:	LD	HL,TAIL
+	LD	B,(HL)
+	INC	HL
+	JP	PARSE
 
 ;	Parse a file spec at HL (B characters left) into WKIND, WDRIVE,
 ;	WNAME (FCB form: blank-padded, * filled with ?), WHASN (it has a
@@ -286,31 +294,6 @@ SKIP1:	INC	HL
 	JR	SKIPSP
 
 ;	---- output ----
-
-;	A to the console; keeps BC, DE, HL.
-PUTC:	PUSH	BC
-	PUSH	DE
-	PUSH	HL
-	LD	E,A
-	LD	C,2
-	CALL	BDOS
-	POP	HL
-	POP	DE
-	POP	BC
-	RET
-
-;	The 0-ended text at HL.
-PUTS:	LD	A,(HL)
-	OR	A
-	RET	Z
-	CALL	PUTC
-	INC	HL
-	JR	PUTS
-
-CRLF:	LD	A,13
-	CALL	PUTC
-	LD	A,10
-	JP	PUTC
 
 ;	The FCB-form name at HL as NAME.TYP; C: the characters shown. Keeps
 ;	HL.

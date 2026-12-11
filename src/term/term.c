@@ -210,7 +210,8 @@ static bool is_tab(const term_t *t, unsigned col) {
 	return t->tabs[col / 8] >> col % 8 & 1;
 }
 
-void term_reset_tabs(term_t *t) {
+// Every 8 columns.
+static void term_reset_tabs(term_t *t) {
 	memset(t->tabs, 0, sizeof t->tabs);
 	for (unsigned col = 8; col < SCREEN_MAX_COLS; col += 8) {
 		term_set_tab(t, col, true);
@@ -447,10 +448,6 @@ void term_set_defaults(term_t *t, const term_defaults_t *d) {
 void term_set_columns(term_t *t, unsigned cols) {
 	set_columns(t, cols);
 	sync_cursor(t);
-}
-
-void term_putc(term_t *t, uint8_t c) {
-	term_write(t, &c, 1);
 }
 
 void term_puts(term_t *t, const char *text) {
