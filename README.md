@@ -418,7 +418,7 @@ It opens from:
 | **R** | reboot the board, as at power-on (unsaved changes are dropped; CP/M drives are written back first). The last resort when the terminal is stuck |
 | **U** | [update the firmware](#updating-the-firmware-from-the-sd-card-or-a-usb-stick) from `FIRMWARE.UF2` on the SD card or a USB stick, in either mode |
 | **C** | the Clock and sound panel: set the date and time, choose how the status line shows them ([The clock](#the-clock)); the Bell, the sound chip's level and stereo, whether the DAC is fitted ([Sound](#sound)) |
-| **D** | CP/M mode: the [Drives panel](#running-cpm) |
+| **D** | CP/M mode: the [Drives panel](#the-drives-panel) |
 | **M** | CP/M mode: back to the [monitor](#the-monitor) |
 
 The panel opens with the width, Backspace mode and LNM currently in use, so
@@ -471,7 +471,8 @@ images; see `src/machine/cpm/README.md`.
 
 Wire an SPI microSD adapter to SPI0 as in the [Hardware](#hardware) table.
 The card must have a FAT file system (FAT12/16/32; cards up to 32 GB come
-as FAT32; format bigger, exFAT, cards as FAT32 on a PC).
+as FAT32; format bigger, exFAT, cards as FAT32 on a PC, or with the
+[Drives panel's](#the-drives-panel) **F**).
 
 ### Drives and disk images
 
@@ -504,7 +505,7 @@ so the disk controller refuses them 4 MB and 8 MB images (a disk error
 instead of reading a hard disk as a floppy and writing over it).
 
 - **CP/M 3** (built in): mount `CPM31` on A: and `CPM32` on B: in the
-  monitor and boot (Return); mount `CPM22` on A: again to go back. The
+  [Drives panel](#the-drives-panel) and boot (Return in the monitor, or F11); mount `CPM22` on A: again to go back. The
   banked system uses bank 1, so the default build runs it. Its BIOS is
   ours (`src/machine/cpm/cpm3`): eight drives, A-H, each any of the image
   formats, as under CP/M 2.2, with a 61K TPA. Mounting another image on a
@@ -523,7 +524,7 @@ instead of reading a hard disk as a floppy and writing over it).
   and the RELs, SPRs and `CPM3.SYS` the firmware's build made from them
   (`SYSGEN.SUB` lists the steps; `RMAC` and `LINK` are on `CPM32`).
 - **MP/M II** (built in): mount `MPM1` on A: and `MPM2` on B: in the
-  monitor (or pick the `MPM` drive set) and boot; MP/M starts straight
+  Drives panel (or pick the `MPM` drive set) and boot; MP/M starts straight
   away (`MPM1` has its loader on the system tracks) with a `0A>` prompt.
   Two consoles: the screen and keyboard, and the serial port (press
   Return on a terminal there for `1A>`: it starts in user 1, `USER 0`
@@ -589,8 +590,8 @@ layout) or `TUNE`. The words: `AY!` `AY@` `AY?` `TONE` `VOLUME` `NOISE`
 ### WordStar 4
 
 The `WS4` disk (built in, 8 MB) holds MicroPro's WordStar 4.00 for
-CP/M-80 installed for the VT100 (`lib/wordstar`). The monitor's install
-writes the `WS4` drive set: `CPM31` on A:, `CPM32` on B:, `WS4` on C:,
+CP/M-80 installed for the VT100 (`lib/wordstar`). Installing the
+built-in disks writes the `WS4` drive set: `CPM31` on A:, `CPM32` on B:, `WS4` on C:,
 and on H: the RAM disk (PSRAM boards) or `WSTEMP`, a blank 4 MB disk it
 makes. Boot it and run `C:WS NAME`. The disk's WordStar is patched
 (`src/machine/cpm/ws4/ws4_patch.py`): it finds its overlays on C:, and
@@ -829,8 +830,9 @@ key turns the page and Esc goes back to the menu. One page each for cursor
 addressing, cursor moves (`OK` on every row when they are right), erasing,
 inserting and deleting lines, scrolling, wrapping at the last column, line
 graphics, the terminal's replies and the codes the keys send (Ctrl-C ends
-that one). Each page says what it should look like. Install `Z80TESTS`
-again from the monitor to get it onto a card that already has the disk.
+that one). Each page says what it should look like. Install the
+[built-in disks](#the-drives-panel) again (**Y**) to get it onto a card that
+already has the disk.
 
 ### ALTSCR
 
@@ -913,24 +915,47 @@ At power-on in CP/M mode the monitor mounts the card and boots from drive
 A after 3 seconds (any key stops that), or shows its menu:
 
 - **Return**: boot from drive A (picosim's boot ROM loads track 0 sector 1).
-- **M**: mount a disk image on drive A-H (by name, without `.DSK`;
-  Return alone empties the drive). The assignments are kept in
-  `/DISKS80/DRIVES.CFG`.
 - **L**: list the images on the card, with their formats.
-- **N**: make a new blank disk: name, then 8" floppy, 4 MB or 8 MB
-  (an 8 MB one takes a few seconds to write).
+- **S**: CPU speed test (a JP loop for a second, in Z80 MHz).
+- **C**: check the card again (after changing it).
+- **R**: resume the CPU, after leaving it from SET-UP.
+- **F12**: SET-UP. Its **D** is the [Drives panel](#the-drives-panel), which
+  mounts disks, makes new ones, installs the built-in ones and formats the
+  card; **U** is the
+  [firmware update](#updating-the-firmware-from-the-sd-card-or-a-usb-stick).
+
+With a new card: F12, **D**, then **F** if the monitor found no FAT file
+system on it, **I** to install the built-in disks, Esc twice and Return to
+boot.
+
+### The Drives panel
+
+**D** in SET-UP, while CP/M runs or from the monitor, shows what is mounted
+on A-H and changes it (Up/Down a drive, Left/Right or Space a disk image
+from the card, Return mounts and saves, in `/DISKS80/DRIVES.CFG`). CP/M 2.2
+sees a changed drive after a warm boot, so type **^C** at the prompt
+afterwards (as after swapping floppies); CP/M 3 sees it at once; under
+MP/M II type `DSKRESET`. Don't change a drive a program is using.
+
+Tab switches to the **Disks page**, the list of the disk images on the card
+(the panel opens there when there are none):
+
+- **N**: make a new blank disk: its name, then Left/Right for 8" floppy,
+  4 MB or 8 MB.
+- **R**, **D**: rename or delete the selected disk.
 - **I**: install the built-in disk images onto the card: `CPM22` (CP/M 2.2
-  with its tools, `MEM`, `HWINFO`, `AYTEST`, `AYPLAY` and its tunes, `AYTRACK`: boots), `Z80TESTS` (`TERMTEST`, `ALTSCR`, and the Z80 instruction exercisers
-  `EXZ80DOC` and `EXZ80ALL`, about 10 minutes each at full speed, and the
-  `CPUTEST` diagnostics; `PRELIM` needs an emulator that runs block moves
-  in one go, as z80pack's cpmsim does, and wrecks CP/M here: reset after
-  it), `EMPTY` (a blank disk), CP/M 3's `CPM31` (boots), `CPM32` and
-  `CPM3GEN`, MP/M II's `MPM1` (boots) and `MPM2` (see
+  with its tools, `MEM`, `HWINFO`, `AYTEST`, `AYPLAY` and its tunes,
+  `AYTRACK`: boots), `Z80TESTS` (`TERMTEST`, `ALTSCR`, and the Z80
+  instruction exercisers `EXZ80DOC` and `EXZ80ALL`, about 10 minutes each at
+  full speed, and the `CPUTEST` diagnostics; `PRELIM` needs an emulator that
+  runs block moves in one go, as z80pack's cpmsim does, and wrecks CP/M
+  here: reset after it), `EMPTY` (a blank disk), CP/M 3's `CPM31` (boots),
+  `CPM32` and `CPM3GEN`, MP/M II's `MPM1` (boots) and `MPM2` (see
   [Other operating systems](#other-operating-systems)), and
   `F83` ([Forth](#forth-f83)) and `WS4` ([WordStar](#wordstar-4)).
-  They are kept compressed in flash (about 1.2 MB) to start a blank card
-  with; existing files are only replaced if
-  you say so.
+  They are kept compressed in flash (about 1.2 MB). If some are on the card
+  already it asks: **Y** replaces them, losing changes to them, **N** only
+  adds those missing, Esc cancels.
 - **F**: format the SD card, for a new card or one the monitor cannot
   read ("no FAT file system"). Everything on the card is lost, so it asks
   you to type `FORMAT` and Return first (Esc or anything else leaves it
@@ -941,11 +966,45 @@ A after 3 seconds (any key stops that), or shows its menu:
   FAT32 rather than exFAT, which the firmware does not read; PCs read
   FAT32 cards of any size. A large card takes some seconds. Then **I**
   puts the built-in disks on it.
-- **S**: CPU speed test (a JP loop for a second, in Z80 MHz).
-- **C**: check the card again (after changing it).
-- **R**: resume the CPU, after leaving it from SET-UP.
-- **F12**: SET-UP, also for the
-  [firmware update](#updating-the-firmware-from-the-sd-card-or-a-usb-stick) (**U**).
+
+Formatting the card or replacing its disks stops a running CP/M when SET-UP
+closes.
+
+**Drive sets**: the Set row above A: steps through named sets of disks
+(Left/Right or Space), each filling in A-H; Return mounts them as
+above. It shows the set the drives match. **S** saves the drives as a
+set (type a name of up to 8 letters and digits; an existing name is
+replaced), **R** or **Delete** removes the set shown (after **Y**). To
+switch systems, pick a set, Return, then **F11** (reset). Sets are
+files in `/DISKS80/SETS`, `NAME.SET`, one line a drive as in
+`DRIVES.CFG`, so they can be written on a PC too:
+
+```
+A=CPM31
+B=CPM32
+E=HD8
+```
+
+Drives left out are empty; a disk not on the card is left out (the panel
+says how many).
+
+Installing the built-in disks (**I**) writes four to start with, if they
+are missing: `CPM22` (CPM22, Z80TESTS), `CPM3` (CPM31, CPM32), `MPM`
+(MPM1, MPM2) and `WS4` ([WordStar](#wordstar-4)); after that they are
+yours to change or remove.
+
+**RAM disk** (boards with PSRAM: `frankless`, `feather-rp2350-hstx-psram`
+and its Adalogger variant): the PSRAM left over after the Z80's banks
+is a drive image named `RAMDISK`, in the panel's list (and the
+monitor's **L**, also without a card) with the card's images.
+It is the largest format that fits in what is left: a 4 MB hard disk
+with an 8 MB PSRAM (an 8 MB one with 16 MB); the start-up lines say
+which. It is fast and wears nothing, but it starts blank at power-on and
+every reboot (Mode change, SET-UP's R, a firmware update) and is lost at
+power-off: copy what you want to keep to a card image (`PIP`). It keeps
+its files while the board runs, also when unmounted or after **F11**.
+`DRIVES.CFG` and the sets can name it like any image (a `RAMDISK.DSK`
+on the card is never used, and **N** does not make one).
 
 ### Running CP/M
 
@@ -956,48 +1015,7 @@ stop after their first line).
 While CP/M runs, F12 opens SET-UP as usual (the CPU waits), with two more
 keys:
 
-- **D** opens the Drives panel, which shows what is mounted on A-H and
-  changes it (Up/Down a drive, Left/Right or Space a disk image from the
-  card, Return mounts and saves). CP/M 2.2 sees a changed drive after a
-  warm boot, so type **^C** at the prompt afterwards (as after swapping
-  floppies); CP/M 3 sees it at once; under MP/M II type `DSKRESET`. Don't change a drive a program is
-  using.
-
-  **Drive sets**: the Set row above A: steps through named sets of disks
-  (Left/Right or Space), each filling in A-H; Return mounts them as
-  above. It shows the set the drives match. **S** saves the drives as a
-  set (type a name of up to 8 letters and digits; an existing name is
-  replaced), **R** or **Delete** removes the set shown (after **Y**). To
-  switch systems, pick a set, Return, then **F11** (reset). Sets are
-  files in `/DISKS80/SETS`, `NAME.SET`, one line a drive as in
-  `DRIVES.CFG`, so they can be written on a PC too:
-
-  ```
-  A=CPM31
-  B=CPM32
-  E=HD8
-  ```
-
-  Drives left out are empty; a disk not on the card is left out (the panel
-  says how many). The monitor knows only what is mounted now.
-
-  The monitor's install (**I**) writes two to start with, if they are
-  missing: `CPM22` (CPM22, Z80TESTS), `CPM3` (CPM31, CPM32) and `MPM`
-  (MPM1, MPM2); after
-  that they are yours to change or remove.
-
-  **RAM disk** (boards with PSRAM: `frankless`, `feather-rp2350-hstx-psram`
-  and its Adalogger variant): the PSRAM left over after the Z80's banks
-  is a drive image named `RAMDISK`, in the panel's list (and the
-  monitor's **M** and **L**, also without a card) with the card's images.
-  It is the largest format that fits in what is left: a 4 MB hard disk
-  with an 8 MB PSRAM (an 8 MB one with 16 MB); the start-up lines say
-  which. It is fast and wears nothing, but it starts blank at power-on and
-  every reboot (Mode change, SET-UP's R, a firmware update) and is lost at
-  power-off: copy what you want to keep to a card image (`PIP`). It keeps
-  its files while the board runs, also when unmounted or after **F11**.
-  `DRIVES.CFG` and the sets can name it like any image (a `RAMDISK.DSK`
-  on the card is never used, and **N** does not make one).
+- **D** opens the [Drives panel](#the-drives-panel).
 - **M** returns to the monitor.
 
 **F11** is the reset button: it reboots from drive A at once (keys typed
