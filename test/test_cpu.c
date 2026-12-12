@@ -19,7 +19,7 @@
 
 #include "diskimg.h"
 #include "diskio_ram.h"
-#include "drives.h"
+#include "cpmdisks.h"
 #include "ff.h"
 #include "lz.h"
 #include "machine.h"
@@ -38,6 +38,7 @@ static bool boot(void) {
 	if (f_mkfs("", &opt, work, sizeof work) != FR_OK || f_mount(&fs, "", 1) != FR_OK) {
 		return false;
 	}
+	drives_init(&cpm_disks);
 	for (unsigned i = 0; i < diskimg_count; ++i) {
 		if (diskimg_install(&diskimg_list[i], false, window, NULL, NULL) != DISKIMG_WRITTEN) {
 			return false;

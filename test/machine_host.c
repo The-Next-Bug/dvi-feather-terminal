@@ -6,8 +6,8 @@
 #include <string.h>
 #include <time.h>
 
+#include "cpmdisks.h"
 #include "datetime.h"
-#include "drives.h"
 #include "xfer.h"
 
 char screen[HOST_SCREEN_SIZE];

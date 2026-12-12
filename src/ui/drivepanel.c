@@ -463,7 +463,7 @@ static void draw_disks(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t
 	if (p->n_images == 0) {
 		snprintf(text, sizeof text, "   No disks on the card: the monitor's I installs the built-in ones");
 	} else {
-		snprintf(text, sizeof text, "   %u disk%s in /DISKS80%s", p->n_images, p->n_images == 1 ? "" : "s",
+		snprintf(text, sizeof text, "   %u disk%s in %s%s", p->n_images, p->n_images == 1 ? "" : "s", drives_dir(),
 			p->n_images > DRIVEPANEL_DISK_ROWS ? " (Up/Down, Page Up/Down scroll)" : "");
 	}
 	screen_puts(s, LEFT, top + 1, text, fg, bg);

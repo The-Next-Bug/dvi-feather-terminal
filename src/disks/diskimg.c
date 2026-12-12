@@ -1,9 +1,9 @@
 #include "diskimg.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "crc32.h"
+#include "drives.h"
 #include "ff.h"
 #include "lz.h"
 
@@ -33,15 +33,14 @@ static bool write_chunk(void *ctx, const uint8_t *data, size_t len) {
 
 diskimg_result_t diskimg_install(const diskimg_t *img, bool overwrite, uint8_t *window,
 	diskimg_progress_t progress, void *ctx) {
-	char path[32];
-	snprintf(path, sizeof path, "/DISKS80/%s.DSK", img->name);
-	FRESULT r = f_mkdir("/DISKS80");
-	if (r != FR_OK && r != FR_EXIST) {
+	char path[DRIVES_PATH_MAX];
+	drives_image_path(path, img->name);
+	if (!drives_make_dir()) {
 		return DISKIMG_FAILED;
 	}
 
-	static FIL file; // static: FIL holds a sector buffer, too big for the stack
-	r = f_open(&file, path, FA_WRITE | (overwrite ? FA_CREATE_ALWAYS : FA_CREATE_NEW));
+	static FIL file; // static: too big for the small stack
+	FRESULT r = f_open(&file, path, FA_WRITE | (overwrite ? FA_CREATE_ALWAYS : FA_CREATE_NEW));
 	if (r == FR_EXIST) {
 		return DISKIMG_EXISTS;
 	}

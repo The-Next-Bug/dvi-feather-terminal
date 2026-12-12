@@ -5,11 +5,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cpmdisks.h"
 #include "datetime.h"
 #include "diskimg.h"
 #include "diskio_ram.h"
 #include "drivepanel.h"
-#include "drives.h"
 #include "ff.h"
 #include "font.h"
 #include "fwpanel.h"
@@ -4142,6 +4142,7 @@ static void test_wordstar(void) {
 int main(void) {
 	srand(1);
 	RUN(test_before_init);
+	drives_init(&cpm_disks);
 	RUN(test_fat32_volume);
 	RUN(test_install);
 	RUN(test_mount);
