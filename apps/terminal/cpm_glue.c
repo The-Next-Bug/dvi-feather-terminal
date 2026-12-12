@@ -8,7 +8,6 @@
 #include "audio.h"
 
 #include "board.h"
-#include "led.h"
 #include "rtc.h"
 #include "sdcard.h"
 #include "serial.h"
@@ -18,7 +17,7 @@
 #include "video.h"
 #include "xfer.h"
 
-#define CPU_SLICE_US 10000 // the Z80 runs this long between the other work
+#define CPU_SLICE_US 10000 // the Z80 runs at most this long between the other work
 
 cpm_state_t cpm;
 
@@ -85,22 +84,6 @@ static void cpm_feed_keys(uint32_t now_ms) {
 	}
 }
 
-// The CPU waits (HALT, the speed limit): keep the keyboard, UART0 and the
-// screen going.
-static void cpm_idle(void) {
-	keyboard_poll();
-	serial_poll();
-	if (modem_glue_busy()) {
-		modem_glue_poll();
-	}
-	printer_poll();
-	led_poll(system_blanked());
-	if (cpm.running) {
-		cpm_feed_keys(to_ms_since_boot(get_absolute_time()));
-	}
-	video_update(&screen);
-}
-
 static uint8_t cpm_disk_format(unsigned drive) {
 	return (uint8_t)drives_format(drive);
 }
@@ -111,7 +94,6 @@ static uint8_t cpm_disk_mounts(unsigned drive) {
 
 const machine_platform_t cpm_platform = {
 	.clock_us = cpm_clock_us,
-	.idle = cpm_idle,
 	.console_out = cpm_console_out,
 	.aux_out = cpm_aux_out,
 	.aux_in = cpm_aux_in,

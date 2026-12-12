@@ -618,7 +618,9 @@ anyway, in mode 2 FFh is the low byte of the vector table entry
 clears the request. A tick raised while interrupts are disabled waits for
 `EI`, but ticks are not counted, so several missed ones arrive as one.
 `HALT` with interrupts enabled waits for the next tick (with interrupts
-disabled it stops the machine).
+disabled it stops the machine). With SET-UP's
+[Z80 speed](../cpm/overview.md#the-speed) set, the ticks are counted in the
+CPU's cycles (66,667 apart at 4 MHz); free running, in real time.
 
 ```
         DI

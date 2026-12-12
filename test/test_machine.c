@@ -492,6 +492,91 @@ static void test_benchmark(void) {
 	CHECK(strstr(screen, "PIP") != NULL);
 }
 
+// Code at 8000H on a bare machine, at a speed (kHz, 0: free running) for ms.
+static void run_code(const uint8_t *code, size_t n, unsigned khz, unsigned ms) {
+	extern uint8_t bnk0[65536];
+	machine_init(&host_platform);
+	memcpy(bnk0 + 0x8000, code, n);
+	static const uint8_t jump[] = {0xc3, 0x00, 0x80}; // JP 8000H over the boot ROM
+	memcpy(bnk0 + 0xff00, jump, sizeof jump);
+	memset(bnk0 + 0x9000, 0, 16);
+	machine_set_speed(khz);
+	machine_speed_khz();
+	CHECK_EQ(run_ms(ms), MACHINE_RUNNING);
+}
+
+// Set speeds (bd c0e.7): the CPU gets through the cycles of its speed (a
+// loop counted in T-states), and the status line's figure says so; it is
+// kept over a reset and a power-on.
+static void test_speed(void) {
+	extern uint8_t bnk0[65536];
+	card();
+	// LD HL,0; LD DE,0; loop: INC HL; LD A,H; OR L; JP NZ,loop (24 T);
+	// INC DE; LD (9000H),DE; JP loop
+	static const uint8_t code[] = {0x21, 0, 0, 0x11, 0, 0, 0x23, 0x7c, 0xb5, 0xc2, 0x06, 0x80, 0x13, 0xed, 0x53,
+		0x00, 0x90, 0xc3, 0x06, 0x80};
+	static const unsigned mhz[] = {2, 4, 15};
+	for (unsigned i = 0; i < 3; ++i) {
+		run_code(code, sizeof code, mhz[i] * 1000, 1000);
+		uint32_t khz = machine_speed_khz();
+		unsigned rounds = bnk0[0x9000] | bnk0[0x9001] << 8; // of 65536 x 24 T
+		// No test of the lower bound but a loose one: a loaded host drops time.
+		unsigned most = mhz[i] * 1000000u / (65536 * 24) + 1;
+		CHECK(rounds >= most / 2 && rounds <= most);
+		CHECK(khz > mhz[i] * 500 && khz < mhz[i] * 1020);
+		machine_reset();
+		CHECK_EQ(run_ms(100), MACHINE_RUNNING);
+		CHECK(machine_speed_khz() < mhz[i] * 1050);
+	}
+	machine_set_speed(0);
+	// CP/M works at a set speed, and the benchmark still measures the host.
+	machine_set_speed(4000);
+	cpm22_booted();
+	clear_screen();
+	CHECK(type("DIR\r"));
+	CHECK_EQ(run_until("A>", 20), MACHINE_RUNNING);
+	CHECK(strstr(screen, "PIP") != NULL);
+	CHECK(machine_benchmark_khz(100) > 4200);
+	machine_speed_khz();
+	run_ms(200);
+	CHECK(machine_speed_khz() < 4200);
+	machine_set_speed(0);
+}
+
+// The terminal's start in CP/M mode: the settings' speed, then the status
+// line asks for the CPU's before machine_init. Must be main's first test:
+// later ones have a machine.
+static void test_before_init(void) {
+	machine_set_speed(4000);
+	CHECK_EQ(machine_speed_khz(), 0);
+	machine_set_speed(0);
+	CHECK_EQ(machine_speed_khz(), 0);
+}
+
+// The 60 Hz timer (port 67) with EI, HALT loops: as many HALTs end as ticks
+// come (PC past the HALT when its interrupt is taken), free running and at
+// a set speed; the timer off, the CPU stays in HALT.
+static void test_timer(void) {
+	extern uint8_t bnk0[65536];
+	card();
+	// 8000: DI; LD SP,8F00H; IM 1; LD A,1; OUT (67),A; LD HL,0
+	// loop: EI; HALT; INC HL; LD (9000H),HL; JP loop
+	static const uint8_t code[] = {0xf3, 0x31, 0x00, 0x8f, 0xed, 0x56, 0x3e, 0x01, 0xd3, 0x43, 0x21, 0, 0, 0xfb, 0x76,
+		0x23, 0x22, 0x00, 0x90, 0xc3, 0x0d, 0x80};
+	static const unsigned khz[] = {0, 2000, 15000};
+	for (unsigned i = 0; i < 3; ++i) {
+		run_code(code, sizeof code, khz[i], 0);
+		// 0038: PUSH AF; PUSH HL; LD HL,(9002H); INC HL; LD (9002H),HL; POP HL; POP AF; EI; RET
+		static const uint8_t handler[] = {0xf5, 0xe5, 0x2a, 0x02, 0x90, 0x23, 0x22, 0x02, 0x90, 0xe1, 0xf1, 0xfb, 0xc9};
+		memcpy(bnk0 + 0x38, handler, sizeof handler);
+		CHECK_EQ(run_ms(1000), MACHINE_RUNNING);
+		unsigned halts = bnk0[0x9000] | bnk0[0x9001] << 8, ticks = bnk0[0x9002] | bnk0[0x9003] << 8;
+		CHECK(ticks >= 30 && ticks <= 61); // 60, fewer on a loaded host
+		CHECK(halts == ticks || halts + 1 == ticks);
+	}
+	machine_set_speed(0);
+}
+
 // WORMS (src/machine/cpm/worms.asm) on the CPM22 disk: color worms, the options,
 // the screen size from a cursor position report, any key back to CP/M.
 static void test_worms(void) {
@@ -516,9 +601,7 @@ static void test_worms(void) {
 	clear_screen();
 	CHECK(type("WORMS -D0 -M\r"));
 	CHECK_EQ(run_until("\x1b[23;", 10), MACHINE_RUNNING);
-	for (int i = 0; i < 20; ++i) {
-		machine_run(1000);
-	}
+	run_ms(20);
 	for (char sgr[] = "\x1b[91m"; sgr[3] <= '6'; ++sgr[3]) {
 		CHECK(strstr(screen, sgr) == NULL);
 	}
@@ -531,9 +614,7 @@ static void test_worms(void) {
 	CHECK(type("WORMS -D 0 -N 2 -C\r"));
 	CHECK_EQ(run_until("\x1b[38;5;154m", 10), MACHINE_RUNNING);
 	CHECK(strstr(screen, "\x1b[38;5;202m") != NULL);
-	for (int i = 0; i < 20; ++i) {
-		machine_run(1000);
-	}
+	run_ms(20);
 	CHECK(strstr(screen, "\x1b[38;5;208m") != NULL);
 	CHECK(strstr(screen, "\x1b[91m") == NULL);
 	CHECK(type("x"));
@@ -541,9 +622,7 @@ static void test_worms(void) {
 	clear_screen();
 	CHECK(type("WORMS -D0 -C -M\r")); // -M still wins
 	CHECK_EQ(run_until("\x1b[23;", 10), MACHINE_RUNNING);
-	for (int i = 0; i < 20; ++i) {
-		machine_run(1000);
-	}
+	run_ms(20);
 	CHECK(strstr(screen, "38;5;") == NULL);
 	CHECK(type("x"));
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
@@ -2936,7 +3015,7 @@ static bool mpm_aux(const char *line, const char *want) {
 	aux_sent[0] = '\0';
 	aux_input = line;
 	for (int i = 0; i < 300 && !strstr(aux_sent, want); ++i) {
-		machine_run(10000);
+		run_ms(10);
 	}
 	bool found = strstr(aux_sent, want) != NULL;
 	if (!found) {
@@ -4062,6 +4141,7 @@ static void test_wordstar(void) {
 
 int main(void) {
 	srand(1);
+	RUN(test_before_init);
 	RUN(test_fat32_volume);
 	RUN(test_install);
 	RUN(test_mount);
@@ -4074,6 +4154,8 @@ int main(void) {
 	RUN(test_drive_panel);
 	RUN(test_drive_sets);
 	RUN(test_benchmark);
+	RUN(test_speed);
+	RUN(test_timer);
 	RUN(test_worms);
 	RUN(test_bye_halts);
 	RUN(test_no_disk_boot_rom);

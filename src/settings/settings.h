@@ -114,6 +114,7 @@ typedef struct {
 	uint8_t port;          // SETTINGS_PORT_*: the terminal UART as a serial port or the WiFi modem (bd xir.17.3)
 	uint8_t charset;       // SETTINGS_CHARSET_*: the host's bytes from 0x80 as UTF-8 or Latin-1 (bd cvc)
 	uint8_t call_proto;    // SETTINGS_PROTO_*: what the Telnet panel dials, telnet or SSH (bd xir.17.12)
+	uint8_t cpu_speed;     // MHz of the Z80 machine (CP/M mode), or SETTINGS_SPEED_FREE (bd c0e.7)
 	// New one-byte settings go above this line. Text settings, in the
 	// record's text blocks, not the payload:
 	char printer_target[SETTINGS_TARGET_MAX + 1]; // host:port/path, NUL-padded
@@ -172,6 +173,10 @@ typedef struct {
 
 #define SETTINGS_MODE_TERMINAL 0 // a serial terminal on UART0
 #define SETTINGS_MODE_CPM 1      // the console of the Z80 CP/M machine (machine.h)
+
+// The Z80's speed: as fast as it goes, or held to that many MHz
+// (machine_set_speed).
+#define SETTINGS_SPEED_FREE 0
 
 #define SETTINGS_TERM_VT100 0 // VT100, ANSI mode
 #define SETTINGS_TERM_VT52 2  // VT100 in VT52 mode (DECANM reset)
@@ -245,8 +250,8 @@ static inline bool settings_display_only_80(uint8_t display) {
 // first choice need not be the default), their names and the SET-UP page
 // they are on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
 // settings_main_field's order) or its Clock panel (clockpanel.h).
-#define SETTINGS_FIELDS 30
-#define SETTINGS_MAIN_FIELDS (16 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
+#define SETTINGS_FIELDS 31
+#define SETTINGS_MAIN_FIELDS (13 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
 
 #define SETTINGS_PAGE_MAIN 0
@@ -254,6 +259,7 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_PAGE_NONE 2  // kept, not shown (display_was)
 #define SETTINGS_PAGE_PRINTER 3 // the Printer panel (printpanel.h)
 #define SETTINGS_PAGE_TELNET 4  // the Telnet panel (telnetpanel.h)
+#define SETTINGS_PAGE_VIDEO 5   // the Video panel (videopanel.h), which shows Display too
 
 typedef struct {
 	const char *name;
@@ -266,13 +272,19 @@ typedef struct {
 extern const settings_field_t settings_fields[SETTINGS_FIELDS];
 
 // The field shown on SET-UP's row (< SETTINGS_MAIN_FIELDS): the main
-// page's fields in their order, but Flow control under Data/parity/stop
-// and Display under Palette.
+// page's fields in their order, but Flow control under Data/parity/stop,
+// Display above Mode and the Z80's speed under it.
 unsigned settings_main_field(unsigned row);
 
 // A field's value in s (i < SETTINGS_FIELDS).
 static inline uint8_t *settings_field(settings_t *s, unsigned i) {
 	return (uint8_t *)s + i;
+}
+
+// The same of a const s, without a copy (settings_t is 400 bytes in
+// WIFI_MODEM builds, core 0's stack 2 KB).
+static inline uint8_t settings_value(const settings_t *s, unsigned i) {
+	return ((const uint8_t *)s)[i];
 }
 
 unsigned settings_baud_rate(const settings_t *s);
@@ -321,8 +333,8 @@ settings_t settings_in_use(const settings_t *s);
 // Why field i is decided by the other settings and has no effect as it is
 // (Columns under the ADM-3A: "ADM-3A", or in a Display mode with room for
 // 80 only: its name; Baud rate, Data/parity/stop and Flow
-// control for the WiFi modem: "WiFi modem"), or NULL when it can be
-// changed.
+// control for the WiFi modem: "WiFi modem"; the Z80's speed in terminal
+// mode), or NULL when it can be changed.
 // SET-UP skips such a field and shows the value in use; the stored value is
 // kept for when it counts again.
 const char *settings_field_fixed(const settings_t *s, unsigned i);

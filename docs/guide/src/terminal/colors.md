@@ -1,6 +1,6 @@
 # Colors and palettes
 
-Two SET-UP settings decide how colors look; both apply to everything on
+Two settings of SET-UP's [Video panel](setup.md#the-video-panel) decide how colors look; both apply to everything on
 the screen at once, text already there included (the screen holds palette
 entries, and only the table that turns them into pixels changes).
 
@@ -40,5 +40,5 @@ logo's own colors).
 See [VT100 escape sequences](../reference/vt100.md#sgr-attributes-and-colors).
 
 While SET-UP is open, the screen shows the edited Colors and Palette, and
-its two preview rows show the 16 ANSI colors; leaving without saving puts
+the Video panel's two preview rows show the 16 ANSI colors; leaving without saving puts
 the old ones back.

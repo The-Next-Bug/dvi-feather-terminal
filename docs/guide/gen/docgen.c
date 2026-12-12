@@ -28,6 +28,7 @@
 #include "setup.h"
 #include "telnetpanel.h"
 #include "term.h"
+#include "videopanel.h"
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
 #define STATUS_ROW (SCREEN_ROWS - 1)
@@ -187,14 +188,24 @@ static void shot_setup(void) {
 	setup_t u;
 	setup_open(&u, &settings);
 	u.machine_menu = true;
-	while (settings_main_field(u.item) != offsetof(settings_t, display)) {
-		setup_input(&u, 0x1b, 0); // Down: ESC [ B
-		setup_input(&u, '[', 0);
-		setup_input(&u, 'B', 0);
-	}
+	u.values.mode = SETTINGS_MODE_CPM;
+	setup_select(&u, offsetof(settings_t, cpu_speed));
 	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
 		colors.status_bg);
 	write_ppm("setup.ppm", false);
+}
+
+static void shot_videopanel(void) {
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	start_terminal(80);
+	videopanel_t p;
+	videopanel_open(&p, &settings, settings.display);
+	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
+		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
+	videopanel_draw(&p, &screen, SETUP_TOP + SETUP_ROWS - VIDEOPANEL_ROWS, PALETTE_TEXT, PALETTE_BACKGROUND,
+		colors.status_bg);
+	write_ppm("videopanel.ppm", false);
 }
 
 static void shot_clockpanel(void) {
@@ -301,6 +312,7 @@ int main(int argc, char **argv) {
 	settings_defaults(&settings);
 	setup_rows_table();
 	settings_table("settings-panel.md", SETTINGS_PAGE_CLOCK);
+	settings_table("settings-video.md", SETTINGS_PAGE_VIDEO);
 	settings_table("settings-printer.md", SETTINGS_PAGE_PRINTER);
 	settings_table("settings-telnet.md", SETTINGS_PAGE_TELNET);
 	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 80, "demo-1024-80.ppm");
@@ -312,6 +324,7 @@ int main(int argc, char **argv) {
 	shot_terminal("terminal-green.ppm", 1, true);
 	shot_terminal("terminal-amber.ppm", 2, true);
 	shot_setup();
+	shot_videopanel();
 	shot_clockpanel();
 	shot_printpanel();
 	shot_telnetpanel();

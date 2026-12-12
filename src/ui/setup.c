@@ -2,32 +2,13 @@
 
 #include <stddef.h>
 #include <stdio.h>
-#include <string.h>
 
-#include "palette.h"
-
-#define NAME_WIDTH 18
 // The panel's text starts inside its box (screen_frame).
 #define LEFT PANEL_LEFT
-// Settings with more choices than this show only the current one, as
-// "< value >", so the row fits in 80 columns.
-#define INLINE_CHOICES 4
 
-// Index of field f's current value (the first choice if it is none).
-static unsigned choice_index(settings_t *v, unsigned f) {
-	const settings_field_t *it = &settings_fields[f];
-	uint8_t value = *settings_field(v, f);
-	for (unsigned i = 0; i < it->n_choices; ++i) {
-		if (it->values[i] == value) {
-			return i;
-		}
-	}
-	return 0;
-}
-
-// Whether field f's choice c is offered on this board.
-static bool offered(const setup_t *u, unsigned f, unsigned c) {
-	return !(u->no_rtscts && f == offsetof(settings_t, flow) && settings_fields[f].values[c] == SETTINGS_FLOW_RTSCTS);
+// Whether field f's value is offered on this board.
+static bool offered(const setup_t *u, unsigned f, uint8_t value) {
+	return !(u->no_rtscts && f == offsetof(settings_t, flow) && value == SETTINGS_FLOW_RTSCTS);
 }
 
 static void change(setup_t *u, int step) {
@@ -35,12 +16,9 @@ static void change(setup_t *u, int step) {
 	if (settings_field_fixed(&u->values, f)) {
 		return;
 	}
-	const settings_field_t *it = &settings_fields[f];
-	unsigned i = choice_index(&u->values, f);
 	do {
-		i = (i + it->n_choices + (unsigned)step) % it->n_choices;
-	} while (!offered(u, f, i));
-	*settings_field(&u->values, f) = it->values[i];
+		panel_step_choice(&u->values, f, step);
+	} while (!offered(u, f, *settings_field(&u->values, f)));
 }
 
 // Select the next setting in direction step (1 or -1) that can be changed.
@@ -54,9 +32,17 @@ static void select_next(setup_t *u, int step) {
 }
 
 void setup_open(setup_t *u, const settings_t *values) {
-	*u = (setup_t){.values = *values, .saved_port = values->port};
+	*u = (setup_t){.values = *values, .saved_port = values->port, .saved_display = values->display};
 	if (settings_field_fixed(&u->values, settings_main_field(u->item))) {
 		select_next(u, 1);
+	}
+}
+
+void setup_select(setup_t *u, unsigned f) {
+	for (unsigned i = 0; i < SETUP_ITEMS; ++i) {
+		if (settings_main_field(i) == f) {
+			u->item = i;
+		}
 	}
 }
 
@@ -99,6 +85,10 @@ setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms) {
 			u->saved_port == u->values.port) {
 			return SETUP_MODEM;
 		}
+		// Likewise on the Display row: the video settings.
+		if (settings_main_field(u->item) == offsetof(settings_t, display) && u->saved_display == u->values.display) {
+			return SETUP_VIDEO;
+		}
 		return SETUP_SAVE;
 	case 'm':
 	case 'M':
@@ -121,6 +111,9 @@ setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms) {
 	case 'u':
 	case 'U':
 		return SETUP_FIRMWARE;
+	case 'v':
+	case 'V':
+		return SETUP_VIDEO;
 	case 'c':
 	case 'C':
 		return SETUP_CLOCK;
@@ -143,93 +136,28 @@ setup_action_t setup_tick(setup_t *u, uint32_t now_ms) {
 	return panel_keys_tick(&u->keys, now_ms) ? SETUP_CANCEL : SETUP_NONE;
 }
 
-// The preview rows: samples of default text, bold and the status line,
-// then each ANSI color as text on the default background and, under
-// those, as a background. They are palette indices like everything else,
-// so they show the palette on screen: the owner shows values' palette
-// while SET-UP is open (only the status line's indices follow values
-// here). Spaced out (once so that no 8-pixel group at 132 columns held two
-// samples, for the PicoDVI encoder).
-static void draw_colors_preview(screen_t *s, unsigned row, const settings_t *values) {
-	settings_colors_t c = settings_colors(values);
-	const uint8_t fg = PALETTE_TEXT, bg = PALETTE_BACKGROUND;
-	unsigned col = LEFT + 3 + NAME_WIDTH;
-	screen_puts(s, col, row, " Text ", fg, bg);
-	screen_puts(s, col, row + 1, "      ", fg, bg);
-	col += 6;
-	for (const char *p = "Bold "; *p; ++p, ++col) {
-		screen_put_attr(s, col, row, (uint8_t)*p, PALETTE_BOLD_TEXT, bg, SCREEN_ATTR_BOLD);
-		screen_put(s, col, row + 1, ' ', fg, bg);
-	}
-	screen_puts(s, col, row, " Status ", c.status_fg, c.status_bg);
-	screen_puts(s, col, row + 1, "        ", fg, bg);
-	col += 8;
-	for (unsigned i = 0; i < 16; ++i, col += 2) {
-		// On the dark backgrounds the digit is bright, on the others black.
-		uint8_t back_fg = i == PALETTE_BLACK || i == PALETTE_BLUE || i == PALETTE_DIM ? PALETTE_BOLD_TEXT
-			: PALETTE_BLACK;
-		uint8_t digit = (uint8_t)"0123456789ABCDEF"[i];
-		screen_put(s, col, row, ' ', fg, bg);
-		screen_put(s, col, row + 1, ' ', fg, bg);
-		screen_put(s, col + 1, row, digit, (uint8_t)i, bg);
-		screen_put(s, col + 1, row + 1, digit, back_fg, (uint8_t)i);
-	}
-	screen_put(s, col, row, ' ', fg, bg);
-	screen_put(s, col, row + 1, ' ', fg, bg);
-}
-
 void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, uint8_t fg, uint8_t bg,
 	uint8_t border) {
 	char text[SCREEN_MAX_COLS + 1];
 	snprintf(text, sizeof text, "SET-UP  %s", title);
 	screen_frame(s, top, SETUP_ROWS, text, fg, bg, border);
 
-	settings_t values = u->values;
-	settings_t used = settings_in_use(&values);
-	// The preview goes under the last color setting.
-	unsigned preview_after = 0;
-	while (settings_main_field(preview_after) != offsetof(settings_t, palette)) {
-		++preview_after;
-	}
-	unsigned row = top;
+	const settings_t *values = &u->values;
 	for (unsigned i = 0; i < SETUP_ITEMS; ++i) {
-		unsigned f = settings_main_field(i);
-		const settings_field_t *it = &settings_fields[f];
-		++row;
-		if (i == preview_after + 1) {
-			row += 2; // below the preview
+		unsigned f = settings_main_field(i), row = top + 1 + i, skip = 0;
+		for (unsigned c = 0; c < settings_fields[f].n_choices; ++c) {
+			skip |= offered(u, f, settings_fields[f].values[c]) ? 0 : 1u << c;
 		}
-		// The selected setting: marked, and its name in bold.
-		bool selected = i == u->item;
-		panel_draw_name(s, row, it->name, selected, fg, bg);
-		unsigned col = LEFT + 3 + NAME_WIDTH;
-		const char *fixed = settings_field_fixed(&values, f);
-		if (fixed) {
-			// Only the value in use (Columns under the ADM-3A, the
-			// WiFi modem's line), then what decides it.
-			panel_draw_fixed(s, col, row, it->labels[choice_index(&used, f)], fixed, fg, bg);
-			continue;
+		unsigned col = panel_draw_setting(s, row, values, f, i == u->item, skip, fg, bg);
+		const char *hint = "";
+		if (f == offsetof(settings_t, port)) {
+			hint = values->port != u->saved_port ? "Return saves and restarts"
+				: settings_wifi(values) ? "Return: modem settings" : "";
+		} else if (f == offsetof(settings_t, display)) {
+			hint = values->display != u->saved_display ? "Return saves and restarts" : "Return: video settings";
 		}
-		unsigned current = choice_index(&values, f);
-		if (it->n_choices > INLINE_CHOICES) {
-			snprintf(text, sizeof text, "< %s >", it->labels[current]);
-			screen_puts(s, col + 1, row, text, bg, fg);
-			continue;
-		}
-		// Every choice offered, the current one reversed.
-		for (unsigned c = 0; c < it->n_choices; ++c) {
-			if (!offered(u, f, c)) {
-				continue;
-			}
-			col = panel_draw_choice(s, col, row, it->labels[c], c == current, fg, bg) + 1; // a gap between
-		}
-		if (f == offsetof(settings_t, port) && values.port != u->saved_port) {
-			screen_puts(s, col + 1, row, "Return saves and restarts", fg, bg);
-		} else if (f == offsetof(settings_t, port) && settings_wifi(&values)) {
-			screen_puts(s, col + 1, row, "Return: modem settings", fg, bg);
-		}
+		screen_puts(s, col + 1, row, hint, fg, bg);
 	}
-	draw_colors_preview(s, top + 2 + preview_after, &values);
 
 	if (u->message) {
 		screen_puts(s, LEFT + 3, top + SETUP_ROWS - 4, u->message, fg, bg);
@@ -237,6 +165,6 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 	screen_puts(s, LEFT, top + SETUP_ROWS - 3, " Up/Down select  Left/Right change  Return save  Esc cancel",
 		fg, bg);
 	screen_puts(s, LEFT, top + SETUP_ROWS - 2, u->machine_menu
-		? " T demo  U firmware update  R reboot  C clock  P printer  D drives  M monitor"
-		: " T demo  U firmware update  R reboot  C clock & sound  P printer  N telnet", fg, bg);
+		? " T demo  U update  R reboot  V video  C clock  P printer  D drives  M monitor"
+		: " T demo  U update  R reboot  V video  C clock & sound  P printer  N telnet", fg, bg);
 }

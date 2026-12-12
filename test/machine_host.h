@@ -87,6 +87,10 @@ machine_state_t run_until(const char *text, double seconds);
 // The same for any of texts (NULL-terminated); *which: its index.
 machine_state_t run_until_any(const char *const texts[], double seconds, int *which);
 
+// Run for ms of real time (machine_run returns early while the CPU waits),
+// or until the machine stops.
+machine_state_t run_ms(unsigned ms);
+
 // Queue keys for the CPU; false if the queue was full.
 bool type(const char *s);
 

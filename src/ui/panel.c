@@ -155,3 +155,48 @@ void panel_draw_fixed(screen_t *s, unsigned col, unsigned row, const char *label
 	snprintf(text, sizeof text, "(%s)", why);
 	screen_puts(s, col + (unsigned)strlen(label) + 3, row, text, fg, bg);
 }
+
+// Index of field f's value in v (the first choice if it is none).
+static unsigned choice_index(const settings_t *v, unsigned f) {
+	const settings_field_t *it = &settings_fields[f];
+	uint8_t value = settings_value(v, f);
+	for (unsigned i = 0; i < it->n_choices; ++i) {
+		if (it->values[i] == value) {
+			return i;
+		}
+	}
+	return 0;
+}
+
+// The label of the value in use where other settings decide field f. Apart,
+// for the stack: the copies are gone before anything is drawn.
+static const char *__attribute__((noinline)) used_label(const settings_t *values, unsigned f) {
+	settings_t used = settings_in_use(values);
+	return settings_fields[f].labels[choice_index(&used, f)];
+}
+
+unsigned panel_draw_setting(screen_t *s, unsigned row, const settings_t *values, unsigned f, bool selected,
+	unsigned skip, uint8_t fg, uint8_t bg) {
+	const settings_field_t *it = &settings_fields[f];
+	panel_draw_name(s, row, it->name, selected, fg, bg);
+	unsigned col = PANEL_VALUE_COL;
+	const char *fixed = settings_field_fixed(values, f);
+	if (fixed) {
+		const char *label = used_label(values, f);
+		panel_draw_fixed(s, col, row, label, fixed, fg, bg);
+		return col + (unsigned)(strlen(label) + strlen(fixed)) + 5;
+	}
+	unsigned current = choice_index(values, f);
+	if (it->n_choices > PANEL_INLINE_CHOICES) {
+		char text[SCREEN_MAX_COLS + 1];
+		snprintf(text, sizeof text, "< %s >", it->labels[current]);
+		screen_puts(s, col + 1, row, text, bg, fg);
+		return col + 1 + (unsigned)strlen(text);
+	}
+	for (unsigned c = 0; c < it->n_choices; ++c) {
+		if (!(skip & 1u << c)) {
+			col = panel_draw_choice(s, col, row, it->labels[c], c == current, fg, bg) + 1; // a gap between
+		}
+	}
+	return col;
+}

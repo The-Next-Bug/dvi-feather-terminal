@@ -57,7 +57,7 @@ static const uint8_t logo_fgs[PALETTE_HUES] = {
 };
 
 const settings_field_t settings_fields[SETTINGS_FIELDS] = {
-	{"Columns", 2, {80, 132}, {"80", "132"}, SETTINGS_PAGE_MAIN},
+	{"Columns", 2, {80, 132}, {"80", "132"}, SETTINGS_PAGE_VIDEO},
 	{"Backspace sends", 2, {0x7f, 0x08}, {"DEL", "BS"}, SETTINGS_PAGE_MAIN},
 	{"Local echo", 2, {0, 1}, {"off", "on"}, SETTINGS_PAGE_MAIN},
 	{"Baud rate", 13, {0, 1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11},
@@ -67,13 +67,13 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 	{"Data/parity/stop", 8, {0, 1, 2, 3, 4, 5, 6, 7},
 		{"8N1", "8E1", "8O1", "8N2", "7E1", "7O1", "7N1", "7N2"}, SETTINGS_PAGE_MAIN},
 	{"New line (LNM)", 2, {0, 1}, {"off", "on"}, SETTINGS_PAGE_MAIN},
-	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}, SETTINGS_PAGE_MAIN},
-	{"Palette", 2, {0, 1}, {"color", "mono"}, SETTINGS_PAGE_MAIN},
+	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}, SETTINGS_PAGE_VIDEO},
+	{"Palette", 2, {0, 1}, {"color", "mono"}, SETTINGS_PAGE_VIDEO},
 	{"Mode", 2, {SETTINGS_MODE_TERMINAL, SETTINGS_MODE_CPM}, {"terminal", "CP/M machine"}, SETTINGS_PAGE_MAIN},
 	{"Status line", 5, {1, 0, SETTINGS_STATUS_DEBUG, SETTINGS_STATUS_DEBUG_USB, SETTINGS_STATUS_DEBUG_SERIAL},
 		{"shown", "hidden", "debug", "debug usb", "debug serial"}, SETTINGS_PAGE_MAIN},
 	{"Blank after", 6, {0, 1, 5, 10, 30, 60}, {"never", "1 min", "5 min", "10 min", "30 min", "60 min"},
-		SETTINGS_PAGE_MAIN},
+		SETTINGS_PAGE_VIDEO},
 	{"Terminal type", 3, {SETTINGS_TERM_VT100, SETTINGS_TERM_VT52, SETTINGS_TERM_ADM3A},
 		{"VT100", "VT52", "ADM-3A"}, SETTINGS_PAGE_MAIN},
 	{"Status line clock", 3, {SETTINGS_CLOCK_24H, SETTINGS_CLOCK_12H, SETTINGS_CLOCK_OFF},
@@ -109,19 +109,22 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 	{"Character set", 2, {SETTINGS_CHARSET_UTF8, SETTINGS_CHARSET_LATIN1}, {"UTF-8", "Latin-1"},
 		SETTINGS_PAGE_MAIN},
 	{"Protocol", 2, {SETTINGS_PROTO_TELNET, SETTINGS_PROTO_SSH}, {"telnet", "SSH"}, SETTINGS_PAGE_TELNET},
+	{"Z80 speed", 8, {SETTINGS_SPEED_FREE, 2, 4, 6, 8, 10, 12, 15},
+		{"free running", "2 MHz", "4 MHz", "6 MHz", "8 MHz", "10 MHz", "12 MHz", "15 MHz"},
+		SETTINGS_PAGE_MAIN},
 };
 
 // SET-UP's rows: the line's settings together (the Port first, in
 // WIFI_MODEM builds), then the rest.
 static const uint8_t main_rows[SETTINGS_MAIN_FIELDS] = {
-	offsetof(settings_t, columns), offsetof(settings_t, backspace), offsetof(settings_t, local_echo),
+	offsetof(settings_t, backspace), offsetof(settings_t, local_echo),
 #if WIFI_MODEM
 	offsetof(settings_t, port),
 #endif
 	offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
-	offsetof(settings_t, newline), offsetof(settings_t, colors), offsetof(settings_t, palette),
-	offsetof(settings_t, display), offsetof(settings_t, mode), offsetof(settings_t, status_line), offsetof(settings_t, blank_after),
-	offsetof(settings_t, term_type), offsetof(settings_t, charset), offsetof(settings_t, usb_log),
+	offsetof(settings_t, newline), offsetof(settings_t, display), offsetof(settings_t, mode),
+	offsetof(settings_t, cpu_speed), offsetof(settings_t, status_line), offsetof(settings_t, term_type),
+	offsetof(settings_t, charset), offsetof(settings_t, usb_log),
 };
 
 unsigned settings_main_field(unsigned row) {
@@ -179,6 +182,9 @@ const char *settings_field_fixed(const settings_t *s, unsigned i) {
 	if (i == offsetof(settings_t, charset) && s->mode != SETTINGS_MODE_TERMINAL) {
 		return "CP/M";
 	}
+	if (i == offsetof(settings_t, cpu_speed) && s->mode != SETTINGS_MODE_CPM) {
+		return "CP/M machine only";
+	}
 	return NULL;
 }
 
@@ -235,7 +241,8 @@ void settings_defaults(settings_t *s) {
 		.sound_stereo = SETTINGS_STEREO_MONO, .flow = SETTINGS_FLOW_NONE,
 		.display = SETTINGS_DISPLAY_DEFAULT, .display_was = SETTINGS_DISPLAY_NONE,
 		.printer = SETTINGS_PRINTER_OFF, .printer_text = 1, .printer_idle = SETTINGS_PRINTER_IDLE_DEFAULT,
-		.telnet = SETTINGS_TELNET_OFF, .port = SETTINGS_PORT_SERIAL, .charset = SETTINGS_CHARSET_UTF8};
+		.telnet = SETTINGS_TELNET_OFF, .port = SETTINGS_PORT_SERIAL, .charset = SETTINGS_CHARSET_UTF8,
+		.cpu_speed = SETTINGS_SPEED_FREE};
 }
 
 // Copy src into dst (size max + 1): printable ASCII only (and no spaces

@@ -221,6 +221,7 @@ add_custom_command(
     ${CPM3_DIR}/gencpm.dat ${CPM3_DIR}/profile.sub ${CPM3_DIR}/readme.txt ${CPM3_DIR}/dri3.py
     ${_dri_cpm3_sources} ${DISKIMG_GEN} ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.c
     ${CMAKE_CURRENT_LIST_DIR}/../machine/machine.h ${_machine_sources}
+    ${CMAKE_CURRENT_LIST_DIR}/../runner/runner.c ${CMAKE_CURRENT_LIST_DIR}/../runner/runner.h
     ${Z80PACK_DIR}/picosim/disks/cpm3-1.dsk ${_picosim_cpm3_files}
     ${Z80PACK_DIR}/picosim/srccpm3/ldrbios.asm
   COMMENT "Making CP/M 3's CPM3.SYS and CPMLDR.COM (RMAC, LINK, GENCPM on the Z80 machine)"
