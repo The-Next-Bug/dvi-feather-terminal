@@ -247,8 +247,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   settings.c's `main_rows`; other fields live on panels
   (`settings_field_t.page`).
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
-  12 KB by fwupdate), staging for firmware updates 0x200000-0x3fcfff,
-  settings 0x3fd000-0x3fefff, the last sector blank (UF2's E10 workaround
+  36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
+  other firmwares' settings 0x3f7000-0x3fcfff (`NVFLASH_PAIR_*` in
+  nvflash.h: a pair of sectors each, never moved or reused; gfxtest has
+  one), the terminal's 0x3fd000-0x3fefff, the last sector blank (UF2's E10 workaround
   block erases it). Larger flashes: staging at half the flash, settings
   at the top. New persistent storage comes out of the image's growth room.
 - `src/platform/nvflash.c`: raw erase/program with interrupts off per
@@ -256,6 +258,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `rom_flash_select_xip_read_mode` back to 03h at <= 50 MHz, then quad
   EBh if a read-back matches. Callers silence the audio first
   (`audio_silence`).
+- Firmware identity (`src/settings/firmware_id.h`, bd c0e.2): every image
+  carries name, version, board; uf2.c finds it, fwpanel shows it and says
+  when the file is another firmware or for another board. Never change its
+  layout or rename a program. A guest's own settings: `system_record_t`
+  (system.h) over `record.c`.
 - Firmware update (SET-UP's U, `src/ui/fwpanel.c`, `src/platform/fwupdate.c`):
   FIRMWARE.UF2 from the card or a stick is checked (`src/settings/uf2.c`),
   staged, CRC-verified, renamed FIRMWARE.OLD, then copied over the image
@@ -330,13 +337,13 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-11) | `__end__` | Headroom |
+| Build (2026-12-12) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007e4f0 | ~4.8 KB |
-| feather-rp2350-hstx | 0x2007e510 | ~4.8 KB |
-| feather-rp2350-hstx-adalogger | 0x2007eea8 | ~2.4 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x20066cec | ~100 KB |
-| frankless | 0x2006b4a8 | ~83 KB |
+| pico2-dvi-sock | 0x2007e2a8 | ~5.4 KB |
+| feather-rp2350-hstx | 0x2007e2c8 | ~5.4 KB |
+| feather-rp2350-hstx-adalogger | 0x2007ec58 | ~3 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x20066aa4 | ~100 KB |
+| frankless | 0x2006b1b8 | ~84 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

@@ -41,6 +41,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "record.h"
+
 #ifndef WIFI_MODEM
 #define WIFI_MODEM 0
 #endif
@@ -71,7 +73,7 @@
 #define SETTINGS_ADDR_SIZE (1 + 4 + 1 + SETTINGS_ADDRESSES * 4)
 #define SETTINGS_ADDR_OFFSET (SETTINGS_RECORD_SIZE - SETTINGS_ADDR_SIZE)
 #define SETTINGS_NET_TEXT_MAX (SETTINGS_ADDR_OFFSET - SETTINGS_NET_OFFSET - 6)
-#define SETTINGS_SLOTS 2         // flash sectors used in turn
+#define SETTINGS_SLOTS RECORD_SLOTS         // flash sectors used in turn
 
 // One byte per setting; the payload stores them in this order (append only).
 typedef struct {
@@ -340,10 +342,7 @@ typedef struct {
 settings_colors_t settings_colors(const settings_t *s);
 
 // Where the next save goes and with which sequence number.
-typedef struct {
-	unsigned slot;
-	uint32_t seq;
-} settings_target_t;
+typedef record_target_t settings_target_t;
 
 void settings_defaults(settings_t *s);
 

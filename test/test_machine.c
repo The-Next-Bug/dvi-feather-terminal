@@ -619,7 +619,12 @@ static char firmware_first(const char *path) {
 	return c;
 }
 
-static bool firmware_check(const char *path, char *info, size_t n) {
+static const firmware_id_t running_id = {.flags = FIRMWARE_ID_UPDATES, .name = "dvi_terminal", .version = "v0.20.0",
+	.board = "pico2-dvi-sock"};
+static firmware_id_t file_id; // what firmware_check finds
+
+static bool firmware_check(const char *path, firmware_id_t *id, char *info, size_t n) {
+	*id = file_id;
 	bool ok = firmware_first(path) == 'G' || firmware_first(path) == 'S';
 	snprintf(info, n, "%s", ok ? "test firmware" : "not a UF2 file");
 	return ok;
@@ -1077,7 +1082,7 @@ static bool shown_row(unsigned row, const char *text) {
 }
 
 static const fwpanel_platform_t panel_platform = {.mount = panel_mount, .stick = panel_stick_mounted,
-	.check = firmware_check,
+	.check = firmware_check, .running = &running_id,
 	.stage = firmware_stage, .unmount = panel_unmount, .commit = firmware_commit, .show = panel_show};
 
 static bool panel_row(const fwpanel_t *p, unsigned row, const char *text) {
@@ -1140,7 +1145,9 @@ static void test_firmware_panel(void) {
 		CHECK_EQ(p.state, FWPANEL_ASK);
 		CHECK(panel_row(&p, 2, "Install it from the SD card and restart (Y/N)?"));
 		CHECK(panel_row(&p, 3, "test firmware"));
-		CHECK(panel_row(&p, 6, "Y install and restart"));
+		CHECK(panel_row(&p, 4, "The file: an older build"));
+		CHECK(panel_row(&p, 5, "Running:  dvi_terminal v0.20.0"));
+		CHECK(panel_row(&p, FWPANEL_ROWS - 2, "Y install and restart"));
 		CHECK_EQ(fwpanel_input(&p, 'x'), FWPANEL_NONE);
 		CHECK_EQ(fwpanel_input(&p, (uint8_t)*k), FWPANEL_CANCEL);
 		fwpanel_close(&p, &panel_platform);
@@ -1178,6 +1185,48 @@ static void test_firmware_panel(void) {
 	CHECK_EQ(f_stat(FWPANEL_FILE_OLD, &info), FR_OK);
 	CHECK_EQ(info.fsize, 6);
 	f_unlink(FWPANEL_FILE_OLD);
+}
+
+// What the panel says about the file's firmware (bd c0e.2): a new version
+// of the one running, another program, another board's, one without a way
+// back.
+static void test_firmware_panel_ids(void) {
+	card();
+	static fwpanel_t p;
+	panel_card = true;
+	panel_stick = false;
+	write_file(FWPANEL_FILE, "GOOD");
+	file_id = running_id;
+	strcpy(file_id.version, "v0.21.0");
+	fwpanel_open(&p);
+	fwpanel_run(&p, &panel_platform);
+	CHECK(panel_row(&p, 2, "Install it from the SD card and restart (Y/N)?"));
+	CHECK(panel_row(&p, 4, "The file: dvi_terminal v0.21.0"));
+	CHECK(panel_row(&p, 5, "Running:  dvi_terminal v0.20.0"));
+	CHECK(!panel_row(&p, 6, "board") && !panel_row(&p, 6, "BOOTSEL"));
+	fwpanel_close(&p, &panel_platform);
+
+	strcpy(file_id.name, "gfxtest");
+	fwpanel_open(&p);
+	fwpanel_run(&p, &panel_platform);
+	CHECK(panel_row(&p, 2, "Another firmware: install it from the SD card and restart (Y/N)?"));
+	CHECK(panel_row(&p, 4, "The file: gfxtest v0.21.0"));
+	file_id.flags = 0;
+	fwpanel_close(&p, &panel_platform);
+	fwpanel_open(&p);
+	fwpanel_run(&p, &panel_platform);
+	CHECK(panel_row(&p, 6, "It cannot update itself: only BOOTSEL and USB get you back."));
+	fwpanel_close(&p, &panel_platform);
+
+	file_id = running_id;
+	strcpy(file_id.board, "feather-rp2350-hstx-psram-adalogger");
+	fwpanel_open(&p);
+	fwpanel_run(&p, &panel_platform);
+	CHECK(panel_row(&p, 6, "Made for another board: feather-rp2350-hstx-psram-adalogger"));
+	CHECK_EQ(fwpanel_input(&p, 'y'), FWPANEL_WORK); // the user's choice
+	fwpanel_close(&p, &panel_platform);
+	memset(&file_id, 0, sizeof file_id);
+	f_unlink(FWPANEL_FILE);
 }
 
 // The firmware panel with a USB stick as volume 1 (qur.27): the file on the
@@ -1234,7 +1283,7 @@ static void test_firmware_panel_stick(void) {
 		fwpanel_run(&p, &panel_platform);
 		CHECK_EQ(p.state, FWPANEL_PICK);
 		CHECK(panel_row(&p, 2, "FIRMWARE.UF2 is on both the SD card and the USB stick."));
-		CHECK(panel_row(&p, 6, "S SD card   U USB stick"));
+		CHECK(panel_row(&p, FWPANEL_ROWS - 2, "S SD card   U USB stick"));
 		CHECK_EQ(fwpanel_input(&p, 'y'), FWPANEL_NONE);
 		CHECK_EQ(fwpanel_input(&p, (uint8_t)*k), FWPANEL_CANCEL);
 		fwpanel_close(&p, &panel_platform);
@@ -4033,6 +4082,7 @@ int main(void) {
 	RUN(test_monitor_autoboot);
 	RUN(test_monitor_no_firmware_update);
 	RUN(test_firmware_panel);
+	RUN(test_firmware_panel_ids);
 	RUN(test_firmware_panel_stick);
 	RUN(test_blank_disk_chunks);
 	RUN(test_xfer_port);

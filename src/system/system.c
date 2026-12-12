@@ -5,6 +5,8 @@
 
 #include <assert.h>
 
+#include <string.h>
+
 #include "pico/stdlib.h"
 
 #include "audio.h"
@@ -30,6 +32,9 @@ static_assert(NVFLASH_SECTORS == SETTINGS_SLOTS && NVFLASH_RECORD_SIZE == SETTIN
 	"a settings slot is a flash sector holding one record");
 
 static settings_target_t save_target;
+static const system_record_t *own; // the program's own settings, and where they go next
+static record_target_t own_target;
+static uint8_t record[NVFLASH_RECORD_SIZE]; // being saved: in RAM, for the flash ROM routines
 static bool serial_used;
 const char *system_name = "?";
 static blank_t blank;
@@ -51,6 +56,37 @@ static video_mode_t display_mode(uint8_t display) {
 		: display == SETTINGS_DISPLAY_720X576 ? VIDEO_MODE_720X576 : VIDEO_MODE_800X600;
 }
 
+// The sectors of a pair.
+static void pair_slots(unsigned pair, const uint8_t *slots[RECORD_SLOTS]) {
+	for (unsigned i = 0; i < RECORD_SLOTS; ++i) {
+		slots[i] = nvflash_sector(pair, i);
+	}
+}
+
+static void own_load(const system_record_t *r) {
+	const uint8_t *slots[RECORD_SLOTS];
+	pair_slots(r->pair, slots);
+	own = r;
+	int newest = record_newest(slots, &r->kind, NVFLASH_RECORD_SIZE - RECORD_HEADER_SIZE, &own_target);
+	if (newest >= 0) {
+		unsigned len;
+		uint32_t seq;
+		const uint8_t *saved = record_decode(slots[newest], &r->kind, NVFLASH_RECORD_SIZE - RECORD_HEADER_SIZE,
+			&len, &seq);
+		memcpy(r->data, saved, len < r->len ? len : r->len);
+	}
+}
+
+// The next save of a pair's record goes to its other sector.
+static bool store(unsigned pair, record_target_t *target) {
+	if (!nvflash_write(pair, target->slot, record)) {
+		return false;
+	}
+	target->slot = (target->slot + 1) % RECORD_SLOTS;
+	++target->seq;
+	return true;
+}
+
 void system_start(const system_config_t *config, system_start_t *start) {
 	if (config->name) {
 		system_name = config->name;
@@ -66,13 +102,16 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	// Read the settings while the flash is still in its boot-time setup.
 	nvflash_init();
 	const uint8_t *slots[SETTINGS_SLOTS];
-	for (unsigned i = 0; i < SETTINGS_SLOTS; ++i) {
-		slots[i] = nvflash_sector(i);
-	}
+	pair_slots(NVFLASH_PAIR_TERMINAL, slots);
 	settings_load(slots, &start->settings, &save_target);
 	const settings_t *s = &start->settings;
 
-	video_init(display_mode(s->display));
+	if (config->record) {
+		own_load(config->record);
+	}
+	int mode = config->video_mode ? config->video_mode() : -1;
+
+	video_init(mode >= 0 ? (video_mode_t)mode : display_mode(s->display));
 	// The PSRAM's timing for the new clock; it leaves the flash's XIP set
 	// up for the boot clock, so first.
 	start->psram = extram_retime();
@@ -156,14 +195,16 @@ void system_serial_apply(const settings_t *s) {
 }
 
 bool system_settings_store(const settings_t *s) {
-	static uint8_t record[SETTINGS_RECORD_SIZE]; // RAM, for the flash ROM routines
 	settings_encode(s, save_target.seq, record);
-	if (!nvflash_write(save_target.slot, record)) {
+	return store(NVFLASH_PAIR_TERMINAL, &save_target);
+}
+
+bool system_record_store(void) {
+	if (!own) {
 		return false;
 	}
-	save_target.slot = (save_target.slot + 1) % SETTINGS_SLOTS;
-	++save_target.seq;
-	return true;
+	record_encode(record, sizeof record, &own->kind, own_target.seq, own->data, own->len);
+	return store(own->pair, &own_target);
 }
 
 static uint32_t now_ms(void) {

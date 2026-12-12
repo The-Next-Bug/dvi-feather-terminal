@@ -21,6 +21,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "firmware_id.h"
+
 // From the start of flash: the staging area, and the largest image (which
 // must stay below it, and fit above it below the settings sectors).
 #define FWUPDATE_STAGING (PICO_FLASH_SIZE_BYTES / 2)
@@ -28,8 +30,10 @@
 typedef void (*fwupdate_progress_t)(void *ctx, uint32_t done, uint32_t total);
 
 // Read the file through and check it, writing nothing. True if it can be
-// installed; info gets a line about it (or why not), without a line end.
-bool fwupdate_check(const char *path, char *info, size_t n);
+// installed; info gets a line about it (or why not), without a line end, and
+// *id what it is (its name empty: it does not say, as it is older than
+// firmware_id.h).
+bool fwupdate_check(const char *path, firmware_id_t *id, char *info, size_t n);
 
 // Check the file again while writing it to the staging area (progress in
 // bytes of the file read), then verify that. False: why in info.

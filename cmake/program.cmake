@@ -3,8 +3,19 @@
 # for. What every program shares is here; what is its own (definitions,
 # libraries, link options) stays in its CMakeLists.txt.
 
+# term_build.h (TERM_BUILD_ID and its like), for every program. Runs on
+# every build; rewrites the header only when git state changes.
+set(DVT_BUILD_INFO_DIR "${CMAKE_BINARY_DIR}/build_info")
+add_custom_target(build_info
+  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+          -DOUTPUT=${DVT_BUILD_INFO_DIR}/term_build.h
+          -P ${PROJECT_SOURCE_DIR}/cmake/build_info.cmake
+  BYPRODUCTS ${DVT_BUILD_INFO_DIR}/term_build.h
+  VERBATIM)
+
 # dvt_program(<target> SOURCES <source>... [COLD_CODE] [STDIO_UART]
-#             [CARD_NAME <8.3 name>] [REQUIRES <feature>...] [EXTRA])
+#             [CARD_NAME <8.3 name>] [REQUIRES <feature>...] [EXTRA]
+#             [NO_UPDATE])
 #
 # Makes the executable <target> (outputs <target>.uf2, .elf, .bin, .dis,
 # .elf.map next to the build's top, where scripts/build.sh, CI and
@@ -31,10 +42,15 @@
 #   EXTRA       not in the default build (bd c0e.1.9: keyview): left out
 #               of "all" (EXCLUDE_FROM_ALL), built by scripts/build.sh only
 #               when named in PROGRAMS.
+#   NO_UPDATE   it has no firmware panel (hstx_test): said in its identity,
+#               so the panel that installs it can warn.
+# Every image carries its identity (apps/firmware_id.c, bd c0e.2): <target>,
+# the build and the board, which the firmware panel shows. <target> is also
+# how the panel tells a new version from another firmware: do not rename one.
 # The program is recorded for scripts/build.sh in <build>/programs.txt
 # (dvt_programs_written).
 function(dvt_program target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART;EXTRA" "CARD_NAME" "SOURCES;REQUIRES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART;EXTRA;NO_UPDATE" "CARD_NAME" "SOURCES;REQUIRES")
   set(missing "")
   foreach(feature IN LISTS arg_REQUIRES)
     if(feature STREQUAL "PSRAM")
@@ -52,7 +68,18 @@ function(dvt_program target)
       "${target} skipped ${CMAKE_CURRENT_SOURCE_DIR} needs=${needs}")
     return()
   endif()
-  add_executable(${target} ${arg_SOURCES})
+  add_executable(${target} ${arg_SOURCES} ${PROJECT_SOURCE_DIR}/apps/firmware_id.c)
+  add_dependencies(${target} build_info)
+  target_include_directories(${target} PRIVATE ${DVT_BUILD_INFO_DIR} ${PROJECT_SOURCE_DIR}/src/settings)
+  if(arg_NO_UPDATE)
+    set(id_flags 0)
+  else()
+    set(id_flags FIRMWARE_ID_UPDATES)
+  endif()
+  target_compile_definitions(${target} PRIVATE
+    DVT_PROGRAM="${target}" DVT_BOARD="${PICO_BOARD}" DVT_PROGRAM_FLAGS=${id_flags})
+  # Kept although a program may not use it.
+  target_link_options(${target} PRIVATE -Wl,-u,firmware_id)
   if(arg_EXTRA)
     set_target_properties(${target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
   endif()

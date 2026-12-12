@@ -1,7 +1,8 @@
 #ifndef NVFLASH_H
 #define NVFLASH_H
 
-// NVFLASH_SECTORS sectors near the end of the board's flash, for settings
+// NVFLASH_PAIRS pairs of sectors near the end of the board's flash, one for
+// each firmware (bd c0e.2), for settings
 // kept across power cycles and reflashing. The very last sector is left
 // alone: the SDK's UF2 files start with an RP2350-E10 workaround block for
 // 0x10ffff00, which wraps round to the last page of a smaller flash and so
@@ -15,7 +16,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define NVFLASH_SECTORS 2
+#define NVFLASH_SECTORS 2 // a pair: a record is saved in each in turn
+// Whose pair is whose, from the top down. Never moved or reused, so that a
+// board changing between firmwares finds each one's settings; every program
+// keeps its hands off all of them (NVFLASH_BOTTOM).
+#define NVFLASH_PAIR_TERMINAL 0
+#define NVFLASH_PAIR_GFXTEST 1
+#define NVFLASH_PAIRS 4 // two more for the guests to come
 // What nvflash_write programs: the settings record, two flash pages with
 // the WiFi modem mode (its network in the second), else one.
 #if WIFI_MODEM
@@ -24,8 +31,10 @@
 #define NVFLASH_RECORD_SIZE 256
 #endif
 #define NVFLASH_SECTOR_SIZE 4096u
-// Where the settings sectors start, from the start of flash.
-#define NVFLASH_OFFSET (PICO_FLASH_SIZE_BYTES - (NVFLASH_SECTORS + 1) * NVFLASH_SECTOR_SIZE)
+// Where a pair starts, and the lowest one, from the start of flash.
+#define NVFLASH_OFFSET(pair) \
+	(PICO_FLASH_SIZE_BYTES - (((pair) + 1) * NVFLASH_SECTORS + 1) * NVFLASH_SECTOR_SIZE)
+#define NVFLASH_BOTTOM NVFLASH_OFFSET(NVFLASH_PAIRS - 1)
 
 // At boot, while the boot-time flash setup is valid (before video_init
 // raises clk_sys). Sets the flash's quad enable bit (volatile) for
@@ -40,13 +49,13 @@ void nvflash_retime(void);
 bool nvflash_quad(void);
 uint32_t nvflash_read_hz(void);
 
-// Sector i's contents (a settings record is its first NVFLASH_RECORD_SIZE bytes).
-const uint8_t *nvflash_sector(unsigned i);
+// Sector i of a pair (a record is its first NVFLASH_RECORD_SIZE bytes).
+const uint8_t *nvflash_sector(unsigned pair, unsigned i);
 
-// Erase sector i and program record (in RAM: the ROM reads it while the
+// Erase sector i of a pair and program record (in RAM: the ROM reads it while the
 // flash is out of XIP mode) to its start. Returns whether it reads back
 // correctly.
-bool nvflash_write(unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]);
+bool nvflash_write(unsigned pair, unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]);
 
 // Raw access for the firmware update (fwupdate.c), at offsets from the
 // start of flash. Interrupts on this core are off during each erase and

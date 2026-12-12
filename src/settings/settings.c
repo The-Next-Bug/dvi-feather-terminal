@@ -5,14 +5,14 @@
 
 #include "crc32.h"
 #include "palette.h"
+#include "record.h"
 #include "screen.h" // RGB222
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
-#define MAGIC "DVTS"
-#define VERSION 1
-#define HEADER_SIZE 16
-#define CRC_OFFSET 12
+// The terminal's settings record (record.h).
+static const record_kind_t kind = {.magic = {'D', 'V', 'T', 'S'}, .version = 1};
+#define HEADER_SIZE RECORD_HEADER_SIZE
 #define PAYLOAD_MAX (SETTINGS_PAGE0_SIZE - HEADER_SIZE)
 
 #define FIELD_COUNT SETTINGS_FIELDS
@@ -226,10 +226,6 @@ static void put32(uint8_t *p, uint32_t v) {
 	p[3] = (uint8_t)(v >> 24);
 }
 
-static uint32_t record_crc(const uint8_t *rec, unsigned len) {
-	return crc32_update(crc32_update(0, rec, CRC_OFFSET), rec + HEADER_SIZE, len);
-}
-
 void settings_defaults(settings_t *s) {
 	*s = (settings_t){.columns = 80, .backspace = 0x08, .local_echo = 0, .baud = BAUD_DEFAULT,
 		.framing = 0, .newline = 0, .colors = 0, .palette = 0, .mode = SETTINGS_MODE_TERMINAL,
@@ -285,14 +281,7 @@ void settings_set_ssh_password(settings_t *s, const char *password) {
 #endif
 
 void settings_encode(const settings_t *s, uint32_t seq, uint8_t out[SETTINGS_RECORD_SIZE]) {
-	memset(out, 0xff, SETTINGS_RECORD_SIZE);
-	memcpy(out, MAGIC, 4);
-	out[4] = VERSION;
-	out[5] = FIELD_COUNT;
-	out[6] = out[7] = 0;
-	put32(out + 8, seq);
-	memcpy(out + HEADER_SIZE, s, FIELD_COUNT);
-	put32(out + CRC_OFFSET, record_crc(out, FIELD_COUNT));
+	record_encode(out, SETTINGS_RECORD_SIZE, &kind, seq, s, FIELD_COUNT);
 	uint8_t *t = out + SETTINGS_TEXT_OFFSET;
 	size_t len = 0;
 	while (len < SETTINGS_TARGET_MAX && s->printer_target[len]) {
@@ -411,12 +400,11 @@ bool settings_static_ip(const settings_t *s) {
 #endif
 
 bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uint32_t *seq) {
-	unsigned len = rec[5];
-	if (memcmp(rec, MAGIC, 4) != 0 || rec[4] != VERSION || len > PAYLOAD_MAX ||
-		get32(rec + CRC_OFFSET) != record_crc(rec, len)) {
+	unsigned len;
+	const uint8_t *payload = record_decode(rec, &kind, PAYLOAD_MAX, &len, seq);
+	if (!payload) {
 		return false;
 	}
-	const uint8_t *payload = rec + HEADER_SIZE;
 	settings_defaults(s);
 	uint8_t *fields = (uint8_t *)s;
 	for (unsigned i = 0; i < FIELD_COUNT && i < len; ++i) {
@@ -432,27 +420,12 @@ bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uin
 	decode_net(rec, s);
 	decode_addr(rec, s);
 #endif
-	*seq = get32(rec + 8);
 	return true;
 }
 
 bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s, settings_target_t *next) {
-	bool found = false;
-	unsigned newest = 0;
-	uint32_t newest_seq = 0;
+	int newest = record_newest(slots, &kind, PAYLOAD_MAX, next);
+	uint32_t seq;
 	settings_defaults(s);
-	for (unsigned i = 0; i < SETTINGS_SLOTS; ++i) {
-		settings_t candidate;
-		uint32_t seq;
-		// Sequence numbers are compared modulo 2^32, so they may wrap.
-		if (settings_decode(slots[i], &candidate, &seq) && (!found || (int32_t)(seq - newest_seq) > 0)) {
-			found = true;
-			newest = i;
-			newest_seq = seq;
-			*s = candidate;
-		}
-	}
-	next->slot = found ? (newest + 1) % SETTINGS_SLOTS : 0;
-	next->seq = found ? newest_seq + 1 : 1;
-	return found;
+	return newest >= 0 && settings_decode(slots[newest], s, &seq);
 }

@@ -20,6 +20,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "firmware_id.h"
+
 #define UF2_BLOCK_SIZE 512
 #define UF2_PAYLOAD_SIZE 256
 #define UF2_FLASH_BASE 0x10000000u
@@ -58,6 +60,8 @@ typedef struct {
 	uint32_t end;        // offset after the last payload so far
 	uint32_t crc;        // of the image up to end, gaps as 0xff
 	bool start, picobin;
+	firmware_id_t id;    // the image's, its first id_have bytes so far
+	unsigned id_have;
 	uf2_result_t error;  // the first error found
 } uf2_check_t;
 
@@ -72,6 +76,10 @@ uf2_result_t uf2_check_block(uf2_check_t *c, const uint8_t blk[UF2_BLOCK_SIZE], 
 // On UF2_OK, *len is the image's length rounded up to a sector and *crc the
 // CRC-32 of those len bytes as flashed (gaps and the tail 0xff).
 uf2_result_t uf2_check_end(uf2_check_t *c, bool partial, uint32_t *len, uint32_t *crc);
+
+// The name, version and board in the image, or NULL: an image from before
+// firmware_id.h, or not one of ours.
+const firmware_id_t *uf2_check_id(const uf2_check_t *c);
 
 // A few words for the user, e.g. "not an RP2350 firmware".
 const char *uf2_result_text(uf2_result_t r);

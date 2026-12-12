@@ -149,6 +149,7 @@ static const fwpanel_platform_t fw_platform = {
 	.mount = fw_mount,
 	.stick = fw_stick,
 	.check = fwupdate_check,
+	.running = &firmware_id,
 	.stage = fwupdate_stage,
 	.unmount = fw_unmount,
 	.commit = fwupdate_commit,

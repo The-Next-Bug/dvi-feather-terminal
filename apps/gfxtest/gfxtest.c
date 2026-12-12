@@ -8,9 +8,11 @@
 // board. The last page, Mystify (mystify.h, bd c0e.5.6), has the whole
 // screen: its status line only shows while the menu is open.
 //
-// It starts in the terminal's saved Display mode. On the pages M goes
+// It starts in the mode last kept here, at first in the terminal's saved
+// Display mode. On the pages M goes
 // through every mode of the video driver (video_mode.h) and F1-F6 pick one
-// (bd c0e.5.4); nothing is saved, and without a key within MODE_KEEP_MS the
+// (bd c0e.5.4). A key keeps it, saved in gfxtest's own flash sectors (bd
+// c0e.2, never in the terminal's); without one within MODE_KEEP_MS the
 // last mode a key kept comes back, as the monitor may not show the new one.
 //
 // The pages are the guest in the platform's shell (shell.h, bd c0e.3.4),
@@ -31,6 +33,7 @@
 #include "gfx_lines.h"
 #include "hstx_dvi.h"
 #include "mystify.h"
+#include "nvflash.h"
 #include "palette.h"
 #include "panel.h"
 #include "raster.h"
@@ -358,6 +361,18 @@ static void draw_status(uint32_t now) {
 
 static int mode_requested = -1;
 static video_mode_t mode_kept;  // the last one a key kept
+
+// What gfxtest keeps in flash. Append only.
+static struct {
+	uint8_t mode; // a video_mode_t; anything else: none kept yet
+} saved = {.mode = 0xff};
+static const system_record_t saved_record = {.pair = NVFLASH_PAIR_GFXTEST,
+	.kind = {.magic = {'G', 'F', 'X', 'T'}, .version = 1}, .data = &saved, .len = sizeof saved};
+
+// The mode to start in: the saved one, or -1 for the Display setting's.
+static int mode_saved(void) {
+	return saved.mode < VIDEO_MODES ? saved.mode : -1;
+}
 static bool mode_asking;        // the box is up
 static bool mode_keep;          // a key came
 static uint32_t mode_deadline;
@@ -418,6 +433,8 @@ static void mode_service(uint32_t now) {
 	int32_t left = (int32_t)(mode_deadline - now);
 	if (mode_keep) {
 		mode_kept = video_mode();
+		saved.mode = (uint8_t)mode_kept;
+		system_record_store(); // failed: only not there next time
 		mode_done();
 	} else if (left <= 0) {
 		mode_done();
@@ -487,9 +504,10 @@ static shell_config_t shell = {
 int main(void) {
 	// The board up as the terminal brings it up (system.h), with the
 	// terminal's saved Display, Colors and Palette: the mode the monitor
-	// already takes. The settings are never written here.
+	// already takes, unless another was kept here. The terminal's settings
+	// are never written here.
 	system_start_t start;
-	system_start(&(system_config_t){.name = "gfxtest"}, &start);
+	system_start(&(system_config_t){.name = "gfxtest", .record = &saved_record, .video_mode = mode_saved}, &start);
 	settings = start.settings;
 	mode_kept = video_mode();
 	system_show_palette(&settings);

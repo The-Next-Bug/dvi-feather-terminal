@@ -3,15 +3,6 @@
 # next to the build's top, where CI, scripts/check_sram_only.py and test_uf2
 # look, and keeps its cold code in flash (ld/).
 
-set(GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
-# Runs on every build; rewrites term_build.h only when git state changes.
-add_custom_target(build_info
-  COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-          -DOUTPUT=${GENERATED}/term_build.h
-          -P ${PROJECT_SOURCE_DIR}/cmake/build_info.cmake
-  BYPRODUCTS ${GENERATED}/term_build.h
-  VERBATIM)
-
 set(TERMINAL_SOURCES
   cpm_glue.c
   hwinfo_glue.c
@@ -27,8 +18,6 @@ set(TERMINAL_SOURCES
 # FIRMWARE.UF2: the name SET-UP's firmware update looks for (8.3: no long
 # names on the card); scripts/build.sh writes the copy.
 dvt_program(dvi_terminal SOURCES ${TERMINAL_SOURCES} COLD_CODE CARD_NAME FIRMWARE.UF2)
-add_dependencies(dvi_terminal build_info)
-target_include_directories(dvi_terminal PRIVATE ${GENERATED})
 
 # TinyUSB's MSC host is cold code (it runs only while a USB stick comes or
 # goes, or files move): small rather than fast, as all code takes SRAM.

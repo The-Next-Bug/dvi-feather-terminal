@@ -60,6 +60,48 @@ static uf2_result_t fail(uf2_check_t *c, uf2_result_t r) {
 	return c->error;
 }
 
+static bool text_ok(const char *s, unsigned size) {
+	unsigned n = 0;
+	while (n < size && s[n] >= 0x20 && s[n] < 0x7f) {
+		++n;
+	}
+	return n > 0 && n < size && s[n] == '\0';
+}
+
+static bool id_ok(const firmware_id_t *id) {
+	return id->end == FIRMWARE_ID_END && text_ok(id->name, sizeof id->name) &&
+		text_ok(id->version, sizeof id->version) && text_ok(id->board, sizeof id->board);
+}
+
+// Look for the image's identity in a payload, a word at a time: it may lie
+// across two. The magic alone can also be a program's constants (this one's).
+static void find_id(uf2_check_t *c, uint32_t off, const uint8_t *data) {
+	if (c->id_have == sizeof c->id) {
+		return;
+	}
+	if (off != c->end) {
+		c->id_have = 0;
+	}
+	for (unsigned i = 0; i < UF2_PAYLOAD_SIZE && c->id_have < sizeof c->id; i += 4) {
+		uint32_t w = word(data + i);
+		if (w == FIRMWARE_ID_MAGIC0) {
+			c->id_have = 0;
+		} else if (c->id_have == 0 || (c->id_have == 4 && w != FIRMWARE_ID_MAGIC1)) {
+			c->id_have = 0;
+			continue;
+		}
+		memcpy((uint8_t *)&c->id + c->id_have, data + i, 4);
+		c->id_have += 4;
+		if (c->id_have == sizeof c->id && !id_ok(&c->id)) {
+			c->id_have = 0;
+		}
+	}
+}
+
+const firmware_id_t *uf2_check_id(const uf2_check_t *c) {
+	return c->id_have == sizeof c->id ? &c->id : NULL;
+}
+
 uf2_result_t uf2_check_block(uf2_check_t *c, const uint8_t blk[UF2_BLOCK_SIZE], uint32_t *offset) {
 	*offset = UINT32_MAX;
 	if (c->error != UF2_OK) {
@@ -90,6 +132,7 @@ uf2_result_t uf2_check_block(uf2_check_t *c, const uint8_t blk[UF2_BLOCK_SIZE], 
 	}
 
 	const uint8_t *data = uf2_payload(blk);
+	find_id(c, off, data);
 	c->crc = crc32_update(crc_erased(c->crc, off - c->end), data, UF2_PAYLOAD_SIZE);
 	c->end = off + UF2_PAYLOAD_SIZE;
 	++c->blocks;

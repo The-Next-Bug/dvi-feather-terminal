@@ -84,6 +84,7 @@ unit_test(espflash dvt_modem)
 target_compile_definitions(test_zmi PRIVATE
   ZMI_FILE="${CMAKE_CURRENT_LIST_DIR}/../build/zimodem/ZIMODEM.ZMI"
   ZMI_C3_FILE="${CMAKE_CURRENT_LIST_DIR}/../build/zimodem-xhc3f/ZIMODEM.ZMI")
+unit_test(record dvt_settings)
 unit_test(uf2 dvt_settings)
 # Also checks the firmware build/pico2-dvi-sock made, if there is one.
 target_compile_definitions(test_uf2 PRIVATE

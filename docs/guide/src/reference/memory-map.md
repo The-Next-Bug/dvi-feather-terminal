@@ -142,12 +142,13 @@ on the Frankless.
 | Area | 4 MB | 8 MB | 16 MB |
 |---|---|---|---|
 | left blank (flashing a UF2 file erases it) | 3FF000h-3FFFFFh | 7FF000h-7FFFFFh | FFF000h-FFFFFFh |
-| the settings, two sectors used in turn | 3FD000h-3FEFFFh | 7FD000h-7FEFFFh | FFD000h-FFEFFFh |
-| the firmware update's staging area (used only during an update) | 200000h-3FCFFFh | 400000h-7FCFFFh | 800000h-FFCFFFh |
+| the terminal's settings, two sectors used in turn | 3FD000h-3FEFFFh | 7FD000h-7FEFFFh | FFD000h-FFEFFFh |
+| other firmwares' settings, two sectors each: gfxtest's the highest, two pairs free | 3F7000h-3FCFFFh | 7F7000h-7FCFFFh | FF7000h-FFCFFFh |
+| the firmware update's staging area (used only during an update) | 200000h-3F6FFFh | 400000h-7F6FFFh | 800000h-FF6FFFh |
 | free: the firmware's room to grow | the firmware's end-1FFFFFh | the firmware's end-3FFFFFh | the firmware's end-7FFFFFh |
 | the firmware (about 1.2 MB: code, fonts, the logo, the built-in disk images) | from 000000h | from 000000h | from 000000h |
 
-The staging area is the upper half of the flash less the top 12 KB, and
+The staging area is the upper half of the flash less the top 36 KB, and
 it caps the firmware's size: an image must fit in it to be updated.
 
 ### SRAM
