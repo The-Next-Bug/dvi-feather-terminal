@@ -1,5 +1,5 @@
 # What core 0 draws over the terminal and the keys it takes there: the
-# SET-UP panel (setup.c) and its Drives (drivepanel.c), Clock
+# SET-UP panel (setup.c) and its Video (videopanel.c), Drives (drivepanel.c), Clock
 # (clockpanel.c), Printer (printpanel.c), Telnet (telnetpanel.c) and firmware update (fwpanel.c) panels, the CP/M machine's
 # monitor (monitor.c) and the startup demo (demo.c), and what they share:
 # the key decoder and the row drawing (panel.c, bd 3fc.3). All cold: the
@@ -15,6 +15,7 @@ add_library(dvt_ui STATIC
   setup.c
   modempanel.c
   telnetpanel.c
+  videopanel.c
 )
 target_include_directories(dvt_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(dvt_ui PUBLIC dvt_clock dvt_common dvt_disks dvt_machine dvt_modem dvt_screen dvt_settings)

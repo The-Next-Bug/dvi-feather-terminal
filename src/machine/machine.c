@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "datetime.h"
+#include "runner.h"
 #include "sim.h"
 #include "simdefs.h"
 #include "simglb.h"
@@ -22,8 +23,7 @@
 #include "simport.h"
 #include "sd-fdc.h"
 
-#define TIMER_PERIOD_US 16667 // 60 Hz
-#define CHECK_TSTATES 20000   // how often the CPU loop reads the clock when unlimited
+#define TIMER_PERIOD_NS 16666667u // 60 Hz
 #define KEY_QUEUE 64          // a power of two
 #define HWCTL_UNLOCK 0xaa
 
@@ -40,10 +40,13 @@ static unsigned nbanks;
 static const machine_platform_t *plat;
 
 static struct {
-	uint64_t slice_end;
-	bool slicing, slice_over;
-	bool timer;          // 60 Hz timer on (port 67)
-	uint64_t next_tick;
+	runner_t runner;
+	// The run from the runner under way (cpu_run): the T-states it began
+	// and is to end at, and whether it ended so.
+	Tstates_t run_T, end_T;
+	bool running, run_over;
+	bool halted;         // in HALT with interrupts on (PC past it): waiting for one
+	runner_event_t tick; // the 60 Hz timer (port 67), queued while it is on
 	BYTE hwctl_lock;
 	BYTE sio1_last, sio2_last;
 	BYTE aux_held;       // SIO2's received byte
@@ -52,6 +55,7 @@ static struct {
 	unsigned key_head, key_tail;
 	Tstates_t speed_T;   // machine_speed_khz's last sample
 	uint64_t speed_time;
+	uint64_t speed_cycles, speed_wall; // likewise, at a set speed
 	char reason[48];
 	BYTE clk_cmd, clk_fmt; // clock: register selected, 1 = decimal (else BCD)
 	BYTE clk_days_low;     // register 3's write, for register 4's
@@ -79,58 +83,76 @@ static const BYTE boot_rom[] = {
 	0x00, 0x00, 0xfe, 0x02, 0xca, 0x00, 0x00, 0x76,
 };
 
-// ---- time: the slices and the 60 Hz timer ----
+// ---- time: the runner (runner.h) and z80pack's hooks ----
 
-static void timer_check(uint64_t now) {
-	if (!m.timer || now < m.next_tick) {
-		return;
-	}
+static uint32_t speed_khz; // machine_set_speed's, kept over machine_init
+
+// The 60 Hz timer's interrupt.
+static void timer_tick(void) {
 	int_data = 0xff; // RST 38H in IM 0, the vector byte in IM 2
 	int_int = true;
-	m.next_tick += TIMER_PERIOD_US;
-	if (now >= m.next_tick) { // far behind (the CPU was not running): resync
-		m.next_tick = now + TIMER_PERIOD_US;
+}
+
+static void end_run(void) {
+	if (m.running && cpu_state == ST_CONTIN_RUN) {
+		cpu_state = ST_STOPPED;
+		m.run_over = true;
 	}
 }
 
-// z80pack reads the clock every CHECK_TSTATES T-states and around port I/O:
-// end the slice there (the CPU loop stops after the current instruction).
+// After a port that may take long or add an event: end the run there if
+// the time given is over, or the event may be due before the run's end.
+static void __attribute__((noinline)) check_run(void) {
+	if (m.running && runner_yield(&m.runner)) {
+		end_run();
+	}
+}
+
+// z80pack reads the clock every tmax T-states (the run's length, so at its
+// end) and around port I/O and HALT, for its accounting of the CPU's time:
+// end the run there (the CPU loop stops after the current instruction).
 uint64_t machine_clock_us(void) {
-	uint64_t now = plat->clock_us();
-	timer_check(now);
-	if (m.slicing && now >= m.slice_end && cpu_state == ST_CONTIN_RUN) {
-		cpu_state = ST_STOPPED;
-		m.slice_over = true;
+	if (T >= m.end_T) {
+		end_run();
 	}
-	return now;
+	return plat->clock_us();
 }
 
-// The speed limit's wait.
-void machine_sleep_us(unsigned long time) {
-	uint64_t end = plat->clock_us() + time;
-	uint64_t now;
-	while ((now = plat->clock_us()) < end) {
-		timer_check(now);
-		plat->idle();
-	}
+// HALT with interrupts on: the run ends, and cpu_run goes on only once
+// there is an interrupt. PC is past the HALT, as a Z80 pushes it.
+void machine_halt_wait(void) {
+	m.halted = true;
+	cpu_state = ST_STOPPED;
 }
 
-// HALT with interrupts on waits here, a millisecond at a time, for an
-// interrupt. At the end of the slice it stops the CPU with PC back on the
-// HALT, so the next slice halts again rather than run on.
-void machine_halt_wait_ms(unsigned ms) {
-	uint64_t end = plat->clock_us() + ms * 1000ull;
-	uint64_t now;
-	while ((now = plat->clock_us()) < end && !int_int) {
-		timer_check(now);
-		plat->idle();
+// The runner's CPU.
+static runner_cpu_state_t cpu_run(uint32_t cycles, uint32_t *done) {
+	if (m.halted) {
+		if (!int_int) {
+			return RUNNER_CPU_WAITING;
+		}
+		m.halted = false;
 	}
-	if (m.slicing && now >= m.slice_end && !int_int && cpu_state == ST_CONTIN_RUN) {
-		cpu_state = ST_STOPPED;
-		m.slice_over = true;
-		--PC;
+	m.run_T = T;
+	m.end_T = T + cycles;
+	tmax = (int)cycles;
+	m.run_over = false;
+	m.running = true;
+	run_cpu();
+	m.running = false;
+	*done = (uint32_t)(T - m.run_T);
+	if (cpu_error != NONE) {
+		return RUNNER_CPU_STOPPED;
 	}
+	return m.halted ? RUNNER_CPU_WAITING : m.run_over ? RUNNER_CPU_RAN : RUNNER_CPU_STOPPED;
 }
+
+static uint64_t cpu_clock_us(void) {
+	return plat->clock_us();
+}
+
+// Not const: the machine's constants are in flash, and this is read often.
+static runner_cpu_t runner_cpu = {.clock_us = cpu_clock_us, .run = cpu_run};
 
 // ---- ports ----
 
@@ -151,6 +173,7 @@ static BYTE sio1d_in(void) {
 
 static void sio1d_out(BYTE data) {
 	plat->console_out(data & 0x7f); // strip parity, some software won't
+	check_run();
 }
 
 // SIO2: one byte held from the platform until the CPU reads it. Bit 0 = 0:
@@ -184,6 +207,7 @@ static void sio2s_out(BYTE data) {
 
 static void sio2d_out(BYTE data) {
 	plat->aux_out(data);
+	check_run();
 }
 
 // Port 14: SIO2's rate as a CP/M 3 baud code (machine.h).
@@ -226,6 +250,7 @@ static void prts_out(BYTE data) {
 static void prtd_out(BYTE data) {
 	if (plat->printer_out) {
 		plat->printer_out(data);
+		check_run();
 	}
 }
 
@@ -252,17 +277,17 @@ static void mmu_out(BYTE data) {
 }
 
 static BYTE timer_in(void) {
-	return m.timer ? 1 : 0;
+	return m.tick.queued ? 1 : 0;
 }
 
-static void timer_out(BYTE data) {
-	if (data == 1) {
-		if (!m.timer) {
-			m.timer = true;
-			m.next_tick = plat->clock_us() + TIMER_PERIOD_US;
-		}
-	} else {
-		m.timer = false;
+static void __attribute__((cold)) timer_out(BYTE data) {
+	if (data != 1) {
+		runner_cancel(&m.runner, &m.tick);
+	} else if (!m.tick.queued) {
+		m.tick.fn = timer_tick;
+		uint64_t now = runner_time(&m.runner, m.running ? (uint32_t)(T - m.run_T) : 0);
+		runner_at(&m.runner, &m.tick, now + TIMER_PERIOD_NS, TIMER_PERIOD_NS);
+		check_run();
 	}
 }
 
@@ -479,6 +504,7 @@ static void __attribute__((cold)) xfer_out(BYTE data) {
 			dma_write((WORD)(m.xfer_dma + i), buf[i]);
 		}
 	}
+	check_run();
 }
 
 static BYTE xfer_in(void) {
@@ -535,6 +561,12 @@ static void fpsw_out(BYTE data) {
 	UNUSED(data);
 }
 
+// The disk controller: a sector can take milliseconds.
+static void disk_out(BYTE data) {
+	fdc_out(data);
+	check_run();
+}
+
 in_func_t *const port_in[256] = {
 	[0] = sio1s_in,
 	[1] = sio1d_in,
@@ -564,7 +596,7 @@ out_func_t *const port_out[256] = {
 	[1] = sio1d_out,
 	[2] = sio2s_out,
 	[3] = sio2d_out,
-	[4] = fdc_out,
+	[4] = disk_out,
 	[MACHINE_PRINTER_STATUS] = prts_out,
 	[MACHINE_PRINTER_DATA] = prtd_out,
 	[8] = dinfo_out,
@@ -586,7 +618,7 @@ void init_io(void) {
 }
 
 void exit_io(void) {
-	m.timer = false;
+	runner_cancel(&m.runner, &m.tick);
 }
 
 // ---- the disk controller's platform functions (sd-fdc.h) ----
@@ -631,7 +663,8 @@ void get_fdccmd(BYTE *cmd, WORD addr) {
 // ---- the machine ----
 
 void machine_reset(void) {
-	m.timer = false;
+	runner_cancel(&m.runner, &m.tick);
+	m.halted = false;
 	m.hwctl_lock = 0xff;
 	m.dinfo_asked = 0; // the next system has to ask again
 	// No file stays open for a program that is gone.
@@ -674,6 +707,8 @@ unsigned machine_banks(void) {
 void machine_init(const machine_platform_t *platform) {
 	plat = platform;
 	memset(&m, 0, sizeof m);
+	runner_init(&m.runner, &runner_cpu);
+	machine_set_speed(speed_khz);
 #if NUMSEG > 0
 	if (!bnks) {
 		machine_set_banks(sram_banks, NUMSEG);
@@ -692,22 +727,14 @@ void machine_init(const machine_platform_t *platform) {
 	memcpy(bnk0 + ROM_PAGE, boot_rom, sizeof boot_rom);
 	init_cpu();
 	init_io();
-	machine_set_speed(0);
+	f_value = 0; // z80pack's own speed limit: the runner's is used
 	machine_reset();
 	m.speed_T = T;
 	m.speed_time = cpu_time;
 }
 
 machine_state_t machine_run(uint32_t us) {
-	m.slice_end = plat->clock_us() + us;
-	m.slicing = true;
-	m.slice_over = false;
-	run_cpu();
-	m.slicing = false;
-	if (cpu_error == NONE && m.slice_over) {
-		return MACHINE_RUNNING;
-	}
-	return MACHINE_STOPPED;
+	return runner_run(&m.runner, us) == RUNNER_STOPPED ? MACHINE_STOPPED : MACHINE_RUNNING;
 }
 
 const char *machine_stop_reason(void) {
@@ -758,28 +785,42 @@ bool machine_key(uint8_t c) {
 	return true;
 }
 
-void machine_set_speed(unsigned mhz) {
-	f_value = (int)mhz;
-	// z80pack's limiter works in 10 ms steps of mhz * 10000 T-states.
-	tmax = mhz ? (int)mhz * 10000 : CHECK_TSTATES;
+void machine_set_speed(uint32_t khz) {
+	speed_khz = khz;
+	if (plat) {
+		runner_set_speed(&m.runner, khz);
+		machine_speed_khz(); // measured from here
+	}
 }
 
-uint32_t machine_speed_khz(void) {
+uint32_t __attribute__((cold)) machine_speed_khz(void) {
+	if (!plat) {
+		return 0; // before machine_init: the status line is drawn first
+	}
 	Tstates_t dt = T - m.speed_T;
 	uint64_t us = cpu_time - m.speed_time;
 	m.speed_T = T;
 	m.speed_time = cpu_time;
+	uint64_t cycles = m.runner.cycles - m.speed_cycles, now = plat->clock_us();
+	uint64_t wall = now - m.speed_wall;
+	m.speed_cycles = m.runner.cycles;
+	m.speed_wall = now;
+	if (speed_khz) { // what came of it: less where the CPU cannot keep up
+		dt = cycles;
+		us = wall;
+	}
 	return us ? (uint32_t)(dt * 1000 / us) : 0;
 }
 
-uint32_t machine_benchmark_khz(uint32_t ms) {
+uint32_t __attribute__((cold)) machine_benchmark_khz(uint32_t ms) {
 	BYTE saved[3] = {getmem(0), getmem(1), getmem(2)};
 	WORD saved_pc = PC;
 	BYTE saved_iff = IFF;
-	bool saved_timer = m.timer;
-	int saved_f = f_value;
+	bool saved_timer = m.tick.queued, saved_halted = m.halted;
+	uint32_t saved_khz = speed_khz;
 
-	m.timer = false;
+	timer_out(0);
+	m.halted = false;
 	IFF = 0;
 	machine_set_speed(0);
 	putmem(0, 0xc3); // JP 0000H
@@ -798,7 +839,10 @@ uint32_t machine_benchmark_khz(uint32_t ms) {
 	putmem(2, saved[2]);
 	PC = saved_pc;
 	IFF = saved_iff;
-	m.timer = saved_timer;
-	machine_set_speed((unsigned)saved_f);
+	m.halted = saved_halted;
+	if (saved_timer) {
+		timer_out(1);
+	}
+	machine_set_speed(saved_khz);
 	return elapsed ? (uint32_t)(dt * 1000 / elapsed) : 0;
 }

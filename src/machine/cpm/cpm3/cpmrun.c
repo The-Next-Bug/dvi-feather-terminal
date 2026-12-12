@@ -47,9 +47,6 @@ static uint64_t clock_us(void) {
 	return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
 }
 
-static void idle(void) {
-}
-
 static void console_out(uint8_t c) {
 	if (c == 0) {
 		return;
@@ -112,7 +109,6 @@ static uint8_t disk_format(unsigned drive) {
 
 static const machine_platform_t platform = {
 	.clock_us = clock_us,
-	.idle = idle,
 	.console_out = console_out,
 	.aux_out = aux_out,
 	.aux_in = aux_in,

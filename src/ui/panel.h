@@ -30,6 +30,12 @@
 
 // The panels' text starts inside their box (screen_frame).
 #define PANEL_LEFT 1
+// A setting's row: its name in this many columns, then its value.
+#define PANEL_NAME_WIDTH 18
+#define PANEL_VALUE_COL (PANEL_LEFT + 3 + PANEL_NAME_WIDTH)
+// Settings with more choices than this show only the current one, as
+// "< value >", so the row fits in 80 columns.
+#define PANEL_INLINE_CHOICES 4
 
 typedef enum {
 	PANEL_KEY_NONE,      // nothing yet: part of a sequence (ESC itself, ESC [, its parameters)
@@ -104,5 +110,13 @@ unsigned panel_draw_choice(screen_t *s, unsigned col, unsigned row, const char *
 // A value fixed by something else: " label " reversed, then "(why)".
 void panel_draw_fixed(screen_t *s, unsigned col, unsigned row, const char *label, const char *why, uint8_t fg,
 	uint8_t bg);
+
+// Settings field f's row: its name, then every choice but those in skip
+// (bit n: the field's choice n), the current one reversed; only the current
+// one of many, as "< value >"; or, where other settings decide it
+// (settings_field_fixed), the value in use and why. Returns the column after
+// it.
+unsigned panel_draw_setting(screen_t *s, unsigned row, const settings_t *values, unsigned f, bool selected,
+	unsigned skip, uint8_t fg, uint8_t bg);
 
 #endif

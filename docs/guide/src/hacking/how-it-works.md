@@ -39,8 +39,22 @@ and the terminal (`src/term/term.c` with its personalities), renders
 changed lines, polls the USB host (TinyUSB; `src/usb/usbkbd.c` turns
 keyboard reports into key down and up events with `src/input/hidkeys.c`,
 and `src/term/vtkeys.c` turns those into key codes), and in CP/M
-mode runs the Z80 in 10 ms slices (`src/machine/machine.c` on z80pack's
-core).
+mode runs the Z80 (`src/machine/machine.c` on z80pack's core).
+
+The **runner** (`src/runner/runner.c`) decides how long the Z80 runs each
+time, and knows nothing of the Z80 itself, so that another machine can use
+it:
+
+- free running, for 10 ms at a time;
+- at a set speed, for the cycles due since the last pass of the main loop.
+  It never waits: once those have run, the main loop has the rest of the
+  time. A machine that falls behind (a slow disk, SET-UP open) catches up
+  20 ms at most.
+- A halted Z80 gives its time back too, until an interrupt.
+
+The machine has a time of its own, counted in its cycles at a set speed.
+Events are due at such a time (the 60 Hz timer is one, periodic) and are
+called between two instructions: the run before one is cut to end there.
 
 ## Memory
 

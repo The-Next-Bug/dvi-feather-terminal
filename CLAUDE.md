@@ -154,7 +154,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   next to the sources; a header only the library's own files share is
   `<name>_internal.h`.
 - **Portable** (host-tested, no pico-sdk includes): common, clock, rtc's
-  `dvt_rtc_chips`, screen, term, render, gfx, input, settings, machine (+
+  `dvt_rtc_chips`, screen, term, render, gfx, input, settings, runner, machine (+
   `dvt_z80pack`), disks, ui, sound, printer, modem. **RP2350 only**
   (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, system
   (the start-up every program calls), rtc's
@@ -198,8 +198,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the program's sram_check.txt.
 - **Core 0** runs the main loop: UART RX ring -> telnet filter -> vtparse
   -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
-  -> in CP/M mode the Z80 in 10 ms slices, unthrottled (new core 0 work
-  costs Z80 speed). Its stack is 2 KB: big scratch arrays are static.
+  -> in CP/M mode the Z80 through the runner (below), by default free
+  running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big scratch arrays are static.
 - Video modes have IDs (`src/video/video_mode.h`), all in the Display
   setting (and hstx_test's keys 1-6, gfxtest's M): 640x480, 720x400,
   720x480 and 720x576 have 80 columns of 8x16 only and no logo, text rows
@@ -243,9 +243,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the old one-page layout byte for byte (older firmware reads it); text
   blocks (printer target, telnet host/type) sit at the page's end; page 1
   (WIFI_MODEM builds, 512-byte record) holds the network and SSH texts.
-  SET-UP's main rows: `SETTINGS_MAIN_FIELDS` (16 + WIFI_MODEM) via
+  SET-UP's main rows: `SETTINGS_MAIN_FIELDS` (13 + WIFI_MODEM) via
   settings.c's `main_rows`; other fields live on panels
-  (`settings_field_t.page`).
+  (`settings_field_t.page`). `SETUP_ROWS` must hold the highest panel (the
+  Modem panel, 20 rows: exactly full).
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
   other firmwares' settings 0x3f7000-0x3fcfff (`NVFLASH_PAIR_*` in
@@ -297,6 +298,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `src/system/crash.c` (panic, hard fault and hang reports on the
   status line via an NMI watchdog; they survive the reboot; decode PCs
   with addr2line against the same build's .elf).
+- **Runner** (`src/runner`, bd c0e.7; knows no CPU, SRAM code): runs a
+  machine's CPU free or at a set kHz, with timed events on the machine's
+  own time (ns). It never waits: ahead of its speed or in HALT it returns
+  at once, so `machine_run(us)` may return early (tests wait by time:
+  `run_ms`). Behind, it catches up 20 ms at most. A port handler that may
+  take long or adds an event calls `check_run` (machine.c). z80pack's own
+  limiter (`f_value`) stays off.
 - **Z80 machine** (`src/machine/machine.c`): z80pack's CPU state is
   globals, so only machine.c includes its headers. picosim's port map
   plus ours (drive formats 8, file transfer 10, HWINFO 12, serial rate
@@ -339,15 +347,15 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-12) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007e2a8 | ~5.4 KB |
-| feather-rp2350-hstx | 0x2007e2c8 | ~5.4 KB |
-| feather-rp2350-hstx-adalogger | 0x2007ec58 | ~3 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x20066aa4 | ~100 KB |
-| frankless | 0x2006b1b8 | ~84 KB |
+| pico2-dvi-sock | 0x2007e35c | ~5.2 KB |
+| feather-rp2350-hstx | 0x2007e37c | ~5.1 KB |
+| feather-rp2350-hstx-adalogger | 0x2007ed0c | ~2.7 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x20066b50 | ~100 KB |
+| frankless | 0x2006b2d4 | ~84 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48
-  KB; a third bank does not fit), raster ~85 KB, fonts 24 KB, stash ~14
+  KB; a third bank does not fit), raster ~85 KB, fonts 24 KB, stash ~13
   KB, screen 13 KB. newlib's localtime/scanf cost ~20 KB, so the code
   avoids them (and printf is built without float).
 - The Sock uses: HSTX, 2 DMA channels + DMA_IRQ_0 (core 1), UART0, SPI0

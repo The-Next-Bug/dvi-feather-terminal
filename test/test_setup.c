@@ -6,6 +6,7 @@
 #include "printpanel.h"
 #include "modempanel.h"
 #include "telnetpanel.h"
+#include "videopanel.h"
 #include "datetime.h"
 #include "font.h"
 #include "palette.h"
@@ -45,35 +46,35 @@ static setup_action_t send(const char *keys, uint32_t now) {
 	return last;
 }
 
-static void test_space_and_arrows_change_columns(void) {
+static void test_space_and_arrows_change(void) {
 	open_with(80);
+	CHECK_EQ(u.values.backspace, 0x08); // the first row
 	CHECK_EQ(send(" ", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.columns, 132);
+	CHECK_EQ(u.values.backspace, 0x7f);
 	CHECK_EQ(send(" ", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.columns, 80);
-	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW); // Right
-	CHECK_EQ(u.values.columns, 132);
+	CHECK_EQ(u.values.backspace, 0x08);
+	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW); // Right, wraps round
+	CHECK_EQ(u.values.backspace, 0x7f);
 	CHECK_EQ(send("\x1bOD", 0), SETUP_REDRAW); // Left, DECCKM form
-	CHECK_EQ(u.values.columns, 80);
-	CHECK_EQ(send("\x1b[D", 0), SETUP_REDRAW); // wraps round
-	CHECK_EQ(u.values.columns, 132);
+	CHECK_EQ(u.values.backspace, 0x08);
+	CHECK_EQ(send("\x1b[D", 0), SETUP_REDRAW);
+	CHECK_EQ(u.values.backspace, 0x7f);
 }
 
 // Down moves to the next setting, whose choices Space then cycles.
 static void test_down_selects_next_setting(void) {
 	open_with(80);
-	u.values.backspace = 0x7f;
+	u.values.mode = SETTINGS_MODE_CPM; // so that the Z80's speed is a stop
+	u.values.charset = SETTINGS_CHARSET_LATIN1;
 	CHECK_EQ(send("\x1b[B", 0), SETUP_REDRAW);
 	CHECK_EQ(u.item, 1);
-	send(" ", 0);
-	CHECK_EQ(u.values.backspace, 0x08);
-	CHECK_EQ(u.values.columns, 80);
-	send("\x1b[B ", 0); // Local echo on
+	send(" ", 0); // Local echo on
 	CHECK_EQ(u.values.local_echo, 1);
-	for (unsigned i = 2; i < SETUP_ITEMS; ++i) {
+	CHECK_EQ(u.values.backspace, 0x08);
+	for (unsigned i = 1; i < SETUP_ITEMS - 1; ++i) { // all but Character set (CP/M)
 		send("\x1b[B", 0);
 	}
-	CHECK_EQ(u.item, 0); // round to Columns
+	CHECK_EQ(u.item, 0); // round to the first
 	send("\x1b[A", 0);
 	CHECK_EQ(u.item, SETUP_ITEMS - 1);
 }
@@ -82,7 +83,7 @@ static void test_return_saves(void) {
 	open_with(80);
 	send(" ", 0);
 	CHECK_EQ(send("\r", 0), SETUP_SAVE);
-	CHECK_EQ(u.values.columns, 132);
+	CHECK_EQ(u.values.backspace, 0x7f);
 	CHECK_EQ(send("\n", 0), SETUP_SAVE);
 }
 
@@ -103,7 +104,7 @@ static void test_other_sequences_are_ignored(void) {
 	open_with(80);
 	CHECK_EQ(send("\x1b[2~", 0), SETUP_NONE); // Insert
 	CHECK_EQ(send("a", 0), SETUP_NONE);
-	CHECK_EQ(u.values.columns, 80);
+	CHECK_EQ(u.values.backspace, 0x08);
 	CHECK_EQ(setup_tick(&u, 10000), SETUP_NONE);
 }
 
@@ -131,32 +132,159 @@ static void test_draw_marks_current_choice(void) {
 	setup_draw(&u, &s, top, "build x", FG, BG, BORDER);
 	CHECK(row_contains(&s, top, "SET-UP"));
 	CHECK(row_contains(&s, top, "build x"));
-	CHECK(row_contains(&s, top + 1, "> Columns"));
-	CHECK(row_contains(&s, top + 2, "  Backspace sends"));
-	CHECK(row_contains(&s, top + 3, "  Local echo"));
+	CHECK(row_contains(&s, top + 1, "> Backspace sends"));
+	CHECK(row_contains(&s, top + 2, "  Local echo"));
 	const unsigned baud = top + 1 + row_of(offsetof(settings_t, baud));
-	const unsigned colors = top + 1 + row_of(offsetof(settings_t, colors));
 	CHECK(row_contains(&s, baud, "< 115200 >")); // long lists: current only
 	CHECK(row_contains(&s, baud + 1, "< 8N1 >"));
 	CHECK(row_contains(&s, baud + 2, "  Flow control")); // the line's settings together
-	CHECK(row_contains(&s, baud + 2, " none   RTS/CTS   XON/XOFF "));
-	CHECK(row_contains(&s, colors, "  Colors"));
-	CHECK(row_contains(&s, colors, "white   green   amber   blue")); // short lists: all
+	CHECK(row_contains(&s, baud + 2, " none   RTS/CTS   XON/XOFF ")); // short lists: all
 	CHECK(row_contains(&s, top + SETUP_ROWS - 3, "Return save"));
-	// " 132 " is drawn reversed, " 80 " normal.
+	for (unsigned r = top; r < top + SETUP_ROWS; ++r) { // the Video panel's
+		CHECK(!row_contains(&s, r, "Columns") && !row_contains(&s, r, "Palette"));
+	}
+	// " BS " is drawn reversed, " DEL " normal.
 	char line[81];
 	for (unsigned c = 0; c < 80; ++c) {
 		line[c] = (char)screen_glyph(&s, c, top + 1);
 	}
 	line[80] = 0;
-	unsigned at80 = (unsigned)(strstr(line, " 80 ") - line) + 1;
-	unsigned at132 = (unsigned)(strstr(line, " 132 ") - line) + 1;
+	unsigned at_del = (unsigned)(strstr(line, " DEL ") - line) + 1;
+	unsigned at_bs = (unsigned)(strstr(line, " BS ") - line) + 1;
 	uint8_t fg, bg;
-	screen_colors(&s, at80, top + 1, &fg, &bg);
+	screen_colors(&s, at_del, top + 1, &fg, &bg);
 	CHECK_EQ(fg, FG);
-	screen_colors(&s, at132, top + 1, &fg, &bg);
+	screen_colors(&s, at_bs, top + 1, &fg, &bg);
 	CHECK_EQ(fg, BG);
 	CHECK_EQ(bg, FG);
+	// RTS/CTS is not offered on a board without the pins.
+	u.no_rtscts = true;
+	setup_draw(&u, &s, top, "build x", FG, BG, BORDER);
+	CHECK(row_contains(&s, baud + 2, " none   XON/XOFF "));
+	setup_select(&u, offsetof(settings_t, flow));
+	send(" ", 0);
+	CHECK_EQ(u.values.flow, SETTINGS_FLOW_XONXOFF);
+}
+
+// The Z80's speed: shown fixed and skipped in terminal mode, free once Mode
+// is the CP/M machine.
+static void test_speed_row(void) {
+	static screen_t s;
+	screen_init(&s, 80, FG, BG);
+	open_with(80);
+	const unsigned mode = row_of(offsetof(settings_t, mode));
+	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
+	CHECK(row_contains(&s, mode + 2, "Z80 speed"));
+	CHECK(row_contains(&s, mode + 2, " free running  (CP/M machine only)"));
+	setup_select(&u, offsetof(settings_t, mode));
+	CHECK_EQ(u.item, mode);
+	send("\x1b[B", 0);
+	CHECK_EQ(u.item, mode + 2); // past it
+	send("\x1b[A", 0);
+	CHECK_EQ(u.item, mode);
+	send(" \x1b[B", 0); // CP/M machine, then down
+	CHECK_EQ(u.item, mode + 1);
+	send("\x1b[C", 0);
+	CHECK_EQ(u.values.cpu_speed, 2);
+	send("\x1b[D\x1b[D", 0);
+	CHECK_EQ(u.values.cpu_speed, 15);
+	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
+	CHECK(row_contains(&s, mode + 2, "> Z80 speed") && row_contains(&s, mode + 2, "< 15 MHz >"));
+}
+
+// ---- the Video panel (videopanel.h, bd c0e.7) ----
+
+static videopanel_t vp;
+
+static videopanel_action_t video_send(const char *keys) {
+	videopanel_action_t last = VIDEOPANEL_NONE;
+	for (const char *k = keys; *k; ++k) {
+		videopanel_action_t a = videopanel_input(&vp, (uint8_t)*k, 0);
+		if (a != VIDEOPANEL_NONE) {
+			last = a;
+		}
+	}
+	return last;
+}
+
+// The Video panel with SET-UP's edited settings v, 1024x600 in use.
+static void video_open(const settings_t *v) {
+	videopanel_open(&vp, v, SETTINGS_DISPLAY_1024);
+}
+
+static void video_select(unsigned f) {
+	vp.line = 0;
+	while (videopanel_field(vp.line) != f) {
+		++vp.line;
+	}
+}
+
+// V opens it, in either mode, and so does Return on the Display row, until
+// another Display is chosen there: then Return saves.
+static void test_video_key(void) {
+	for (int machine = 0; machine <= 1; ++machine) {
+		open_with(80);
+		u.machine_menu = machine;
+		CHECK_EQ(send("v", 0), SETUP_VIDEO);
+		CHECK_EQ(send("V", 0), SETUP_VIDEO);
+		static screen_t s;
+		screen_init(&s, 80, FG, BG);
+		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
+		CHECK(row_contains(&s, SCREEN_ROWS - 3, "V video"));
+		const unsigned row = SCREEN_ROWS - SETUP_ROWS + row_of(offsetof(settings_t, display));
+		CHECK(row_contains(&s, row, "< 1024x600 >") && row_contains(&s, row, "Return: video settings"));
+		setup_select(&u, offsetof(settings_t, display));
+		CHECK_EQ(send("\r", 0), SETUP_VIDEO);
+		send(" ", 0);
+		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
+		CHECK(row_contains(&s, row, "< 800x600 >") && row_contains(&s, row, "Return saves and restarts"));
+		CHECK_EQ(send("\r", 0), SETUP_SAVE);
+	}
+}
+
+// Its rows step their choices; Return keeps them, and only them, in
+// SET-UP's settings; Escape is the owner's to drop them.
+static void test_video_panel(void) {
+	settings_t v;
+	settings_defaults(&v);
+	video_open(&v);
+	CHECK(!videopanel_keep(&vp, &v)); // nothing changed
+	CHECK_EQ(videopanel_field(vp.line), offsetof(settings_t, display));
+	CHECK_EQ(video_send("\x1b[B "), VIDEOPANEL_REDRAW);
+	CHECK_EQ(vp.values.columns, 132);
+	video_send("\x1b[B\x1b[D"); // Colors: white -> blue (wraps)
+	video_send("\x1b[B\x1b[C"); // Palette: mono
+	video_send("\x1b[B\x1b[C"); // Blank after: 1 min
+	video_send("\x1b[B"); // round to Display
+	CHECK_EQ(vp.line, 0);
+	CHECK_EQ(video_send("\x1b[A"), VIDEOPANEL_REDRAW);
+	CHECK_EQ(vp.line, VIDEOPANEL_LINES - 1);
+	CHECK_EQ(video_send("x"), VIDEOPANEL_NONE);
+	CHECK_EQ(video_send("\r"), VIDEOPANEL_APPLY);
+	v.baud = 4; // not the panel's
+	CHECK(videopanel_keep(&vp, &v));
+	CHECK(v.columns == 132 && v.colors == 3 && v.palette == 1 && v.blank_after == 1);
+	CHECK_EQ(v.display, SETTINGS_DISPLAY_1024);
+	CHECK_EQ(v.baud, 4);
+	CHECK_EQ(video_send("\x1b"), VIDEOPANEL_NONE);
+	CHECK_EQ(videopanel_tick(&vp, VIDEOPANEL_ESC_TIMEOUT_MS), VIDEOPANEL_CANCEL);
+
+	static screen_t s;
+	screen_init(&s, 80, FG, BG);
+	video_open(&v);
+	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
+	CHECK(row_contains(&s, 0, " SET-UP  Video "));
+	CHECK(row_contains(&s, 1, "> Display") && row_contains(&s, 1, "< 1024x600 >"));
+	CHECK(row_contains(&s, 2, "  Columns") && row_contains(&s, 2, " 80   132 "));
+	CHECK(row_contains(&s, 3, "white   green   amber   blue"));
+	CHECK(row_contains(&s, 7, "Blank after") && row_contains(&s, 7, "< 1 min >"));
+	CHECK(row_contains(&s, VIDEOPANEL_ROWS - 2, "Esc back"));
+	CHECK_EQ(screen_glyph(&s, 79, VIDEOPANEL_ROWS - 2), GLYPH_DEC_GRAPHICS('x')); // inside the box
+	CHECK_EQ(screen_glyph(&s, 0, VIDEOPANEL_ROWS - 1), GLYPH_DEC_GRAPHICS('m'));
+	video_send(" ");
+	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
+	CHECK(row_contains(&s, 1, "< 800x600 >") && row_contains(&s, 1, "restarts the board"));
+	CHECK(VIDEOPANEL_ROWS <= SETUP_ROWS && MODEMPANEL_ROWS <= SETUP_ROWS && CLOCKPANEL_ROWS <= SETUP_ROWS);
 }
 
 // Under Colors and Palette, two rows preview the choice: default text,
@@ -165,17 +293,17 @@ static void test_draw_marks_current_choice(void) {
 static void test_colors_preview(void) {
 	static screen_t s;
 	screen_init(&s, 80, RGB222(2, 2, 2), 0);
-	open_with(80);
-	const unsigned top = SCREEN_ROWS - 1 - SETUP_ROWS;
-	const unsigned palette = top + 1 + row_of(offsetof(settings_t, palette));
+	settings_t v;
+	settings_defaults(&v);
+	video_open(&v);
+	const unsigned palette = 4;
 	const unsigned preview = palette + 1; // under Palette
-	setup_draw(&u, &s, top, "", FG, BG, BORDER);
+	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
 	CHECK(row_contains(&s, palette - 1, "Colors"));
 	CHECK(row_contains(&s, palette, "Palette"));
 	CHECK(row_contains(&s, preview, " Text Bold  Status "));
 	CHECK(row_contains(&s, preview, "0 1 2 3 4 5 6 7 8 9 A B C D E F"));
 	CHECK(row_contains(&s, preview + 1, "0 1 2 3 4 5 6 7 8 9 A B C D E F"));
-	CHECK(row_contains(&s, top + SETUP_ROWS - 3, "Return save"));
 
 	unsigned text_col = 0, digits = 0;
 	for (unsigned c = 0; c < 80; ++c) {
@@ -211,14 +339,12 @@ static void test_colors_preview(void) {
 
 	// Colors -> blue and Palette -> mono: the samples keep their indices
 	// (the owner shows the edited palette); the status sample follows.
-	for (unsigned i = 0; i < row_of(offsetof(settings_t, colors)); ++i) {
-		send("\x1b[B", 0);
-	}
-	send("\x1b[D", 0); // white -> blue (wraps)
-	send("\x1b[B ", 0); // Palette: mono
-	CHECK_EQ(u.values.colors, 3);
-	CHECK_EQ(u.values.palette, 1);
-	setup_draw(&u, &s, top, "", FG, BG, BORDER);
+	video_select(offsetof(settings_t, colors));
+	video_send("\x1b[D"); // white -> blue (wraps)
+	video_send("\x1b[B "); // Palette: mono
+	CHECK_EQ(vp.values.colors, 3);
+	CHECK_EQ(vp.values.palette, 1);
+	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
 	screen_colors(&s, digits + 2, preview, &fg, &bg); // red as text
 	CHECK(fg == 1 && bg == PALETTE_BACKGROUND);
 	screen_colors(&s, status_col, preview, &fg, &bg);
@@ -240,7 +366,7 @@ static void test_machine_menu_key(void) {
 	for (unsigned c = 0; c < 80; ++c) {
 		help[c] = (char)screen_glyph(&s, c, SCREEN_ROWS - 3);
 	}
-	CHECK(strstr(help, "R reboot  C clock  P printer  D drives  M monitor") != NULL);
+	CHECK(strstr(help, "R reboot  V video  C clock  P printer  D drives  M monitor") != NULL);
 }
 
 // T shows the demo screen, in either mode.
@@ -286,7 +412,7 @@ static void test_firmware_key(void) {
 		static screen_t s;
 		screen_init(&s, 80, FG, BG);
 		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, SCREEN_ROWS - 3, "U firmware update"));
+		CHECK(row_contains(&s, SCREEN_ROWS - 3, "U update"));
 	}
 }
 
@@ -302,7 +428,7 @@ static void test_clock_key(void) {
 		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
 		CHECK(row_contains(&s, SCREEN_ROWS - 3, "C clock"));
 		// SET-UP's own rows stop before the clock's settings.
-		CHECK(!row_contains(&s, SCREEN_ROWS - 1 - SETUP_ROWS + 1 + SETUP_ITEMS + 2, "Status line clock"));
+		CHECK(!row_contains(&s, SCREEN_ROWS - 1 - SETUP_ROWS + 1 + SETUP_ITEMS, "Status line clock"));
 	}
 }
 
@@ -529,7 +655,7 @@ static void test_usb_log_row(void) {
 	send(" ", 0);
 	CHECK_EQ(u.values.usb_log, SETTINGS_USB_LOG_SD);
 	setup_draw(&u, &s, top, "", FG, BG, BORDER);
-	const unsigned row = top + SETUP_ITEMS + 2; // under the two preview rows
+	const unsigned row = top + SETUP_ITEMS;
 	CHECK(row_contains(&s, row, "> USB log") && row_contains(&s, row, "SD card USBLOG.TXT"));
 	send(" ", 0);
 	CHECK_EQ(u.values.usb_log, SETTINGS_USB_LOG_OFF);
@@ -729,9 +855,7 @@ static void test_mode_setting(void) {
 static void test_status_line_setting(void) {
 	open_with(80);
 	CHECK_EQ(u.values.status_line, 1);
-	for (unsigned i = 0; i < row_of(offsetof(settings_t, status_line)); ++i) {
-		send("\x1b[B", 0);
-	}
+	setup_select(&u, offsetof(settings_t, status_line));
 	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW);
 	CHECK_EQ(u.values.status_line, 0);
 	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW);
@@ -745,22 +869,21 @@ static void test_status_line_setting(void) {
 }
 
 static void test_blank_after_setting(void) {
-	open_with(80);
-	CHECK_EQ(u.values.blank_after, 0);
-	for (unsigned i = 0; i < row_of(offsetof(settings_t, blank_after)); ++i) {
-		send("\x1b[B", 0);
-	}
-	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.blank_after, 1);
-	send("\x1b[D\x1b[D", 0); // wraps
-	CHECK_EQ(u.values.blank_after, 60);
+	settings_t v;
+	settings_defaults(&v);
+	video_open(&v);
+	CHECK_EQ(vp.values.blank_after, 0);
+	video_select(offsetof(settings_t, blank_after));
+	CHECK_EQ(video_send("\x1b[C"), VIDEOPANEL_REDRAW);
+	CHECK_EQ(vp.values.blank_after, 1);
+	video_send("\x1b[D\x1b[D"); // wraps
+	CHECK_EQ(vp.values.blank_after, 60);
 	// More choices than fit inline: just the current one, as "< 60 min >".
 	static screen_t scr;
 	screen_init(&scr, 80, FG, BG);
-	setup_draw(&u, &scr, 0, "", FG, BG, BORDER);
-	unsigned r = 1 + row_of(offsetof(settings_t, blank_after)) + 2; // the preview rows come before it
-	CHECK(row_contains(&scr, r, "> Blank after"));
-	CHECK(row_contains(&scr, r, "< 60 min >"));
+	videopanel_draw(&vp, &scr, 0, FG, BG, BORDER);
+	CHECK(row_contains(&scr, 7, "> Blank after")); // under the preview rows
+	CHECK(row_contains(&scr, 7, "< 60 min >"));
 }
 
 // Flow control, under Data/parity/stop: none, RTS/CTS, XON/XOFF; a board
@@ -868,54 +991,39 @@ static void test_columns_fixed_by_adm3a(void) {
 	settings_defaults(&v);
 	v.columns = 132;
 	v.term_type = SETTINGS_TERM_ADM3A;
-	setup_open(&u, &v);
-	CHECK_EQ(u.item, 1); // not on Columns
-	const unsigned type = row_of(offsetof(settings_t, term_type));
-	for (unsigned i = 0; i < 2 * SETUP_ITEMS; ++i) {
-		send("\x1b[B", 0);
-		CHECK(u.item != 0);
+	video_open(&v);
+	for (unsigned i = 0; i < 2 * VIDEOPANEL_LINES; ++i) {
+		video_send(i < VIDEOPANEL_LINES ? "\x1b[B" : "\x1b[A");
+		CHECK(videopanel_field(vp.line) != offsetof(settings_t, columns));
 	}
-	for (unsigned i = 0; i < 2 * SETUP_ITEMS; ++i) {
-		send("\x1b[A", 0);
-		CHECK(u.item != 0);
-	}
-	u.item = 0; // even if selected, it does not change
-	send(" \x1b[C", 0);
-	CHECK_EQ(u.values.columns, 132);
-	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
-	CHECK(row_contains(&s, 1, "> Columns"));
-	CHECK(row_contains(&s, 1, " 80  (ADM-3A)")); // where 132 would be
-	CHECK(!row_contains(&s, 1, "132"));
+	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
+	CHECK(row_contains(&s, 2, "  Columns"));
+	CHECK(row_contains(&s, 2, " 80  (ADM-3A)")); // where 132 would be
+	CHECK(!row_contains(&s, 2, "132"));
 	char line[81];
 	for (unsigned c = 0; c < 80; ++c) {
-		line[c] = (char)screen_glyph(&s, c, 1);
+		line[c] = (char)screen_glyph(&s, c, 2);
 	}
 	line[80] = 0;
 	unsigned at80 = (unsigned)(strstr(line, " 80 ") - line) + 1;
 	uint8_t fg, bg;
-	screen_colors(&s, at80, 1, &fg, &bg);
+	screen_colors(&s, at80, 2, &fg, &bg);
 	CHECK(fg == BG && bg == FG); // the value in use, reversed
-
-	// Live: Terminal type back to VT100 frees Columns with its 132.
-	u.item = type;
-	send("\x1b[C", 0); // ADM-3A -> VT100 (wraps)
-	CHECK_EQ(u.values.term_type, SETTINGS_TERM_VT100);
-	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
-	CHECK(row_contains(&s, 1, " 80   132 "));
-	CHECK(!row_contains(&s, 1, "ADM-3A"));
-	u.item = 1;
-	send("\x1b[A", 0);
-	CHECK_EQ(u.item, 0);
-	send(" ", 0);
-	CHECK_EQ(u.values.columns, 80);
-	// And back to ADM-3A: fixed again.
-	u.item = type;
-	send("\x1b[D", 0);
-	CHECK_EQ(u.values.term_type, SETTINGS_TERM_ADM3A);
-	send("\x1b[B", 0); // from Terminal type to USB log (the last row)
-	CHECK_EQ(u.item, SETUP_ITEMS - 1);
-	send("\x1b[B", 0); // round past Columns
-	CHECK_EQ(u.item, 1);
+	videopanel_keep(&vp, &v);
+	CHECK_EQ(v.columns, 132); // kept
+	// Live: a Display with room for 80 only fixes it, another frees it.
+	v.term_type = SETTINGS_TERM_VT100;
+	video_open(&v);
+	video_send("\x1b[D"); // round to the last, 720x576
+	CHECK(settings_display_only_80(vp.values.display));
+	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
+	CHECK(row_contains(&s, 2, " 80  (720x576)"));
+	video_send("\x1b[B");
+	CHECK_EQ(videopanel_field(vp.line), offsetof(settings_t, colors)); // past Columns
+	video_send("\x1b[A\x1b[C\x1b[B"); // 1024x600 again
+	CHECK_EQ(videopanel_field(vp.line), offsetof(settings_t, columns));
+	video_send(" ");
+	CHECK_EQ(vp.values.columns, 80);
 }
 
 // The panel is a box in the border color; the selected setting's name is
@@ -924,7 +1032,7 @@ static void test_box_and_selection(void) {
 	static screen_t s;
 	screen_init(&s, 80, FG, BG);
 	open_with(80);
-	send("\x1b[B", 0); // Backspace sends
+	send("\x1b[B", 0); // Local echo
 	const unsigned top = SCREEN_ROWS - 1 - SETUP_ROWS, bottom = top + SETUP_ROWS - 1;
 	setup_draw(&u, &s, top, "build x", FG, BG, BORDER);
 	CHECK_EQ(screen_glyph(&s, 0, top), GLYPH_DEC_GRAPHICS('l'));
@@ -942,8 +1050,8 @@ static void test_box_and_selection(void) {
 	CHECK(row_contains(&s, top, " SET-UP  build x "));
 	screen_colors(&s, 3, top, &fg, &bg); // the title: text colors
 	CHECK(fg == FG && bg == BG);
-	// "> Backspace sends" in bold; "Columns" not.
-	CHECK(row_contains(&s, top + 2, "> Backspace sends"));
+	// "> Local echo" in bold; "Backspace sends" not.
+	CHECK(row_contains(&s, top + 2, "> Local echo"));
 	CHECK(screen_attr(&s, 4, top + 2) & SCREEN_ATTR_BOLD);
 	CHECK(!(screen_attr(&s, 4, top + 1) & SCREEN_ATTR_BOLD));
 	// A long title stops short of the corner.
@@ -1184,7 +1292,7 @@ static void test_modem_panel_static(void) {
 }
 
 int main(void) {
-	RUN(test_space_and_arrows_change_columns);
+	RUN(test_space_and_arrows_change);
 	RUN(test_down_selects_next_setting);
 	RUN(test_return_saves);
 	RUN(test_lone_escape_cancels_after_timeout);
@@ -1198,6 +1306,9 @@ int main(void) {
 	RUN(test_port_row);
 	RUN(test_modem_panel);
 	RUN(test_modem_panel_static);
+	RUN(test_speed_row);
+	RUN(test_video_key);
+	RUN(test_video_panel);
 	RUN(test_colors_preview);
 	RUN(test_machine_menu_key);
 	RUN(test_demo_key);

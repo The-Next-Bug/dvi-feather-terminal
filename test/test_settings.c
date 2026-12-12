@@ -208,19 +208,22 @@ static void test_clock_settings(void) {
 	CHECK_EQ(out.clock_seconds, 1);
 	CHECK_EQ(out.clock_date, SETTINGS_DATE_SHORT);
 	// They are not SET-UP's rows: those are the main page's fields, in
-	// order but Flow control after Data/parity/stop, Display after Palette,
-	// USB log after Terminal type; the clock's, Bell and the sound's are the
+	// order but Flow control after Data/parity/stop, Display above Mode, USB
+	// log last; the clock's, Bell and the sound's are the
 	// Clock and sound panel's.
 	unsigned main = 0;
 	for (unsigned f = 0; f < SETTINGS_FIELDS; ++f) {
 		bool panel = (f >= offsetof(settings_t, clock) && f <= offsetof(settings_t, bell))
 			|| (f >= offsetof(settings_t, sound_level) && f <= offsetof(settings_t, sound_stereo));
 		bool hidden = f == offsetof(settings_t, display_was);
+		bool video = f == offsetof(settings_t, columns) || f == offsetof(settings_t, colors) ||
+			f == offsetof(settings_t, palette) || f == offsetof(settings_t, blank_after);
 		bool printer = f >= offsetof(settings_t, printer) && f <= offsetof(settings_t, printer_idle);
 		bool telnet = f == offsetof(settings_t, telnet) || f == offsetof(settings_t, call_proto);
 		CHECK_EQ(settings_fields[f].page, panel ? SETTINGS_PAGE_CLOCK : hidden ? SETTINGS_PAGE_NONE
-			: printer ? SETTINGS_PAGE_PRINTER : telnet ? SETTINGS_PAGE_TELNET : SETTINGS_PAGE_MAIN);
-		hidden = hidden || printer || telnet; // not on SET-UP's rows
+			: printer ? SETTINGS_PAGE_PRINTER : telnet ? SETTINGS_PAGE_TELNET
+			: video ? SETTINGS_PAGE_VIDEO : SETTINGS_PAGE_MAIN);
+		hidden = hidden || printer || telnet || video; // not on SET-UP's rows
 		main += !panel && !hidden;
 		// Each main-page field on one row.
 		unsigned rows = 0;
@@ -231,16 +234,15 @@ static void test_clock_settings(void) {
 	}
 	CHECK_EQ(main, SETTINGS_MAIN_FIELDS);
 	// The rows' order: the line's settings together (the Port first in
-	// WIFI_MODEM builds, which the tests are), Display under Palette.
-	static const uint8_t order[] = {offsetof(settings_t, columns), offsetof(settings_t, backspace),
-		offsetof(settings_t, local_echo),
+	// WIFI_MODEM builds, which the tests are), the Z80's speed under Mode.
+	static const uint8_t order[] = {offsetof(settings_t, backspace), offsetof(settings_t, local_echo),
 #if WIFI_MODEM
 		offsetof(settings_t, port),
 #endif
 		offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
-		offsetof(settings_t, newline), offsetof(settings_t, colors), offsetof(settings_t, palette),
-		offsetof(settings_t, display), offsetof(settings_t, mode), offsetof(settings_t, status_line),
-		offsetof(settings_t, blank_after), offsetof(settings_t, term_type), offsetof(settings_t, charset),
+		offsetof(settings_t, newline), offsetof(settings_t, display), offsetof(settings_t, mode),
+		offsetof(settings_t, cpu_speed), offsetof(settings_t, status_line), offsetof(settings_t, term_type),
+		offsetof(settings_t, charset),
 		offsetof(settings_t, usb_log)};
 	CHECK_EQ(sizeof order, SETTINGS_MAIN_FIELDS);
 	for (unsigned row = 0; row < sizeof order; ++row) {
@@ -252,7 +254,7 @@ static void test_clock_settings(void) {
 
 // Display (bd cpx.6): the build's default (1024x600 on the host) unless
 // saved; records from before it (21 bytes) get that, as do values out of
-// range; its row is under Palette. display_was, after it, is not shown.
+// range; its row is above Mode. display_was, after it, is not shown.
 static void test_display_setting(void) {
 	settings_t in, out;
 	uint8_t rec[SETTINGS_RECORD_SIZE];
@@ -589,21 +591,22 @@ static void test_columns_in_use(void) {
 	settings_defaults(&s);
 	s.columns = 132;
 	CHECK_EQ(settings_columns(&s), 132);
+	const unsigned speed = offsetof(settings_t, cpu_speed); // terminal mode: fixed
 	for (unsigned i = 0; i < SETTINGS_FIELDS; ++i) {
-		CHECK(settings_field_fixed(&s, i) == NULL);
+		CHECK(i == speed || settings_field_fixed(&s, i) == NULL);
 	}
 	s.term_type = SETTINGS_TERM_VT52;
 	CHECK_EQ(settings_columns(&s), 132);
 	CHECK(strcmp(settings_field_fixed(&s, charset), "VT52") == 0);
 	for (unsigned i = 0; i < SETTINGS_FIELDS; ++i) {
-		CHECK(i == charset || settings_field_fixed(&s, i) == NULL);
+		CHECK(i == charset || i == speed || settings_field_fixed(&s, i) == NULL);
 	}
 	s.term_type = SETTINGS_TERM_ADM3A;
 	CHECK_EQ(settings_columns(&s), 80);
 	CHECK(strcmp(settings_field_fixed(&s, offsetof(settings_t, columns)), "ADM-3A") == 0);
 	CHECK(strcmp(settings_field_fixed(&s, charset), "ADM-3A") == 0);
 	for (unsigned i = 1; i < SETTINGS_FIELDS; ++i) {
-		CHECK(i == charset || settings_field_fixed(&s, i) == NULL);
+		CHECK(i == charset || i == speed || settings_field_fixed(&s, i) == NULL);
 	}
 }
 
@@ -624,6 +627,41 @@ static void test_charset(void) {
 	s.charset = SETTINGS_CHARSET_LATIN1;
 	CHECK(!settings_utf8(&s));
 	CHECK(settings_field_fixed(&s, charset) == NULL);
+}
+
+// The Z80's speed (bd c0e.7): free running unless saved, for CP/M mode only;
+// records from before it, and values that are no choice, run free.
+static void test_cpu_speed(void) {
+	const unsigned speed = offsetof(settings_t, cpu_speed);
+	settings_t in, out;
+	uint8_t rec[SETTINGS_RECORD_SIZE];
+	uint32_t seq;
+	settings_defaults(&in);
+	CHECK_EQ(in.cpu_speed, SETTINGS_SPEED_FREE);
+	CHECK(settings_field_fixed(&in, speed) != NULL);
+	in.mode = SETTINGS_MODE_CPM;
+	CHECK(settings_field_fixed(&in, speed) == NULL);
+	const settings_field_t *f = &settings_fields[speed];
+	for (unsigned i = 0; i < f->n_choices; ++i) {
+		in.cpu_speed = f->values[i];
+		settings_encode(&in, 1, rec);
+		CHECK(settings_decode(rec, &out, &seq));
+		CHECK_EQ(out.cpu_speed, f->values[i]);
+		if (i) { // the values are MHz
+			CHECK_EQ(atoi(f->labels[i]), f->values[i]);
+		}
+	}
+	rec[5] = (uint8_t)speed; // an older record, with its own CRC
+	uint32_t crc = crc_of(rec, speed);
+	for (unsigned i = 0; i < 4; ++i) {
+		rec[12 + i] = (uint8_t)(crc >> 8 * i);
+	}
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK_EQ(out.cpu_speed, SETTINGS_SPEED_FREE);
+	in.cpu_speed = 3;
+	settings_encode(&in, 2, rec);
+	CHECK(settings_decode(rec, &out, &seq));
+	CHECK_EQ(out.cpu_speed, SETTINGS_SPEED_FREE);
 }
 
 static void test_line_and_colors(void) {
@@ -869,6 +907,7 @@ int main(void) {
 	RUN(test_term_type);
 	RUN(test_columns_in_use);
 	RUN(test_charset);
+	RUN(test_cpu_speed);
 	RUN(test_line_and_colors);
 	return tests_done();
 }

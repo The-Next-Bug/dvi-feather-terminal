@@ -31,6 +31,7 @@
 #include "monitor.h"
 #include "printpanel.h"
 #include "telnetpanel.h"
+#include "videopanel.h"
 #include "modempanel.h"
 #include "screen.h"
 #include "settings.h"
@@ -97,6 +98,9 @@ typedef struct {
 	// waits for the main loop.
 	bool clock_open, clock_apply;
 	clockpanel_t clock;
+	// The Video panel (V, or Return on the Display row), over the same rows.
+	bool video_open;
+	videopanel_t video;
 	// The Printer panel (P), over the same rows.
 	bool print_open, print_apply;
 	printpanel_t print;

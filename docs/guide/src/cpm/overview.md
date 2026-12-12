@@ -26,10 +26,8 @@ A>HWINFO
 
 ## The machine
 
-- **CPU**: a Z80, unthrottled: it runs in 10 ms slices between the
-  keyboard, disk and screen work, at roughly 40-50 MHz of Z80 time on a
-  Pico 2 (the monitor's **S** measures it; the status line shows it while
-  CP/M runs).
+- **CPU**: a Z80, as fast as it goes (roughly 40-50 MHz of Z80 time on a
+  Pico 2) or held to a [speed](#the-speed) you choose.
 - **Memory**: bank 0 (64 KB) plus 48 KB banks for banked systems: two in
   SRAM on most boards, up to 15 in the PSRAM on boards with one (the
   Frankless, the PSRAM Feathers), where the rest of the PSRAM is a
@@ -41,6 +39,29 @@ A>HWINFO
   file transfer to the SD card and USB sticks, hardware information, a
   millisecond tick, and an AY-3-8910 sound chip. See
   [Z80 I/O ports](../reference/ports.md).
+
+## The speed
+
+SET-UP's **Z80 speed** sets how fast the Z80 runs:
+
+- **free running** (the default): in 10 ms slices between the keyboard,
+  disk and screen work, at roughly 40-50 MHz of Z80 time on a Pico 2. The
+  monitor's **S** measures it, whatever the setting.
+- **2, 4, 6, 8, 10, 12 or 15 MHz**: at the speed of a real machine, for
+  games and other programs that time themselves by counting instructions. The
+  Z80 gets through that many clock cycles a second (the emulation counts
+  each instruction's; there are no wait states), and the board's time left
+  over goes to the rest of its work. Only the CPU slows down: the disks,
+  the screen and the serial port stay as fast as they are.
+
+Saving a new speed applies it at once, also to a running program. The
+status line shows the speed while CP/M runs: at a set speed what the Z80
+really got through, so less than the setting where it cannot keep up (long
+disk transfers hold it up; time lost that way is not made up).
+
+At a set speed the 60 Hz timer interrupt ([port 43h](../reference/ports.md))
+counts the Z80's cycles; the clock and the millisecond tick always show
+real time.
 
 ## Keys
 

@@ -51,9 +51,6 @@ uint64_t host_clock_us(void) {
 	return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
 }
 
-static void idle(void) {
-}
-
 static void console_out(uint8_t c) {
 	if (host_console_hook) {
 		host_console_hook(c);
@@ -253,7 +250,6 @@ static void time_set(uint32_t secs) {
 
 const machine_platform_t host_platform = {
 	.clock_us = host_clock_us,
-	.idle = idle,
 	.console_out = console_out,
 	.aux_out = aux_out,
 	.aux_in = aux_in,
@@ -311,6 +307,16 @@ machine_state_t run_until(const char *text, double seconds) {
 	const char *const texts[] = {text, NULL};
 	int which;
 	return run_until_any(texts, seconds, &which);
+}
+
+machine_state_t run_ms(unsigned ms) {
+	uint64_t end = host_clock_us() + ms * 1000ull;
+	while (host_clock_us() < end) {
+		if (machine_run(1000) == MACHINE_STOPPED) {
+			return MACHINE_STOPPED;
+		}
+	}
+	return MACHINE_RUNNING;
 }
 
 bool type(const char *s) {

@@ -28,6 +28,7 @@ setting's current choice is shown in reverse video.
 | **T** | show the [demo screen](../start/displays.md) in the edited colors until a key |
 | **R** | restart the board, as at power-on (unsaved changes are dropped; CP/M drives are written back first): the last resort when the terminal is stuck |
 | **U** | [update the firmware](firmware-update.md) from `FIRMWARE.UF2` on the SD card or a USB stick |
+| **V** | the [Video panel](#the-video-panel): the display mode, the width, the colors, blanking. So does Return on the Display row |
 | **C** | the [Clock and sound panel](#the-clock-and-sound-panel) |
 | **P** | the Printer panel: the Z80 machine's printer through a WiFi modem; see [Printing](../cpm/printing.md#the-printer-panel) |
 | **N** | terminal mode: the Telnet panel, for a host reached through a WiFi modem; see [Telnet](telnet.md#the-telnet-panel) |
@@ -40,18 +41,16 @@ setting's current choice is shown in reverse video.
 
 | Setting | Notes |
 |---|---|
-| Columns | the width at power-on, and after F11 in CP/M mode. With Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A has 80 columns only. So have the Display modes smaller than 800x600, whose name it then shows |
 | Backspace sends | what Backspace sends at power-on and after a reset (DECBKM); BS suits vttest and CP/M software |
 | Local echo | keys typed are shown on the terminal as well as sent |
 | Port | boards with a WiFi modem only (the Frankless): the serial port as a plain serial line, or the WiFi modem wired to it. Saving a new Port restarts the board. With the WiFi modem, Baud rate, Data/parity/stop and Flow control show its fixed line (`921600`, `8N1`, `RTS/CTS`, each marked `(WiFi modem)`) and are skipped, and Return on the Port row opens the modem's settings |
 | Baud rate, Data/parity/stop | the serial line; applied as soon as SET-UP saves |
 | Flow control | see [Connecting a host](../start/host.md#flow-control); RTS/CTS only on boards with the pins |
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
-| Colors, Palette | see [Colors and palettes](colors.md). Two preview rows under Palette show the default text, bold, the status line and the 16 ANSI colors as text and as backgrounds |
-| Display | 1024x600, 800x600, 640x480, 720x400, 720x480 or 720x576; saving a new one restarts the board and asks to keep it (see [Displays](../start/displays.md)) |
+| Display | 1024x600, 800x600, 640x480, 720x400, 720x480 or 720x576; saving a new one restarts the board and asks to keep it (see [Displays](../start/displays.md)). Return on this row, unless it was just changed, opens the [Video panel](#the-video-panel) |
 | Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
+| Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz; applied as soon as SET-UP saves. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M machine only)` and is skipped |
 | Status line | shown, hidden (row 24 stays blank), or the [debug lines](status-line.md#debug-lines) |
-| Blank after | the [screen blanking](../start/displays.md#screen-blanking) time |
 | Terminal type | VT100, VT52 or ADM-3A at power-on and after a reset; see [Terminal types](terminal-types.md). Changing to or from ADM-3A clears the screen |
 | Character set | UTF-8 or Latin-1: what the host's bytes from 80h mean, for the VT100 in terminal mode; see [Character set](../reference/charset.md#utf-8). With the VT52, the ADM-3A or in CP/M mode it shows `Latin-1` with the reason and is skipped |
 | USB log | keep a log of the USB host in `USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log) |
@@ -63,6 +62,27 @@ Colors and Palette; leaving without saving puts the old ones back.
 
 **T** does not keep the terminal's screen (there is no memory for a copy),
 so SET-UP comes back over a cleared screen, as after a width change.
+
+## The Video panel
+
+**V**, or **Return** on the Display row, opens the video settings:
+
+![The Video panel](../images/generated/videopanel.png)
+
+{{#include ../generated/settings-video.md}}
+
+- **Display** is the same setting as on SET-UP's own row.
+- **Columns**: the width at power-on, and after F11 in CP/M mode. With
+  Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A
+  has 80 columns only. So have the Display modes smaller than 800x600,
+  whose name it then shows.
+- **Colors**, **Palette**: see [Colors and palettes](colors.md). Two
+  preview rows under Palette show the default text, bold, the status line
+  and the 16 ANSI colors as text and as backgrounds.
+- **Blank after**: the [screen blanking](../start/displays.md#screen-blanking)
+  time.
+- Return takes the choices back to SET-UP, whose Return saves them with the
+  other settings; Esc goes back without them.
 
 ## The Clock and sound panel
 

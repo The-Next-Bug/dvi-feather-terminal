@@ -1,11 +1,13 @@
 // SET-UP and what opens over its rows (terminal.h): the panel itself
-// (setup.c), the Drives panel (drivepanel.c, CP/M mode), the Clock panel
+// (setup.c), the Video panel (videopanel.c), the Drives panel
+// (drivepanel.c, CP/M mode), the Clock panel
 // (clockpanel.c), the Printer panel (printpanel.c), the firmware update
 // (fwpanel.c) and the demo (T). Keys arrive from the USB stack
 // (setup_feed); anything slow, or touching the SD card or the flash, waits
 // for the main loop (setup_service).
 
 #include <assert.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -41,6 +43,7 @@ setup_state_t setup;
 static_assert(DRIVEPANEL_ROWS <= SETUP_ROWS, "the Drives panel fits SET-UP's rows");
 static_assert(FWPANEL_ROWS <= SETUP_ROWS, "the firmware panel fits SET-UP's rows");
 static_assert(CLOCKPANEL_ROWS <= SETUP_ROWS, "the Clock panel fits SET-UP's rows");
+static_assert(VIDEOPANEL_ROWS <= SETUP_ROWS, "the Video panel fits SET-UP's rows");
 static_assert(PRINTPANEL_ROWS <= SETUP_ROWS, "the Printer panel fits SET-UP's rows");
 
 static void ay_give_back(void);
@@ -82,6 +85,16 @@ static void clock_draw_panel(void) {
 		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
 	}
 	clockpanel_draw(&setup.clock, &screen, SETUP_TOP + SETUP_ROWS - CLOCKPANEL_ROWS, PALETTE_TEXT,
+		PALETTE_BACKGROUND, c.status_bg);
+}
+
+// The Video panel, at the bottom of SET-UP's rows like the Drives panel.
+static void video_draw_panel(void) {
+	settings_colors_t c = settings_colors(&setup.video.values);
+	for (unsigned r = 0; r < SETUP_ROWS - VIDEOPANEL_ROWS; ++r) {
+		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
+	videopanel_draw(&setup.video, &screen, SETUP_TOP + SETUP_ROWS - VIDEOPANEL_ROWS, PALETTE_TEXT,
 		PALETTE_BACKGROUND, c.status_bg);
 }
 
@@ -187,6 +200,23 @@ static void clock_feed(uint8_t c, uint32_t now) {
 	}
 }
 
+// A key for the Video panel. Nothing slow: its Return only changes SET-UP's
+// edited settings (its Return saves them).
+static void video_feed(uint8_t c, uint32_t now) {
+	videopanel_action_t a = videopanel_input(&setup.video, c, now);
+	if (a == VIDEOPANEL_REDRAW) {
+		video_draw_panel();
+	} else if (a == VIDEOPANEL_APPLY || a == VIDEOPANEL_CANCEL) {
+		setup.video_open = false;
+		if (a == VIDEOPANEL_APPLY && videopanel_keep(&setup.video, &setup.ui.values)) {
+			setup.ui.message = "Return here saves the video settings";
+			// Where that Return saves: not on Display, unless it changed.
+			setup_select(&setup.ui, offsetof(settings_t, mode));
+		}
+		setup_draw_panel();
+	}
+}
+
 // A key for the Printer panel; its Return is taken in the main loop.
 static void print_feed(uint8_t c, uint32_t now) {
 	printpanel_action_t a = printpanel_input(&setup.print, c, now);
@@ -237,6 +267,10 @@ void setup_feed(const uint8_t *data, size_t len) {
 		}
 		if (setup.clock_open) {
 			clock_feed(data[i], now);
+			continue;
+		}
+		if (setup.video_open) {
+			video_feed(data[i], now);
 			continue;
 		}
 		if (setup.print_open) {
@@ -305,6 +339,7 @@ void setup_enter(bool from_host) {
 	setup.fw_open = setup.fw_work = setup.fw_cancel = false;
 	setup.clock_open = setup.clock_apply = false;
 	setup.print_open = setup.print_apply = false;
+	setup.video_open = false;
 	setup.telnet_open = setup.telnet_direct = false;
 	setup.telnet_work = TELNETPANEL_NONE;
 #if WIFI_MODEM
@@ -333,6 +368,7 @@ void setup_leave(bool apply) {
 	setup.drives_work = DRIVEPANEL_NONE;
 	setup.clock_open = setup.clock_apply = false;
 	setup.print_open = setup.print_apply = false;
+	setup.video_open = false;
 	setup.telnet_open = setup.telnet_direct = false;
 	setup.telnet_work = TELNETPANEL_NONE;
 #if WIFI_MODEM
@@ -586,7 +622,7 @@ static void restart(void) {
 // Run SET-UP's pending save or cancel, the demo, the reboot, or the Escape
 // key timeout; show the edited Colors and Palette and sound the edited Bell.
 void setup_service(void) {
-	system_show_palette(&setup.ui.values);
+	system_show_palette(setup.video_open ? &setup.video.values : &setup.ui.values);
 	// The sound levels as edited (in the Clock and sound panel while it is
 	// open): a new Bell heard at once, as the palette is seen; the AY's
 	// level heard on whatever it plays. Back from the panel without them:
@@ -624,6 +660,13 @@ void setup_service(void) {
 	}
 	if (setup.clock_open && setup.action == SETUP_NONE) {
 		clock_service();
+		return;
+	}
+	if (setup.video_open && setup.action == SETUP_NONE) {
+		if (videopanel_tick(&setup.video, to_ms_since_boot(get_absolute_time())) == VIDEOPANEL_CANCEL) {
+			setup.video_open = false;
+			setup_draw_panel();
+		}
 		return;
 	}
 	if (setup.print_open && setup.action == SETUP_NONE) {
@@ -672,6 +715,10 @@ void setup_service(void) {
 			BOARD_AUDIO_I2S != 0);
 		setup.clock_open = true;
 		clock_draw_panel();
+	} else if (a == SETUP_VIDEO) {
+		videopanel_open(&setup.video, &setup.ui.values, setup.ui.saved_display);
+		setup.video_open = true;
+		video_draw_panel();
 	} else if (a == SETUP_PRINTER) {
 		printpanel_open(&setup.print, &setup.ui.values);
 		setup.print_open = true;

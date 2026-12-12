@@ -17,9 +17,9 @@
 // millisecond tick; and the AY-3-8910 sound chip on D8h/D0h, with our
 // stereo register 16 (all below).
 //
-// The CPU runs in slices (machine_run) from the platform's main loop;
-// while it waits (HALT, the speed limit) it calls the platform's idle hook,
-// which must not call back into the machine except machine_key.
+// The CPU runs in slices (machine_run) from the platform's main loop, as
+// fast as it goes or at a set speed (runner.h); while it has to wait (HALT,
+// the speed) machine_run returns early.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -27,7 +27,6 @@
 
 typedef struct {
 	uint64_t (*clock_us)(void); // monotonic microseconds
-	void (*idle)(void);         // the CPU is waiting: keep the screen and keyboard going
 	void (*console_out)(uint8_t c);
 	// SIO2: send, and whether a byte has arrived (then read it into *c).
 	void (*aux_out)(uint8_t c);
@@ -226,7 +225,7 @@ size_t hwinfo_text(uint8_t *buf, const char *text);
 size_t hwinfo_record(uint8_t *buf, uint8_t status, const char *name, const char *detail);
 
 typedef enum {
-	MACHINE_RUNNING, // the slice ended; call machine_run again
+	MACHINE_RUNNING, // the slice ended, or the CPU waits; call machine_run again
 	MACHINE_STOPPED, // the CPU stopped: machine_stop_reason says why
 } machine_state_t;
 
@@ -249,7 +248,9 @@ void machine_init(const machine_platform_t *platform);
 // The reset switch: CPU and MMU reset, timer off, start the boot ROM.
 void machine_reset(void);
 
-// Run the CPU for about us microseconds.
+// Run the CPU for at most about us microseconds: less when it waits for an
+// interrupt (HALT) or is ahead of its set speed. At a set speed it runs
+// what is due since the last call, so call it often.
 machine_state_t machine_run(uint32_t us);
 
 // Why the CPU stopped, e.g. "System halted" (BYE) or "HALT with
@@ -259,11 +260,16 @@ const char *machine_stop_reason(void);
 // A key for the console (SIO1). Returns false if the queue is full.
 bool machine_key(uint8_t c);
 
-// Emulated CPU speed limit in MHz, 0 = none (the default).
-void machine_set_speed(unsigned mhz);
+// The CPU's speed in kHz, 0 = as fast as it goes (the default). At a set
+// speed the 60 Hz timer counts the CPU's cycles, else real time; the other
+// clocks (ports 65/66, 68/69) are always real. Kept over machine_init and
+// machine_reset; may be set before them.
+void machine_set_speed(uint32_t khz);
 
-// The emulated clock rate in kHz (T-states per second of CPU time), over
-// the runs since the last call; 0 if the CPU has not run.
+// The emulated clock rate in kHz since the last call: free running,
+// T-states per second of CPU time (0 if the CPU has not run); at a set
+// speed the cycles got through per second, below it if the CPU cannot keep
+// up. 0 before machine_init.
 uint32_t machine_speed_khz(void);
 
 // Measure the CPU's speed: run JP 0 (10 T-states) at address 0 for ms

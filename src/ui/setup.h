@@ -9,9 +9,10 @@
 // from the host): Up/Down (ESC [ A/B or ESC O A/B) select a setting,
 // Left/Right and Space change it, Return saves, Escape cancels, T shows the
 // demo screen, R reboots the board, U opens the firmware update (fwpanel.h),
-// C the Clock panel (clockpanel.h), P the Printer panel (printpanel.h),
-// Return on the Port row, with the WiFi modem saved and chosen, the Modem
-// panel (WIFI_MODEM builds), and
+// V (or Return on the Display row, unless it was changed) the Video panel
+// (videopanel.h), C the Clock panel (clockpanel.h), P the Printer panel
+// (printpanel.h), Return on the Port row, with the WiFi modem saved and
+// chosen, the Modem panel (WIFI_MODEM builds), and
 // with machine_menu D opens the Drives
 // panel and M leaves for the Z80 machine's menu. A lone ESC
 // is only known to be the Escape key once SETUP_ESC_TIMEOUT_MS pass without
@@ -25,10 +26,10 @@
 #include "settings.h"
 
 #define SETUP_ITEMS SETTINGS_MAIN_FIELDS // rows: settings_main_field gives each one's field
-// In a box (screen_frame): the top line with the title, the settings with
-// two preview rows under the color ones, message, two help rows, the
-// bottom line.
-#define SETUP_ROWS (SETUP_ITEMS + 7)
+// In a box (screen_frame): the top line with the title, the settings, a
+// gap, the message, two help rows, the bottom line. The panels opened from
+// it are drawn over its rows: none may be higher.
+#define SETUP_ROWS (SETUP_ITEMS + 6)
 #define SETUP_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
@@ -41,6 +42,7 @@ typedef enum {
 	SETUP_DEMO,    // T: show the demo screen (demo.h) until a key
 	SETUP_REBOOT,  // R: restart the board (unsaved changes are dropped)
 	SETUP_FIRMWARE, // U: the firmware update panel (fwpanel.h)
+	SETUP_VIDEO,    // V, or Return on the Display row: the Video panel (videopanel.h)
 	SETUP_CLOCK,    // C: the Clock and sound panel (clockpanel.h)
 	SETUP_PRINTER,  // P: the Printer panel (printpanel.h)
 	SETUP_TELNET,   // N, terminal mode only: the Telnet panel (telnetpanel.h)
@@ -55,9 +57,13 @@ typedef struct {
 	bool machine_menu;   // offer M for the Z80 machine's menu (set after setup_open)
 	bool no_rtscts;      // the board has no CTS/RTS pins: Flow control offers no RTS/CTS
 	uint8_t saved_port;  // the Port as saved (and in use) when SET-UP opened
+	uint8_t saved_display; // likewise the Display
 } setup_t;
 
 void setup_open(setup_t *u, const settings_t *values);
+
+// Select field f's row (one of SET-UP's own).
+void setup_select(setup_t *u, unsigned f);
 
 // One byte of key input, received at now_ms.
 setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms);
@@ -68,9 +74,7 @@ setup_action_t setup_tick(setup_t *u, uint32_t now_ms);
 // Draw the panel on rows top .. top + SETUP_ROWS - 1: a box in border, the
 // text in fg on bg, the selected setting's name in bold and every current
 // choice reversed (told apart by more than color, for the mono palette);
-// title is shown after "SET-UP" in the top line. Under Colors and
-// Palette, a preview of the chosen colors: default text, bold and status
-// line, and the 16 ANSI colors as text and as backgrounds.
+// title is shown after "SET-UP" in the top line.
 void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, uint8_t fg, uint8_t bg,
 	uint8_t border);
 

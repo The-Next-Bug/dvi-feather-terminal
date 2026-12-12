@@ -9,7 +9,7 @@
 
 #define DEF_CPU Z80	/* Z80 only: 8080 software runs on it too */
 #define EXCLUDE_I8080
-#define CPU_SPEED 0	/* unlimited unless machine_set_speed() */
+#define CPU_SPEED 0	/* unlimited: machine_set_speed() is the runner's */
 #define UNDOC_INST	/* undocumented instructions */
 
 #ifndef PRIu64

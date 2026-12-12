@@ -19,7 +19,7 @@ suits monitors that do not take 1024x600.
 The four smaller ones are what PCs sent, and what video capture devices
 take: many of those refuse 1024x600, or show it only sometimes, as it is
 no standard video format. 720x480 is the one to try first. They have room
-for 80 columns only: SET-UP's Columns shows `80` with the mode's name, and
+for 80 columns only: the Video panel's Columns shows `80` with the mode's name, and
 a host that asks for 132 gets the screen cleared, as always, but 80
 columns. The startup logo does not fit and is left out.
 
@@ -53,7 +53,7 @@ with `-DDVI_MODE=800x600` starts in 800x600 (see
 
 ## Screen blanking
 
-SET-UP's **Blank after** (never, 1, 5, 10, 30 or 60 minutes) turns the
+**Blank after** in SET-UP's [Video panel](../terminal/setup.md#the-video-panel) (never, 1, 5, 10, 30 or 60 minutes) turns the
 screen off after that long without a key. The DVI signal stops and the
 outputs are left undriven, as if the cable were pulled, so the monitor goes
 into power saving and turns its backlight off. Output from the host or the

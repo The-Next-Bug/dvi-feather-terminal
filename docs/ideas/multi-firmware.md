@@ -134,7 +134,9 @@ would be a separate project.
   own settings sectors, magic and field table, so a switch does not wipe
   the others' settings. A boot launcher (the RP2350 boot ROM's partition
   tables and chain booting) could come later on 16 MB boards; not on the
-  Sock's 4 MB.
+  Sock's 4 MB. Built (bd c0e.2) but for the launcher:
+  `src/settings/firmware_id.h`, `record.c`, `system_record_t`, the pairs
+  of sectors in `nvflash.h`.
 - P3 Startup and main-loop services as a library: main.c's order
   (VBUS/PSRAM CS, nvflash_init, settings, video_init, extram_retime,
   nvflash_retime, rtc, audio, serial, crash, USB) and the loop's
@@ -151,7 +153,9 @@ would be a separate project.
   for each line as palette indices (hdmi_render_indices, 320 bytes of
   two pixels) and expands them through a palette.
 - P5 Runtime video timings: 640x480@60 and 720x400@70 beside today's
-  modes, switched while running (above).
+  modes, switched while running (above). Built (bd c0e.5), with 720x480@60
+  and 720x576@50 for capture cards: `src/video/video_mode.h`,
+  `video_set_mode`.
 - P6 Raw key events and a host-key policy (bd c0e.6; the mouse split off
   as c0e.11): keyboard.c only made VT100 bytes. Now key events are the
   keyboard's one interface (src/input/hidkeys.c) and the terminal makes
@@ -175,14 +179,22 @@ would be a separate project.
 - P7 Machine runner: emulated cycles in slices at real speed (Z80 2/4
   MHz; 8088 4.77 MHz or turbo), timed events (TRS-80 heartbeat interrupt,
   PC timer chip), cycle timestamps for sound, idle on HALT, platform
-  services between slices; generalizes cpm_glue's 10 ms slices.
+  services between slices; generalizes cpm_glue's 10 ms slices. Built
+  (bd c0e.7) as `src/runner`, with the CP/M machine as its first user
+  (SET-UP's Z80 speed); `runner_time` gives the time of a cycle inside a
+  run, for P9's timestamps.
 - P8 Disk images as a block device: drives.c assumes CP/M (128-byte
-  sectors, fixed formats, /DISKS80). Needed: images of any sector size
-  and layout behind format plugins (TRS-80 DMK/JV1/JV3, 256-byte
-  sectors; PC raw floppy and hard disk images, 512-byte sectors),
-  write-back flushing, mounts kept over restarts, FatFs fast seek
+  sectors, fixed formats, /DISKS80). Needed: each firmware gives its
+  directory on the card, its formats (sector size, geometry) and its
+  drives; one core image type, sectors stored in order, the format told by
+  the size (CP/M and PC raw images as they are); ROMs loaded from the card
+  and identified by checksum; FatFs fast seek if measuring shows the need
   (FF_USE_FASTSEEK is 0: a seek deep into a big hard disk image walks the
-  FAT chain), and ROM loading from SD identified by checksum.
+  FAT chain). TRS-80 JV1/JV3/DMK images are converted on the host. A
+  richer image for the TRS-80 may be needed later: a flat one loses
+  address marks and density, and working around that may complicate its
+  drive handling. So drives are asked for a sector with its attributes,
+  never for a file offset, and a richer format can go behind that.
 - P9 Sound as a timed stream: the mixer knows the bell and the AY.
   Needed: a sample-source interface, and timestamped 1-bit edges (Model
   4 port 90h; the PC speaker through the timer chip and port 61h) turned
@@ -208,7 +220,8 @@ its framebuffer/composer idea.
   int_nmi).
 - Memory map: ROM, RAM, video RAM, the keyboard matrix at 3800h, Model 4
   banking (port 84h), the interrupt latch (E0h), the FDC's NMI.
-- WD1793 FDC over P8 with DMK/JV1/JV3.
+- WD1793 FDC over P8; JV1/JV3/DMK images converted on the host, or a
+  richer image than P8's flat one if the FDC needs it (open).
 - Display: Model III 64x16, Model 4 80x24 (640x240, doubled into
   640x480); a character generator with the 2x3 block graphics generated
   at build time.
