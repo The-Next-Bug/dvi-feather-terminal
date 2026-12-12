@@ -52,13 +52,14 @@ Tab again goes back to the drives.
 |---|---|
 | Up, Down, Page Up, Page Down, Home, End | select a disk (the list scrolls; `^` and `v` show there are more above or below) |
 | **R** | rename the disk: type its new name (up to 8 letters and digits), Return. A mounted disk stays mounted under the new name, and the drive sets naming it are changed to match |
+| **N** | make a new blank disk: type its name, Return, pick the format with Left and Right, Return. An 8 MB disk takes a while; the panel shows how far it is |
 | **D**, Delete | delete the disk and everything on it (after **Y**). A mounted disk is unmounted first; drive sets naming it leave it out from then on |
 | Esc | back to SET-UP |
 
 The RAM disk can be neither renamed nor deleted. Deleting a disk CP/M is
 using is like pulling out a floppy: CP/M reports errors on that drive
-until another disk is mounted. New blank disks are made in the monitor
-(**N**), and the built-in ones put back by its install (**I**).
+until another disk is mounted. The [monitor](monitor.md) makes blank
+disks too (**N**), and its install (**I**) puts the built-in ones back.
 
 ## Drive sets
 

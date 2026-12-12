@@ -237,7 +237,7 @@ static void drives_feed(uint8_t c, uint32_t now) {
 	if (a == DRIVEPANEL_REDRAW) {
 		drives_draw_panel();
 	} else if (a == DRIVEPANEL_APPLY || a == DRIVEPANEL_SAVE_SET || a == DRIVEPANEL_REMOVE_SET ||
-		a == DRIVEPANEL_RENAME_DISK || a == DRIVEPANEL_DELETE_DISK) {
+		a == DRIVEPANEL_RENAME_DISK || a == DRIVEPANEL_DELETE_DISK || a == DRIVEPANEL_CREATE_DISK) {
 		setup.drives_work = a;
 	} else if (a == DRIVEPANEL_CANCEL) {
 		setup.drives_open = false;
@@ -397,18 +397,29 @@ static bool setup_save(void) {
 	return settings_store(&setup.ui.values);
 }
 
+// A new disk being written holds up the main loop: the panel shown as it
+// goes.
+static void drives_show(const drivepanel_t *p) {
+	(void)p;
+	drives_draw_panel();
+	video_update(&screen);
+}
+
 // The Drives panel's pending card work, or its Escape key timeout.
 static void drives_service(void) {
 	drivepanel_action_t work = setup.drives_work;
 	setup.drives_work = DRIVEPANEL_NONE;
 	if (work == DRIVEPANEL_SAVE_SET || work == DRIVEPANEL_REMOVE_SET || work == DRIVEPANEL_RENAME_DISK ||
-		work == DRIVEPANEL_DELETE_DISK) {
+		work == DRIVEPANEL_DELETE_DISK || work == DRIVEPANEL_CREATE_DISK) {
 		if (work == DRIVEPANEL_SAVE_SET) {
 			drivepanel_save_set(&setup.drives);
 		} else if (work == DRIVEPANEL_REMOVE_SET) {
 			drivepanel_remove_set(&setup.drives);
 		} else if (work == DRIVEPANEL_RENAME_DISK) {
 			drivepanel_rename_disk(&setup.drives);
+		} else if (work == DRIVEPANEL_CREATE_DISK) {
+			drivepanel_create_disk(&setup.drives,
+				&(drivepanel_progress_t){.busy = crash_heartbeat, .show = drives_show});
 		} else {
 			drivepanel_delete_disk(&setup.drives);
 		}
@@ -416,7 +427,7 @@ static void drives_service(void) {
 	} else if (work == DRIVEPANEL_APPLY) {
 		bool failed;
 		unsigned changed = drivepanel_apply(&setup.drives, &failed);
-		drivepanel_open(&setup.drives); // as now mounted
+		drivepanel_open(&setup.drives, &monitor_drivepanel_text); // as now mounted
 		setup.drives.message = failed ? "A disk could not be mounted (not a disk image?)"
 			: changed ? "Done (under CP/M 2.2, ^C at the prompt to use the changed drives)"
 			: "No changes";
@@ -724,7 +735,7 @@ void setup_service(void) {
 		setup.print_open = true;
 		print_draw_panel();
 	} else if (a == SETUP_DRIVES) {
-		drivepanel_open(&setup.drives);
+		drivepanel_open(&setup.drives, &monitor_drivepanel_text);
 		setup.drives_open = true;
 		drives_draw_panel();
 	} else if (a == SETUP_MACHINE) {

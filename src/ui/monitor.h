@@ -14,6 +14,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "drivepanel.h"
 #include "ff.h"
 
 #define MONITOR_AUTOBOOT_MS 3000
@@ -51,6 +52,9 @@ void monitor_start(const monitor_platform_t *platform, bool autoboot, uint32_t n
 void monitor_enter(const char *reason, bool can_resume);
 
 monitor_action_t monitor_key(uint8_t c, uint32_t now_ms);
+
+// The Drives panel's words for the CP/M machine (drivepanel_open).
+extern const drivepanel_text_t monitor_drivepanel_text;
 
 // The SD card's file system object (FatFs volume 0), mounted by the
 // monitor. Terminal mode has no monitor, so SET-UP's firmware panel mounts

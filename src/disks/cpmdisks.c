@@ -6,12 +6,24 @@ static const drives_geometry_t geometry[] = {
 	[DRIVES_HD8 - 1] = DRIVES_GEOMETRY("8 MB disk", "8MB", 256, 1, 255, DRIVES_SECTOR, 1, false),
 };
 
+// Any disk in any drive: the BIOSes ask for the format after each mount.
+static const drives_slot_t slots[] = {
+	{"A", DRIVES_TAKES_ANY, .unit = 0, .image = "CPM22"},
+	{"B", DRIVES_TAKES_ANY, .unit = 1, .image = "Z80TESTS"},
+	{"C", DRIVES_TAKES_ANY, .unit = 2},
+	{"D", DRIVES_TAKES_ANY, .unit = 3},
+	{"E", DRIVES_TAKES_ANY, .unit = 4},
+	{"F", DRIVES_TAKES_ANY, .unit = 5},
+	{"G", DRIVES_TAKES_ANY, .unit = 6},
+	{"H", DRIVES_TAKES_ANY, .unit = 7},
+};
+
 const drives_config_t cpm_disks = {
 	.dir = "/DISKS80",
 	.ext = "DSK",
-	.drives = 8,
+	.drives = sizeof slots / sizeof slots[0],
 	.formats = sizeof geometry / sizeof geometry[0],
 	.blank = 0xe5, // an erased CP/M directory and data
 	.geometry = geometry,
-	.defaults = {"CPM22", "Z80TESTS"},
+	.slots = slots,
 };

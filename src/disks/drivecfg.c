@@ -72,20 +72,48 @@ unsigned drives_list(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 	return n + 1;
 }
 
-// DRIVES.CFG and the sets: a line a drive, A=NAME (A= for none).
+// DRIVES.CFG and the sets: a line a drive, its label first: A=NAME (A= for
+// none).
+#define LINE_MAX_LEN (DRIVES_LABEL_MAX + 1 + DRIVES_NAME_MAX + 2)
+
 static bool write_drives(const char *path, const char images[DRIVES][DRIVES_NAME_MAX + 1]) {
 	FIL f;
 	if (f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
 		return false;
 	}
-	char text[DRIVES * (DRIVES_NAME_MAX + 4) + 1] = "";
+	char text[DRIVES * LINE_MAX_LEN + 1] = "";
 	for (unsigned d = 0; d < drives_count(); ++d) {
 		size_t n = strlen(text);
-		snprintf(text + n, sizeof text - n, "%c=%s\r\n", 'A' + d, images[d]);
+		snprintf(text + n, sizeof text - n, "%s=%s\r\n", drives_slot(d)->label, images[d]);
 	}
 	UINT written;
 	bool ok = f_write(&f, text, (UINT)strlen(text), &written) == FR_OK && written == strlen(text);
 	return f_close(&f) == FR_OK && ok;
+}
+
+// The text without the blanks around it.
+static char *trim(char *p) {
+	while (*p == ' ' || *p == '\t') {
+		++p;
+	}
+	char *end = p + strlen(p);
+	while (end > p && (end[-1] == ' ' || end[-1] == '\t')) {
+		*--end = '\0';
+	}
+	return p;
+}
+
+// The drive with that label (in capitals or not), or DRIVES.
+static unsigned drive_labeled(char *label) {
+	for (char *p = label; *p; ++p) {
+		*p = (char)toupper((unsigned char)*p);
+	}
+	for (unsigned d = 0; d < drives_count(); ++d) {
+		if (strcmp(drives_slot(d)->label, label) == 0) {
+			return d;
+		}
+	}
+	return DRIVES;
 }
 
 // Lines in another order, lower case or with blanks round the name are
@@ -97,30 +125,22 @@ static bool read_drives(const char *path, char images[DRIVES][DRIVES_NAME_MAX + 
 	if (f_open(&f, path, FA_READ) != FR_OK) {
 		return false;
 	}
-	char text[DRIVES * (DRIVES_NAME_MAX + 8) + 64];
+	char text[DRIVES * (LINE_MAX_LEN + 6) + 64];
 	UINT n = 0;
 	f_read(&f, text, sizeof text - 1, &n);
 	f_close(&f);
 	text[n] = '\0';
 	for (char *p = strtok(text, "\r\n"); p; p = strtok(NULL, "\r\n")) {
-		while (*p == ' ' || *p == '\t') {
-			++p;
-		}
-		unsigned d = (unsigned)(toupper((unsigned char)*p++) - 'A');
-		while (*p == ' ' || *p == '\t') {
-			++p;
-		}
-		if (d >= drives_count() || *p != '=') {
+		char *equals = strchr(p, '=');
+		if (!equals) {
 			continue;
 		}
-		char *name = p + 1;
-		while (*name == ' ' || *name == '\t') {
-			++name;
+		*equals = '\0';
+		unsigned d = drive_labeled(trim(p));
+		if (d == DRIVES) {
+			continue;
 		}
-		char *end = name + strlen(name);
-		while (end > name && (end[-1] == ' ' || end[-1] == '\t')) {
-			*--end = '\0';
-		}
+		char *name = trim(equals + 1);
 		if (*name && !drives_normalize(name, images[d])) {
 			images[d][0] = '\0';
 		}

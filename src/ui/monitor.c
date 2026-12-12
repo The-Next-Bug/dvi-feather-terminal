@@ -19,6 +19,14 @@
 
 #define LIST_COLUMNS 5
 
+// CP/M 2.2 only sees a changed drive after a warm boot (^C at the prompt),
+// as with a real floppy swap; CP/M 3 at once.
+const drivepanel_text_t monitor_drivepanel_text = {
+	.drives_title = "SET-UP  Drives  (Tab: the disks; CP/M 2.2 sees a change after ^C)",
+	.disks_title = "SET-UP  Disks on the card  (Tab: the drives)",
+	.no_disks = "No disks on the card: the monitor's I installs the built-in ones",
+};
+
 typedef enum {
 	MODE_MENU,
 	MODE_DRIVE,     // "Mount on drive (A-H)?"
@@ -450,6 +458,7 @@ static void name_done(bool canceled) {
 			[DRIVES_NOT_FOUND] = "no such disk (L lists them)",
 			[DRIVES_BAD_IMAGE] = "not a disk image (wrong size)",
 			[DRIVES_IN_USE] = "mounted on another drive",
+			[DRIVES_WRONG_KIND] = "not for this drive",
 			[DRIVES_EXISTS] = "exists",
 			[DRIVES_IO_ERROR] = "card error",
 		};

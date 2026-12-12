@@ -116,13 +116,22 @@ program that links it.
 
 A program with an emulated machine describes its disks once, at the
 start, with `drives_init` (`src/disks/drives.h`): the directory on the
-card, the images' extension, the number of drives (up to 8), the
-formats, what a new disk is filled with, and the images mounted when
-nothing is saved. The CP/M machine's description is `cpmdisks.c`. An
+card, the images' extension, the formats, what a new disk is filled with,
+and the drives (up to 8). Each drive has a label (`A`, `HD0`), which also
+names it in `DRIVES.CFG` and the drive sets, the formats it takes, the
+machine's own number for it (`drives_of_unit` finds the drive, e.g. a
+PC BIOS's 80h), the image mounted when nothing is saved, and whether it
+is fixed: one whose disk cannot change while the machine runs. A floppy
+does not go in a hard disk's drive. The CP/M machine's description is `cpmdisks.c`. An
 image is flat, sectors of 128, 256 or 512 bytes in the order track, side,
 sector, and its format is told by its size, so no two formats may have
 the same size. Mounting, new and renamed images, `DRIVES.CFG` and the
 drive sets then work in that directory as they do in `/DISKS80`.
+
+The mount panel (`src/ui/drivepanel.h`) is the same for every program:
+SET-UP's [Drives panel](../cpm/drives.md#the-drives-panel) is the CP/M
+machine's. It offers each drive the images it takes, and after a change
+to a fixed drive tells the program to restart the machine.
 
 The machine's disk controller asks for a sector by track, side and
 number and gets its data and its attributes (size, density, whether it

@@ -199,7 +199,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Core 0** runs the main loop: UART RX ring -> telnet filter -> vtparse
   -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
   -> in CP/M mode the Z80 through the runner (below), by default free
-  running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big scratch arrays are static.
+  running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big
+  scratch arrays are static. (Scratch Y below it is empty, so 4 KB before
+  it hits anything; main + a panel drawn from the main loop take ~2.5 KB.)
 - Video modes have IDs (`src/video/video_mode.h`), all in the Display
   setting (and hstx_test's keys 1-6, gfxtest's M): 640x480, 720x400,
   720x480 and 720x576 have 80 columns of 8x16 only and no logo, text rows
@@ -314,7 +316,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   picosim's BIOSes cannot write over an HD as a floppy.
 - **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
-  8's format numbers); callers ask for sectors by track, side, number and
+  8's format numbers), with its drives as slots: label (the key in
+  DRIVES.CFG and the sets), formats taken, the machine's unit number,
+  fixed or not; `drivepanel` is every program's mount panel. Callers ask for sectors by track, side, number and
   attributes, never file offsets (a richer image may come behind them).
   drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
   Mounted files use FatFs's fast seek (a 16-word cluster map each): they
@@ -354,11 +358,11 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-12) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007db10 | ~7.2 KB |
-| feather-rp2350-hstx | 0x2007db30 | ~7.2 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e4c0 | ~4.8 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x2006620c | ~101 KB |
-| frankless | 0x2006a92c | ~84 KB |
+| pico2-dvi-sock | 0x2007dbf8 | ~7.0 KB |
+| feather-rp2350-hstx | 0x2007dc18 | ~7.0 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e5a8 | ~4.6 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x200662f4 | ~101 KB |
+| frankless | 0x2006a984 | ~84 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

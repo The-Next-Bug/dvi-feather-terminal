@@ -29,6 +29,23 @@ unsigned drives_count(void) {
 	return config->drives;
 }
 
+const drives_slot_t *drives_slot(unsigned d) {
+	return d < config->drives ? &config->slots[d] : NULL;
+}
+
+unsigned drives_of_unit(unsigned unit) {
+	for (unsigned d = 0; d < config->drives; ++d) {
+		if (config->slots[d].unit == unit) {
+			return d;
+		}
+	}
+	return DRIVES;
+}
+
+bool drives_takes(unsigned d, drives_format_t f) {
+	return d < config->drives && drives_geometry(f) && config->slots[d].formats & DRIVES_TAKES(f);
+}
+
 const char *drives_dir(void) {
 	return config->dir;
 }
@@ -137,6 +154,9 @@ drives_result_t drives_mount(unsigned d, const char *name) {
 		if (!ramdisk.format) {
 			return DRIVES_NOT_FOUND;
 		}
+		if (!drives_takes(d, ramdisk.format)) {
+			return DRIVES_WRONG_KIND;
+		}
 		mounted(d, upper, ramdisk.format, ramdisk.memory);
 		return DRIVES_OK;
 	}
@@ -154,9 +174,9 @@ drives_result_t drives_mount(unsigned d, const char *name) {
 		return DRIVES_IO_ERROR;
 	}
 	drives_format_t f = format_of_size(f_size(file));
-	if (f == DRIVES_NONE) {
+	if (!drives_takes(d, f)) {
 		f_close(file);
-		return DRIVES_BAD_IMAGE;
+		return f ? DRIVES_WRONG_KIND : DRIVES_BAD_IMAGE;
 	}
 	map_clusters(d);
 	mounted(d, upper, f, NULL);
@@ -185,9 +205,9 @@ void drives_unmount_all(void) {
 bool drives_mount_defaults(void) {
 	bool empty = false;
 	for (unsigned d = 0; d < config->drives; ++d) {
-		if (config->defaults[d] && !drives_name(d)) {
+		if (config->slots[d].image && !drives_name(d)) {
 			empty = true;
-			drives_mount(d, config->defaults[d]);
+			drives_mount(d, config->slots[d].image);
 		}
 	}
 	return empty;

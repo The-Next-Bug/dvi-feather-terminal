@@ -291,7 +291,7 @@ static void test_drive_panel(void) {
 	CHECK_EQ(drives_mount(5, "HD4"), DRIVES_OK);
 	write_file("/DISKS80/SHORT.DSK", "x");
 	static drivepanel_t p;
-	drivepanel_open(&p);
+	drivepanel_open(&p, &monitor_drivepanel_text);
 	// On the card: CPM22 CPM31 CPM32 CPM3GEN EMPTY F83 HD4 HD8 MPM1 MPM2
 	// SHORT WS4 Z80TESTS (sorted).
 	CHECK_EQ(p.n_images, 13);
@@ -342,7 +342,7 @@ static void test_drive_panel(void) {
 	CHECK(strcmp(drives_name(4), "HD8") == 0);
 
 	// A bad image fails to mount.
-	drivepanel_open(&p);
+	drivepanel_open(&p, &monitor_drivepanel_text);
 	p.drive = 7;
 	p.choice[7] = 10; // SHORT
 	CHECK_EQ(drivepanel_apply(&p, &failed), 1);
@@ -350,7 +350,7 @@ static void test_drive_panel(void) {
 	CHECK(drives_name(7) == NULL);
 
 	// Escape goes back.
-	drivepanel_open(&p);
+	drivepanel_open(&p, &monitor_drivepanel_text);
 	CHECK_EQ(panel_keys(&p, "\x1b"), DRIVEPANEL_NONE);
 	CHECK_EQ(drivepanel_tick(&p, DRIVEPANEL_ESC_TIMEOUT_MS), DRIVEPANEL_CANCEL);
 }
@@ -381,7 +381,7 @@ static void test_drive_sets(void) {
 	for (unsigned d = 0; d < DRIVES; ++d) {
 		strcpy(before[d], drives_name(d) ? drives_name(d) : "");
 	}
-	drivepanel_open(&p);
+	drivepanel_open(&p, &monitor_drivepanel_text);
 	CHECK_EQ(p.n_sets, 0);
 	CHECK(panel_row_has(&p, 1, "no sets on the card yet"));
 	CHECK_EQ(panel_keys(&p, "\x1b[A"), DRIVEPANEL_REDRAW); // up from A: to the Set row
@@ -410,7 +410,7 @@ static void test_drive_sets(void) {
 	// One written on a PC: any order, lower case, blanks, an image that is
 	// not on the card.
 	write_file("/DISKS80/SETS/OTHER.SET", "b = cpm32\nA=CPM31\r\nC=NOSUCH\r\nH=\r\n");
-	drivepanel_open(&p);
+	drivepanel_open(&p, &monitor_drivepanel_text);
 	CHECK_EQ(p.n_sets, 2);
 	CHECK(strcmp(p.sets[1], "OTHER") == 0);
 	CHECK_EQ(p.set, 0); // the drives are MY22
@@ -434,7 +434,7 @@ static void test_drive_sets(void) {
 	CHECK(!failed);
 	CHECK(strcmp(drives_name(0), "CPM31") == 0);
 	CHECK(drives_name(2) == NULL);
-	drivepanel_open(&p);
+	drivepanel_open(&p, &monitor_drivepanel_text);
 	CHECK_EQ(p.set, 1); // as mounted
 
 	// R asks first; only Y removes. Delete (ESC [ 3 ~) asks too.
@@ -955,7 +955,7 @@ static void test_monitor_fresh_card(void) {
 	CHECK(drives_set_write("BIGSET", set));
 	CHECK_EQ(keys("mdbig\r"), MONITOR_NONE);
 	static drivepanel_t p;
-	drivepanel_open(&p);
+	drivepanel_open(&p, &monitor_drivepanel_text);
 	CHECK(panel_row_has(&p, 0, "Tab: the disks"));
 	CHECK_EQ(panel_keys(&p, "\x1b[B\x1b[B\x1b[B\x1b[B \t"), DRIVEPANEL_REDRAW); // E: a choice, not applied
 	CHECK(p.disks_page);
@@ -3282,7 +3282,7 @@ static void test_ramdisk(void) {
 
 	// The Drives panel: in the list, said to be in PSRAM.
 	static drivepanel_t p;
-	drivepanel_open(&p);
+	drivepanel_open(&p, &monitor_drivepanel_text);
 	CHECK(p.choice[2] >= 0 && strcmp(p.images[p.choice[2]], "RAMDISK") == 0);
 	CHECK(panel_row_has(&p, 4, "4 MB disk in PSRAM, lost at power-off"));
 	// Its Disks page: listed, neither renamed nor deleted (bd 5rq).
