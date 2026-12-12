@@ -315,10 +315,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
   8's format numbers); callers ask for sectors by track, side, number and
-  attributes, never file offsets (a richer TRS-80 image may come). drives.c
-  (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold. Mounted
-  files use FatFs's fast seek (a 16-word cluster map each): they must not
-  grow or be rewritten while mounted.
+  attributes, never file offsets (a richer image may come behind them).
+  drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
+  Mounted files use FatFs's fast seek (a 16-word cluster map each): they
+  must not grow or be rewritten while mounted.
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
   `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into

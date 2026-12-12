@@ -1,8 +1,9 @@
 # Idea: other firmwares on the same hardware (TRS-80, x86/DOS)
 
 Status: analysis only (2026-12-07), branch multi-firmware. The gaps
-below are filed in bd as epic c0e (c0e.1-c0e.10 = P1-P10). Nothing has
-been built. Figures are from the Sock build at fbebfdb unless noted;
+below are filed in bd as epic c0e (c0e.1-c0e.10 = P1-P10), which holds
+only what any emulated machine needs; a machine's own work goes in its
+own epic. What has been built since is said at each gap. Figures are from the Sock build at fbebfdb unless noted;
 measure again before relying on them.
 
 The user wants firmwares besides the DVI terminal / Z80 machine, built
@@ -191,11 +192,9 @@ would be a separate project.
   identified by checksum (romfile). FatFs's fast seek is on: measured, a
   random sector cost 2.4 to 7 card reads on the 8 MB CP/M disks and 43 on
   a 504 MB image, now 1 (an image in more than 7 pieces is read without
-  it: a PC firmware may want a larger cluster map, in PSRAM). Left for the
-  TRS-80 (c0e.8.5): JV1/JV3/DMK images converted on the host, and perhaps
-  a richer image, as a flat one loses address marks and mixed density. So
-  drives are asked for a sector with its attributes, never for a file
-  offset, and a richer format can go behind that.
+  it: a PC firmware may want a larger cluster map, in PSRAM). Drives are
+  asked for a sector with its attributes, never for a file offset, so a
+  machine that needs a richer image can put one behind that.
 - P9 Sound as a timed stream: the mixer knows the bell and the AY.
   Needed: a sample-source interface, and timestamped 1-bit edges (Model
   4 port 90h; the PC speaker through the timer chip and port 61h) turned
@@ -214,6 +213,9 @@ guests need them. The whole frank-386 build is not being pulled in, only
 its framebuffer/composer idea.
 
 ## TRS-80 Model III/4: its own work
+
+Epic k3o, deferred until the platform is ready (user, 2026-12-12); its
+disk images and their converter are k3o.1.
 
 - Z80: z80pack's core in a second configuration (its own sim/simmem/
   simio headers, built with dvt_rebuild). Its CPU state is globals: one
