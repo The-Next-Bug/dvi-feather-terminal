@@ -3256,6 +3256,7 @@ static void test_mpm_psram(void) {
 // blank at first, kept over unmounts; CP/M 2.2 writes a file to it.
 static void test_ramdisk(void) {
 	card();
+	monitor_start(&monitor_platform, false, 0); // the Drives panel asks it about the card
 	CHECK_EQ(drives_format_fit(0), DRIVES_NONE);
 	CHECK_EQ(drives_format_fit(drives_geometry(DRIVES_FLOPPY)->size - 1), DRIVES_NONE);
 	CHECK_EQ(drives_format_fit(drives_geometry(DRIVES_FLOPPY)->size), DRIVES_FLOPPY);
