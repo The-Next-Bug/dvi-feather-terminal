@@ -1,9 +1,10 @@
 # Storage the machine sees, over FatFs: the .DSK images on drives A-H
 # (cpmdisks.c: what they are; drives.c: sector I/O; drivemount.c: mounting;
-# drivecfg.c: the image list, DRIVES.CFG, the named sets), the
-# built-in images the monitor installs (diskimg.c, generated data), the file
-# transfer device's /XFER (xfer.c), which USB stick is volume 1
-# (usbvol.c) and formatting the card (sdformat.c).
+# drivecfg.c: the image list, DRIVES.CFG, the named sets), the built-in
+# images the monitor installs (diskimg.c, generated data), the file
+# transfer device's /XFER (xfer.c), a guest's ROMs on the card (romfile.c),
+# which USB stick is volume 1 (usbvol.c) and formatting the card
+# (sdformat.c).
 set(GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
 include(diskimg.cmake)
 
@@ -13,6 +14,7 @@ add_library(dvt_disks STATIC
   drivecfg.c
   drivemount.c
   drives.c
+  romfile.c
   sdformat.c
   usbvol.c
   xfer.c

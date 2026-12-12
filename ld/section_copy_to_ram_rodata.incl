@@ -39,6 +39,7 @@ SECTIONS
         *libdvt_disks.a:cpmdisks.c.o(.text* .rodata*)
         *libdvt_disks.a:drivecfg.c.o(.text* .rodata*)
         *libdvt_disks.a:drivemount.c.o(.text* .rodata*)
+        *libdvt_disks.a:romfile.c.o(.text* .rodata*)
         *libdvt_screen.a:palette.c.o(.text* .rodata*)
         *libdvt_disks.a:xfer.c.o(.text* .rodata*)
         *libdvt_storage.a:usbmsc.c.o(.text* .rodata*)

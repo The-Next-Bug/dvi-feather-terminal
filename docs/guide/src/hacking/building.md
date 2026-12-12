@@ -112,6 +112,30 @@ and the flash's new timing nothing may run from flash; that window is in
 `system_start`, which `scripts/check_sram_only.py` checks in every
 program that links it.
 
+### A program's disks and ROMs
+
+A program with an emulated machine describes its disks once, at the
+start, with `drives_init` (`src/disks/drives.h`): the directory on the
+card, the images' extension, the number of drives (up to 8), the
+formats, what a new disk is filled with, and the images mounted when
+nothing is saved. The CP/M machine's description is `cpmdisks.c`. An
+image is flat, sectors of 128, 256 or 512 bytes in the order track, side,
+sector, and its format is told by its size, so no two formats may have
+the same size. Mounting, new and renamed images, `DRIVES.CFG` and the
+drive sets then work in that directory as they do in `/DISKS80`.
+
+The machine's disk controller asks for a sector by track, side and
+number and gets its data and its attributes (size, density, whether it
+has a deleted-data mark), never a place in the file. Writing a sector
+with attributes a flat image cannot keep is refused, and the caller
+decides what to do.
+
+ROMs that cannot be shipped with a program are the user's to put on the
+card. `rom_load` (`src/disks/romfile.h`) looks for them in the program's
+directory and knows them by size and CRC-32, whatever the files are
+called; `rom_message` says which was found, or what is wrong. No program
+uses it yet.
+
 ### keyview
 
 `keyview` is a hardware check for USB keyboards, and the second program

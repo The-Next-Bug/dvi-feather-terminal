@@ -110,6 +110,8 @@ unit_test(xfer dvt_disks)
 target_sources(test_xfer PRIVATE diskio_ram.c)
 unit_test(drives dvt_disks)
 target_sources(test_drives PRIVATE diskio_ram.c)
+unit_test(romfile dvt_disks)
+target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)
 # Its own sparse disk (any card size) as drive 0.
 unit_test(sdformat dvt_disks)
