@@ -100,6 +100,16 @@ bool drives_normalize(const char *in, char out[DRIVES_NAME_MAX + 1]) {
 	return strpbrk(out, "./\\:*? ") == NULL;
 }
 
+// Map the clusters of drive d's file for fast seeks, if they fit.
+static void map_clusters(unsigned d) {
+	drive_t *v = &drives_table[d];
+	v->map[0] = DRIVE_MAP_WORDS;
+	v->file.cltbl = v->map;
+	if (f_lseek(&v->file, CREATE_LINKMAP) != FR_OK) {
+		v->file.cltbl = NULL;
+	}
+}
+
 // Drive d has the image upper of format f: in memory ram, or its file open.
 static void mounted(unsigned d, const char *upper, drives_format_t f, uint8_t *ram) {
 	drive_t *v = &drives_table[d];
@@ -148,6 +158,7 @@ drives_result_t drives_mount(unsigned d, const char *name) {
 		f_close(file);
 		return DRIVES_BAD_IMAGE;
 	}
+	map_clusters(d);
 	mounted(d, upper, f, NULL);
 	return DRIVES_OK;
 }

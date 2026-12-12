@@ -255,11 +255,62 @@ static void test_pc(void) {
 	CHECK_EQ(drives_mount(0, "DOS"), DRIVES_NOT_FOUND); // /PC's, not /TRS80's
 }
 
+// Reads all over the drive in slot d: what they cost the card.
+static unsigned random_reads(unsigned d, unsigned n) {
+	const drives_geometry_t *g = drives_geometry(drives_format(d));
+	uint8_t buf[512];
+	uint32_t r = 1;
+	diskio_ram_reads();
+	for (unsigned i = 0; i < n; ++i) {
+		r = r * 1103515245u + 12345u;
+		uint32_t at = (r >> 8) % (g->size / g->sector_size);
+		CHECK_EQ(drives_read_sector(d, at / g->sectors / g->sides, at / g->sectors % g->sides,
+			at % g->sectors + g->first_sector, buf, sizeof buf, NULL), DRIVES_ST_OK);
+	}
+	return diskio_ram_reads();
+}
+
+// A seek costs no FAT reads (fast seek), and an image in more pieces than
+// the map has room for works all the same.
+static void test_seeks(void) {
+	card();
+	drives_init(&pc);
+	CHECK_EQ(drives_create("C", P_HD, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(0, "C"), DRIVES_OK);
+	CHECK(random_reads(0, 1000) <= 1000);
+
+	// A few pieces, then many: two files grown in turns.
+	static const struct {
+		const char *name, *path;
+		unsigned piece;
+		bool mapped;
+	} files[] = {{"FEW", "/PC/FEW.IMG", 90 * 1024, true}, {"MANY", "/PC/MANY.IMG", 2048, false}};
+	for (unsigned i = 0; i < 2; ++i) {
+		FIL f, other;
+		CHECK_EQ(f_open(&f, files[i].path, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+		CHECK_EQ(f_open(&other, "/OTHER", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+		for (uint32_t done = 0; done < pc_geometry[P_360 - 1].size;) {
+			uint32_t left = pc_geometry[P_360 - 1].size - done;
+			done += left < files[i].piece ? left : files[i].piece;
+			CHECK_EQ(f_lseek(&f, done), FR_OK); // grows it
+			CHECK_EQ(f_lseek(&other, f_size(&other) + 512), FR_OK);
+			CHECK_EQ(f_sync(&f), FR_OK);
+			CHECK_EQ(f_sync(&other), FR_OK);
+		}
+		f_close(&f);
+		f_close(&other);
+		CHECK_EQ(drives_mount(1, files[i].name), DRIVES_OK);
+		CHECK((random_reads(1, 1000) <= 1000) == files[i].mapped);
+		check_layout(1, files[i].path);
+	}
+}
+
 int main(void) {
 	RUN(test_no_description);
 	RUN(test_trs80);
 	RUN(test_trs80_config);
 	RUN(test_pc);
+	RUN(test_seeks);
 	drives_unmount_all();
 	diskio_ram_free();
 	return tests_done();

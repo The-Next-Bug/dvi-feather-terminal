@@ -6,6 +6,7 @@ ChaN's FatFs (http://elm-chan.org/fsw/ff/), from `ff15a.zip`
 `ff.c`, `ff.h`, `diskio.h`, `ffconf.h`.
 
 `ffconf.h` changes from the release: `FF_USE_FIND 1` (listing disk images),
+`FF_USE_FASTSEEK 1` (seeks in disk images without reading the FAT),
 `FF_USE_MKFS 1` (host tests; formatting a card), `FF_CODE_PAGE 437`,
 `FF_FS_NORTC 1` with 2026-01-01 as the fixed file date, `FF_VOLUMES 2`
 (0: the SD card, 1: a USB stick), `FF_FS_TINY 1`
