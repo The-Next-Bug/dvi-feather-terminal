@@ -31,6 +31,10 @@ Don't change a drive a program is using.
 
 F12 opens SET-UP; **D** opens the Drives panel: what is mounted on A-H, and
 a way to change it. With no disks on the card it opens on its Disks page.
+[Setting up an SD card](new-card.md) goes through the common jobs step by
+step.
+
+![The Drives panel](../images/generated/drivepanel.png)
 
 | Key | Action |
 |---|---|
@@ -47,6 +51,8 @@ a way to change it. With no disks on the card it opens on its Disks page.
 Tab in the Drives panel switches to a list of every disk image on the
 card (and the RAM disk), with its format and the drive it is mounted on;
 Tab again goes back to the drives.
+
+![The Disks page](../images/generated/diskspanel.png)
 
 | Key | Action |
 |---|---|
@@ -96,10 +102,12 @@ missing, for [WordStar's temporary files](wordstar.md#temporary-files-on-h)).
 **F** on the [Disks page](#the-disks-page), for a new card or one the
 monitor cannot read ("no FAT file system"). Everything on the card is lost,
 so it asks you to type `FORMAT` and Return first (Esc or anything else
-leaves the card alone). A running CP/M is stopped when SET-UP closes. The format follows the
-card's size: up to 2 GB FAT16 (FAT12 on the smallest), FAT32 above it (4 KB
-clusters below 4 GB, 32 KB up to 64 GB, 64 KB beyond), in one partition
-with the clusters on 4 MB boundaries, as the SD Association lays cards out.
+leaves the card alone). A running CP/M is stopped when SET-UP closes.
+
+The format follows the card's size: up to 2 GB FAT16 (FAT12 on the
+smallest), FAT32 above it (4 KB clusters below 4 GB, 32 KB up to 64 GB,
+64 KB beyond), in one partition with the clusters on 4 MB boundaries, as
+the SD Association lays cards out.
 Cards over 32 GB get FAT32 rather than exFAT, which the firmware does not
 read; PCs read FAT32 cards of any size. A large card takes some seconds.
 Then **I** puts the built-in disks on it.
@@ -120,17 +128,17 @@ E=HD8
 ```
 
 Drives left out are empty; a disk not on the card is left out (the panel
-says how many). Installing the built-in disks (**I**) writes four to start with,
-`CPM22`, `CPM3`, `MPM` and `WS4`, if they are missing; after that they are yours to
-change or remove. At most 16 sets.
+says how many). Installing the built-in disks (**I**) writes four to start
+with, `CPM22`, `CPM3`, `MPM` and `WS4`, if they are missing; after that
+they are yours to change or remove. At most 16 sets.
 
 ## The RAM disk
 
 On boards with PSRAM (`frankless`, `feather-rp2350-hstx-psram` and its
 Adalogger variant) the PSRAM left over after the Z80's banks is a drive
-image named `RAMDISK`, in the panel's list and the monitor's
-**L** (also without a card), beside the card's images. It is the largest
-format that fits: a 4 MB hard disk with an 8 MB PSRAM (an 8 MB one with
+image named `RAMDISK`, in the panel's list and the monitor's **L** (also
+without a card), beside the card's images. It is the largest format that
+fits: a 4 MB hard disk with an 8 MB PSRAM (an 8 MB one with
 16 MB); the start-up lines say which.
 
 It is fast and wears nothing, but it starts blank at power-on and every

@@ -18,6 +18,9 @@ Changing Mode saves and restarts the board.
    and **I** to install the built-in disks onto the card. Esc twice goes
    back to the monitor; Return boots CP/M 2.2 from drive A.
 
+[Setting up an SD card](new-card.md) goes through this step by step, with
+pictures, and on to starting the other systems.
+
 ```
 A>DIR
 A: ASM      COM : BYE      COM : DDT      COM : DUMP     COM

@@ -56,9 +56,9 @@ unit_test(palette dvt_screen)
 unit_test(raster dvt_render dvt_ui)
 # The user guide's screenshots and settings tables (docs/guide/gen/docgen.c,
 # run by scripts/docs.sh; bd 1ay): built with the tests, not one of them.
-add_executable(docgen ${CMAKE_CURRENT_LIST_DIR}/../docs/guide/gen/docgen.c)
+add_executable(docgen ${CMAKE_CURRENT_LIST_DIR}/../docs/guide/gen/docgen.c diskio_ram.c)
 target_link_libraries(docgen dvt_ui dvt_term dvt_render dvt_settings dvt_clock dvt_screen)
-target_include_directories(docgen PRIVATE ${SRC})
+target_include_directories(docgen PRIVATE ${SRC} ${CMAKE_CURRENT_LIST_DIR})
 target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(runner dvt_runner)

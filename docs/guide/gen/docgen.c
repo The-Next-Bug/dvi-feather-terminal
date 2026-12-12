@@ -18,11 +18,16 @@
 #include <string.h>
 
 #include "clockpanel.h"
+#include "cpmdisks.h"
 #include "printpanel.h"
 #include "datetime.h"
 #include "demo.h"
+#include "diskio_ram.h"
+#include "drivepanel.h"
+#include "monitor.h"
 #include "palette.h"
 #include "raster.h"
+#include "scratch.h"
 #include "screen.h"
 #include "settings.h"
 #include "setup.h"
@@ -279,6 +284,130 @@ static void shot_display_prompt(void) {
 	write_ppm("display-prompt.ppm", false);
 }
 
+// ---- the CP/M machine's card (cpm/new-card.md, cpm/drives.md): the real
+// monitor and Drives panel on a blank card in RAM, set up as a user would ----
+
+#define CARD_SECTORS (64u * 1024 * 1024 / 512) // the built-in disks fit
+
+static const char *card_info(void) {
+	return "SDHC/SDXC, 29.7 GB"; // what the screens show
+}
+
+// The format a card of that size gets, not the RAM card's.
+static bool card_format_text(char *text, size_t n) {
+	snprintf(text, n, "%s, as FAT32, 32 KB clusters", card_info());
+	return true;
+}
+
+static void monitor_write(const char *text) {
+	term_puts(&term, text);
+}
+
+static const monitor_platform_t monitor_platform = {.write = monitor_write, .card_info = card_info};
+
+// FAT32, as that card gets: the RAM card is too small for it by itself.
+static bool card_format(uint8_t *buf) {
+	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
+	drives_unmount_all();
+	f_unmount("");
+	bool ok = f_mkfs("", &opt, buf, SCRATCH_SIZE) == FR_OK;
+	monitor_start(&monitor_platform, false, 0); // mounts it
+	return ok;
+}
+
+static void start_monitor(void) {
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	colors = settings_colors(&settings);
+	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
+	term_init(&term, &screen, 0, TERM_ROWS);
+}
+
+// status.c's line in CP/M mode.
+static void monitor_status(void) {
+	char letters[2 * DRIVES + 1];
+	for (unsigned d = 0; d < DRIVES; ++d) {
+		letters[2 * d] = ' ';
+		letters[2 * d + 1] = drives_name(d) ? (char)('A' + d) : '-';
+	}
+	letters[2 * DRIVES] = '\0';
+	char text[SCREEN_MAX_COLS + 1];
+	snprintf(text, sizeof text, " CP/M |%s | monitor | kbd | %s", letters, BUILD);
+	draw_status(text);
+}
+
+static void shot_drivepanel(const drivepanel_t *p, const char *name) {
+	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
+		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
+	drivepanel_draw(p, &screen, SETUP_TOP + SETUP_ROWS - DRIVEPANEL_ROWS, PALETTE_TEXT, PALETTE_BACKGROUND,
+		colors.status_bg);
+	monitor_status();
+	write_ppm(name, false);
+}
+
+static void panel_keys(drivepanel_t *p, const char *keys, drivepanel_action_t want) {
+	drivepanel_action_t a = DRIVEPANEL_NONE;
+	for (const char *k = keys; *k; ++k) {
+		a = drivepanel_input(p, (uint8_t)*k, 0);
+	}
+	if (a != want) {
+		fprintf(stderr, "docgen: the Drives panel answered \"%s\" with %d, not %d: %s\n", keys, (int)a, (int)want,
+			p->message ? p->message : "");
+		exit(1);
+	}
+}
+
+// The install's picture, part of the way through a large disk.
+static void install_show(const drivepanel_t *p) {
+	if (p->message && strcmp(p->message, "Writing CPM32: 40%") == 0) {
+		shot_drivepanel(p, "card-install.ppm");
+	}
+}
+
+static void shot_card(void) {
+	static drivepanel_t p;
+	static const drivepanel_progress_t progress = {NULL, install_show};
+	drivepanel_program_t program = monitor_drivepanel;
+	program.card = card_format_text;
+	program.format = card_format;
+
+	diskio_ram_init(CARD_SECTORS);
+	drives_init(&cpm_disks);
+	start_monitor();
+	monitor_start(&monitor_platform, false, 0);
+	monitor_status();
+	write_ppm("card-new.ppm", true);
+
+	drivepanel_open(&p, &program);
+	panel_keys(&p, "fFORMAT", DRIVEPANEL_REDRAW);
+	shot_drivepanel(&p, "card-format.ppm");
+	panel_keys(&p, "\r", DRIVEPANEL_FORMAT);
+	start_monitor();
+	drivepanel_format(&p, &progress);
+	panel_keys(&p, "i", DRIVEPANEL_INSTALL);
+	drivepanel_install(&p, &progress);
+	if (strncmp(p.message, "Installed", 9) != 0) {
+		fprintf(stderr, "docgen: the built-in disks: %s\n", p.message);
+		exit(1);
+	}
+	start_monitor();
+	monitor_start(&monitor_platform, false, 0);
+	shot_drivepanel(&p, "diskspanel.ppm");
+
+	// The CP/M 3 set picked on the Set row.
+	drivepanel_open(&p, &program);
+	panel_keys(&p, "\x1b[A\x1b[C", DRIVEPANEL_REDRAW);
+	shot_drivepanel(&p, "drivepanel.ppm");
+
+	start_monitor();
+	monitor_start(&monitor_platform, false, 0);
+	monitor_status();
+	write_ppm("card-ready.ppm", true);
+	drives_unmount_all();
+	f_unmount("");
+	diskio_ram_free();
+}
+
 // The 256 glyph codes as a 16 x 16 table, at cols (the layout's font).
 static void shot_charset(unsigned width, unsigned cols, const char *name) {
 	raster_set_size(width, RASTER_MAX_HEIGHT);
@@ -329,6 +458,7 @@ int main(int argc, char **argv) {
 	shot_printpanel();
 	shot_telnetpanel();
 	shot_display_prompt();
+	shot_card();
 	shot_charset(RASTER_WIDTH_1024, 80, "charset-80.ppm");
 	shot_charset(RASTER_WIDTH_1024, 132, "charset-132.ppm");
 	return 0;

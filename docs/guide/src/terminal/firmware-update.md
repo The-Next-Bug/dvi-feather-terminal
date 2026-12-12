@@ -22,7 +22,9 @@ mode, without a PC.
    3. copies the image over the running firmware (a few seconds; the screen
       says not to power off) and restarts with it.
 
-The settings are kept.
+The settings are kept. So are the CP/M disks on the card: to get the new
+firmware's versions of the built-in ones,
+[install them again](../cpm/new-card.md#after-a-firmware-update).
 
 ## Changing to another firmware
 

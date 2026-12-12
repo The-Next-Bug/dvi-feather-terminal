@@ -14,4 +14,6 @@ comes back when the machine stops (`BYE`, an error) and from SET-UP's
 | **C** | check the card again (after changing it) |
 | **F12** | SET-UP. Its **D** is the [Drives panel](drives.md#the-drives-panel), which mounts disks, makes new ones, installs the [built-in ones](drives.md#the-built-in-disks-i) and [formats the card](drives.md#formatting-the-card-f); **U** is the [firmware update](../terminal/firmware-update.md) |
 
+For a new card see [Setting up an SD card](new-card.md).
+
 When SET-UP closes after the drives changed, the monitor shows them again.
