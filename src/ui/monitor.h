@@ -2,9 +2,10 @@
 #define MONITOR_H
 
 // The Z80 machine's monitor: the menu shown in CP/M mode before booting and
-// when the CPU stops. It mounts the SD card, keeps the drive assignments
-// (/DISKS80/DRIVES.CFG), installs the built-in disk images, formats the
-// card (sdformat.h), boots and runs the speed test. Portable C (FatFs, machine.h), host-tested; the terminal
+// when the CPU stops. It mounts the SD card and the drives as saved
+// (/DISKS80/DRIVES.CFG), boots and runs the speed test. The work on disks
+// and the card is the Drives panel's (bd c0e.10.5), with the hooks here.
+// Portable C (FatFs, machine.h), host-tested; the terminal
 // (apps/terminal/cpm_glue.c) feeds it keys and runs the CPU when it says
 // so.
 //
@@ -25,15 +26,8 @@ typedef struct {
 	const char *(*card_info)(void);
 	// The card's pins, shown when none is found (NULL: not shown).
 	const char *card_pins;
-	// Show the console's text so far (NULL: nothing to do). Called during
-	// long operations, which hold up the caller's main loop.
-	void (*flush)(void);
 	// What the USB host sees, shown under the card (NULL: no USB host).
 	const char *(*usb_info)(void);
-	// A long operation is still making progress (NULL: nothing to do).
-	// Called after every chunk written, so the caller's hang check does
-	// not take a big disk image for a hang (bd fhu.3).
-	void (*busy)(void);
 } monitor_platform_t;
 
 typedef enum {
@@ -51,10 +45,16 @@ void monitor_start(const monitor_platform_t *platform, bool autoboot, uint32_t n
 // can carry on.
 void monitor_enter(const char *reason, bool can_resume);
 
+// SET-UP closed over the monitor, or stops the CPU, after its Drives panel
+// changed the drives: show the menu again as they are now. restart: disks
+// were replaced or are gone, so there is nothing to resume.
+void monitor_drives_changed(bool restart);
+
 monitor_action_t monitor_key(uint8_t c, uint32_t now_ms);
 
-// The Drives panel's words for the CP/M machine (drivepanel_open).
-extern const drivepanel_text_t monitor_drivepanel_text;
+// The Drives panel for the CP/M machine (drivepanel_open), once
+// monitor_start ran.
+extern const drivepanel_program_t monitor_drivepanel;
 
 // The SD card's file system object (FatFs volume 0), mounted by the
 // monitor. Terminal mode has no monitor, so SET-UP's firmware panel mounts

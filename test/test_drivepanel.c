@@ -33,7 +33,8 @@ static const drives_config_t config = {
 	.geometry = geometry,
 	.slots = slots,
 };
-static const drivepanel_text_t text = {"The PC's drives", "The PC's disks", "None yet: N makes one"};
+static const drivepanel_program_t text = {.drives_title = "The PC's drives", .disks_title = "The PC's disks",
+	.no_disks = "None yet: N makes one"};
 
 static FATFS fs;
 static uint8_t buf[4096];
@@ -66,7 +67,7 @@ static drivepanel_action_t keys(const char *k) {
 	return last;
 }
 
-static bool row_has(unsigned row, const char *want) {
+static bool find_in_row(unsigned row, const char *want, bool quiet) {
 	static screen_t s;
 	screen_init(&s, 80, 0x3f, 0);
 	drivepanel_draw(&p, &s, 0, 0x3f, 0, 0x0c);
@@ -74,11 +75,19 @@ static bool row_has(unsigned row, const char *want) {
 	for (unsigned c = 0; c < 80; ++c) {
 		line[c] = (char)screen_glyph(&s, c, row);
 	}
-	if (!strstr(line, want)) {
+	bool found = strstr(line, want) != NULL;
+	if (!found && !quiet) {
 		fprintf(stderr, "row %u: no \"%s\" in \"%s\"\n", row, want, line);
-		return false;
 	}
-	return true;
+	return found;
+}
+
+static bool row_has(unsigned row, const char *want) {
+	return find_in_row(row, want, false);
+}
+
+static bool row_has_quiet(unsigned row, const char *want) {
+	return find_in_row(row, want, true);
 }
 
 static const char *choice(unsigned d) {
@@ -162,7 +171,10 @@ static void count_busy(void) {
 static void test_new_disk(void) {
 	static const drivepanel_progress_t progress = {count_busy, count_show};
 	card(false);
-	keys("\t");
+	CHECK(p.disks_page); // nothing to mount
+	CHECK_EQ(keys("i"), DRIVEPANEL_NONE); // this program has no built-in disks, and leaves the card alone
+	CHECK_EQ(keys("f"), DRIVEPANEL_NONE);
+	CHECK(!row_has_quiet(DRIVEPANEL_ROWS - 2, "install"));
 	CHECK(row_has(1, "None yet: N makes one"));
 	CHECK_EQ(keys("n"), DRIVEPANEL_REDRAW);
 	CHECK_EQ(keys("\r"), DRIVEPANEL_REDRAW); // no name

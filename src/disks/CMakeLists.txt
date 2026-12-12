@@ -1,7 +1,7 @@
 # Storage the machine sees, over FatFs: the .DSK images on drives A-H
 # (cpmdisks.c: what they are; drives.c: sector I/O; drivemount.c: mounting;
 # drivecfg.c: the image list, DRIVES.CFG, the named sets), the built-in
-# images the monitor installs (diskimg.c, generated data), the file
+# images (diskimg.c, generated data; cpminstall.c installs them), the file
 # transfer device's /XFER (xfer.c), a guest's ROMs on the card (romfile.c),
 # which USB stick is volume 1 (usbvol.c) and formatting the card
 # (sdformat.c).
@@ -10,6 +10,7 @@ include(diskimg.cmake)
 
 add_library(dvt_disks STATIC
   cpmdisks.c
+  cpminstall.c
   diskimg.c
   drivecfg.c
   drivemount.c

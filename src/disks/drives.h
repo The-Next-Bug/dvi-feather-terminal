@@ -252,4 +252,12 @@ bool drives_set_write(const char *set, const char images[DRIVES][DRIVES_NAME_MAX
 
 bool drives_set_remove(const char *set);
 
+// What installing a program's built-in images on the card did, in images
+// (a drive set that could not be written counts as failed), and its
+// progress: done of total bytes of image name.
+typedef struct {
+	unsigned written, kept, failed;
+} drives_installed_t;
+typedef void (*drives_step_t)(void *ctx, const char *name, uint32_t done, uint32_t total);
+
 #endif

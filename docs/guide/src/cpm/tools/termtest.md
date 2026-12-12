@@ -24,5 +24,5 @@ One page each for:
 
 Each page says what it should look like.
 
-Install `Z80TESTS` again from the monitor (**I**) to get the latest
+Install the [built-in disks](../drives.md#the-built-in-disks-i) again (**Y**) to get the latest
 TERMTEST onto a card that already has the disk.

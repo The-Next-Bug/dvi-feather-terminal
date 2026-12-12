@@ -237,7 +237,8 @@ static void drives_feed(uint8_t c, uint32_t now) {
 	if (a == DRIVEPANEL_REDRAW) {
 		drives_draw_panel();
 	} else if (a == DRIVEPANEL_APPLY || a == DRIVEPANEL_SAVE_SET || a == DRIVEPANEL_REMOVE_SET ||
-		a == DRIVEPANEL_RENAME_DISK || a == DRIVEPANEL_DELETE_DISK || a == DRIVEPANEL_CREATE_DISK) {
+		a == DRIVEPANEL_RENAME_DISK || a == DRIVEPANEL_DELETE_DISK || a == DRIVEPANEL_CREATE_DISK ||
+		a == DRIVEPANEL_INSTALL || a == DRIVEPANEL_FORMAT) {
 		setup.drives_work = a;
 	} else if (a == DRIVEPANEL_CANCEL) {
 		setup.drives_open = false;
@@ -335,6 +336,7 @@ void setup_enter(bool from_host) {
 	setup.stereo_heard = current.sound_stereo;
 	setup.active = true;
 	setup.drives_open = false;
+	setup.drives_changed = setup.drives_restart = false;
 	setup.drives_work = DRIVEPANEL_NONE;
 	setup.fw_open = setup.fw_work = setup.fw_cancel = false;
 	setup.clock_open = setup.clock_apply = false;
@@ -355,7 +357,7 @@ void setup_enter(bool from_host) {
 
 // Put the rows back; with apply, use the edited settings now, and the width
 // if it differs (which clears the screen, as DECCOLM does).
-void setup_leave(bool apply) {
+static void close_setup(bool apply) {
 	if (!screen_stash_pop(&stash, &screen, STASH_SETUP, PALETTE_TEXT, PALETTE_BACKGROUND)) {
 		for (unsigned r = 0; r < SETUP_ROWS; ++r) { // not saved: no room
 			screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
@@ -390,6 +392,21 @@ void setup_leave(bool apply) {
 	}
 }
 
+// Close SET-UP. The CP/M machine stops if the Drives panel took its disks
+// away; the monitor shows the drives as they are now.
+void setup_leave(bool apply) {
+	close_setup(apply);
+	if (cpm.on && setup.drives_changed) {
+		if (setup.drives_restart) {
+			cpm.running = false;
+		}
+		if (!cpm.running) {
+			monitor_drives_changed(setup.drives_restart);
+		}
+	}
+	setup.drives_changed = setup.drives_restart = false;
+}
+
 static bool setup_save(void) {
 	// A new Display is kept only once confirmed after the reboot into it.
 	setup.ui.values.display_was =
@@ -409,8 +426,10 @@ static void drives_show(const drivepanel_t *p) {
 static void drives_service(void) {
 	drivepanel_action_t work = setup.drives_work;
 	setup.drives_work = DRIVEPANEL_NONE;
+	static const drivepanel_progress_t progress = {.busy = crash_heartbeat, .show = drives_show};
 	if (work == DRIVEPANEL_SAVE_SET || work == DRIVEPANEL_REMOVE_SET || work == DRIVEPANEL_RENAME_DISK ||
-		work == DRIVEPANEL_DELETE_DISK || work == DRIVEPANEL_CREATE_DISK) {
+		work == DRIVEPANEL_DELETE_DISK || work == DRIVEPANEL_CREATE_DISK || work == DRIVEPANEL_INSTALL ||
+		work == DRIVEPANEL_FORMAT) {
 		if (work == DRIVEPANEL_SAVE_SET) {
 			drivepanel_save_set(&setup.drives);
 		} else if (work == DRIVEPANEL_REMOVE_SET) {
@@ -418,16 +437,26 @@ static void drives_service(void) {
 		} else if (work == DRIVEPANEL_RENAME_DISK) {
 			drivepanel_rename_disk(&setup.drives);
 		} else if (work == DRIVEPANEL_CREATE_DISK) {
-			drivepanel_create_disk(&setup.drives,
-				&(drivepanel_progress_t){.busy = crash_heartbeat, .show = drives_show});
+			drivepanel_create_disk(&setup.drives, &progress);
+		} else if (work == DRIVEPANEL_INSTALL) {
+			drivepanel_install(&setup.drives, &progress);
+		} else if (work == DRIVEPANEL_FORMAT) {
+			drivepanel_format(&setup.drives, &progress);
 		} else {
 			drivepanel_delete_disk(&setup.drives);
 		}
+		if (work != DRIVEPANEL_SAVE_SET && work != DRIVEPANEL_REMOVE_SET) {
+			setup.drives_changed = true; // mounted ones too, perhaps
+		}
+		setup.drives_restart |= setup.drives.restart;
 		drives_draw_panel();
 	} else if (work == DRIVEPANEL_APPLY) {
 		bool failed;
 		unsigned changed = drivepanel_apply(&setup.drives, &failed);
-		drivepanel_open(&setup.drives, &monitor_drivepanel_text); // as now mounted
+		setup.drives_changed |= changed > 0;
+		setup.drives_restart |= setup.drives.restart;
+		drivepanel_open(&setup.drives, &monitor_drivepanel); // as now mounted
+		setup.drives.disks_page = false;
 		setup.drives.message = failed ? "A disk could not be mounted (not a disk image?)"
 			: changed ? "Done (under CP/M 2.2, ^C at the prompt to use the changed drives)"
 			: "No changes";
@@ -735,13 +764,16 @@ void setup_service(void) {
 		setup.print_open = true;
 		print_draw_panel();
 	} else if (a == SETUP_DRIVES) {
-		drivepanel_open(&setup.drives, &monitor_drivepanel_text);
+		drivepanel_open(&setup.drives, &monitor_drivepanel);
 		setup.drives_open = true;
 		drives_draw_panel();
 	} else if (a == SETUP_MACHINE) {
+		setup.drives_changed |= !cpm.running; // in the monitor already: its menu again
 		setup_leave(false);
-		cpm.running = false;
-		monitor_enter(NULL, true);
+		if (cpm.running) {
+			cpm.running = false;
+			monitor_enter(NULL, true);
+		}
 	} else if (a == SETUP_TELNET) {
 		setup_open_telnet(false);
 #if WIFI_MODEM

@@ -37,6 +37,7 @@ SECTIONS
         *libdvt_printer.a:*(.text* .rodata*)
         *libdvt_modem.a:*(.text* .rodata*)
         *libdvt_disks.a:cpmdisks.c.o(.text* .rodata*)
+        *libdvt_disks.a:cpminstall.c.o(.text* .rodata*)
         *libdvt_disks.a:drivecfg.c.o(.text* .rodata*)
         *libdvt_disks.a:drivemount.c.o(.text* .rodata*)
         *libdvt_disks.a:romfile.c.o(.text* .rodata*)

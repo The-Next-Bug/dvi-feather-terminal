@@ -11,7 +11,7 @@ source](../hacking/building.md#the-cpm-disks)).
 
 ## Booting
 
-Mount `CPM22` on A: (the monitor's install does) and press Return in the
+Mount `CPM22` on A: ([installing the built-in disks](drives.md#the-built-in-disks-i) does) and press Return in the
 monitor, or reset with **F11**. Drive B: is usually `Z80TESTS`.
 
 ## Everyday use

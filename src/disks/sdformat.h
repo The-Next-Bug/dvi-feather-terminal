@@ -1,7 +1,7 @@
 #ifndef SDFORMAT_H
 #define SDFORMAT_H
 
-// Formatting the SD card (the monitor's F): a FAT file system suited to
+// Formatting the SD card (the Drives panel's F): a FAT file system suited to
 // the card's size, after the SD Association's layout (FAT12/16 up to
 // 2 GB, FAT32 above, clusters on the card's erase blocks), in one MBR
 // partition. Cards over 32 GB get FAT32 rather than their exFAT, which

@@ -131,7 +131,9 @@ drive sets then work in that directory as they do in `/DISKS80`.
 The mount panel (`src/ui/drivepanel.h`) is the same for every program:
 SET-UP's [Drives panel](../cpm/drives.md#the-drives-panel) is the CP/M
 machine's. It offers each drive the images it takes, and after a change
-to a fixed drive tells the program to restart the machine.
+to a fixed drive tells the program to restart the machine. A program with
+built-in disks gives the panel hooks to install them and to format the card
+(`drivepanel_program_t`; the CP/M machine's are in `src/ui/monitor.c`).
 
 The machine's disk controller asks for a sector by track, side and
 number and gets its data and its attributes (size, density, whether it

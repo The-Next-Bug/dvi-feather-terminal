@@ -23,12 +23,12 @@ so the document gets those lines of the screen. ^J H sets another level
 until you leave WordStar (3 brings the Edit Menu back).
 
 Sources: `lib/wordstar` (the files), `src/machine/cpm/ws4/ws4_patch.py`
-(the patches below), `src/disks/diskimg.cmake` (the disk), `src/ui/monitor.c`
+(the patches below), `src/disks/diskimg.cmake` (the disk), `src/disks/cpminstall.c`
 (the `WS4` drive set).
 
 ## Running it
 
-The monitor's install (**I**) writes the `WS4` [drive set](drives.md#drive-sets):
+Installing the [built-in disks](drives.md#the-built-in-disks-i) writes the `WS4` [drive set](drives.md#drive-sets):
 
 | Drive | Disk |
 |---|---|

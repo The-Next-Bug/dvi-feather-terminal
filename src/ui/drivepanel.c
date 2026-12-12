@@ -89,14 +89,24 @@ static void read_sets(drivepanel_t *p) {
 	match_set(p);
 }
 
-void drivepanel_open(drivepanel_t *p, const drivepanel_text_t *text) {
+// No disks but the RAM disk.
+static bool card_empty(const drivepanel_t *p) {
+	return p->n_images == 0 || (p->n_images == 1 && strcmp(p->images[0], DRIVES_RAMDISK) == 0);
+}
+
+static const char *card_problem(const drivepanel_t *p) {
+	return p->program->card_problem ? p->program->card_problem() : NULL;
+}
+
+void drivepanel_open(drivepanel_t *p, const drivepanel_program_t *program) {
 	memset(p, 0, sizeof *p);
-	p->text = text;
+	p->program = program;
 	read_images(p);
 	for (unsigned d = 0; d < DRIVES; ++d) {
 		p->choice[d] = p->mounted[d] = index_of(p, drives_name(d));
 	}
 	read_sets(p);
+	p->disks_page = card_empty(p);
 }
 
 // ---- the Disks page (bd 5rq) ----
@@ -161,6 +171,35 @@ static void start_disk_prompt(drivepanel_t *p, drivepanel_prompt_t prompt) {
 		p->prompt = prompt;
 		strcpy(p->name, prompt == DRIVEPANEL_PROMPT_RENAME ? p->images[p->disk] : "");
 	}
+}
+
+// N, I or F: the prompt, the work, or why not.
+static drivepanel_action_t start_card_job(drivepanel_t *p, uint8_t c) {
+	const drivepanel_program_t *prog = p->program;
+	const char *problem = card_problem(p);
+	char card[48];
+	p->name[0] = '\0';
+	if (c == 'F') {
+		if (prog->card(card, sizeof card)) {
+			p->prompt = DRIVEPANEL_PROMPT_CARD;
+		} else {
+			p->message = "No card to format";
+		}
+	} else if (problem) {
+		p->message = problem;
+	} else if (c == 'N') {
+		p->prompt = DRIVEPANEL_PROMPT_NEW;
+	} else {
+		p->replace = false;
+		for (unsigned i = 0; i < p->n_images; ++i) {
+			if (prog->builtin(p->images[i])) {
+				p->prompt = DRIVEPANEL_PROMPT_REPLACE;
+				return DRIVEPANEL_REDRAW;
+			}
+		}
+		return DRIVEPANEL_INSTALL;
+	}
+	return DRIVEPANEL_REDRAW;
 }
 
 static drivepanel_action_t disks_cursor_key(drivepanel_t *p, panel_key_t key) {
@@ -306,6 +345,19 @@ static drivepanel_action_t prompt_key(drivepanel_t *p, uint8_t c) {
 		p->prompt = DRIVEPANEL_PROMPT_NONE;
 		return c == 'y' || c == 'Y' ? DRIVEPANEL_DELETE_DISK : DRIVEPANEL_REDRAW;
 	}
+	if (p->prompt == DRIVEPANEL_PROMPT_REPLACE) {
+		p->prompt = DRIVEPANEL_PROMPT_NONE;
+		p->replace = c == 'y' || c == 'Y';
+		return p->replace || c == 'n' || c == 'N' ? DRIVEPANEL_INSTALL : DRIVEPANEL_REDRAW;
+	}
+	if (p->prompt == DRIVEPANEL_PROMPT_CARD && panel_is_enter(c)) {
+		p->prompt = DRIVEPANEL_PROMPT_NONE;
+		if (strcmp(p->name, "FORMAT") == 0) {
+			return DRIVEPANEL_FORMAT;
+		}
+		p->message = "Not formatted";
+		return DRIVEPANEL_REDRAW;
+	}
 	if (p->prompt == DRIVEPANEL_PROMPT_FORMAT) {
 		if (panel_is_enter(c)) {
 			p->prompt = DRIVEPANEL_PROMPT_NONE;
@@ -376,10 +428,9 @@ drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms
 		if (c == 'r' || c == 'R' || c == 'd' || c == 'D') {
 			start_disk_prompt(p, c == 'r' || c == 'R' ? DRIVEPANEL_PROMPT_RENAME : DRIVEPANEL_PROMPT_DELETE);
 			action = DRIVEPANEL_REDRAW;
-		} else if (c == 'n' || c == 'N') {
-			p->prompt = DRIVEPANEL_PROMPT_NEW;
-			p->name[0] = '\0';
-			action = DRIVEPANEL_REDRAW;
+		} else if (c == 'n' || c == 'N' || ((c == 'i' || c == 'I') && p->program->builtin) ||
+			((c == 'f' || c == 'F') && p->program->card)) {
+			action = start_card_job(p, (uint8_t)toupper(c));
 		}
 	} else if (c == ' ') {
 		if (p->on_set) {
@@ -517,22 +568,29 @@ void drivepanel_delete_disk(drivepanel_t *p) {
 typedef struct {
 	drivepanel_t *p;
 	const drivepanel_progress_t *progress;
+	const char *name; // what is being written, and how much of it
 	unsigned percent;
-} create_t;
+} write_t;
 
-static void create_progress(void *ctx, uint32_t done, uint32_t total) {
-	create_t *c = ctx;
+static void write_step(void *ctx, const char *name, uint32_t done, uint32_t total) {
+	write_t *c = ctx;
 	unsigned percent = (unsigned)((uint64_t)done * 100 / total);
 	if (c->progress->busy) {
 		c->progress->busy();
 	}
-	if (percent != c->percent) {
+	if (percent != c->percent || name != c->name) {
 		c->percent = percent;
-		snprintf(c->p->message_buf, sizeof c->p->message_buf, "Writing %s: %u%%", c->p->name, percent);
+		c->name = name;
+		snprintf(c->p->message_buf, sizeof c->p->message_buf, "Writing %s: %u%%", name, percent);
 		if (c->progress->show) {
 			c->progress->show(c->p);
 		}
 	}
+}
+
+static void create_progress(void *ctx, uint32_t done, uint32_t total) {
+	write_t *c = ctx;
+	write_step(c, c->name, done, total);
 }
 
 void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progress) {
@@ -545,7 +603,7 @@ void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progre
 	}
 	char name[DRIVES_NAME_MAX + 1];
 	strcpy(name, p->name);
-	create_t c = {p, progress, 101};
+	write_t c = {p, progress, name, 101};
 	drives_result_t r = drives_create(name, p->new_format, buf, SCRATCH_SIZE, create_progress, &c);
 	scratch_release(buf);
 	if (r == DRIVES_OK) {
@@ -555,6 +613,54 @@ void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progre
 			r == DRIVES_EXISTS ? "is taken" : "could not be written (card full?)");
 	}
 	relist(p, NULL, NULL, name);
+}
+
+// The panel again, after a job that mounts and unmounts drives itself.
+static void reopen(drivepanel_t *p) {
+	bool restart = p->restart;
+	drivepanel_open(p, p->program);
+	p->disks_page = true;
+	p->restart = restart;
+	p->message = p->message_buf;
+}
+
+void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress) {
+	uint8_t *buf = scratch_acquire();
+	p->message = p->message_buf;
+	if (!buf) {
+		snprintf(p->message_buf, sizeof p->message_buf, "Not installed: busy");
+		return;
+	}
+	write_t c = {p, progress, NULL, 101};
+	drives_installed_t r = p->program->install(p->replace, buf, write_step, &c);
+	scratch_release(buf);
+	p->restart |= p->replace;
+	reopen(p);
+	if (r.failed) {
+		snprintf(p->message_buf, sizeof p->message_buf, "%u written, %u could not be (card full?)", r.written, r.failed);
+	} else {
+		snprintf(p->message_buf, sizeof p->message_buf, "Installed: %u disk%s written, %u already there", r.written,
+			r.written == 1 ? "" : "s", r.kept);
+	}
+}
+
+void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress) {
+	uint8_t *buf = scratch_acquire();
+	p->message = p->message_buf;
+	if (!buf) {
+		snprintf(p->message_buf, sizeof p->message_buf, "Not formatted: busy");
+		return;
+	}
+	snprintf(p->message_buf, sizeof p->message_buf, "Formatting (a large card takes a while)...");
+	if (progress->show) {
+		progress->show(p);
+	}
+	bool ok = p->program->format(buf);
+	scratch_release(buf);
+	p->restart = true;
+	reopen(p);
+	snprintf(p->message_buf, sizeof p->message_buf, "%s", !ok ? "The card could not be formatted"
+		: p->program->builtin ? "Formatted: I installs the built-in disks" : "Formatted");
 }
 
 // One row: the marker and label, the choice in reverse, then info.
@@ -568,11 +674,19 @@ static void draw_row(screen_t *s, unsigned row, const char *label, bool selected
 	screen_puts(s, name_col() + 12, row, text, fg, bg);
 }
 
+// The row above a prompt, over a list row: cleared as far as those go.
+static void draw_above(screen_t *s, unsigned row, const char *text, uint8_t fg, uint8_t bg) {
+	char line[SCREEN_MAX_COLS + 1];
+	snprintf(line, sizeof line, "%-73s", text);
+	screen_puts(s, LEFT + 3, row, line, fg, bg);
+}
+
 // The Disks page: a heading, then a window of the list.
 static void draw_disks(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg) {
 	char text[SCREEN_MAX_COLS + 1];
-	if (p->n_images == 0) {
-		snprintf(text, sizeof text, "   %s", p->text->no_disks);
+	const char *problem = card_problem(p);
+	if (problem || card_empty(p)) {
+		snprintf(text, sizeof text, "   %s", problem ? problem : p->program->no_disks);
 	} else {
 		snprintf(text, sizeof text, "   %u disk%s in %s%s", p->n_images, p->n_images == 1 ? "" : "s", drives_dir(),
 			p->n_images > DRIVEPANEL_DISK_ROWS ? " (Up/Down, Page Up/Down scroll)" : "");
@@ -596,12 +710,12 @@ static void draw_disks(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t
 
 void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
 	if (p->disks_page) {
-		screen_frame(s, top, DRIVEPANEL_ROWS, p->text->disks_title, fg, bg, border);
+		screen_frame(s, top, DRIVEPANEL_ROWS, p->program->disks_title, fg, bg, border);
 		draw_disks(p, s, top, fg, bg);
 		unsigned msg_row = top + DRIVEPANEL_ROWS - 4;
 		char text[SCREEN_MAX_COLS + 1];
 		if (p->prompt && p->message) { // why the typed name was refused
-			screen_puts(s, LEFT + 3, msg_row - 1, p->message, fg, bg);
+			draw_above(s, msg_row - 1, p->message, fg, bg);
 		}
 		if (p->prompt == DRIVEPANEL_PROMPT_RENAME) {
 			snprintf(text, sizeof text, "Rename %s to: %s_  (Return renames, Esc cancels)", p->images[p->disk],
@@ -620,16 +734,29 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 			snprintf(text, sizeof text, "Delete %s%s%s and all on it? (Y/N)", p->images[p->disk],
 				where[0] ? ", mounted " : "", where);
 			screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
+		} else if (p->prompt == DRIVEPANEL_PROMPT_REPLACE) {
+			draw_above(s, msg_row - 1, "Replace the built-in disks on the card, losing changes to them?", fg, bg);
+			screen_puts(s, LEFT + 3, msg_row, "Y replaces them, N only adds those missing, Esc cancels", fg, bg);
+		} else if (p->prompt == DRIVEPANEL_PROMPT_CARD) {
+			char card[48];
+			if (!p->program->card(card, sizeof card)) {
+				strcpy(card, "none");
+			}
+			snprintf(text, sizeof text, "Format the card (%s)?", card);
+			draw_above(s, msg_row - 1, text, fg, bg);
+			snprintf(text, sizeof text, "All on it is lost. Type FORMAT and Return: %s_  (Esc cancels)", p->name);
+			screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
 		} else if (p->message) {
 			screen_puts(s, LEFT + 3, msg_row, p->message, fg, bg);
 		}
 		screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 3,
 			" Up/Down/PgUp/PgDn disk   R rename   D/Delete delete   Tab drives   Esc back", fg, bg);
-		screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 2,
-			" N new blank disk   A renamed disk stays mounted; the sets naming it follow", fg, bg);
+		snprintf(text, sizeof text, " N new blank disk%s%s", p->program->builtin ? "   I install the built-in disks" : "",
+			p->program->card ? "   F format the card" : "");
+		screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 2, text, fg, bg);
 		return;
 	}
-	screen_frame(s, top, DRIVEPANEL_ROWS, p->text->drives_title, fg, bg, border);
+	screen_frame(s, top, DRIVEPANEL_ROWS, p->program->drives_title, fg, bg, border);
 	draw_row(s, top + 1, "Set", p->on_set, p->set >= 0 ? p->sets[p->set] : "-",
 		p->n_sets == 0 ? "no sets on the card yet"
 		: p->set < 0  ? "the drives below are no set"
@@ -656,7 +783,7 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 	unsigned msg_row = top + DRIVEPANEL_ROWS - 4;
 	char text[SCREEN_MAX_COLS + 1];
 	if (p->prompt && p->message) { // why the typed name was refused
-		screen_puts(s, LEFT + 3, msg_row - 1, p->message, fg, bg);
+		draw_above(s, msg_row - 1, p->message, fg, bg);
 	}
 	if (p->prompt == DRIVEPANEL_PROMPT_NAME) {
 		snprintf(text, sizeof text, "Save these drives as set: %s_  (Return saves, Esc cancels)", p->name);
