@@ -17,7 +17,7 @@ static struct {
 	uint8_t *ram;
 	size_t sectors;
 } drive[DRIVES];
-static unsigned max_write;
+static unsigned max_write, reads;
 
 void diskio_ram_init_drive(unsigned pdrv, size_t sectors) {
 	if (pdrv >= DRIVES) {
@@ -77,6 +77,12 @@ void diskio_ram_restore(unsigned pdrv) {
 	}
 }
 
+unsigned diskio_ram_reads(void) {
+	unsigned n = reads;
+	reads = 0;
+	return n;
+}
+
 unsigned diskio_ram_max_write(void) {
 	unsigned n = max_write;
 	max_write = 0;
@@ -102,6 +108,7 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count) {
 	if (sector + count > drive[pdrv].sectors) {
 		return RES_PARERR;
 	}
+	++reads;
 	memcpy(buff, drive[pdrv].ram + sector * 512, count * 512u);
 	return RES_OK;
 }

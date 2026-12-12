@@ -23,9 +23,9 @@
 #include "pico/time.h"
 
 #include "clockpanel.h"
+#include "cpmdisks.h"
 #include "crash.h"
 #include "drivepanel.h"
-#include "drives.h"
 #include "fwpanel.h"
 #include "machine.h"
 #include "monitor.h"

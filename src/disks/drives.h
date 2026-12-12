@@ -1,26 +1,31 @@
 #ifndef DRIVES_H
 #define DRIVES_H
 
-// The Z80 machine's disk drives, A-H: disk images in /DISKS80 on the FatFs
-// volume, mounted by name. The format of an image is told by its size:
+// Disk drives for an emulated machine: image files on the FatFs volume,
+// mounted by name. What the disks are is the firmware's (bd c0e.8): it
+// gives drives_init a description once (the directory on the card, the
+// images' extension, how many drives, the formats, the disks mounted at
+// first). The CP/M machine's is cpmdisks.c.
 //
-//   DRIVES_FLOPPY  8" SSSD, 77 tracks x 26 sectors     256256 bytes (picosim)
-//   DRIVES_HD4     4 MB, 255 tracks x 128 sectors     4177920 bytes (z80pack's)
-//   DRIVES_HD8     8 MB, 256 tracks x 255 sectors     8355840 bytes
-//
-// all of 128-byte sectors, stored track by track. The BIOS (src/machine/cpm) reads
-// a drive's format from the controller to pick its disk parameters.
+// An image is flat: sectors of one size, in order (track, side, sector),
+// the format told by the file's size. Callers ask for a sector by its
+// track, side and number and get its data with its attributes
+// (drives_sector_t), never a place in the file: an image that keeps more
+// (a TRS-80's deleted-data marks, mixed densities) can come in behind the
+// same calls.
 //
 // The image files stay open while mounted; drives_poll flushes written
 // data a quarter of a second after the first unflushed write, drives_flush
-// at once. The assignments are kept in /DISKS80/DRIVES.CFG. Portable C
-// (FatFs), host-tested.
+// at once. The assignments are kept in DRIVES.CFG in the directory.
+// Portable C (FatFs), host-tested. drives.c has the sector I/O, which runs
+// from SRAM; drivemount.c (mounting, creating) and drivecfg.c (the image
+// list, the configuration, the sets) are cold code, in flash.
 //
 // The RAM disk (bd 1ls.20): on boards with PSRAM, memory the platform
 // gives (drives_set_ramdisk) is a drive image named RAMDISK, mounted,
-// listed and saved in DRIVES.CFG and the sets like the card's (a
-// RAMDISK.DSK on the card is never used: the name is the RAM disk's).
-// Its format is the largest of the three that fits; it starts blank and
+// listed and saved in DRIVES.CFG and the sets like the card's (an image
+// file of that name is never used: the name is the RAM disk's).
+// Its format is the largest that fits; it starts blank and
 // keeps its contents while the board runs (unmounts and the machine's
 // reset too), not over a power-off or reboot. FatFs is not involved.
 
@@ -28,27 +33,56 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define DRIVES 8
+#define DRIVES 8          // the most drives a firmware can have
 #define DRIVES_NAME_MAX 8 // 8.3 base names
-#define DRIVES_SECTOR 128
 #define DRIVES_LIST_MAX 64 // images drives_list returns at most
+#define DRIVES_PATH_MAX 40 // any path drives_image_path and the sets make
 
-typedef enum {
-	DRIVES_NONE,   // nothing mounted (or not an image)
-	DRIVES_FLOPPY,
-	DRIVES_HD4,
-	DRIVES_HD8,
-	DRIVES_FORMATS
-} drives_format_t;
+// A format: its place in the firmware's table, from 1.
+typedef uint8_t drives_format_t;
+#define DRIVES_NONE 0 // nothing mounted (or not an image)
 
 typedef struct {
-	const char *name;       // "8\" floppy", "4 MB disk", "8 MB disk"
-	const char *short_name; // "FD", "4MB", "8MB"
-	unsigned tracks, sectors; // sectors numbered from 1
-	uint32_t size;
+	const char *name;       // "8\" floppy", "4 MB disk"
+	const char *short_name; // "FD", "4MB"
+	uint16_t tracks, sides, sectors; // sectors: on one side of a track
+	uint16_t sector_size;   // 128, 256 or 512 bytes
+	uint8_t first_sector;   // the first sector's number, 0 or 1
+	bool mfm;               // double density (an attribute, no more)
+	uint32_t size;          // the image's: tracks x sides x sectors x sector_size
 } drives_geometry_t;
 
-// The geometry of format f (DRIVES_FLOPPY .. DRIVES_HD8), else NULL.
+// A drives_geometry_t, its size worked out.
+#define DRIVES_GEOMETRY(name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm) \
+	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
+		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size)}
+
+typedef struct {
+	const char *dir; // on the card, one level, 8 characters at most: "/DISKS80"
+	const char *ext; // the images' extension: "DSK"
+	uint8_t drives;  // how many, 1 to DRIVES
+	uint8_t formats; // how many in geometry
+	uint8_t blank;   // what a new disk (and the RAM disk) is filled with
+	// The formats, number 1 first. No two of one size: it tells them apart.
+	const drives_geometry_t *geometry;
+	// The images mounted when there is no DRIVES.CFG, NULL for none.
+	const char *defaults[DRIVES];
+} drives_config_t;
+
+// The firmware's disks; config stays in use. Before all else here (until
+// then there are no drives: every call is safe and finds nothing).
+// Unmounts what another description left mounted, and drops the RAM disk.
+void drives_init(const drives_config_t *config);
+
+unsigned drives_count(void);  // the firmware's drives
+const char *drives_dir(void); // its directory on the card
+const char *drives_ext(void); // its images' extension
+// Make the directory if it is not there.
+bool drives_make_dir(void);
+// The path of the image upper (as from drives_normalize).
+void drives_image_path(char path[DRIVES_PATH_MAX], const char *upper);
+
+// The geometry of format f, NULL for DRIVES_NONE or one not in the table.
 const drives_geometry_t *drives_geometry(drives_format_t f);
 
 // The largest format whose image fits in size bytes, DRIVES_NONE if none.
@@ -64,11 +98,15 @@ typedef enum {
 	DRIVES_RESERVED,   // drives_remove, drives_rename: RAMDISK is no card file
 } drives_result_t;
 
-// Mount /DISKS80/<name>.DSK (name case-insensitive, without the extension),
-// or the RAM disk for RAMDISK, on drive (0-7), unmounting what was there.
+// Mount the image name (case-insensitive, without the extension), or the
+// RAM disk for RAMDISK, on drive (from 0), unmounting what was there.
 drives_result_t drives_mount(unsigned drive, const char *name);
 void drives_unmount(unsigned drive);
 void drives_unmount_all(void);
+
+// Mount the description's default images on the drives that are empty.
+// Returns false if none of those drives was.
+bool drives_mount_defaults(void);
 
 // The mounted image's name (upper case), or NULL; its format.
 const char *drives_name(unsigned drive);
@@ -82,33 +120,33 @@ uint8_t drives_mounts(unsigned drive);
 // Progress of a long write: done of total bytes.
 typedef void (*drives_progress_t)(void *ctx, uint32_t done, uint32_t total);
 
-// Create /DISKS80/<name>.DSK as a blank (formatted, empty) disk of format f
+// Create the image name as a blank (formatted, empty) disk of format f
 // (RAMDISK: DRIVES_EXISTS), writing buf_size bytes at a time from buf (scratch; a multiple of 512
 // bytes and at least 512: bigger is faster, FatFs passes whole sectors on
 // to the card). progress, if not NULL, is called after each write.
 drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf, size_t buf_size,
 	drives_progress_t progress, void *ctx);
 
-// The format of image name in /DISKS80 (by its size), DRIVES_NONE if it is
+// The format of image name on the card (by its size), DRIVES_NONE if it is
 // not there or not an image.
 drives_format_t drives_image_format(const char *name);
 
-// name (an image's, without .DSK) in upper case; false if it cannot be
+// name (an image's, without extension) in upper case; false if it cannot be
 // one (empty, over 8 characters, or . / \\ : * ? or a blank in it).
 bool drives_normalize(const char *name, char upper[DRIVES_NAME_MAX + 1]);
 
-// The images in /DISKS80 and the RAM disk (base names, sorted), up to max
+// The images in the directory and the RAM disk (base names, sorted), up to max
 // (drivecfg.c, as the configuration and sets below).
 unsigned drives_list(char names[][DRIVES_NAME_MAX + 1], unsigned max);
 
 #define DRIVES_RAMDISK "RAMDISK"
 
-// Delete /DISKS80/<name>.DSK, unmounted first where it is mounted
+// Delete the image name, unmounted first where it is mounted
 // (DRIVES.CFG saved then). The sets naming it are left as they are: a set
 // leaves out a disk that is not on the card. (bd ajr)
 drives_result_t drives_remove(const char *name);
 
-// Rename image from to to (both case-insensitive, without .DSK): mounted,
+// Rename image from to to (both case-insensitive, without extension): mounted,
 // it is mounted again on its drive under the new name (DRIVES.CFG saved),
 // and the sets naming it name the new one.
 drives_result_t drives_rename(const char *from, const char *to);
@@ -120,10 +158,39 @@ void drives_set_ramdisk(uint8_t *memory, drives_format_t f);
 // The RAM disk's format, DRIVES_NONE without one.
 drives_format_t drives_ramdisk_format(void);
 
-// Sector I/O for the FDC: track and sector within the drive's geometry
-// (sectors from 1). Return FDC status codes (sd-fdc.h: 0 = OK).
-uint8_t drives_read(unsigned drive, unsigned track, unsigned sector, uint8_t buf[DRIVES_SECTOR]);
-uint8_t drives_write(unsigned drive, unsigned track, unsigned sector, const uint8_t buf[DRIVES_SECTOR]);
+// Sector I/O. The status: the values are z80pack's FDC codes (sd-fdc.h),
+// which the CP/M machine hands on to the Z80 as they are.
+typedef enum {
+	DRIVES_ST_OK = 0,
+	DRIVES_ST_DRIVE = 1,   // no such drive
+	DRIVES_ST_NO_DISK = 2, // nothing mounted
+	DRIVES_ST_SEEK = 3,    // card errors: seeking,
+	DRIVES_ST_READ = 4,    // reading,
+	DRIVES_ST_WRITE = 5,   // writing
+	DRIVES_ST_TRACK = 8,   // no such track (or side)
+	DRIVES_ST_SECTOR = 9,  // no such sector on the track
+	DRIVES_ST_ATTR = 16,   // ours: the image cannot keep a sector like this
+} drives_status_t;
+
+// A sector's attributes. A flat image has the same for all its sectors.
+typedef struct {
+	uint16_t size; // bytes
+	bool mfm;      // double density
+	bool deleted;  // a deleted-data address mark: never on a flat image
+} drives_sector_t;
+
+// Read the sector into buf, which has room for room bytes, and its
+// attributes into attr (if not NULL). A sector larger than room is
+// DRIVES_ST_ATTR, with attr set and buf untouched: room 0 asks for the
+// attributes alone.
+uint8_t drives_read_sector(unsigned drive, unsigned track, unsigned side, unsigned sector,
+	uint8_t *buf, size_t room, drives_sector_t *attr);
+
+// Write the sector. attr NULL: like the one there, buf holding its whole
+// size. Attributes the image cannot keep are DRIVES_ST_ATTR and nothing is
+// written, so that the caller decides what is lost.
+uint8_t drives_write_sector(unsigned drive, unsigned track, unsigned side, unsigned sector,
+	const uint8_t *buf, const drives_sector_t *attr);
 
 // Flush written data once it has waited long enough (now_ms: a
 // millisecond clock); drives_flush: now. Returns false on a write error.
@@ -134,14 +201,14 @@ bool drives_flush(void);
 // lights).
 uint8_t drives_activity(void);
 
-// /DISKS80/DRIVES.CFG: save the assignments; load them (unmounting all
-// first). Without the file, load mounts CPM22 on A and Z80TESTS on B, if
-// there, and returns false.
+// DRIVES.CFG in the directory: save the assignments; load them (unmounting
+// all first). Without the file, load mounts the default images, if there,
+// and returns false.
 void drives_save_config(void);
 bool drives_load_config(void);
 
-// Named drive sets (bd f8w.6): /DISKS80/SETS/<SET>.SET, a set of images
-// for drives A-H in DRIVES.CFG's form (A=CPM22, a line a drive, A= for
+// Named drive sets (bd f8w.6): SETS/<SET>.SET in the directory, a set of
+// images for the drives in DRIVES.CFG's form (A=CPM22, a line a drive, A= for
 // none), so they can be written on a PC too. SET-UP's Drives panel picks,
 // saves and removes them; the monitor only knows the current mounts.
 #define DRIVES_SETS_MAX 16 // sets drives_sets returns at most
@@ -156,7 +223,7 @@ unsigned drives_sets(char names[][DRIVES_NAME_MAX + 1], unsigned max);
 // out), whether or not they are on the card. False if it cannot be read.
 bool drives_set_read(const char *set, char images[DRIVES][DRIVES_NAME_MAX + 1]);
 
-// Write (create or replace) a set, making /DISKS80/SETS if needed.
+// Write (create or replace) a set, making the SETS folder if needed.
 bool drives_set_write(const char *set, const char images[DRIVES][DRIVES_NAME_MAX + 1]);
 
 bool drives_set_remove(const char *set);

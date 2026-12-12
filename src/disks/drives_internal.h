@@ -1,0 +1,31 @@
+#ifndef DRIVES_INTERNAL_H
+#define DRIVES_INTERNAL_H
+
+// What drives.c (sector I/O, in SRAM) and drivemount.c (mounting, cold
+// code) share.
+
+#include "drives.h"
+#include "ff.h"
+
+// FatFs's fast seek (bd c0e.8.3): where the file's clusters are, so that a
+// seek does not read the FAT. It matters: FatFs has one sector buffer for
+// the FAT and the data, so a random sector of an 8 MB disk cost 2.4 card
+// reads with 32 KB clusters and 7 with 4 KB ones, now 1. Two words for
+// each piece the file is in and two more: 16 for up to 7 pieces. A file in
+// more is read without it.
+#define DRIVE_MAP_WORDS 16
+
+typedef struct {
+	FIL file; // unused for the RAM disk
+	DWORD map[DRIVE_MAP_WORDS]; // file.cltbl, where used
+	const drives_geometry_t *geometry; // of format
+	uint8_t *ram;           // the RAM disk's memory, NULL for a file
+	drives_format_t format; // DRIVES_NONE: not mounted
+	bool dirty;
+	uint8_t mounts; // images mounted on it (mod 256)
+	char name[DRIVES_NAME_MAX + 1];
+} drive_t;
+
+extern drive_t drives_table[DRIVES];
+
+#endif

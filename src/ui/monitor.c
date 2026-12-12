@@ -6,9 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "cpmdisks.h"
 #include "diskimg.h"
 #include "diskio.h"
-#include "drives.h"
 #include "ff.h"
 #include "lz.h"
 #include "machine.h"
@@ -182,7 +182,7 @@ static void list_disks(void) {
 		say("\r\n");
 	}
 	if (n == (drives_ramdisk_format() ? 1u : 0u)) {
-		say("No disk images in /DISKS80: I installs the built-in ones, N makes a blank one.\r\n");
+		say("No disk images in %s: I installs the built-in ones, N makes a blank one.\r\n", drives_dir());
 	}
 	if (n) {
 		say("(FD 8\" floppy, 4MB/8MB hard disks, ? not a disk image)\r\n");
@@ -293,13 +293,7 @@ static void install(bool overwrite) {
 	scratch_release(window);
 	install_sets();
 	// Empty drives get the boot and test disks.
-	if (!drives_name(0) || !drives_name(1)) {
-		if (!drives_name(0)) {
-			drives_mount(0, "CPM22");
-		}
-		if (!drives_name(1)) {
-			drives_mount(1, "Z80TESTS");
-		}
+	if (drives_mount_defaults()) {
 		drives_save_config();
 	}
 	can_resume = false; // the disks changed under it
@@ -352,9 +346,9 @@ static void format_card(void) {
 
 static bool any_installed(void) {
 	for (unsigned i = 0; i < diskimg_count; ++i) {
-		char path[32];
+		char path[DRIVES_PATH_MAX];
 		FILINFO info;
-		snprintf(path, sizeof path, "/DISKS80/%s.DSK", diskimg_list[i].name);
+		drives_image_path(path, diskimg_list[i].name);
 		if (f_stat(path, &info) == FR_OK) {
 			return true;
 		}

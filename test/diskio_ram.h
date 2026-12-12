@@ -15,6 +15,9 @@ void diskio_ram_free_drive(unsigned pdrv);
 void diskio_ram_save(unsigned pdrv);
 void diskio_ram_restore(unsigned pdrv);
 
+// disk_read calls since the last call.
+unsigned diskio_ram_reads(void);
+
 // The most sectors one disk_write was given since the last call.
 unsigned diskio_ram_max_write(void);
 

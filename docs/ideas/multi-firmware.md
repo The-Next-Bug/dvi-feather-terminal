@@ -1,8 +1,9 @@
 # Idea: other firmwares on the same hardware (TRS-80, x86/DOS)
 
 Status: analysis only (2026-12-07), branch multi-firmware. The gaps
-below are filed in bd as epic c0e (c0e.1-c0e.10 = P1-P10). Nothing has
-been built. Figures are from the Sock build at fbebfdb unless noted;
+below are filed in bd as epic c0e (c0e.1-c0e.10 = P1-P10), which holds
+only what any emulated machine needs; a machine's own work goes in its
+own epic. What has been built since is said at each gap. Figures are from the Sock build at fbebfdb unless noted;
 measure again before relying on them.
 
 The user wants firmwares besides the DVI terminal / Z80 machine, built
@@ -183,18 +184,17 @@ would be a separate project.
   (bd c0e.7) as `src/runner`, with the CP/M machine as its first user
   (SET-UP's Z80 speed); `runner_time` gives the time of a cycle inside a
   run, for P9's timestamps.
-- P8 Disk images as a block device: drives.c assumes CP/M (128-byte
-  sectors, fixed formats, /DISKS80). Needed: each firmware gives its
-  directory on the card, its formats (sector size, geometry) and its
-  drives; one core image type, sectors stored in order, the format told by
-  the size (CP/M and PC raw images as they are); ROMs loaded from the card
-  and identified by checksum; FatFs fast seek if measuring shows the need
-  (FF_USE_FASTSEEK is 0: a seek deep into a big hard disk image walks the
-  FAT chain). TRS-80 JV1/JV3/DMK images are converted on the host. A
-  richer image for the TRS-80 may be needed later: a flat one loses
-  address marks and density, and working around that may complicate its
-  drive handling. So drives are asked for a sector with its attributes,
-  never for a file offset, and a richer format can go behind that.
+- P8 Disk images as a block device: built (bd c0e.8.1-.4). Each firmware
+  describes its disks to drives_init (directory on the card, extension,
+  drives, formats, default mounts; the CP/M machine's is cpmdisks.c); one
+  core image type, sectors stored in order, the format told by the size
+  (CP/M and PC raw images as they are). ROMs are loaded from the card and
+  identified by checksum (romfile). FatFs's fast seek is on: measured, a
+  random sector cost 2.4 to 7 card reads on the 8 MB CP/M disks and 43 on
+  a 504 MB image, now 1 (an image in more than 7 pieces is read without
+  it: a PC firmware may want a larger cluster map, in PSRAM). Drives are
+  asked for a sector with its attributes, never for a file offset, so a
+  machine that needs a richer image can put one behind that.
 - P9 Sound as a timed stream: the mixer knows the bell and the AY.
   Needed: a sample-source interface, and timestamped 1-bit edges (Model
   4 port 90h; the PC speaker through the timer chip and port 61h) turned
@@ -213,6 +213,9 @@ guests need them. The whole frank-386 build is not being pulled in, only
 its framebuffer/composer idea.
 
 ## TRS-80 Model III/4: its own work
+
+Epic k3o, deferred until the platform is ready (user, 2026-12-12); its
+disk images and their converter are k3o.1.
 
 - Z80: z80pack's core in a second configuration (its own sim/simmem/
   simio headers, built with dvt_rebuild). Its CPU state is globals: one

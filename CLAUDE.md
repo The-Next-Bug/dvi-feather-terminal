@@ -312,6 +312,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `machine.h` and the guide's `reference/ports.md`. FDC I/O to a hard disk
   image is refused until the BIOS asked port 8 about that drive, so
   picosim's BIOSes cannot write over an HD as a floppy.
+- **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
+  to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
+  8's format numbers); callers ask for sectors by track, side, number and
+  attributes, never file offsets (a richer image may come behind them).
+  drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
+  Mounted files use FatFs's fast seek (a 16-word cluster map each): they
+  must not grow or be rewritten while mounted.
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
   `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into
@@ -347,11 +354,11 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-12) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007e35c | ~5.2 KB |
-| feather-rp2350-hstx | 0x2007e37c | ~5.1 KB |
-| feather-rp2350-hstx-adalogger | 0x2007ed0c | ~2.7 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x20066b50 | ~100 KB |
-| frankless | 0x2006b2d4 | ~84 KB |
+| pico2-dvi-sock | 0x2007db10 | ~7.2 KB |
+| feather-rp2350-hstx | 0x2007db30 | ~7.2 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e4c0 | ~4.8 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x2006620c | ~101 KB |
+| frankless | 0x2006a92c | ~84 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

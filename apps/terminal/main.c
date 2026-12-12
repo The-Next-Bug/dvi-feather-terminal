@@ -366,6 +366,7 @@ int main(void) {
 	}
 
 	cpm.on = settings.mode == SETTINGS_MODE_CPM;
+	drives_init(&cpm_disks);
 	screen_init(&screen, settings_columns(&settings), PALETTE_TEXT, PALETTE_BACKGROUND);
 	term_init(&term, &screen, 0, TERM_ROWS);
 	screen_stash_init(&stash, stash_buf, sizeof stash_buf);
