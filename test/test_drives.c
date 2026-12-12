@@ -1,0 +1,266 @@
+// The drives (src/disks/drives.h) with descriptions that are not CP/M's:
+// another directory, extension and number of drives, sectors of 256 and
+// 512 bytes, two sides, sector numbers from 0. test_machine covers the
+// CP/M machine's (cpmdisks.h).
+
+#include <stdio.h>
+#include <string.h>
+
+#include "diskio_ram.h"
+#include "drives.h"
+#include "ff.h"
+#include "test.h"
+
+#define VOLUME_SECTORS (64u * 1024 * 1024 / 512)
+
+static FATFS fs;
+static uint8_t scratch[4096];
+
+enum { T_SSSD = 1, T_DSDD };
+static const drives_geometry_t trs_geometry[] = {
+	[T_SSSD - 1] = DRIVES_GEOMETRY("35 tracks", "SS", 35, 1, 10, 256, 0, false),
+	[T_DSDD - 1] = DRIVES_GEOMETRY("40 tracks, 2 sides", "DS", 40, 2, 18, 256, 1, true),
+};
+static const drives_config_t trs = {
+	.dir = "/TRS80",
+	.ext = "TRS",
+	.drives = 4,
+	.formats = 2,
+	.blank = 0x6d,
+	.geometry = trs_geometry,
+	.defaults = {"BOOT", NULL, "DATA"},
+};
+
+enum { P_HD = 1, P_360 };
+static const drives_geometry_t pc_geometry[] = { // the largest first
+	[P_HD - 1] = DRIVES_GEOMETRY("10 MB disk", "10MB", 306, 4, 17, 512, 1, true),
+	[P_360 - 1] = DRIVES_GEOMETRY("360 KB", "360", 40, 2, 9, 512, 1, true),
+};
+static const drives_config_t pc = {
+	.dir = "/PC",
+	.ext = "IMG",
+	.drives = 3,
+	.formats = 2,
+	.blank = 0xf6,
+	.geometry = pc_geometry,
+};
+
+static void card(void) {
+	drives_unmount_all();
+	f_unmount("");
+	diskio_ram_init(VOLUME_SECTORS);
+	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
+	CHECK_EQ(f_mkfs("", &opt, scratch, sizeof scratch), FR_OK);
+	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
+}
+
+static bool exists(const char *path) {
+	FILINFO info;
+	return f_stat(path, &info) == FR_OK;
+}
+
+// Before drives_init there are no drives: nothing breaks, nothing is
+// written to the card.
+static void test_no_description(void) {
+	card();
+	char names[4][DRIVES_NAME_MAX + 1];
+	uint8_t buf[512];
+	CHECK_EQ(drives_count(), 0);
+	CHECK(drives_name(0) == NULL);
+	CHECK_EQ(drives_mount(0, "BOOT"), DRIVES_NOT_FOUND);
+	CHECK_EQ(drives_create("BOOT", 1, scratch, sizeof scratch, NULL, NULL), DRIVES_NOT_FOUND);
+	CHECK(drives_geometry(1) == NULL);
+	CHECK_EQ(drives_list(names, 4), 0);
+	CHECK_EQ(drives_read_sector(0, 0, 0, 0, buf, sizeof buf, NULL), DRIVES_ST_NO_DISK);
+	CHECK(!drives_load_config());
+	drives_save_config();
+	DIR dir;
+	FILINFO info;
+	CHECK_EQ(f_opendir(&dir, "/"), FR_OK);
+	CHECK_EQ(f_readdir(&dir, &info), FR_OK);
+	CHECK_EQ(info.fname[0], 0); // an empty card still
+	f_closedir(&dir);
+}
+
+static void fill(uint8_t *buf, size_t n, unsigned seed) {
+	for (size_t i = 0; i < n; ++i) {
+		buf[i] = (uint8_t)(seed * 31 + i);
+	}
+}
+
+// Every sector of drive d written with its own contents, and where the
+// image file has them: track by track, side by side, in order.
+static void check_layout(unsigned d, const char *path) {
+	const drives_geometry_t *g = drives_geometry(drives_format(d));
+	uint8_t buf[512], want[512];
+	unsigned n = 0;
+	for (unsigned t = 0; t < g->tracks; ++t) {
+		for (unsigned h = 0; h < g->sides; ++h) {
+			for (unsigned s = 0; s < g->sectors; ++s) {
+				fill(buf, g->sector_size, n++);
+				CHECK_EQ(drives_write_sector(d, t, h, s + g->first_sector, buf, NULL), DRIVES_ST_OK);
+			}
+		}
+	}
+	CHECK(drives_flush());
+	FIL f;
+	CHECK_EQ(f_open(&f, path, FA_READ), FR_OK);
+	CHECK_EQ(f_size(&f), g->size);
+	bool same = true;
+	for (unsigned i = 0; i < n; ++i) {
+		UINT got;
+		f_read(&f, buf, g->sector_size, &got);
+		fill(want, g->sector_size, i);
+		same = same && got == g->sector_size && memcmp(buf, want, got) == 0;
+	}
+	CHECK(same);
+	f_close(&f);
+	// Backwards through the drive.
+	same = true;
+	for (unsigned i = n; i-- > 0;) {
+		unsigned s = i % g->sectors, h = i / g->sectors % g->sides, t = i / g->sectors / g->sides;
+		same = same && drives_read_sector(d, t, h, s + g->first_sector, buf, sizeof buf, NULL) == DRIVES_ST_OK;
+		fill(want, g->sector_size, i);
+		same = same && memcmp(buf, want, g->sector_size) == 0;
+	}
+	CHECK(same);
+}
+
+static void test_trs80(void) {
+	card();
+	drives_init(&trs);
+	CHECK_EQ(drives_count(), 4);
+	CHECK_EQ(trs_geometry[0].size, 89600);
+	CHECK_EQ(drives_create("boot", T_SSSD, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("DATA", T_DSDD, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK(exists("/TRS80/BOOT.TRS"));
+	CHECK(!exists("/DISKS80"));
+	CHECK(!drives_load_config()); // none yet: the default images
+	CHECK(strcmp(drives_name(0), "BOOT") == 0 && strcmp(drives_name(2), "DATA") == 0);
+	CHECK(drives_name(1) == NULL);
+	CHECK(!drives_mount_defaults());
+	CHECK_EQ(drives_mount(4, "DATA"), DRIVES_NOT_FOUND); // only 4 drives
+
+	uint8_t buf[512];
+	drives_sector_t attr;
+	CHECK_EQ(drives_read_sector(0, 0, 0, 0, buf, sizeof buf, &attr), DRIVES_ST_OK); // sector 0
+	CHECK_EQ(buf[255], 0x6d);
+	CHECK_EQ(attr.size, 256);
+	CHECK(!attr.mfm && !attr.deleted);
+	CHECK_EQ(drives_read_sector(0, 0, 0, 10, buf, sizeof buf, NULL), DRIVES_ST_SECTOR);
+	CHECK_EQ(drives_read_sector(0, 0, 1, 0, buf, sizeof buf, NULL), DRIVES_ST_TRACK); // one side
+	CHECK_EQ(drives_read_sector(2, 0, 1, 0, buf, sizeof buf, NULL), DRIVES_ST_SECTOR); // from 1
+	CHECK_EQ(drives_read_sector(2, 39, 1, 18, buf, sizeof buf, &attr), DRIVES_ST_OK);
+	CHECK(attr.mfm);
+	CHECK_EQ(drives_read_sector(8, 0, 0, 0, buf, sizeof buf, NULL), DRIVES_ST_DRIVE);
+
+	// No room: the attributes alone, and no access.
+	drives_activity();
+	buf[0] = 1;
+	attr.size = 0;
+	CHECK_EQ(drives_read_sector(2, 0, 0, 1, buf, 128, &attr), DRIVES_ST_ATTR);
+	CHECK_EQ(attr.size, 256);
+	CHECK_EQ(buf[0], 1);
+	CHECK_EQ(drives_activity(), 0);
+
+	// What a flat image cannot keep is refused, not dropped.
+	fill(buf, 256, 5);
+	attr = (drives_sector_t){.size = 256, .mfm = true, .deleted = true};
+	CHECK_EQ(drives_write_sector(2, 0, 0, 1, buf, &attr), DRIVES_ST_ATTR);
+	attr.deleted = false;
+	attr.mfm = false;
+	CHECK_EQ(drives_write_sector(2, 0, 0, 1, buf, &attr), DRIVES_ST_ATTR);
+	attr.mfm = true;
+	attr.size = 512;
+	CHECK_EQ(drives_write_sector(2, 0, 0, 1, buf, &attr), DRIVES_ST_ATTR);
+	CHECK_EQ(drives_read_sector(2, 0, 0, 1, buf, sizeof buf, NULL), DRIVES_ST_OK);
+	CHECK_EQ(buf[0], 0x6d);
+	attr.size = 256;
+	fill(buf, 256, 5);
+	CHECK_EQ(drives_write_sector(2, 0, 0, 1, buf, &attr), DRIVES_ST_OK);
+
+	check_layout(0, "/TRS80/BOOT.TRS");
+	check_layout(2, "/TRS80/DATA.TRS");
+}
+
+// DRIVES.CFG and the sets: in the firmware's directory, a line for each of
+// its drives.
+static void test_trs80_config(void) {
+	card();
+	drives_init(&trs);
+	CHECK_EQ(drives_create("ONE", T_SSSD, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("TWO", T_DSDD, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, "ONE"), DRIVES_OK);
+	CHECK_EQ(drives_mount(3, "TWO"), DRIVES_OK);
+	drives_save_config();
+	char text[128];
+	FIL f;
+	UINT n = 0;
+	CHECK_EQ(f_open(&f, "/TRS80/DRIVES.CFG", FA_READ), FR_OK);
+	f_read(&f, text, sizeof text - 1, &n);
+	f_close(&f);
+	text[n] = '\0';
+	CHECK(strcmp(text, "A=\r\nB=ONE\r\nC=\r\nD=TWO\r\n") == 0);
+	drives_unmount_all();
+	CHECK(drives_load_config());
+	CHECK(strcmp(drives_name(1), "ONE") == 0 && strcmp(drives_name(3), "TWO") == 0);
+
+	char images[DRIVES][DRIVES_NAME_MAX + 1] = {"ONE", "TWO"}, names[8][DRIVES_NAME_MAX + 1];
+	CHECK(drives_set_write("PAIR", images));
+	CHECK(exists("/TRS80/SETS/PAIR.SET"));
+	CHECK_EQ(drives_sets(names, 8), 1);
+	CHECK_EQ(drives_list(names, 8), 2);
+	CHECK(strcmp(names[0], "ONE") == 0 && strcmp(names[1], "TWO") == 0);
+	// Renamed: on its drive and in the set.
+	CHECK_EQ(drives_rename("TWO", "THREE"), DRIVES_OK);
+	CHECK(exists("/TRS80/THREE.TRS"));
+	CHECK(strcmp(drives_name(3), "THREE") == 0);
+	CHECK(drives_set_read("PAIR", images));
+	CHECK(strcmp(images[1], "THREE") == 0);
+	CHECK_EQ(drives_remove("THREE"), DRIVES_OK);
+	CHECK(drives_name(3) == NULL);
+}
+
+static void test_pc(void) {
+	card();
+	drives_init(&pc);
+	CHECK_EQ(drives_create("C", P_HD, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("DOS", P_360, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(0, "DOS"), DRIVES_OK);
+	CHECK_EQ(drives_mount(2, "C"), DRIVES_OK);
+	CHECK_EQ(drives_format(0), P_360);
+	check_layout(0, "/PC/DOS.IMG");
+	check_layout(2, "/PC/C.IMG");
+
+	// The largest format that fits, in any order of the table; the RAM disk
+	// in it, and gone with another description.
+	CHECK_EQ(drives_format_fit(400000), P_360);
+	CHECK_EQ(drives_format_fit(20000000), P_HD);
+	CHECK_EQ(drives_format_fit(1000), DRIVES_NONE);
+	static uint8_t ram[40 * 2 * 9 * 512];
+	drives_set_ramdisk(ram, P_360);
+	CHECK_EQ(ram[sizeof ram - 1], 0xf6);
+	CHECK_EQ(drives_mount(1, DRIVES_RAMDISK), DRIVES_OK);
+	uint8_t buf[512];
+	fill(buf, sizeof buf, 9);
+	CHECK_EQ(drives_write_sector(1, 39, 1, 9, buf, NULL), DRIVES_ST_OK);
+	CHECK(memcmp(ram + sizeof ram - 512, buf, 512) == 0);
+	memset(buf, 0, sizeof buf);
+	CHECK_EQ(drives_read_sector(1, 39, 1, 9, buf, sizeof buf, NULL), DRIVES_ST_OK);
+	CHECK(memcmp(ram + sizeof ram - 512, buf, 512) == 0);
+
+	drives_init(&trs);
+	CHECK(drives_name(0) == NULL && drives_name(1) == NULL);
+	CHECK_EQ(drives_ramdisk_format(), DRIVES_NONE);
+	CHECK_EQ(drives_mount(0, "DOS"), DRIVES_NOT_FOUND); // /PC's, not /TRS80's
+}
+
+int main(void) {
+	RUN(test_no_description);
+	RUN(test_trs80);
+	RUN(test_trs80_config);
+	RUN(test_pc);
+	drives_unmount_all();
+	diskio_ram_free();
+	return tests_done();
+}

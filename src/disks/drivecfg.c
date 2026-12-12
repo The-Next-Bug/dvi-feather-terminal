@@ -1,7 +1,8 @@
 // The drives' configuration on the card (drives.h): the images in
-// /DISKS80, DRIVES.CFG and the named drive sets in /DISKS80/SETS. Split
-// from drives.c, whose sector I/O runs from SRAM: this runs only for the
-// monitor and SET-UP's Drives panel, so it stays in flash (cold code).
+// the firmware's directory, DRIVES.CFG and the named drive sets in its
+// SETS folder. Split from drives.c, whose sector I/O runs from SRAM: this
+// runs only for the monitor and SET-UP's Drives panel, so it stays in
+// flash (cold code).
 
 #include "drives.h"
 
@@ -12,8 +13,10 @@
 
 #include "ff.h"
 
-#define CONFIG_PATH "/DISKS80/DRIVES.CFG"
-#define SETS_DIR "/DISKS80/SETS"
+// name in the firmware's directory: DRIVES.CFG, SETS.
+static void dir_path(char path[DRIVES_PATH_MAX], const char *name) {
+	snprintf(path, DRIVES_PATH_MAX, "%s/%s", drives_dir(), name);
+}
 
 static int compare_names(const void *a, const void *b) {
 	return strcmp(a, b);
@@ -40,7 +43,12 @@ static unsigned list(const char *folder, const char *pattern, char names[][DRIVE
 }
 
 unsigned drives_list(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
-	unsigned n = list("/DISKS80", "*.DSK", names, max);
+	if (!drives_count()) {
+		return 0;
+	}
+	char pattern[8];
+	snprintf(pattern, sizeof pattern, "*.%s", drives_ext());
+	unsigned n = list(drives_dir(), pattern, names, max);
 	if (!drives_ramdisk_format() || max == 0) {
 		return n;
 	}
@@ -71,7 +79,7 @@ static bool write_drives(const char *path, const char images[DRIVES][DRIVES_NAME
 		return false;
 	}
 	char text[DRIVES * (DRIVES_NAME_MAX + 4) + 1] = "";
-	for (unsigned d = 0; d < DRIVES; ++d) {
+	for (unsigned d = 0; d < drives_count(); ++d) {
 		size_t n = strlen(text);
 		snprintf(text + n, sizeof text - n, "%c=%s\r\n", 'A' + d, images[d]);
 	}
@@ -102,7 +110,7 @@ static bool read_drives(const char *path, char images[DRIVES][DRIVES_NAME_MAX + 
 		while (*p == ' ' || *p == '\t') {
 			++p;
 		}
-		if (d >= DRIVES || *p != '=') {
+		if (d >= drives_count() || *p != '=') {
 			continue;
 		}
 		char *name = p + 1;
@@ -121,19 +129,23 @@ static bool read_drives(const char *path, char images[DRIVES][DRIVES_NAME_MAX + 
 }
 
 void drives_save_config(void) {
-	char images[DRIVES][DRIVES_NAME_MAX + 1];
+	if (!drives_count()) {
+		return;
+	}
+	char images[DRIVES][DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
 	for (unsigned d = 0; d < DRIVES; ++d) {
 		strcpy(images[d], drives_name(d) ? drives_name(d) : "");
 	}
-	write_drives(CONFIG_PATH, images);
+	dir_path(path, "DRIVES.CFG");
+	write_drives(path, images);
 }
 
 bool drives_load_config(void) {
 	drives_unmount_all();
-	char images[DRIVES][DRIVES_NAME_MAX + 1];
-	if (!read_drives(CONFIG_PATH, images)) {
-		drives_mount(0, "CPM22");
-		drives_mount(1, "Z80TESTS");
+	char images[DRIVES][DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
+	dir_path(path, "DRIVES.CFG");
+	if (!read_drives(path, images)) {
+		drives_mount_defaults();
 		return false;
 	}
 	for (unsigned d = 0; d < DRIVES; ++d) {
@@ -157,29 +169,33 @@ bool drives_set_name_ok(const char *set) {
 	return true;
 }
 
-static bool set_path(char *path, size_t size, const char *set) {
+static bool set_path(char path[DRIVES_PATH_MAX], const char *set) {
 	if (!drives_set_name_ok(set)) {
 		return false;
 	}
-	snprintf(path, size, SETS_DIR "/%s.SET", set);
+	snprintf(path, DRIVES_PATH_MAX, "%s/SETS/%s.SET", drives_dir(), set);
 	return true;
 }
 
 unsigned drives_sets(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
-	return list(SETS_DIR, "*.SET", names, max);
+	char path[DRIVES_PATH_MAX];
+	dir_path(path, "SETS");
+	return list(path, "*.SET", names, max);
 }
 
 bool drives_set_read(const char *set, char images[DRIVES][DRIVES_NAME_MAX + 1]) {
-	char path[40];
-	return set_path(path, sizeof path, set) && read_drives(path, images);
+	char path[DRIVES_PATH_MAX];
+	return set_path(path, set) && read_drives(path, images);
 }
 
 bool drives_set_write(const char *set, const char images[DRIVES][DRIVES_NAME_MAX + 1]) {
-	char path[40];
-	if (!set_path(path, sizeof path, set)) {
+	char path[DRIVES_PATH_MAX];
+	if (!set_path(path, set)) {
 		return false;
 	}
-	FRESULT r = f_mkdir(SETS_DIR);
+	char dir[DRIVES_PATH_MAX];
+	dir_path(dir, "SETS");
+	FRESULT r = f_mkdir(dir);
 	if (r != FR_OK && r != FR_EXIST) {
 		return false;
 	}
@@ -187,8 +203,8 @@ bool drives_set_write(const char *set, const char images[DRIVES][DRIVES_NAME_MAX
 }
 
 bool drives_set_remove(const char *set) {
-	char path[40];
-	return set_path(path, sizeof path, set) && f_unlink(path) == FR_OK;
+	char path[DRIVES_PATH_MAX];
+	return set_path(path, set) && f_unlink(path) == FR_OK;
 }
 
 // ---- removing and renaming images (bd ajr) ----
@@ -204,21 +220,21 @@ static unsigned mounted_on(const char *upper) {
 }
 
 // upper's image, its path set; NOT_FOUND / RESERVED / OK.
-static drives_result_t image_file(const char *name, char upper[DRIVES_NAME_MAX + 1], char *path, size_t size) {
+static drives_result_t image_file(const char *name, char upper[DRIVES_NAME_MAX + 1], char path[DRIVES_PATH_MAX]) {
 	if (!drives_normalize(name, upper)) {
 		return DRIVES_NOT_FOUND;
 	}
 	if (strcmp(upper, DRIVES_RAMDISK) == 0) {
 		return DRIVES_RESERVED;
 	}
-	snprintf(path, size, "/DISKS80/%s.DSK", upper);
+	drives_image_path(path, upper);
 	return DRIVES_OK;
 }
 
 drives_result_t drives_remove(const char *name) {
-	char upper[DRIVES_NAME_MAX + 1], path[32];
+	char upper[DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
 	FILINFO info;
-	drives_result_t r = image_file(name, upper, path, sizeof path);
+	drives_result_t r = image_file(name, upper, path);
 	if (r != DRIVES_OK) {
 		return r;
 	}
@@ -234,13 +250,14 @@ drives_result_t drives_remove(const char *name) {
 }
 
 drives_result_t drives_rename(const char *from, const char *to) {
-	char old_upper[DRIVES_NAME_MAX + 1], new_upper[DRIVES_NAME_MAX + 1], old_path[32], new_path[32];
+	char old_upper[DRIVES_NAME_MAX + 1], new_upper[DRIVES_NAME_MAX + 1], old_path[DRIVES_PATH_MAX],
+		new_path[DRIVES_PATH_MAX];
 	FILINFO info;
-	drives_result_t r = image_file(from, old_upper, old_path, sizeof old_path);
+	drives_result_t r = image_file(from, old_upper, old_path);
 	if (r != DRIVES_OK) {
 		return r;
 	}
-	r = image_file(to, new_upper, new_path, sizeof new_path);
+	r = image_file(to, new_upper, new_path);
 	if (r == DRIVES_RESERVED) {
 		return DRIVES_EXISTS; // the RAM disk's name is taken
 	}
