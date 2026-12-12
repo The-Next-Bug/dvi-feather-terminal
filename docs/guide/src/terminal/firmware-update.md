@@ -12,8 +12,8 @@ mode, without a PC.
    for the update. With `FIRMWARE.UF2` on both, **S** or **U** picks which
    to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a
-   bootable image that fits), shows its size and how long reading took, and
-   asks. **Y** then:
+   bootable image that fits), shows its size, which firmware and version it
+   is beside the one running, and how long reading took, and asks. **Y** then:
    1. writes the image to the upper half of the flash, beside the running
       firmware, and reads it back (the progress bar). Any problem up to
       here leaves the board as it was;
@@ -23,6 +23,28 @@ mode, without a PC.
       says not to power off) and restarts with it.
 
 The settings are kept.
+
+## Changing to another firmware
+
+The same panel installs any firmware for the board, not only a newer
+terminal (for now the others are the project's own
+[test programs](../hacking/building.md#gfxtest)). When the file holds
+another program than the one running it says `Another firmware` before it
+asks. Every firmware keeps its settings in its own part of the flash, so
+the terminal's are still there when it comes back.
+
+It also warns, but leaves the choice to you:
+
+- `Made for another board`: the file was built for another board, whose
+  pins may differ.
+- `It cannot update itself`: the program has no such panel (`hstx_test`).
+  Only BOOTSEL and USB bring another firmware back, so do not install it on
+  a board without a BOOTSEL button.
+
+Files from before this was added (v0.19 and older) do not say what they
+are; the panel shows them as `an older build`.
+
+## After an update
 
 A full power cycle after an update (unplug the board, plug it back in) is
 recommended: the USB host (keyboard, sticks) has been seen not working

@@ -11,7 +11,7 @@ if(NOT mode MATCHES "^(800x600|1024x600|640x480|720x400|720x480|720x576)$")
   message(FATAL_ERROR "HSTX_TEST_MODE ${mode}: 800x600, 1024x600, 640x480, 720x400, 720x480 or 720x576")
 endif()
 string(TOUPPER "VIDEO_MODE_${mode}" mode_id)
-dvt_program(hstx_test SOURCES hstx_test.c STDIO_UART)
+dvt_program(hstx_test SOURCES hstx_test.c STDIO_UART NO_UPDATE)
 target_compile_definitions(hstx_test PRIVATE HSTX_TEST_MODE=${mode_id})
 target_link_libraries(hstx_test
   dvt_platform

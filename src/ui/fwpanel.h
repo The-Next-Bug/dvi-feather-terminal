@@ -9,7 +9,9 @@
 // inside the USB stack.
 //
 // Opened, it looks for the file on both (with it on both, S or U picks
-// one), checks it (fwupdate_check) and asks; Y writes it to the
+// one), checks it (fwupdate_check), shows which firmware it is (firmware_id.h:
+// it need not be the one running, this is also the way to change to another)
+// and asks; Y writes it to the
 // staging area with a progress bar, renames it to FIRMWARE.OLD, closes
 // everything on the card and installs it (fwupdate_commit restarts the
 // board). N or Escape goes back to SET-UP, as does any key after a failure.
@@ -18,6 +20,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "firmware_id.h"
 #include "screen.h"
 
 // In the root of the card or stick; renamed to FWPANEL_FILE_OLD once
@@ -26,7 +29,7 @@
 #define FWPANEL_FILE "/FIRMWARE.UF2"
 #define FWPANEL_FILE_OLD "/FIRMWARE.OLD"
 
-#define FWPANEL_ROWS 8 // in a box: title line, blank, 3 text rows, blank, help, bottom line
+#define FWPANEL_ROWS 10 // in a box: title line, blank, 5 text rows, blank, help, bottom line
 #define FWPANEL_INFO 96
 
 // Where the file is: FatFs volume numbers.
@@ -61,7 +64,9 @@ typedef struct {
 	bool (*mount)(char *info, size_t n);
 	// Whether a USB stick is mounted as volume 1 (NULL: no USB host).
 	bool (*stick)(void);
-	bool (*check)(const char *path, char *info, size_t n);
+	// id: which firmware, its name empty if the file does not say.
+	bool (*check)(const char *path, firmware_id_t *id, char *info, size_t n);
+	const firmware_id_t *running;
 	bool (*stage)(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
 		char *info, size_t n);
 	// Done with the card: after a cancel or failure (commit false), or
@@ -80,6 +85,8 @@ struct fwpanel {
 	const char *note;        // while installing, in the progress bar's place
 	bool mounted;            // the card, by plat->mount
 	fwpanel_source_t source; // the file being checked or installed
+	firmware_id_t found;     // which firmware it is (FWPANEL_ASK)
+	const firmware_id_t *running;
 };
 
 void fwpanel_open(fwpanel_t *p);

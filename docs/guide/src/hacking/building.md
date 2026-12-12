@@ -191,12 +191,14 @@ bottom line stays the screen's text over the picture: the page, and core
 ("core 1"), with the lines it was late for ("late", which should stay 0).
 Mystify has no bottom line: it shows while the menu is open.
 
-It starts in the terminal's saved Display mode. **M** on the pages goes to
+It first starts in the terminal's saved Display mode. **M** on the pages goes to
 the next of the video driver's modes and **F1**-**F6** pick one: 800x600,
 1024x600 (both 60 Hz), 640x480 (60 Hz), 720x400 (70 Hz), 720x480 (59.94
 Hz), 720x576 (50 Hz). The signal stops for half a second and the monitor
 locks to the new one, or does not: a box asks for a key, and without one
-within 15 seconds the last mode a key kept comes back. Nothing is saved.
+within 15 seconds the last mode a key kept comes back. A
+kept mode is saved, apart from the terminal's settings, and gfxtest starts
+in it from then on.
 The pages are scaled to fit each mode, and the text is 80 columns of
 Terminus 8x16 in the 640 and 720 wide ones.
 

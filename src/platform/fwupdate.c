@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "pico/stdlib.h"
 #include "hardware/flash.h"
@@ -16,7 +17,7 @@
 #include "scratch.h"
 #include "uf2.h"
 
-#define MAX_IMAGE (NVFLASH_OFFSET - FWUPDATE_STAGING)
+#define MAX_IMAGE (NVFLASH_BOTTOM - FWUPDATE_STAGING)
 // The file is read this much at a time (bd akb): FatFs reads whole sectors
 // straight into the buffer, in one command for as many as are in a row (to
 // a cluster's end). A USB stick takes milliseconds per command, so one
@@ -33,6 +34,10 @@ static_assert(FLASH_SECTOR_SIZE <= SCRATCH_SIZE && UF2_BLOCK_SIZE <= SCRATCH_SIZ
 
 extern char __flash_binary_end;
 
+// All but the copy (fwupdate_commit_image) is cold code in flash (ld/):
+// it runs while the old image is whole, and nvflash.c's erases and programs
+// come back to it only once flash can be read again.
+
 // The UF2 blocks being read, and the commit's copy of a sector (the ROM
 // programs from RAM), are in the scratch buffer (scratch.h).
 static FIL file;
@@ -42,7 +47,7 @@ static uint32_t staged_len;
 // staging area (erased as the ascending addresses reach each sector) and
 // verify it. NULL, or why not.
 static const char *scan(const char *path, bool stage, fwupdate_progress_t progress, void *ctx,
-	uint32_t *size, uint32_t *len) {
+	uint32_t *size, uint32_t *len, firmware_id_t *id) {
 	// The running image must not reach the staging area (a big build).
 	if ((uintptr_t)&__flash_binary_end - XIP_BASE > FWUPDATE_STAGING) {
 		return "the running firmware is too big to update this way";
@@ -57,7 +62,7 @@ static const char *scan(const char *path, bool stage, fwupdate_progress_t progre
 	}
 	*size = (uint32_t)f_size(&file);
 
-	uf2_check_t check;
+	static uf2_check_t check; // not on the 2 KB stack
 	uf2_check_start(&check, UF2_FAMILY_RP2350_ARM_S, MAX_IMAGE);
 	uint32_t erased = 0, done = 0;
 	bool partial = false;
@@ -104,6 +109,9 @@ static const char *scan(const char *path, bool stage, fwupdate_progress_t progre
 	if (r != UF2_OK) {
 		return uf2_result_text(r);
 	}
+	if (id && uf2_check_id(&check)) {
+		*id = *uf2_check_id(&check);
+	}
 	if (stage) {
 		for (; erased < *len; erased += FLASH_SECTOR_SIZE) {
 			nvflash_erase(FWUPDATE_STAGING + erased, FLASH_SECTOR_SIZE);
@@ -115,10 +123,11 @@ static const char *scan(const char *path, bool stage, fwupdate_progress_t progre
 	return NULL;
 }
 
-bool fwupdate_check(const char *path, char *info, size_t n) {
+bool fwupdate_check(const char *path, firmware_id_t *id, char *info, size_t n) {
 	uint32_t size = 0, len = 0;
 	uint64_t start = time_us_64();
-	const char *why = scan(path, false, NULL, NULL, &size, &len);
+	memset(id, 0, sizeof *id);
+	const char *why = scan(path, false, NULL, NULL, &size, &len, id);
 	// How long reading the file took: the stick's speed shows (bd akb).
 	unsigned tenths = (unsigned)((time_us_64() - start + 50000) / 100000);
 	if (why) {
@@ -134,7 +143,7 @@ bool fwupdate_check(const char *path, char *info, size_t n) {
 bool fwupdate_stage(const char *path, fwupdate_progress_t progress, void *ctx, char *info, size_t n) {
 	uint32_t size = 0, len = 0;
 	staged_len = 0;
-	const char *why = scan(path, true, progress, ctx, &size, &len);
+	const char *why = scan(path, true, progress, ctx, &size, &len, NULL);
 	if (why) {
 		snprintf(info, n, "%s", why);
 		return false;

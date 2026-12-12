@@ -176,6 +176,55 @@ static void test_not_bootable(void) {
 	CHECK_EQ(check(count, false, &len, &crc), UF2_NO_START);
 }
 
+// The identity (firmware_id.h): found at any word, across two payloads, after
+// the magic alone; not when damaged or cut by a gap.
+static void put_at(uint32_t off, const void *data, unsigned n) {
+	for (unsigned i = 0; i < n; ++i) {
+		file[1 + (off + i) / UF2_PAYLOAD_SIZE][32 + (off + i) % UF2_PAYLOAD_SIZE] = ((const uint8_t *)data)[i];
+	}
+}
+
+static bool find(unsigned count, firmware_id_t *id) {
+	uf2_check_t c;
+	uint32_t offset;
+	uf2_check_start(&c, UF2_FAMILY_RP2350_ARM_S, LIMIT);
+	for (unsigned i = 0; i < count; ++i) {
+		CHECK_EQ(uf2_check_block(&c, file[i], &offset), UF2_OK);
+	}
+	if (uf2_check_id(&c)) {
+		*id = *uf2_check_id(&c);
+	}
+	return uf2_check_id(&c) != NULL;
+}
+
+static void test_identity(void) {
+	const firmware_id_t want = {.magic = {FIRMWARE_ID_MAGIC0, FIRMWARE_ID_MAGIC1}, .flags = FIRMWARE_ID_UPDATES,
+		.name = "gfxtest", .version = "v0.20.0-3-g1234567", .board = "frankless", .end = FIRMWARE_ID_END};
+	firmware_id_t id;
+	unsigned count = make_file(20, 0);
+	CHECK(!find(count, &id));
+	for (uint32_t off = 5 * UF2_PAYLOAD_SIZE; off < 6 * UF2_PAYLOAD_SIZE; off += 4) {
+		count = make_file(20, 0);
+		put_at(1024, want.magic, 8); // a program's constants
+		put_at(off - 4, want.magic, 4); // half a magic right before it
+		put_at(off, &want, sizeof want);
+		CHECK(find(count, &id));
+		CHECK(memcmp(&id, &want, sizeof id) == 0);
+	}
+	count = make_file(20, 0);
+	firmware_id_t bad = want;
+	memset(bad.name, 'x', sizeof bad.name); // no NUL
+	put_at(1024, &bad, sizeof bad);
+	CHECK(!find(count, &id));
+	bad = want;
+	bad.end = 0;
+	put_at(1024, &bad, sizeof bad);
+	CHECK(!find(count, &id));
+	count = make_file(6, 2); // pages missing in the middle of it
+	put_at(5 * UF2_PAYLOAD_SIZE - 8, &want, sizeof want);
+	CHECK(!find(count, &id));
+}
+
 // The firmware the build made, when there is one (scripts/build.sh).
 static void test_real_firmware(void) {
 	FILE *f = fopen(FIRMWARE_UF2, "rb");
@@ -195,6 +244,13 @@ static void test_real_firmware(void) {
 	fclose(f);
 	CHECK_EQ(uf2_check_end(&c, got != 0, &len, &crc), UF2_OK);
 	CHECK(ours > 100);
+	const firmware_id_t *id = uf2_check_id(&c);
+	CHECK(id != NULL);
+	if (id) {
+		printf("     %s %s for %s\n", id->name, id->version, id->board);
+		CHECK(strcmp(id->name, "dvi_terminal") == 0 && strcmp(id->board, "pico2-dvi-sock") == 0);
+		CHECK_EQ(id->flags, FIRMWARE_ID_UPDATES);
+	}
 	CHECK(len >= ours * UF2_PAYLOAD_SIZE && len % UF2_SECTOR_SIZE == 0);
 }
 
@@ -208,6 +264,7 @@ int main(void) {
 	RUN(test_bad_addresses);
 	RUN(test_bad_sequence);
 	RUN(test_not_bootable);
+	RUN(test_identity);
 	RUN(test_real_firmware);
 	return tests_done();
 }

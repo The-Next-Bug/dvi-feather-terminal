@@ -68,7 +68,7 @@ static void set_quad_enable(void) {
 }
 
 void nvflash_init(void) {
-	usable = (uintptr_t)&__flash_binary_end - XIP_BASE <= NVFLASH_OFFSET;
+	usable = (uintptr_t)&__flash_binary_end - XIP_BASE <= NVFLASH_BOTTOM;
 	if (BOARD_FLASH_QUAD) {
 		set_quad_enable();
 	}
@@ -146,8 +146,8 @@ const uint8_t *nvflash_read(uint32_t offset) {
 	return (const uint8_t *)(XIP_NOCACHE_NOALLOC_BASE + offset);
 }
 
-const uint8_t *nvflash_sector(unsigned i) {
-	return nvflash_read(NVFLASH_OFFSET + i * FLASH_SECTOR_SIZE);
+const uint8_t *nvflash_sector(unsigned pair, unsigned i) {
+	return nvflash_read(NVFLASH_OFFSET(pair) + i * FLASH_SECTOR_SIZE);
 }
 
 void nvflash_erase(uint32_t offset, uint32_t len) {
@@ -170,10 +170,10 @@ void nvflash_program(uint32_t offset, const uint8_t *data, uint32_t len) {
 	restore_interrupts(irq);
 }
 
-bool nvflash_write(unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]) {
-	if (!usable || i >= NVFLASH_SECTORS) {
+bool nvflash_write(unsigned pair, unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]) {
+	if (!usable || pair >= NVFLASH_PAIRS || i >= NVFLASH_SECTORS) {
 		return false;
 	}
-	write_sector(NVFLASH_OFFSET + i * FLASH_SECTOR_SIZE, record);
-	return memcmp(nvflash_sector(i), record, NVFLASH_RECORD_SIZE) == 0;
+	write_sector(NVFLASH_OFFSET(pair) + i * FLASH_SECTOR_SIZE, record);
+	return memcmp(nvflash_sector(pair, i), record, NVFLASH_RECORD_SIZE) == 0;
 }

@@ -83,12 +83,18 @@ static bool found(fwpanel_source_t source) {
 // Check p->source's file and ask.
 static void check(fwpanel_t *p, const fwpanel_platform_t *plat) {
 	bool usb = p->source == FWPANEL_USB;
-	if (!plat->check(paths[p->source], p->info, sizeof p->info)) {
+	if (!plat->check(paths[p->source], &p->found, p->info, sizeof p->info)) {
 		fail(p, usb ? "FIRMWARE.UF2 on the USB stick cannot be installed:"
 			: "FIRMWARE.UF2 on the SD card cannot be installed:");
 		return;
 	}
 	p->state = FWPANEL_ASK;
+	p->running = plat->running;
+	if (p->found.name[0] && strcmp(p->found.name, p->running->name) != 0) {
+		p->step = usb ? "Another firmware: install it from the USB stick and restart (Y/N)?"
+			: "Another firmware: install it from the SD card and restart (Y/N)?";
+		return;
+	}
 	p->step = usb ? "Install it from the USB stick and restart (Y/N)?"
 		: "Install it from the SD card and restart (Y/N)?";
 }
@@ -161,6 +167,28 @@ void fwpanel_close(fwpanel_t *p, const fwpanel_platform_t *plat) {
 	p->mounted = false;
 }
 
+// The question's rows: the file's firmware, the one running, and what to
+// know before a Y.
+static void draw_ids(const fwpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg) {
+	char text[80];
+	const firmware_id_t *id = &p->found;
+	if (id->name[0]) {
+		snprintf(text, sizeof text, "The file: %s %s", id->name, id->version);
+	} else {
+		snprintf(text, sizeof text, "The file: an older build, without its name and version in it");
+	}
+	screen_puts(s, LEFT + 2, top, text, fg, bg);
+	snprintf(text, sizeof text, "Running:  %s %s", p->running->name, p->running->version);
+	screen_puts(s, LEFT + 2, top + 1, text, fg, bg);
+	text[0] = '\0';
+	if (id->name[0] && strcmp(id->board, p->running->board) != 0) {
+		snprintf(text, sizeof text, "Made for another board: %s", id->board);
+	} else if (id->name[0] && !(id->flags & FIRMWARE_ID_UPDATES)) {
+		snprintf(text, sizeof text, "It cannot update itself: only BOOTSEL and USB get you back.");
+	}
+	screen_puts(s, LEFT + 2, top + 2, text, fg, bg);
+}
+
 void fwpanel_draw(const fwpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
 	screen_frame(s, top, FWPANEL_ROWS, "SET-UP  Firmware update", fg, bg, border);
 	if (p->step) {
@@ -169,7 +197,9 @@ void fwpanel_draw(const fwpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uin
 	if (p->state != FWPANEL_SEARCH && p->state != FWPANEL_CHECK) {
 		screen_puts(s, LEFT + 2, top + 3, p->info, fg, bg);
 	}
-	if (p->state == FWPANEL_STAGE && p->note) {
+	if (p->state == FWPANEL_ASK) {
+		draw_ids(p, s, top + 4, fg, bg);
+	} else if (p->state == FWPANEL_STAGE && p->note) {
 		screen_puts(s, LEFT + 2, top + 4, p->note, fg, bg);
 	} else if (p->state == FWPANEL_STAGE && p->total) {
 		char bar[BAR_WIDTH + 16];

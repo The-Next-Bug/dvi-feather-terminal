@@ -61,8 +61,8 @@ saved rows. The PSRAM boards keep the Z80's banks and a RAM disk in PSRAM
 
 The firmware (about 1.2 MB: code, fonts, the logo, the built-in disk
 images, compressed) from the start, the firmware update's staging area in
-the upper half, the settings in the two sectors before the last, and the
-last left blank (UF2 flashing erases it). The
+the upper half, the settings in the sectors before the last (a pair for
+each firmware, `src/platform/nvflash.h`), and the last left blank (UF2 flashing erases it). The
 [memory maps](../reference/memory-map.md#the-rp2350s-memory) give the
 addresses for each flash size, and the SRAM's and PSRAM's layout.
 
@@ -71,9 +71,21 @@ addresses for each flash size, and the SRAM's and PSRAM's layout.
 A record of one byte a setting, with a sequence number and a CRC-32, in
 two flash sectors used in turn; settings are only ever appended, so an
 older record lacks the newer ones, which keep their defaults
-(`src/settings/settings.c`). A record is two flash pages: the first is
+(`src/settings/settings.c` over `record.c`). A record is two flash pages: the first is
 laid out as the one-page record of older firmware (which still reads it),
 the second holds the WiFi network's name and passphrase, in plain text.
+
+Another program over the same libraries reads the terminal's record for
+the Display and colors but never writes it. Its own settings are a record
+of another kind in its own pair of sectors (`system_record_t` in
+`src/system/system.h`; gfxtest keeps its video mode so).
+
+## Which firmware an image is
+
+Every program's image holds its name, version and board
+(`src/settings/firmware_id.h`, filled in by `apps/firmware_id.c`). The
+firmware update finds it while it checks a UF2 file, and the panel shows it
+beside the running one's.
 
 ## The USB host
 

@@ -23,7 +23,18 @@
 #include <stdint.h>
 
 #include "ff.h"
+#include "record.h"
 #include "settings.h"
+
+// A program's own settings (bd c0e.2), apart from the terminal's, which
+// every program starts with: its pair of flash sectors (nvflash.h's
+// NVFLASH_PAIR_*, not the terminal's) and its kind of record.
+typedef struct {
+	unsigned pair;
+	record_kind_t kind;
+	void *data; // the program's bytes, in RAM; only ever appended to
+	uint8_t len;
+} system_record_t;
 
 typedef struct {
 	// The program, for the USB log's header (its build, e.g. "dvi_terminal
@@ -39,6 +50,12 @@ typedef struct {
 	void (*rtc)(void);                   // system_rtc
 	void (*sound)(const settings_t *s);  // system_sound
 	void (*modem)(void);                 // system_modem
+	// The program's own settings, or NULL: system_start puts what is saved
+	// in record->data, which it leaves alone where nothing is.
+	const system_record_t *record;
+	// The video mode to start in (a video_mode_t), or -1 for the Display
+	// setting's; called once the record is read. NULL: Display's.
+	int (*video_mode)(void);
 } system_config_t;
 
 typedef struct {
@@ -86,6 +103,9 @@ void system_serial_apply(const settings_t *s);
 // Save s in flash as the next settings record (the two sectors in turn);
 // false if the write failed.
 bool system_settings_store(const settings_t *s);
+
+// Save the record system_start was given, likewise.
+bool system_record_store(void);
 
 // ---- the main loop's services ----
 
