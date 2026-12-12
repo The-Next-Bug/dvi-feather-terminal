@@ -2,8 +2,8 @@
 #define SCRATCH_H
 
 // One scratch buffer for the jobs that need a few KB now and then and never
-// run together (bd 3of): the monitor's disk image installs (the LZ window)
-// and blank disks, and the firmware update (a UF2 block while checking and
+// run together (bd 3of): the Drives panel's disk image installs (the LZ
+// window), blank disks and card formatting, and the firmware update (a UF2 block while checking and
 // staging, a flash sector's copy while committing). Portable C.
 
 #include <stdint.h>

@@ -21,6 +21,12 @@ static const drives_geometry_t trs_geometry[] = {
 	[T_SSSD - 1] = DRIVES_GEOMETRY("35 tracks", "SS", 35, 1, 10, 256, 0, false),
 	[T_DSDD - 1] = DRIVES_GEOMETRY("40 tracks, 2 sides", "DS", 40, 2, 18, 256, 1, true),
 };
+static const drives_slot_t trs_slots[] = {
+	{"0", DRIVES_TAKES_ANY, .unit = 1, .image = "BOOT"}, // unit: the select bits
+	{"1", DRIVES_TAKES_ANY, .unit = 2},
+	{"2", DRIVES_TAKES_ANY, .unit = 4, .image = "DATA"},
+	{"3", DRIVES_TAKES_ANY, .unit = 8},
+};
 static const drives_config_t trs = {
 	.dir = "/TRS80",
 	.ext = "TRS",
@@ -28,13 +34,18 @@ static const drives_config_t trs = {
 	.formats = 2,
 	.blank = 0x6d,
 	.geometry = trs_geometry,
-	.defaults = {"BOOT", NULL, "DATA"},
+	.slots = trs_slots,
 };
 
 enum { P_HD = 1, P_360 };
 static const drives_geometry_t pc_geometry[] = { // the largest first
 	[P_HD - 1] = DRIVES_GEOMETRY("10 MB disk", "10MB", 306, 4, 17, 512, 1, true),
 	[P_360 - 1] = DRIVES_GEOMETRY("360 KB", "360", 40, 2, 9, 512, 1, true),
+};
+static const drives_slot_t pc_slots[] = {
+	{"A", DRIVES_TAKES(P_360), .unit = 0x00},
+	{"B", DRIVES_TAKES(P_360), .unit = 0x01},
+	{"HD0", DRIVES_TAKES(P_HD), .unit = 0x80, .fixed = true},
 };
 static const drives_config_t pc = {
 	.dir = "/PC",
@@ -43,6 +54,7 @@ static const drives_config_t pc = {
 	.formats = 2,
 	.blank = 0xf6,
 	.geometry = pc_geometry,
+	.slots = pc_slots,
 };
 
 static void card(void) {
@@ -80,6 +92,11 @@ static void test_no_description(void) {
 	CHECK_EQ(f_readdir(&dir, &info), FR_OK);
 	CHECK_EQ(info.fname[0], 0); // an empty card still
 	f_closedir(&dir);
+}
+
+static void write_text(FIL *f, const char *text) {
+	UINT done;
+	CHECK_EQ(f_write(f, text, (UINT)strlen(text), &done), FR_OK);
 }
 
 static void fill(uint8_t *buf, size_t n, unsigned seed) {
@@ -200,7 +217,7 @@ static void test_trs80_config(void) {
 	f_read(&f, text, sizeof text - 1, &n);
 	f_close(&f);
 	text[n] = '\0';
-	CHECK(strcmp(text, "A=\r\nB=ONE\r\nC=\r\nD=TWO\r\n") == 0);
+	CHECK(strcmp(text, "0=\r\n1=ONE\r\n2=\r\n3=TWO\r\n") == 0);
 	drives_unmount_all();
 	CHECK(drives_load_config());
 	CHECK(strcmp(drives_name(1), "ONE") == 0 && strcmp(drives_name(3), "TWO") == 0);
@@ -232,6 +249,27 @@ static void test_pc(void) {
 	check_layout(0, "/PC/DOS.IMG");
 	check_layout(2, "/PC/C.IMG");
 
+	// Kinds of drives: what the machine calls them, and what they take. A
+	// disk of the wrong kind is refused, also from DRIVES.CFG.
+	CHECK_EQ(drives_of_unit(0x80), 2);
+	CHECK_EQ(drives_of_unit(0x01), 1);
+	CHECK_EQ(drives_of_unit(0x81), DRIVES);
+	CHECK(drives_slot(2)->fixed && !drives_slot(0)->fixed && !drives_slot(3));
+	CHECK(drives_takes(2, P_HD) && !drives_takes(2, P_360) && !drives_takes(2, DRIVES_NONE));
+	drives_unmount_all();
+	CHECK_EQ(drives_mount(2, "DOS"), DRIVES_WRONG_KIND);
+	CHECK_EQ(drives_mount(0, "C"), DRIVES_WRONG_KIND);
+	CHECK(drives_name(0) == NULL && drives_name(2) == NULL);
+	FIL f;
+	CHECK_EQ(f_open(&f, "/PC/DRIVES.CFG", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	write_text(&f, " hd0 = c \r\nA=C\r\nHD=C\nB=dos\r\nC=DOS\r\n");
+	f_close(&f);
+	CHECK(drives_load_config());
+	CHECK(drives_name(0) == NULL);
+	CHECK(drives_name(1) && strcmp(drives_name(1), "DOS") == 0);
+	CHECK(drives_name(2) && strcmp(drives_name(2), "C") == 0);
+	drives_unmount_all();
+
 	// The largest format that fits, in any order of the table; the RAM disk
 	// in it, and gone with another description.
 	CHECK_EQ(drives_format_fit(400000), P_360);
@@ -240,6 +278,7 @@ static void test_pc(void) {
 	static uint8_t ram[40 * 2 * 9 * 512];
 	drives_set_ramdisk(ram, P_360);
 	CHECK_EQ(ram[sizeof ram - 1], 0xf6);
+	CHECK_EQ(drives_mount(2, DRIVES_RAMDISK), DRIVES_WRONG_KIND);
 	CHECK_EQ(drives_mount(1, DRIVES_RAMDISK), DRIVES_OK);
 	uint8_t buf[512];
 	fill(buf, sizeof buf, 9);
@@ -276,8 +315,8 @@ static void test_seeks(void) {
 	card();
 	drives_init(&pc);
 	CHECK_EQ(drives_create("C", P_HD, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
-	CHECK_EQ(drives_mount(0, "C"), DRIVES_OK);
-	CHECK(random_reads(0, 1000) <= 1000);
+	CHECK_EQ(drives_mount(2, "C"), DRIVES_OK);
+	CHECK(random_reads(2, 1000) <= 1000);
 
 	// A few pieces, then many: two files grown in turns.
 	static const struct {

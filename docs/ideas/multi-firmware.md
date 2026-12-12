@@ -200,11 +200,15 @@ would be a separate project.
   4 port 90h; the PC speaker through the timer chip and port 61h) turned
   into PCM. The Sock has no DAC: PWM audio on a free GPIO, or silence
   there (open).
-- P10 Machine shell UI and test harness: a file picker over SD and USB,
-  a mount panel, reset and cold boot, "ROM missing" messages (monitor.c
-  and drivepanel are CP/M-specific today); a portable host harness that
-  runs a machine and renders its screen to PPM, as test_machine and
-  docgen do now.
+- P10 Machine shell UI and test harness. Built (c0e.10.1): one mount
+  panel for every machine (drivepanel), the drives described as slots, as
+  machines have kinds of drives: a label, the formats it takes, the
+  machine's number for it, fixed or not. Needed: the shell keeping the
+  card mounted and taking the machine's menu entries, reset and cold boot
+  (.2), a demo machine and the "ROM missing" screen (.3), a portable host
+  harness that runs a machine and renders its screen to PPM (.4). Nothing
+  runs from a USB stick; whether the firmware should copy images from one
+  to the card is open (user, 2026-12-12).
 
 Order (user, 2026-12-07): P6 first (small, portable, host-tested, no
 risk to the terminal's output or core 1); then P1 with P4, the scanout

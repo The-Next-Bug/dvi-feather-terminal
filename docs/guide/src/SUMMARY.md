@@ -26,6 +26,7 @@
 # The Z80 CP/M machine
 
 - [Overview](cpm/overview.md)
+- [Setting up an SD card](cpm/new-card.md)
 - [The monitor](cpm/monitor.md)
 - [SD card and USB sticks](cpm/storage.md)
 - [Drives and disk images](cpm/drives.md)

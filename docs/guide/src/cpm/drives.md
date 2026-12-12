@@ -19,8 +19,8 @@ tracks on every warm boot.
 
 ## Mounting
 
-- In the [monitor](monitor.md): **M**, the drive, the image's name.
-- While CP/M runs: the Drives panel (below).
+Disks are mounted in SET-UP's Drives panel (below), while CP/M runs or from
+the [monitor](monitor.md).
 
 The assignments are kept in `/DISKS80/DRIVES.CFG`. CP/M 2.2 sees a changed
 drive after a warm boot, so type **^C** at the prompt afterwards (as after
@@ -29,8 +29,12 @@ Don't change a drive a program is using.
 
 ## The Drives panel
 
-F12 while CP/M runs opens SET-UP; **D** opens the Drives panel: what is
-mounted on A-H, and a way to change it.
+F12 opens SET-UP; **D** opens the Drives panel: what is mounted on A-H, and
+a way to change it. With no disks on the card it opens on its Disks page.
+[Setting up an SD card](new-card.md) goes through the common jobs step by
+step.
+
+![The Drives panel](../images/generated/drivepanel.png)
 
 | Key | Action |
 |---|---|
@@ -48,17 +52,65 @@ Tab in the Drives panel switches to a list of every disk image on the
 card (and the RAM disk), with its format and the drive it is mounted on;
 Tab again goes back to the drives.
 
+![The Disks page](../images/generated/diskspanel.png)
+
 | Key | Action |
 |---|---|
 | Up, Down, Page Up, Page Down, Home, End | select a disk (the list scrolls; `^` and `v` show there are more above or below) |
 | **R** | rename the disk: type its new name (up to 8 letters and digits), Return. A mounted disk stays mounted under the new name, and the drive sets naming it are changed to match |
+| **N** | make a new blank disk: type its name, Return, pick the format with Left and Right, Return. An 8 MB disk takes a while; the panel shows how far it is |
 | **D**, Delete | delete the disk and everything on it (after **Y**). A mounted disk is unmounted first; drive sets naming it leave it out from then on |
+| **I** | install the [built-in disks](#the-built-in-disks-i) on the card |
+| **F** | [format the card](#formatting-the-card-f) |
 | Esc | back to SET-UP |
 
 The RAM disk can be neither renamed nor deleted. Deleting a disk CP/M is
 using is like pulling out a floppy: CP/M reports errors on that drive
-until another disk is mounted. New blank disks are made in the monitor
-(**N**), and the built-in ones put back by its install (**I**).
+until another disk is mounted.
+
+## The built-in disks (I)
+
+The firmware carries these disk images, compressed in flash, to start a
+blank card with. **I** on the [Disks page](#the-disks-page) writes them to
+the card and mounts `CPM22` and `Z80TESTS` if drives A and B are empty. If
+some are on the card already it asks first: **Y** replaces them, losing
+changes to them, **N** only adds those missing, Esc cancels. After
+replacing them a running CP/M is stopped when SET-UP closes; boot it again
+from the monitor.
+
+| Image | Format | Contents |
+|---|---|---|
+| `CPM22` | 8" floppy | CP/M 2.2 (boots) with its tools, [MEM](tools/mem.md), [HWINFO](tools/hwinfo.md), [WORMS](tools/worms.md), [XLS, XPIP, XERA](moving-files.md), [AYTEST](tools/aytest.md), [AYPLAY](tools/ayplay.md) and its tunes, [AYTRACK](tools/aytrack.md), z80pack's `BYE`, `RESET`, `CPU`, `MEMMAP`, `SURVEY`, `VIEW`, `CLS` ([CP/M 2.2](cpm22.md#everyday-use)) |
+| `Z80TESTS` | 8" floppy | [TERMTEST](tools/termtest.md), [ALTSCR](tools/altscr.md), and the Z80 instruction exercisers `EXZ80DOC` and `EXZ80ALL` (about 10 minutes each) and `CPUTEST`. `PRELIM` needs an emulator that runs block moves in one go and wrecks CP/M here: reset after it |
+| `EMPTY` | 8" floppy | a blank disk |
+| `CPM31` | 8" floppy | [CP/M 3](cpm3.md) (boots) |
+| `CPM32` | 8 MB | CP/M 3's tools, with this project's tools added |
+| `CPM3GEN` | 8" floppy | CP/M 3's BIOS sources and what builds `CPM3.SYS` and `CPMLDR.COM` |
+| `MPM1` | 8" floppy | [MP/M II](mpm.md) (boots) |
+| `MPM2` | 8 MB | MP/M II's tools, XIOS source and what builds `MPM.SYS`, with this project's tools added |
+| `F83` | 8 MB | [F83 Forth](f83.md) |
+| `WS4` | 8 MB | [WordStar 4](wordstar.md), installed for the VT100 |
+
+It also writes these [drive sets](#drive-sets) when they are
+missing: `CPM22` (CPM22, Z80TESTS), `CPM3` (CPM31, CPM32), `MPM`
+(MPM1, MPM2) and `WS4` (CPM31, CPM32, WS4 on C:, and on H: the RAM disk,
+or on boards without PSRAM `WSTEMP`, a blank 4 MB disk it makes when
+missing, for [WordStar's temporary files](wordstar.md#temporary-files-on-h)).
+
+## Formatting the card (F)
+
+**F** on the [Disks page](#the-disks-page), for a new card or one the
+monitor cannot read ("no FAT file system"). Everything on the card is lost,
+so it asks you to type `FORMAT` and Return first (Esc or anything else
+leaves the card alone). A running CP/M is stopped when SET-UP closes.
+
+The format follows the card's size: up to 2 GB FAT16 (FAT12 on the
+smallest), FAT32 above it (4 KB clusters below 4 GB, 32 KB up to 64 GB,
+64 KB beyond), in one partition with the clusters on 4 MB boundaries, as
+the SD Association lays cards out.
+Cards over 32 GB get FAT32 rather than exFAT, which the firmware does not
+read; PCs read FAT32 cards of any size. A large card takes some seconds.
+Then **I** puts the built-in disks on it.
 
 ## Drive sets
 
@@ -76,17 +128,17 @@ E=HD8
 ```
 
 Drives left out are empty; a disk not on the card is left out (the panel
-says how many). The monitor's install (**I**) writes four to start with,
-`CPM22`, `CPM3`, `MPM` and `WS4`, if they are missing; after that they are yours to
-change or remove. At most 16 sets.
+says how many). Installing the built-in disks (**I**) writes four to start
+with, `CPM22`, `CPM3`, `MPM` and `WS4`, if they are missing; after that
+they are yours to change or remove. At most 16 sets.
 
 ## The RAM disk
 
 On boards with PSRAM (`frankless`, `feather-rp2350-hstx-psram` and its
 Adalogger variant) the PSRAM left over after the Z80's banks is a drive
-image named `RAMDISK`, in the panel's list and the monitor's **M** and
-**L** (also without a card), beside the card's images. It is the largest
-format that fits: a 4 MB hard disk with an 8 MB PSRAM (an 8 MB one with
+image named `RAMDISK`, in the panel's list and the monitor's **L** (also
+without a card), beside the card's images. It is the largest format that
+fits: a 4 MB hard disk with an 8 MB PSRAM (an 8 MB one with
 16 MB); the start-up lines say which.
 
 It is fast and wears nothing, but it starts blank at power-on and every
@@ -95,7 +147,3 @@ power-off: copy what you want to keep to a card image (`PIP`). It keeps its
 files while the board runs, also when unmounted or after **F11**.
 `DRIVES.CFG` and the sets can name it like any image (a `RAMDISK.DSK` on
 the card is never used, and **N** does not make one).
-
-## New disks
-
-The monitor's **N** makes a blank image of any of the three formats.

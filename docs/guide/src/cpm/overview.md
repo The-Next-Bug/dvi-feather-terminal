@@ -11,11 +11,15 @@ Changing Mode saves and restarts the board.
 
 1. Wire an SD card (see [Boards](../start/boards.md)) and put in a card
    with a FAT file system (cards up to 32 GB usually come that way;
-   otherwise the monitor's **F** formats it).
+   otherwise the next step can [format it](drives.md#formatting-the-card-f)).
 2. Set Mode to *CP/M machine* in SET-UP and save. The board restarts into
    the [monitor](monitor.md).
-3. Press **I** to install the built-in disks onto the card, then Return to
-   boot CP/M 2.2 from drive A.
+3. Press **F12**, then **D** for the [Drives panel](drives.md#the-drives-panel)
+   and **I** to install the built-in disks onto the card. Esc twice goes
+   back to the monitor; Return boots CP/M 2.2 from drive A.
+
+[Setting up an SD card](new-card.md) goes through this step by step, with
+pictures, and on to starting the other systems.
 
 ```
 A>DIR

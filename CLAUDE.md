@@ -199,7 +199,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Core 0** runs the main loop: UART RX ring -> telnet filter -> vtparse
   -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
   -> in CP/M mode the Z80 through the runner (below), by default free
-  running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big scratch arrays are static.
+  running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big
+  scratch arrays are static. (Scratch Y below it is empty, so 4 KB before
+  it hits anything; main + a panel drawn from the main loop take ~2.5 KB,
+  installing disks from it ~3 KB.)
 - Video modes have IDs (`src/video/video_mode.h`), all in the Display
   setting (and hstx_test's keys 1-6, gfxtest's M): 640x480, 720x400,
   720x480 and 720x576 have 80 columns of 8x16 only and no logo, text rows
@@ -314,7 +317,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   picosim's BIOSes cannot write over an HD as a floppy.
 - **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
-  8's format numbers); callers ask for sectors by track, side, number and
+  8's format numbers), with its drives as slots: label (the key in
+  DRIVES.CFG and the sets), formats taken, the machine's unit number,
+  fixed or not; `drivepanel` is every program's mount panel,
+  with hooks (`drivepanel_program_t`) for its built-in disks and formatting
+  the card; the CP/M monitor only boots. Callers ask for sectors by track, side, number and
   attributes, never file offsets (a richer image may come behind them).
   drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
   Mounted files use FatFs's fast seek (a 16-word cluster map each): they
@@ -322,7 +329,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
   `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into
-  flash and installed to the card by the monitor (starter sets CPM22,
+  flash and installed to the card by the Drives panel's I (`cpminstall.c`; starter sets CPM22,
   CPM3, MPM, WS4). Details: `src/machine/cpm/README.md` and the guide's
   `hacking/building.md#the-cpm-disks`. CP/M 3's BIOS common part must
   stay <= 0300H or GENCPM takes a page off the TPA. MP/M II's XIOS common
@@ -354,11 +361,11 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-12) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007db10 | ~7.2 KB |
-| feather-rp2350-hstx | 0x2007db30 | ~7.2 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e4c0 | ~4.8 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x2006620c | ~101 KB |
-| frankless | 0x2006a92c | ~84 KB |
+| pico2-dvi-sock | 0x2007dc78 | ~6.9 KB |
+| feather-rp2350-hstx | 0x2007dc98 | ~6.9 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e628 | ~4.5 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x20066374 | ~101 KB |
+| frankless | 0x2006a954 | ~84 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

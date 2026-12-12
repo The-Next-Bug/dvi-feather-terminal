@@ -4,8 +4,7 @@
 // Disk drives for an emulated machine: image files on the FatFs volume,
 // mounted by name. What the disks are is the firmware's (bd c0e.8): it
 // gives drives_init a description once (the directory on the card, the
-// images' extension, how many drives, the formats, the disks mounted at
-// first). The CP/M machine's is cpmdisks.c.
+// images' extension, the formats, the drives and what each takes). The CP/M machine's is cpmdisks.c.
 //
 // An image is flat: sectors of one size, in order (track, side, sector),
 // the format told by the file's size. Callers ask for a sector by its
@@ -57,16 +56,35 @@ typedef struct {
 	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
 		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size)}
 
+// A drive (bd c0e.10.1). They are numbered from 0 here, in the order of the
+// description; what the machine calls them is in unit, so its disk
+// controller or BIOS finds its drive with drives_of_unit. A machine with
+// different kinds of drives gives each the formats it takes, e.g. a PC
+//   {"A", DRIVES_TAKES(PC_360) | DRIVES_TAKES(PC_1440), .unit = 0x00},
+//   {"HD0", DRIVES_TAKES(PC_HD), .unit = 0x80, .fixed = true},
+#define DRIVES_LABEL_MAX 3
+typedef struct {
+	const char *label; // capitals and digits: "A", "HD0"; "A:" on the screen,
+	                   // "A=" in DRIVES.CFG and the sets, so never changed
+	uint32_t formats;  // DRIVES_TAKES of each format it takes
+	uint8_t unit;      // the machine's own number for it
+	bool fixed;        // the machine cannot have the disk changed under it:
+	                   // after a change the program restarts the machine
+	const char *image; // mounted when there is no DRIVES.CFG, or NULL
+} drives_slot_t;
+
+#define DRIVES_TAKES(format) (1u << (format)) // formats 1 to 31
+#define DRIVES_TAKES_ANY (~0u)
+
 typedef struct {
 	const char *dir; // on the card, one level, 8 characters at most: "/DISKS80"
 	const char *ext; // the images' extension: "DSK"
-	uint8_t drives;  // how many, 1 to DRIVES
+	uint8_t drives;  // how many in slots, 1 to DRIVES
 	uint8_t formats; // how many in geometry
 	uint8_t blank;   // what a new disk (and the RAM disk) is filled with
 	// The formats, number 1 first. No two of one size: it tells them apart.
 	const drives_geometry_t *geometry;
-	// The images mounted when there is no DRIVES.CFG, NULL for none.
-	const char *defaults[DRIVES];
+	const drives_slot_t *slots;
 } drives_config_t;
 
 // The firmware's disks; config stays in use. Before all else here (until
@@ -75,6 +93,11 @@ typedef struct {
 void drives_init(const drives_config_t *config);
 
 unsigned drives_count(void);  // the firmware's drives
+const drives_slot_t *drives_slot(unsigned drive); // NULL past them
+// The drive the machine calls unit, DRIVES if none.
+unsigned drives_of_unit(unsigned unit);
+// Whether drive takes images of format f.
+bool drives_takes(unsigned drive, drives_format_t f);
 const char *drives_dir(void); // its directory on the card
 const char *drives_ext(void); // its images' extension
 // Make the directory if it is not there.
@@ -93,6 +116,7 @@ typedef enum {
 	DRIVES_NOT_FOUND,  // no such image
 	DRIVES_BAD_IMAGE,  // not one of the image sizes
 	DRIVES_IN_USE,     // mounted on another drive
+	DRIVES_WRONG_KIND, // of a format the drive does not take
 	DRIVES_EXISTS,     // drives_create, drives_rename: the name is taken
 	DRIVES_IO_ERROR,
 	DRIVES_RESERVED,   // drives_remove, drives_rename: RAMDISK is no card file
@@ -227,5 +251,13 @@ bool drives_set_read(const char *set, char images[DRIVES][DRIVES_NAME_MAX + 1]);
 bool drives_set_write(const char *set, const char images[DRIVES][DRIVES_NAME_MAX + 1]);
 
 bool drives_set_remove(const char *set);
+
+// What installing a program's built-in images on the card did, in images
+// (a drive set that could not be written counts as failed), and its
+// progress: done of total bytes of image name.
+typedef struct {
+	unsigned written, kept, failed;
+} drives_installed_t;
+typedef void (*drives_step_t)(void *ctx, const char *name, uint32_t done, uint32_t total);
 
 #endif

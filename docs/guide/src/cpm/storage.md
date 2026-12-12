@@ -6,7 +6,7 @@ An SPI microSD adapter for 3.3 V, wired as the board's header says (see
 [Boards](../start/boards.md)). The card must have a FAT file system
 (FAT12, FAT16 or FAT32). Cards up to 32 GB come as FAT32; bigger ones come
 as exFAT, which the firmware does not read: format them as FAT32 on a PC,
-or with the monitor's [**F**](monitor.md#formatting-the-card-f).
+or on the board. [Setting up an SD card](new-card.md) shows how.
 
 What the firmware keeps on the card:
 

@@ -1,16 +1,17 @@
 #ifndef DRIVEPANEL_H
 #define DRIVEPANEL_H
 
-// The Drives panel of SET-UP in CP/M mode: what is mounted on drives A-H,
-// and a way to change it while CP/M runs. Portable C (FatFs, drives.h),
-// host-tested; the terminal (apps/terminal/setup_glue.c) opens it from
-// SET-UP (D) over the same rows.
+// The mount panel of any program with drives (drives.h's description, bd
+// c0e.10.1): what is mounted on them, and a way to change it while the
+// machine runs. Portable C (FatFs, drives.h), host-tested. In the terminal
+// it is SET-UP's Drives panel in CP/M mode (apps/terminal/setup_glue.c
+// opens it with D over the same rows).
 //
 // Up/Down select a drive, Left/Right or Space step through the disk images
-// on the card (and "none"), Return mounts the choices and saves them,
-// Escape goes back without changes. CP/M 2.2 only sees a changed drive
-// after a warm boot (^C at the prompt), as with a real floppy swap; CP/M 3
-// at once.
+// on the card that the drive takes (and "none"), Return mounts the choices
+// and saves them, Escape goes back without changes. A drive whose disk the
+// machine cannot have changed under it (drives_slot_t's fixed) is mounted
+// all the same, and drivepanel_apply says that the machine must restart.
 //
 // Named drive sets (bd f8w.6, drives.h): the Set row above A: steps through
 // the sets on the card (Left/Right/Space), each filling in the drives
@@ -23,11 +24,19 @@
 // scrolling list (Up/Down, Page Up/Down, Home/End), with its format and
 // the drive it is mounted on. R renames the selected one (its new name
 // typed in), D or Delete deletes it (after Y): drivepanel_rename_disk,
-// _delete_disk, run by the caller as above. A mounted disk stays mounted
-// under its new name, and the sets naming it follow; a deleted one is
-// unmounted. The RAM disk is neither renamed nor deleted.
+// _delete_disk, run by the caller as above. N makes a blank disk (a name
+// typed in, then its format): drivepanel_create_disk. A mounted disk stays
+// mounted under its new name, and the sets naming it follow; a deleted one
+// is unmounted. The RAM disk is neither renamed nor deleted.
+//
+// The card itself is also the Disks page's (bd c0e.10.5), where the
+// program has the hooks for it: I installs the program's built-in disks
+// (drivepanel_install), F formats the card after FORMAT is typed out
+// (drivepanel_format). The panel opens on this page when the card has no
+// disks, as there is nothing to mount.
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "drives.h"
@@ -46,6 +55,9 @@ typedef enum {
 	DRIVEPANEL_REMOVE_SET, // drivepanel_remove_set
 	DRIVEPANEL_RENAME_DISK, // drivepanel_rename_disk
 	DRIVEPANEL_DELETE_DISK, // drivepanel_delete_disk
+	DRIVEPANEL_CREATE_DISK, // drivepanel_create_disk
+	DRIVEPANEL_INSTALL, // drivepanel_install
+	DRIVEPANEL_FORMAT,  // drivepanel_format
 } drivepanel_action_t;
 
 typedef enum {
@@ -54,21 +66,47 @@ typedef enum {
 	DRIVEPANEL_PROMPT_REMOVE, // Y removes the set shown
 	DRIVEPANEL_PROMPT_RENAME, // typing the selected disk's new name
 	DRIVEPANEL_PROMPT_DELETE, // Y deletes the selected disk
+	DRIVEPANEL_PROMPT_NEW,    // typing a new disk's name
+	DRIVEPANEL_PROMPT_FORMAT, // picking its format
+	DRIVEPANEL_PROMPT_REPLACE, // Y replaces the built-in disks there, N keeps them
+	DRIVEPANEL_PROMPT_CARD,   // FORMAT typed out to format the card
 } drivepanel_prompt_t;
 
 #define DRIVEPANEL_DISK_ROWS DRIVES // the Disks page's list rows, under its heading
 
+// The program's own words in the panel, and its card. buf is the scratch
+// buffer (SCRATCH_SIZE bytes), lent for the call.
 typedef struct {
+	const char *drives_title; // the box's title over the drives
+	const char *disks_title;  // and over the Disks page
+	const char *no_disks;     // that page with no disks on the card
+	// Why the card cannot be used, NULL if it can (hook NULL: it always can).
+	const char *(*card_problem)(void);
+	// The built-in disks (builtin NULL: none, no I): whether name is one,
+	// and writing them, those on the card already only if replace.
+	bool (*builtin)(const char *name);
+	drives_installed_t (*install)(bool replace, uint8_t *buf, drives_step_t step, void *ctx);
+	// Formatting the card (card NULL: no F): "SDHC, 7.4 GB, as FAT32", say,
+	// into text, false if there is none; and doing it, leaving the card
+	// mounted and the drives empty. False: it failed.
+	bool (*card)(char *text, size_t n);
+	bool (*format)(uint8_t *buf);
+} drivepanel_program_t;
+
+typedef struct {
+	const drivepanel_program_t *program;
 	char images[DRIVES_LIST_MAX][DRIVES_NAME_MAX + 1]; // on the card, sorted
+	drives_format_t formats[DRIVES_LIST_MAX]; // theirs
 	unsigned n_images;
 	int choice[DRIVES]; // index into images, -1: none
 	int mounted[DRIVES]; // what was mounted when opened, as an index
 	unsigned drive;      // selected
 	// The sets on the card, each as indices into images (-1: none), and
-	// how many of its images are not on the card (left as none).
+	// how many of its images are not on the card, or are for another kind
+	// of drive (left as none).
 	char sets[DRIVES_SETS_MAX][DRIVES_NAME_MAX + 1];
 	int8_t set_choice[DRIVES_SETS_MAX][DRIVES];
-	uint8_t set_missing[DRIVES_SETS_MAX];
+	uint8_t set_missing[DRIVES_SETS_MAX], set_misfits[DRIVES_SETS_MAX];
 	unsigned n_sets;
 	bool on_set; // the Set row is selected, not a drive
 	int set;     // the set shown: the one the choices match, else -1
@@ -77,19 +115,23 @@ typedef struct {
 	bool disks_page;     // the Disks page, not the drives
 	unsigned disk;       // the disk selected there (index into images)
 	unsigned disk_top;   // the first one shown
+	drives_format_t new_format; // the new disk's
+	bool replace;        // drivepanel_install: also the disks on the card
+	bool restart;        // the disks changed under the machine: restart it
 	panel_keys_t keys;   // the key decoder
 	const char *message;
 	char message_buf[64];
 } drivepanel_t;
 
-// Read the card's images and the drives' assignments.
-void drivepanel_open(drivepanel_t *p);
+// Read the card's images and the drives' assignments. program stays in use.
+void drivepanel_open(drivepanel_t *p, const drivepanel_program_t *program);
 
 drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms);
 drivepanel_action_t drivepanel_tick(drivepanel_t *p, uint32_t now_ms);
 
 // Mount the changed drives and save the assignments. Returns the number of
-// drives changed; *failed is set if one could not be mounted.
+// drives changed; *failed is set if one could not be mounted, p->restart
+// if a fixed one changed: the machine must then start again from its reset.
 unsigned drivepanel_apply(drivepanel_t *p, bool *failed);
 
 // Save the drives as set p->name, or remove the set shown; the sets are
@@ -102,6 +144,22 @@ void drivepanel_remove_set(drivepanel_t *p);
 // how it went.
 void drivepanel_rename_disk(drivepanel_t *p);
 void drivepanel_delete_disk(drivepanel_t *p);
+
+// Make the blank disk p->name of p->new_format, and select it. It takes
+// seconds for a large one: busy is called after every piece written (the
+// hang check), show when p->message (how far it is) has changed, to draw
+// the panel. Either may be NULL.
+typedef struct {
+	void (*busy)(void);
+	void (*show)(const drivepanel_t *p);
+} drivepanel_progress_t;
+void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progress);
+
+// Install the program's built-in disks, or format the card. Both read the
+// panel again as it now is (choices not mounted yet are lost) and set
+// p->restart when disks the machine may be using were replaced or are gone.
+void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress);
+void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress);
 
 // Draw it like SET-UP (setup_draw): a box in border, text in fg on bg.
 void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border);

@@ -92,6 +92,8 @@ typedef struct {
 	// CP/M mode: the Drives panel (D), over the same rows; its card work
 	// (mount, save or remove a set) waits for the main loop.
 	bool drives_open;
+	bool drives_changed; // by the panel since SET-UP opened
+	bool drives_restart; // and the machine cannot go on with them
 	drivepanel_action_t drives_work;
 	drivepanel_t drives;
 	// The Clock panel (C), over the same rows; setting the clock (I2C)

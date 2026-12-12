@@ -131,17 +131,11 @@ static const char *cpm_card_info(void) {
 	return text;
 }
 
-static void cpm_flush(void) {
-	video_update(&screen);
-}
-
 const monitor_platform_t cpm_monitor = {
 	.write = cpm_write,
 	.card_info = cpm_card_info,
 	.card_pins = BOARD_SD_PINS_TEXT,
-	.flush = cpm_flush,
 	.usb_info = usbmsc_info,
-	.busy = crash_heartbeat, // writing an 8 MB image takes longer than HANG_MS
 };
 
 // F11: reset the machine and boot from drive A, as the reset button of a
