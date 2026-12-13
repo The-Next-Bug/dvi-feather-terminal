@@ -1,0 +1,55 @@
+#ifndef DISKCARD_H
+#define DISKCARD_H
+
+// The SD card of a program with drives (drives.h), FatFs volume 0: mounted
+// and kept mounted with the drives' images open on it, let go as a whole,
+// looked for again, formatted (bd c0e.10.2). The CP/M monitor and the shell
+// around a machine (src/ui/shell.h) both have theirs here, so there is one
+// FATFS. Portable C (FatFs), host-tested. Cold code in flash (ld/).
+//
+// The boards have no card detect: a card put in or changed is only found by
+// diskcard_mount, which a menu's "check the card again" calls.
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "ff.h"
+
+typedef struct {
+	// The card the last mount found, e.g. "SDHC/SDXC, 7.4 GB"; NULL: none.
+	const char *(*info)(void);
+	// Before the card is let go: close what else the program has open on it
+	// (NULL: nothing; the drives are closed here).
+	void (*closing)(void);
+	const char *no_card; // diskcard_problem's text without a card: how to look again
+} diskcard_config_t;
+
+// config stays in use. Nothing is mounted yet.
+void diskcard_init(const diskcard_config_t *config);
+
+// Mount the card, what was mounted let go first, and the drives as saved
+// (drives_load_config). False: diskcard_error, diskcard_problem.
+bool diskcard_mount(void);
+
+// Write back and close everything on the card, and unmount it.
+void diskcard_unmount(void);
+
+bool diskcard_mounted(void);
+FRESULT diskcard_error(void); // the last mount's
+
+// Why the card cannot be used, NULL if it can (a drivepanel_program_t hook).
+const char *diskcard_problem(void);
+
+// What formatting it would make, "SDHC/SDXC, 7.4 GB, as FAT32", false without
+// a card; and doing that, leaving it mounted again, its drives empty; buf has
+// SCRATCH_SIZE bytes. Both drivepanel_program_t hooks.
+bool diskcard_text(char *text, size_t n);
+bool diskcard_format(uint8_t *buf);
+
+// The volume's file system object, also for a program that mounts the card
+// by itself and has no drives then (the terminal's firmware update in
+// terminal mode, the USB log).
+FATFS *diskcard_fs(void);
+
+#endif

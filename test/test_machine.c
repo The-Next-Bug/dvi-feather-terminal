@@ -1918,7 +1918,8 @@ static void test_xfer_tools(void) {
 	CHECK(cpm("XPIP B:=USB:*.*", "no USB stick"));
 	CHECK(cpm("XPIP SD:BAD_NAME.TXT=B:HELLO.TXT", "bad name"));
 
-	// XLS pauses after every 22 lines: any key goes on, Q stops.
+	// XLS pauses after every 22 lines: any key goes on, Q stops. Wait for the
+	// whole prompt: a key while it is printed is lost (seen on a busy host).
 	for (unsigned i = 0; i < 30; ++i) {
 		char path[32];
 		snprintf(path, sizeof path, "/XFER/P%02u.LST", i);
@@ -1926,7 +1927,7 @@ static void test_xfer_tools(void) {
 	}
 	clear_screen();
 	CHECK(type("XLS *.LST\r"));
-	CHECK_EQ(run_until("-- more", 30), MACHINE_RUNNING);
+	CHECK_EQ(run_until("-- more (Q stops) --", 30), MACHINE_RUNNING);
 	CHECK(strstr(screen, "P21.LST") != NULL);
 	CHECK(strstr(screen, "P22.LST") == NULL);
 	clear_screen();
@@ -1937,14 +1938,14 @@ static void test_xfer_tools(void) {
 	CHECK(strstr(screen, "-- more") == NULL); // 8 lines: no second pause
 	clear_screen();
 	CHECK(type("XLS *.LST\r"));
-	CHECK_EQ(run_until("-- more", 30), MACHINE_RUNNING);
+	CHECK_EQ(run_until("-- more (Q stops) --", 30), MACHINE_RUNNING);
 	clear_screen();
 	CHECK(type("q"));
 	CHECK_EQ(run_until("\r\nA>", 30), MACHINE_RUNNING);
 	CHECK(strstr(screen, "P22.LST") == NULL && strstr(screen, "files") == NULL);
 	clear_screen(); // the listing it left was closed: a new one works
 	CHECK(type("XLS *.LST\r"));
-	CHECK_EQ(run_until("-- more", 30), MACHINE_RUNNING);
+	CHECK_EQ(run_until("-- more (Q stops) --", 30), MACHINE_RUNNING);
 	CHECK(strstr(screen, "P00.LST") != NULL);
 	CHECK(type("q"));
 	CHECK_EQ(run_until("\r\nA>", 30), MACHINE_RUNNING);

@@ -7,19 +7,14 @@
 
 #include "cpmdisks.h"
 #include "cpminstall.h"
-#include "diskio.h"
-#include "ff.h"
+#include "diskcard.h"
 #include "machine.h"
 #include "panel.h"
-#include "scratch.h"
-#include "sdformat.h"
 #include "xfer.h"
 
 #define LIST_COLUMNS 5
 
 static const monitor_platform_t *plat;
-static FATFS fs;
-static FRESULT mount_result = FR_NOT_READY;
 static panel_keys_t keys = {.escape_at_once = true}; // a key's sequence is swallowed
 static bool can_resume;
 static bool autobooting;
@@ -44,7 +39,7 @@ static void say(const char *fmt, ...) {
 // ---- the card and the drive assignments ----
 
 static const char *fs_name(void) {
-	switch (fs.fs_type) {
+	switch (diskcard_fs()->fs_type) {
 	case FS_FAT12:
 		return "FAT12";
 	case FS_FAT16:
@@ -56,19 +51,13 @@ static const char *fs_name(void) {
 	}
 }
 
-FATFS *monitor_card_fs(void) {
-	return &fs;
+static const char *card_info(void) {
+	return plat->card_info();
 }
 
-static void mount_card(void) {
-	xfer_reset();
-	drives_unmount_all();
-	f_unmount("");
-	mount_result = f_mount(&fs, "", 1);
-	if (mount_result == FR_OK) {
-		drives_load_config();
-	}
-}
+// xfer_reset: what the file transfer device has open on the card.
+static const diskcard_config_t card_config = {.info = card_info, .closing = xfer_reset,
+	.no_card = "No SD card found (the monitor's C checks again)"};
 
 // ---- the menu ----
 
@@ -78,9 +67,9 @@ static void show_card(void) {
 		say("SD card:  none found (%s)\r\n", plat->card_pins);
 	} else if (!info) {
 		say("SD card:  none found\r\n");
-	} else if (mount_result != FR_OK) {
+	} else if (!diskcard_mounted()) {
 		say("SD card:  %s, no FAT file system (error %d)\r\n          F12, D, F formats it\r\n", info,
-			(int)mount_result);
+			(int)diskcard_error());
 	} else {
 		say("SD card:  %s, %s\r\n", info, fs_name());
 	}
@@ -120,7 +109,7 @@ static void show_menu(void) {
 }
 
 static void list_disks(void) {
-	if (mount_result != FR_OK) {
+	if (!diskcard_mounted()) {
 		say("No card.%s\r\n", drives_ramdisk_format() ? " The RAM disk: F12, D mounts " DRIVES_RAMDISK "." : "");
 		return;
 	}
@@ -144,40 +133,7 @@ static void list_disks(void) {
 	}
 }
 
-// ---- the Drives panel's hooks: the card is the monitor's ----
-
-static const char *panel_card_problem(void) {
-	return !plat->card_info() ? "No SD card found (the monitor's C checks again)"
-		: mount_result != FR_OK ? "No FAT file system on the card: F formats it"
-		: NULL;
-}
-
-static bool panel_card(char *text, size_t n) {
-	LBA_t sectors = 0;
-	const char *info = plat->card_info();
-	if (!info || disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK || !sectors) {
-		return false;
-	}
-	sdformat_t f;
-	sdformat_choose((uint32_t)sectors, &f);
-	snprintf(text, n, "%s, as %s", info, f.name);
-	return true;
-}
-
-static bool panel_format(uint8_t *buf) {
-	LBA_t sectors = 0;
-	if (disk_ioctl(0, GET_SECTOR_COUNT, &sectors) != RES_OK || !sectors) {
-		return false;
-	}
-	sdformat_t f;
-	sdformat_choose((uint32_t)sectors, &f);
-	drives_flush();
-	xfer_reset();
-	drives_unmount_all();
-	FRESULT r = sdformat_run("", &f, buf, SCRATCH_SIZE); // 8 sectors a write
-	mount_card();
-	return r == FR_OK && mount_result == FR_OK;
-}
+// ---- the Drives panel's hooks ----
 
 // CP/M 2.2 only sees a changed drive after a warm boot (^C at the prompt),
 // as with a real floppy swap; CP/M 3 at once.
@@ -185,11 +141,12 @@ const drivepanel_program_t monitor_drivepanel = {
 	.drives_title = "SET-UP  Drives  (Tab: the disks; CP/M 2.2 sees a change after ^C)",
 	.disks_title = "SET-UP  Disks on the card  (Tab: the drives)",
 	.no_disks = "No disks on the card: I installs the built-in ones (CP/M and more)",
-	.card_problem = panel_card_problem,
+	.applied = "Done (under CP/M 2.2, ^C at the prompt to use the changed drives)",
+	.card_problem = diskcard_problem,
 	.builtin = cpm_is_builtin,
 	.install = cpm_install,
-	.card = panel_card,
-	.format = panel_format,
+	.card = diskcard_text,
+	.format = diskcard_format,
 };
 
 static monitor_action_t boot(void) {
@@ -237,7 +194,7 @@ static monitor_action_t menu_key(uint8_t c) {
 		break;
 	case 'C':
 		say("C\r\n");
-		mount_card();
+		diskcard_mount();
 		can_resume = false;
 		break;
 	default:
@@ -269,7 +226,8 @@ void monitor_start(const monitor_platform_t *platform, bool autoboot, uint32_t n
 	plat = platform;
 	panel_keys_reset(&keys);
 	can_resume = false;
-	mount_card();
+	diskcard_init(&card_config);
+	diskcard_mount();
 	if (autoboot && drives_name(0)) {
 		say("\r\nZ80 CP/M machine\r\n");
 		show_card();
@@ -281,7 +239,7 @@ void monitor_start(const monitor_platform_t *platform, bool autoboot, uint32_t n
 	}
 	autobooting = false;
 	show_menu();
-	if (mount_result == FR_OK && !drives_name(0)) {
+	if (diskcard_mounted() && !drives_name(0)) {
 		say("\r\nNo boot disk: F12, D, I installs CP/M 2.2 on the card.\r\n> ");
 	}
 }

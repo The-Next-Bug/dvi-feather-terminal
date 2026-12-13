@@ -4,6 +4,7 @@
 add_library(dvt_storage STATIC
   diskio.c
   sdcard.c
+  sdinfo.c
   usbmsc.c
 )
 target_include_directories(dvt_storage PUBLIC ${CMAKE_CURRENT_LIST_DIR})

@@ -189,7 +189,7 @@ would be a separate project.
   drives, formats, default mounts; the CP/M machine's is cpmdisks.c); one
   core image type, sectors stored in order, the format told by the size
   (CP/M and PC raw images as they are). ROMs are loaded from the card and
-  identified by checksum (romfile). FatFs's fast seek is on: measured, a
+  named in slots (romslots; checksums only tell what a file is). FatFs's fast seek is on: measured, a
   random sector cost 2.4 to 7 card reads on the 8 MB CP/M disks and 43 on
   a 504 MB image, now 1 (an image in more than 7 pieces is read without
   it: a PC firmware may want a larger cluster map, in PSRAM). Drives are
@@ -198,14 +198,21 @@ would be a separate project.
 - P9 Sound as a timed stream: the mixer knows the bell and the AY.
   Needed: a sample-source interface, and timestamped 1-bit edges (Model
   4 port 90h; the PC speaker through the timer chip and port 61h) turned
-  into PCM. The Sock has no DAC: PWM audio on a free GPIO, or silence
-  there (open).
+  into PCM. The Sock has no DAC and stays silent for now (user,
+  2026-12-13; PWM audio on a free GPIO would be the way).
 - P10 Machine shell UI and test harness. Built (c0e.10.1): one mount
   panel for every machine (drivepanel), the drives described as slots, as
   machines have kinds of drives: a label, the formats it takes, the
-  machine's number for it, fixed or not. Needed: the shell keeping the
-  card mounted and taking the machine's menu entries, reset and cold boot
-  (.2), a demo machine and the "ROM missing" screen (.3), a portable host
+  machine's number for it, fixed or not. Built
+  (c0e.10.2): the shell keeps a machine's card mounted and has its menu
+  entries: the disks, reset, cold boot, the card checked again; portable
+  now (`src/ui/shell.c`, the board in `src/system/shell_board.c`).
+  Built (c0e.10.3): the screen for a missing ROM and a demo machine,
+  `apps/demobox`. Built (c0e.10.6): ROM slots (`romslots`), any file in
+  any of them at any address, picked in the shell's ROM panel and kept on
+  the card. Built (c0e.10.7): its browser, which copies ROM files from a
+  USB stick to the card.
+  Needed: a portable host
   harness that runs a machine and renders its screen to PPM (.4). Nothing
   runs from a USB stick; whether the firmware should copy images from one
   to the card is open (user, 2026-12-12).

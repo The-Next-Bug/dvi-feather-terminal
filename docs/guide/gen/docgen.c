@@ -24,6 +24,7 @@
 #include "demo.h"
 #include "diskio_ram.h"
 #include "drivepanel.h"
+#include "ff.h"
 #include "monitor.h"
 #include "palette.h"
 #include "raster.h"
