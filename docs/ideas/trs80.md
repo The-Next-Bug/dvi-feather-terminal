@@ -1,6 +1,7 @@
 # TRS-80 Model 4: the prior art, and what we take from it
 
-Status: study (2026-12-13, bd k3o.2), no firmware code. The target is a
+Status: study (2026-12-13, bd k3o.2); the machine without a screen is built
+(k3o.3, `src/trs80`), the rest is not. The target is a
 Model 4 that starts in its Model III mode (user, 2026-12-13); where this
 fits is in [multi-firmware.md](multi-firmware.md). Sizes are estimates
 unless it says measured; measure again before relying on them.
@@ -301,11 +302,11 @@ must do 4.
 What the core does differently from what is needed:
 
 - It drops `int_int` when it takes an interrupt; the machine's line stays
-  until EC is read. The machine sets it again from its latch, at the
-  ports and between runs.
+  until EC is read. Built as an option of the core (`INT_LEVEL`), so that
+  the interrupt is there again right after the next EI.
 - HALT with interrupts off stops it (`OPHALT`); here an NMI can end that.
-  In `cpu_run`, as `machine_halt_wait` is for the other case, and waiting
-  for `int_nmi` as well.
+  An option too (`HALT_WAITS`): HALT always ends the run, and `cpu_run`
+  goes on once there is an NMI, or an interrupt that is let through.
 - `int_nmi` is taken once and cleared: the edge, as wanted.
 
 ## 6. The ROMs
@@ -337,9 +338,9 @@ disassembly that assembles to the same bytes, and the repository gives no
 license even for its own part.
 
 Where they are (user, 2026-12-13: not in the repository, the releases,
-the tickets or CI): `~/fz80/trs80-roms` on the dev host. The tests find
-them by the environment variable `TRS80_ROMS`, that directory's path, and
-by that path by default; without `apuder/model4.rom` there, those that
+the tickets or CI): `roms/trs80/` in the project's directory, which git
+ignores: `model4.rom` and `model3.rom`. The tests look there;
+without `model4.rom`, those that
 need it are skipped, and say so. What they cover must not be only that:
 the machine's own tests run small programs of ours in place of the ROM,
 and those CI runs. Pictures of its screen for the guide are then made by

@@ -156,7 +156,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `<name>_internal.h`.
 - **Portable** (host-tested, no pico-sdk includes): common, clock, rtc's
   `dvt_rtc_chips`, screen, term, render, gfx, input, settings, runner, machine (+
-  `dvt_z80pack`), disks, ui, sound, printer, modem. **RP2350 only**
+  `dvt_z80pack`), trs80 (+ `dvt_trs80_z80pack`), disks, ui, sound, printer, modem. **RP2350 only**
   (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, system
   (the start-up every program calls), rtc's
   `dvt_rtc`. RP2350 libraries link only the SDK's `*_headers` targets;
@@ -318,6 +318,16 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `machine.h` and the guide's `reference/ports.md`. FDC I/O to a hard disk
   image is refused until the BIOS asked port 8 about that drive, so
   picosim's BIOSes cannot write over an HD as a floppy.
+- **TRS-80** (`src/trs80`, bd k3o; design in `docs/ideas/trs80.md`; in no
+  program yet): a Model 4 on a second build of z80pack's core with its own
+  `sim*.h`. The core's state is globals: a program or test links dvt_trs80
+  or dvt_machine, never both. Memory is a table of 1 KB pages
+  (`trs80_memory.c`; LS-DOS writes port 84h for every look at the screen:
+  keep that cheap). Interrupt sources go through `trs80_int`/`trs80_nmi`
+  (`trs80_internal.h`), never `int_int` itself, which is a level here. The
+  real ROM is the user's own: `roms/trs80/model4.rom`, ignored by git,
+  never in the repository, releases, tickets or CI; tests needing it skip
+  without it and say so.
 - **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
   8's format numbers), with its drives as slots: label (the key in
@@ -421,6 +431,9 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
   license text is shipped: from the submodule, or from `docs/licenses/`
   via `license` lines in `scripts/package.sh`. Check the upstream file's
   own license: MAME is GPL as a whole, but `ay8910.cpp` is BSD-3-Clause.
+- No paths outside the project in code, tests or scripts (user,
+  2026-12-13); files that must not be published go in a directory git
+  ignores, as `roms/`.
 - When writing C sources from a Python script, keep escapes such as `\r`,
   `\n` and `\x1b` escaped (raw strings or a quoted heredoc); otherwise
   they become raw control bytes. Check with
