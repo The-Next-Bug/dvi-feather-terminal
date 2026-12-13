@@ -250,31 +250,18 @@ the user supplies them on the card.
 
 ## x86/DOS: its own work
 
-- CPU core: adopt or write. Candidates: frank-386's (below), pico-286's
-  (xrip, 8086/286, Murmulator/FRANK family; not checked out here; license
-  and state to check), 8086tiny (MIT, small, known inaccuracies), Fake86
-  (GPL).
-  Tom Harte's SingleStepTests for the 8088 would play the part of our
-  Z80 exercisers.
-- Memory: 640 KB+ in PSRAM through the XIP cache, which cold code from
-  flash shares: the emulator's hot code must be in SRAM and the main loop
-  should avoid cold code while it runs. Perhaps the first 64-128 KB of
-  RAM in SRAM. Video memory in SRAM for core 1. PSRAM boards only.
-- BIOS (open): a real ROM (GLaBIOS, GPL, loaded from SD or shipped as a
-  separate file; SeaVGABIOS, LGPL) or BIOS services in C (int 10h, 13h,
-  16h). It decides how exact the chipset must be.
-- Chipset: 8259 PIC, 8253 PIT, 8042/port 60h keyboard (HID to XT scan
-  codes), minimal 8237 DMA, CMOS clock on our RTC.
-- Disks: int 13h over P8 first; an FDC or IDE later.
-- Video: CGA first (both composers), EGA/VGA after (above).
-- USB mouse: usbkbd takes boot keyboards only; DOS wants a mouse shown
-  as a serial or PS/2 one.
-- Sound: PC speaker first; AdLib (OPL2) later, CPU-heavy.
+Deferred until after the TRS-80's first program (user, 2026-12-13): bd
+adn. The study, with the prior art compared and measured:
+[x86.md](x86.md). In short: a 386 with pico-286's CPU core (65 KB, where
+Tiny386's, in frank-386, takes 133), its memory in PSRAM, so on the PSRAM
+boards only; SeaBIOS if that core runs it, else BIOS services in C;
+FreeDOS; text and CGA first, then EGA and VGA as SRAM allows.
 
 ## Open decisions
 
 - Sock audio: PWM on a free GPIO, or none without a DAC.
-- x86 BIOS: a real ROM or services in C.
+- x86 BIOS: SeaBIOS, or services in C if the CPU core cannot run it
+  ([x86.md](x86.md)).
 - Output: native timing switches (authentic, resync on each change) or
   one fixed mode with scaling, or both as a setting.
 - End state: a platform repo plus a repo per system, or one repo with
