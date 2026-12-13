@@ -226,9 +226,9 @@ its framebuffer/composer idea.
 
 ## TRS-80 Model III/4: its own work
 
-Epic k3o, deferred until the platform is ready (user, 2026-12-12); its
-disk images and their converter are k3o.1, the study of the prior art
-(below) is k3o.2, the next step.
+Epic k3o. How it is to be built, and what the prior art taught: the maps
+and ports, the floppy controller, the keyboard, the ROMs and their
+sources: [trs80.md](trs80.md) (bd k3o.2). In short:
 
 The target is the Model 4 (user, 2026-12-13): it starts as a Model III,
 with that machine's ROM BASIC, 64x16 screen and speed, and software turns
@@ -238,52 +238,15 @@ machine apart, and memory is banked from the beginning. The Model 4's own
 mode needs a disk system (LS-DOS/TRSDOS 6, CP/M): there is no ROM for it.
 
 Its RAM is the board's choice, a setting in the board header: 128 KB where
-it fits, 64 KB where it does not (user, 2026-12-13). Every build's SRAM is
-to be watched (`__end__`), as for the terminal, whose CP/M machine has 160
-KB of Z80 memory on the same boards.
+it fits, 64 KB where it does not (user, 2026-12-13); by the estimate there,
+128 KB fits every board. Every build's SRAM is to be watched (`__end__`).
 
-- Z80: z80pack's core in a second configuration (its own sim/simmem/
-  simio headers, built with dvt_rebuild). Its CPU state is globals: one
-  machine per firmware is fine. IM 1 and NMI exist (int_mode, int_int,
-  int_nmi).
-- Memory map: ROM, RAM, video RAM, the keyboard matrix at 3800h, Model 4
-  banking (port 84h), the interrupt latch (E0h), the FDC's NMI.
-- WD1793 FDC over P8; JV1/JV3/DMK images converted on the host, or a
-  richer image than P8's flat one if the FDC needs it (open).
-- Display: Model III 64x16, Model 4 80x24 (640x240, doubled into
-  640x480); a character generator with the 2x3 block graphics generated
-  at build time.
-- Keyboard: shifted symbols differ from a PC's (Shift+2 is "), so the
-  mapping fakes the shift state per symbol, as xtrs does.
-- Sound: 1-bit. Later: cassette, the hi-res board.
-- ROMs: Tandy's are copyrighted, so the user supplies them on the card.
-  LS-DOS 6.3.1 is believed to have been released for free distribution:
-  check before relying on it.
-- Fits every board, the Sock included.
-
-Prior art, to be studied (k3o.2):
-
-- [xtrs](https://github.com/TimothyPMann/xtrs) (Tim Mann): Model I, III, 4
-  and 4P; its `dskspec.html` describes the disk image formats.
-- [sdltrs](https://gitlab.com/jengun/sdltrs) (Jens Guenther), the most
-  active of xtrs's forks.
-- [apuder/TRS-80](https://github.com/apuder/TRS-80) (Arno Puder and
-  others): sdltrs as an app for Android, iOS and the web. Its code is
-  Apache-2.0 around sdltrs's. The ROMs we develop against come from its
-  `var/rom` (user, 2026-12-13). `model4.rom` there is the combination
-  that runs on both a Model III and a first generation Model 4 (sums 9639
-  407C 1591, CRC-32 1a92d54d); `model2.rom` is the Model I's Level II 1.2,
-  not a Model II's; `model3.rom` is a web page saved by mistake, not a
-  ROM (the real one, Rev B, CRC-32 bddbf843, is in
-  [lkesteloot/trs80](https://github.com/lkesteloot/trs80), Lawrence
-  Kesteloot's emulator in TypeScript); `model4p.rom` is not Tandy's but looks like xtrs's free one.
-- [The TRS-80 ROMs on trs-80.com](https://www.trs-80.com/main-internal-rom-related.htm):
-  checksums by version, commented disassemblies, bugs, entry points.
-- [kiwisincebirth/TRS-80-ROMS](https://github.com/kiwisincebirth/TRS-80-ROMS):
-  Model I and III ROM source that can be assembled.
+Its disk images are DMK (a flat image loses the deleted-data marks, and
+LS-DOS fails without them), behind calls of their own in src/disks.
 
 The ROMs are Tandy's and Microsoft's, whatever license the repository
-around them has: they are kept outside this repository and not shipped.
+around them has: they are kept outside this repository and not shipped;
+the user supplies them on the card.
 
 ## x86/DOS: its own work
 

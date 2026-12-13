@@ -1,0 +1,414 @@
+# TRS-80 Model 4: the prior art, and what we take from it
+
+Status: study (2026-12-13, bd k3o.2), no firmware code. The target is a
+Model 4 that starts in its Model III mode (user, 2026-12-13); where this
+fits is in [multi-firmware.md](multi-firmware.md). Sizes are estimates
+unless it says measured; measure again before relying on them.
+
+What it settled:
+
+- **128 KB of RAM should fit every board**, the Sock included, with some
+  30-40 KB of SRAM left.
+- **The disk image is DMK**, not one of our own: a flat image cannot work
+  (LS-DOS fails on it), and with DMK the controller is simpler.
+- The floppy controller needs no real timing, only the right order of
+  events.
+- The picture uses our own font; the character generator's dump is
+  nobody's to give us.
+- LDOS 5.3.1 and LS-DOS 6.3.1 may be redistributed: we have systems to
+  test with, and perhaps to ship.
+
+## Sources
+
+| Source | At | License | Use |
+|---|---|---|---|
+| [xtrs](https://github.com/TimothyPMann/xtrs) (Tim Mann) | 3a2180c0 | Clarendon Hill Software 1992 (permissive, notice kept) and Mann's MIT-style 1996-2020; both texts are in its `LICENSE` | Code and logic, with both notices |
+| [sdltrs](https://gitlab.com/jengun/sdltrs) (Jens Guenther), fork of xtrs | 265bf57b | xtrs's in the files from xtrs; BSD-2-Clause (Mark Grebe, Jens Guenther) in the SDL front end and state saving; some files (`trs_chars.c`, `trs_clones.c`, `trs_cp500.c`, `crc.c`) name none | Fixes over xtrs; code only from files with a notice |
+| [lkesteloot/trs80](https://github.com/lkesteloot/trs80) (Lawrence Kesteloot), TypeScript | 88ff0bef | MIT | A second opinion that does not descend from xtrs in all parts; its Model 4 cites Tandy's hardware manual, and its tests say what is expected. JV1/JV3 to DMK in `trs80-base` |
+| [kiwisincebirth/TRS-80-ROMS](https://github.com/kiwisincebirth/TRS-80-ROMS) | 2627767a | none given | To read only |
+| [trs-80.com's ROM pages](https://www.trs-80.com/main-internal-rom-related.htm) | | | To read only: sums, disassemblies, bugs, entry points |
+| [Tim Mann's Misosys page](http://www.tim-mann.org/misosys.html) | | see Systems below | LDOS, LS-DOS, their manuals and source |
+
+Whatever becomes code of ours gets CLAUDE.md's treatment: the file's
+header, `docs/THIRD-PARTY.md`, the guide's license page, the license's
+text. The disk image formats and the machine's ports are facts and need
+none, but crediting `dskspec.html` costs nothing.
+
+The checkouts are on the dev host in `~/fz80/trs80-ref`, outside any
+repository. `headless/` there is **a reference machine**: xtrs with a
+stub in place of its X11 front end (`stub.c`, `build.sh`), driven by a
+script, its time that of the emulated CPU, which logs the controller's
+commands and the ports. All the measurements below are from it. It can be
+run beside ours when the two should agree.
+
+## 1. Memory and ports
+
+Port 84h, bits 0-1, chooses the map:
+
+| Map | 0000-37FF | 3800-3BFF | 3C00-3FFF | 4000-F3FF | F400-F7FF | F800-FFFF |
+|---|---|---|---|---|---|---|
+| 0: Model III | ROM (writes lost) | keyboard | video page | RAM | RAM | RAM |
+| 1 | RAM | keyboard | video page | RAM | RAM | RAM |
+| 2: LS-DOS's | RAM | RAM | RAM | RAM | keyboard | video, both pages |
+| 3 | RAM | RAM | RAM | RAM | RAM | RAM |
+
+In map 0 the printer's status is read at 37E8 and 37E9. The RAM under
+the ROM, keyboard and video is there and appears in the other maps.
+
+| Port | Out | In |
+|---|---|---|
+| 84 (-87) | bits 0-1 map, 2 80x24, 3 inverse video, 4-6 banks, 7 video page | FF |
+| 88-8B | the CRTC's address (even) and data (odd) | |
+| 90 (-93) | bit 0: the speaker | |
+| E0 | interrupts let through: 0-1 cassette edges, 2 timer, 3 I/O bus, 4-6 serial port | the latch, active low: 0 is pending |
+| E4 (-E7) | NMIs let through: 7 controller's INTRQ, 6 motor off | the same, active low; bit 5 the reset button |
+| EC (-EF) | 1 cassette motor, 2 wide characters, 3 alternate characters, 4 I/O bus, 5 video waits, 6 4 MHz | any read takes back the timer's interrupt |
+| F0-F3 | the controller: command, track, sector, data | status, track, sector, data |
+| F4 (-F7) | 0-3 drive, 4 side, 5 precompensation, 6 wait, 7 double density | |
+| F8 (-FB) | the printer's data | its status (30h: ready) |
+| FC-FF | 0-1 cassette output | bit 7 cassette; 1-6 as last written to EC |
+
+Not there at first, and read as FF: the serial port (E8-EB), the hard
+disk (C0-CF), the hi-res board (80-83, 8C-8E), the Orchestra.
+
+What matters, and what does not:
+
+- **Port 84h must be cheap.** LS-DOS changes between maps 2 and 3 all the
+  time to reach the screen: 94,000 writes from its start to the end of a
+  DIR. A write that changes nothing does nothing, and one between those
+  two maps changes 3 pages of 64, not the table.
+- The banks (bits 4-6): with bit 5 set, 32 KB of the second 64 KB (bit 4
+  says which half) stand in for the RAM at 0000-7FFF (bit 6 set) or
+  8000-FFFF. The ROM, keyboard and video stay on top.
+- The video page (bit 7) chooses what is at 3C00 in maps 0 and 1. In map
+  2 xtrs and sdltrs have the pages in order whatever bit 7 says;
+  Kesteloot has it swap them, the straight order being that with bit 7
+  set. LS-DOS always sets it (86h, 87h), so both work for it. Not settled:
+  to be looked up in Tandy's hardware manual.
+- The timer interrupts at 30 Hz at 2 MHz and 60 Hz at 4 MHz (60 Hz
+  machines; the European and Australian ones 25 and 50). The clocks are
+  2.02752 and 4.05504 MHz: `runner_set_speed` 2028 and 4055. The interrupt
+  stands until EC is read: both the ROM and the DOSes read E0 and EC once
+  in each.
+- The CRTC is programmed (by the Model 4's ROM, which a Model III's does
+  not do, and again by LS-DOS) with ordinary values, which can be ignored
+  but for registers 12 and 13: where in the 2 KB the picture starts, so
+  a program can show one page while it writes the other (`gfx_cells_t`'s
+  `start`; of the emulators for a Model 4, only Kesteloot's has it). The
+  ROMs and DOSes draw their own cursor as a character.
+- A 64 KB machine needs nothing special: bits 4-6 do nothing there.
+  Measured: LS-DOS's MEMORY says `32K Banks avail = 01/01` on it and
+  `03/03` with 128 KB, and runs on both.
+- Video waits, the I/O bus's interrupt and the exact length of the reset
+  pulse are not in any of the emulators, and nobody seems to miss them.
+
+## 2. The floppy controller
+
+The WD1793 (on the Model III and 4 the same to software as a WD1791).
+Logged while LS-DOS 6.3.1 (4 MHz, 80x24) and LDOS 5.3.1 (Model III mode)
+booted, listed a disk, formatted one and (LS-DOS) backed one up:
+
+| Command | Who |
+|---|---|
+| Force interrupt (D0), restore (08-0B), read (80) | the ROM, which loads track 0's sector 1 |
+| Seek (18-1F, with and without verify), step in (58), read with side compare (82) | both |
+| Write (A2), **write with the deleted-data mark (A3)** | both: the directory |
+| Write track (F0) | both: FORMAT |
+
+Read address, read track and multiple sectors were not used; copy and
+repair programs (Super Utility) want the first two. xtrs has no multiple
+sectors, and neither has sdltrs ("not implemented"), so few can have
+missed them; Kesteloot has.
+
+**Timing**: xtrs and Kesteloot both make a seek take 2000 cycles whatever
+the distance, the first byte come 64 after the command, and each next one
+at once when the last was taken; that runs every system they know of.
+What must be right is the order: busy, DRQ, the last byte, then INTRQ;
+lost data if nobody reads for long (xtrs: half a second); the index hole
+passing in the status (200 ms a turn, 1% of it), which is how software
+sees a disk is there; the motor off 2 s after the last select, with its
+NMI if let through.
+
+**The wait bit** (F4 bit 6) holds the CPU until DRQ or INTRQ. The DOSes'
+loop writes F4 for every byte of a transfer (16,576 times from LS-DOS's
+start to the end of a DIR), so this is the hot path: if the controller has
+something due, make it happen now and add the cycles to the CPU's time.
+The end of the transfer is the NMI, which breaks the loop.
+
+**The NMI** is edge-triggered to the CPU, but the latch is a level:
+reading F0 (or a new command) takes INTRQ back, and only then can there
+be another (`nmi_seen` in xtrs).
+
+**No disk**: xtrs answers FF on F0 if drive 0 is empty at reset, and the
+ROM goes on to BASIC (`Cass?`) at once instead of waiting for a disk. Ours
+too; it is also all the first version needs, without a controller.
+
+### The image: DMK
+
+The directory's sectors have the deleted-data mark, and systems check it.
+Measured: LS-DOS's own disk with the 18 marks on track 20 cleared boots,
+and then answers `Error 11H` without end to the first DIR. So a flat
+image, which has no marks, is out, and the choice was between a richer
+one of our own, JV3 and DMK:
+
+| | JV3 | DMK |
+|---|---|---|
+| What it is | a table of 2901 sectors (track, number, flags), then their data, anywhere | 16 bytes, then each track as the controller writes it, a fixed length, after a table of where its sectors' headers are |
+| Finding a sector | through the table: 8.7 KB a drive in SRAM, or read from the card | the track's own 128-byte table |
+| Formatting | a state machine that takes the track apart, frees and adds sectors, changes the file's length | writes the bytes as they come, at a fixed place |
+| Keeps | no false track numbers, no odd gaps, few protections | all the controller can do |
+| File, 40 tracks one side | 189 KB | 250 KB |
+
+A mounted image must not grow or be moved (FatFs's fast seek), which JV3
+does and DMK, created whole, does not. The DMK half of xtrs's `search`,
+`trs_disk_data_write` and write track is also the shorter one. It costs
+about 1 KB of SRAM (the current track's table and 512 bytes of data), not
+a track's 6.4 KB.
+
+Tried on the reference machine: LS-DOS formatted a blank DMK disk, backed
+its system up to it, and booted from the copy. LDOS formatted one too.
+
+What this asks of `src/disks`: images told by their header and not by
+their size alone (two sides of 40 tracks and one side of 80 are the same
+size), and reading and writing a piece of a track, behind calls of their
+own beside `drives_read_sector`. A blank image as other emulators make it
+is 16 bytes long and grows: such a file is refused, or made whole, when
+mounted. Ours have tracks of 1900h bytes (double density).
+
+The converter (bd k3o.1) is then JV1 and JV3 to DMK and back, on the
+host; most images on the net are JV3 under the name `.DSK`, as are the
+two below. Whether the firmware should also convert them itself, when
+they are copied to the card, can wait.
+
+## 3. The keyboard
+
+Eight rows of eight keys; address bits 0-7 choose the rows, any number of
+them, and their keys are ORed together:
+
+| Row (address bit) | Bits 0-7 |
+|---|---|
+| 0, 1, 2, 3 | @ A-G; H-O; P-W; X Y Z and five that are not on the keyboard |
+| 4, 5 | 0-7; 8 9 : ; , - . / |
+| 6 | Enter, Clear, Break, up, down, left, right, space |
+| 7 | left Shift, right Shift, Ctrl, Caps, F1, F2, F3 (the last five Model 4 only) |
+
+- **Symbols**: where a PC's Shift+2 is @, the machine's is ". So a key is
+  looked up by the character it makes, and the Shift the program sees is
+  forced down or up while it is held; letters and the keys of row 6 leave
+  Shift alone. xtrs's table (`ascii_key_table`) has every case. As in
+  keyview, the layout is the US one.
+- **Nothing lost, nothing at once**: the drivers scan 30 or 60 times a
+  second, look twice to be sure, and some go wrong when two keys change
+  together. So key events wait in a queue, and each change is held until
+  the program has read that row, and then some time longer: Kesteloot
+  found TRSDOS 2.8 looking again 38,000 and 70,000 cycles later, and
+  holds a press 100,000 cycles of 4 MHz (25 ms) and a release 20,000.
+  xtrs's 4000 cycles count from any read, a Break check included. Ours
+  as Kesteloot's, in the machine's time (free running it would be
+  shorter: in cycles).
+- A change nobody looks at must not wait forever (games that never read a
+  row): xtrs gives up after 3 timer interrupts.
+- Chosen here: Esc is Break, Home (and the keypad's Num Lock/Clear) is
+  Clear, Backspace is left. The menu stays Ctrl+Alt+Del held.
+
+## 4. The picture
+
+- 64x16 cells of 8x12 (512x192), or 80x24 of 8x10 (640x240), the lines
+  doubled. In both the wide mode (EC bit 2) shows every other cell at
+  twice the width.
+- Codes 80-BF are the 2x3 blocks, bit 0 the top left. C0-FF are special
+  characters, or with EC bit 3 the alternate set (Japanese on older
+  generators, accents on newer). With inverse video on (84h bit 3), 80-FF
+  are 00-7F inverted instead.
+- `gfx_cells` does this but for two things its refresh lacks: a table of
+  256 glyphs and attributes in place of `attr` alone (for inverse video
+  and the sets), and a step of two cells with doubled pixels. Video memory
+  is plain RAM to the CPU; the refresh reads it, as the CP/M machine's.
+  Core 1 sees no difference.
+- On the output, at 1024x600: 64x16 is 1024x576 (x2, x3 lines). 80x24 of
+  8x10 only goes in whole steps to 640x480, so for this mode a second
+  font of 12x24 fills 960x576 (`gfx_cells_line` is quick at cells 12
+  wide); both leave 24 lines for a status line. The modes 640 and 720
+  wide show 8x10, lines doubled; 640x480 has no room for a status line
+  then, nor 720x400 for the picture's 480 lines: lines single there, or
+  the mode not offered.
+- **The font is ours**: misc-fixed 6x12, public domain and in the tree
+  already (`assets/fonts`, the 132-column font), one column in from the
+  left of the 8x12 cell, its codes put in the Model 4's order. (Terminus
+  has no 12-line size 8 pixels wide.) Measured: of the Model 4's 256
+  characters and the 64 of the international alternate set, the 64 blocks
+  are computed, and misc-fixed has all the rest but 12: 18, 1C, 1D, EE,
+  F4-F6 and FB-FF, most of them pieces of small figures that join across
+  cells, which we draw. The katakana set of the Model III and the
+  first Model 4s is not counted: the international one is ours, katakana
+  an option for later (user, 2026-12-13; k3o.12).
+- The 12x24 font for 80x24 is Terminus (in `assets/fonts`, OFL, as the
+  terminal's); of the Model 4's signs it lacks 31, to be doubled from the
+  8x12 ones.
+- Where 80x24 is shown in 10 lines a cell, the 8x12 font's top two are left
+  out. Text loses nothing; 27 characters (accented capitals, fractions, a
+  few signs) need a lower drawing for it. A trial picture of both sizes is in
+  `~/fz80/trs80-ref/font` (`sheet.png`, `sheet.py`).
+- What we do not take: xtrs's
+  `trs_chars.c` is partly dumps of the generator ROMs ("exact dumps of two
+  different Model III character generator ROMs"), so its license cannot
+  be relied on for them. Who wants the real look can have a slot for the
+  generator's ROM, optional, later (`romslot_t` as any other ROM).
+- **[Another Man's Treasure](https://www.kreativekorp.com/software/fonts/trs80/)**
+  (Kreative Software; found by the user, 2026-12-13): TrueType fonts of
+  every model's generator. Not usable as they are: their license (Relay
+  Fonts Free Use License 1.2f, condition 2) allows no modifying, reverse
+  engineering or derivative works, and bitmaps made from them would be
+  that; nor may copies be sold, which our MIT license cannot promise.
+  With the author's written permission they would be the best source. The
+  page's list of what is at each code is a good check of ours: accented
+  letters at 00-1F, Greek and technical signs at C0-FF, and as the
+  alternate set katakana (first Model 4s) or accented letters (the
+  international one).
+- Fairfax, by the same author but under the SIL OFL 1.1
+  ([open-relay](https://github.com/kreativekorp/open-relay)), 6x12 too, has
+  all 12 of the missing ones, 6 wide where ours must be 8 to join: a model
+  to look at, or to use with its license. The codes in Unicode are in the
+  same author's [charsets](https://github.com/kreativekorp/charsets)
+  (`x-trs80m4a-video.ucm` and `-alt-video.ucm`).
+
+## 5. The Z80
+
+z80pack's core, a second library with its own `simmem.h`. Memory goes
+through a table of 64 pages of 1 KB, one for reads and one for writes,
+each pointer less its address, so that `page[a >> 10][a]` is the byte.
+Measured on simz80 and its parts, at the firmware's options:
+
+| Memory | Core's code | `LD A,(HL)` |
+|---|---|---|
+| The CP/M machine's (`selbnk`, two compares) | 91.0 KB | 17-18 instructions |
+| Page table | 77.3 KB | 14 |
+| The same, a NULL page going to a function | 80.4 KB | 15, and a push and pop |
+
+So devices in memory cost less than the CP/M machine's banks do now, and
+the same table would do that machine good too. Only reads of the keyboard
+need the function: its queue has to know what was looked at. Writes to
+ROM go to a 1 KB page nobody reads; the printer's status at 37E8 is two
+bytes put into the ROM's copy; the video is RAM.
+
+The speed is no concern: the CP/M machine's core does 40-50 MHz, this one
+must do 4.
+
+What the core does differently from what is needed:
+
+- It drops `int_int` when it takes an interrupt; the machine's line stays
+  until EC is read. The machine sets it again from its latch, at the
+  ports and between runs.
+- HALT with interrupts off stops it (`OPHALT`); here an NMI can end that.
+  In `cpu_run`, as `machine_halt_wait` is for the other case, and waiting
+  for `int_nmi` as well.
+- `int_nmi` is taken once and cleared: the edge, as wanted.
+
+## 6. The ROMs
+
+Develop against `model4.rom` (CRC-32 1a92d54d; sums 9639 407C 1591, the
+first generation, 60 Hz). Measured: without a disk both it and
+`model3.rom` (bddbf843; 2EF8) reach `READY` with the same ports, but for
+the CRTC.
+
+It comes from `var/rom` in [apuder/TRS-80](https://github.com/apuder/TRS-80)
+(Arno Puder and others: sdltrs as an app; its own code Apache-2.0), chosen
+by the user. Of the others there, `model2.rom` is the Model I's Level II
+1.2 and no Model II's, `model3.rom` a web page saved by mistake, and
+`model4p.rom` looks like xtrs's free one. The real `model3.rom` is in
+Kesteloot's repository.
+
+For romslots' table, the CRC-32 of those two. The other versions are
+known only by the 16-bit sums of their three chips (first generation:
+Australia 1587; second, ROM A 8F46: 48BC, French 8F65 and 43AD, German
+3080, Australian 48B2; Model III: 2B91, 2F84, German 10E4): they need a
+file to be named by. Such a sum could be computed too, but a file we do
+not know loads all the same, so it is not worth code now.
+
+One slot, needed: `ROM`, 0000, 3800h bytes, `MODEL4.ROM`. The 4P's boot
+ROM and MODELA/III from disk are another machine's.
+
+**kiwisincebirth's source** changes nothing about the copyright: it is a
+disassembly that assembles to the same bytes, and the repository gives no
+license even for its own part.
+
+Where they are (user, 2026-12-13: not in the repository, the releases,
+the tickets or CI): `~/fz80/trs80-roms` on the dev host. The tests find
+them by the environment variable `TRS80_ROMS`, that directory's path, and
+by that path by default; without `apuder/model4.rom` there, those that
+need it are skipped, and say so. What they cover must not be only that:
+the machine's own tests run small programs of ours in place of the ROM,
+and those CI runs. Pictures of its screen for the guide are then made by
+hand, or with a ROM of ours.
+
+## 7. Systems to test with
+
+From Tim Mann's page, each with the same statement in its zip: "Roy
+Soltoff and William Schroeder each individually grant free permission to
+everyone to download and use this software and documentation and to
+redistribute it to others, provided this notice is retained."
+
+| Zip | System | For |
+|---|---|---|
+| `ld3-531` | LDOS 5.3.1, Model III | disks in Model III mode |
+| `ld4-631` | LS-DOS 6.3.1H, Model 4 | 80x24, 4 MHz, the banks |
+
+Both are JV3, 40 tracks, one side, double density. So they could be built
+in as the CP/M disks are, with that notice, and CI could have them: but
+not boot them, without a ROM. One reservation: LS-DOS's BASIC is an
+enhanced Microsoft one, under the same statement "as a convenience"; if we
+ever ship the disk, leave BASIC off it or ask. TRSDOS 1.3 and 6.2, NEWDOS
+and the rest have no such permission: the user's own copies.
+
+## RAM by board
+
+The program as it would be, from demobox's builds of 2026-12-13 (the
+shell, USB, card, sound, video and no machine), less demobox's ROM space,
+video memory and font, plus: the core 83 KB (with its tables), ROM 14 KB,
+video 2 KB, font 8 KB (the 12x24 one, with the alternates, takes 15 KB:
+7 KB less than the table says), the lost writes' page 1 KB, the machine's
+own code 6 KB:
+
+| Board | demobox's `__end__` | Left with 128 KB | With 64 KB |
+|---|---|---|---|
+| pico2-dvi-sock | 0x20045208 | ~40 KB | ~104 KB |
+| feather-rp2350-hstx (and -adalogger) | 0x20045238 | ~40 KB | ~104 KB |
+| feather-rp2350-hstx-psram (and -adalogger) | 0x2004571c | ~38 KB | ~102 KB |
+| frankless | 0x2004780c | ~30 KB | ~94 KB |
+
+So 128 KB everywhere, in SRAM, the PSRAM boards too, and 64 KB is the way
+out if something does not fit. The setting (user, 2026-12-13: in the
+board's header): `BOARD_TRS80_RAM_KB`, 128 or 64, anything else an
+`#error` in board.h; 128 where a header says nothing. The hi-res board's
+32 KB would just fit, or not: another reason to leave it for last.
+
+## Sound
+
+Port 90h, bit 0: `speaker_level` at `runner_time`. The Model III has no
+speaker of its own: its games play through the cassette output (FF, bits
+0-1: 0 the middle, 1 high, 2 low) into an amplifier, so that goes to the
+same speaker while the cassette's motor is off.
+
+## The work, in order
+
+Split into bd k3o's tickets:
+
+1. The machine without a screen: the core's second configuration, the
+   maps, the ports, the interrupts and the timer, tested by programs of
+   our own (`src/trs80`, portable; k3o.3).
+2. The picture: `gfx_cells`' two additions, the font (k3o.4).
+3. The keyboard (k3o.5).
+4. The program, `apps/trs80`, from demobox: ROM slot, menu, the RAM
+   setting, the harness. **It boots to ROM BASIC**: the first one to try
+   on hardware (k3o.6).
+5. Sound (k3o.7), and the machine's settings (k3o.13).
+6. DMK images in `src/disks`; the converter beside it (k3o.8, k3o.1).
+7. The controller. LDOS boots, formats and copies (k3o.9).
+8. LS-DOS: 80x24, 4 MHz, the banks, all of it under a real system (k3o.10).
+9. The guide, the release (k3o.11).
+
+Later, if wanted, each a deferred ticket: LDOS and LS-DOS as built-in disks
+(k3o.14), JV1 and JV3 turned into DMK on the board (k3o.15), the clock for
+the DOSes' date (k3o.16), the serial port (k3o.17), the printer (k3o.18),
+cassette files (k3o.19), a hard disk (k3o.20), the hi-res board (k3o.21),
+the generator's ROM from the card (k3o.22), katakana (k3o.12).
