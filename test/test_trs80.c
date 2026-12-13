@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "test.h"
-#include "trs80.h"
+#include "trs80_internal.h"
 
 static uint8_t rom[TRS80_ROM_SIZE], ram[128 * 1024];
 static uint64_t now_us;
@@ -344,6 +344,195 @@ static void test_reset(void) {
 	CHECK_EQ(ram[0x4000], 0);
 }
 
+// ---- interrupts. A program with its handlers where they are: the main
+// part at 0000 (to 0037), the interrupt's at 0038, the NMI's at 0066.
+
+#define INC_AT(addr) 0x21, (addr) & 0xff, (addr) >> 8, 0x34 // LD HL,addr; INC (HL)
+
+static void boot_handlers(const uint8_t *start, size_t start_size, const uint8_t *irq, size_t irq_size,
+		const uint8_t *nmi, size_t nmi_size) {
+	static uint8_t code[0x80];
+	memset(code, 0, sizeof code);
+	memcpy(code, start, start_size);
+	memcpy(code + 0x38, irq, irq_size);
+	memcpy(code + 0x66, nmi, nmi_size);
+	boot_kb(128, code, sizeof code);
+}
+
+#define BYTES(...) (const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__})
+
+#define START 0x31, 0x00, 0x80, 0xed, 0x56 // LD SP,8000; IM 1
+#define COUNT16 /* at 9000, the registers kept */ \
+	0xe5, 0x2a, 0x00, 0x90, 0x23, 0x22, 0x00, 0x90, 0xe1
+#define NMI_COUNTS 0xe5, INC_AT(0x9002), 0xe1, 0xed, 0x45 // RETN
+
+static unsigned counted(void) {
+	return ram[0x9000] | (unsigned)ram[0x9001] << 8;
+}
+
+// The timer: 30 a second at 2 MHz, 60 at 4, each taken once.
+static void test_timer(void) {
+	for (unsigned fast = 0; fast < 2; ++fast) {
+		const uint8_t mode = fast ? 0x40 : 0x00;
+		boot_handlers(
+			BYTES(START, 0x3e, mode, 0xd3, 0xec, // LD A,mode; OUT (EC),A
+				0x3e, 0x04, 0xd3, 0xe0, 0xfb,    // LD A,4; OUT (E0),A; EI
+				0x76, 0x18, 0xfd),               // HALT; JR to it
+			BYTES(0xf5, 0xdb, 0xe0, 0x32, 0x04, 0x90, // PUSH AF; IN A,(E0); LD (9004),A
+				0xdb, 0xec,                           // IN A,(EC)
+				0xdb, 0xe0, 0x32, 0x05, 0x90,         // IN A,(E0); LD (9005),A
+				COUNT16, 0xf1, 0xfb, 0xc9),           // POP AF; EI; RET
+			BYTES(NMI_COUNTS));
+		run_ms(1000);
+		CHECK_EQ(trs80_khz(), fast ? 4055 : 2028);
+		CHECK(counted() >= (fast ? 59 : 29) && counted() <= (fast ? 60 : 30));
+		CHECK_EQ(ram[0x9004], 0xfb); // pending
+		CHECK_EQ(ram[0x9005], 0xff);
+		CHECK_EQ(ram[0x9002], 0);
+	}
+}
+
+// Not taken back (no read of EC) it is there again after each EI, the very
+// next instruction.
+static void test_interrupt_level(void) {
+	boot_handlers(
+		BYTES(START, 0x3e, 0x04, 0xd3, 0xe0, 0xfb, // timer on, EI
+			0x2a, 0x06, 0x90, 0x23,                // 000A: LD HL,(9006); INC HL
+			0x22, 0x06, 0x90, 0x18, 0xf7),         // LD (9006),HL; JR 000A
+		BYTES(0xf5, COUNT16, 0x2a, 0x06, 0x90,     // the loop's count to 9008
+			0x22, 0x08, 0x90, 0xf1, 0xfb, 0xc9),
+		BYTES(NMI_COUNTS));
+	run_ms(100);
+	// One of the loop's instructions between two interrupts, of some 150
+	// T-states together: none was left out.
+	CHECK(counted() > 900);
+}
+
+// Masked, it only shows in E0; let through later, it is taken then.
+static void test_interrupt_mask(void) {
+	boot_handlers(
+		BYTES(START, 0xfb,                  // EI, E0 0 from the reset
+			0xdb, 0xe0, 0x32, 0x04, 0x90,   // 0006: IN A,(E0); LD (9004),A
+			0x3a, 0x00, 0xa0, 0xd3, 0xe0,   // LD A,(A000); OUT (E0),A
+			0x18, 0xf4),                    // JR 0006
+		BYTES(0xf5, COUNT16, 0xdb, 0xec, 0xf1, 0xfb, 0xc9),
+		BYTES(NMI_COUNTS));
+	run_ms(100);
+	CHECK_EQ(counted(), 0);
+	CHECK_EQ(ram[0x9004], 0xfb);
+	ram[0xa000] = 0xfb; // all but the timer
+	run_ms(100);
+	CHECK_EQ(counted(), 0);
+	ram[0xa000] = 0x04;
+	run_ms(1);
+	CHECK_EQ(counted(), 1);
+	trs80_reset();
+	CHECK_EQ(ram[0xa000], 4);
+	run_ms(100);
+	CHECK(counted() >= 3 && counted() <= 5);
+}
+
+// HALT with interrupts off waits for an NMI, whatever else is pending; the
+// machine's time goes on.
+static void test_nmi(void) {
+	boot_handlers(
+		BYTES(START, 0x3e, 0x04, 0xd3, 0xe0, // timer on, but no EI
+			0x3e, 0x80, 0xd3, 0xe4,          // LD A,80; OUT (E4),A: INTRQ
+			0x76, INC_AT(0x9003),            // 000D: HALT; INC (9003)
+			0x18, 0xf9),                     // JR 000D
+		BYTES(COUNT16, 0xc9),
+		BYTES(0xf5, 0xdb, 0xe4, 0x32, 0x04, 0x90, 0xf1, NMI_COUNTS));
+	run_ms(100);
+	CHECK_EQ(ram[0x9003], 0);
+	trs80_nmi(TRS80_NMI_MOTOR_OFF, true); // not let through
+	run_ms(5);
+	CHECK_EQ(ram[0x9002], 0);
+	trs80_nmi(TRS80_NMI_INTRQ, true);
+	run_ms(5);
+	CHECK_EQ(ram[0x9002], 1); // once, though it stays up
+	CHECK_EQ(ram[0x9003], 1);
+	CHECK_EQ(ram[0x9004], 0x3e);
+	trs80_nmi(TRS80_NMI_INTRQ, true);
+	run_ms(5);
+	CHECK_EQ(ram[0x9002], 1);
+	trs80_nmi(TRS80_NMI_INTRQ, false);
+	run_ms(5);
+	CHECK_EQ(ram[0x9002], 1);
+	trs80_nmi(TRS80_NMI_INTRQ, true);
+	run_ms(5);
+	CHECK_EQ(ram[0x9002], 2);
+	CHECK_EQ(ram[0x9003], 2);
+	CHECK_EQ(counted(), 0);
+}
+
+// An NMI pending when the program lets it through is taken then.
+static void test_nmi_mask(void) {
+	boot_handlers(
+		BYTES(START, 0x3a, 0x00, 0xa0, 0xd3, 0xe4, 0x18, 0xf9), // 0005: LD A,(A000); OUT (E4),A; JR 0005
+		BYTES(0xc9),
+		BYTES(NMI_COUNTS));
+	trs80_nmi(TRS80_NMI_MOTOR_OFF, true);
+	run_ms(5);
+	CHECK_EQ(ram[0x9002], 0);
+	ram[0xa000] = 0x40;
+	run_ms(5);
+	CHECK_EQ(ram[0x9002], 1);
+}
+
+// A loop of 34 T-states counts for 400 ms at each speed.
+static void test_speed(void) {
+	for (unsigned fast = 0; fast < 2; ++fast) {
+		const uint8_t code[] = {
+			0x3e, fast ? 0x40 : 0x00, 0xd3, 0xec, // LD A,mode; OUT (EC),A
+			0x21, 0x00, 0x00,                     // LD HL,0
+			0x22, 0x00, 0x90, 0x23,               // LD (9000),HL; INC HL
+			0x18, 0xfa,                           // JR to it
+		};
+		boot_kb(128, code, sizeof code);
+		run_ms(400);
+		const unsigned want = (fast ? 4055u : 2028u) * 400 / 34;
+		CHECK(counted() > want - 10 && counted() <= want);
+		// From the instruction on, not from the end of the run it is in.
+		boot_kb(128, code, sizeof code);
+		now_us += 20000;
+		trs80_run(20000);
+		CHECK(counted() > want / 20 - 10 && counted() <= want / 20);
+	}
+}
+
+// The ports that only keep or tell something.
+static void test_ports(void) {
+	BOOT(
+		0x21, 0x27, 0x00,       // LD HL,0027: pairs of port and value
+		0x06, 0x06,             // LD B,6
+		0x4e, 0x23,             // 0005: LD C,(HL); INC HL
+		0x7e, 0x23,             // LD A,(HL); INC HL
+		0xed, 0x79,             // OUT (C),A
+		0x10, 0xf8,             // DJNZ 0005
+		0x11, 0x00, 0x90,       // LD DE,9000
+		0x06, 0x0a,             // LD B,10
+		0x4e, 0x23,             // 0012: LD C,(HL); INC HL
+		0xed, 0x78,             // IN A,(C)
+		0x12, 0x13,             // LD (DE),A; INC DE
+		0x10, 0xf8,             // DJNZ 0012
+		0x18, 0xfe,             // JR $
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0x88, 12, 0x89, 0x0c,   // 0027: the picture starts at 0C05, so 405
+		0x8a, 13, 0x8b, 0x05,
+		0xef, 0x8d,             // EC: wide, alternate
+		0xe3, 0x00,
+		0xf0, 0xe8, 0xc0, 0x84, 0xe4, 0xf8, 0xfb, 0xff, 0xfc, 0x00);
+	run_ms(5);
+	static const uint8_t want[] = {0xff, 0xff, 0xff, 0xff, 0xfe, 0x30, 0x30, 0x0c, 0x0c, 0xff};
+	CHECK(memcmp(ram + 0x9000, want, sizeof want) == 0);
+	trs80_video_t v = trs80_video();
+	CHECK_EQ(v.start, 0x405);
+	CHECK(v.wide && v.alternate && !v.inverse);
+	trs80_reset();
+	v = trs80_video();
+	CHECK(v.start == 0 && !v.wide && !v.alternate);
+}
+
 int main(void) {
 	RUN(test_cpu_runs);
 	RUN(test_unknown_opcodes);
@@ -354,5 +543,12 @@ int main(void) {
 	RUN(test_banks_low);
 	RUN(test_banks_high);
 	RUN(test_reset);
+	RUN(test_timer);
+	RUN(test_interrupt_level);
+	RUN(test_interrupt_mask);
+	RUN(test_nmi);
+	RUN(test_nmi_mask);
+	RUN(test_speed);
+	RUN(test_ports);
 	return tests_done();
 }

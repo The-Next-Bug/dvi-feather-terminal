@@ -41,8 +41,14 @@ void trs80_key_row(unsigned row, uint8_t keys);
 typedef struct {
 	const uint8_t *mem; // TRS80_VIDEO_SIZE bytes, written as the machine runs
 	bool cols80;        // 80x24, not 64x16
+	uint16_t start;     // where in mem it starts; it wraps around
 	bool inverse;       // codes 80-FF are 00-7F inverted
+	bool wide;          // every other cell, twice as wide
+	bool alternate;     // C0-FF are the alternate set
 } trs80_video_t;
 trs80_video_t trs80_video(void);
+
+// The speed the program chose, 2028 or 4055 kHz.
+uint32_t trs80_khz(void);
 
 #endif

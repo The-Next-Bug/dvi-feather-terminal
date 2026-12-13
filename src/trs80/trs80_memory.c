@@ -145,7 +145,7 @@ void trs80_memory_init(const trs80_config_t *config) {
 
 void trs80_memory_reset(void) {
 	rom[PRINTER_STATUS_ADDR] = rom[PRINTER_STATUS_ADDR + 1] = TRS80_PRINTER_READY;
-	// As xtrs (trs_memory.c, trs_reset): a 4P's boot ROM leaves here whether
+	// As xtrs (trs_memory.c, trs_reset; docs/licenses/xtrs.txt): a 4P's boot ROM leaves here whether
 	// Break was pressed, and a ROM image made for one looks; nobody else
 	// clears it.
 	ram[0x405b] = 0;
