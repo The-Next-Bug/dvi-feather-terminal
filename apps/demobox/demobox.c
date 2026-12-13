@@ -6,20 +6,37 @@
 #include "font.h"
 #include "runner.h"
 
-// ---- its ROM: rom_gen.py's, at these places
+// ---- its ROMs, rom_gen.py's: the main one where it starts, and option
+// ROMs, looked for through the rest of their address space as a PC does
 
-#define ROM_SIZE 2048
-#define ROM_VERSION 12
+#define ROM_BASE 0x8000u
+#define ROM_SPACE 0x8000u
+#define ROM_SIZE 2048 // a slot's; option ROMs start at multiples of it
 #define ROM_COLORS 16 // five, RGB565, low byte first
 #define ROM_TEXT 32
 
-static uint8_t rom[ROM_SIZE];
-static const rom_t rom_versions[] = {
+static uint8_t rom_space[ROM_SPACE];
+static const char main_magic[12] = "DEMOBOX ROM", option_magic[12] = "DEMOBOX OPT";
+static const rom_t main_versions[] = {
 	{"version 1.1", ROM_SIZE, 0xbc53b4dd},
 	{"version 1.0", ROM_SIZE, 0x993aae01},
 };
-static const shell_rom_t roms[] = {
-	{"Demo machine's ROM", rom_versions, sizeof rom_versions / sizeof rom_versions[0], rom},
+static const rom_t option_versions[] = {
+	{"option 1.0", 1024, 0xb183540f},
+};
+static const romslot_t rom_slots[] = {
+	{"MAIN", "The main ROM", ROM_BASE, ROM_SIZE, "BOX11.ROM", main_versions, sizeof main_versions / sizeof main_versions[0],
+		.needed = true},
+	{"OPT", "An option ROM", 0xc000, ROM_SIZE, "OPTION.ROM", option_versions,
+		sizeof option_versions / sizeof option_versions[0], .needed = false},
+};
+static const romslots_config_t roms = {
+	.title = "The demo machine's ROMs",
+	.slots = rom_slots,
+	.n = sizeof rom_slots / sizeof rom_slots[0],
+	.memory = rom_space,
+	.base = ROM_BASE,
+	.size = ROM_SPACE,
 };
 
 // ---- its disks
@@ -56,6 +73,8 @@ static uint32_t decoded[DEMOBOX_COLS * DEMOBOX_ROWS];
 static gfx_cells_t cells;
 
 #define HEAD_ROW 0 // the ROM's lines
+#define HEAD_ROWS 2
+#define OPTION_ROW 2 // the option ROM's
 #define TIME_ROW 4
 #define STARTS_ROW 5
 #define HARD_ROW 7
@@ -281,18 +300,54 @@ static runner_cpu_state_t no_cpu(uint32_t cycles, uint32_t *done) {
 }
 static runner_cpu_t cpu = {.run = no_cpu};
 
+// Text of a ROM, which may be any file: printable characters, up to the
+// space's end. Returns where the next one starts.
+static uint32_t put_rom_line(unsigned row, uint32_t at, unsigned color) {
+	char text[DEMOBOX_COLS + 1];
+	unsigned n = 0;
+	while (at < ROM_SPACE && rom_space[at] >= ' ' && rom_space[at] < 0x7f && n < DEMOBOX_COLS - 1) {
+		text[n++] = (char)rom_space[at++];
+	}
+	text[n] = '\0';
+	put_line(1, row, text, color);
+	return at + 1;
+}
+
+// What the CPU would do: run the ROM where it starts, and the first option
+// ROM there is. Without a program there, plain colors and a word about it.
+static void boot_roms(void) {
+	if (memcmp(rom_space, main_magic, sizeof main_magic) != 0) {
+		static const uint16_t plain[COLORS] = {0x0000, 0x0000, 0xc618, 0xffff, 0x7bef};
+		memcpy(lut, plain, sizeof plain);
+		put_line(1, HEAD_ROW, "There is no program of this machine's at 8000.", BRIGHT);
+	} else {
+		for (unsigned i = 0; i < COLORS; ++i) {
+			lut[i] = (uint16_t)(rom_space[ROM_COLORS + 2 * i] | rom_space[ROM_COLORS + 2 * i + 1] << 8);
+		}
+		uint32_t at = ROM_TEXT;
+		for (unsigned i = 0; i < HEAD_ROWS; ++i) {
+			at = put_rom_line(HEAD_ROW + i, at, i ? TEXT : BRIGHT);
+		}
+	}
+	cells.place.border = lut[BORDER];
+	for (uint32_t at = 0; at < ROM_SPACE; at += ROM_SIZE) {
+		if (memcmp(rom_space + at, option_magic, sizeof option_magic) == 0) {
+			char where[8];
+			(void)put_rom_line(OPTION_ROW, at + ROM_TEXT, TEXT);
+			snprintf(where, sizeof where, "%04lX:", (unsigned long)(ROM_BASE + at));
+			for (unsigned i = 0; where[i]; ++i) { // over the blanks its text starts with
+				vmem[2 * (OPTION_ROW * DEMOBOX_COLS + 1 + i)] = (uint8_t)where[i];
+			}
+			break;
+		}
+	}
+}
+
 static void boot(void) {
 	for (unsigned row = 0; row < DEMOBOX_ROWS; ++row) {
 		put_line(0, row, "", TEXT);
 	}
-	for (unsigned i = 0; i < COLORS; ++i) {
-		lut[i] = (uint16_t)(rom[ROM_COLORS + 2 * i] | rom[ROM_COLORS + 2 * i + 1] << 8);
-	}
-	unsigned row = HEAD_ROW;
-	for (const char *line = (const char *)rom + ROM_TEXT; *line; line += strlen(line) + 1) {
-		put_line(1, row, line, row == HEAD_ROW ? BRIGHT : TEXT);
-		++row;
-	}
+	boot_roms();
 	char text[DEMOBOX_COLS + 1];
 	snprintf(text, sizeof text, "Resets since the cold boot: %lu; cold boots: %lu", (unsigned long)resets,
 		(unsigned long)cold_boots);
@@ -347,6 +402,5 @@ const shell_machine_t demobox_machine = {
 	},
 	.reset = reset,
 	.cold_boot = cold_boot,
-	.roms = roms,
-	.n_roms = sizeof roms / sizeof roms[0],
+	.roms = &roms,
 };

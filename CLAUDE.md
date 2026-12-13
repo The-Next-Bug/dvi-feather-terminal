@@ -329,13 +329,19 @@ and `hacking/source-map.md` first; this section is what they leave out.
   drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
   Mounted files use FatFs's fast seek (a 16-word cluster map each): they
   must not grow or be rewritten while mounted.
-- **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3; portable, the board in
+- **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3, .6; portable, the board in
   `src/system/shell_board.c`): start screen, menu and update around a
   guest program. With a `shell_machine_t` it owns the card: mounted before
   the guest starts, let go only before an update's commit or a restart;
-  its ROMs (`shell_rom_t`) are loaded then, and it does not start without
-  them (`SHELL_ROMS`).
+  its ROMs are loaded then, and it does not start without those it needs
+  (`SHELL_ROMS`).
   Run the machine only when `shell_poll` returned `SHELL_GUEST`.
+- **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
+  ROMs by slot (default file and address, size, needed), the user's
+  choices in ROMS.CFG on the card, never in flash; `rompanel` changes them.
+  A short file is padded (FFh), a long one runs on into later addresses,
+  later slots win; a slot has a named file or none, never one found by
+  its checksum (user, 2026-12-13).
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
   `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into

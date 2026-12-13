@@ -157,15 +157,22 @@ static const shell_machine_t plain_machine = {
 };
 
 // One that needs two ROMs from the card: either version of the first.
-static uint8_t bios[2][1024], video_rom[512], bios_buf[1024], video_buf[512];
+static uint8_t bios[2][1024], video_rom[512], rom_memory[0x4000];
+#define bios_buf (rom_memory + 0x3c00)
+#define video_buf rom_memory
 static rom_t bios_versions[2], video_versions[1];
-static const shell_rom_t roms[] = {
-	{"The BIOS", bios_versions, 2, bios_buf},
-	{"The video ROM", video_versions, 1, video_buf},
+static const romslot_t rom_slots[] = {
+	{"VIDEO", "The video ROM", 0xc000, 512, "VIDEO.ROM", video_versions, 1, .needed = true},
+	{"OPT", "An option ROM", 0xd000, 2048, NULL, video_versions, 0, .needed = false},
+	{"BIOS", "The BIOS", 0xfc00, 1024, "BIOS.ROM", bios_versions, 2, .needed = true},
+};
+static const romslots_config_t roms = {
+	.title = "The PC's ROMs", .slots = rom_slots, .n = 3, .memory = rom_memory, .base = 0xc000,
+	.size = sizeof rom_memory,
 };
 static const shell_machine_t rom_machine = {
 	.disks = {.drives_title = "The PC's drives", .disks_title = "The PC's disks", .no_disks = "None yet: N makes one"},
-	.reset = reset, .roms = roms, .n_roms = 2,
+	.reset = reset, .cold_boot = cold_boot, .roms = &roms,
 };
 
 static void make_roms(void) {
@@ -339,7 +346,8 @@ static void test_machine_card(void) {
 
 	// The menu, with the machine's entries.
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 1);
+	CHECK(!shown(" M  "));
 	CHECK(shown(" D  the disks") && shown(" W  reset the machine") && shown(" C  cold boot") &&
 		shown(" S  check the SD card") && shown(" U  update") && shown("The note."));
 	CHECK(mounted(0, "DOS")); // under the menu too
@@ -357,7 +365,7 @@ static void test_machine_card(void) {
 	start(&plain_machine);
 	key(RETURN);
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 1);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 2);
 	CHECK(!shown(" C  cold boot"));
 	type("c");
 	CHECK_EQ(mode, SHELL_MENU);
@@ -573,7 +581,7 @@ static void test_machine_roms(void) {
 	CHECK_EQ(mode, SHELL_ROMS);
 	CHECK_EQ(starts, 0);
 	CHECK(shown("The machine cannot start without its ROMs.") && shown("SD card: none found (GP4-7)"));
-	CHECK(shown("The BIOS: no SD card") && shown("The video ROM: no SD card") && shown("in /PC on the card"));
+	CHECK(shown("The BIOS: no SD card") && shown("The video ROM: no SD card"));
 	CHECK(shown("BIOS 2 ") && shown("BIOS 1 ") && shown("512 bytes") && shown("keyboards 1"));
 	keyboards = 2;
 	hold_escape(); // no guest to leave: nothing
@@ -586,15 +594,16 @@ static void test_machine_roms(void) {
 	card_in = true;
 	type("s");
 	CHECK_EQ(mode, SHELL_ROMS);
-	CHECK(shown("SD card: RAM, 64 MB") && shown("The BIOS: none in /PC on the card"));
+	CHECK(shown("SD card: RAM, 64 MB") && shown("The BIOS: /PC/BIOS.ROM is not on the card"));
 	diskcard_unmount(); // pulled out
 	uint8_t other[1024] = {0};
 	put("/PC/OTHER.ROM", other, sizeof other);
-	put("/PC/ANY.XYZ", video_rom, sizeof video_rom);
+	put("/PC/VIDEO.ROM", video_rom, sizeof video_rom);
 	key(RETURN);
 	CHECK_EQ(mode, SHELL_ROMS);
-	CHECK(shown("The BIOS: /PC/OTHER.ROM is not one known (CRC-32 "));
-	CHECK(shown("The video ROM: Video (ANY.XYZ)") && !shown("512 bytes")); // no longer asked for
+	CHECK(shown("The BIOS: /PC/BIOS.ROM is not on the card"));
+	CHECK(shown("The video ROM: Video (VIDEO.ROM)") && !shown("512 bytes")); // no longer asked for
+	CHECK(shown("An option ROM: none chosen")); // not what keeps it
 	CHECK_EQ(starts, 0);
 
 	// The update from here, and back.
@@ -603,17 +612,17 @@ static void test_machine_roms(void) {
 	CHECK(shown("pc v1") && !shown("The BIOS"));
 	type("n");
 	CHECK_EQ(mode, SHELL_ROMS);
-	CHECK(shown("The BIOS: /PC/OTHER.ROM"));
+	CHECK(shown("The BIOS: /PC/BIOS.ROM"));
 
 	// The card put right.
 	diskcard_unmount();
-	put("/PC/OLD.ROM", bios[1], sizeof bios[1]);
+	put("/PC/BIOS.ROM", bios[1], sizeof bios[1]);
 	type("s");
 	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK_EQ(starts, 1);
 	CHECK(strcmp(a_at_start, "DOS") == 0);
-	CHECK(memcmp(bios_buf, bios[1], sizeof bios_buf) == 0 && memcmp(video_buf, video_rom, sizeof video_buf) == 0);
-	CHECK(shell_rom(0)->rom == &bios_versions[1] && strcmp(shell_rom(0)->file, "OLD.ROM") == 0);
+	CHECK(memcmp(bios_buf, bios[1], 1024) == 0 && memcmp(video_buf, video_rom, sizeof video_rom) == 0);
+	CHECK(romslots_state(2)->report.rom == &bios_versions[1]);
 	CHECK(!shown("cannot start"));
 	hold_escape();
 	CHECK_EQ(mode, SHELL_MENU);
@@ -636,6 +645,182 @@ static void test_machine_roms(void) {
 	CHECK(!mounted_at_restart);
 }
 
+#define UP 0x52
+#define SPACE 0x2c
+#define BACKSPACE 0x2a
+
+static void type_hex(const char *digits) {
+	for (; *digits; ++digits) {
+		key((uint8_t)(*digits == '0' ? 0x27 : *digits <= '9' ? *digits - '1' + 0x1e : *digits - 'a' + 4));
+	}
+}
+
+// Its machine running, with the older BIOS and the video ROM found by
+// themselves, and a file that is no ROM known.
+static void start_with_roms(void) {
+	static uint8_t other[3000];
+	make_roms();
+	make_card(true);
+	card_in = true;
+	memset(other, 0x77, sizeof other);
+	put("/PC/BIOS.ROM", bios[1], sizeof bios[1]);
+	put("/PC/OTHER.ROM", other, sizeof other);
+	put("/PC/VIDEO.ROM", video_rom, sizeof video_rom);
+	start(&rom_machine);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_GUEST);
+}
+
+// M in the menu: files, addresses, on and off, the defaults.
+static void test_rom_panel(void) {
+	start_with_roms();
+	hold_escape();
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS);
+	CHECK(shown(" M  the ROMs"));
+	type("m");
+	CHECK_EQ(mode, SHELL_ROM_PANEL);
+	CHECK(shown("The PC's ROMs") && shown("> VIDEO  on   < VIDEO.ROM    >  C000-C1FF    Video"));
+	CHECK(shown("  OPT    on   < none         >  D000-D7FF "));
+	CHECK(shown("  BIOS   on   < BIOS.ROM     >  FC00-FFFF    BIOS 1"));
+	CHECK(shown("The video ROM: by default VIDEO.ROM, 512 bytes at C000; needed"));
+	CHECK(shown("VIDEO.ROM: 512 bytes, CRC-32 "));
+
+	// Escape without Return: nothing.
+	key(RIGHT); // round: none, then the files
+	CHECK(shown("> VIDEO  on   < none         >"));
+	key(RIGHT);
+	CHECK(shown("> VIDEO  on   < BIOS.ROM     >"));
+	key(ESC);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(shown("The note."));
+	type("m");
+	CHECK(shown("> VIDEO  on   < VIDEO.ROM    >"));
+
+	// Any file, longer than the slot, at another address.
+	key(DOWN);
+	key(RIGHT);
+	key(RIGHT);
+	CHECK(shown("> OPT    on   < OTHER.ROM    >  D000-DBB7    not one known"));
+	CHECK(shown("OTHER.ROM: 3000 bytes, longer than the slot"));
+	type("a");
+	type_hex("bfff");
+	key(RETURN);
+	CHECK(shown("OPT does not fit there: ROMs can be at C000-FFFF"));
+	for (unsigned i = 0; i < 4; ++i) {
+		key(BACKSPACE);
+	}
+	type_hex("c100");
+	CHECK(shown("Address of OPT, hex: C100_"));
+	key(RETURN);
+	CHECK(shown("C100-CCB7*") && shown("OPT overlaps VIDEO: where they meet, OPT is what is there"));
+	type("a");
+	type_hex("e000");
+	key(RETURN);
+	key(RETURN);
+	CHECK(shown("Saved."));
+	CHECK_EQ(cold_boots + resets, 0);
+	CHECK_EQ(rom_memory[0x2000], 0xff); // not while the machine may still run
+	key(ESC);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(shown("The machine boots cold when the menu closes: its ROMs changed."));
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(cold_boots, 1);
+	CHECK_EQ(starts, 1);
+	CHECK(rom_memory[0x2000] == 0x77 && rom_memory[0x2000 + 2999] == 0x77 && rom_memory[0x2000 + 3000] == 0xff);
+	hold_escape();
+	CHECK(shown("The note.")); // once
+
+	// Kept on the card.
+	start(&rom_machine);
+	key(RETURN);
+	CHECK_EQ(rom_memory[0x2000], 0x77);
+
+	// Off; a needed one stays on.
+	hold_escape();
+	type("m");
+	key(SPACE);
+	CHECK(shown("it stays on") && shown("> VIDEO  on "));
+	key(DOWN);
+	CHECK(shown("OTHER.ROM    >  E000-EBB7*"));
+	key(SPACE);
+	CHECK(shown("> OPT    off"));
+	key(RETURN);
+	key(ESC);
+	type("w"); // a reset asked for: the new ROMs all the same
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(rom_memory[0x2000], 0xff);
+	CHECK_EQ(cold_boots, 1);
+
+	// R: as the machine comes, saved by Return like the rest.
+	hold_escape();
+	type("mr");
+	CHECK(shown("  OPT    on   < none         >  D000-D7FF "));
+	key(RETURN);
+	key(ESC);
+	key(ESC);
+	CHECK_EQ(f_stat("/PC/ROMS.CFG", NULL), FR_NO_FILE);
+	CHECK_EQ(cold_boots, 2);
+}
+
+// A ROM that is gone stops the machine, whose screen then says so,
+// and another is picked there.
+static void test_rom_panel_missing(void) {
+	start_with_roms();
+	hold_escape();
+	type("m");
+	key(RETURN);
+	key(ESC);
+	CHECK_EQ(f_unlink("/PC/BIOS.ROM"), FR_OK);
+	unsigned before = uncovers;
+	key(ESC);
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK_EQ(cold_boots, 0);
+	CHECK_EQ(covered_top, 0); // the guest's picture all covered
+	CHECK_EQ(covered_rows, SHELL_STATUS_ROW);
+	CHECK_EQ(uncovers, before);
+	CHECK(shown("The BIOS: /PC/BIOS.ROM is not on the card"));
+	hold_escape();
+	CHECK_EQ(mode, SHELL_ROMS);
+
+	type("m");
+	CHECK_EQ(mode, SHELL_ROM_PANEL);
+	CHECK(shown("BIOS.ROM     >  FC00-FFFF    missing"));
+	key(ESC);
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK(shown(" M  pick ROM files"));
+	type("m");
+	key(UP); // round to the BIOS
+	CHECK(shown("BIOS.ROM is not in /PC on the card"));
+	key(0x50); // Left: none; its default is still offered, as missing
+	CHECK(shown("> BIOS   on   < none         >"));
+	key(RIGHT);
+	CHECK(shown("> BIOS   on   < BIOS.ROM     >  FC00-FFFF    missing"));
+	key(RIGHT);
+	key(RIGHT);
+	CHECK(shown("> BIOS   on   < VIDEO.ROM    >"));
+	key(RETURN);
+	key(ESC); // and it starts again
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(cold_boots, 1);
+	CHECK_EQ(starts, 1);
+	CHECK_EQ(uncovers, before + 1);
+	CHECK_EQ(bios_buf[0], 9);
+
+	// One too long for where it is cannot be saved.
+	hold_escape();
+	type("m");
+	key(UP);
+	key(0x50); // Left: OTHER.ROM
+	CHECK(shown("OTHER.ROM    >  FC00-FFFF    does not fit there"));
+	key(DOWN);
+	key(RETURN);
+	CHECK(shown("BIOS does not fit there") && shown("> BIOS "));
+	key(ESC);
+	key(ESC);
+	CHECK_EQ(cold_boots, 1);
+}
+
 int main(void) {
 	RUN(test_plain_guest);
 	RUN(test_machine_card);
@@ -644,6 +829,8 @@ int main(void) {
 	RUN(test_machine_update);
 	RUN(test_start_update);
 	RUN(test_machine_roms);
+	RUN(test_rom_panel);
+	RUN(test_rom_panel_missing);
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_free();

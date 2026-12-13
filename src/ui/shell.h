@@ -30,11 +30,12 @@
 // When a disk was changed that the machine cannot have changed under it (a
 // fixed drive's, drives.h), closing the menu resets it.
 //
-// A machine whose ROMs the user has to supply (shell_rom_t, bd c0e.10.3,
-// romfile.h) starts only once each is found on the card, in the drives'
-// directory. Until then a screen says what is missing and which ROMs would
-// do; S or Return there looks at the card again, U is the update and R the
-// restart. A ROM once loaded stays: a card changed later needs none.
+// A machine whose ROMs the user has to supply (romslots.h, bd c0e.10.3,
+// c0e.10.6) starts only once the files of those it needs are on the card, in
+// the drives' directory. Until then a screen says what is missing; S or Return there looks at the card again, M picks ROM files
+// (rompanel.h), U is the update and R the restart. M is in the menu too:
+// other ROMs are loaded, and the machine booted cold, when it closes. ROMs
+// once loaded stay otherwise: a card changed later needs none.
 //
 // Portable C, host-tested (test_shell): the board is a shell_platform_t,
 // shell_board.h's on the boards. Core 0's, from the main loop; cold code
@@ -46,7 +47,7 @@
 #include "drivepanel.h"
 #include "firmware_id.h"
 #include "keyroute.h"
-#include "romfile.h"
+#include "romslots.h"
 #include "screen.h"
 
 #define SHELL_START_MS 10000 // as the terminal's logo: monitors take seconds to show a new signal
@@ -57,8 +58,7 @@
 #define SHELL_FW_TOP 9 // the firmware and disk panels' boxes, to above the status line
 #define SHELL_MENU_TOP 12 // the menu's box
 #define SHELL_MENU_ROWS 7
-#define SHELL_MENU_MACHINE_ROWS 11 // at most, with a machine's entries
-#define SHELL_ROMS_MAX 4 // ROMs a machine needs, at most
+#define SHELL_MENU_MACHINE_ROWS 12 // at most, with a machine's entries
 
 // The board, as the shell sees it.
 typedef struct {
@@ -78,14 +78,6 @@ typedef struct {
 	void (*commit)(void);
 } shell_platform_t;
 
-// A ROM the machine does not start without.
-typedef struct {
-	const char *what;   // "Model III ROM"
-	const rom_t *known; // the versions that will do, the preferred one first
-	unsigned n;
-	uint8_t *buf;       // room for the largest; loaded before guest_start
-} shell_rom_t;
-
 // A guest that is a machine with disks. The program describes the drives
 // (drives_init) before shell_init, and runs the machine only in passes
 // where shell_poll returned SHELL_GUEST: it stands still under the menu.
@@ -100,8 +92,9 @@ typedef struct {
 	// Close what the machine has open on the card besides the drives:
 	// before the card is let go (NULL: nothing).
 	void (*closing)(void);
-	const shell_rom_t *roms; // what it needs from the card, if anything
-	unsigned n_roms;         // up to SHELL_ROMS_MAX
+	// Its ROMs from the card (NULL: none): in their memory before guest_start,
+	// and before the cold boot (reset without one) after others were picked.
+	const romslots_config_t *roms;
 } shell_machine_t;
 
 typedef struct {
@@ -131,7 +124,8 @@ typedef struct {
 
 typedef enum {
 	SHELL_START,  // the start screen: U or the countdown
-	SHELL_ROMS,   // a ROM is missing: the machine has not started
+	SHELL_ROMS,   // a ROM is missing: the machine does not run
+	SHELL_ROM_PANEL, // picking ROMs, from there or from the menu
 	SHELL_UPDATE, // the firmware panel
 	SHELL_MENU,   // the menu over the guest
 	SHELL_DISKS,  // the mount panel, from the menu
@@ -149,9 +143,5 @@ void shell_usb_key(void *ctx, const key_event_t *ev);
 // start screen, menu and panels; a machine's written data flushed to the
 // card (drives_poll). Returns what has the keys now.
 shell_mode_t shell_poll(void);
-
-// Which version of the machine's ROM n was loaded, and from what file
-// (from guest_start on).
-const rom_report_t *shell_rom(unsigned n);
 
 #endif

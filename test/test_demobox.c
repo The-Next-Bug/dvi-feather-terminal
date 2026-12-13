@@ -7,7 +7,7 @@
 #include "demobox.h"
 #include "diskio_ram.h"
 #include "ff.h"
-#include "romfile.h"
+#include "romslots.h"
 #include "test.h"
 
 #define VOLUME_SECTORS (64u * 1024 * 1024 / 512)
@@ -31,7 +31,7 @@ static void put_rom(const char *file, const char *name) {
 	}
 	size_t n = fread(buf, 1, sizeof buf, in);
 	fclose(in);
-	CHECK_EQ(n, 2048);
+	CHECK(n > 0);
 	FIL f;
 	UINT done;
 	snprintf(path, sizeof path, "/DEMOBOX/%s", name);
@@ -40,14 +40,26 @@ static void put_rom(const char *file, const char *name) {
 	CHECK_EQ(f_close(&f), FR_OK);
 }
 
-static rom_result_t load(rom_report_t *report) {
-	const shell_rom_t *r = &demobox_machine.roms[0];
-	return rom_load(drives_dir(), r->known, r->n, r->buf, report);
+// With that file in slot n at address (0: where it is).
+static void choose(unsigned n, const char *file, uint32_t address) {
+	romslot_choice_t c[ROMSLOTS_MAX];
+	romslots_read(c);
+	strcpy(c[n].file, file);
+	c[n].address = address ? address : c[n].address;
+	CHECK(romslots_write(c));
+	CHECK(romslots_load());
+	demobox_machine.cold_boot();
+}
+
+static const char *main_rom(void) {
+	const rom_t *rom = romslots_state(0)->report.rom;
+	return rom ? rom->name : "";
 }
 
 // A card with two floppies and two fixed disks, one of each in its drive.
 static void make_card(void) {
 	drives_init(&demobox_disks);
+	romslots_init(demobox_machine.roms);
 	f_unmount("");
 	diskio_ram_init(VOLUME_SECTORS);
 	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
@@ -61,9 +73,8 @@ static void make_card(void) {
 }
 
 static void switch_on(void) {
-	rom_report_t report;
-	put_rom("BOX11.ROM", "ROM.BIN");
-	CHECK_EQ(load(&report), ROM_LOADED);
+	put_rom("BOX11.ROM", "BOX11.ROM");
+	CHECK(romslots_load());
 	demobox_start(clock_us);
 	(void)demobox_video(1024, 600, 24);
 }
@@ -103,20 +114,38 @@ static bool shown(const char *want) {
 
 static void test_roms(void) {
 	make_card();
-	rom_report_t report;
-	CHECK_EQ(load(&report), ROM_MISSING);
-	put_rom("WRONG.ROM", "A.ROM");
-	CHECK_EQ(load(&report), ROM_UNKNOWN);
-	put_rom("BOX10.ROM", "B.ROM");
-	CHECK_EQ(load(&report), ROM_LOADED);
-	CHECK(report.rom && strcmp(report.rom->name, "version 1.0") == 0);
-	demobox_start(clock_us);
-	CHECK(shown("from its ROM, version 1.0."));
-	put_rom("BOX11.ROM", "C.ROM"); // preferred
-	CHECK_EQ(load(&report), ROM_LOADED);
-	CHECK(report.rom && strcmp(report.rom->name, "version 1.1") == 0);
+	CHECK(!romslots_load());
+	CHECK_EQ(romslots_state(0)->result, ROM_MISSING);
+	put_rom("BOX10.ROM", "BOX10.ROM");
+	CHECK(!romslots_load()); // not the one it has by default
+	put_rom("BOX11.ROM", "BOX11.ROM");
+	put_rom("OPTION.ROM", "OPTION.ROM");
+	CHECK(romslots_load());
+	CHECK(strcmp(main_rom(), "version 1.1") == 0);
 	demobox_start(clock_us);
 	CHECK(shown("from its ROM, version 1.1."));
+	CHECK(shown(" C000: a line from the option ROM"));
+
+	// Picked: the other version, one it does not know, a longer one, the
+	// option ROM elsewhere or none, and what is no main ROM at all.
+	choose(0, "BOX10.ROM", 0);
+	CHECK(shown("from its ROM, version 1.0.") && strcmp(main_rom(), "version 1.0") == 0);
+	put_rom("WRONG.ROM", "WRONG.ROM");
+	choose(0, "WRONG.ROM", 0);
+	CHECK(shown("from its ROM, version 1.1.") && !main_rom()[0]);
+	put_rom("BIG.ROM", "BIG.ROM");
+	choose(0, "BIG.ROM", 0);
+	CHECK(shown("from a ROM of 3 KB, version 2.0."));
+	choose(1, "OPTION.ROM", 0xe800);
+	CHECK(shown(" E800: a line from the option ROM"));
+	choose(1, "OPTION.ROM", 0xe900); // not where it looks
+	CHECK(!shown("option ROM"));
+	choose(1, "", 0xe800);
+	CHECK(!shown("option ROM"));
+	choose(0, "OPTION.ROM", 0);
+	CHECK(shown("There is no program of this machine's at 8000."));
+	choose(0, "BOX11.ROM", 0x9000);
+	CHECK(shown("There is no program of this machine's at 8000."));
 }
 
 // Its time stands still while it is not run (the shell's menu).

@@ -4,7 +4,7 @@
 // The demo machine (bd c0e.10.3): made up, with what a program around a
 // real one needs from the platform and nothing more. Its disks (a floppy
 // drive and a fixed disk, drives.h), a ROM the user has to put on the card
-// (romfile.h), a text screen of its own (gfx_cells), keys as events, and a
+// and an option ROM that may be there (romslots.h), a text screen of its own (gfx_cells), keys as events, and a
 // timer interrupt through the runner. It has no CPU: it only waits for
 // interrupts, and what they do is C.
 //
@@ -33,7 +33,7 @@ enum { DEMOBOX_UNIT_FLOPPY = 0, DEMOBOX_UNIT_HARD = 0x80 };
 extern const drives_config_t demobox_disks;   // for drives_init
 extern const shell_machine_t demobox_machine; // for shell_config_t
 
-// Switch it on: once its ROM is loaded. clock_us: the platform's clock.
+// Switch it on: once its ROMs are loaded (romslots_load). clock_us: the platform's clock.
 void demobox_start(uint64_t (*clock_us)(void));
 
 // Run what is due; never waits. Disks are read and written in here.

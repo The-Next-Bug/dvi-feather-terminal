@@ -1,39 +1,20 @@
 #include "romfile.h"
 
-#include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "crc32.h"
 #include "ff.h"
+#include "scratch.h"
 
-// Read file (size bytes) of dir into buf.
-static FRESULT read_file(const char *dir, const char *file, uint8_t *buf, uint32_t size) {
-	char path[40];
-	FIL f;
-	UINT got = 0;
-	snprintf(path, sizeof path, "%s/%s", dir, file);
-	FRESULT r = f_open(&f, path, FA_READ);
-	if (r != FR_OK) {
-		return r;
-	}
-	r = f_read(&f, buf, size, &got);
-	f_close(&f);
-	return r == FR_OK && got != size ? FR_INT_ERR : r;
-}
-
-static bool size_known(const rom_t *known, unsigned n, FSIZE_t size) {
-	for (unsigned i = 0; i < n; ++i) {
-		if (known[i].size == size) {
-			return true;
-		}
-	}
-	return false;
-}
+#define PATH_MAX_LEN 40
 
 static rom_result_t failed(FRESULT r) {
 	switch (r) {
-	case FR_NO_PATH: // no such directory
+	case FR_NO_FILE:
+	case FR_NO_PATH:
+	case FR_INVALID_NAME:
 		return ROM_MISSING;
 	case FR_NOT_READY:
 	case FR_NOT_ENABLED:
@@ -44,74 +25,84 @@ static rom_result_t failed(FRESULT r) {
 	}
 }
 
-rom_result_t rom_load(const char *dir, const rom_t *known, unsigned n, uint8_t *buf, rom_report_t *report) {
-	DIR d;
-	FILINFO info;
-	unsigned best = n; // the known ROM found so far, the first in the list
-	bool in_buf = false;
-	memset(report, 0, sizeof *report);
-	FRESULT r = f_opendir(&d, dir);
-	if (r != FR_OK) {
-		return failed(r);
-	}
-	while (best > 0 && (r = f_readdir(&d, &info)) == FR_OK && info.fname[0]) {
-		if (info.fattrib & AM_DIR || !size_known(known, n, info.fsize)) {
-			continue;
-		}
-		uint32_t size = (uint32_t)info.fsize;
-		r = read_file(dir, info.fname, buf, size);
-		in_buf = false;
-		if (r != FR_OK) {
-			break;
-		}
-		uint32_t crc = crc32_update(0, buf, size);
-		unsigned i = 0;
-		while (i < best && !(known[i].size == size && known[i].crc == crc)) {
-			++i;
-		}
-		if (i < best) {
-			best = i;
-			in_buf = true;
-		}
-		if (in_buf || !report->file[0]) { // a known one, or the first unknown
-			strcpy(report->file, info.fname);
-			report->crc = crc;
-		}
-	}
-	f_closedir(&d);
-	if (r != FR_OK) {
-		return failed(r);
-	}
-	if (best == n) {
-		return report->file[0] ? ROM_UNKNOWN : ROM_MISSING;
-	}
-	// Another file was read over it since.
-	if (!in_buf && (read_file(dir, report->file, buf, known[best].size) != FR_OK ||
-		crc32_update(0, buf, known[best].size) != known[best].crc)) {
-		return ROM_IO_ERROR;
-	}
-	report->rom = &known[best];
-	return ROM_LOADED;
+static FRESULT open_file(FIL *f, const char *dir, const char *file) {
+	char path[PATH_MAX_LEN];
+	snprintf(path, sizeof path, "%s/%s", dir, file);
+	return f_open(f, path, FA_READ);
 }
 
-void rom_message(char *text, size_t size, const char *what, const char *dir, rom_result_t result,
-	const rom_report_t *report) {
-	switch (result) {
-	case ROM_LOADED:
-		snprintf(text, size, "%s: %s (%s)", what, report->rom->name, report->file);
-		break;
-	case ROM_MISSING:
-		snprintf(text, size, "%s: none in %s on the card", what, dir);
-		break;
-	case ROM_UNKNOWN:
-		snprintf(text, size, "%s: %s/%s is not one known (CRC-32 %08lx)", what, dir, report->file,
-			(unsigned long)report->crc);
-		break;
-	case ROM_NO_CARD:
-		snprintf(text, size, "%s: no SD card it could be loaded from", what);
-		break;
-	case ROM_IO_ERROR:
-		snprintf(text, size, "%s: the SD card could not be read", what);
-		break;
+// The file's size and checksum, through the scratch buffer.
+static rom_result_t checksum(const char *dir, const char *file, uint32_t *size, uint32_t *crc) {
+	FIL f;
+	FRESULT r = open_file(&f, dir, file);
+	if (r != FR_OK) {
+		return failed(r);
 	}
+	uint8_t *buf = scratch_acquire();
+	if (!buf) {
+		f_close(&f);
+		return ROM_IO_ERROR;
+	}
+	UINT got = SCRATCH_SIZE;
+	*size = 0;
+	*crc = 0;
+	while (r == FR_OK && got == SCRATCH_SIZE) {
+		r = f_read(&f, buf, SCRATCH_SIZE, &got);
+		if (r == FR_OK) {
+			*crc = crc32_update(*crc, buf, got);
+			*size += got;
+		}
+	}
+	scratch_release(buf);
+	f_close(&f);
+	return r == FR_OK ? ROM_OK : failed(r);
+}
+
+rom_result_t rom_identify(const char *dir, const char *file, const rom_t *known, unsigned n, rom_report_t *report) {
+	memset(report, 0, sizeof *report);
+	snprintf(report->file, sizeof report->file, "%s", file);
+	rom_result_t r = checksum(dir, file, &report->size, &report->crc);
+	if (r == ROM_OK) {
+		for (unsigned i = 0; i < n && !report->rom; ++i) {
+			report->rom = known[i].size == report->size && known[i].crc == report->crc ? &known[i] : NULL;
+		}
+	}
+	return r;
+}
+
+rom_result_t rom_read(const char *dir, const char *file, uint8_t *buf, uint32_t size) {
+	FIL f;
+	UINT got = 0;
+	FRESULT r = open_file(&f, dir, file);
+	if (r != FR_OK) {
+		return failed(r);
+	}
+	r = f_read(&f, buf, size, &got);
+	f_close(&f);
+	return r != FR_OK ? failed(r) : got == size ? ROM_OK : ROM_IO_ERROR;
+}
+
+static int by_name(const void *a, const void *b) {
+	return strcmp(((const rom_file_t *)a)->name, ((const rom_file_t *)b)->name);
+}
+
+unsigned rom_files(const char *dir, const char *ext, uint32_t max_size, rom_file_t *files, unsigned max) {
+	DIR d;
+	FILINFO info;
+	unsigned n = 0;
+	if (f_opendir(&d, dir) != FR_OK) {
+		return 0;
+	}
+	while (n < max && f_readdir(&d, &info) == FR_OK && info.fname[0]) {
+		const char *dot = strchr(info.fname, '.');
+		if (info.fattrib & (AM_DIR | AM_HID | AM_SYS) || info.fsize == 0 || info.fsize > max_size ||
+			(dot && (strcmp(dot + 1, ext) == 0 || strcmp(dot + 1, "CFG") == 0))) {
+			continue;
+		}
+		strcpy(files[n].name, info.fname);
+		files[n++].size = (uint32_t)info.fsize;
+	}
+	f_closedir(&d);
+	qsort(files, n, sizeof files[0], by_name);
+	return n;
 }

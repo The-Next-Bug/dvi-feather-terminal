@@ -64,9 +64,9 @@ static void draw_status(uint32_t now) {
 	status_at = now + 500;
 	video_stats_t st = video_stats(); // the worst line since the last call
 	unsigned pct = st.cycles_budget ? st.max_line_cycles * 100u / st.cycles_budget : 0;
-	const rom_report_t *rom = shell_rom(0);
+	const rom_report_t *rom = &romslots_state(0)->report;
 	char text[COLS + 1];
-	snprintf(text, sizeof text, " ROM %s (%s)  core 1 %u%%  late %lu  stack %u/%u bytes", rom->rom->name,
+	snprintf(text, sizeof text, " ROM %s (%s)  core 1 %u%%  late %lu  stack %u/%u bytes", rom->rom ? rom->rom->name : "not one known",
 		rom->file, pct, (unsigned long)st.late, stack_used(),
 		(unsigned)((uintptr_t)__StackTop - (uintptr_t)__scratch_y_end__));
 	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
@@ -133,10 +133,11 @@ int main(void) {
 		if (crash_redraw_status()) {
 			status_at = 0; // a hang report was over the status line
 		}
-		if (shell_poll() == SHELL_GUEST) {
+		shell_mode_t mode = shell_poll();
+		if (mode == SHELL_GUEST) {
 			demobox_run(10000);
 		}
-		if (running) {
+		if (running && mode != SHELL_ROMS) { // that screen has its own
 			draw_status(to_ms_since_boot(get_absolute_time()));
 		}
 		video_update(&screen);

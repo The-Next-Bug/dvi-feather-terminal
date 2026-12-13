@@ -1,15 +1,16 @@
 #ifndef ROMFILE_H
 #define ROMFILE_H
 
-// ROMs the user supplies on the card (bd c0e.8.4): an emulated machine
-// whose ROMs may not be shipped (the TRS-80's) looks for them in its own
-// directory (drives_dir) and knows them by size and CRC-32, whatever the
-// files are called. Portable C over FatFs, host-tested.
+// ROM files the user supplies on the card (bd c0e.8.4): an emulated machine
+// whose ROMs may not be shipped (the TRS-80's) has them in its own directory
+// (drives_dir). Which file is used is the user's explicit choice
+// (romslots.h), never found by its contents; the size and CRC-32 only tell
+// which known ROM it is, for the user to see. Portable C over FatFs,
+// host-tested.
 
-#include <stddef.h>
 #include <stdint.h>
 
-// A ROM the machine can use.
+// A ROM the machine knows.
 typedef struct {
 	const char *name; // "Level II 1.3"
 	uint32_t size;    // bytes
@@ -17,27 +18,36 @@ typedef struct {
 } rom_t;
 
 typedef enum {
-	ROM_LOADED,
-	ROM_MISSING,  // no file of a known ROM's size
-	ROM_UNKNOWN,  // such files, but none is a known ROM (the report has one)
+	ROM_OK,
+	ROM_NONE,     // no file chosen (romslots.h)
+	ROM_MISSING,  // the file is not on the card
+	ROM_NO_ROOM,  // it runs past the machine's address space (romslots.h)
 	ROM_NO_CARD,  // no card, or no FAT file system on it
 	ROM_IO_ERROR, // the card failed
 } rom_result_t;
 
+#define ROM_FILE_MAX 12 // an 8.3 name
 typedef struct {
-	const rom_t *rom; // what was loaded, NULL if nothing
-	char file[13];    // its file, or an unknown one; "" if none
-	uint32_t crc;     // that file's
+	const rom_t *rom; // which known ROM it is, NULL: none
+	char file[ROM_FILE_MAX + 1]; // "" if there is none
+	uint32_t size;    // the file's
+	uint32_t crc;
 } rom_report_t;
 
-// Load the first of the n known ROMs that is in dir (so list the preferred
-// version first) into buf, which has room for the largest of them; what is
-// in buf is only good after ROM_LOADED.
-rom_result_t rom_load(const char *dir, const rom_t *known, unsigned n, uint8_t *buf, rom_report_t *report);
+// File in dir: its size and checksum, and which of the known ROMs it is.
+// ROM_OK also if it is none.
+rom_result_t rom_identify(const char *dir, const char *file, const rom_t *known, unsigned n, rom_report_t *report);
 
-// The result in a line for the user, what naming the ROM ("Model III ROM"):
-// "Model III ROM: none in /TRS80".
-void rom_message(char *text, size_t size, const char *what, const char *dir, rom_result_t result,
-	const rom_report_t *report);
+// The first size bytes of it into buf.
+rom_result_t rom_read(const char *dir, const char *file, uint8_t *buf, uint32_t size);
+
+typedef struct {
+	char name[ROM_FILE_MAX + 1];
+	uint32_t size;
+} rom_file_t;
+
+// The files in dir that may be ROMs, by name: those of 1 to max_size bytes,
+// but not the disk images (with the extension ext) nor *.CFG. Up to max.
+unsigned rom_files(const char *dir, const char *ext, uint32_t max_size, rom_file_t *files, unsigned max);
 
 #endif

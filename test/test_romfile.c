@@ -1,12 +1,15 @@
-// ROMs found on the card by size and checksum (src/disks/romfile.h).
+// ROMs on the card: told by size and checksum (src/disks/romfile.h), and
+// loaded into a machine's slots as chosen (src/disks/romslots.h).
 
 #include <stdio.h>
 #include <string.h>
 
 #include "crc32.h"
 #include "diskio_ram.h"
+#include "drives.h"
 #include "ff.h"
 #include "romfile.h"
+#include "romslots.h"
 #include "test.h"
 
 #define DIRECTORY "/TRS80"
@@ -40,67 +43,247 @@ static void start(void) {
 	known[2] = (rom_t){"Small", sizeof small, crc32_update(0, small, sizeof small)};
 }
 
-static const char *message(rom_result_t r, const rom_report_t *report) {
-	static char text[81];
-	rom_message(text, sizeof text, "ROM", DIRECTORY, r, report);
-	return text;
-}
-
-static void test_found(void) {
+// Which known ROM a file is, if any.
+static void test_identify(void) {
 	start();
 	rom_report_t rep;
+	CHECK_EQ(rom_identify(DIRECTORY, "A.ROM", known, 3, &rep), ROM_MISSING); // no directory
 	CHECK_EQ(f_mkdir(DIRECTORY), FR_OK);
-	put(DIRECTORY "/AAA.BIN", other, sizeof other); // the size, not the ROM
 	put(DIRECTORY "/WHAT.EVR", v12, sizeof v12);
 	put(DIRECTORY "/BOOT.TRS", other, 1000);
-	CHECK_EQ(f_mkdir(DIRECTORY "/SETS"), FR_OK);
-	rom_result_t r = rom_load(DIRECTORY, known, 3, buf, &rep);
-	CHECK_EQ(r, ROM_LOADED);
-	CHECK(rep.rom == &known[1]);
+	CHECK_EQ(rom_identify(DIRECTORY, "WHAT.EVR", known, 3, &rep), ROM_OK);
+	CHECK(rep.rom == &known[1] && strcmp(rep.file, "WHAT.EVR") == 0);
+	CHECK_EQ(rep.size, sizeof v12);
+	CHECK_EQ(rep.crc, known[1].crc);
+	CHECK_EQ(rom_read(DIRECTORY, rep.file, buf, sizeof v12), ROM_OK);
 	CHECK(memcmp(buf, v12, sizeof v12) == 0);
-	CHECK(strcmp(message(r, &rep), "ROM: Level II 1.2 (WHAT.EVR)") == 0);
-
-	// With others read after it (so it is read again).
-	put(DIRECTORY "/ZZZ.BIN", other, sizeof other);
-	put(DIRECTORY "/ZZZ2.BIN", small, sizeof small);
-	CHECK_EQ(rom_load(DIRECTORY, known, 3, buf, &rep), ROM_LOADED);
-	CHECK(rep.rom == &known[1] && strcmp(rep.file, "WHAT.EVR") == 0 && rep.crc == known[1].crc);
-	CHECK(memcmp(buf, v12, sizeof v12) == 0);
-
-	// The first of the list wins, wherever it is in the directory.
-	put(DIRECTORY "/ZZZZ.BIN", v13, sizeof v13);
-	CHECK_EQ(rom_load(DIRECTORY, known, 3, buf, &rep), ROM_LOADED);
-	CHECK(rep.rom == &known[0]);
-	CHECK(memcmp(buf, v13, sizeof v13) == 0);
-}
-
-static void test_not_found(void) {
-	start();
-	rom_report_t rep;
-	char text[81];
-	rom_result_t r = rom_load(DIRECTORY, known, 3, buf, &rep); // no directory
-	CHECK_EQ(r, ROM_MISSING);
+	CHECK_EQ(rom_identify(DIRECTORY, "BOOT.TRS", known, 3, &rep), ROM_OK);
 	CHECK(rep.rom == NULL);
-	CHECK(strcmp(message(r, &rep), "ROM: none in /TRS80 on the card") == 0);
-	CHECK_EQ(f_mkdir(DIRECTORY), FR_OK);
-	CHECK_EQ(rom_load(DIRECTORY, known, 3, buf, &rep), ROM_MISSING);
-	put(DIRECTORY "/LEVEL2.ROM", other, sizeof other);
-	r = rom_load(DIRECTORY, known, 3, buf, &rep);
-	CHECK_EQ(r, ROM_UNKNOWN);
-	CHECK(rep.rom == NULL);
-	snprintf(text, sizeof text, "ROM: /TRS80/LEVEL2.ROM is not one known (CRC-32 %08lx)",
-		(unsigned long)crc32_update(0, other, sizeof other));
-	CHECK(strcmp(message(r, &rep), text) == 0);
+	CHECK_EQ(rep.size, 1000);
+	CHECK_EQ(rep.crc, crc32_update(0, other, 1000));
+	CHECK_EQ(rom_identify(DIRECTORY, "NOT.ROM", known, 3, &rep), ROM_MISSING);
+	CHECK(strcmp(rep.file, "NOT.ROM") == 0);
 
 	f_unmount("");
 	diskio_ram_free();
 	CHECK_EQ(f_mount(&fs, "", 0), FR_OK);
-	CHECK_EQ(rom_load(DIRECTORY, known, 3, buf, &rep), ROM_NO_CARD);
+	CHECK_EQ(rom_identify(DIRECTORY, "WHAT.EVR", known, 3, &rep), ROM_NO_CARD);
+}
+
+static void test_files(void) {
+	start();
+	rom_file_t files[4];
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, files, 4), 0);
+	CHECK_EQ(f_mkdir(DIRECTORY), FR_OK);
+	CHECK_EQ(f_mkdir(DIRECTORY "/SETS"), FR_OK);
+	put(DIRECTORY "/B.ROM", small, sizeof small);
+	put(DIRECTORY "/A", small, 3); // any size, any extension, or none
+	put(DIRECTORY "/EMPTY.ROM", small, 0);
+	put(DIRECTORY "/WORK.DSK", small, sizeof small);
+	put(DIRECTORY "/ROMS.CFG", small, 10);
+	put(DIRECTORY "/C.BIN", other, sizeof other);
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, files, 4), 3);
+	CHECK(strcmp(files[0].name, "A") == 0 && strcmp(files[1].name, "B.ROM") == 0 && strcmp(files[2].name, "C.BIN") == 0);
+	CHECK_EQ(files[1].size, sizeof small);
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", sizeof small, files, 4), 2);
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, files, 1), 1);
+}
+
+// ---- slots: ROMs from C000 to FFFF
+
+static const drives_geometry_t geometry[] = {DRIVES_GEOMETRY("disk", "D", 40, 1, 10, 256, 0, false)};
+static const drives_slot_t drive_slots[] = {{"0", DRIVES_TAKES_ANY, .unit = 0}};
+static const drives_config_t disks = {
+	.dir = DIRECTORY, .ext = "DSK", .drives = 1, .formats = 1, .geometry = geometry, .slots = drive_slots,
+};
+static uint8_t memory[0x4000];
+static rom_t small_rom[1];
+static const romslot_t slots[] = {
+	{"MAIN", "Main ROM", 0xc000, 0x1000, "MAIN.ROM", small_rom, 1, .needed = true},
+	{"OPT", "Option ROM", 0xe000, 0x1000, "OPT.ROM", small_rom, 0, .needed = false},
+	{"EXTRA", "Extra ROM", 0xf000, 0x1000, NULL, small_rom, 0, .off = true},
+};
+static romslots_config_t config = {
+	.title = "ROMs", .slots = slots, .n = 3, .memory = memory, .base = 0xc000, .size = sizeof memory,
+};
+
+static void start_slots(void) {
+	start();
+	small_rom[0] = known[2];
+	drives_init(&disks);
+	config.pad = 0;
+	romslots_init(&config);
+	CHECK_EQ(f_mkdir(DIRECTORY), FR_OK);
+}
+
+// n bytes of value from address on.
+static bool filled(uint32_t address, uint32_t n, uint8_t value) {
+	for (uint32_t i = 0; i < n; ++i) {
+		if (memory[address - 0xc000 + i] != value) {
+			return false;
+		}
+	}
+	return true;
+}
+
+static const char *message(unsigned n) {
+	static char text[81];
+	romslots_message(text, sizeof text, n);
+	return text;
+}
+
+static void put_config(const char *text) {
+	put(DIRECTORY "/ROMS.CFG", (const uint8_t *)text, strlen(text));
+}
+
+static bool config_is(const char *want) {
+	char text[200];
+	FIL f;
+	UINT n = 0;
+	if (f_open(&f, DIRECTORY "/ROMS.CFG", FA_READ) != FR_OK) {
+		return false;
+	}
+	CHECK_EQ(f_read(&f, text, sizeof text - 1, &n), FR_OK);
+	f_close(&f);
+	text[n] = '\0';
+	return strcmp(text, want) == 0;
+}
+
+static void test_slots_default(void) {
+	start_slots();
+	CHECK(!romslots_load()); // the needed one
+	CHECK(romslots_failed(0) && !romslots_failed(1) && !romslots_failed(2));
+	CHECK(strcmp(message(0), "Main ROM: /TRS80/MAIN.ROM is not on the card") == 0);
+	CHECK(strcmp(message(2), "Extra ROM: off") == 0);
+	CHECK(strcmp(message(1), "Option ROM: /TRS80/OPT.ROM is not on the card") == 0);
+	put(DIRECTORY "/ANY.BIN", small, sizeof small); // a known one, but not asked for
+	CHECK(!romslots_load());
+	put(DIRECTORY "/MAIN.ROM", small, sizeof small);
+	CHECK(romslots_load());
+	CHECK(strcmp(message(0), "Main ROM: Small (MAIN.ROM)") == 0);
+	CHECK(filled(0xc000, sizeof small, 2)); // then padding, and nothing elsewhere
+	CHECK(filled(0xc000 + sizeof small, sizeof memory - sizeof small, 0xff));
+	CHECK_EQ(romslots_state(0)->length, 0x1000);
+	CHECK_EQ(romslots_state(1)->length, 0);
+
+	// Another padding, also 0.
+	config.pad = ROMSLOTS_PAD(0);
+	CHECK(romslots_load());
+	CHECK(filled(0xc000, sizeof small, 2) && filled(0xc000 + sizeof small, sizeof memory - sizeof small, 0));
+}
+
+static void test_slots_chosen(void) {
+	start_slots();
+	put(DIRECTORY "/MAIN.ROM", small, sizeof small);
+	put(DIRECTORY "/OPT.ROM", v13, 100);
+	put(DIRECTORY "/SMALL.BIN", small, sizeof small);
+	put(DIRECTORY "/BIG.BIN", v13, 0x1800);
+	put(DIRECTORY "/TINY.BIN", v12, 16);
+	romslot_choice_t c[ROMSLOTS_MAX], back[ROMSLOTS_MAX];
+	romslots_read(c);
+	CHECK(c[0].on && c[1].on && !c[2].on);
+	CHECK_EQ(c[2].address, 0xf000);
+
+	// An unknown one, longer than its slot: it runs on into the next one's
+	// place; that one on top of it, moved, is loaded later and wins.
+	// None in the second, though its default is there.
+	strcpy(c[0].file, "BIG.BIN");
+	c[1].file[0] = '\0';
+	CHECK(romslots_write(c));
+	CHECK(config_is("MAIN=BIG.BIN,,ON\r\nOPT=,,ON\r\n"));
+	romslots_read(back);
+	CHECK(memcmp(back, c, sizeof back) == 0);
+	CHECK(romslots_load());
+	CHECK_EQ(romslots_state(0)->length, 0x1800);
+	CHECK(strcmp(message(1), "Option ROM: none chosen") == 0);
+	CHECK(filled(0xc000, 0x1800, 13) && filled(0xd800, 0x2800, 0xff));
+	strcpy(c[1].file, "TINY.BIN");
+	c[1].address = 0xd000;
+	c[2].on = true;
+	strcpy(c[2].file, "SMALL.BIN");
+	CHECK(romslots_write(c));
+	CHECK(config_is("MAIN=BIG.BIN,,ON\r\nOPT=TINY.BIN,D000,ON\r\nEXTRA=SMALL.BIN,,ON\r\n"));
+	romslots_read(back);
+	CHECK(memcmp(back, c, sizeof back) == 0);
+	CHECK(romslots_load());
+	CHECK(filled(0xc000, 0x1000, 13) && filled(0xd000, 16, 12) && filled(0xd010, 0x0ff0, 0xff));
+	CHECK(filled(0xf000, sizeof small, 2));
+
+	// Padding ends with the address space; a file that does not fit is not cut.
+	c[1].address = 0xfff0;
+	c[2].on = false;
+	CHECK(romslots_write(c));
+	CHECK(romslots_load());
+	CHECK_EQ(romslots_state(1)->length, 16);
+	CHECK(filled(0xfff0, 16, 12));
+	static const uint32_t bad[] = {0xfff1, 0xbfff, 0, 0x10000, 0xffffffff};
+	for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+		c[1].address = bad[i];
+		CHECK(romslots_write(c));
+		CHECK(!romslots_load());
+		CHECK(romslots_failed(1) && !romslots_failed(0));
+		CHECK_EQ(romslots_state(1)->result, ROM_NO_ROOM);
+	}
+	c[1].address = 0xfff1;
+	CHECK(romslots_write(c));
+	CHECK(!romslots_load());
+	CHECK(strcmp(message(1), "Option ROM: TINY.BIN does not fit at FFF1h") == 0);
+
+	// Off, what is wrong with it does not matter.
+	c[1].on = false;
+	CHECK(romslots_write(c));
+	CHECK(romslots_load());
+
+	// One chosen that is gone is said so, also for a slot that may be empty.
+	c[1] = (romslot_choice_t){.file = "TINY.BIN", .address = 0xe000, .on = true};
+	CHECK(romslots_write(c));
+	CHECK_EQ(f_unlink(DIRECTORY "/TINY.BIN"), FR_OK);
+	CHECK(!romslots_load());
+	CHECK(strcmp(message(1), "Option ROM: /TRS80/TINY.BIN is not on the card") == 0);
+
+	// None in the needed one.
+	c[1].file[0] = c[0].file[0] = '\0';
+	CHECK(romslots_write(c));
+	CHECK(!romslots_load());
+	CHECK(strcmp(message(0), "Main ROM: none chosen") == 0);
+
+	// Back to the defaults: nothing is kept on the card.
+	romslots_defaults(c);
+	CHECK(romslots_write(c));
+	CHECK_EQ(f_stat(DIRECTORY "/ROMS.CFG", NULL), FR_NO_FILE);
+	CHECK(romslots_write(c));
+	CHECK(romslots_load());
+	CHECK(romslots_state(0)->report.rom == &small_rom[0]);
+}
+
+// As edited by hand, and as damaged.
+static void test_slots_config(void) {
+	start_slots();
+	romslot_choice_t c[ROMSLOTS_MAX], d[ROMSLOTS_MAX];
+	romslots_defaults(d);
+	put_config("\n  opt = my.rom , d800 , off\nMAIN=main.rom,,OFF\r\nNONE=X,1,ON\nEXTRA=,,on");
+	romslots_read(c);
+	CHECK(strcmp(c[1].file, "MY.ROM") == 0 && !c[1].on);
+	CHECK_EQ(c[1].address, 0xd800);
+	CHECK(strcmp(c[0].file, "MAIN.ROM") == 0);
+	CHECK(c[0].on); // needed: not off
+	CHECK(c[2].on);
+	put_config("MAIN\nOPT=../../SECRET.TXT,XYZ,MAYBE\nEXTRA=MUCHTOOLONG.NAME\n=\n,,,\nOPT");
+	romslots_read(c);
+	CHECK(memcmp(c, d, sizeof c) == 0);
+	static char longer[2000];
+	memset(longer, 'A', sizeof longer - 1);
+	put_config(longer);
+	romslots_read(c);
+	CHECK(memcmp(c, d, sizeof c) == 0);
 }
 
 int main(void) {
-	RUN(test_found);
-	RUN(test_not_found);
+	RUN(test_identify);
+	RUN(test_files);
+	RUN(test_slots_default);
+	RUN(test_slots_chosen);
+	RUN(test_slots_config);
 	f_unmount("");
 	diskio_ram_free();
 	return tests_done();
