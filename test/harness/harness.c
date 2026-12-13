@@ -1,0 +1,732 @@
+#include "harness.h"
+
+#include <errno.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "diskcard.h"
+#include "diskio_ram.h"
+#include "ff.h"
+#include "palette.h"
+#include "panel.h"
+#include "picture.h"
+#include "raster.h"
+#include "scratch.h"
+#include "settings.h"
+#include "test_helpers.h"
+
+#define COLS 80
+#define PASS_US 10000u // a pass of the main loop
+#define CARD_SECTORS (64u * 1024 * 1024 / 512)
+#define STICK_SECTORS (4u * 1024 * 1024 / 512)
+#define WORDS_MAX 20 // in a line
+#define PRESS_MS 30  // a key's, and the time after it
+#define ALL_MS 3600000u // the longest a command may take
+
+static const harness_options_t *options;
+static const harness_machine_t *machine;
+static unsigned line_no;
+static char error_text[256];
+
+static bool fail(const char *format, ...) __attribute__((format(printf, 1, 2)));
+static bool fail(const char *format, ...) {
+	int n = snprintf(error_text, sizeof error_text, "%s:%u: ", options->name, line_no);
+	if (n >= 0 && (size_t)n < sizeof error_text) {
+		va_list args;
+		va_start(args, format);
+		vsnprintf(error_text + n, sizeof error_text - (size_t)n, format, args);
+		va_end(args);
+	}
+	return false;
+}
+
+const char *harness_error(void) {
+	return error_text;
+}
+
+// ---- the board, as shell_board.c has it
+
+static uint64_t now_us;
+static bool card_in, stick_in, restarting;
+
+// A microsecond later each time it is looked at: a CPU that runs until its
+// time is over must see time pass.
+static uint64_t clock_us(void) {
+	return now_us++;
+}
+
+static uint32_t now_ms(void) {
+	return (uint32_t)(now_us / 1000);
+}
+
+static unsigned keyboards(void) {
+	return 1;
+}
+
+static bool stick(void) {
+	return stick_in;
+}
+
+static const char *card_info(void) {
+	return card_in ? "SDHC/SDXC, simulated" : NULL;
+}
+
+static void show(screen_t *s) {
+	(void)s;
+}
+
+static void busy(void) {
+}
+
+static void restart(void) {
+	restarting = true; // once shell_poll is back
+}
+
+static const firmware_id_t identity = {.name = "harness", .version = "v0", .board = "host"};
+
+static bool check(const char *path, firmware_id_t *id, char *info, size_t n) {
+	(void)path;
+	(void)id;
+	snprintf(info, n, "The host cannot be updated");
+	return false;
+}
+
+static bool stage(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
+	char *info, size_t n) {
+	(void)path;
+	(void)progress;
+	(void)ctx;
+	(void)info;
+	(void)n;
+	return false;
+}
+
+static void commit(void) {
+}
+
+static const shell_platform_t host = {
+	.now = now_ms, .keyboards = keyboards, .stick = stick, .card_info = card_info, .card_pins = "the host",
+	.show = show, .busy = busy, .restart = restart, .firmware = &identity, .check = check, .stage = stage,
+	.commit = commit,
+};
+
+// ---- the program, as a machine's main.c has it
+
+#define ROWS_STATUS (1u << SHELL_STATUS_ROW)
+#define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
+
+static screen_t screen;
+static video_guest_t guest;
+static uint32_t text_rows;
+static bool on, running; // the board; the machine
+static uint32_t frames;
+
+static void machine_start(void) {
+	machine->start(clock_us);
+	machine->video(&guest, raster_width(), raster_height(), raster_row_height());
+	text_rows = ROWS_STATUS;
+	running = true;
+}
+
+static void machine_cover(unsigned top, unsigned rows) {
+	text_rows = ROWS_STATUS | ROWS(top, rows);
+}
+
+static void machine_uncover(void) {
+	text_rows = ROWS_STATUS;
+}
+
+static void draw_status(void) {
+	char text[COLS + 1];
+	snprintf(text, sizeof text, " %s on the host  %ux%u  %lu.%lu s", machine->name, raster_width(), raster_height(),
+		(unsigned long)(now_ms() / 1000), (unsigned long)(now_ms() / 100 % 10));
+	screen_clear_line(&screen, SHELL_STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
+	screen_puts(&screen, 0, SHELL_STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
+}
+
+static void power_on(void) {
+	static shell_config_t config;
+	static char title[60], menu_title[40];
+	snprintf(title, sizeof title, "%s on the host", machine->name);
+	snprintf(menu_title, sizeof menu_title, "%s menu", machine->name);
+	settings_t settings; // a new board's
+	settings_defaults(&settings);
+	config = (shell_config_t){
+		.screen = &screen, .title = title, .menu_title = menu_title,
+		.menu_note = " The machine stands still while this is open.",
+		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
+		.box_bg = settings_colors(&settings).status_bg, .guest_key = machine->key, .guest_start = machine_start,
+		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
+	};
+	running = restarting = false;
+	on = true;
+	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
+	drives_init(machine->disks);
+	shell_init(&config, &host);
+}
+
+static void pass(void) {
+	const uint64_t end = now_us + PASS_US;
+	shell_mode_t mode = shell_poll();
+	if (restarting) {
+		power_on();
+		mode = shell_poll();
+	}
+	if (mode == SHELL_GUEST) {
+		machine->run(PASS_US);
+	}
+	if (running && mode != SHELL_ROMS) { // that screen has its own
+		draw_status();
+	}
+	++frames;
+	if (now_us < end) {
+		now_us = end;
+	}
+}
+
+static void run_ms(uint32_t ms) {
+	const uint64_t end = now_us + ms * 1000ull;
+	while (now_us < end) {
+		pass();
+	}
+}
+
+// ---- the screen as text
+
+static bool row_shown(unsigned row) {
+	return !running || text_rows >> row & 1;
+}
+
+static void screen_text(unsigned row, char text[COLS + 1]) {
+	for (unsigned c = 0; c < COLS; ++c) {
+		uint8_t g = screen_glyph(&screen, c, row);
+		text[c] = (char)(!g ? ' ' : g < 32 || g > 126 ? '#' : g);
+	}
+	text[COLS] = '\0';
+}
+
+static void machine_text(unsigned row, char text[SCREEN_MAX_COLS + 1]) {
+	unsigned c = 0;
+	for (; c < machine->cols && c < SCREEN_MAX_COLS; ++c) {
+		text[c] = machine->character(c, row);
+		text[c] = (char)(text[c] < 32 || text[c] > 126 ? ' ' : text[c]);
+	}
+	text[c] = '\0';
+}
+
+static bool shows(const char *want) {
+	char text[SCREEN_MAX_COLS + 1];
+	for (unsigned r = 0; r < SCREEN_ROWS; ++r) {
+		screen_text(r, text);
+		if (row_shown(r) && strstr(text, want)) {
+			return true;
+		}
+	}
+	for (unsigned r = 0; running && machine->character && r < machine->rows; ++r) {
+		machine_text(r, text);
+		if (strstr(text, want)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void print_line(FILE *f, unsigned row, char *text) {
+	size_t n = strlen(text);
+	while (n && text[n - 1] == ' ') {
+		text[--n] = '\0';
+	}
+	fprintf(f, "%2u|%s\n", row, text);
+}
+
+void harness_print(FILE *f) {
+	char text[SCREEN_MAX_COLS + 1];
+	if (!on) {
+		return;
+	}
+	if (running && machine->character) {
+		fprintf(f, "-- the machine's screen\n");
+		for (unsigned r = 0; r < machine->rows; ++r) {
+			machine_text(r, text);
+			print_line(f, r, text);
+		}
+	}
+	fprintf(f, "-- the text rows%s\n", running ? " over it" : "");
+	for (unsigned r = 0; r < SCREEN_ROWS; ++r) {
+		if (row_shown(r)) {
+			screen_text(r, text);
+			print_line(f, r, text);
+		}
+	}
+}
+
+// ---- the card and the stick
+
+static uint8_t buf[SCRATCH_SIZE];
+
+static bool format_volume(unsigned drive, const char *volume, size_t sectors, BYTE fmt, FATFS *fs) {
+	f_unmount(volume);
+	diskio_ram_init_drive(drive, sectors);
+	const MKFS_PARM opt = {.fmt = fmt, .au_size = fmt == FM_FAT32 ? 512 : 0};
+	if (f_mkfs(volume, &opt, buf, sizeof buf) != FR_OK || f_mount(fs, volume, 1) != FR_OK) {
+		return fail("cannot format the simulated %s", drive ? "stick" : "card");
+	}
+	return true;
+}
+
+// FILE or FILE=PATH, to PATH (or FILE) in directory dir of a volume.
+static bool copy_file(const char *word, const char *dir) {
+	char from[512], to[128], name[128];
+	const char *equals = strchr(word, '=');
+	snprintf(name, sizeof name, "%.*s", equals ? (int)(equals - word) : (int)strlen(word), word);
+	snprintf(from, sizeof from, "%s/%s", options->files ? options->files : machine->files, name);
+	snprintf(to, sizeof to, "%s/%s", dir, equals ? equals + 1 : word);
+	FILE *in = fopen(from, "rb");
+	if (!in) {
+		return fail("%s: %s", from, strerror(errno));
+	}
+	for (char *slash = to + strlen(dir) + 1; (slash = strchr(slash, '/')) != NULL; ++slash) {
+		*slash = '\0';
+		f_mkdir(to);
+		*slash = '/';
+	}
+	FIL out;
+	bool ok = f_open(&out, to, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK;
+	if (ok) {
+		UINT done;
+		for (size_t got; ok && (got = fread(buf, 1, sizeof buf, in)) > 0;) {
+			ok = f_write(&out, buf, (UINT)got, &done) == FR_OK && done == got;
+		}
+		ok = f_close(&out) == FR_OK && ok;
+	}
+	fclose(in);
+	return ok || fail("cannot write %s", to);
+}
+
+static FATFS card_fs, stick_fs; // the card's only while it is being made
+
+static bool do_card(char **words, unsigned n) {
+	if (on && diskcard_mounted()) {
+		return fail("the card in is in use");
+	}
+	if (!on) {
+		drives_init(machine->disks);
+	}
+	bool ok = format_volume(0, "", CARD_SECTORS, FM_FAT32, &card_fs) &&
+		(drives_make_dir() || fail("cannot make %s", drives_dir()));
+	for (unsigned i = 0; ok && i < n; ++i) {
+		ok = copy_file(words[i], drives_dir());
+	}
+	f_unmount("");
+	card_in = ok;
+	return ok;
+}
+
+static bool do_nocard(char **words, unsigned n) {
+	(void)words;
+	(void)n;
+	if (on && diskcard_mounted()) {
+		return fail("the card in is in use");
+	}
+	f_unmount("");
+	diskio_ram_free_drive(0);
+	card_in = false;
+	return true;
+}
+
+static const char *const drive_errors[] = {
+	[DRIVES_NOT_FOUND] = "not found", [DRIVES_BAD_IMAGE] = "not an image", [DRIVES_IN_USE] = "in another drive",
+	[DRIVES_WRONG_KIND] = "not a disk for that drive", [DRIVES_EXISTS] = "there already",
+	[DRIVES_IO_ERROR] = "a name it cannot have, or no room", [DRIVES_RESERVED] = "a reserved name",
+};
+
+static bool do_disk(char **words, unsigned n) {
+	(void)n;
+	if (on || !card_in) {
+		return fail("disk: %s", on ? "only before the machine is switched on" : "there is no card");
+	}
+	unsigned drive = 0;
+	while (drive < drives_count() && strcmp(drives_slot(drive)->label, words[0]) != 0) {
+		++drive;
+	}
+	if (drive == drives_count()) {
+		return fail("there is no drive %s", words[0]);
+	}
+	drives_format_t format = 1;
+	while (drives_geometry(format) && strcmp(drives_geometry(format)->short_name, words[2]) != 0) {
+		++format;
+	}
+	if (!drives_geometry(format)) {
+		return fail("there is no format %s", words[2]);
+	}
+	if (f_mount(&card_fs, "", 1) != FR_OK) {
+		return fail("cannot read the card");
+	}
+	drives_load_config();
+	drives_result_t r = drives_create(words[1], format, buf, sizeof buf, NULL, NULL);
+	if (r == DRIVES_OK) {
+		r = drives_mount(drive, words[1]);
+	}
+	if (r == DRIVES_OK) {
+		drives_save_config();
+	}
+	drives_unmount_all();
+	f_unmount("");
+	return r == DRIVES_OK || fail("%s: %s", words[1], drive_errors[r]);
+}
+
+static bool do_unplug(char **words, unsigned n) {
+	(void)words;
+	(void)n;
+	f_unmount("1:");
+	diskio_ram_free_drive(1);
+	stick_in = false;
+	return true;
+}
+
+static bool do_stick(char **words, unsigned n) {
+	do_unplug(NULL, 0);
+	bool ok = format_volume(1, "1:", STICK_SECTORS, FM_FAT | FM_SFD, &stick_fs);
+	for (unsigned i = 0; ok && i < n; ++i) {
+		ok = copy_file(words[i], "1:");
+	}
+	stick_in = ok;
+	return ok;
+}
+
+// ---- keys
+
+static const struct {
+	const char *name;
+	uint8_t usage;
+} key_names[] = {
+	{"return", 0x28}, {"enter", 0x28}, {"esc", 0x29}, {"backspace", 0x2a}, {"tab", 0x2b}, {"space", 0x2c},
+	{"capslock", 0x39}, {"printscreen", 0x46}, {"scrolllock", 0x47}, {"pause", 0x48}, {"insert", 0x49},
+	{"home", 0x4a}, {"pageup", 0x4b}, {"del", 0x4c}, {"delete", 0x4c}, {"end", 0x4d}, {"pagedown", 0x4e},
+	{"right", 0x4f}, {"left", 0x50}, {"down", 0x51}, {"up", 0x52}, {"numlock", 0x53},
+	{"ctrl", 0xe0}, {"shift", 0xe1}, {"alt", 0xe2}, {"gui", 0xe3},
+	{"rctrl", 0xe4}, {"rshift", 0xe5}, {"ralt", 0xe6}, {"rgui", 0xe7},
+};
+
+// The usages from 04h on, without Shift and with it. NUL: no character's.
+static const char plain[] = "abcdefghijklmnopqrstuvwxyz1234567890\n\33\b\t -=[]\\\1;'`,./";
+static const char shifted[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()\1\1\1\1\1_+{}|\1:\"~<>?";
+
+// The key for a character, 0 if there is none.
+static uint8_t char_usage(char c, bool *shift) {
+	const char *p = c > 1 ? strchr(plain, c) : NULL;
+	const char *s = c > 1 ? strchr(shifted, c) : NULL;
+	*shift = !p && s;
+	return (uint8_t)(p ? p - plain + 4 : s ? s - shifted + 4 : 0);
+}
+
+static uint8_t key_usage(const char *name) {
+	bool shift;
+	if (name[0] && !name[1]) {
+		uint8_t usage = char_usage(name[0], &shift);
+		return shift ? 0 : usage;
+	}
+	if (name[0] == 'f' && name[1] >= '1' && name[1] <= '9') {
+		long f = strtol(name + 1, NULL, 10);
+		return f <= 12 ? (uint8_t)(0x3a + f - 1) : 0;
+	}
+	for (unsigned i = 0; i < sizeof key_names / sizeof key_names[0]; ++i) {
+		if (strcmp(name, key_names[i].name) == 0) {
+			return key_names[i].usage;
+		}
+	}
+	return 0;
+}
+
+static void key_event(uint8_t usage, bool down) {
+	static uint8_t modifiers;
+	if (usage >= HIDKEYS_LEFT_CTRL) {
+		uint8_t bit = (uint8_t)(1u << (usage - HIDKEYS_LEFT_CTRL));
+		modifiers = (uint8_t)(down ? modifiers | bit : modifiers & ~bit);
+	}
+	shell_usb_key(NULL, &(key_event_t){.usage = usage, .down = down, .modifiers = modifiers, .time_ms = now_ms()});
+}
+
+#define CHORD_KEYS 6
+
+static void press(const uint8_t *keys, unsigned n, uint32_t ms) {
+	for (unsigned i = 0; i < n; ++i) {
+		key_event(keys[i], true);
+	}
+	run_ms(ms);
+	while (n) {
+		key_event(keys[--n], false);
+	}
+	run_ms(PRESS_MS);
+}
+
+static bool chord(const char *text, uint8_t keys[CHORD_KEYS], unsigned *n) {
+	char copy[64], *rest;
+	snprintf(copy, sizeof copy, "%s", text);
+	*n = 0;
+	for (char *name = strtok_r(copy, "+", &rest); name; name = strtok_r(NULL, "+", &rest)) {
+		uint8_t usage = *n < CHORD_KEYS ? key_usage(name) : 0;
+		if (!usage) {
+			return fail("there is no key %s", name);
+		}
+		keys[(*n)++] = usage;
+	}
+	return *n || fail("there is no key %s", text);
+}
+
+static bool number(const char *word, uint32_t max, uint32_t *value) {
+	char *end;
+	errno = 0;
+	unsigned long v = strtoul(word, &end, 10);
+	if (word[0] < '0' || word[0] > '9' || *end || errno || v > max) {
+		return fail("%s is not a number up to %lu", word, (unsigned long)max);
+	}
+	*value = (uint32_t)v;
+	return true;
+}
+
+static bool do_key(char **words, unsigned n) {
+	uint8_t keys[CHORD_KEYS];
+	unsigned n_keys;
+	uint32_t times = 1;
+	if (!chord(words[0], keys, &n_keys) || (n > 1 && !number(words[1], 1000, &times))) {
+		return false;
+	}
+	while (times--) {
+		press(keys, n_keys, PRESS_MS);
+	}
+	if (keys[n_keys - 1] == 0x29) {
+		run_ms(PANEL_ESC_TIMEOUT_MS); // an Escape alone, not a sequence's start
+	}
+	return true;
+}
+
+static bool do_hold(char **words, unsigned n) {
+	uint8_t keys[CHORD_KEYS];
+	uint32_t ms;
+	if (!chord(words[0], keys, &n) || !number(words[1], ALL_MS, &ms)) {
+		return false;
+	}
+	press(keys, n, ms);
+	return true;
+}
+
+static bool do_type(char **words, unsigned n) {
+	(void)n;
+	for (const char *c = words[0]; *c; ++c) {
+		bool shift;
+		uint8_t usage = char_usage(*c, &shift);
+		if (!usage) {
+			return fail("there is no key for '%c'", *c);
+		}
+		press(shift ? (uint8_t[]){HIDKEYS_LEFT_CTRL + 1, usage} : &usage, shift ? 2 : 1, PRESS_MS);
+	}
+	return true;
+}
+
+// ---- the rest of the script
+
+static bool do_mode(char **words, unsigned n) {
+	static const struct {
+		const char *name;
+		uint16_t w, h;
+	} modes[] = {{"1024x600", 1024, 600}, {"800x600", 800, 600}, {"640x480", 640, 480}, {"720x400", 720, 400},
+		{"720x480", 720, 480}, {"720x576", 720, 576}};
+	(void)n;
+	if (on) {
+		return fail("mode: only before the machine is switched on");
+	}
+	for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
+		if (strcmp(words[0], modes[i].name) == 0) {
+			raster_set_size(modes[i].w, modes[i].h);
+			return true;
+		}
+	}
+	return fail("there is no mode %s", words[0]);
+}
+
+static bool do_run(char **words, unsigned n) {
+	uint32_t ms;
+	(void)n;
+	if (!number(words[0], ALL_MS, &ms)) {
+		return false;
+	}
+	run_ms(ms);
+	return true;
+}
+
+static bool do_wait(char **words, unsigned n) {
+	uint32_t ms;
+	(void)n;
+	if (!number(words[1], ALL_MS, &ms)) {
+		return false;
+	}
+	const uint64_t end = now_us + ms * 1000ull;
+	while (!shows(words[0])) {
+		if (now_us >= end) {
+			return fail("\"%s\" did not show in %lu ms", words[0], (unsigned long)ms);
+		}
+		pass();
+	}
+	return true;
+}
+
+static bool do_expect(char **words, unsigned n) {
+	(void)n;
+	return shows(words[0]) || fail("\"%s\" does not show", words[0]);
+}
+
+static bool do_absent(char **words, unsigned n) {
+	(void)n;
+	return !shows(words[0]) || fail("\"%s\" shows", words[0]);
+}
+
+static bool do_shot(char **words, unsigned n) {
+	char path[512];
+	(void)n;
+	if (strchr(words[0], '/')) {
+		return fail("shot: a name, not a path: %s", words[0]);
+	}
+	snprintf(path, sizeof path, "%s/%s.ppm", options->out, words[0]);
+	const picture_t picture = {.screen = &screen, .guest = running ? &guest : NULL, .text_rows = text_rows,
+		.frame_no = frames, .cursor = true, .hue = PALETTE_HUE_WHITE};
+	return picture_write(&picture, path) || fail("%s: %s", path, strerror(errno));
+}
+
+static bool do_text(char **words, unsigned n) {
+	(void)words;
+	(void)n;
+	if (options->print) {
+		harness_print(options->print);
+	}
+	return true;
+}
+
+static bool do_machine(char **words, unsigned n) {
+	(void)n;
+	if (machine) {
+		return fail("the machine is %s already", machine->name);
+	}
+	for (unsigned i = 0; harness_machines[i]; ++i) {
+		if (strcmp(words[0], harness_machines[i]->name) == 0) {
+			machine = harness_machines[i];
+			return true;
+		}
+	}
+	return fail("there is no machine %s", words[0]);
+}
+
+static const struct {
+	const char *name;
+	uint8_t min, max; // words after it
+	bool switches_on; // needs the machine on
+	bool (*run)(char **words, unsigned n);
+} commands[] = {
+	{"machine", 1, 1, false, do_machine},
+	{"mode", 1, 1, false, do_mode},
+	{"card", 0, WORDS_MAX, false, do_card},
+	{"nocard", 0, 0, false, do_nocard},
+	{"disk", 3, 3, false, do_disk},
+	{"stick", 0, WORDS_MAX, false, do_stick},
+	{"unplug", 0, 0, false, do_unplug},
+	{"key", 1, 2, true, do_key},
+	{"hold", 2, 2, true, do_hold},
+	{"type", 1, 1, true, do_type},
+	{"run", 1, 1, true, do_run},
+	{"wait", 2, 2, true, do_wait},
+	{"expect", 1, 1, true, do_expect},
+	{"absent", 1, 1, true, do_absent},
+	{"shot", 1, 1, true, do_shot},
+	{"text", 0, 0, true, do_text},
+};
+
+// line's words, its text cut up for them.
+static bool split(char *line, char *words[WORDS_MAX], unsigned *n) {
+	*n = 0;
+	for (char *p = line;;) {
+		p += strspn(p, " \t\r");
+		if (!*p || *p == '#') {
+			return true;
+		}
+		if (*n == WORDS_MAX) {
+			return fail("more than %u words", WORDS_MAX);
+		}
+		const bool quoted = *p == '"';
+		p += quoted;
+		words[(*n)++] = p;
+		p += strcspn(p, quoted ? "\"" : " \t\r");
+		if (quoted && !*p) {
+			return fail("a \" is missing");
+		}
+		if (*p) {
+			*p++ = '\0';
+		}
+	}
+}
+
+static bool command(char *line) {
+	char *words[WORDS_MAX];
+	unsigned n;
+	if (!split(line, words, &n)) {
+		return false;
+	}
+	if (!n) {
+		return true;
+	}
+	for (unsigned i = 0; i < sizeof commands / sizeof commands[0]; ++i) {
+		if (strcmp(words[0], commands[i].name) != 0) {
+			continue;
+		}
+		if (n - 1 < commands[i].min || n - 1 > commands[i].max) {
+			return fail("%s: the wrong number of words after it", words[0]);
+		}
+		if (!machine && commands[i].run != do_machine) {
+			return fail("the script starts with machine NAME");
+		}
+		if (commands[i].switches_on && !on) {
+			power_on();
+			pass();
+		}
+		return commands[i].run(words + 1, n - 1);
+	}
+	return fail("there is no command %s", words[0]);
+}
+
+// The machine off, and no card or stick.
+static void power_off(void) {
+	drives_unmount_all();
+	if (on) {
+		diskcard_unmount();
+	}
+	on = running = false;
+	do_unplug(NULL, 0);
+	f_unmount("");
+	diskio_ram_free_drive(0);
+	card_in = false;
+}
+
+bool harness_run(const char *script, const harness_options_t *o) {
+	options = o;
+	machine = NULL;
+	error_text[0] = '\0';
+	power_off();
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	now_us = 1000000;
+	frames = 0;
+	bool ok = true;
+	line_no = 0;
+	while (ok && *script) {
+		char line[512];
+		size_t n = strcspn(script, "\n");
+		++line_no;
+		if (n >= sizeof line) {
+			return fail("the line is too long");
+		}
+		memcpy(line, script, n);
+		line[n] = '\0';
+		ok = command(line);
+		script += n + (script[n] == '\n');
+	}
+	return ok;
+}

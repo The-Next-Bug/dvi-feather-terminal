@@ -879,6 +879,7 @@ static void test_rom_copy_bootstrap(void) {
 	make_stick();
 	mode = shell_poll(); // seen by itself
 	CHECK(!shown("No USB stick"));
+	CHECK(shown("keyboards 1  USB stick mounted"));
 	CHECK(shown(" > EMPTY             directory") && shown("   ROMS              directory"));
 	CHECK(shown("   BIOS.ROM             1024 bytes") && !shown("DISK.IMG"));
 

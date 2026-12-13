@@ -45,7 +45,7 @@ it) or RP2350-only.
 | Path | Contents |
 |---|---|
 | `boards/` | the board headers |
-| `test/` | the host tests |
+| `test/` | the host tests; `harness/` runs [a machine by a script](tests.md#a-machine-run-by-a-script) |
 | `docs/guide/` | this guide: `src/` (pages), `gen/` (its generators) |
 | `scripts/` | build, test, lint, package, docs, toolchain |
 | `tools/hostbridge.py` | run a PC program with the terminal as its display |

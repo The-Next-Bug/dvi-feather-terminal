@@ -56,9 +56,9 @@ unit_test(palette dvt_screen)
 unit_test(raster dvt_render dvt_ui)
 # The user guide's screenshots and settings tables (docs/guide/gen/docgen.c,
 # run by scripts/docs.sh; bd 1ay): built with the tests, not one of them.
-add_executable(docgen ${CMAKE_CURRENT_LIST_DIR}/../docs/guide/gen/docgen.c diskio_ram.c)
+add_executable(docgen ${CMAKE_CURRENT_LIST_DIR}/../docs/guide/gen/docgen.c diskio_ram.c picture.c)
 target_link_libraries(docgen dvt_ui dvt_term dvt_render dvt_settings dvt_clock dvt_screen)
-target_include_directories(docgen PRIVATE ${SRC} ${CMAKE_CURRENT_LIST_DIR})
+target_include_directories(docgen PRIVATE ${SRC} ${SRC}/video ${CMAKE_CURRENT_LIST_DIR})
 target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(runner dvt_runner)
@@ -120,9 +120,26 @@ unit_test(demobox dvt_ui dvt_gfx dvt_runner dvt_render)
 target_sources(test_demobox PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c)
 target_include_directories(test_demobox PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox)
 target_compile_definitions(test_demobox PRIVATE ROMS_DIR="${CMAKE_BINARY_DIR}/demobox-roms")
-add_custom_command(TARGET test_demobox POST_BUILD
+add_custom_target(demobox_roms
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/rom_gen.py ${CMAKE_BINARY_DIR}/demobox-roms
   VERBATIM)
+add_dependencies(test_demobox demobox_roms)
+# The harness (test/harness, bd c0e.10.4): any machine in the shell run by a
+# script; its tests, and the command with the machines' own scripts.
+add_library(harness_lib STATIC harness/harness.c harness/machines.c picture.c diskio_ram.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c)
+target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox)
+target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms")
+target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
+target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
+target_link_libraries(harness_lib PUBLIC dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings)
+add_dependencies(harness_lib demobox_roms)
+unit_test(harness harness_lib)
+add_executable(harness harness/main.c)
+target_link_libraries(harness harness_lib)
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
 unit_test(romfile dvt_disks)
 target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)

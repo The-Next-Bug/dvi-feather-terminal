@@ -9,6 +9,7 @@ git submodule update --init      # pico-sdk, TinyUSB, Zimodem and c-ports (not p
 scripts/setup-toolchain.sh       # CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, arduino-cli + ESP8266 core
 scripts/all.sh                   # everything CI does in one call: the disks, tests, every board, lint, this guide, the ZIP
 scripts/test.sh                  # host unit tests
+scripts/harness.sh SCRIPT        # a machine run by a script, its pictures as PNGs
 scripts/build.sh                 # -> build/pico2-dvi-sock/dvi_terminal.uf2
 scripts/lint.sh                  # clang-tidy over the tests' and the firmware's builds
 scripts/docs.sh                  # this guide -> build/docs/html/index.html
@@ -228,6 +229,8 @@ which known ROM it is.
 | **Return** | saves it all on the card |
 | **Esc** | back; without **Return** nothing changes |
 
+![The ROM panel over the demo machine](../images/generated/demobox-roms.png)
+
 Every file is offered except disk images and `.CFG` files, also one the
 machine does not know ("not one known"). A slot's default file that is
 not on the card is offered too, and shown as "missing". The lines under the slots say
@@ -390,7 +393,11 @@ there, leaves the machine without a program, which it says.
 
 It has a floppy drive (A, 160 KB) and a hard disk (HD0, 5 MB), both empty
 at first: **D** in the menu, then **N** on the Disks page, makes disks.
-Its screen shows:
+Its screen, as the [harness](tests.md#a-machine-run-by-a-script) draws it:
+
+![The demo machine](../images/generated/demobox.png)
+
+It shows:
 
 - the first lines of its ROM, and the option ROM's line with the address it
   was found at;
@@ -486,7 +493,8 @@ CPMRUN=$G/cpm3/cpmrun PLM80=$G/plm80 src/machine/cpm/cpm3/dri3.py --compare /tmp
 
 `scripts/docs.sh` builds the guide: it builds `docgen` with the host tests
 (`docs/guide/gen/docgen.c`), which renders the screenshots with the
-firmware's own display code and writes the settings tables; turns the
+firmware's own display code and writes the settings tables; runs the demo
+machine's [script](tests.md#a-machine-run-by-a-script) for its pictures; turns the
 screenshots into PNGs; writes the tables from headers (`gen_tables.py`:
 the board pins, the hardware information items); runs mdBook over
 `docs/guide/src`; and checks every link. Pages are Markdown in

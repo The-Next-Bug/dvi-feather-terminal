@@ -69,6 +69,7 @@ git submodule update --init   # lib/pico-sdk (2.3.1), lib/tinyusb, lib/zimodem, 
 scripts/setup-toolchain.sh    # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook (versions in toolchain.env)
 scripts/test.sh               # host unit tests (gcc + ASan/UBSan, ctest in build/test)
 scripts/build.sh              # TARGET=<boards/NAME.h> (default pico2-dvi-sock) -> build/<target>/dvi_terminal.uf2
+scripts/harness.sh SCRIPT     # a machine in the shell run by a script (test/harness), its pictures as PNG
 scripts/lint.sh               # clang-tidy over build/test and build/$TARGET (build both first)
 scripts/docs.sh               # the user guide (mdBook) -> build/docs/html
 scripts/package.sh            # every built target -> dist/dvi-terminal-<describe>.zip (needs docs.sh)
@@ -336,6 +337,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   its ROMs are loaded then, and it does not start without those it needs
   (`SHELL_ROMS`).
   Run the machine only when `shell_poll` returned `SHELL_GUEST`.
+- **Host harness** (`test/harness`, bd c0e.10.4): runs a machine in the
+  real shell from a script (keys, card, stick, simulated time), checks
+  text and writes the picture the output would show; a new machine is an
+  entry in `machines.c`. `test/picture.c` composes as `video.c` does
+  (change both); docgen uses it too.
 - **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
   ROMs by slot (default file and address, size, needed), the user's
   choices in ROMS.CFG on the card, never in flash; `rompanel` changes them,
