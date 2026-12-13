@@ -17,7 +17,31 @@
 //
 // The rows: a name with the selection mark, a text field with its block
 // cursor, a choice in reverse when it is the current one, a value fixed
-// by something else, as SET-UP has drawn them since the start.
+// by something else, as SET-UP has drawn them since the start. A whole list
+// of them, with its keys: panelrows.h.
+//
+// The rules every set-up screen keeps, in any firmware (bd c0e.12.5; as a PC
+// BIOS; the terminal's and the shell's screens are being moved to them, bd
+// c0e.12):
+//   - Up/Down select a row, round, past those that cannot be changed;
+//     Left/Right and Space step a choice; texts are typed.
+//   - Flash is written only by the main page's save, F10 or S. The main page
+//     has a working copy of the settings: a panel's Return keeps its choices
+//     there and goes back, its Escape puts back what the panel changed.
+//   - While the copy differs from flash the main page says so, and Escape,
+//     F12 or Pause there ask whether to save; without changes they leave.
+//   - What can be shown at once is (colors, the picture, levels).
+//   - What is kept on the SD card (disks, drive sets, ROMs) its own panel
+//     writes, at once, and says so; abandoning does not undo it. So with the
+//     clock's time.
+//   - The display mode changes at once and stays only if a key is pressed;
+//     it too is written only by the main page's save.
+//   - A setting that restarts the board says so on its row, and what resets
+//     a machine on its panel.
+//   - A row fixed by something else shows the value in use and why.
+//   - V is the video and other settings, D the disks, U the update, R the
+//     restart, everywhere; M is the machine's own page.
+//   - A message stands above the two lines of keys until the next key.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -51,7 +75,8 @@ typedef enum {
 	PANEL_KEY_DELETE,    // ESC [ 3 ~
 	PANEL_KEY_PAGE_UP,   // ESC [ 5 ~
 	PANEL_KEY_PAGE_DOWN, // ESC [ 6 ~
-	PANEL_KEY_OTHER,     // any other sequence (function keys, ...): ignored
+	PANEL_KEY_F10,       // ESC [ 21 ~
+	PANEL_KEY_OTHER,     // any other sequence (the other function keys, ...): ignored
 } panel_key_t;
 
 typedef struct {

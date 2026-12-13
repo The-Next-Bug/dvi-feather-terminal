@@ -16,14 +16,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "panel.h"
+#include "panelrows.h"
 #include "screen.h"
 #include "settings.h"
 
 #define OPTIONPANEL_MAX 9 // fields
 // In a box: the title line, the rows, a gap, a message, 2 help lines, the
 // bottom line.
-#define OPTIONPANEL_ROWS(n) ((n) + 6)
+#define OPTIONPANEL_ROWS(n) ((n) + 2 + PANEL_FOOT_ROWS)
 #define OPTIONPANEL_KEEP_MS 15000
 
 typedef struct {
@@ -51,13 +51,11 @@ typedef enum {
 typedef struct {
 	const optionpanel_program_t *program;
 	uint8_t before[OPTIONPANEL_MAX]; // as they were when it opened
-	unsigned line;        // the selected row
+	panel_rows_t rows;
 	bool asking;          // whether to keep the video mode
 	uint32_t deadline_ms; // then it goes back
 	unsigned seconds;     // left, as drawn
-	bool went_back;       // it did
 	const char *result;   // after OPTIONPANEL_CLOSE: " Settings saved.", or NULL
-	panel_keys_t keys;
 } optionpanel_t;
 
 void optionpanel_open(optionpanel_t *p, const optionpanel_program_t *program);

@@ -198,6 +198,12 @@ are a table of choices and a byte for each, which it keeps in a record of its
 own (`system_record_t`). A choice is in effect at once; the one that is the
 video mode changes with Return and is kept only by a key.
 
+Such a screen is a list of rows (`src/ui/panelrows.h`): the program says what
+each row is (a choice, a text, a secret, an action, or one of its own), and
+the list moves the selection, steps and types the values, and draws them.
+SET-UP's Video panel is made of the same rows. The rules every set-up screen
+is to keep, whatever the firmware, are at the top of `src/ui/panel.h`.
+
 A new disk in a fixed drive (a hard disk), **S** with one mounted,
 replaced built-in disks and a formatted card all need the machine to start
 again: the menu says so, and resets it when it closes. Before an update is

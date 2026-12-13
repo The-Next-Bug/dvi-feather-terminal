@@ -213,9 +213,9 @@ static void video_open(const settings_t *v) {
 }
 
 static void video_select(unsigned f) {
-	vp.line = 0;
-	while (videopanel_field(vp.line) != f) {
-		++vp.line;
+	vp.rows.line = 0;
+	while (videopanel_field(vp.rows.line) != f) {
+		++vp.rows.line;
 	}
 }
 
@@ -249,16 +249,16 @@ static void test_video_panel(void) {
 	settings_defaults(&v);
 	video_open(&v);
 	CHECK(!videopanel_keep(&vp, &v)); // nothing changed
-	CHECK_EQ(videopanel_field(vp.line), offsetof(settings_t, display));
+	CHECK_EQ(videopanel_field(vp.rows.line), offsetof(settings_t, display));
 	CHECK_EQ(video_send("\x1b[B "), VIDEOPANEL_REDRAW);
 	CHECK_EQ(vp.values.columns, 132);
 	video_send("\x1b[B\x1b[D"); // Colors: white -> blue (wraps)
 	video_send("\x1b[B\x1b[C"); // Palette: mono
 	video_send("\x1b[B\x1b[C"); // Blank after: 1 min
 	video_send("\x1b[B"); // round to Display
-	CHECK_EQ(vp.line, 0);
+	CHECK_EQ(vp.rows.line, 0);
 	CHECK_EQ(video_send("\x1b[A"), VIDEOPANEL_REDRAW);
-	CHECK_EQ(vp.line, VIDEOPANEL_LINES - 1);
+	CHECK_EQ(vp.rows.line, VIDEOPANEL_LINES - 1);
 	CHECK_EQ(video_send("x"), VIDEOPANEL_NONE);
 	CHECK_EQ(video_send("\r"), VIDEOPANEL_APPLY);
 	v.baud = 4; // not the panel's
@@ -994,7 +994,7 @@ static void test_columns_fixed_by_adm3a(void) {
 	video_open(&v);
 	for (unsigned i = 0; i < 2 * VIDEOPANEL_LINES; ++i) {
 		video_send(i < VIDEOPANEL_LINES ? "\x1b[B" : "\x1b[A");
-		CHECK(videopanel_field(vp.line) != offsetof(settings_t, columns));
+		CHECK(videopanel_field(vp.rows.line) != offsetof(settings_t, columns));
 	}
 	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
 	CHECK(row_contains(&s, 2, "  Columns"));
@@ -1019,9 +1019,9 @@ static void test_columns_fixed_by_adm3a(void) {
 	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
 	CHECK(row_contains(&s, 2, " 80  (720x576)"));
 	video_send("\x1b[B");
-	CHECK_EQ(videopanel_field(vp.line), offsetof(settings_t, colors)); // past Columns
+	CHECK_EQ(videopanel_field(vp.rows.line), offsetof(settings_t, colors)); // past Columns
 	video_send("\x1b[A\x1b[C\x1b[B"); // 1024x600 again
-	CHECK_EQ(videopanel_field(vp.line), offsetof(settings_t, columns));
+	CHECK_EQ(videopanel_field(vp.rows.line), offsetof(settings_t, columns));
 	video_send(" ");
 	CHECK_EQ(vp.values.columns, 80);
 }

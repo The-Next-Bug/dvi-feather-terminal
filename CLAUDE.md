@@ -297,7 +297,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
   mode); `keyroute` splits events between a guest and its menu (keyview's
   Ctrl+Alt+Del held 2 s). Panels share `src/ui/panel.c`'s key decoder and
-  row drawing.
+  row drawing; `panelrows.c` is a whole list of rows with its keys (new
+  panels use it). The rules for set-up screens (flash written only by the
+  main page's save) are at the top of `panel.h`, bd c0e.12.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
   "Hardware constraints" below. Debug with SET-UP's USB log setting
   (0:/USBLOG.TXT gets usbkbd's events and TinyUSB's TU_LOG1 lines, so a

@@ -15,14 +15,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "panel.h"
+#include "panelrows.h"
 #include "screen.h"
 #include "settings.h"
 
 #define VIDEOPANEL_LINES 5 // Display, Columns, Colors, Palette, Blank after
 // In a box: the title line, the lines with two preview rows under Palette,
-// a gap, 2 help lines, the bottom line.
-#define VIDEOPANEL_ROWS (VIDEOPANEL_LINES + 7)
+// a message (none so far), 2 help lines, the bottom line.
+#define VIDEOPANEL_ROWS (VIDEOPANEL_LINES + 3 + PANEL_FOOT_ROWS)
 #define VIDEOPANEL_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
@@ -35,8 +35,7 @@ typedef enum {
 typedef struct {
 	settings_t values;     // SET-UP's edited settings, the video ones changed here
 	uint8_t saved_display; // the Display in use: another restarts the board
-	unsigned line;         // the selected row
-	panel_keys_t keys;     // the key decoder
+	panel_rows_t rows;
 } videopanel_t;
 
 // With SET-UP's edited settings and the Display saved (and in use).

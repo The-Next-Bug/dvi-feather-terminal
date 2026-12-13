@@ -40,6 +40,8 @@ static panel_key_t final_key(uint8_t final, uint8_t param) {
 			return PANEL_KEY_PAGE_UP;
 		case 6:
 			return PANEL_KEY_PAGE_DOWN;
+		case 21:
+			return PANEL_KEY_F10;
 		default:
 			return PANEL_KEY_OTHER;
 		}
