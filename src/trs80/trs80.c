@@ -20,8 +20,8 @@
 #include "simio.h"
 #include "simport.h"
 
-#define SLOW_KHZ 2028u // 2.02752 MHz
-#define FAST_KHZ 4055u // 4.05504 MHz
+static uint32_t set_khz; // the user's, TRS80_SPEED_OWN: the program's
+
 #define FRAME_NS 16666667u // 60 Hz, as the American machines
 
 static struct {
@@ -156,15 +156,27 @@ static BYTE timer_in(void) {
 // ---- ports
 
 uint32_t trs80_khz(void) {
-	return m.mode & MODE_FAST ? FAST_KHZ : SLOW_KHZ;
+	if (set_khz == TRS80_SPEED_FREE) {
+		return 0;
+	}
+	return set_khz != TRS80_SPEED_OWN ? set_khz : m.mode & MODE_FAST ? TRS80_FAST_KHZ : TRS80_SLOW_KHZ;
 }
 
 uint64_t trs80_time_ns(void) {
 	return runner_time(&m.runner, m.running ? (uint32_t)(T - m.run_T) : 0);
 }
 
+uint64_t trs80_cycles(void) {
+	return m.runner.cycles + (m.running ? (uint32_t)(T - m.run_T) : 0);
+}
+
 static void on_speed(void) {
 	runner_set_speed(&m.runner, trs80_khz());
+}
+
+void trs80_set_speed(uint32_t khz) {
+	set_khz = khz;
+	on_speed();
 }
 
 static void mode_out(BYTE data) {

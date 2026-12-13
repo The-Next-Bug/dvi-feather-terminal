@@ -52,7 +52,16 @@ typedef struct {
 } trs80_video_t;
 trs80_video_t trs80_video(void);
 
-// The speed the program chose, 2028 or 4055 kHz.
+// The CPU's speed: the program's choice, 2.03 or 4.06 MHz (0, the default), or
+// khz whatever it chooses, or as fast as it goes. The clock's interrupts and
+// the picture's keep their rate. It stays through a reset and trs80_start.
+#define TRS80_SPEED_OWN 0u
+#define TRS80_SPEED_FREE UINT32_MAX
+#define TRS80_SLOW_KHZ 2028u // 2.02752 MHz
+#define TRS80_FAST_KHZ 4055u // 4.05504 MHz
+void trs80_set_speed(uint32_t khz);
+
+// The speed in use, 0: as fast as it goes.
 uint32_t trs80_khz(void);
 
 #endif

@@ -197,13 +197,33 @@ static void put(const char *path, const uint8_t *data, unsigned n) {
 	CHECK_EQ(f_unmount(""), FR_OK);
 }
 
+// The guest's settings (test_optionpanel has the panel's own tests).
+static uint8_t setting[2];
+static unsigned saves, modes_shown;
+static void set_display(void) {
+	++modes_shown;
+}
+static bool save(void) {
+	++saves;
+	return true;
+}
+static const settings_field_t fields[] = {
+	{"Display", 2, {1, 2}, {"low", "high"}, SETTINGS_PAGE_NONE},
+	{"Color", 2, {1, 2}, {"red", "blue"}, SETTINGS_PAGE_NONE},
+};
+static const optionpanel_program_t program = {
+	.title = "The guest's settings", .menu = "the settings: color", .fields = fields, .n = 2, .values = setting,
+	.display = 0, .set_display = set_display, .save = save,
+};
+static const optionpanel_program_t *options; // start's
+
 static void start(const shell_machine_t *m) {
 	static shell_config_t config;
 	config = (shell_config_t){
 		.screen = &screen, .title = "the test", .menu_title = "test menu", .menu_note = " The note.",
 		.starts_now = "Any other key starts it now.", .countdown = "It starts in %u s.", .box_bg = 4,
 		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
-		.machine = m,
+		.machine = m, .options = options,
 	};
 	clock_ms = 1000;
 	keyboards = 1;
@@ -383,6 +403,56 @@ static void test_hot_keys(void) {
 	CHECK_EQ(mode, SHELL_MENU);
 }
 
+// V: the program's settings, with a machine or without.
+static void test_options(void) {
+	make_card(true);
+	card_in = true;
+	for (unsigned with = 0; with < 2; ++with) {
+		options = &program;
+		start(with ? &machine : NULL);
+		setting[0] = setting[1] = 1;
+		saves = modes_shown = 0;
+		key(RETURN);
+		hold_escape();
+		CHECK(shown(" V  the settings: color"));
+		type("v");
+		CHECK_EQ(mode, SHELL_OPTIONS);
+		CHECK(shown("The guest's settings") && !shown("test menu"));
+		CHECK_EQ(covered_top, SHELL_STATUS_ROW - OPTIONPANEL_ROWS(2));
+		CHECK_EQ(covered_rows, OPTIONPANEL_ROWS(2));
+		key(DOWN);
+		key(RIGHT);
+		CHECK_EQ(setting[1], 2);
+		key(ESC);
+		CHECK_EQ(mode, SHELL_MENU);
+		CHECK_EQ(setting[1], 1);
+		CHECK(shown("test menu") && !shown("The guest's settings") && !shown("saved"));
+		type("v");
+		key(RIGHT);
+		covered_rows = 0;
+		key(RETURN);
+		CHECK_EQ(modes_shown, 1);
+		CHECK_EQ(covered_rows, OPTIONPANEL_ROWS(2)); // again, in the new mode
+		CHECK_EQ(saves, 0);
+		key(RIGHT); // an arrow's bytes are no menu keys: C is the cold boot
+		CHECK_EQ(mode, SHELL_MENU);
+		CHECK(shown("Settings saved."));
+		CHECK_EQ(saves, 1);
+		CHECK_EQ(cold_boots, 0);
+		CHECK_EQ(setting[0], 2);
+		key(ESC);
+		CHECK_EQ(mode, SHELL_GUEST);
+		CHECK_EQ(guest_keys, 3); // the escape's
+	}
+	options = NULL;
+	start(NULL);
+	key(RETURN);
+	hold_escape();
+	CHECK(!shown(" V  "));
+	type("v");
+	CHECK_EQ(mode, SHELL_MENU);
+}
+
 // A key on the start screen starts the machine with its card mounted and
 // its drives as saved; what it writes reaches the card by itself.
 static void test_machine_card(void) {
@@ -406,7 +476,7 @@ static void test_machine_card(void) {
 
 	// The menu, with the machine's entries.
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 1);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 2);
 	CHECK(!shown(" M  "));
 	CHECK(shown(" D  the disks") && shown(" W  reset the machine") && shown(" C  cold boot") &&
 		shown(" S  check the SD card") && shown(" U  update") && shown("The note."));
@@ -425,7 +495,7 @@ static void test_machine_card(void) {
 	start(&plain_machine);
 	key(RETURN);
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 2);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 3);
 	CHECK(!shown(" C  cold boot"));
 	type("c");
 	CHECK_EQ(mode, SHELL_MENU);
@@ -735,7 +805,7 @@ static void start_with_roms(void) {
 static void test_rom_panel(void) {
 	start_with_roms();
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 1);
 	CHECK(shown(" M  the ROMs"));
 	type("m");
 	CHECK_EQ(mode, SHELL_ROM_PANEL);
@@ -1089,6 +1159,7 @@ static void test_rom_copy_no_card(void) {
 int main(void) {
 	RUN(test_plain_guest);
 	RUN(test_hot_keys);
+	RUN(test_options);
 	RUN(test_machine_card);
 	RUN(test_machine_disks);
 	RUN(test_machine_check_card);

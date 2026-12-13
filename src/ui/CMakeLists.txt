@@ -2,7 +2,8 @@
 # SET-UP panel (setup.c) and its Video (videopanel.c), Drives (drivepanel.c), Clock
 # (clockpanel.c), Printer (printpanel.c), Telnet (telnetpanel.c) and firmware update (fwpanel.c) panels, the CP/M machine's
 # monitor (monitor.c) and the startup demo (demo.c), the shell around a
-# guest program (shell.c: start screen, menu, update, disks, ROMs, with rompanel.c), and what they share:
+# guest program (shell.c: start screen, menu, update, disks, ROMs, with rompanel.c
+# and optionpanel.c, the program's own settings), and what they share:
 # the key decoder and the row drawing (panel.c, bd 3fc.3). All cold: the
 # firmware keeps them in flash.
 add_library(dvt_ui STATIC
@@ -11,6 +12,7 @@ add_library(dvt_ui STATIC
   drivepanel.c
   fwpanel.c
   monitor.c
+  optionpanel.c
   panel.c
   printpanel.c
   rombrowser.c

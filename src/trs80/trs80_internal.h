@@ -36,6 +36,9 @@ void trs80_nmi(uint8_t bit, bool up);
 // The machine's time, also within a run.
 uint64_t trs80_time_ns(void);
 
+// The cycles it ran, likewise, those it stood waiting too at a set speed.
+uint64_t trs80_cycles(void);
+
 // The keyboard: no key down; the keys of these rows (a bit each) ORed
 // together, as the CPU reads them; a timer interrupt went by.
 void trs80_keyboard_init(void);

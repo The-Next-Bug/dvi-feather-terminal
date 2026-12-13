@@ -93,6 +93,8 @@ panel_text_t panel_text_key(char *text, size_t max, uint8_t c, bool accept);
 // The next (step 1) or previous (-1) choice of settings field f, round;
 // a value that is none of them becomes the first.
 void panel_step_choice(settings_t *v, unsigned f, int step);
+// The same for one value of a field of any table (optionpanel.h).
+void panel_step_value(const settings_field_t *it, uint8_t *value, int step);
 
 // A row's name from PANEL_LEFT, the selected one marked with '>' and in
 // bold.
@@ -117,6 +119,9 @@ void panel_draw_fixed(screen_t *s, unsigned col, unsigned row, const char *label
 // (settings_field_fixed), the value in use and why. Returns the column after
 // it.
 unsigned panel_draw_setting(screen_t *s, unsigned row, const settings_t *values, unsigned f, bool selected,
+	unsigned skip, uint8_t fg, uint8_t bg);
+// The same for one value of a field of any table, never a fixed one.
+unsigned panel_draw_field(screen_t *s, unsigned row, const settings_field_t *it, uint8_t value, bool selected,
 	unsigned skip, uint8_t fg, uint8_t bg);
 
 #endif

@@ -381,17 +381,17 @@ static inline __attribute__((always_inline)) uint32_t *cells_nines(const cells_r
 	return w;
 }
 
-// Cells 8 pixels wide, each pixel `words` words (a constant in each caller:
-// x2 and x4, a TRS-80's 64 and 32 columns at 1024 pixels), without a test
-// a pixel.
-static inline __attribute__((always_inline)) uint32_t *cells_eights(const cells_run_t *r, uint32_t *w,
+// Cells cw (8 or 6) pixels wide, each pixel `words` words (x2 and x4: a
+// TRS-80's 64 and 80 columns at 1024 pixels, and half as many), both
+// constants in each caller, without a test a pixel.
+static inline __attribute__((always_inline)) uint32_t *cells_words(const cells_run_t *r, uint32_t *w, unsigned cw,
 	unsigned words) {
 	for (unsigned col = 0; col < r->n; ++col) {
 		uint32_t v = r->d[col];
 		uint32_t bb = r->colors[v >> 20 & 15], diff = r->colors[v >> 16 & 15] ^ bb;
 		unsigned bits = cell_bits(r, v, false);
 #pragma GCC unroll 8
-		for (unsigned x = 0; x < 8; ++x) {
+		for (unsigned x = 0; x < cw; ++x) {
 			uint32_t c = bb ^ (diff & (0u - (bits >> x & 1)));
 #pragma GCC unroll 2
 			for (unsigned k = 0; k < words; ++k) {
@@ -452,9 +452,13 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	} else if (xs == 1 && !(cw & 1)) {
 		q = (uint16_t *)(void *)cells_pairs(&r, w, cw / 2, dup);
 	} else if (xs == 2 && cw == 8 && !dup) {
-		q = (uint16_t *)(void *)cells_eights(&r, w, 1);
+		q = (uint16_t *)(void *)cells_words(&r, w, 8, 1);
 	} else if (xs == 4 && cw == 8 && !dup) {
-		q = (uint16_t *)(void *)cells_eights(&r, w, 2);
+		q = (uint16_t *)(void *)cells_words(&r, w, 8, 2);
+	} else if (xs == 2 && cw == 6 && !dup) {
+		q = (uint16_t *)(void *)cells_words(&r, w, 6, 1);
+	} else if (xs == 4 && cw == 6 && !dup) {
+		q = (uint16_t *)(void *)cells_words(&r, w, 6, 2);
 	} else if (xs == 2) {
 		for (unsigned col = 0; col < r.n; ++col) {
 			uint32_t v = r.d[col];

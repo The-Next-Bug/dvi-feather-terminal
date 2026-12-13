@@ -257,8 +257,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
   other firmwares' settings 0x3f7000-0x3fcfff (`NVFLASH_PAIR_*` in
-  nvflash.h: a pair of sectors each, never moved or reused; gfxtest has
-  one), the terminal's 0x3fd000-0x3fefff, the last sector blank (UF2's E10 workaround
+  nvflash.h: a pair of sectors each, never moved or reused; gfxtest and
+  trs80 have one), the terminal's 0x3fd000-0x3fefff, the last sector blank (UF2's E10 workaround
   block erases it). Larger flashes: staging at half the flash, settings
   at the top. New persistent storage comes out of the image's growth room.
 - `src/platform/nvflash.c`: raw erase/program with interrupts off per
@@ -348,7 +348,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the guest starts, let go only before an update's commit or a restart;
   its ROMs are loaded then, and it does not start without those it needs
   (`SHELL_ROMS`).
-  Run the machine only when `shell_poll` returned `SHELL_GUEST`.
+  Run the machine only when `shell_poll` returned `SHELL_GUEST`. A
+  program's settings (V) are a table for `src/ui/optionpanel.c`, kept in a
+  `system_record_t` of its own (append-only as the terminal's).
 - **Host harness** (`test/harness`, bd c0e.10.4): runs a machine in the
   real shell from a script (keys, card, stick, simulated time), checks
   text and sound (tones, silence, WAVs) and writes the picture the output

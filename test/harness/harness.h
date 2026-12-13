@@ -47,6 +47,7 @@
 
 #include "drives.h"
 #include "hidkeys.h"
+#include "optionpanel.h"
 #include "shell.h"
 #include "speaker.h"
 #include "video.h"
@@ -59,6 +60,11 @@ typedef struct {
 	const char *files; // where its FILEs are, unless harness_run is told
 	// Once its ROMs are loaded: switch it on, clock_us the platform's clock.
 	void (*start)(uint64_t (*clock_us)(void));
+	// Its settings, or NULL: save and set_display are machines.c's (the
+	// latter's harness_mode). power_on: read what was saved, nothing on a new
+	// board; before start.
+	const optionpanel_program_t *options;
+	void (*power_on)(bool new_board);
 	// Its picture for an output of w x h pixels, bottom lines left free for
 	// the status line; after start.
 	void (*video)(video_guest_t *guest, unsigned w, unsigned h, unsigned bottom);
@@ -73,6 +79,9 @@ typedef struct {
 	unsigned cols, rows;
 	speaker_t *(*speaker)(void); // its speaker, after start; NULL if it has none
 } harness_machine_t;
+
+// Have the output in this mode, the machine's picture placed for it.
+void harness_mode(unsigned w, unsigned h);
 
 // The machines there are (machines.c), ended by NULL.
 extern const harness_machine_t *const harness_machines[];

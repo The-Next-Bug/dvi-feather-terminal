@@ -256,9 +256,12 @@ them, and their keys are ORed together:
   cells, which we draw. The katakana set of the Model III and the
   first Model 4s is not counted: the international one is ours, katakana
   an option for later (user, 2026-12-13; k3o.12).
-- Later, if wanted: a 12x24 font (Terminus, which lacks 31 of the signs) to
-  fill 960x576 at 1024x600. It is a quarter too wide, its letters are not
-  the machine's 8x10, and the hi-res board's picture would not match it.
+- Stretched (user, 2026-12-13: 80x24 in a letterbox at 1024x600, with 64x16
+  filling it, is odd; integer scaling only; k3o.13): twice 640 fits no
+  output, but the letters are 6 pixels wide, so 80 cells of 6x12 at x2 x2
+  are 960x576. 9x10 and 10x12 cells fill the smaller modes; the blocks are
+  computed for each width, the 12 drawn characters drawn twice. The hi-res
+  board's picture cannot be stretched so: with it on, the machine's cells.
 - At 80x24 the cell has 10 lines: the 8x12 font's top two are left out.
   Text loses nothing; 27 characters (accented capitals, fractions, a
   few signs) are pressed into it: an empty line or a repeated one goes
@@ -419,7 +422,7 @@ Split into bd k3o's tickets:
 4. The program, `apps/trs80`, from demobox: ROM slot, menu, the RAM
    setting, the harness. **It boots to ROM BASIC**: the first one to try
    on hardware (k3o.6).
-5. Sound (k3o.7), and the machine's settings (k3o.13).
+5. The machine's settings (k3o.13), then sound (k3o.7).
 6. DMK images in `src/disks`; the converter beside it (k3o.8, k3o.1).
 7. The controller. LDOS boots, formats and copies (k3o.9).
 8. LS-DOS: 80x24, 4 MHz, the banks, all of it under a real system (k3o.10).

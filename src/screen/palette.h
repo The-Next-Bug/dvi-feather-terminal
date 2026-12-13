@@ -38,6 +38,9 @@ enum { PALETTE_HUE_WHITE, PALETTE_HUE_GREEN, PALETTE_HUE_AMBER, PALETTE_HUE_BLUE
 // The table for hue (out of range: white) and mono, as RGB565 pixels.
 void palette_build(uint16_t out[PALETTE_SIZE], unsigned hue, bool mono);
 
+// A hue at its brightest, RGB565: a one-color picture's.
+uint16_t palette_hue_color(unsigned hue);
+
 // The xterm entry (16-255: cube or gray ramp) nearest to a 24-bit color.
 // The ANSI entries are left out: their colors depend on the palette.
 uint8_t palette_nearest(uint8_t r, uint8_t g, uint8_t b);

@@ -22,7 +22,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
 | `record` | the settings record every firmware uses |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
-| `shell`, `drivepanel`, `romfile`, `demobox` | the shell around a guest program, its disks and ROMs, the demo machine |
+| `shell`, `drivepanel`, `romfile`, `optionpanel`, `demobox` | the shell around a guest program, its disks, ROMs and settings, the demo machine |
 | `harness`, `harness_demobox`, `harness_trs80` | the [harness](#a-machine-run-by-a-script), and the demo machine's and the TRS-80's scripts; `harness_trs80_basic` only where there is the TRS-80's ROM, `roms/trs80/model4.rom` |
 | `trs80`, `trs80_picture`, `trs80_keyboard` | the TRS-80: its memory, ports and interrupts, its screen, its keys |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |

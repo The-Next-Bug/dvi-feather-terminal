@@ -220,9 +220,20 @@ static uint32_t status_rows(void) {
 	return !machine->status || machine->status(raster_height(), raster_row_height()) ? ROWS_STATUS : 0;
 }
 
+static void place_guest(void) {
+	machine->video(&guest, raster_width(), raster_height(), status_rows() ? raster_row_height() : 0);
+}
+
+void harness_mode(unsigned w, unsigned h) {
+	raster_set_size(w, h);
+	if (running) {
+		place_guest();
+	}
+}
+
 static void machine_start(void) {
 	machine->start(clock_us);
-	machine->video(&guest, raster_width(), raster_height(), status_rows() ? raster_row_height() : 0);
+	place_guest();
 	mix.speaker = machine->speaker ? machine->speaker() : NULL;
 	text_rows = status_rows();
 	running = true;
@@ -257,8 +268,13 @@ static void power_on(void) {
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
 		.box_bg = settings_colors(&settings).status_bg, .guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
+		.options = machine->options,
 	};
+	const bool new_board = !restarting;
 	running = restarting = false;
+	if (machine->power_on) {
+		machine->power_on(new_board);
+	}
 	mix.speaker = NULL;
 	on = true;
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);

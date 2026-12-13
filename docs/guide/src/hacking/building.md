@@ -182,6 +182,7 @@ the machine wrote. The escape's menu has more entries:
 | Key | Does |
 |---|---|
 | **D** | the mount panel: the disks on the drives, new, renamed and deleted ones, formatting the card |
+| **V** | the program's settings (only where it has any: `options`, an `optionpanel_program_t`) |
 | **M** | the [ROM panel](#the-rom-panel) (only where the program has ROM slots) |
 | **W** | resets the machine |
 | **C** | a cold boot (only where the program has one) |
@@ -191,6 +192,11 @@ the machine wrote. The escape's menu has more entries:
 
 For a machine whose keyboard has no such keys (`hot_keys`; the TRS-80)
 F11 is the reset and F12 or Pause the menu, without the escape.
+
+A program's settings (`src/ui/optionpanel.h`, for a guest without disks too)
+are a table of choices and a byte for each, which it keeps in a record of its
+own (`system_record_t`). A choice is in effect at once; the one that is the
+video mode changes with Return and is kept only by a key.
 
 A new disk in a fixed drive (a hard disk), **S** with one mounted,
 replaced built-in disks and a formatted card all need the machine to start
@@ -472,15 +478,40 @@ US keyboard; the others are
 | Caps Lock, Ctrl, F1-F3 | the Model 4's |
 | Shift + keypad 0 | Shift+0, the Model III's small letters |
 | F11 | the orange reset button: the ROM starts again, the RAM stays |
-| F12, Pause | the menu: reset, cold boot, ROM, update; again closes it |
+| F12, Pause | the menu: settings, reset, cold boot, ROM, update; again closes it |
 | Ctrl+Alt+Del, held 2 s | the menu too |
 
-The picture is in the mode the terminal's Display setting says (720x480 in
-place of 720x400, which is too low): 64x16 text as 1024x576 at 1024x600,
-else as 512x384, and 80x24 as 640x480. At 640x480 and 720x480 it has all the
-lines, and the status line shows only with the menu. The line has the ROM,
-the text mode and the speed the program chose, then core 1's longest line
-and the lines it was late for, and how much of core 0's stack was used.
+**V** in the menu opens the settings, kept in flash apart from the
+terminal's. Left, Right or Space change a row, at once in the picture above;
+Return saves them, Esc puts them back.
+
+| Setting | |
+|---|---|
+| Display | 1024x600, 800x600, 640x480, 720x480 or 720x576. Return changes to it, and it is kept only if a key is pressed within 15 s: without a picture, just wait |
+| Picture | stretched or as on its tube, below |
+| Colors | white, green, amber or blue, the menu's too |
+| Status line | shown, hidden, or debug. It has the ROM, the text mode and the Z80's speed; as debug also core 1's longest line and the lines it was late for, and how much of core 0's stack was used |
+| Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or as fast as it goes. The clock keeps its time, but programs that time with loops, games above all, run fast |
+| Blank after | minutes without a key before the signal goes off; the next key only wakes it |
+
+Until they are saved, Display (720x480 for 720x400, which is too low),
+Colors and Blank after are the terminal's.
+
+Every pixel of a character is as large as the next, so the sizes go in
+steps. As on its tube, 80x24 is the machine's 640x240 with its lines doubled,
+and twice as wide would be more than any mode has. Stretched, the cells
+around the letters are narrower or wider than the machine's 8 pixels, so
+that they fill more:
+
+| Display | 80x24 | stretched | 64x16 | stretched |
+|---|---|---|---|---|
+| 1024x600 | 640x480 | 960x576 | 1024x576 | 1024x576 |
+| 800x600 | 640x480 | 800x576 | 512x384 | 768x576 |
+| 720x480, 720x576 | 640x480 | 720x480 | 512x384 | 640x384 |
+| 640x480 | 640x480 | 640x480 | 512x384 | 640x384 |
+
+At 640x480 and 720x480 the picture has all the lines, and the status line
+shows only with the menu.
 
 ## Build options
 

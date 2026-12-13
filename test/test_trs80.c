@@ -509,6 +509,38 @@ static void test_speed(void) {
 	}
 }
 
+// At a speed the user set it does not matter what the program chooses; with
+// none the CPU runs as long as there is time.
+static void test_set_speed(void) {
+	const uint8_t code[] = {
+		0x3e, 0x40, 0xd3, 0xec, // LD A,40; OUT (EC),A: the fast one
+		0x21, 0x00, 0x00,       // LD HL,0
+		0x22, 0x00, 0x90, 0x23, // LD (9000),HL; INC HL
+		0x18, 0xfa,             // JR to it
+	};
+	static const unsigned khz[] = {TRS80_SLOW_KHZ, 8000};
+	for (unsigned i = 0; i < 2; ++i) {
+		trs80_set_speed(khz[i]);
+		boot_kb(128, code, sizeof code);
+		run_ms(200);
+		CHECK_EQ(trs80_khz(), khz[i]);
+		const unsigned want = khz[i] * 200 / 34;
+		CHECK(counted() > want - 10 && counted() <= want);
+	}
+	trs80_set_speed(TRS80_SPEED_OWN); // while it runs
+	CHECK_EQ(trs80_khz(), TRS80_FAST_KHZ);
+	const unsigned before = counted();
+	run_ms(200);
+	const unsigned own = TRS80_FAST_KHZ * 200 / 34;
+	CHECK((uint16_t)(counted() - before) > own - 10 && (uint16_t)(counted() - before) <= own + 10);
+	trs80_set_speed(TRS80_SPEED_FREE);
+	CHECK_EQ(trs80_khz(), 0);
+	trs80_reset();
+	CHECK_EQ(trs80_khz(), 0);
+	trs80_set_speed(TRS80_SPEED_OWN);
+	CHECK_EQ(trs80_khz(), TRS80_SLOW_KHZ); // a reset's
+}
+
 // The ports that only keep or tell something.
 static void test_ports(void) {
 	BOOT(
@@ -631,6 +663,7 @@ int main(void) {
 	RUN(test_nmi);
 	RUN(test_nmi_mask);
 	RUN(test_speed);
+	RUN(test_set_speed);
 	RUN(test_ports);
 	RUN(test_rom_to_ready);
 	return tests_done();

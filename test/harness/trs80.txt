@@ -50,6 +50,70 @@ hold ctrl+alt+del 2100
 key c
 wait "STARTS: 1" 100
 
+# The settings: at once in the picture, put back by Escape, saved by Return
+key 8
+run 100
+hold ctrl+alt+del 2100
+expect " V  the settings"
+key v
+expect "TRS-80 settings"
+expect "< 1024x600 >"
+expect "< the program's choice, 2 or 4 MHz >"
+expect "< never >"
+key down
+key right
+shot trs80-settings
+key down
+key right
+key esc
+run 200
+expect "The machine stands still"
+key v
+key down 2
+key right
+key return
+expect "Settings saved."
+shot trs80-green
+
+# A display mode is kept only by a key
+key v
+key right
+expect "Return changes to it"
+key return
+expect "Any key keeps this display mode"
+expect "800x600  "
+shot trs80-mode
+run 15000
+expect "No key came"
+expect "< 1024x600 >"
+key right
+key return
+run 100
+key right
+expect "Settings saved."
+key esc
+run 200
+shot trs80-800x600
+
+# And is there after a restart, the color too
+hold ctrl+alt+del 2100
+key r
+run 100
+expect "The machine starts in"
+key return
+wait "STARTS: 1" 1000
+shot trs80-restarted
+hold ctrl+alt+del 2100
+key v
+expect "< 800x600 >"
+key esc
+run 200
+key w
+wait "STARTS: 2" 100
+hold ctrl+alt+del 2100
+key c
+wait "STARTS: 1" 100
+
 # The same from the keys the Model 4 has not
 key f11
 wait "STARTS: 2" 100

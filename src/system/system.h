@@ -25,6 +25,7 @@
 #include "ff.h"
 #include "record.h"
 #include "settings.h"
+#include "video_mode.h"
 
 // A program's own settings (bd c0e.2), apart from the terminal's, which
 // every program starts with: its pair of flash sectors (nvflash.h's
@@ -76,6 +77,9 @@ typedef struct {
 // (system_show_palette, usbkbd_init, crash_set_display), as is
 // video_start.
 void system_start(const system_config_t *config, system_start_t *start);
+
+// The video driver's mode for a SETTINGS_DISPLAY_*.
+video_mode_t system_display_mode(uint8_t display);
 
 // The extras system_start starts when named in system_config_t, each at
 // its place in the order (not to be called by themselves):

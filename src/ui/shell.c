@@ -16,6 +16,7 @@
 static_assert(SHELL_FW_TOP + DRIVEPANEL_ROWS <= SHELL_STATUS_ROW, "the disk panel fits above the status line");
 static_assert(SHELL_FW_TOP + ROMPANEL_ROWS <= SHELL_STATUS_ROW, "the ROM panel fits above the status line");
 static_assert(SHELL_FW_TOP + FWPANEL_ROWS <= SHELL_STATUS_ROW, "the firmware panel fits above the status line");
+static_assert(OPTIONPANEL_ROWS(OPTIONPANEL_MAX) <= SHELL_STATUS_ROW - SHELL_FW_TOP, "the settings fit where the panels are");
 static_assert(SHELL_MENU_TOP + SHELL_MENU_MACHINE_ROWS <= SHELL_STATUS_ROW, "the menu fits above the status line");
 
 static const shell_config_t *cfg;
@@ -390,6 +391,11 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	if (cfg->machine && drives_count()) {
 		lines[n++] = " D  the disks: mount, make, rename and delete them, format the card";
 	}
+	if (cfg->options) {
+		static char options[COLS + 1];
+		snprintf(options, sizeof options, " V  %s", cfg->options->menu);
+		lines[n++] = options;
+	}
 	if (cfg->machine) {
 		if (cfg->machine->roms) {
 			lines[n++] = " M  the ROMs: pick their files and addresses, copy files from a USB stick";
@@ -459,6 +465,42 @@ static void disks_open(void) {
 	panel_rows();
 	drivepanel_open(&disks, &disks_program);
 	disks_draw();
+}
+
+// ---- the program's settings: as few rows as they take, so that the picture
+// above shows what they do
+
+static optionpanel_t options;
+
+static unsigned options_top(void) {
+	return SHELL_STATUS_ROW - OPTIONPANEL_ROWS(cfg->options->n);
+}
+
+static void options_draw(void) {
+	optionpanel_draw(&options, cfg->screen, options_top(), PALETTE_TEXT, PALETTE_BACKGROUND, cfg->box_bg);
+}
+
+static void options_open(void) {
+	mode = SHELL_OPTIONS;
+	clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
+	cover(options_top(), SHELL_STATUS_ROW - options_top());
+	optionpanel_open(&options, cfg->options);
+	options_draw();
+}
+
+static void options_action(optionpanel_action_t a) {
+	if (a == OPTIONPANEL_CLOSE) {
+		menu_message = options.result;
+		clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
+		menu_open();
+		return;
+	}
+	if (a == OPTIONPANEL_MODE) {
+		cover(options_top(), SHELL_STATUS_ROW - options_top()); // the program placed its picture again
+	}
+	if (a != OPTIONPANEL_NONE) {
+		options_draw();
+	}
 }
 
 // The firmware or the ROM panel, from the menu, the start screen or the
@@ -577,6 +619,12 @@ static void menu_service(panel_key_t key, uint8_t c) {
 			return;
 		}
 		break;
+	case 'v':
+		if (cfg->options) {
+			options_open();
+			return;
+		}
+		break;
 	case 'm':
 		if (has_roms()) {
 			rom_panel_open();
@@ -672,6 +720,16 @@ static void disks_service(uint32_t now) {
 	}
 }
 
+static void options_service(uint32_t now) {
+	uint8_t c;
+	while (mode == SHELL_OPTIONS && menu_byte(&c)) {
+		options_action(optionpanel_input(&options, c, now));
+	}
+	if (mode == SHELL_OPTIONS) {
+		options_action(optionpanel_tick(&options, now));
+	}
+}
+
 // Left with other ROMs, the machine starts with them: from the ROMs'
 // screen at once, from the menu when that closes.
 static void rom_panel_action(rompanel_action_t a) {
@@ -749,7 +807,7 @@ shell_mode_t shell_poll(void) {
 	panel_key_t key = PANEL_KEY_NONE;
 	if (keyroute_menu_open(&route)) {
 		vtkeys_tick(&menu_keys, &menu_modes, now); // a held key repeats
-		if (mode != SHELL_DISKS && mode != SHELL_ROM_PANEL) { // they decode their own
+		if (mode != SHELL_DISKS && mode != SHELL_OPTIONS && mode != SHELL_ROM_PANEL) { // they decode their own
 			key = menu_key(&c, now);
 		}
 	}
@@ -763,6 +821,8 @@ shell_mode_t shell_poll(void) {
 		menu_service(key, c);
 	} else if (mode == SHELL_DISKS) {
 		disks_service(now);
+	} else if (mode == SHELL_OPTIONS) {
+		options_service(now);
 	} else if (mode == SHELL_ROM_PANEL) {
 		rom_panel_service(now);
 	}

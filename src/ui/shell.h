@@ -12,7 +12,8 @@
 //     mounted, so U is seen in time; a crash report the last run ended
 //     with is shown.
 //   - While the guest runs, its escape (Ctrl+Alt+Del held for 2 s,
-//     KEYROUTE_ESCAPE_DEFAULT) opens the menu: U the update, R a restart,
+//     KEYROUTE_ESCAPE_DEFAULT) opens the menu: V the program's settings if
+//     it has any (optionpanel.h), U the update, R a restart,
 //     Esc or Return back to the guest.
 // The keys go to the guest or to the shell (keyroute.c): the shell's
 // through the VT100 encoder (vtkeys.c, ANSI) and the panels' decoder
@@ -48,6 +49,7 @@
 #include "drivepanel.h"
 #include "firmware_id.h"
 #include "keyroute.h"
+#include "optionpanel.h"
 #include "romslots.h"
 #include "screen.h"
 
@@ -57,9 +59,9 @@
 #define SHELL_START_COUNT_ROW 6
 #define SHELL_START_CRASH_ROW 7 // and the row below it
 #define SHELL_FW_TOP 9 // the firmware and disk panels' boxes, to above the status line
-#define SHELL_MENU_TOP 12 // the menu's box
+#define SHELL_MENU_TOP 11 // the menu's box
 #define SHELL_MENU_ROWS 7
-#define SHELL_MENU_MACHINE_ROWS 12 // at most, with a machine's entries
+#define SHELL_MENU_MACHINE_ROWS 13 // at most, with a machine's entries
 
 // The board, as the shell sees it.
 typedef struct {
@@ -126,6 +128,7 @@ typedef struct {
 	void (*cover)(unsigned top, unsigned rows);
 	void (*uncover)(void);
 	const shell_machine_t *machine; // NULL: no disks, the card left alone
+	const optionpanel_program_t *options; // its settings, V in the menu; NULL: none
 } shell_config_t;
 
 typedef enum {
@@ -135,6 +138,7 @@ typedef enum {
 	SHELL_UPDATE, // the firmware panel
 	SHELL_MENU,   // the menu over the guest
 	SHELL_DISKS,  // the mount panel, from the menu
+	SHELL_OPTIONS, // the program's settings, likewise
 	SHELL_GUEST,  // the guest has the keys
 } shell_mode_t;
 

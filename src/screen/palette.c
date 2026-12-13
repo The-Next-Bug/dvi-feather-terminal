@@ -81,6 +81,10 @@ void palette_build(uint16_t out[PALETTE_SIZE], unsigned hue, bool mono) {
 	}
 }
 
+uint16_t palette_hue_color(unsigned hue) {
+	return ramp(hues[hue < PALETTE_HUES ? hue : PALETTE_HUE_WHITE], 255);
+}
+
 static unsigned dist2(const uint8_t a[3], const uint8_t b[3]) {
 	unsigned d = 0;
 	for (int c = 0; c < 3; ++c) {

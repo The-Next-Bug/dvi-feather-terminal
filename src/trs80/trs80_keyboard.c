@@ -153,7 +153,7 @@ static struct {
 	bool waiting;
 	bool seen;      // since since_ns
 	uint8_t row;
-	uint64_t since_ns;
+	uint64_t since_ns, since_cycles;
 	uint32_t hold_cycles;
 	unsigned ticks; // unseen so far
 	bool looked;    // at any row, since the last tick
@@ -169,8 +169,20 @@ void trs80_keyboard_init(void) {
 	memset(&k, 0, sizeof k);
 }
 
+static void hold_from_now(void) {
+	k.since_ns = trs80_time_ns();
+	k.since_cycles = trs80_cycles();
+}
+
+// Long enough: the program's loops count cycles. At no set speed there are
+// hardly any while it waits in HALT; then as long as at the slow speed.
+static bool held(void) {
+	return trs80_cycles() - k.since_cycles >= k.hold_cycles ||
+		trs80_time_ns() - k.since_ns >= (uint64_t)k.hold_cycles * 1000000u / TRS80_SLOW_KHZ;
+}
+
 // The next change the program sees.
-static void take(uint64_t now_ns) {
+static void take(void) {
 	const change_t c = k.queue[k.head];
 	k.head = (k.head + 1) % QUEUE;
 	--k.count;
@@ -182,31 +194,30 @@ static void take(uint64_t now_ns) {
 	k.waiting = true;
 	k.seen = c.modifiers;
 	k.row = c.row;
-	k.since_ns = now_ns;
+	hold_from_now();
 	k.hold_cycles = c.modifiers ? MODIFIER_CYCLES : press ? PRESS_CYCLES : RELEASE_CYCLES;
 	k.ticks = 0;
 }
 
-static void advance(uint64_t now_ns) {
+static void advance(void) {
 	for (;;) {
-		if (k.waiting && (!k.seen || now_ns - k.since_ns < (uint64_t)k.hold_cycles * 1000000u / trs80_khz())) {
+		if (k.waiting && (!k.seen || !held())) {
 			return;
 		}
 		k.waiting = false;
 		if (!k.count) {
 			return;
 		}
-		take(now_ns);
+		take();
 	}
 }
 
 uint8_t trs80_keyboard_read(uint8_t rows) {
 	if (k.count || k.waiting) {
-		const uint64_t now_ns = trs80_time_ns();
-		advance(now_ns);
+		advance();
 		if (k.waiting && !k.seen && (rows >> k.row & 1)) {
 			k.seen = true;
-			k.since_ns = now_ns;
+			hold_from_now();
 		}
 	}
 	k.looked = true;
@@ -227,11 +238,11 @@ void trs80_keyboard_tick(void) {
 	}
 	k.waiting = false;
 	if (looked) {
-		advance(trs80_time_ns()); // it looks, but not at that row
+		advance(); // it looks, but not at that row
 		return;
 	}
 	while (k.count) { // it does not look: it will find the keys as they are
-		take(trs80_time_ns());
+		take();
 	}
 	k.waiting = false;
 }
@@ -256,7 +267,7 @@ static void want(unsigned row, uint8_t value) {
 	}
 	if (k.count == QUEUE) { // nobody can have followed
 		while (k.count) {
-			take(0);
+			take();
 		}
 		k.waiting = false;
 	}

@@ -205,6 +205,25 @@ static void test_hold(void) {
 	CHECK_EQ(trs80_keyboard_read(0x01), 0);
 }
 
+// Free running the cycles count, however little time they take.
+static void test_hold_free(void) {
+	trs80_set_speed(TRS80_SPEED_FREE);
+	start_typing();
+	event(0x04, true);
+	event(0x04, false);
+	CHECK_EQ(trs80_keyboard_read(0x01), 0x02);
+	const uint64_t cycles = trs80_cycles();
+	while (trs80_cycles() - cycles < 90000) {
+		CHECK_EQ(trs80_keyboard_read(0x01), 0x02);
+		trs80_run(0);
+	}
+	while (trs80_cycles() - cycles < 101000) {
+		trs80_run(0);
+	}
+	CHECK_EQ(trs80_keyboard_read(0x01), 0);
+	trs80_set_speed(TRS80_SPEED_OWN);
+}
+
 // A program that looks at one row only, then one that does not look.
 static void test_not_seen(void) {
 	start_typing();
@@ -280,6 +299,7 @@ int main(void) {
 	RUN(test_held);
 	RUN(test_at_once);
 	RUN(test_hold);
+	RUN(test_hold_free);
 	RUN(test_not_seen);
 	RUN(test_row_7);
 	return tests_done();
