@@ -33,7 +33,9 @@ static const vtkeys_modes_t menu_modes; // ANSI, cursor keys ESC [ x: what SET-U
 static uint8_t menu_bytes[64];
 static unsigned menu_head, menu_tail; // the next to read, the next to write
 static panel_keys_t menu_decoder;
-static bool menu_requested; // the escape fired
+static bool menu_requested; // the escape fired, or a hot key
+static bool menu_dismissed; // the hot key again
+static bool reset_requested; // a hot key's
 
 static void menu_output(void *ctx, const uint8_t *data, size_t len) {
 	(void)ctx;
@@ -57,9 +59,37 @@ static void on_escape(void *ctx) {
 	menu_requested = true;
 }
 
+// A machine's hot keys going down, only noted here (inside usbkbd_poll);
+// their ups find nobody who saw the down. True: no key for anybody else.
+static bool hot_key(const key_event_t *ev) {
+	if (!cfg->machine || !cfg->machine->hot_keys || !ev->down) {
+		return false;
+	}
+	const bool menu = ev->usage == KEYROUTE_USAGE_F12 || ev->usage == KEYROUTE_USAGE_PAUSE;
+	if (mode == SHELL_MENU && menu) {
+		menu_dismissed = true;
+		return true;
+	}
+	if (keyroute_menu_open(&route)) {
+		return false;
+	}
+	if (menu) {
+		keyroute_menu(&route, true, ev->time_ms); // keys after it are the menu's
+		menu_requested = true;
+		return true;
+	}
+	if (ev->usage == KEYROUTE_USAGE_F11) {
+		reset_requested = true;
+		return true;
+	}
+	return false;
+}
+
 void shell_usb_key(void *ctx, const key_event_t *ev) {
 	(void)ctx;
-	keyroute_event(&route, ev);
+	if (!hot_key(ev)) {
+		keyroute_event(&route, ev);
+	}
 }
 
 static void clear_rows(unsigned from, unsigned to) {
@@ -364,7 +394,7 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 		if (cfg->machine->roms) {
 			lines[n++] = " M  the ROMs: pick their files and addresses, copy files from a USB stick";
 		}
-		lines[n++] = " W  reset the machine";
+		lines[n++] = cfg->machine->hot_keys ? " W  reset the machine (F11 does without the menu)" : " W  reset the machine";
 		if (cfg->machine->cold_boot) {
 			lines[n++] = " C  cold boot: the machine as from power-on";
 		}
@@ -683,7 +713,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 	cfg = config;
 	plat = platform;
 	menu_head = menu_tail = 0;
-	menu_requested = reset_due = fw_work = false;
+	menu_requested = menu_dismissed = reset_requested = reset_due = fw_work = false;
 	menu_message = NULL;
 	fw_platform.stick = plat->stick;
 	fw_platform.running = plat->firmware;
@@ -703,11 +733,18 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 shell_mode_t shell_poll(void) {
 	uint32_t now = plat->now();
 	keyroute_tick(&route, now); // the escape's hold
+	if (reset_requested) { // before a menu opened after it
+		reset_requested = false;
+		cfg->machine->reset();
+	}
 	if (menu_requested) {
 		menu_requested = false;
 		menu_message = NULL;
 		menu_open();
+	} else if (menu_dismissed && mode == SHELL_MENU) {
+		menu_close(NULL);
 	}
+	menu_dismissed = false;
 	uint8_t c = 0;
 	panel_key_t key = PANEL_KEY_NONE;
 	if (keyroute_menu_open(&route)) {

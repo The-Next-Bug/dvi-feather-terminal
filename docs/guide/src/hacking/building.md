@@ -189,6 +189,9 @@ the machine wrote. The escape's menu has more entries:
 | **U** | the firmware update |
 | **R** | restarts the board |
 
+For a machine whose keyboard has no such keys (`hot_keys`; the TRS-80)
+F11 is the reset and F12 or Pause the menu, without the escape.
+
 A new disk in a fixed drive (a hard disk), **S** with one mounted,
 replaced built-in disks and a formatted card all need the machine to start
 again: the menu says so, and resets it when it closes. Before an update is
@@ -468,7 +471,9 @@ US keyboard; the others are
 | Backspace, Tab | left and right arrow |
 | Caps Lock, Ctrl, F1-F3 | the Model 4's |
 | Shift + keypad 0 | Shift+0, the Model III's small letters |
-| Ctrl+Alt+Del, held 2 s | the menu: reset, cold boot, ROM, update |
+| F11 | the orange reset button: the ROM starts again, the RAM stays |
+| F12, Pause | the menu: reset, cold boot, ROM, update; again closes it |
+| Ctrl+Alt+Del, held 2 s | the menu too |
 
 The picture is in the mode the terminal's Display setting says (720x480 in
 place of 720x400, which is too low): 64x16 text as 1024x576 at 1024x600,

@@ -96,6 +96,11 @@ typedef struct {
 	// Its ROMs from the card (NULL: none): in their memory before guest_start,
 	// and before the cold boot (reset without one) after others were picked.
 	const romslots_config_t *roms;
+	// For a machine whose own keyboard has no F11, F12 or Pause: while it
+	// runs, F11 resets it and F12 or Pause opens the menu (and closes it), at
+	// once, as in the terminal. The machine never sees them; the escape works
+	// too.
+	bool hot_keys;
 } shell_machine_t;
 
 typedef struct {

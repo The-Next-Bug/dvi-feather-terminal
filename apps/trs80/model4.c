@@ -47,4 +47,5 @@ const shell_machine_t model4_machine = {
 	.reset = trs80_reset,
 	.cold_boot = trs80_cold_boot,
 	.roms = &roms,
+	.hot_keys = true,
 };

@@ -324,6 +324,65 @@ static void test_plain_guest(void) {
 	CHECK(!shown("test menu"));
 }
 
+// F11, F12 and Pause for a machine that has them not.
+static void test_hot_keys(void) {
+	static shell_machine_t hot;
+	hot = machine;
+	make_card(true);
+	card_in = true;
+	start(&hot); // another machine's: its own keys
+	key(RETURN);
+	key(KEYROUTE_USAGE_F11);
+	key(KEYROUTE_USAGE_F12);
+	key(KEYROUTE_USAGE_PAUSE);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(guest_keys, 3);
+	CHECK_EQ(resets, 0);
+
+	hot.hot_keys = true;
+	start(&hot);
+	key(KEYROUTE_USAGE_F12); // nothing on the start screen
+	CHECK_EQ(mode, SHELL_START);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 0);
+	key(KEYROUTE_USAGE_F11);
+	CHECK_EQ(resets, 1);
+	CHECK_EQ(mode, SHELL_GUEST);
+	key(KEYROUTE_USAGE_F12);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(shown("test menu") && shown("(F11 "));
+	key(KEYROUTE_USAGE_F11); // not over the menu
+	CHECK_EQ(resets, 1);
+	key(KEYROUTE_USAGE_F12);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK(!shown("test menu"));
+	key(KEYROUTE_USAGE_PAUSE);
+	CHECK_EQ(mode, SHELL_MENU);
+	type("d");
+	CHECK_EQ(mode, SHELL_DISKS);
+	key(KEYROUTE_USAGE_F12); // nor out of a panel
+	CHECK_EQ(mode, SHELL_DISKS);
+	key(ESC);
+	key(KEYROUTE_USAGE_PAUSE);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 1);
+	CHECK_EQ(guest_keys, 0);
+	// Both within a pass: the reset, then the menu, which has the next key.
+	event(KEYROUTE_USAGE_F11, true);
+	event(KEYROUTE_USAGE_F12, true);
+	event(RETURN, true);
+	mode = shell_poll();
+	CHECK_EQ(resets, 2);
+	CHECK_EQ(guest_keys, 0);
+	CHECK_EQ(mode, SHELL_GUEST); // Return closed it
+	event(KEYROUTE_USAGE_F11, false);
+	event(KEYROUTE_USAGE_F12, false);
+	event(RETURN, false);
+	hold_escape();
+	CHECK_EQ(mode, SHELL_MENU);
+}
+
 // A key on the start screen starts the machine with its card mounted and
 // its drives as saved; what it writes reaches the card by itself.
 static void test_machine_card(void) {
@@ -1029,6 +1088,7 @@ static void test_rom_copy_no_card(void) {
 
 int main(void) {
 	RUN(test_plain_guest);
+	RUN(test_hot_keys);
 	RUN(test_machine_card);
 	RUN(test_machine_disks);
 	RUN(test_machine_check_card);

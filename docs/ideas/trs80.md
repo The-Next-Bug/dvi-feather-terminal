@@ -215,7 +215,9 @@ them, and their keys are ORed together:
   Ctrl, which the ROM looks at only with another key down, are not waited
   for: they come 20,000 cycles (10 ms at 2 MHz) before the key.
 - Chosen here: Esc is Break, Home (and the keypad's Num Lock/Clear) is
-  Clear, Backspace is left, Tab right. The menu stays Ctrl+Alt+Del held. The
+  Clear, Backspace is left, Tab right. F11 is the reset button and F12 or Pause the menu, as in the
+  terminal (user, 2026-12-13): no TRS-80 has those keys. The menu is on
+  Ctrl+Alt+Del held as well. The
   Model 4's ROM passes over the characters the keyboard has no key for
   ([ \ ] ^ _ and their shifted ones); LS-DOS is said to take them.
 

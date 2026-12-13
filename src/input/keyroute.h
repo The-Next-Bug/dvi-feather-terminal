@@ -35,6 +35,8 @@
 
 #define KEYROUTE_USAGE_DELETE 0x4c // the Delete key (Del)
 #define KEYROUTE_USAGE_F11 0x44
+#define KEYROUTE_USAGE_F12 0x45
+#define KEYROUTE_USAGE_PAUSE 0x48
 #define KEYROUTE_ESCAPE_HOLD_MS 2000
 
 typedef struct {

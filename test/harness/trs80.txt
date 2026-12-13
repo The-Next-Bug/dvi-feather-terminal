@@ -49,3 +49,12 @@ wait "STARTS: 2" 100
 hold ctrl+alt+del 2100
 key c
 wait "STARTS: 1" 100
+
+# The same from the keys the Model 4 has not
+key f11
+wait "STARTS: 2" 100
+key f12
+expect "The machine stands still"
+key pause
+run 100
+absent "The machine stands still"
