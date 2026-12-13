@@ -60,6 +60,13 @@ expect "TRS-80 settings"
 expect "< 1024x600 >"
 expect "< the program's choice, 2 or 4 MHz >"
 expect "< never >"
+key down 4
+key left
+expect "< free running: may not work correctly >"
+shot trs80-free
+key esc
+run 200
+key v
 key down
 key right
 shot trs80-settings

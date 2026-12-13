@@ -205,70 +205,22 @@ static void test_hold(void) {
 	CHECK_EQ(trs80_keyboard_read(0x01), 0);
 }
 
-// Free running: at the program's speed while a key is down, as the ROM counts
-// its looks at one until it repeats it. Not for Shift.
-static void run_free(unsigned ms) {
-	for (; ms; --ms) {
-		now_us += 1000;
-		for (unsigned i = 0; i < 4; ++i) {
-			trs80_run(0);
-		}
-	}
-}
-
+// Free running the cycles count, however little time they take.
 static void test_hold_free(void) {
 	trs80_set_speed(TRS80_SPEED_FREE);
 	start_typing();
-	run_free(10);
-	uint64_t cycles = trs80_cycles();
-	run_free(100);
-	const uint64_t free_cycles = trs80_cycles() - cycles;
-	CHECK(free_cycles > 100 * 4 * TRS80_FAST_KHZ);
-	event(0xe1, true);
-	CHECK_EQ(trs80_keyboard_read(0x80), 0x01);
-	cycles = trs80_cycles();
-	run_free(100);
-	CHECK(trs80_cycles() - cycles >= free_cycles - 100);
-	event(0xe1, false);
-	(void)trs80_keyboard_read(0x80);
-	run_free(20);
-
-	event(0x04, true);
-	CHECK_EQ(trs80_keyboard_read(0x01), 0x02);
-	CHECK_EQ(trs80_khz(), 0); // the setting's
-	cycles = trs80_cycles();
-	run_free(100);
-	uint64_t done = trs80_cycles() - cycles;
-	CHECK(done > 99 * TRS80_SLOW_KHZ && done < 101 * TRS80_SLOW_KHZ);
-	event(0x04, false);
-	CHECK_EQ(trs80_keyboard_read(0x01), 0);
-	cycles = trs80_cycles();
-	run_free(100);
-	CHECK(trs80_cycles() - cycles >= free_cycles - 100);
-
-	// Let go at once, it is still held as long as the program needs.
 	event(0x04, true);
 	event(0x04, false);
 	CHECK_EQ(trs80_keyboard_read(0x01), 0x02);
-	run_free(48);
-	CHECK_EQ(trs80_keyboard_read(0x01), 0x02);
-	run_free(3);
+	const uint64_t cycles = trs80_cycles();
+	while (trs80_cycles() - cycles < 90000) {
+		CHECK_EQ(trs80_keyboard_read(0x01), 0x02);
+		trs80_run(0);
+	}
+	while (trs80_cycles() - cycles < 101000) {
+		trs80_run(0);
+	}
 	CHECK_EQ(trs80_keyboard_read(0x01), 0);
-
-	// A reset and a set speed with a key down.
-	event(0x04, true);
-	run_free(20);
-	CHECK_EQ(trs80_keyboard_read(0x01), 0x02);
-	trs80_reset();
-	cycles = trs80_cycles();
-	run_free(100);
-	done = trs80_cycles() - cycles;
-	CHECK(done > 99 * TRS80_SLOW_KHZ && done < 101 * TRS80_SLOW_KHZ);
-	trs80_set_speed(8000);
-	cycles = trs80_cycles();
-	run_free(100);
-	done = trs80_cycles() - cycles;
-	CHECK(done > 99 * 8000 && done < 101 * 8000);
 	trs80_set_speed(TRS80_SPEED_OWN);
 }
 

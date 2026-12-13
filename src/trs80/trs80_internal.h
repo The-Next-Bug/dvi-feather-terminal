@@ -44,11 +44,6 @@ uint64_t trs80_cycles(void);
 void trs80_keyboard_init(void);
 uint8_t trs80_keyboard_read(uint8_t rows);
 void trs80_keyboard_tick(void);
-// Whether the program sees a key down, Shift and Ctrl apart.
-bool trs80_keyboard_down(void);
-
-// The speed is to be another now, also within a run.
-void trs80_speed_changed(void);
 // The matrix itself, for the tests: row 0-7 has these keys down at once.
 void trs80_key_row(unsigned row, uint8_t down);
 
