@@ -62,6 +62,8 @@ target_include_directories(docgen PRIVATE ${SRC} ${SRC}/video ${CMAKE_CURRENT_LI
 target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(runner dvt_runner)
+# Never with dvt_machine: both have z80pack's CPU, whose state is globals.
+unit_test(trs80 dvt_trs80)
 unit_test(hidkeys dvt_input)
 unit_test(keyroute dvt_input)
 unit_test(vtkeys dvt_term)
