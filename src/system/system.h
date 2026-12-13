@@ -83,7 +83,8 @@ void system_start(const system_config_t *config, system_start_t *start);
 // (system_serial_apply). system_rtc: the time from the board's RTC chip
 // (rtc_init); without it the clock starts at rtc.h's default date.
 // system_sound: the DAC by the Sound setting (audio_set_fitted,
-// bell_init); without it bell_ring is silent. system_modem: the WiFi
+// bell_init), with the Bell and Sound chip levels; without it bell_ring is
+// silent. system_modem: the WiFi
 // modem's control lines (modem_lines_init, WIFI_MODEM boards).
 void system_serial(const settings_t *s);
 void system_rtc(void);

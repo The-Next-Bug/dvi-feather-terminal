@@ -38,6 +38,7 @@ static pio_program_t program;
 static bool ready;   // bell_init has run: the clocks are final
 static bool fitted = true; // the Sound DAC setting
 static bool ay_attached;
+static speaker_t *speaker; // a machine's, or NULL
 static volatile uint32_t busy_us; // in audio_irq, since boot
 static uint8_t level = SETTINGS_BELL_DEFAULT, ay_level = SETTINGS_SOUND_DEFAULT;
 static uint8_t stereo = SETTINGS_STEREO_MONO;
@@ -113,7 +114,7 @@ static void build_program(void) {
 
 static void apply_levels(void) {
 	mix.bell_amp = (int16_t)amplitudes[level];
-	mix.ay_gain = ay_gains[ay_level];
+	mix.ay_gain = mix.speaker_gain = ay_gains[ay_level];
 }
 
 static void start(void) {
@@ -155,6 +156,7 @@ static void start(void) {
 	ay.stereo = stereo;
 	apply_levels();
 	mix.ay = ay_attached ? &ay : NULL;
+	mix.speaker = speaker;
 	for (unsigned i = 0; i < 2; ++i) {
 		mixer_fill(&mix, blocks[i], BLOCK); // silence
 		dma_channel_config d = dma_channel_get_default_config((uint)dma[i]);
@@ -258,6 +260,11 @@ void audio_attach_ay(bool on) {
 	}
 }
 
+void audio_attach_speaker(speaker_t *s) {
+	speaker = s;
+	mix.speaker = s; // a plain store: the interrupt reads it per block
+}
+
 void audio_ay_write(uint8_t reg, uint8_t value) {
 	if (running()) {
 		ay_write(&ay, reg, value);
@@ -286,6 +293,10 @@ bool bell_present(void) {
 
 void audio_attach_ay(bool on) {
 	(void)on;
+}
+
+void audio_attach_speaker(struct speaker *s) {
+	(void)s;
 }
 
 void audio_set_fitted(bool on) {

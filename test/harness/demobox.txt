@@ -37,14 +37,24 @@ expect "from its ROM, version 1.1."
 expect "C000: a line from the option ROM"
 expect "Resets since the cold boot: 0; cold boots: 1"
 expect "started from 1 time"
+silence 500
+record demobox
 type "hello, from the host."
 key return
+tone 523 200
+tone 659 200
+tone 784 200
+tone 1047 200
+run 300
+record
+silence 200
 type "not yet written"
 run 2000
 shot demobox
 
-# The menu: time stands still under it
+# The menu: time stands still under it, and it is silent
 hold ctrl+alt+del 2100
+silence 500
 expect "The machine stands still"
 shot demobox-menu
 key w

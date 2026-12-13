@@ -16,6 +16,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `settings`, `setup` | the settings records, SET-UP and its panels |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |
 | `ay` | the AY-3-8910: tones, noise, envelopes, levels, stereo, tunes |
+| `speaker` | a machine's speaker: tones and pulse widths as samples, pauses, two clocks that differ |
 | `xonxoff` | XON/XOFF decisions |
 | `sdformat`, `xfer`, `usbvol` | card formats, port 0Ah's files, which stick is `USB:` |
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
@@ -39,13 +40,13 @@ under `#if DVT_TESTING`, in its header too; only the test build defines
 The harness (`test/harness`) runs a machine in [the
 shell](building.md#a-machine-in-the-shell) on the host, with a simulated
 SD card, USB stick, keyboard and clock, as a script says, and writes the
-picture the DVI output would show:
+picture the DVI output would show and the sound the DAC would get:
 
 ```sh
 scripts/harness.sh test/harness/demobox.txt
 ```
 
-puts its pictures in `build/harness` as PNGs. When something in the script
+puts its pictures in `build/harness` as PNGs, its recordings as WAVs. When something in the script
 fails it stops, says in which line, and prints the screen as text. The same
 script always does the same: time passes only as it says, and minutes take
 no time.
@@ -80,12 +81,17 @@ shot menu
 | `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
 | `shot NAME` | writes the picture |
 | `text` | prints the screen as text |
+| `tone HZ MS` | lets time pass until a tone of HZ sounds; fails if none does in MS milliseconds |
+| `silence MS` | lets MS milliseconds pass; fails if anything sounds |
+| `record [NAME]` | records the sound from now on to `NAME.wav`, until the next `record` or the script's end |
 
 The machine is switched on by the first command that needs it. A `FILE` is
 one of the machine's (the demo machine's ROMs; another directory can be
 given after the script), and `FILE=PATH` puts it under another name or in a
 directory. `expect` looks at the machine's whole screen, also under the
-menu, and at the shell's rows that show.
+menu, and at the shell's rows that show. `tone` wants a tone that makes up
+most of the sound for 48 ms, right to about 10 Hz. The sound is as loud as
+the machine makes it, whatever the board's settings.
 
 A machine is an entry in `test/harness/machines.c`: what its `main.c` on a
 board gives the shell. A script run by `scripts/test.sh` is an `add_test`

@@ -5,6 +5,8 @@
 require fwupdate_commit_image core1_main dma_irq video_init
 require nvflash_retime nvflash_erase nvflash_program
 
+# Its audio interrupt, on boards with a DAC, is a platform root.
+
 # The guest's composer: core 1 calls it through video_guest_t's pointer,
 # which the check cannot follow.
 root gfx_cells_line

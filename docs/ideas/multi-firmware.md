@@ -195,10 +195,11 @@ would be a separate project.
   it: a PC firmware may want a larger cluster map, in PSRAM). Drives are
   asked for a sector with its attributes, never for a file offset, so a
   machine that needs a richer image can put one behind that.
-- P9 Sound as a timed stream: the mixer knows the bell and the AY.
-  Needed: a sample-source interface, and timestamped 1-bit edges (Model
-  4 port 90h; the PC speaker through the timer chip and port 61h) turned
-  into PCM. The Sock has no DAC and stays silent for now (user,
+- P9 Sound as a timed stream: built (bd c0e.9.1-.3, src/sound/speaker.h).
+  An output level with the machine's time becomes samples when it changes,
+  not a queue of edges, so its memory is fixed (2 KB, 32 ms). The Model
+  4's port 90h and the PC speaker (the timer chip and port 61h) are their
+  machines' work on top of it. The Sock has no DAC and stays silent for now (user,
   2026-12-13; PWM audio on a free GPIO would be the way).
 - P10 Machine shell UI and test harness. Built (c0e.10.1): one mount
   panel for every machine (drivepanel), the drives described as slots, as

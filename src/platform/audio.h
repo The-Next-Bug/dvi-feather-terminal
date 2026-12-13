@@ -5,18 +5,22 @@
 // DAC (BOARD_AUDIO_I2S_*), two DMA channels taking turns over two blocks
 // of MIXER_MAX_FRAMES frames (8 ms at 32 kHz), each refilled by mixer.c
 // from DMA_IRQ_1 on core 0 while the other plays, so neither the main
-// loop nor a Z80 slice can starve it. The bell (bell.h) and the
-// AY-3-8910 (bd 1ls.18.4) are its sources. Set up by bell_init.
+// loop nor a Z80 slice can starve it. The bell (bell.h), the AY-3-8910
+// (bd 1ls.18.4) and a machine's speaker (bd c0e.9) are its sources. Set up
+// by bell_init.
 
 #include <stdbool.h>
 #include <stdint.h>
+
+struct speaker; // speaker.h's speaker_t
 
 // The Sound DAC setting: not fitted gives everything back (PIO, DMA, the
 // interrupt; the pins left as inputs): the bell is silent, the AY's ports
 // read 0xFF. Before bell_init, or any time after (core 0).
 void audio_set_fitted(bool on);
 bool audio_fitted(void);
-// The Sound chip setting: the AY's level, 0 (silent) to SETTINGS_SOUND_MAX.
+// The Sound chip setting: the AY's and the speaker's level, 0 (silent) to
+// SETTINGS_SOUND_MAX.
 void audio_set_ay_level(uint8_t level);
 // The Stereo setting (SETTINGS_STEREO_* = AY_STEREO_*): the AY's layout
 // unless the program picks one (MACHINE_AY_STEREO).
@@ -35,5 +39,9 @@ void audio_attach_ay(bool on);
 // writes are dropped and reads give 0xFF (no chip).
 void audio_ay_write(uint8_t reg, uint8_t value);
 uint8_t audio_ay_read(uint8_t reg);
+
+// A machine's speaker (speaker_init done), played from then on; NULL: none.
+// Without a DAC nothing reads it, which it can take.
+void audio_attach_speaker(struct speaker *s);
 
 #endif

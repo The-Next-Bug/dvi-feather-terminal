@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+_Static_assert((uint64_t)MIXER_RATE * SPEAKER_SAMPLE_NS == 1000000000u, "the speaker's samples are the mixer's");
+
 void mixer_init(mixer_t *m) {
 	memset(m, 0, sizeof *m);
 }
@@ -26,12 +28,22 @@ void mixer_fill(mixer_t *m, uint32_t *out, unsigned frames) {
 	if (ay_on) {
 		ay_render(ay, m->ay_out, frames);
 	}
-	int32_t gain = m->ay_gain;
+	speaker_t *speaker = m->speaker;
+	int32_t *mono = (int32_t *)out; // its samples, until a frame's word takes their place
+	if (speaker) {
+		speaker_render(speaker, mono, frames);
+	}
+	int32_t gain = m->ay_gain, speaker_gain = m->speaker_gain;
 	for (unsigned f = 0; f < frames; ++f) {
 		int32_t left = 0, right = 0;
 		if (ay_on) {
 			left = (m->ay_out[2 * f] * gain) >> 15;
 			right = (m->ay_out[2 * f + 1] * gain) >> 15;
+		}
+		if (speaker) {
+			int32_t s = (mono[f] * speaker_gain) >> 15;
+			left += s;
+			right += s;
 		}
 		if (m->bell_left) {
 			int32_t b = m->bell_phase < MIXER_BELL_PERIOD / 2 ? m->bell_amp : -m->bell_amp;

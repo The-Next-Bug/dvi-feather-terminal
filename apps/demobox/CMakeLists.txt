@@ -23,6 +23,7 @@ target_link_libraries(demobox
   dvt_runner
   dvt_screen
   dvt_settings
+  dvt_sound
   dvt_storage
   dvt_system
   dvt_term
@@ -32,6 +33,7 @@ target_link_libraries(demobox
   fatfs
   hardware_dma
   hardware_flash
+  hardware_pio
   hardware_spi
   hardware_vreg
   hardware_watchdog

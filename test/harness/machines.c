@@ -21,6 +21,7 @@ static const harness_machine_t demobox = {
 	.character = demobox_char,
 	.cols = DEMOBOX_COLS,
 	.rows = DEMOBOX_ROWS,
+	.speaker = demobox_speaker,
 };
 
 const harness_machine_t *const harness_machines[] = {&demobox, NULL};

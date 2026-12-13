@@ -128,6 +128,8 @@ gfx_cells_t *demobox_video(unsigned w, unsigned h, unsigned bottom) {
 static runner_t runner;
 static runner_event_t tick_event;
 static uint32_t ticks, resets, cold_boots;
+static speaker_t speaker;
+static runner_event_t speaker_event;
 static char note[NOTE_MAX + 1]; // being typed; a reset keeps it, as memory
 static unsigned note_len;
 
@@ -138,6 +140,52 @@ static bool notes_there;
 // Its memory's copy of the fixed disk's first sector.
 static uint8_t hard[HARD_SECTOR];
 static const char hard_magic[8] = "DEMOBOX";
+
+// ---- its speaker: on or off, switched by an event as a timer chip would
+
+typedef struct {
+	uint16_t hz, ms; // whole periods of it; hz 0 ends a sound
+} tone_t;
+static const tone_t click[] = {{1000, 1}, {0, 0}};
+static const tone_t written[] = {{523, 80}, {659, 80}, {784, 80}, {1047, 240}, {0, 0}}; // C E G C
+
+static const tone_t *tones;  // what comes after this one
+static unsigned changes;     // left of this one, the next to 1 if even
+static uint32_t half_ns;
+
+speaker_t *demobox_speaker(void) {
+	return &speaker;
+}
+
+// The event's own time, not the time it is called: that is in steps of the
+// main loop's passes.
+static void on_speaker(void) {
+	const uint64_t at = speaker_event.at;
+	if (!changes) {
+		if (!tones->hz) {
+			return;
+		}
+		half_ns = 500000000u / tones->hz;
+		changes = 2u * (tones->hz * tones->ms / 1000u);
+		++tones;
+	}
+	speaker_level(&speaker, at, changes % 2 ? 0 : SPEAKER_ONE);
+	--changes;
+	runner_at(&runner, &speaker_event, at + half_ns, 0);
+}
+
+static void play(const tone_t *sound) {
+	tones = sound;
+	changes = 0;
+	runner_at(&runner, &speaker_event, runner.time_ns, 0);
+}
+
+static void quiet(void) {
+	runner_cancel(&runner, &speaker_event);
+	speaker_level(&speaker, runner.time_ns, 0);
+}
+
+// ---- what it draws
 
 static void draw_time(void) {
 	char text[DEMOBOX_COLS + 1];
@@ -211,8 +259,8 @@ static void notes_read(void) {
 }
 
 // Return: the note on the floppy, after the last; with no room the oldest
-// goes.
-static void note_write(void) {
+// goes. False if it could not be written.
+static bool note_write(void) {
 	unsigned i = 0;
 	while (i < DEMOBOX_NOTES && notes[i][0]) {
 		++i;
@@ -231,6 +279,7 @@ static void note_write(void) {
 			(const uint8_t *)notes[from], NULL);
 	}
 	draw_notes(status);
+	return status == DRIVES_ST_OK;
 }
 
 static void on_tick(void) {
@@ -267,6 +316,7 @@ void demobox_key(void *ctx, const key_event_t *ev) {
 }
 
 static void type(uint8_t usage) {
+	const unsigned len = note_len;
 	char c = 0;
 	if (usage >= USAGE_A && usage < USAGE_1) {
 		c = (char)('A' + usage - USAGE_A);
@@ -283,12 +333,19 @@ static void type(uint8_t usage) {
 	} else if (usage == USAGE_BACKSPACE && note_len) {
 		note[--note_len] = 0;
 	} else if (usage == USAGE_RETURN && note_len && notes_there) {
-		note_write();
+		if (note_write()) {
+			play(written);
+		}
 		memset(note, 0, sizeof note);
 		note_len = 0;
+		draw_note();
+		return;
 	}
 	if (c && note_len < NOTE_MAX) {
 		note[note_len++] = c;
+	}
+	if (note_len != len && !speaker_event.queued) { // over a tune the keys are silent
+		play(click);
 	}
 	draw_note();
 }
@@ -346,6 +403,7 @@ static void boot_roms(void) {
 }
 
 static void boot(void) {
+	quiet();
 	for (unsigned row = 0; row < DEMOBOX_ROWS; ++row) {
 		put_line(0, row, "", TEXT);
 	}
@@ -383,6 +441,9 @@ void demobox_start(uint64_t (*clock_us)(void)) {
 	runner_init(&runner, &cpu);
 	memset(&tick_event, 0, sizeof tick_event);
 	tick_event.fn = on_tick;
+	memset(&speaker_event, 0, sizeof speaker_event);
+	speaker_event.fn = on_speaker;
+	speaker_init(&speaker);
 	cold_boots = 0;
 	cold_boot();
 }
@@ -393,6 +454,7 @@ void demobox_run(uint32_t max_us) {
 		keys_head = (keys_head + 1) % sizeof keys;
 	}
 	runner_run(&runner, max_us);
+	speaker_advance(&speaker, runner.time_ns);
 	gfx_cells_refresh(&cells);
 }
 

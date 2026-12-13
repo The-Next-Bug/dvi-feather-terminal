@@ -165,6 +165,99 @@ static void test_time(void) {
 	CHECK(shown("Running for 1.0 s")); // one timer, not two
 }
 
+// ---- its speaker, read as the audio engine does
+
+static int32_t heard[64000];
+static unsigned heard_n;
+
+static void listen_ms(unsigned ms) {
+	for (unsigned i = 0; i < ms / 8; ++i) {
+		now_us += 8000;
+		demobox_run(8000);
+		speaker_render(demobox_speaker(), heard + heard_n, 256);
+		heard_n += 256;
+	}
+}
+
+static unsigned rises(unsigned from, unsigned to) {
+	unsigned n = 0;
+	bool low = false;
+	for (unsigned f = from; f < to; ++f) {
+		if (low && heard[f] > SPEAKER_ONE / 8) {
+			low = false;
+			++n;
+		} else if (heard[f] < -SPEAKER_ONE / 8) {
+			low = true;
+		}
+	}
+	return n;
+}
+
+static unsigned first_sound(void) {
+	unsigned f = 0;
+	while (f < heard_n && !heard[f]) {
+		++f;
+	}
+	return f;
+}
+
+// A click a character, C E G C for a note written; a reset ends it, and the
+// menu (the machine not run) holds it.
+static void test_sound(void) {
+	make_card();
+	switch_on();
+	heard_n = 0;
+	listen_ms(200);
+	CHECK_EQ(first_sound(), heard_n);
+	type("a");
+	listen_ms(400);
+	unsigned at = first_sound();
+	CHECK(at >= 200 * 32 && at < 250 * 32); // within 50 ms
+	CHECK(heard[at + 4] > SPEAKER_ONE / 2);
+	CHECK_EQ(heard[heard_n - 1], 0);
+	key(0x3a); // F1: nothing to it
+	heard_n = 0;
+	listen_ms(200);
+	CHECK_EQ(first_sound(), heard_n);
+
+	heard_n = 0;
+	type("\r");
+	listen_ms(800);
+	at = first_sound();
+	static const struct {
+		unsigned ms, hz;
+	} tune[] = {{0, 523}, {80, 659}, {160, 784}, {240, 1047}, {320, 1047}};
+	for (unsigned i = 0; i < sizeof tune / sizeof tune[0]; ++i) {
+		unsigned from = at + (tune[i].ms + 10) * 32, want = tune[i].hz * 60 / 1000;
+		unsigned got = rises(from, from + 60 * 32);
+		CHECK(got + 1 >= want && got <= want + 1);
+	}
+	CHECK_EQ(rises(at + 500 * 32, heard_n), 0);
+	CHECK_EQ(heard[heard_n - 1], 0);
+
+	type("b\r");
+	listen_ms(80);
+	demobox_machine.reset();
+	listen_ms(80); // what was on its way
+	heard_n = 0;
+	listen_ms(300);
+	CHECK_EQ(heard[heard_n - 1], 0);
+	CHECK_EQ(rises(0, heard_n), 0);
+
+	type("c\r");
+	listen_ms(100);
+	for (unsigned i = 0; i < 100; ++i) { // the menu
+		speaker_render(demobox_speaker(), heard, 256);
+	}
+	CHECK_EQ(heard[0], 0);
+	CHECK_EQ(heard[255], 0);
+	now_us += 800000;
+	heard_n = 0;
+	listen_ms(800);
+	CHECK(rises(0, heard_n) > 200); // the rest of it: most of the last C
+	CHECK_EQ(heard[heard_n - 1], 0);
+}
+
 static void test_disks(void) {
 	make_card();
 	switch_on();
@@ -233,6 +326,7 @@ static void test_video(void) {
 int main(void) {
 	RUN(test_roms);
 	RUN(test_time);
+	RUN(test_sound);
 	RUN(test_disks);
 	RUN(test_video);
 	drives_unmount_all();

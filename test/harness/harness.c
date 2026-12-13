@@ -1,6 +1,7 @@
 #include "harness.h"
 
 #include <errno.h>
+#include <math.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +9,7 @@
 #include "diskcard.h"
 #include "diskio_ram.h"
 #include "ff.h"
+#include "mixer.h"
 #include "palette.h"
 #include "panel.h"
 #include "picture.h"
@@ -111,6 +113,98 @@ static const shell_platform_t host = {
 	.commit = commit,
 };
 
+// ---- the sound, as audio.c makes it: a block every 8 ms
+
+#define BLOCK MIXER_MAX_FRAMES
+#define BLOCK_US (BLOCK * 1000000ull / MIXER_RATE)
+#define HEARD_BLOCKS 6u // looked at for a tone: 48 ms
+#define HEARD (HEARD_BLOCKS * BLOCK)
+#define QUIET 16 // of 32767: no sound
+
+static mixer_t mix;
+static uint64_t sound_at; // when the next block is due
+static int16_t heard[HEARD]; // the last blocks, both sides' average, in a ring
+static unsigned blocks; // since the script's start
+static FILE *wav;
+static char wav_path[512];
+static uint32_t wav_frames;
+
+static void put_le(uint8_t *p, uint32_t v, unsigned bytes) {
+	for (; bytes--; v >>= 8) {
+		*p++ = (uint8_t)v;
+	}
+}
+
+// The header, for the frames there are: 16 bits, stereo.
+static bool wav_header(void) {
+	uint8_t h[44] = "RIFF....WAVEfmt ";
+	put_le(h + 4, 36 + 4 * wav_frames, 4);
+	put_le(h + 16, 16, 4);
+	put_le(h + 20, 1, 2);
+	put_le(h + 22, 2, 2);
+	put_le(h + 24, MIXER_RATE, 4);
+	put_le(h + 28, 4 * MIXER_RATE, 4);
+	put_le(h + 32, 4, 2);
+	put_le(h + 34, 16, 2);
+	memcpy(h + 36, "data", 4);
+	put_le(h + 40, 4 * wav_frames, 4);
+	return fseek(wav, 0, SEEK_SET) == 0 && fwrite(h, sizeof h, 1, wav) == 1;
+}
+
+static bool wav_close(void) {
+	if (!wav) {
+		return true;
+	}
+	bool ok = wav_header() && !ferror(wav);
+	ok = fclose(wav) == 0 && ok;
+	wav = NULL;
+	return ok || fail("cannot write %s", wav_path);
+}
+
+static void sound_due(void) {
+	for (; now_us >= sound_at; sound_at += BLOCK_US) {
+		uint32_t words[BLOCK];
+		uint8_t bytes[4 * BLOCK];
+		mixer_fill(&mix, words, BLOCK);
+		for (unsigned f = 0; f < BLOCK; ++f) {
+			int16_t left = (int16_t)(words[f] >> 16), right = (int16_t)words[f];
+			heard[blocks % HEARD_BLOCKS * BLOCK + f] = (int16_t)((left + right) / 2);
+			put_le(bytes + 4 * f, (uint16_t)left, 2);
+			put_le(bytes + 4 * f + 2, (uint16_t)right, 2);
+		}
+		++blocks;
+		if (wav) { // an error shows when it is closed
+			wav_frames += (uint32_t)fwrite(bytes, 4, BLOCK, wav);
+		}
+	}
+}
+
+static bool block_silent(unsigned block) {
+	for (unsigned f = 0; f < BLOCK; ++f) {
+		if (abs(heard[block % HEARD_BLOCKS * BLOCK + f]) >= QUIET) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// Whether more than half of what was heard, its power, is at hz: a square
+// wave has 81 % there. Only what is within about 10 Hz of it counts.
+static bool tone_heard(unsigned hz) {
+	double sum = 0, power = 0, re = 0, im = 0;
+	for (unsigned f = 0; f < HEARD; ++f) {
+		sum += heard[f];
+	}
+	for (unsigned f = 0; f < HEARD; ++f) {
+		double v = heard[(blocks * BLOCK + f) % HEARD] - sum / HEARD; // the oldest first
+		double angle = 2 * 3.14159265358979 * hz * f / MIXER_RATE;
+		power += v * v;
+		re += v * cos(angle);
+		im += v * sin(angle);
+	}
+	return power > (double)QUIET * QUIET * HEARD && 2 * (re * re + im * im) / HEARD > power / 2;
+}
+
 // ---- the program, as a machine's main.c has it
 
 #define ROWS_STATUS (1u << SHELL_STATUS_ROW)
@@ -125,6 +219,7 @@ static uint32_t frames;
 static void machine_start(void) {
 	machine->start(clock_us);
 	machine->video(&guest, raster_width(), raster_height(), raster_row_height());
+	mix.speaker = machine->speaker ? machine->speaker() : NULL;
 	text_rows = ROWS_STATUS;
 	running = true;
 }
@@ -160,6 +255,7 @@ static void power_on(void) {
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
 	};
 	running = restarting = false;
+	mix.speaker = NULL;
 	on = true;
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	drives_init(machine->disks);
@@ -183,6 +279,7 @@ static void pass(void) {
 	if (now_us < end) {
 		now_us = end;
 	}
+	sound_due();
 }
 
 static void run_ms(uint32_t ms) {
@@ -594,6 +691,57 @@ static bool do_shot(char **words, unsigned n) {
 	return picture_write(&picture, path) || fail("%s: %s", path, strerror(errno));
 }
 
+static bool do_tone(char **words, unsigned n) {
+	uint32_t hz, ms;
+	(void)n;
+	if (!number(words[0], MIXER_RATE / 2, &hz) || !number(words[1], ALL_MS, &ms)) {
+		return false;
+	}
+	const uint64_t end = now_us + ms * 1000ull;
+	while (!tone_heard(hz)) {
+		if (now_us >= end) {
+			return fail("no tone of %lu Hz in %lu ms", (unsigned long)hz, (unsigned long)ms);
+		}
+		pass();
+	}
+	return true;
+}
+
+static bool do_silence(char **words, unsigned n) {
+	uint32_t ms;
+	(void)n;
+	if (!number(words[0], ALL_MS, &ms)) {
+		return false;
+	}
+	const uint64_t start = now_us, end = now_us + ms * 1000ull;
+	while (now_us < end) {
+		unsigned block = blocks;
+		pass();
+		for (; block < blocks; ++block) {
+			if (!block_silent(block)) {
+				return fail("a sound after %lu ms", (unsigned long)((now_us - start) / 1000));
+			}
+		}
+	}
+	return true;
+}
+
+static bool do_record(char **words, unsigned n) {
+	if (!wav_close()) {
+		return false;
+	}
+	if (!n) {
+		return true;
+	}
+	if (strchr(words[0], '/')) {
+		return fail("record: a name, not a path: %s", words[0]);
+	}
+	snprintf(wav_path, sizeof wav_path, "%s/%s.wav", options->out, words[0]);
+	wav = fopen(wav_path, "wb");
+	wav_frames = 0;
+	return (wav && wav_header()) || fail("%s: %s", wav_path, strerror(errno));
+}
+
 static bool do_text(char **words, unsigned n) {
 	(void)words;
 	(void)n;
@@ -639,6 +787,9 @@ static const struct {
 	{"absent", 1, 1, true, do_absent},
 	{"shot", 1, 1, true, do_shot},
 	{"text", 0, 0, true, do_text},
+	{"tone", 2, 2, true, do_tone},
+	{"silence", 1, 1, true, do_silence},
+	{"record", 0, 1, true, do_record},
 };
 
 // line's words, its text cut up for them.
@@ -714,6 +865,11 @@ bool harness_run(const char *script, const harness_options_t *o) {
 	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	now_us = 1000000;
 	frames = 0;
+	mixer_init(&mix);
+	mix.speaker_gain = 32767; // as the machine makes it: the board's setting is not here
+	sound_at = now_us + BLOCK_US;
+	memset(heard, 0, sizeof heard);
+	blocks = 0;
 	bool ok = true;
 	line_no = 0;
 	while (ok && *script) {
@@ -721,12 +877,20 @@ bool harness_run(const char *script, const harness_options_t *o) {
 		size_t n = strcspn(script, "\n");
 		++line_no;
 		if (n >= sizeof line) {
-			return fail("the line is too long");
+			ok = fail("the line is too long");
+			break;
 		}
 		memcpy(line, script, n);
 		line[n] = '\0';
 		ok = command(line);
 		script += n + (script[n] == '\n');
 	}
-	return ok;
+	if (ok) {
+		return wav_close();
+	}
+	char why[sizeof error_text]; // the script's error, not the file's
+	memcpy(why, error_text, sizeof why);
+	wav_close();
+	memcpy(error_text, why, sizeof why);
+	return false;
 }

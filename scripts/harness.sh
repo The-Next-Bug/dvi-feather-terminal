@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run a machine in the shell on this host from a script (test/harness,
-# bd c0e.10.4; the guide's hacking/tests.md): its pictures as PNGs.
+# bd c0e.10.4; the guide's hacking/tests.md): its pictures as PNGs, its
+# recordings as WAVs.
 #   scripts/harness.sh SCRIPT [FILES]
 # FILES: the directory for the files SCRIPT names (default: the machine's).
 #
@@ -36,6 +37,13 @@ if compgen -G "$ppm/*.ppm" >/dev/null; then
   python3 -I docs/guide/gen/ppm2png.py "$ppm"/*.ppm "$OUT_DIR"
   for f in "$ppm"/*.ppm; do
     echo "$OUT_DIR/$(basename "$f" .ppm).png"
+  done
+fi
+if compgen -G "$ppm/*.wav" >/dev/null; then
+  mkdir -p "$OUT_DIR"
+  for f in "$ppm"/*.wav; do
+    cp "$f" "$OUT_DIR/"
+    echo "$OUT_DIR/$(basename "$f")"
   done
 fi
 exit "$status"

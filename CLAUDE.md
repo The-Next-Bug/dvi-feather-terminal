@@ -339,9 +339,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   Run the machine only when `shell_poll` returned `SHELL_GUEST`.
 - **Host harness** (`test/harness`, bd c0e.10.4): runs a machine in the
   real shell from a script (keys, card, stick, simulated time), checks
-  text and writes the picture the output would show; a new machine is an
-  entry in `machines.c`. `test/picture.c` composes as `video.c` does
-  (change both); docgen uses it too.
+  text and sound (tones, silence, WAVs) and writes the picture the output
+  would show; a new machine is an entry in `machines.c`. `test/picture.c`
+  composes as `video.c` does (change both); docgen uses it too.
 - **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
   ROMs by slot (default file and address, size, needed), the user's
   choices in ROMS.CFG on the card, never in flash; `rompanel` changes them,
@@ -374,6 +374,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   1 KB block as a ring (so interrupts off repeat a block rather than run
   through SRAM); `src/sound/` mixes the bell and the AY-3-8910 emulation
   in the refill IRQ (SRAM, non-const tables).
+- **Speaker** (`src/sound/speaker.c`, bd c0e.9; SRAM code): a machine's
+  output level with its time, as samples in a 32 ms ring between the main
+  loop and that IRQ (same core, no locks); about 20 ms are kept, corrected
+  by a sample now and then. Feed `speaker_advance` the runner's `time_ns`
+  after each `runner_run`, not `runner_time` (free running that is ahead of
+  the events still to come).
 
 ## Resource budget
 

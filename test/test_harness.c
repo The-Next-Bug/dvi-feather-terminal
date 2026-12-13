@@ -38,6 +38,7 @@ static bool fails(const char *script, const char *error) {
 }
 
 #define ON "machine demobox\ncard BOX11.ROM\nkey return\n"
+#define ON_DISK "machine demobox\ncard BOX11.ROM\ndisk A ONE 160\nkey return\n" // notes can be written
 
 static void test_script(void) {
 	CHECK(run(""));
@@ -86,6 +87,45 @@ static void test_keys(void) {
 	// Too short a hold is the machine's; the menu's Escape at once.
 	CHECK(run(ON "hold ctrl+alt+del 1900\nabsent \"demobox menu\"\nhold ctrl+alt+del 2100\n"
 		"expect \"demobox menu\"\nkey esc\nabsent \"demobox menu\"\n"));
+}
+
+// The demo machine's speaker: tones, silence, and the file.
+static void test_sound(void) {
+	CHECK(fails(ON "tone 440\n", "s:4: tone: the wrong number of words after it"));
+	CHECK(fails(ON "tone 440 100\n", "s:4: no tone of 440 Hz in 100 ms"));
+	CHECK(fails(ON "record ../x\n", "s:4: record: a name, not a path: ../x"));
+	CHECK(fails(ON_DISK "key a\nkey return\nsilence 100\n", "s:7: a sound after 10 ms"));
+	CHECK(run(ON_DISK "silence 300\nkey a\nrun 100\nsilence 300\nkey return\ntone 523 100\ntone 1047 400\nrun 300\n"
+		"silence 1000\n"));
+	// Only the tone itself will do.
+	CHECK(fails(ON_DISK "key a\nkey return\ntone 554 500\n", "s:7: no tone of 554 Hz in 500 ms"));
+	CHECK(fails(ON_DISK "key a\nkey return\ntone 262 500\n", "s:7: no tone of 262 Hz in 500 ms"));
+	// Cut short by a reset.
+	CHECK(run(ON_DISK "key a\nkey return\nhold ctrl+alt+del 2100\nkey w\nsilence 500\n"));
+
+	// A second of it: a file of so many frames, silent or not.
+	CHECK(run(ON_DISK "record one\nkey a\nkey return\nrun 880\nrecord two\nrun 1000\n"));
+	static uint8_t wav[2][44 + 4 * 40000];
+	static const char *const names[] = {"one.wav", "two.wav"};
+	for (unsigned i = 0; i < 2; ++i) {
+		FILE *f = fopen(names[i], "rb");
+		CHECK(f != NULL);
+		if (!f) {
+			return;
+		}
+		size_t n = fread(wav[i], 1, sizeof wav[i], f);
+		fclose(f);
+		remove(names[i]);
+		CHECK(n >= 44 + 4 * 32000 - 4 * 256 && n <= 44 + 4 * 32000 + 4 * 256);
+		CHECK(memcmp(wav[i], "RIFF", 4) == 0 && memcmp(wav[i] + 8, "WAVEfmt ", 8) == 0);
+		CHECK_EQ(wav[i][40] | wav[i][41] << 8 | wav[i][42] << 16, n - 44);
+		CHECK_EQ(wav[i][4] | wav[i][5] << 8 | wav[i][6] << 16, n - 8);
+		unsigned loud = 0;
+		for (size_t b = 44; b + 4 <= n; b += 4) {
+			loud += abs((int16_t)(wav[i][b] | wav[i][b + 1] << 8)) > 2000;
+		}
+		CHECK(i ? loud == 0 : loud > 5000);
+	}
 }
 
 // Simulated time: hours of it take no time, and all is the same again.
@@ -152,6 +192,7 @@ int main(void) {
 	RUN(test_script);
 	RUN(test_card);
 	RUN(test_keys);
+	RUN(test_sound);
 	RUN(test_time);
 	RUN(test_picture);
 	(void)run("");
