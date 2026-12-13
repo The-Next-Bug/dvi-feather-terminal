@@ -353,10 +353,19 @@ and `hacking/source-map.md` first; this section is what they leave out.
   Run the machine only when `shell_poll` returned `SHELL_GUEST`. A
   program's settings (V) are a table for `src/ui/optionpanel.c`, kept in a
   `system_record_t` of its own (append-only as the terminal's).
+- **SET-UP's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
+  opening, closing, saving, restarting, the demo, and a table of panels
+  (`setupflow_panel_t`), one open at a time, their states in a union: keep
+  nothing in a panel's state that is needed while it is closed.
+  `setup_glue.c` is only the board behind `setupflow_config_t`;
+  `apps/terminal/modem_glue.c` has the Modem panel. Keys arrive inside the
+  USB stack: an action that is slow or touches the card, flash or RTC goes
+  in the panel's `later`.
 - **Host harness** (`test/harness`, bd c0e.10.4): runs a machine in the
   real shell from a script (keys, card, stick, simulated time), checks
   text and sound (tones, silence, WAVs) and writes the picture the output
-  would show; a new machine is an entry in `machines.c`. `test/picture.c`
+  would show; a new machine is an entry in `machines.c`;
+  the terminal (terminal mode) is `terminal.c` there, to be kept like main.c. `test/picture.c`
   composes as `video.c` does (change both); docgen uses it too.
 - **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
   ROMs by slot (default file and address, size, needed), the user's
@@ -406,11 +415,11 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-13) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007c1c8 | ~13.6 KB |
-| feather-rp2350-hstx | 0x2007c1e8 | ~13.5 KB |
-| feather-rp2350-hstx-adalogger | 0x2007cb80 | ~11.1 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x200648cc | ~108 KB |
-| frankless | 0x20069160 | ~90 KB |
+| pico2-dvi-sock | 0x2007bb20 | ~15.2 KB |
+| feather-rp2350-hstx | 0x2007bb40 | ~15.2 KB |
+| feather-rp2350-hstx-adalogger | 0x2007c4d0 | ~12.8 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x2006421c | ~109 KB |
+| frankless | 0x20068948 | ~91 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

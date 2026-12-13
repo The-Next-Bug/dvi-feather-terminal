@@ -1,0 +1,295 @@
+# The terminal in terminal mode (apps/terminal; its SET-UP on a made-up
+# board): the panels, saving, the display mode kept and not kept, 132 columns
+# in a mode without room for them and back. Where the TRS-80 has the same,
+# trs80.txt takes the same steps. Run by ctest.
+machine terminal
+type "hello"
+key return
+expect "hello"
+absent "hhello"
+shot terminal
+
+# A row changed: Escape drops it, Return saves it. What was under SET-UP is
+# back, the host's text waits meanwhile
+send "\e[20;1HUNDERNEATH\e[5;1H"
+expect "UNDERNEATH"
+key f12
+expect "SET-UP  DVI Terminal on the host"
+absent "UNDERNEATH"
+send "LATER"
+run 100
+shot terminal-setup
+key down
+key right
+key esc
+absent "SET-UP"
+expect "UNDERNEATH"
+expect "LATER"
+key return
+type "one"
+key return
+absent "oonnee"
+key f12
+key down
+key right
+key return
+absent "SET-UP"
+type "two"
+expect "ttwwoo"
+key return
+
+# The SET-UP key leaves without saving, from a panel too
+key f12
+key v
+expect "SET-UP  Video"
+key down 2
+key right
+shot terminal-video
+key f12
+absent "SET-UP"
+shot terminal-white
+
+# The Video panel: Escape goes back without its choices, Return with them,
+# SET-UP's Return saves them
+key f12
+key v
+key down 2
+key right
+key esc
+expect "SET-UP  DVI Terminal"
+absent "Return here saves"
+key v
+key down 2
+key right
+key return
+expect "Return here saves the video settings"
+key return
+absent "SET-UP"
+shot terminal-green
+key f12
+key r
+run 100
+expect "DVI Feather Terminal on the host"
+shot terminal-restarted
+type "two"
+expect "ttwwoo"
+
+# Return on the Display row opens it too, and then saves from SET-UP's page
+key f12
+key down 7
+key return
+expect "SET-UP  Video"
+key down 2
+key left
+key return
+expect "Return here saves the video settings"
+key return
+absent "SET-UP"
+
+# SET-UP shows the modes as the host set them, and saves those: LNM
+send "\e[20h"
+key f12
+key return
+key f12
+key r
+run 100
+send "first\nsecond"
+expect "second"
+absent " second"
+send "\e[20l"
+key f12
+key return
+send "\r\nfirst\nthird"
+run 100
+expect " third"
+
+# The Clock and sound panel: the time, the bell and the chip heard
+silence 300
+key f12
+key c
+expect "2026-01-01"
+key down
+type "1234"
+key return
+expect "Clock set"
+key c
+expect "12:34:"
+run 60000
+expect "12:35:"
+key down 5
+key right
+tone 1000 200
+run 300
+silence 300
+key down
+key right
+tone 523 400
+key esc
+expect "SET-UP  DVI Terminal"
+run 1000
+silence 300
+key esc
+send "\a"
+tone 1000 200
+
+# The Printer panel
+key f12
+key p
+expect "Last job: no job yet"
+key down 3
+type "10.0.0.9:631/ipp/print"
+key return
+expect "Return here saves the printer settings"
+key p
+expect "10.0.0.9:631/ipp/print"
+key esc
+key esc
+key f12
+key p
+absent "10.0.0.9"
+key esc
+key esc
+
+# A call: F11 at the host, and back to the terminal; N from SET-UP
+key f11
+expect "SET-UP  Telnet"
+key esc
+absent "SET-UP"
+key f11
+key return
+expect "SET-UP  Telnet"
+type "bbs.example:23"
+key return
+absent "SET-UP"
+wait "ATD" 100
+expect "bbs.example:23"
+key f12
+key n
+shot terminal-call
+key return
+expect "Hanging up"
+key n
+expect "bbs.example:23"
+key esc
+key esc
+
+# The firmware update: no card, no file
+key f12
+key u
+expect "none found (the host)"
+key a
+expect "SET-UP  DVI Terminal"
+key esc
+card
+key f12
+key u
+expect "No FIRMWARE.UF2 to install"
+key esc
+key esc
+
+# The demo, its tune and both widths; the terminal is cleared after it
+key f12
+key t
+expect "80 x 24 demo"
+expect "any key: back to SET-UP"
+tone 659 1000
+run 5000
+expect "132 x 24 demo"
+shot terminal-demo
+key f12
+expect "SET-UP  DVI Terminal"
+absent "demo |"
+silence 300
+key esc
+run 100
+expect "80 x 24"
+
+# Opened by the host, whose bytes are the keys
+send "\e[?999~"
+expect "SET-UP  DVI Terminal"
+send "v"
+expect "SET-UP  Video"
+send "\e"
+run 200
+expect "SET-UP  DVI Terminal"
+send "\e[B\e[D\r"
+absent "SET-UP"
+type "one"
+absent "oonnee"
+
+# 132 columns, without a restart; the alternate screen under SET-UP there
+# has no room to be kept
+key f12
+key v
+key down
+key right
+key return
+key return
+run 100
+absent "SET-UP"
+expect "132 x 24"
+send "MAIN\e[?1049h\e[20;1HALTERNATE"
+key f12
+expect "SET-UP  DVI Terminal"
+key esc
+absent "SET-UP"
+absent "ALTERNATE"
+send "\e[?1049l"
+expect "MAIN"
+shot terminal-132
+
+# A display mode is kept only by a key: without one the old one is back
+key f12
+key v
+key right
+key return
+expect "Return here saves the video settings"
+expect "Return saves and restarts"
+key return
+run 100
+expect "Display: 800x600"
+expect "Press any key to keep it."
+expect "Back to 1024x600 in 20 s"
+shot terminal-mode
+run 19000
+expect "in  1 s"
+run 1500
+expect "1024x600  132 x 24"
+absent "Press any key"
+
+# Kept: 80 columns only in this one, the saved 132 stand
+key f12
+key v
+key right 2
+key return
+key return
+run 100
+expect "Display: 640x480"
+key a
+run 100
+expect "640x480  80 x 24"
+absent "Press any key"
+send "\e[?3h"
+run 100
+expect "640x480  80 x 24"
+key f12
+key v
+expect "80  (640x480)"
+shot terminal-640x480
+key esc
+key r
+run 100
+expect "640x480  80 x 24"
+
+# And back: 132 again
+key f12
+key v
+key left 2
+key return
+key return
+run 100
+expect "Display: 1024x600"
+key f12
+run 100
+absent "SET-UP"
+expect "1024x600  132 x 24"

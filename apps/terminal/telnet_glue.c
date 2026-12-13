@@ -224,7 +224,7 @@ static const char *telnet_glue_dial(const char *host) {
 	return NULL;
 }
 
-static void telnet_glue_hangup(void) {
+static const char *telnet_glue_hangup(void) {
 	if (call.active && call.hangup == HANG_NONE) {
 		call.at_ms = to_ms_since_boot(get_absolute_time());
 #if WIFI_MODEM
@@ -232,11 +232,12 @@ static void telnet_glue_hangup(void) {
 			call.hangup = HANG_DTR;
 			carrier_hangup(&carrier, call.at_ms);
 			modem_set_dtr(carrier.dtr);
-			return;
+			return "Hanging up (DTR)";
 		}
 #endif
 		call.hangup = HANG_GUARD_BEFORE;
 	}
+	return modem_lines() ? "Hanging up (DTR)" : "Hanging up: +++ and ATH";
 }
 
 bool telnet_glue_connected(void) {
@@ -272,103 +273,9 @@ telnet_status_t telnet_glue_status(void) {
 	return tn.seen ? TELNET_STATUS_ACTIVE : TELNET_STATUS_WAITING;
 }
 
-// ---- the Telnet panel in SET-UP (N, or F11: direct) ----
-
-// The Telnet panel, at the bottom of SET-UP's rows like the Drives panel.
-static void telnet_draw_panel(void) {
-	settings_colors_t c = settings_colors(&setup.ui.values);
-	for (unsigned r = 0; r < SETUP_ROWS - TELNETPANEL_ROWS; ++r) {
-		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-	setup.telnet.call = telnet_glue_call();
-	setup.telnet.type_default = telnet_type_default();
-	telnetpanel_draw(&setup.telnet, &screen, SETUP_TOP + SETUP_ROWS - TELNETPANEL_ROWS, PALETTE_TEXT,
-		PALETTE_BACKGROUND, c.status_bg);
-}
-
-// A key for the Telnet panel; its Return is taken in the main loop.
-void telnet_feed(uint8_t c, uint32_t now) {
-	telnetpanel_action_t a = telnetpanel_input(&setup.telnet, c, now);
-	if (a == TELNETPANEL_REDRAW) {
-		telnet_draw_panel();
-	} else if (a != TELNETPANEL_NONE) {
-		setup.telnet_work = a;
-	}
-}
-
-void setup_open_telnet(bool direct) {
-	if (!setup.active) {
-		setup_enter(false);
-	}
-	telnetpanel_open(&setup.telnet, &setup.ui.values,
-		telnet_glue_call() ? TELNETPANEL_CALL : direct ? TELNETPANEL_HOST : TELNETPANEL_MODE);
-	setup.telnet_open = true;
-	setup.telnet_direct = direct;
-	setup.telnet_work = TELNETPANEL_NONE;
-	telnet_draw_panel();
-}
-
-// The Telnet panel's Return or Escape. Its choices go into SET-UP's edited
-// settings; Dial saves them (as SET-UP's Return does, with any other
-// changes made in SET-UP) and leaves SET-UP to show the call. Opened by
-// F11 (direct), Escape leaves SET-UP too and Return saves.
-void telnet_service(void) {
-	telnetpanel_action_t work = setup.telnet_work;
-	setup.telnet_work = TELNETPANEL_NONE;
-	if (work == TELNETPANEL_NONE) {
-		work = telnetpanel_tick(&setup.telnet, to_ms_since_boot(get_absolute_time()));
-		if (work == TELNETPANEL_NONE) {
-			return;
-		}
-	}
-	if (work == TELNETPANEL_CANCEL) {
-		if (setup.telnet_direct) {
-			setup_leave(false);
-		} else {
-			setup.telnet_open = false;
-			setup_draw_panel();
-		}
-		return;
-	}
-	if (work == TELNETPANEL_HANGUP) {
-		telnet_glue_hangup();
-		if (setup.telnet_direct) {
-			setup_leave(false);
-		} else {
-			setup.telnet_open = false;
-			setup.ui.message = modem_lines() ? "Hanging up (DTR)" : "Hanging up: +++ and ATH";
-			setup_draw_panel();
-		}
-		return;
-	}
-	const settings_t *v = &setup.telnet.values;
-	settings_t *u = &setup.ui.values;
-	bool changed = v->telnet != u->telnet || v->call_proto != u->call_proto ||
-		strcmp(v->telnet_type, u->telnet_type) != 0 || strcmp(v->telnet_host, u->telnet_host) != 0;
-	u->telnet = v->telnet;
-	u->call_proto = v->call_proto;
-	settings_set_telnet_type(u, v->telnet_type);
-	settings_set_telnet_host(u, v->telnet_host);
-#if TELNETPANEL_SSH
-	changed = changed || strcmp(v->ssh_user, u->ssh_user) != 0 || strcmp(v->ssh_password, u->ssh_password) != 0;
-	settings_set_ssh_user(u, v->ssh_user);
-	settings_set_ssh_password(u, v->ssh_password);
-#endif
-	setup.telnet_open = false;
-	if (work == TELNETPANEL_DIAL || setup.telnet_direct) {
-		char host[SETTINGS_HOST_MAX + 1];
-		snprintf(host, sizeof host, "%s", u->telnet_host);
-		if (save_and_leave() && work == TELNETPANEL_DIAL) {
-			const char *why = telnet_glue_dial(host);
-			if (why) {
-				setup_open_telnet(true); // back at Host, saying why
-				setup.telnet.message = why;
-				telnet_draw_panel();
-			}
-		}
-		return;
-	}
-	setup.ui.message = changed ? "Return here saves the telnet settings" : NULL;
-	setup_draw_panel();
-}
-
+const setupflow_telnet_t telnet_calls = {
+	.type = telnet_type_default,
+	.call = telnet_glue_call,
+	.dial = telnet_glue_dial,
+	.hang_up = telnet_glue_hangup,
+};

@@ -2,7 +2,8 @@
 #define SETUP_H
 
 // SET-UP: a panel over the bottom text rows for editing the settings kept
-// in flash. Portable C (no pico-sdk), host-tested; the terminal (apps/terminal/setup_glue.c) opens it,
+// in flash. Portable C (no pico-sdk), host-tested; setupflow.c opens it over the
+// terminal,
 // feeds it key bytes and saves.
 //
 // Keys arrive as the bytes a VT100 keyboard sends (from the USB keyboard or

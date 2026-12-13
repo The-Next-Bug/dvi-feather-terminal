@@ -5,7 +5,7 @@
 // DVI mode, the width, the colors with their preview, and the blanking time
 // (settings.h's SETTINGS_PAGE_VIDEO fields, after Display, which is a row of
 // SET-UP's own too). Portable C, host-tested; the terminal
-// (apps/terminal/setup_glue.c) opens it over SET-UP's rows.
+// (src/ui/setupflow.c) opens it over SET-UP's rows.
 //
 // Up/Down select a row, Left/Right or Space step its choice; the owner shows
 // the edited Colors and Palette (p->values) while it is open. Return keeps

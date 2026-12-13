@@ -155,7 +155,7 @@ void cpm_step(void) {
 		cpm_reset();
 	}
 	cpm_feed_keys(now);
-	if (!setup.active) {
+	if (!setupflow.active) {
 		if (cpm.running) {
 			if (machine_run(CPU_SLICE_US) == MACHINE_STOPPED) {
 				cpm.running = false;

@@ -2,7 +2,6 @@
 // its program's main.c does on a board.
 #include "harness.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "demobox.h"
@@ -68,10 +67,7 @@ static bool trs80_save(void) {
 }
 
 static void trs80_display(void) {
-	unsigned w = 0, h = 0;
-	if (sscanf(settings_display_name(model4_settings[MODEL4_DISPLAY]), "%ux%u", &w, &h) == 2) {
-		harness_mode(w, h);
-	}
+	harness_set_display(model4_settings[MODEL4_DISPLAY]);
 }
 
 // A new board is in the script's mode, as if the terminal's Display said so.
@@ -80,14 +76,7 @@ static void trs80_power_on(bool new_board) {
 	settings_defaults(&terminal);
 	if (new_board) {
 		memset(trs80_flash, 0xff, sizeof trs80_flash);
-		const settings_field_t *display = &model4_fields[MODEL4_DISPLAY];
-		char size[20];
-		snprintf(size, sizeof size, "%ux%u", raster_width(), raster_height());
-		for (unsigned i = 0; i < display->n_choices; ++i) {
-			if (strcmp(display->labels[i], size) == 0) {
-				terminal.display = display->values[i];
-			}
-		}
+		terminal.display = harness_display();
 	}
 	memcpy(model4_settings, trs80_flash, sizeof trs80_flash);
 	model4_settings_check(&terminal);
@@ -123,4 +112,6 @@ static const harness_machine_t trs80 = {
 	.rows = 24,
 };
 
-const harness_machine_t *const harness_machines[] = {&demobox, &trs80, NULL};
+static const harness_machine_t terminal = {.name = "terminal", .program = &terminal_program, .files = "."};
+
+const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &terminal, NULL};

@@ -6,7 +6,7 @@
 // ATD"host:port" (raw TCP; telnet.h), or in WIFI_MODEM builds SSH with
 // ATDS"user:password@host" (bd xir.17.12: the XH-C3F's Zimodem; the
 // Protocol row, then User and Password). Portable C, host-tested; the
-// terminal (apps/terminal/setup_glue.c, telnet_glue.c) opens it over
+// terminal (src/ui/setupflow.c) opens it over
 // SET-UP's rows.
 //
 // Up/Down select a row, skipping those the protocol does not use (telnet's

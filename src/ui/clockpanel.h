@@ -5,7 +5,7 @@
 // the status line shows them (bd 1ls.6.5), and the sound: the Bell's and
 // the AY's levels, the AY's stereo layout (bd 1ls.18.9) and whether the
 // board's DAC is fitted (bd 1ls.18.5).
-// Portable C, host-tested; the terminal (apps/terminal/setup_glue.c) opens
+// Portable C, host-tested; the terminal (src/ui/setupflow.c) opens
 // it over SET-UP's rows.
 //
 // Up/Down select a row. Date and Time follow the clock until edited:

@@ -4,7 +4,7 @@
 // The mount panel of any program with drives (drives.h's description, bd
 // c0e.10.1): what is mounted on them, and a way to change it while the
 // machine runs. Portable C (FatFs, drives.h), host-tested. In the terminal
-// it is SET-UP's Drives panel in CP/M mode (apps/terminal/setup_glue.c
+// it is SET-UP's Drives panel in CP/M mode (src/ui/setupflow.c
 // opens it with D over the same rows).
 //
 // Up/Down select a drive, Left/Right or Space step through the disk images

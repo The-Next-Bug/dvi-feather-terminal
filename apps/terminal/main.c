@@ -9,7 +9,7 @@
 //
 // At power-on/reset, with STARTUP_LOGO (the default), the logo (splash.h)
 // shows for LOGO_MS; with STARTUP_DEMO (opt-in), the demo screen then
-// alternates between 80 and 132 columns every DEMO_INTERVAL_MS. Either ends
+// alternates between 80 and 132 columns every SETUPFLOW_DEMO_MS. Either ends
 // early when the first byte arrives on UART0 or a key is pressed; then the
 // terminal starts, with that byte.
 //
@@ -40,6 +40,7 @@
 #include "board.h"
 #include "diag.h"
 #include "diskcard.h"
+#include "displayask.h"
 #include "extram.h"
 #include "palette.h"
 #include "rtc.h"
@@ -66,13 +67,7 @@
 
 screen_t screen;
 term_t term;
-// Saved rows (screen.h): the main screen while the alternate screen is up
-// (the terminal's rows at up to 132 columns), and the rows under SET-UP.
-// At 80 columns both fit at once; at 132, SET-UP over the alternate screen
-// has no room and leaves its rows blank.
-#define STASH_SIZE (SCREEN_STASH_BYTES(TERM_ROWS, 132) > SCREEN_STASH_BYTES(TERM_ROWS + SETUP_ROWS, 80) \
-	? SCREEN_STASH_BYTES(TERM_ROWS, 132) : SCREEN_STASH_BYTES(TERM_ROWS + SETUP_ROWS, 80))
-static uint8_t stash_buf[STASH_SIZE];
+static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];
 screen_stash_t stash;
 bool term_started;
 bool key_pressed;
@@ -153,32 +148,16 @@ bool settings_store(const settings_t *s) {
 }
 
 // A new Display mode is kept only once seen (bd cpx.6): saving one stores
-// the old mode as display_was (setup_glue.c), and every boot that finds it
-// set asks for a key instead of showing the logo; without one in
-// DISPLAY_CONFIRM_MS the old mode is saved back and the board reboots into
+// the old mode as display_was (setupflow.c), and every boot that finds it
+// set asks for a key (displayask.h) instead of showing the logo; without one
+// the old mode is saved back and the board reboots into
 // it. In flash, so a power cycle during the prompt (no picture: the
 // monitor cannot show the mode) asks again rather than keeping it.
-#define DISPLAY_CONFIRM_MS 20000
 // The signal first goes off for this long, then comes on as after a wake:
 // with a second start 3 s later (video.c). A capture device mostly missed
 // the new mode when it started once, and the prompt ran out unseen.
 #define DISPLAY_GAP_MS 1000
 uint8_t display_booted;
-
-static void display_prompt(uint8_t previous, unsigned seconds) {
-	char text[SCREEN_MAX_COLS + 1];
-	const unsigned row = TERM_ROWS / 2 - 2;
-	for (unsigned r = row; r < row + 4; ++r) {
-		screen_clear_line(&screen, r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-	snprintf(text, sizeof text, "Display: %s", settings_display_name(settings.display));
-	screen_puts(&screen, (screen.cols - (unsigned)strlen(text)) / 2, row, text, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
-	snprintf(text, sizeof text, "Press any key to keep it.");
-	screen_puts(&screen, (screen.cols - (unsigned)strlen(text)) / 2, row + 2, text, PALETTE_TEXT, PALETTE_BACKGROUND);
-	snprintf(text, sizeof text, "Back to %s in %2u s", settings_display_name(previous), seconds);
-	screen_puts(&screen, (screen.cols - (unsigned)strlen(text)) / 2, row + 3, text, PALETTE_TEXT, PALETTE_BACKGROUND);
-	video_update(&screen);
-}
 
 // After a Display change not yet kept: the prompt until a key (true: kept,
 // display_was cleared) or the time is up (the old mode saved back, reboot).
@@ -196,18 +175,18 @@ static bool display_confirm(void) {
 	}
 	keys_held = true;
 	key_pressed = false;
-	absolute_time_t end = make_timeout_time_ms(DISPLAY_CONFIRM_MS);
+	displayask_t ask;
+	displayask_open(&ask, settings.display, previous, to_ms_since_boot(get_absolute_time()));
 	absolute_time_t on = make_timeout_time_ms(DISPLAY_GAP_MS);
 	video_set_blank(true);
-	unsigned shown = 0;
-	while (!key_pressed && !time_reached(end)) {
+	displayask_action_t answer;
+	while ((answer = displayask_poll(&ask, key_pressed, to_ms_since_boot(get_absolute_time()))) < DISPLAYASK_KEEP) {
 		if (time_reached(on)) {
 			video_set_blank(false);
 		}
-		unsigned left = (unsigned)((absolute_time_diff_us(get_absolute_time(), end) + 999999) / 1000000);
-		if (left != shown) {
-			shown = left;
-			display_prompt(previous, left);
+		if (answer == DISPLAYASK_REDRAW) {
+			displayask_draw(&ask, &screen);
+			video_update(&screen);
 		}
 		keyboard_poll();
 		serial_poll();
@@ -215,7 +194,7 @@ static bool display_confirm(void) {
 	}
 	keys_held = false;
 	video_set_blank(false); // a key during the gap
-	if (key_pressed) {
+	if (answer == DISPLAYASK_KEEP) {
 		key_pressed = false;
 		settings_store(&now); // kept
 		return true;
@@ -310,7 +289,7 @@ static size_t run_demo(uint8_t *buf, size_t max) {
 		video_update(&screen);
 
 		size_t n;
-		if (wait_for_input(make_timeout_time_ms(DEMO_INTERVAL_MS), buf, max, &n)) {
+		if (wait_for_input(make_timeout_time_ms(SETUPFLOW_DEMO_MS), buf, max, &n)) {
 			return n;
 		}
 	}
@@ -375,6 +354,7 @@ int main(void) {
 	term_set_max_columns(&term, settings_display_only_80(display_booted) ? 80 : 132);
 	apply_settings(&settings);
 	term_set_reply(&term, send_reply, NULL);
+	setup_glue_init();
 	term_started = true;
 	status_t shown = status_now();
 	unsigned shown_resets = term.screen_resets;
@@ -467,8 +447,8 @@ int main(void) {
 			// The Z80's output asked for SET-UP (CSI ? 999 ~).
 			if (term.setup_requests != setup_requests) {
 				setup_requests = term.setup_requests;
-				if (!setup.active) {
-					setup_enter(false);
+				if (!setupflow.active) {
+					setupflow_open(false);
 				}
 			}
 		} else {
@@ -476,15 +456,15 @@ int main(void) {
 			// receive buffer; opened by the host, what it sends are keys.
 			// Telnet commands come out first (telnet_glue.c).
 			static uint8_t data[sizeof buf + 1];
-			size_t got = (setup.active && !setup.from_host) || modem_glue_busy() ? 0 : serial_read(buf, sizeof buf);
+			size_t got = (setupflow.active && !setupflow.from_host) || modem_glue_busy() ? 0 : serial_read(buf, sizeof buf);
 			size_t n = got ? telnet_glue_filter(buf, got, data) : 0;
-			if (setup.active) {
+			if (setupflow.active) {
 				setup_feed(data, n);
 			} else {
 				size_t used = n ? term_write(&term, data, n) : 0;
 				if (term.setup_requests != setup_requests) {
 					setup_requests = term.setup_requests;
-					setup_enter(true);
+					setupflow_open(true);
 					setup_feed(data + used, n - used);
 				}
 			}
@@ -494,24 +474,12 @@ int main(void) {
 			modem_glue_poll();
 		}
 		printer_poll();
-		if (setup.open_requested) {
-			setup.open_requested = false;
-			if (!setup.active) {
-				setup_enter(false);
-			}
-		}
-		if (setup.dial_requested) { // F11 in terminal mode
-			setup.dial_requested = false;
-			if (!setup.active) {
-				setup_open_telnet(true);
-			}
-		}
 		telnet_glue_poll();
-		if (setup.active) {
-			setup_service();
+		if (setupflow_due()) {
+			setupflow_poll();
 		}
 		serial_poll();
-		if (setup.active) {
+		if (setupflow.active) {
 			system_keep_lit(); // not idle while SET-UP is open
 		}
 		system_poll(); // a stick, the USB log, the LED, blanking

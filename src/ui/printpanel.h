@@ -3,7 +3,7 @@
 
 // SET-UP's Printer panel (P, bd wt6.5): TTY2 as a printer through a
 // Zimodem WiFi modem (printjob.h). Portable C, host-tested; the terminal
-// (apps/terminal/setup_glue.c) opens it over SET-UP's rows.
+// (src/ui/setupflow.c) opens it over SET-UP's rows.
 //
 // Up/Down select a row. The settings' rows (settings.h's
 // SETTINGS_PAGE_PRINTER fields) step through their choices with

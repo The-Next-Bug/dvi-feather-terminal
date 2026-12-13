@@ -13,7 +13,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `vtparse`, `term` | the escape sequence parser and the terminal personalities |
 | `raster`, `splash` | lines to pixels at both widths (every pixel of the demo checked), the logo |
 | `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
-| `settings`, `setup` | the settings records, SET-UP and its panels |
+| `settings`, `setup`, `setupflow`, `displayask` | the settings records, SET-UP and its panels, how it runs over the terminal and the CP/M machine, the question after a new display mode |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |
 | `ay` | the AY-3-8910: tones, noise, envelopes, levels, stereo, tunes |
 | `speaker` | a machine's speaker: tones and pulse widths as samples, pauses, two clocks that differ |
@@ -23,7 +23,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `record` | the settings record every firmware uses |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
 | `shell`, `drivepanel`, `romfile`, `optionpanel`, `panelrows`, `demobox` | the shell around a guest program, its disks, ROMs and settings, the rows its panels and SET-UP's are made of, the demo machine |
-| `harness`, `harness_demobox`, `harness_trs80` | the [harness](#a-machine-run-by-a-script), and the demo machine's and the TRS-80's scripts; `harness_trs80_basic` only where there is the TRS-80's ROM, `roms/trs80/model4.rom` |
+| `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's and the terminal's scripts; `harness_trs80_basic` only where there is the TRS-80's ROM, `roms/trs80/model4.rom` |
 | `trs80`, `trs80_picture`, `trs80_keyboard` | the TRS-80: its memory, ports and interrupts, its screen, its keys |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
@@ -77,6 +77,7 @@ shot menu
 | `key CHORD [N]` | presses a key, N times: `a`, `return`, `f1`, `shift+1`, `ctrl+alt+del` |
 | `hold CHORD MS` | holds it for MS milliseconds |
 | `type "text"` | types the text |
+| `send "text"` | the terminal's host sends the text; `\e` in it is Escape, `\r`, `\n`, `\a` and `\\` as in C |
 | `run MS` | lets MS milliseconds pass |
 | `wait "text" MS` | the same until the text shows; fails if it does not in that time |
 | `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
@@ -93,6 +94,11 @@ directory. `expect` looks at the machine's whole screen, also under the
 menu, and at the shell's rows that show. `tone` wants a tone that makes up
 most of the sound for 48 ms, right to about 10 Hz. The sound is as loud as
 the machine makes it, whatever the board's settings.
+
+`machine terminal` is the terminal itself, in terminal mode, with its own
+SET-UP (`test/harness/terminal.c`) and a made-up host that sends back what
+is typed. It starts without the logo, and has no drives: files named by
+`card` go in the card's root.
 
 A machine is an entry in `test/harness/machines.c`: what its `main.c` on a
 board gives the shell. A script run by `scripts/test.sh` is an `add_test`

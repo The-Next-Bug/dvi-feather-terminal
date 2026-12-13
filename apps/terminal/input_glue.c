@@ -37,7 +37,7 @@ static void send_key(void *ctx, const uint8_t *data, size_t len) {
 	if (key_wakes()) {
 		return;
 	}
-	if (setup.active) {
+	if (setupflow.active) {
 		setup_feed(data, len);
 		return;
 	}
@@ -64,20 +64,14 @@ static void setup_key(void *ctx) {
 	if (!term_started || key_wakes()) {
 		return;
 	}
-	if (setup.demo) {
-		setup.demo_end = true; // back to SET-UP, like any key
-	} else if (setup.active) {
-		setup.action = SETUP_CANCEL;
-	} else {
-		setup.open_requested = true;
-	}
+	setupflow_setup_key();
 }
 
 // F11 in CP/M mode: the Z80 machine's reset button (cpm_step acts on it).
 void reset_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
-	if (term_started && !key_wakes() && !setup.active) {
+	if (term_started && !key_wakes() && !setupflow.active) {
 		cpm.reset_requested = true;
 	}
 }
@@ -87,8 +81,8 @@ void reset_key(void *ctx) {
 void dial_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
-	if (term_started && !key_wakes() && !setup.active) {
-		setup.dial_requested = true;
+	if (term_started && !key_wakes()) {
+		setupflow_dial_key();
 	}
 }
 
@@ -120,7 +114,7 @@ void keyboard_poll(void) {
 	if (term_started) {
 		modes.newline_mode = term.newline_mode;
 		modes.backspace_bs = term.backspace_bs;
-		if (setup.active || (cpm.on && !cpm.running)) {
+		if (setupflow.active || (cpm.on && !cpm.running)) {
 			// VT100 keys for SET-UP or the monitor
 		} else if (term.personality == TERM_ADM3A) {
 			modes.adm3a = true;

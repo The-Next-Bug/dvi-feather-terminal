@@ -89,6 +89,17 @@ static void test_keys(void) {
 		"expect \"demobox menu\"\nkey esc\nabsent \"demobox menu\"\n"));
 }
 
+// The terminal, its host, and what it has not.
+static void test_terminal(void) {
+	CHECK(fails("machine terminal\nsend \"a\\x\"\n", "s:2: send: \\ is followed by one of erna\\"));
+	CHECK(fails(ON "send x\n", "s:4: send: demobox has no host"));
+	CHECK(fails("machine terminal\ncard\ndisk A ONE 160\n", "s:3: disk: terminal has no drives"));
+	CHECK(run("machine terminal\nmode 800x600\nsend \"a\\\\b\\e[2Cc\"\nexpect \"a\\b  c\"\nexpect \"800x600\"\n"));
+	// A new board each time.
+	CHECK(run("machine terminal\nkey f12\nkey down\nkey right\nkey return\ntype \"x\"\nexpect \"xx\"\n"));
+	CHECK(run("machine terminal\ntype \"x\"\nabsent \"xx\"\n"));
+}
+
 // The demo machine's speaker: tones, silence, and the file.
 static void test_sound(void) {
 	CHECK(fails(ON "tone 440\n", "s:4: tone: the wrong number of words after it"));
@@ -192,6 +203,7 @@ int main(void) {
 	RUN(test_script);
 	RUN(test_card);
 	RUN(test_keys);
+	RUN(test_terminal);
 	RUN(test_sound);
 	RUN(test_time);
 	RUN(test_picture);

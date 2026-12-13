@@ -9,7 +9,8 @@
 //
 // A script is lines of words; "..." is one word, # starts a comment:
 //
-//   machine NAME           which one: the first line
+//   machine NAME           which one: the first line ("terminal": the
+//                          terminal itself, with a made-up host)
 //   mode WxH               the video mode (1024x600 if not given)
 //   card [FILE...]         an SD card with FILEs in the machine's directory
 //   nocard                 no SD card, as at first
@@ -21,6 +22,8 @@
 //                          ctrl+alt+del, shift+1
 //   hold CHORD MS          the same, held for MS
 //   type "text"            the keys for text (a US keyboard)
+//   send "text"            the terminal's host sends text; in it \e is
+//                          Escape, and \r, \n, \a and \\ as in C
 //   run MS                 let MS pass
 //   wait "text" MS         ... until text shows, MS at most
 //   expect "text"          text shows, or the script fails
@@ -47,14 +50,27 @@
 
 #include "drives.h"
 #include "hidkeys.h"
+#include "mixer.h"
 #include "optionpanel.h"
+#include "picture.h"
 #include "shell.h"
 #include "speaker.h"
 #include "video.h"
 
+// A program without the shell, whose screen is all text: the terminal.
+typedef struct {
+	// Start it, again after harness_restart. new_board: nothing is saved.
+	void (*power_on)(screen_t *screen, mixer_t *mix, bool new_board);
+	void (*pass)(void); // of its main loop
+	key_event_fn key;
+	void (*host)(const uint8_t *data, size_t len); // its host sends this
+	void (*look)(picture_t *picture); // set how its screen is shown: hue, mono
+} harness_program_t;
+
 // A machine, as its program on a board has it.
 typedef struct {
 	const char *name; // "demobox"
+	const harness_program_t *program; // NULL: a machine in the shell. Else only files counts below
 	const shell_machine_t *machine;
 	const drives_config_t *disks;
 	const char *files; // where its FILEs are, unless harness_run is told
@@ -82,6 +98,19 @@ typedef struct {
 
 // Have the output in this mode, the machine's picture placed for it.
 void harness_mode(unsigned w, unsigned h);
+
+// The same as a Display setting (SETTINGS_DISPLAY_*), and the one it is in.
+void harness_set_display(uint8_t display);
+uint8_t harness_display(void);
+
+// For a program: a millisecond clock, whether a card and a stick are in, and
+// its restart, once its pass is over.
+uint32_t harness_ms(void);
+bool harness_card_in(void);
+bool harness_stick_in(void);
+void harness_restart(void);
+
+extern const harness_program_t terminal_program; // terminal.c
 
 // The machines there are (machines.c), ended by NULL.
 extern const harness_machine_t *const harness_machines[];
