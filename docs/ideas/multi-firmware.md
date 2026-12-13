@@ -226,27 +226,27 @@ its framebuffer/composer idea.
 
 ## TRS-80 Model III/4: its own work
 
-Epic k3o, deferred until the platform is ready (user, 2026-12-12); its
-disk images and their converter are k3o.1.
+Epic k3o. How it is to be built, and what the prior art taught: the maps
+and ports, the floppy controller, the keyboard, the ROMs and their
+sources: [trs80.md](trs80.md) (bd k3o.2). In short:
 
-- Z80: z80pack's core in a second configuration (its own sim/simmem/
-  simio headers, built with dvt_rebuild). Its CPU state is globals: one
-  machine per firmware is fine. IM 1 and NMI exist (int_mode, int_int,
-  int_nmi).
-- Memory map: ROM, RAM, video RAM, the keyboard matrix at 3800h, Model 4
-  banking (port 84h), the interrupt latch (E0h), the FDC's NMI.
-- WD1793 FDC over P8; JV1/JV3/DMK images converted on the host, or a
-  richer image than P8's flat one if the FDC needs it (open).
-- Display: Model III 64x16, Model 4 80x24 (640x240, doubled into
-  640x480); a character generator with the 2x3 block graphics generated
-  at build time.
-- Keyboard: shifted symbols differ from a PC's (Shift+2 is "), so the
-  mapping fakes the shift state per symbol, as xtrs does.
-- Sound: 1-bit. Later: cassette, the hi-res board.
-- ROMs: Tandy's are copyrighted, so the user supplies them on the card.
-  LS-DOS 6.3.1 is believed to have been released for free distribution:
-  check before relying on it.
-- Fits every board, the Sock included. References: xtrs, sdltrs.
+The target is the Model 4 (user, 2026-12-13): it starts as a Model III,
+with that machine's ROM BASIC, 64x16 screen and speed, and software turns
+on the rest (80x24, 4 MHz, RAM in place of the ROM, the second 64 KB).
+So the Model III comes first as the Model 4's own start-up mode, not as a
+machine apart, and memory is banked from the beginning. The Model 4's own
+mode needs a disk system (LS-DOS/TRSDOS 6, CP/M): there is no ROM for it.
+
+Its RAM is the board's choice, a setting in the board header: 128 KB where
+it fits, 64 KB where it does not (user, 2026-12-13); by the estimate there,
+128 KB fits every board. Every build's SRAM is to be watched (`__end__`).
+
+Its disk images are DMK (a flat image loses the deleted-data marks, and
+LS-DOS fails without them), behind calls of their own in src/disks.
+
+The ROMs are Tandy's and Microsoft's, whatever license the repository
+around them has: they are kept outside this repository and not shipped;
+the user supplies them on the card.
 
 ## x86/DOS: its own work
 
