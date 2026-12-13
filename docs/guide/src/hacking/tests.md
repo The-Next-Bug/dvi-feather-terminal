@@ -21,6 +21,8 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
 | `record` | the settings record every firmware uses |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
+| `shell`, `drivepanel`, `romfile`, `demobox` | the shell around a guest program, its disks and ROMs, the demo machine |
+| `harness`, `harness_demobox` | the [harness](#a-machine-run-by-a-script), and the demo machine's script |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
 `CPU_TESTS=1 scripts/test.sh` also runs the Z80 exercisers (EXZ80DOC,
@@ -31,6 +33,66 @@ public API go in `test/test_helpers.h` (included after the libraries'
 headers). One that needs a library's internals stays in the library
 under `#if DVT_TESTING`, in its header too; only the test build defines
 `DVT_TESTING`, so firmware calling it does not compile.
+
+### A machine run by a script
+
+The harness (`test/harness`) runs a machine in [the
+shell](building.md#a-machine-in-the-shell) on the host, with a simulated
+SD card, USB stick, keyboard and clock, as a script says, and writes the
+picture the DVI output would show:
+
+```sh
+scripts/harness.sh test/harness/demobox.txt
+```
+
+puts its pictures in `build/harness` as PNGs. When something in the script
+fails it stops, says in which line, and prints the screen as text. The same
+script always does the same: time passes only as it says, and minutes take
+no time.
+
+```
+machine demobox
+card BOX11.ROM          # a card with that ROM
+disk A ONE 160          # a new 160 KB floppy on it, in drive A
+key return              # past the start screen
+type "hello"
+key return
+expect "HELLO"          # or the script fails
+run 2000                # 2 s of the machine's time
+shot hello              # hello.png
+hold ctrl+alt+del 2100  # the menu
+shot menu
+```
+
+| Command | Does |
+|---|---|
+| `machine NAME` | which machine; always first |
+| `mode WxH` | the video mode, `1024x600` if not given; before the machine is on |
+| `card [FILE...]` | puts in an SD card with these files in the machine's directory; later on too, while none is mounted |
+| `nocard` | no SD card, as at the start |
+| `disk DRIVE NAME FORMAT` | makes a disk on the card and puts it in the drive; the format by its short name. Before the machine is on |
+| `stick [FILE...]`, `unplug` | plugs in a USB stick with these files, pulls it out |
+| `key CHORD [N]` | presses a key, N times: `a`, `return`, `f1`, `shift+1`, `ctrl+alt+del` |
+| `hold CHORD MS` | holds it for MS milliseconds |
+| `type "text"` | types the text |
+| `run MS` | lets MS milliseconds pass |
+| `wait "text" MS` | the same until the text shows; fails if it does not in that time |
+| `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
+| `shot NAME` | writes the picture |
+| `text` | prints the screen as text |
+
+The machine is switched on by the first command that needs it. A `FILE` is
+one of the machine's (the demo machine's ROMs; another directory can be
+given after the script), and `FILE=PATH` puts it under another name or in a
+directory. `expect` looks at the machine's whole screen, also under the
+menu, and at the shell's rows that show.
+
+A machine is an entry in `test/harness/machines.c`: what its `main.c` on a
+board gives the shell. A script run by `scripts/test.sh` is an `add_test`
+in `test/CMakeLists.txt`.
+
+Not simulated: the monitor's signal, USB itself, the stack and how fast
+the board is. The harness has its own status line.
 
 ## Lint
 

@@ -27,6 +27,7 @@
 #include "ff.h"
 #include "monitor.h"
 #include "palette.h"
+#include "picture.h"
 #include "raster.h"
 #include "scratch.h"
 #include "screen.h"
@@ -67,40 +68,15 @@ static FILE *open_out(const char *name) {
 }
 
 // The screen as the DVI output shows it, in settings' palette, at the
-// raster's width: every scanline composed as core 1 composes it.
+// raster's width.
 static void write_ppm(const char *name, bool cursor) {
-	static uint16_t table[PALETTE_SIZE];
-	static uint32_t words[PALETTE_SIZE];
-	static raster_line_t line;
-	static uint32_t px[RASTER_LINE_WORDS];
-	palette_build(table, settings.colors, settings.palette);
-	for (unsigned c = 0; c < PALETTE_SIZE; ++c) {
-		words[c] = table[c] | (uint32_t)table[c] << 16;
+	char path[512];
+	snprintf(path, sizeof path, "%s/%s", out_dir, name);
+	if (!picture_write(&(picture_t){.screen = &screen, .cursor = cursor, .hue = settings.colors,
+		.mono = settings.palette}, path)) {
+		perror(path);
+		exit(1);
 	}
-	const unsigned width = raster_width();
-	FILE *f = open_out(name);
-	fprintf(f, "P6\n%u %u\n255\n", width, raster_height());
-	raster_layout_t layout = raster_layout(screen.cols);
-	for (unsigned row = 0; row < SCREEN_ROWS; ++row) {
-		unsigned flags = screen.reverse_rows >> row & 1 ? RASTER_REVERSE : 0;
-		raster_render_line(&line, screen_line(&screen, row), layout, flags);
-		int cursor_col = cursor && screen.cursor_visible && row == screen.cursor_row ? screen.cursor_col : -1;
-		for (unsigned sy = 0; sy < raster_row_height(); ++sy) {
-			raster_compose(px, &line, layout, raster_stored_row(layout, sy), cursor_col, words);
-			for (unsigned x = 0; x < width; ++x) {
-				unsigned p = px[x / 2] >> 16 * (x & 1) & 0xffff;
-				unsigned r = p >> 11 & 0x1f, g = p >> 5 & 0x3f, b = p & 0x1f;
-				fputc((int)(r << 3 | r >> 2), f);
-				fputc((int)(g << 2 | g >> 4), f);
-				fputc((int)(b << 3 | b >> 2), f);
-			}
-		}
-	}
-	// Black below the last row, as on the screen (5 lines at 480).
-	for (unsigned i = SCREEN_ROWS * raster_row_height() * width * 3; i < raster_height() * width * 3; ++i) {
-		fputc(0, f);
-	}
-	fclose(f);
 }
 
 // The terminal's status line in status.c's format, with the clock.

@@ -2,9 +2,9 @@
 # Build the user guide (docs/guide, bd 1ay) as a static HTML site:
 # build/docs/html/index.html. scripts/package.sh puts it in the release ZIP.
 #
-# Steps: build docgen with the host tests' build (test/CMakeLists.txt) and
-# run it (screenshots from the firmware's own portable code, the settings
-# tables), turn its PPMs into PNGs, write the tables from headers
+# Steps: build docgen and the machine harness with the host tests' build
+# (test/CMakeLists.txt) and run them (screenshots from the firmware's own
+# portable code and of the demo machine, the settings tables), turn its PPMs into PNGs, write the tables from headers
 # (gen_tables.py: HWINFO items, board pins) and the version, stage them
 # with docs/guide/src, run mdBook, then check every internal link.
 #
@@ -31,7 +31,7 @@ MDBOOK="$TOOLCHAIN_DIR/mdbook/mdbook"
 # docgen, configured as scripts/test.sh configures the tests.
 "$CMAKE" -S test -B "$TEST_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
   -DCPU_TESTS="$([[ "${CPU_TESTS:-}" == 1 ]] && echo ON || echo OFF)" >/dev/null
-"$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)" --target docgen >/dev/null
+"$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)" --target docgen harness >/dev/null
 
 book="$DOCS_BUILD_DIR/book"
 gen="$DOCS_BUILD_DIR/gen"
@@ -45,6 +45,7 @@ cp -r docs/guide/src "$book/src"
 generated="$book/src/generated"
 mkdir -p "$generated" "$book/src/images/generated"
 "$TEST_BUILD_DIR/docgen" "$gen"
+"$TEST_BUILD_DIR/harness" test/harness/demobox.txt "$gen"
 python3 -I docs/guide/gen/ppm2png.py "$gen"/*.ppm "$book/src/images/generated"
 cp "$gen"/*.md "$generated/"
 python3 -I docs/guide/gen/gen_tables.py "$ROOT" "$generated" "${CC:-cc}"

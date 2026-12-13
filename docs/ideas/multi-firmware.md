@@ -212,8 +212,8 @@ would be a separate project.
   any of them at any address, picked in the shell's ROM panel and kept on
   the card. Built (c0e.10.7): its browser, which copies ROM files from a
   USB stick to the card.
-  Needed: a portable host
-  harness that runs a machine and renders its screen to PPM (.4). Nothing
+  Built (c0e.10.4): a host harness, `test/harness`, that runs a machine
+  in the shell from a script and renders its screen to PPM. Nothing
   runs from a USB stick; whether the firmware should copy images from one
   to the card is open (user, 2026-12-12).
 

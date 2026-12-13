@@ -727,6 +727,9 @@ shell_mode_t shell_poll(void) {
 	} else if (mode == SHELL_ROM_PANEL) {
 		rom_panel_service(now);
 	}
+	if ((mode == SHELL_UPDATE || mode == SHELL_ROM_PANEL) && panel_from != SHELL_MENU) {
+		start_poll_status(); // the screen under the panel has that line
+	}
 	if (cfg->machine) {
 		drives_poll(now);
 	}

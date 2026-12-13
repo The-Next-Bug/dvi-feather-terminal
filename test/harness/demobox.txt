@@ -1,0 +1,71 @@
+# The demo machine (apps/demobox) as its user meets it: its ROMs from a USB
+# stick to an empty card, then the machine, its notes, the menu, a reset and
+# a cold boot, a restart. Run by ctest; the guide has some of its pictures.
+machine demobox
+card
+disk A ONE 160
+disk HD0 DISK 5MB
+
+expect "The machine starts in 10 s."
+shot demobox-start
+key return
+expect "The machine cannot start without its ROMs."
+shot demobox-no-rom
+
+# The ROMs, from a stick put in now
+key m
+expect "missing"
+key c
+expect "No USB stick: plug one in"
+stick BOX11.ROM=ROMS/BOX11.ROM OPTION.ROM=ROMS/OPTION.ROM
+wait "ROMS" 100
+key return
+key return
+expect "Copied BOX11.ROM to /DEMOBOX on the card"
+expect "USB stick mounted"
+shot demobox-copy
+key down
+key return
+expect "Copied OPTION.ROM"
+unplug
+key esc
+expect "8000-87FF"
+key esc
+
+# It runs, and keeps its note on the disk
+expect "from its ROM, version 1.1."
+expect "C000: a line from the option ROM"
+expect "Resets since the cold boot: 0; cold boots: 1"
+expect "started from 1 time"
+type "hello, from the host."
+key return
+type "not yet written"
+run 2000
+shot demobox
+
+# The menu: time stands still under it
+hold ctrl+alt+del 2100
+expect "The machine stands still"
+shot demobox-menu
+key w
+expect "Resets since the cold boot: 1; cold boots: 1"
+expect "NOT YET WRITTEN"
+hold ctrl+alt+del 2100
+key c
+expect "Resets since the cold boot: 0; cold boots: 2"
+absent "NOT YET WRITTEN"
+expect "HELLO, FROM THE HOST."
+
+# The ROM panel: another version
+hold ctrl+alt+del 2100
+key m
+expect "DEMOBOX"
+shot demobox-roms
+key esc
+key r
+
+# After the restart the card is as it was
+expect "The machine starts in"
+wait "version 1.1." 10500
+expect "started from 4 times"
+expect "HELLO, FROM THE HOST."
