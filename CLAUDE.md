@@ -404,11 +404,11 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-13) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007da38 | ~7.4 KB |
-| feather-rp2350-hstx | 0x2007da58 | ~7.4 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e3f0 | ~5.0 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x2006613c | ~102 KB |
-| frankless | 0x2006a954 | ~84 KB |
+| pico2-dvi-sock | 0x2007c1c8 | ~13.6 KB |
+| feather-rp2350-hstx | 0x2007c1e8 | ~13.5 KB |
+| feather-rp2350-hstx-adalogger | 0x2007cb80 | ~11.1 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x200648cc | ~108 KB |
+| frankless | 0x20069160 | ~90 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48
