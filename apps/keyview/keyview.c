@@ -30,7 +30,7 @@
 #include "palette.h"
 #include "screen.h"
 #include "settings.h"
-#include "shell.h"
+#include "shell_board.h"
 #include "system.h"
 #include "usbkbd.h"
 #include "usbname.h"
@@ -167,7 +167,7 @@ int main(void) {
 	screen_stash_init(&menu_stash, menu_stash_buf, sizeof menu_stash_buf);
 	shell.previous_crash = start.previous_crash;
 	shell.box_bg = settings_colors(&settings).status_bg;
-	shell_init(&shell);
+	shell_init(&shell, &shell_board);
 	usbkbd_init(shell_usb_key, NULL);
 	video_start(&screen);
 

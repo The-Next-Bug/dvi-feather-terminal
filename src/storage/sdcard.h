@@ -25,6 +25,8 @@ typedef enum {
 // What the last initialization found, and its size in 512-byte blocks.
 sdcard_type_t sdcard_type(void);
 uint32_t sdcard_blocks(void);
+// Both as text, "SDHC/SDXC, 7.4 GB"; NULL: none (sdinfo.c, cold code).
+const char *sdcard_info(void);
 
 // FatFs's disk_* for drive 0.
 DSTATUS sdcard_disk_status(void);

@@ -663,6 +663,47 @@ void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress) {
 		: p->program->builtin ? "Formatted: I installs the built-in disks" : "Formatted");
 }
 
+bool drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_progress_t *progress) {
+	switch (work) {
+	case DRIVEPANEL_APPLY: {
+		bool failed;
+		unsigned changed = drivepanel_apply(p, &failed);
+		bool restart = p->restart;
+		drivepanel_open(p, p->program); // as now mounted
+		p->disks_page = false;
+		p->restart = restart;
+		p->message = failed ? "A disk could not be mounted (not a disk image?)"
+			: !changed ? "No changes"
+			: p->program->applied ? p->program->applied
+			: "Done";
+		return changed > 0;
+	}
+	case DRIVEPANEL_SAVE_SET:
+		drivepanel_save_set(p);
+		return false;
+	case DRIVEPANEL_REMOVE_SET:
+		drivepanel_remove_set(p);
+		return false;
+	case DRIVEPANEL_RENAME_DISK:
+		drivepanel_rename_disk(p);
+		return true; // mounted ones too, perhaps
+	case DRIVEPANEL_DELETE_DISK:
+		drivepanel_delete_disk(p);
+		return true;
+	case DRIVEPANEL_CREATE_DISK:
+		drivepanel_create_disk(p, progress);
+		return true;
+	case DRIVEPANEL_INSTALL:
+		drivepanel_install(p, progress);
+		return true;
+	case DRIVEPANEL_FORMAT:
+		drivepanel_format(p, progress);
+		return true;
+	default:
+		return false;
+	}
+}
+
 // One row: the marker and label, the choice in reverse, then info.
 static void draw_row(screen_t *s, unsigned row, const char *label, bool selected, const char *choice,
 	const char *info, uint8_t fg, uint8_t bg) {

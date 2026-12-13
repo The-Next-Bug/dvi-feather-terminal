@@ -133,7 +133,8 @@ SET-UP's [Drives panel](../cpm/drives.md#the-drives-panel) is the CP/M
 machine's. It offers each drive the images it takes, and after a change
 to a fixed drive tells the program to restart the machine. A program with
 built-in disks gives the panel hooks to install them and to format the card
-(`drivepanel_program_t`; the CP/M machine's are in `src/ui/monitor.c`).
+(`drivepanel_program_t`; the CP/M machine's are in `src/ui/monitor.c`,
+those for the card in `src/disks/diskcard.c`).
 
 The machine's disk controller asks for a sector by track, side and
 number and gets its data and its attributes (size, density, whether it
@@ -146,6 +147,39 @@ card. `rom_load` (`src/disks/romfile.h`) looks for them in the program's
 directory and knows them by size and CRC-32, whatever the files are
 called; `rom_message` says which was found, or what is wrong. No program
 uses it yet.
+
+### A machine in the shell
+
+A program whose guest is an emulated machine with disks gives the shell
+(`src/ui/shell.h`) a `shell_machine_t`: the mount panel's titles and
+built-in disks, and the functions that reset the machine and, if that is
+something else, start it as from power-on. The SD card is then the
+shell's. It mounts the card, and the drives as saved, just before the
+guest starts, keeps it mounted while the machine runs, and flushes what
+the machine wrote. The escape's menu has more entries:
+
+| Key | Does |
+|---|---|
+| **D** | the mount panel: the disks on the drives, new, renamed and deleted ones, formatting the card |
+| **W** | resets the machine |
+| **C** | a cold boot (only where the program has one) |
+| **S** | looks at the SD card again, after it was put in or changed: the boards have no card detect |
+| **U** | the firmware update |
+| **R** | restarts the board |
+
+A new disk in a fixed drive (a hard disk), **S** with one mounted,
+replaced built-in disks and a formatted card all need the machine to start
+again: the menu says so, and resets it when it closes. Before an update is
+installed or the board restarts, everything written is flushed, the disks
+are closed and the card unmounted. Leaving the update without installing
+leaves the disks as they were.
+
+The machine stands still while the menu or a panel is open: the program
+runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
+`src/disks/diskcard.c`, which the CP/M monitor uses too;
+`diskcard_problem` says why there is none. The shell knows the board only
+through `shell_platform_t`, so `test/test_shell.c` runs all of it on the
+host. No program uses the machine side yet.
 
 ### keyview
 
@@ -193,11 +227,14 @@ none). How else the menu opens, at start or by the guest, is up to the
 program.
 
 The start screen, the menu and the firmware update are the platform's
-shell (`src/system/shell.c`), which keyview and gfxtest share and any
+shell (`src/ui/shell.c`, with the board behind it in
+`src/system/shell_board.c`), which keyview and gfxtest share and any
 program with a guest can use: the program gives its titles, the guest's
 key handler, what to draw when the guest starts, and what to do when the
-menu or the update covers some of the guest's rows (keyview keeps them
+menu or a panel covers some of the guest's rows (keyview keeps them
 and puts them back; gfxtest shows them as text rows over its picture).
+For an emulated machine with disks it does more:
+[A machine in the shell](#a-machine-in-the-shell).
 
 ### gfxtest
 

@@ -319,13 +319,19 @@ and `hacking/source-map.md` first; this section is what they leave out.
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
   8's format numbers), with its drives as slots: label (the key in
   DRIVES.CFG and the sets), formats taken, the machine's unit number,
-  fixed or not; `drivepanel` is every program's mount panel,
+  fixed or not; `diskcard` is the card they are on (one FATFS; the monitor's
+  and the shell's); `drivepanel` is every program's mount panel,
   with hooks (`drivepanel_program_t`) for its built-in disks and formatting
   the card; the CP/M monitor only boots. Callers ask for sectors by track, side, number and
   attributes, never file offsets (a richer image may come behind them).
   drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
   Mounted files use FatFs's fast seek (a 16-word cluster map each): they
   must not grow or be rewritten while mounted.
+- **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2; portable, the board in
+  `src/system/shell_board.c`): start screen, menu and update around a
+  guest program. With a `shell_machine_t` it owns the card: mounted before
+  the guest starts, let go only before an update's commit or a restart.
+  Run the machine only when `shell_poll` returned `SHELL_GUEST`.
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
   `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into
@@ -359,12 +365,12 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-12) | `__end__` | Headroom |
+| Build (2026-12-13) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007dc78 | ~6.9 KB |
-| feather-rp2350-hstx | 0x2007dc98 | ~6.9 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e628 | ~4.5 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x20066374 | ~101 KB |
+| pico2-dvi-sock | 0x2007da38 | ~7.4 KB |
+| feather-rp2350-hstx | 0x2007da58 | ~7.4 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e3f0 | ~5.0 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x2006613c | ~102 KB |
 | frankless | 0x2006a954 | ~84 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold

@@ -1,0 +1,542 @@
+// The shell around a guest program (src/ui/shell.h, bd c0e.10.2): a guest
+// without disks, as keyview and gfxtest have it, and a PC-like machine
+// whose card the shell keeps: mounted with its drives while the guest runs,
+// changed from the menu, let go before an update or a restart.
+
+#include <stdio.h>
+#include <string.h>
+
+#include "diskcard.h"
+#include "diskio_ram.h"
+#include "ff.h"
+#include "fwpanel.h"
+#include "scratch.h"
+#include "shell.h"
+#include "test.h"
+#include "test_helpers.h"
+
+#define VOLUME_SECTORS (64u * 1024 * 1024 / 512)
+
+// ---- the machine's disks ----
+
+enum { FLOPPY = 1, HARD };
+static const drives_geometry_t geometry[] = {
+	[FLOPPY - 1] = DRIVES_GEOMETRY("360 KB floppy", "360", 40, 2, 9, 512, 1, true),
+	[HARD - 1] = DRIVES_GEOMETRY("10 MB hard disk", "10MB", 306, 4, 17, 512, 1, true),
+};
+static const drives_slot_t slots[] = {
+	{"A", DRIVES_TAKES(FLOPPY), .unit = 0x00, .image = "DOS"},
+	{"B", DRIVES_TAKES(FLOPPY), .unit = 0x01},
+	{"HD0", DRIVES_TAKES(HARD), .unit = 0x80, .fixed = true},
+};
+static const drives_config_t pc = {
+	.dir = "/PC", .ext = "IMG", .drives = 3, .formats = 2, .blank = 0xf6, .geometry = geometry, .slots = slots,
+};
+
+static uint8_t buf[SCRATCH_SIZE];
+
+// A card with the floppies DOS and WORK, the hard disk C, and
+// FIRMWARE.UF2; by itself, so that the shell finds it as after power-on.
+static void make_card(bool disks) {
+	static FATFS fs;
+	drives_init(&pc);
+	f_unmount("");
+	diskio_ram_init(VOLUME_SECTORS);
+	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
+	CHECK_EQ(f_mkfs("", &opt, buf, sizeof buf), FR_OK);
+	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
+	if (disks) {
+		CHECK_EQ(drives_create("DOS", FLOPPY, buf, sizeof buf, NULL, NULL), DRIVES_OK);
+		CHECK_EQ(drives_create("WORK", FLOPPY, buf, sizeof buf, NULL, NULL), DRIVES_OK);
+		CHECK_EQ(drives_create("C", HARD, buf, sizeof buf, NULL, NULL), DRIVES_OK);
+	}
+	FIL f;
+	CHECK_EQ(f_open(&f, FWPANEL_FILE, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	CHECK_EQ(f_close(&f), FR_OK);
+	CHECK_EQ(f_unmount(""), FR_OK);
+}
+
+// ---- the board ----
+
+static uint32_t clock_ms;
+static bool card_in;
+static unsigned keyboards, shows, busy_calls, restarts, commits;
+static bool mounted_at_commit, mounted_at_restart; // a drive, or the card
+
+static uint32_t now(void) {
+	return clock_ms;
+}
+static unsigned count_keyboards(void) {
+	return keyboards;
+}
+static bool no_stick(void) {
+	return false;
+}
+static const char *card_info(void) {
+	return card_in ? "RAM, 64 MB" : NULL;
+}
+static void show(screen_t *s) {
+	(void)s;
+	++shows;
+}
+static void busy(void) {
+	++busy_calls;
+}
+static bool anything_open(void) {
+	return drives_name(0) || drives_name(1) || drives_name(2) || diskcard_mounted() || diskcard_fs()->fs_type;
+}
+static void restart(void) {
+	++restarts;
+	mounted_at_restart = anything_open();
+}
+static const firmware_id_t running = {.name = "pc", .version = "v1", .board = "host"};
+static bool check(const char *path, firmware_id_t *id, char *info, size_t n) {
+	*id = running;
+	snprintf(info, n, "%s", path);
+	return true;
+}
+static bool stage(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
+	char *info, size_t n) {
+	(void)path;
+	(void)info;
+	(void)n;
+	progress(ctx, 1, 1);
+	return true;
+}
+static void commit(void) {
+	++commits;
+	mounted_at_commit = anything_open();
+}
+static const shell_platform_t host = {
+	.now = now, .keyboards = count_keyboards, .stick = no_stick, .card_info = card_info, .card_pins = "GP4-7",
+	.show = show, .busy = busy, .restart = restart, .firmware = &running, .check = check, .stage = stage,
+	.commit = commit,
+};
+
+// ---- the guest ----
+
+static screen_t screen;
+static unsigned starts, guest_keys, covered_top, covered_rows, uncovers, resets, cold_boots, closings;
+static char a_at_start[DRIVES_NAME_MAX + 1]; // what was in A: when the guest started
+static shell_mode_t mode;
+
+static void guest_key(void *ctx, const key_event_t *ev) {
+	(void)ctx;
+	guest_keys += ev->down;
+}
+static void guest_start(void) {
+	++starts;
+	snprintf(a_at_start, sizeof a_at_start, "%s", drives_name(0) ? drives_name(0) : "");
+	screen_puts(&screen, 0, 0, "the guest", 7, 0);
+}
+static void guest_cover(unsigned top, unsigned rows) {
+	covered_top = top;
+	covered_rows = rows;
+}
+static void guest_uncover(void) {
+	++uncovers;
+}
+static void reset(void) {
+	++resets;
+}
+static void cold_boot(void) {
+	++cold_boots;
+}
+static void closing(void) {
+	++closings;
+}
+
+static const shell_machine_t machine = {
+	.disks = {.drives_title = "The PC's drives", .disks_title = "The PC's disks", .no_disks = "None yet: N makes one"},
+	.reset = reset, .cold_boot = cold_boot, .closing = closing,
+};
+static const shell_machine_t plain_machine = {
+	.disks = {.drives_title = "The PC's drives", .disks_title = "The PC's disks", .no_disks = "None yet: N makes one"},
+	.reset = reset,
+};
+
+static void start(const shell_machine_t *m) {
+	static shell_config_t config;
+	config = (shell_config_t){
+		.screen = &screen, .title = "the test", .menu_title = "test menu", .menu_note = " The note.",
+		.starts_now = "Any other key starts it now.", .countdown = "It starts in %u s.", .box_bg = 4,
+		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
+		.machine = m,
+	};
+	clock_ms = 1000;
+	keyboards = 1;
+	shows = busy_calls = restarts = commits = 0;
+	starts = guest_keys = covered_top = covered_rows = uncovers = resets = cold_boots = closings = 0;
+	screen_init(&screen, 80, 7, 0);
+	shell_init(&config, &host);
+	mode = shell_poll();
+}
+
+// ---- keys ----
+
+#define ESC 0x29
+#define RETURN 0x28
+#define TAB 0x2b
+#define RIGHT 0x4f
+#define DOWN 0x51
+
+static void event(uint8_t usage, bool down) {
+	static uint8_t modifiers;
+	if (usage >= HIDKEYS_LEFT_CTRL) {
+		uint8_t bit = (uint8_t)(1u << (usage - HIDKEYS_LEFT_CTRL));
+		modifiers = (uint8_t)(down ? modifiers | bit : modifiers & ~bit);
+	}
+	shell_usb_key(NULL, &(key_event_t){.usage = usage, .down = down, .modifiers = modifiers, .time_ms = clock_ms});
+}
+
+// A key pressed and let go, and long enough for a lone ESC to count.
+static void key(uint8_t usage) {
+	event(usage, true);
+	event(usage, false);
+	mode = shell_poll();
+	clock_ms += PANEL_ESC_TIMEOUT_MS;
+	mode = shell_poll();
+}
+
+static void type(const char *letters) {
+	for (; *letters; ++letters) {
+		key((uint8_t)(*letters - 'a' + 4));
+	}
+}
+
+static void hold_escape(void) {
+	event(HIDKEYS_LEFT_CTRL, true);
+	event(HIDKEYS_LEFT_CTRL + 2, true); // Alt
+	event(KEYROUTE_USAGE_DELETE, true);
+	mode = shell_poll();
+	clock_ms += KEYROUTE_ESCAPE_HOLD_MS;
+	mode = shell_poll();
+	event(KEYROUTE_USAGE_DELETE, false);
+	event(HIDKEYS_LEFT_CTRL + 2, false);
+	event(HIDKEYS_LEFT_CTRL, false);
+	mode = shell_poll();
+}
+
+static bool shown(const char *want) {
+	for (unsigned r = 0; r < SCREEN_ROWS; ++r) {
+		char line[81] = "";
+		for (unsigned c = 0; c < 80; ++c) {
+			line[c] = (char)screen_glyph(&screen, c, r);
+		}
+		if (strstr(line, want)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool mounted(unsigned drive, const char *name) {
+	return drives_name(drive) && strcmp(drives_name(drive), name) == 0;
+}
+
+// ---- the tests ----
+
+// A guest without disks: the card is only the update's.
+static void test_plain_guest(void) {
+	make_card(true);
+	card_in = true;
+	start(NULL);
+	CHECK_EQ(mode, SHELL_START);
+	CHECK(shown("the test") && shown("It starts in 10 s.") && shown("keyboards 1"));
+	clock_ms += 9000;
+	keyboards = 2;
+	mode = shell_poll();
+	CHECK(shown("It starts in 1 s.") && shown("keyboards 2"));
+	clock_ms += 1000;
+	mode = shell_poll();
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(starts, 1);
+	CHECK(!diskcard_mounted() && !drives_name(0));
+	type("ab");
+	CHECK_EQ(guest_keys, 2);
+
+	hold_escape();
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(shown("test menu") && shown(" U  update") && shown(" R  restart the board") && shown("The note."));
+	CHECK(!shown(" D  ") && !shown(" W  ") && !shown(" S  "));
+	CHECK_EQ(covered_top, SHELL_MENU_TOP);
+	CHECK_EQ(covered_rows, SHELL_MENU_ROWS);
+	unsigned before = guest_keys;
+	type("dwcs"); // a machine's
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(resets + cold_boots, 0);
+	CHECK(!diskcard_mounted());
+
+	type("u");
+	CHECK_EQ(mode, SHELL_UPDATE);
+	CHECK_EQ(covered_top, SHELL_FW_TOP);
+	CHECK(shown("pc v1"));
+	CHECK(diskcard_fs()->fs_type != 0);
+	type("n");
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(diskcard_fs()->fs_type, 0); // let go again
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(uncovers, 1);
+	CHECK_EQ(guest_keys, before);
+	CHECK(!shown("test menu"));
+}
+
+// A key on the start screen starts the machine with its card mounted and
+// its drives as saved; what it writes reaches the card by itself.
+static void test_machine_card(void) {
+	make_card(true);
+	card_in = true;
+	start(&machine);
+	CHECK(!diskcard_mounted());
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK(strcmp(a_at_start, "DOS") == 0); // there when the guest started
+	CHECK(diskcard_mounted() && !diskcard_problem());
+
+	uint8_t sector[512];
+	memset(sector, 0x5a, sizeof sector);
+	CHECK_EQ(drives_write_sector(0, 1, 0, 1, sector, NULL), DRIVES_ST_OK);
+	mode = shell_poll();
+	clock_ms += 300;
+	(void)diskio_ram_max_write();
+	mode = shell_poll();
+	CHECK(diskio_ram_max_write() > 0);
+
+	// The menu, with the machine's entries.
+	hold_escape();
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS);
+	CHECK(shown(" D  the disks") && shown(" W  reset the machine") && shown(" C  cold boot") &&
+		shown(" S  check the SD card") && shown(" U  update") && shown("The note."));
+	CHECK(mounted(0, "DOS")); // under the menu too
+	type("w");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 1);
+	hold_escape();
+	type("c");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(cold_boots, 1);
+	CHECK_EQ(resets, 1);
+	CHECK_EQ(uncovers, 2);
+
+	// A machine without a cold boot of its own.
+	start(&plain_machine);
+	key(RETURN);
+	hold_escape();
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 1);
+	CHECK(!shown(" C  cold boot"));
+	type("c");
+	CHECK_EQ(mode, SHELL_MENU);
+}
+
+// D: the mount panel. A floppy changes under the machine, the hard disk
+// resets it when the menu closes.
+static void test_machine_disks(void) {
+	make_card(true);
+	card_in = true;
+	start(&machine);
+	key(RETURN);
+	hold_escape();
+	type("d");
+	CHECK_EQ(mode, SHELL_DISKS);
+	CHECK_EQ(covered_top, SHELL_FW_TOP);
+	CHECK(shown("The PC's drives") && shown("DOS") && !shown("test menu"));
+	key(DOWN);
+	key(RIGHT);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_DISKS);
+	CHECK(shown("Done"));
+	CHECK(mounted(0, "DOS") && mounted(1, "WORK"));
+	key(ESC);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(!shown("The PC's drives") && shown("The note."));
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 0);
+
+	hold_escape();
+	type("d");
+	key(DOWN);
+	key(DOWN);
+	key(RIGHT);
+	key(RETURN);
+	CHECK(mounted(drives_of_unit(0x80), "C"));
+	// Another change after it does not forget the reset.
+	key(DOWN);
+	key(RIGHT);
+	key(RETURN);
+	CHECK(!drives_name(1));
+	key(ESC);
+	CHECK(shown("The machine resets when the menu closes"));
+	CHECK_EQ(resets, 0);
+	key(RETURN);
+	CHECK_EQ(resets, 1);
+	hold_escape();
+	CHECK(shown("The note.")); // once
+	key(ESC);
+	CHECK_EQ(resets, 1);
+
+	// A new disk, the hang check kept quiet; the card formatted with the
+	// shell's own hooks.
+	hold_escape();
+	type("d");
+	key(TAB);
+	type("nnewdisk");
+	key(RETURN);
+	key(RETURN);
+	CHECK(shown("Made NEWDISK, a blank 360 KB floppy"));
+	CHECK(busy_calls > 0 && shows > 0);
+	type("f");
+	CHECK(shown("RAM, 64 MB, as FAT12/16"));
+	unsigned closed = closings;
+	type("format");
+	key(RETURN);
+	CHECK(shown("Formatted"));
+	CHECK(closings > closed);
+	CHECK(diskcard_mounted() && !drives_name(0));
+	CHECK_EQ(drives_image_format("DOS"), DRIVES_NONE);
+	key(ESC);
+	type("w"); // the reset it needs, by hand: not twice
+	CHECK_EQ(resets, 2);
+	hold_escape();
+	key(ESC);
+	CHECK_EQ(resets, 2);
+}
+
+// S: no card detect, so the menu looks again.
+static void test_machine_check_card(void) {
+	diskio_ram_free();
+	drives_init(&pc);
+	card_in = false;
+	start(&machine);
+	key(RETURN);
+	CHECK_EQ(starts, 1); // without disks
+	CHECK_EQ(a_at_start[0], 0);
+	CHECK(diskcard_problem() != NULL);
+	hold_escape();
+	type("s");
+	CHECK(shown("SD card: none found (GP4-7)"));
+	type("d");
+	CHECK(shown("S in the menu looks again"));
+	key(ESC);
+
+	make_card(true);
+	card_in = true;
+	type("s");
+	CHECK(shown("SD card: RAM, 64 MB"));
+	CHECK(mounted(0, "DOS"));
+	key(ESC);
+	CHECK_EQ(resets, 0); // only a floppy
+	hold_escape();
+	CHECK(!shown("SD card: RAM")); // what the last key did, not the last menu's
+
+	// With the hard disk it may be another card's: a reset.
+	CHECK_EQ(drives_mount(2, "C"), DRIVES_OK);
+	drives_save_config();
+	type("s");
+	CHECK(mounted(2, "C"));
+	CHECK(shown("The machine resets when the menu closes"));
+	key(ESC);
+	CHECK_EQ(resets, 1);
+
+	// Pulled out, the hard disk with it.
+	hold_escape();
+	diskio_ram_free();
+	card_in = false;
+	type("s");
+	CHECK(!drives_name(0) && !drives_name(2));
+	key(ESC);
+	CHECK_EQ(resets, 2);
+
+	// Not a card FatFs can read: said so, and formatted there.
+	diskio_ram_init(VOLUME_SECTORS);
+	card_in = true;
+	hold_escape();
+	type("s");
+	CHECK(shown("no FAT file system on it"));
+	type("d");
+	CHECK(shown("No FAT file system on the card: F formats it"));
+	type("fformat");
+	key(RETURN);
+	CHECK(diskcard_mounted());
+}
+
+// U: the machine's disks stay open unless the update is installed.
+static void test_machine_update(void) {
+	make_card(true);
+	card_in = true;
+	start(&machine);
+	key(RETURN);
+	hold_escape();
+	type("u");
+	CHECK(shown("pc v1"));
+	type("n");
+	CHECK(diskcard_mounted() && mounted(0, "DOS"));
+	uint8_t sector[512];
+	CHECK_EQ(drives_read_sector(0, 0, 0, 1, sector, sizeof sector, NULL), DRIVES_ST_OK);
+	memset(sector, 0xa5, sizeof sector);
+	CHECK_EQ(drives_write_sector(0, 2, 0, 3, sector, NULL), DRIVES_ST_OK); // not flushed yet
+	type("uy");
+	CHECK_EQ(commits, 1);
+	CHECK(!mounted_at_commit);
+
+	// What was written is there after the restart.
+	start(&machine);
+	key(RETURN);
+	memset(sector, 0, sizeof sector);
+	CHECK_EQ(drives_read_sector(0, 2, 0, 3, sector, sizeof sector, NULL), DRIVES_ST_OK);
+	CHECK_EQ(sector[0], 0xa5);
+	CHECK_EQ(sector[511], 0xa5);
+
+	// R likewise.
+	hold_escape();
+	type("r");
+	CHECK_EQ(restarts, 1);
+	CHECK(!mounted_at_restart);
+}
+
+// From the start screen, before the machine has the card.
+static void test_start_update(void) {
+	make_card(true);
+	card_in = true;
+	start(&machine);
+	type("u");
+	CHECK_EQ(mode, SHELL_UPDATE);
+	CHECK(shown("pc v1"));
+	type("n");
+	CHECK_EQ(mode, SHELL_START);
+	CHECK(!diskcard_mounted());
+	key(RETURN);
+	CHECK(strcmp(a_at_start, "DOS") == 0);
+
+	// No card while the machine runs: U says so, and a card put in now is
+	// the update's only.
+	diskio_ram_free();
+	drives_init(&pc);
+	card_in = false;
+	start(&machine);
+	key(RETURN);
+	hold_escape();
+	type("u");
+	CHECK(shown("none found (GP4-7)"));
+	key(ESC);
+	make_card(true);
+	card_in = true;
+	type("u");
+	CHECK(shown("pc v1"));
+	type("n");
+	CHECK(!drives_name(0) && !diskcard_mounted());
+}
+
+int main(void) {
+	RUN(test_plain_guest);
+	RUN(test_machine_card);
+	RUN(test_machine_disks);
+	RUN(test_machine_check_card);
+	RUN(test_machine_update);
+	RUN(test_start_update);
+	drives_unmount_all();
+	f_unmount("");
+	diskio_ram_free();
+	return tests_done();
+}

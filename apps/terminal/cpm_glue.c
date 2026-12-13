@@ -119,21 +119,9 @@ static void cpm_write(const char *text) {
 	term_puts(&term, text);
 }
 
-static const char *cpm_card_info(void) {
-	static char text[32];
-	sdcard_type_t type = sdcard_type();
-	if (type == SDCARD_NONE) {
-		return NULL;
-	}
-	uint32_t mb = sdcard_blocks() / 2048;
-	snprintf(text, sizeof text, "%s, %lu.%lu GB", type == SDCARD_SDHC ? "SDHC/SDXC" : "SDSC",
-		(unsigned long)(mb / 1024), (unsigned long)(mb % 1024 * 10 / 1024));
-	return text;
-}
-
 const monitor_platform_t cpm_monitor = {
 	.write = cpm_write,
-	.card_info = cpm_card_info,
+	.card_info = sdcard_info,
 	.card_pins = BOARD_SD_PINS_TEXT,
 	.usb_info = usbmsc_info,
 };

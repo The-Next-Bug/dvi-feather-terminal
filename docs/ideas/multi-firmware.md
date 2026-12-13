@@ -198,14 +198,16 @@ would be a separate project.
 - P9 Sound as a timed stream: the mixer knows the bell and the AY.
   Needed: a sample-source interface, and timestamped 1-bit edges (Model
   4 port 90h; the PC speaker through the timer chip and port 61h) turned
-  into PCM. The Sock has no DAC: PWM audio on a free GPIO, or silence
-  there (open).
+  into PCM. The Sock has no DAC and stays silent for now (user,
+  2026-12-13; PWM audio on a free GPIO would be the way).
 - P10 Machine shell UI and test harness. Built (c0e.10.1): one mount
   panel for every machine (drivepanel), the drives described as slots, as
   machines have kinds of drives: a label, the formats it takes, the
-  machine's number for it, fixed or not. Needed: the shell keeping the
-  card mounted and taking the machine's menu entries, reset and cold boot
-  (.2), a demo machine and the "ROM missing" screen (.3), a portable host
+  machine's number for it, fixed or not. Built
+  (c0e.10.2): the shell keeps a machine's card mounted and has its menu
+  entries: the disks, reset, cold boot, the card checked again; portable
+  now (`src/ui/shell.c`, the board in `src/system/shell_board.c`).
+  Needed: a demo machine and the "ROM missing" screen (.3), a portable host
   harness that runs a machine and renders its screen to PPM (.4). Nothing
   runs from a USB stick; whether the firmware should copy images from one
   to the card is open (user, 2026-12-12).

@@ -49,8 +49,9 @@
 typedef enum {
 	DRIVEPANEL_NONE,
 	DRIVEPANEL_REDRAW,
-	DRIVEPANEL_APPLY,  // Return: drivepanel_apply, then close
 	DRIVEPANEL_CANCEL, // Escape
+	// Work that touches the card, for the caller's main loop: drivepanel_run.
+	DRIVEPANEL_APPLY,  // Return: drivepanel_apply
 	DRIVEPANEL_SAVE_SET,   // drivepanel_save_set
 	DRIVEPANEL_REMOVE_SET, // drivepanel_remove_set
 	DRIVEPANEL_RENAME_DISK, // drivepanel_rename_disk
@@ -59,6 +60,10 @@ typedef enum {
 	DRIVEPANEL_INSTALL, // drivepanel_install
 	DRIVEPANEL_FORMAT,  // drivepanel_format
 } drivepanel_action_t;
+
+static inline bool drivepanel_is_work(drivepanel_action_t a) {
+	return a >= DRIVEPANEL_APPLY;
+}
 
 typedef enum {
 	DRIVEPANEL_PROMPT_NONE,
@@ -80,6 +85,7 @@ typedef struct {
 	const char *drives_title; // the box's title over the drives
 	const char *disks_title;  // and over the Disks page
 	const char *no_disks;     // that page with no disks on the card
+	const char *applied;      // after a change was mounted; NULL: "Done"
 	// Why the card cannot be used, NULL if it can (hook NULL: it always can).
 	const char *(*card_problem)(void);
 	// The built-in disks (builtin NULL: none, no I): whether name is one,
@@ -160,6 +166,11 @@ void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progre
 // p->restart when disks the machine may be using were replaced or are gone.
 void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress);
 void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress);
+
+// Do the work drivepanel_input returned, one of the functions above, and
+// leave the panel showing the result in p->message. Returns whether the
+// drives or the disks may have changed; p->restart as above.
+bool drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_progress_t *progress);
 
 // Draw it like SET-UP (setup_draw): a box in border, text in fg on bg.
 void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border);

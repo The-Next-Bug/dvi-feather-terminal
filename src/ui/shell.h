@@ -1,0 +1,134 @@
+#ifndef SHELL_H
+#define SHELL_H
+
+// The platform's shell around a guest program (bd c0e.3.4): what keyview
+// and gfxtest share, for any program whose guest (an event list, test
+// pages, an emulated machine) has the keyboard most of the time.
+//   - At start, a screen for SHELL_START_MS, the boot window: U there
+//     installs FIRMWARE.UF2 from the SD card or a USB stick (the firmware
+//     panel, fwpanel.c), the way back to the terminal on boards without a
+//     BOOTSEL button; any other key, or the time running out, starts the
+//     guest. The status line counts keyboards and says whether a stick is
+//     mounted, so U is seen in time; a crash report the last run ended
+//     with is shown.
+//   - While the guest runs, its escape (Ctrl+Alt+Del held for 2 s,
+//     KEYROUTE_ESCAPE_DEFAULT) opens the menu: U the update, R a restart,
+//     Esc or Return back to the guest.
+// The keys go to the guest or to the shell (keyroute.c): the shell's
+// through the VT100 encoder (vtkeys.c, ANSI) and the panels' decoder
+// (panel.c), as SET-UP's do. Everything is drawn into the program's
+// screen; over a running guest the menu and the panels cover rows, which
+// the program is told about (cover, uncover), so it can keep them (a
+// stash) or show them as text rows over its picture.
+//
+// Around a machine with disks (shell_machine_t, bd c0e.10.2) the SD card is
+// the shell's (diskcard.h): mounted, and the drives with it, before the
+// guest starts, then kept mounted, and only written back and let go before
+// an update is installed or the board restarts. The menu then also has D
+// the disks (the mount panel, drivepanel.c), W a reset, C a cold boot and S
+// to look at the card again, which the boards cannot notice by themselves.
+// When a disk was changed that the machine cannot have changed under it (a
+// fixed drive's, drives.h), closing the menu resets it.
+//
+// Portable C, host-tested (test_shell): the board is a shell_platform_t,
+// shell_board.h's on the boards. Core 0's, from the main loop; cold code
+// (ld/).
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "drivepanel.h"
+#include "firmware_id.h"
+#include "keyroute.h"
+#include "screen.h"
+
+#define SHELL_START_MS 10000 // as the terminal's logo: monitors take seconds to show a new signal
+#define SHELL_STATUS_ROW (SCREEN_ROWS - 1)
+#define SHELL_START_HINT_ROW 2
+#define SHELL_START_COUNT_ROW 6
+#define SHELL_START_CRASH_ROW 7 // and the row below it
+#define SHELL_FW_TOP 9 // the firmware and disk panels' boxes, to above the status line
+#define SHELL_MENU_TOP 12 // the menu's box
+#define SHELL_MENU_ROWS 7
+#define SHELL_MENU_MACHINE_ROWS 11 // at most, with a machine's entries
+
+// The board, as the shell sees it.
+typedef struct {
+	uint32_t (*now)(void); // a millisecond clock
+	unsigned (*keyboards)(void);
+	bool (*stick)(void); // a USB stick is mounted as volume 1
+	const char *(*card_info)(void); // the card the last mount found, NULL: none
+	const char *card_pins;          // said when there is none
+	void (*show)(screen_t *s); // show the screen now, during long work
+	void (*busy)(void);        // called during long work (the hang check)
+	void (*restart)(void);     // restart the board; does not return there
+	// The firmware update, as fwpanel_platform_t's.
+	const firmware_id_t *firmware;
+	bool (*check)(const char *path, firmware_id_t *id, char *info, size_t n);
+	bool (*stage)(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
+		char *info, size_t n);
+	void (*commit)(void);
+} shell_platform_t;
+
+// A guest that is a machine with disks. The program describes the drives
+// (drives_init) before shell_init, and runs the machine only in passes
+// where shell_poll returned SHELL_GUEST: it stands still under the menu.
+typedef struct {
+	// The mount panel: its titles and the built-in disks, if any. Where
+	// card_problem, card and format are NULL they are the shell's.
+	drivepanel_program_t disks;
+	// Start the machine again: as its reset button does, and as from
+	// power-on (NULL: no such entry). From shell_poll, the menu closed.
+	void (*reset)(void);
+	void (*cold_boot)(void);
+	// Close what the machine has open on the card besides the drives:
+	// before the card is let go (NULL: nothing).
+	void (*closing)(void);
+} shell_machine_t;
+
+typedef struct {
+	screen_t *screen;   // 80 columns at least
+	const char *title;  // the start screen's first line, e.g. "keyview: USB key events on <board>"
+	const char *menu_title; // its menu's box, e.g. "keyview menu"
+	const char *menu_note;  // the menu's last line: about the guest
+	const char *starts_now; // "Any other key starts keyview now."
+	const char *countdown;  // with one %u, the seconds left: "keyview starts in %u s."
+	const char *previous_crash; // system_start's: shown on the start screen, or NULL
+	uint8_t box_bg;     // the boxes' frame (settings_colors' status_bg)
+	// The guest's key events (inside usbkbd_poll).
+	key_event_fn guest_key;
+	void *guest_ctx;
+	// The guest starts (the start screen is over, its rows cleared): draw
+	// its screen. From shell_poll; a machine's card is mounted, if it can
+	// be (diskcard_problem).
+	void (*guest_start)(void);
+	// The menu or the panel is about to cover rows top .. top + rows - 1
+	// of the running guest's screen (again, with other rows, when the
+	// panel opens from the menu); uncover: they are closed, their rows
+	// cleared. NULL: nothing to do.
+	void (*cover)(unsigned top, unsigned rows);
+	void (*uncover)(void);
+	const shell_machine_t *machine; // NULL: no disks, the card left alone
+} shell_config_t;
+
+typedef enum {
+	SHELL_START,  // the start screen: U or the countdown
+	SHELL_UPDATE, // the firmware panel
+	SHELL_MENU,   // the menu over the guest
+	SHELL_DISKS,  // the mount panel, from the menu
+	SHELL_GUEST,  // the guest has the keys
+} shell_mode_t;
+
+// Set up the key routes (the shell's side first) and show the start
+// screen. Both must stay. Before usbkbd_init(shell_usb_key, NULL).
+void shell_init(const shell_config_t *config, const shell_platform_t *platform);
+
+// usbkbd.h's key handler for usbkbd_init: every event through the route.
+void shell_usb_key(void *ctx, const key_event_t *ev);
+
+// Each main-loop pass: the escape's hold, the menu side's keys and the
+// start screen, menu and panels; a machine's written data flushed to the
+// card (drives_poll). Returns what has the keys now.
+shell_mode_t shell_poll(void);
+
+#endif

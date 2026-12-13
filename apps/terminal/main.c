@@ -39,6 +39,7 @@
 #include "bell.h"
 #include "board.h"
 #include "diag.h"
+#include "diskcard.h"
 #include "extram.h"
 #include "palette.h"
 #include "rtc.h"
@@ -130,7 +131,7 @@ void apply_settings(const settings_t *s) {
 	system_set_blank_after(s->blank_after * 60000u);
 	// In CP/M mode the monitor mounts the card; in terminal mode nothing
 	// else does, so the log does.
-	system_set_usb_log(monitor_card_fs(), !cpm.on, s->usb_log == SETTINGS_USB_LOG_SD);
+	system_set_usb_log(diskcard_fs(), !cpm.on, s->usb_log == SETTINGS_USB_LOG_SD);
 	colors = settings_colors(s);
 	system_show_palette(s);
 	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);

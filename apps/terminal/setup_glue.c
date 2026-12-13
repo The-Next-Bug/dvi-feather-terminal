@@ -19,6 +19,7 @@
 #include "bell.h"
 #include "board.h"
 #include "demo.h"
+#include "diskcard.h"
 #include "ff.h"
 #include "fwupdate.h"
 #include "hstx_dvi.h"
@@ -34,7 +35,6 @@
 #include "usbkbd.h"
 #include "usbmsc.h"
 #include "video.h"
-#include "xfer.h"
 
 #define STASH_SETUP 'S'
 
@@ -112,8 +112,8 @@ static void print_draw_panel(void) {
 
 // The firmware panel's platform. In CP/M mode the monitor keeps the card
 // mounted (with the drives' images open); in terminal mode the card is
-// mounted only while the panel is open, with the monitor's FATFS (the
-// monitor never runs in terminal mode). The stick (volume 1) is usbmsc.c's,
+// mounted only while the panel is open, by itself: no drives, no monitor
+// (diskcard.h). The stick (volume 1) is usbmsc.c's,
 // mounted in both modes.
 
 bool fw_stick(void) {
@@ -124,7 +124,7 @@ bool fw_mount(char *info, size_t n) {
 	if (cpm.on) {
 		return true;
 	}
-	FRESULT r = f_mount(monitor_card_fs(), "", 1);
+	FRESULT r = f_mount(diskcard_fs(), "", 1);
 	if (r == FR_OK) {
 		return true;
 	}
@@ -140,13 +140,12 @@ void fw_unmount(bool commit) {
 	if (cpm.on && !commit) {
 		return; // the monitor's
 	}
-	if (cpm.on) {
-		xfer_reset(); // also closes what XLS/XPIP had open on the stick
-		drives_flush();
-		drives_unmount_all();
-	}
 	// The stick stays mounted: the rename left its file system in sync.
-	f_unmount("");
+	if (cpm.on) {
+		diskcard_unmount(); // also closes what XLS/XPIP had open on the stick
+	} else {
+		f_unmount("");
+	}
 }
 
 // Show the panel now: the long steps hold up the main loop.
@@ -236,9 +235,7 @@ static void drives_feed(uint8_t c, uint32_t now) {
 	drivepanel_action_t a = drivepanel_input(&setup.drives, c, now);
 	if (a == DRIVEPANEL_REDRAW) {
 		drives_draw_panel();
-	} else if (a == DRIVEPANEL_APPLY || a == DRIVEPANEL_SAVE_SET || a == DRIVEPANEL_REMOVE_SET ||
-		a == DRIVEPANEL_RENAME_DISK || a == DRIVEPANEL_DELETE_DISK || a == DRIVEPANEL_CREATE_DISK ||
-		a == DRIVEPANEL_INSTALL || a == DRIVEPANEL_FORMAT) {
+	} else if (drivepanel_is_work(a)) {
 		setup.drives_work = a;
 	} else if (a == DRIVEPANEL_CANCEL) {
 		setup.drives_open = false;
@@ -427,39 +424,9 @@ static void drives_service(void) {
 	drivepanel_action_t work = setup.drives_work;
 	setup.drives_work = DRIVEPANEL_NONE;
 	static const drivepanel_progress_t progress = {.busy = crash_heartbeat, .show = drives_show};
-	if (work == DRIVEPANEL_SAVE_SET || work == DRIVEPANEL_REMOVE_SET || work == DRIVEPANEL_RENAME_DISK ||
-		work == DRIVEPANEL_DELETE_DISK || work == DRIVEPANEL_CREATE_DISK || work == DRIVEPANEL_INSTALL ||
-		work == DRIVEPANEL_FORMAT) {
-		if (work == DRIVEPANEL_SAVE_SET) {
-			drivepanel_save_set(&setup.drives);
-		} else if (work == DRIVEPANEL_REMOVE_SET) {
-			drivepanel_remove_set(&setup.drives);
-		} else if (work == DRIVEPANEL_RENAME_DISK) {
-			drivepanel_rename_disk(&setup.drives);
-		} else if (work == DRIVEPANEL_CREATE_DISK) {
-			drivepanel_create_disk(&setup.drives, &progress);
-		} else if (work == DRIVEPANEL_INSTALL) {
-			drivepanel_install(&setup.drives, &progress);
-		} else if (work == DRIVEPANEL_FORMAT) {
-			drivepanel_format(&setup.drives, &progress);
-		} else {
-			drivepanel_delete_disk(&setup.drives);
-		}
-		if (work != DRIVEPANEL_SAVE_SET && work != DRIVEPANEL_REMOVE_SET) {
-			setup.drives_changed = true; // mounted ones too, perhaps
-		}
+	if (work != DRIVEPANEL_NONE) {
+		setup.drives_changed |= drivepanel_run(&setup.drives, work, &progress);
 		setup.drives_restart |= setup.drives.restart;
-		drives_draw_panel();
-	} else if (work == DRIVEPANEL_APPLY) {
-		bool failed;
-		unsigned changed = drivepanel_apply(&setup.drives, &failed);
-		setup.drives_changed |= changed > 0;
-		setup.drives_restart |= setup.drives.restart;
-		drivepanel_open(&setup.drives, &monitor_drivepanel); // as now mounted
-		setup.drives.disks_page = false;
-		setup.drives.message = failed ? "A disk could not be mounted (not a disk image?)"
-			: changed ? "Done (under CP/M 2.2, ^C at the prompt to use the changed drives)"
-			: "No changes";
 		drives_draw_panel();
 	} else if (drivepanel_tick(&setup.drives, to_ms_since_boot(get_absolute_time())) == DRIVEPANEL_CANCEL) {
 		setup.drives_open = false;
