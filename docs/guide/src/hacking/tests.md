@@ -16,6 +16,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `settings`, `setup` | the settings records, SET-UP and its panels |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |
 | `ay` | the AY-3-8910: tones, noise, envelopes, levels, stereo, tunes |
+| `speaker` | a machine's speaker: tones and pulse widths as samples, pauses, two clocks that differ |
 | `xonxoff` | XON/XOFF decisions |
 | `sdformat`, `xfer`, `usbvol` | card formats, port 0Ah's files, which stick is `USB:` |
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
