@@ -8,6 +8,7 @@
 // which known ROM it is, for the user to see. Portable C over FatFs,
 // host-tested.
 
+#include <stdbool.h>
 #include <stdint.h>
 
 // A ROM the machine knows.
@@ -43,11 +44,29 @@ rom_result_t rom_read(const char *dir, const char *file, uint8_t *buf, uint32_t 
 
 typedef struct {
 	char name[ROM_FILE_MAX + 1];
-	uint32_t size;
+	uint32_t size; // 0: a directory
 } rom_file_t;
 
 // The files in dir that may be ROMs, by name: those of 1 to max_size bytes,
-// but not the disk images (with the extension ext) nor *.CFG. Up to max.
-unsigned rom_files(const char *dir, const char *ext, uint32_t max_size, rom_file_t *files, unsigned max);
+// but not the disk images (with the extension ext) nor *.CFG; with dirs the
+// directories too, first. Up to max, their number in *n (0 unless ROM_OK).
+rom_result_t rom_files(const char *dir, const char *ext, uint32_t max_size, bool dirs, rom_file_t *files,
+	unsigned max, unsigned *n);
+
+// Whether dir has that file.
+bool rom_there(const char *dir, const char *file);
+
+// Delete it. False if it is still there.
+bool rom_delete(const char *dir, const char *file);
+
+typedef enum {
+	ROM_COPY_OK,
+	ROM_COPY_READ,  // the file could not be read,
+	ROM_COPY_WRITE, // or not be written
+} rom_copy_t;
+
+// Copy a file of directory from into directory to, in place of one of that
+// name there, which stays as it was unless the copy is whole.
+rom_copy_t rom_copy(const char *from, const char *file, const char *to);
 
 #endif

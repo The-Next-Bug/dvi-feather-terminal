@@ -13,6 +13,7 @@ add_library(dvt_ui STATIC
   monitor.c
   panel.c
   printpanel.c
+  rombrowser.c
   rompanel.c
   setup.c
   shell.c

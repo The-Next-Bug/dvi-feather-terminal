@@ -210,7 +210,8 @@ would be a separate project.
   Built (c0e.10.3): the screen for a missing ROM and a demo machine,
   `apps/demobox`. Built (c0e.10.6): ROM slots (`romslots`), any file in
   any of them at any address, picked in the shell's ROM panel and kept on
-  the card.
+  the card. Built (c0e.10.7): its browser, which copies ROM files from a
+  USB stick to the card.
   Needed: a portable host
   harness that runs a machine and renders its screen to PPM (.4). Nothing
   runs from a USB stick; whether the firmware should copy images from one

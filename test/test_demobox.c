@@ -76,7 +76,7 @@ static void switch_on(void) {
 	put_rom("BOX11.ROM", "BOX11.ROM");
 	CHECK(romslots_load());
 	demobox_start(clock_us);
-	(void)demobox_video(1024, 600, 24);
+	CHECK_EQ(demobox_video(1024, 600, 24)->cursor_col, 3); // after the "> "
 }
 
 // The main loop's passes for ms, at 100 a second.

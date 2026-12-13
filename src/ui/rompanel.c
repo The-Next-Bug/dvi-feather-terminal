@@ -23,12 +23,17 @@ static void look_all(rompanel_t *p) {
 	}
 }
 
-void rompanel_open(rompanel_t *p, const char *problem) {
-	const romslots_config_t *config = romslots_config();
-	memset(p, 0, sizeof *p);
-	p->n_files = rom_files(drives_dir(), drives_ext(), config->size, p->files, ROMPANEL_FILES);
-	romslots_read(p->choices);
+// The card's files, and what the choices come to with them.
+static void read_card(rompanel_t *p) {
+	(void)rom_files(drives_dir(), drives_ext(), romslots_config()->size, false, p->files, ROMPANEL_FILES, &p->n_files);
 	look_all(p);
+}
+
+void rompanel_open(rompanel_t *p, const char *problem) {
+	memset(p, 0, sizeof *p);
+	p->problem = problem;
+	romslots_read(p->choices);
+	read_card(p);
 	if (problem) {
 		p->message = problem;
 	} else if (p->n_files == ROMPANEL_FILES) {
@@ -121,7 +126,7 @@ static void save(rompanel_t *p) {
 		p->message = "Not saved: the card cannot be written";
 		return;
 	}
-	p->saved = true;
+	p->changed = true;
 	p->message = "Saved. The machine starts again with these ROMs when you leave.";
 }
 
@@ -145,6 +150,55 @@ static rompanel_action_t cursor_key(rompanel_t *p, panel_key_t key) {
 	}
 }
 
+static void browse(rompanel_t *p) {
+	if (p->problem) {
+		p->message = p->problem;
+		return;
+	}
+	p->browsing = true;
+	rombrowser_open(&p->browser, p->files, ROMPANEL_FILES);
+}
+
+// Whether a slot was last loaded from that file, or would have been.
+static bool in_use(const char *file) {
+	for (unsigned i = 0; i < romslots_config()->n; ++i) {
+		const romslot_state_t *s = romslots_state(i);
+		if (s->on && strcmp(s->report.file, file) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static rompanel_action_t browser_key(rompanel_t *p, panel_key_t key, uint8_t c) {
+	switch (rombrowser_key(&p->browser, key, c)) {
+	case ROMBROWSER_NONE:
+		return ROMPANEL_NONE;
+	case ROMBROWSER_COPIED:
+		p->changed |= in_use(p->files[p->browser.at].name);
+		break;
+	case ROMBROWSER_CLOSE:
+		p->browsing = false;
+		read_card(p);
+		break;
+	default:
+		break;
+	}
+	return ROMPANEL_REDRAW;
+}
+
+rompanel_action_t rompanel_stick(rompanel_t *p, bool there) {
+	if (there == p->stick) {
+		return ROMPANEL_NONE;
+	}
+	p->stick = there;
+	if (!p->browsing) {
+		return ROMPANEL_NONE;
+	}
+	rombrowser_open(&p->browser, p->files, ROMPANEL_FILES); // another stick, or none
+	return ROMPANEL_REDRAW;
+}
+
 static rompanel_action_t byte_key(rompanel_t *p, uint8_t c) {
 	if (p->typing) {
 		if (panel_is_enter(c)) {
@@ -165,6 +219,9 @@ static rompanel_action_t byte_key(rompanel_t *p, uint8_t c) {
 	case 'A':
 		p->typing = true;
 		p->address[0] = '\0';
+		return ROMPANEL_REDRAW;
+	case 'C':
+		browse(p);
 		return ROMPANEL_REDRAW;
 	case 'R':
 		romslots_defaults(p->choices);
@@ -190,6 +247,9 @@ rompanel_action_t rompanel_input(rompanel_t *p, uint8_t c, uint32_t now_ms) {
 	if (key == PANEL_KEY_NONE) {
 		return ROMPANEL_NONE;
 	}
+	if (p->browsing) {
+		return browser_key(p, key, c);
+	}
 	bool had_message = p->message != NULL;
 	p->message = NULL;
 	rompanel_action_t a = key == PANEL_KEY_ESCAPE ? escape(p)
@@ -200,7 +260,10 @@ rompanel_action_t rompanel_input(rompanel_t *p, uint8_t c, uint32_t now_ms) {
 }
 
 rompanel_action_t rompanel_tick(rompanel_t *p, uint32_t now_ms) {
-	return panel_keys_tick(&p->keys, now_ms) ? escape(p) : ROMPANEL_NONE;
+	if (!panel_keys_tick(&p->keys, now_ms)) {
+		return ROMPANEL_NONE;
+	}
+	return p->browsing ? browser_key(p, PANEL_KEY_ESCAPE, 0) : escape(p);
 }
 
 // ---- drawing
@@ -289,6 +352,10 @@ static void draw_about(const rompanel_t *p, screen_t *s, unsigned row, uint8_t f
 void rompanel_draw(const rompanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
 	const romslots_config_t *config = romslots_config();
 	screen_frame(s, top, ROMPANEL_ROWS, config->title, fg, bg, border);
+	if (p->browsing) {
+		rombrowser_draw(&p->browser, s, top + 1, ROMPANEL_ROWS - 2, fg, bg);
+		return;
+	}
 	screen_puts(s, SLOT_COL, top + 1, "Slot", fg, bg);
 	screen_puts(s, FILE_COL, top + 1, "File", fg, bg);
 	screen_puts(s, ADDRESS_COL, top + 1, "Address", fg, bg);
@@ -299,5 +366,5 @@ void rompanel_draw(const rompanel_t *p, screen_t *s, unsigned top, uint8_t fg, u
 	draw_about(p, s, top + 2 + ROMSLOTS_MAX, fg, bg);
 	screen_puts(s, PANEL_LEFT, top + ROMPANEL_ROWS - 3,
 		" Up/Down slot   Left/Right file   Space on or off   A address   Return save", fg, bg);
-	screen_puts(s, PANEL_LEFT, top + ROMPANEL_ROWS - 2, " R all back to the defaults   Esc back", fg, bg);
+	screen_puts(s, PANEL_LEFT, top + ROMPANEL_ROWS - 2, " C copy files from a USB stick   R all back to the defaults   Esc back", fg, bg);
 }

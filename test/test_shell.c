@@ -70,8 +70,9 @@ static uint32_t now(void) {
 static unsigned count_keyboards(void) {
 	return keyboards;
 }
-static bool no_stick(void) {
-	return false;
+static bool stick_in;
+static bool stick(void) {
+	return stick_in;
 }
 static const char *card_info(void) {
 	return card_in ? "RAM, 64 MB" : NULL;
@@ -109,7 +110,7 @@ static void commit(void) {
 	mounted_at_commit = anything_open();
 }
 static const shell_platform_t host = {
-	.now = now, .keyboards = count_keyboards, .stick = no_stick, .card_info = card_info, .card_pins = "GP4-7",
+	.now = now, .keyboards = count_keyboards, .stick = stick, .card_info = card_info, .card_pins = "GP4-7",
 	.show = show, .busy = busy, .restart = restart, .firmware = &running, .check = check, .stage = stage,
 	.commit = commit,
 };
@@ -821,6 +822,210 @@ static void test_rom_panel_missing(void) {
 	CHECK_EQ(cold_boots, 1);
 }
 
+// A stick with ROMs: BIOS.ROM at the top and in ROMS/OLD, among others.
+static void make_stick(void) {
+	static FATFS fs;
+	static const char *const extra[] = {"A.TXT", "C.TXT", "D.TXT", "E.TXT", "F.TXT", "G.TXT", "H.TXT", "I.TXT"};
+	diskio_ram_init_drive(1, 4096);
+	const MKFS_PARM opt = {.fmt = FM_FAT | FM_SFD};
+	CHECK_EQ(f_mkfs("1:", &opt, buf, sizeof buf), FR_OK);
+	CHECK_EQ(f_mount(&fs, "1:", 1), FR_OK);
+	CHECK_EQ(f_mkdir("1:/ROMS"), FR_OK);
+	CHECK_EQ(f_mkdir("1:/ROMS/OLD"), FR_OK);
+	CHECK_EQ(f_mkdir("1:/EMPTY"), FR_OK);
+	static const struct {
+		const char *path;
+		const uint8_t *data;
+		unsigned n;
+	} files[] = {{"1:/BIOS.ROM", bios[0], 1024}, {"1:/ROMS/OLD/BIOS.ROM", bios[1], 1024},
+		{"1:/ROMS/VIDEO.ROM", video_rom, 512}, {"1:/DISK.IMG", bios[0], 1024}};
+	for (unsigned i = 0; i < sizeof files / sizeof files[0] + sizeof extra / sizeof extra[0]; ++i) {
+		char path[32];
+		bool named = i < sizeof files / sizeof files[0];
+		snprintf(path, sizeof path, "1:/ROMS/%s", named ? "" : extra[i - sizeof files / sizeof files[0]]);
+		FIL f;
+		UINT done;
+		CHECK_EQ(f_open(&f, named ? files[i].path : path, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+		CHECK_EQ(f_write(&f, named ? files[i].data : bios[0], named ? files[i].n : 10, &done), FR_OK);
+		CHECK_EQ(f_close(&f), FR_OK);
+	}
+	stick_in = true;
+}
+
+static void pull_stick(void) {
+	f_unmount("1:");
+	diskio_ram_free_drive(1);
+	stick_in = false;
+}
+
+#define LEFT 0x50
+#define PAGE_DOWN 0x4e
+
+// A new card and a stick with the ROMs: copied from the screen for a missing
+// ROM, the machine starts.
+static void test_rom_copy_bootstrap(void) {
+	make_roms();
+	make_card(false); // without the directory too
+	card_in = true;
+	start(&rom_machine);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK(shown(" M  pick ROM files, or copy them from a USB stick"));
+	type("m");
+	type("c");
+	CHECK(shown("No USB stick: plug one in") && shown("USB stick: /"));
+	key(RETURN);
+	CHECK(shown("No USB stick: plug one in"));
+	make_stick();
+	mode = shell_poll(); // seen by itself
+	CHECK(!shown("No USB stick"));
+	CHECK(shown(" > EMPTY             directory") && shown("   ROMS              directory"));
+	CHECK(shown("   BIOS.ROM             1024 bytes") && !shown("DISK.IMG"));
+
+	key(RETURN);
+	CHECK(shown("USB stick: /EMPTY") && shown("Nothing here that can be a ROM"));
+	key(LEFT);
+	CHECK(shown("> EMPTY")); // where it came from
+	key(DOWN);
+	key(RETURN);
+	CHECK(shown("USB stick: /ROMS") && shown("> OLD") && !shown("VIDEO.ROM"));
+	key(PAGE_DOWN);
+	key(PAGE_DOWN);
+	CHECK(shown("> VIDEO.ROM") && !shown("OLD "));
+	key(RETURN);
+	CHECK(shown("Copied VIDEO.ROM to /PC on the card"));
+	key(BACKSPACE);
+	CHECK(shown("> ROMS") && shown("USB stick: / "));
+	key(DOWN);
+	key(DOWN); // the last one: stays
+	key(RETURN);
+	CHECK(shown("Copied BIOS.ROM to /PC on the card"));
+	CHECK_EQ(starts, 0);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_ROM_PANEL);
+	CHECK(shown("< VIDEO.ROM    >  C000-C1FF    Video") && shown("< BIOS.ROM     >  FC00-FFFF    BIOS 2"));
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(starts, 1);
+	CHECK_EQ(bios_buf[0], 2);
+	pull_stick();
+}
+
+// A ROM updated while the machine runs.
+static void test_rom_copy_update(void) {
+	start_with_roms(); // BIOS 1
+	make_stick();
+	hold_escape();
+	type("mc");
+	key(DOWN);
+	key(DOWN);
+	key(RETURN);
+	CHECK(shown("Replace BIOS.ROM in /PC on the card? (Y/N)"));
+	type("n");
+	CHECK(!shown("Replace") && !shown("Copied"));
+	key(RETURN);
+	key(ESC); // the question only
+	CHECK(shown("USB stick: /") && !shown("Replace"));
+	key(ESC);
+	CHECK(shown("FC00-FFFF    BIOS 1"));
+	key(ESC);
+	CHECK(shown("The note."));
+	type("mc");
+	key(DOWN);
+	key(DOWN);
+	key(RETURN);
+	type("y");
+	CHECK(shown("Copied BIOS.ROM"));
+	key(ESC);
+	CHECK(shown("FC00-FFFF    BIOS 2"));
+	CHECK_EQ(bios_buf[0], 1);
+	key(ESC);
+	CHECK(shown("The machine boots cold when the menu closes"));
+	key(ESC);
+	CHECK_EQ(cold_boots, 1);
+	CHECK_EQ(bios_buf[0], 2);
+
+	// One no slot has is only copied. The stick pulled out while browsing.
+	hold_escape();
+	type("mc");
+	key(DOWN);
+	key(RETURN);
+	key(DOWN);
+	key(RETURN);
+	CHECK(shown("Copied A.TXT"));
+	pull_stick();
+	mode = shell_poll();
+	CHECK(shown("USB stick: / ") && shown("No USB stick: plug one in") && !shown("C.TXT"));
+	key(ESC);
+	key(ESC);
+	CHECK(shown("The note."));
+	key(ESC);
+	CHECK_EQ(cold_boots, 1);
+}
+
+// D deletes from the stick, after Y, and never from the card.
+static void test_rom_browser_delete(void) {
+	start_with_roms();
+	make_stick();
+	hold_escape();
+	type("mcd");
+	CHECK(shown("Only files can be deleted") && shown("> EMPTY"));
+	key(DOWN);
+	key(RETURN);
+	key(DOWN); // A.TXT, after OLD
+	type("d");
+	CHECK(shown("Delete A.TXT from the USB stick? (Y/N)"));
+	key(DOWN); // not while it asks
+	CHECK(shown("> A.TXT"));
+	type("n");
+	CHECK(shown("> A.TXT") && !shown("Delete A.TXT"));
+	type("d");
+	key(ESC);
+	CHECK(shown("> A.TXT") && !shown("Delete A.TXT"));
+	type("dy");
+	CHECK(shown("Deleted A.TXT from the USB stick") && shown("> C.TXT"));
+	CHECK_EQ(f_stat("1:/ROMS/A.TXT", NULL), FR_NO_FILE);
+	CHECK_EQ(f_stat("1:/ROMS/C.TXT", NULL), FR_OK);
+	key(PAGE_DOWN);
+	type("dy"); // the last one, of the name of a ROM in use
+	CHECK(shown("Deleted VIDEO.ROM") && shown("> I.TXT"));
+	CHECK_EQ(f_stat("/PC/VIDEO.ROM", NULL), FR_OK);
+	CHECK_EQ(f_unlink("1:/ROMS/I.TXT"), FR_OK); // so that it fails
+	type("dy");
+	CHECK(shown("Not deleted: I.TXT") && shown("> I.TXT"));
+
+	// The only one in its directory.
+	key(LEFT);
+	key(RETURN);
+	key(RETURN);
+	CHECK(shown("USB stick: /ROMS/OLD") && shown("> BIOS.ROM"));
+	type("dy");
+	CHECK(shown("Deleted BIOS.ROM"));
+	type("d"); // nothing left
+	CHECK(!shown("Delete "));
+	pull_stick();
+	mode = shell_poll();
+	type("d");
+	CHECK(!shown("Delete "));
+	key(ESC);
+	key(ESC);
+	key(ESC);
+	CHECK_EQ(cold_boots, 0); // the machine's own ROMs are as they were
+}
+
+// No card to copy to.
+static void test_rom_copy_no_card(void) {
+	make_roms();
+	diskio_ram_free();
+	drives_init(&pc);
+	card_in = false;
+	start(&rom_machine);
+	key(RETURN);
+	type("mc");
+	CHECK_EQ(mode, SHELL_ROM_PANEL);
+	CHECK(shown("No SD card found") && !shown("USB stick: /"));
+}
+
 int main(void) {
 	RUN(test_plain_guest);
 	RUN(test_machine_card);
@@ -831,6 +1036,10 @@ int main(void) {
 	RUN(test_machine_roms);
 	RUN(test_rom_panel);
 	RUN(test_rom_panel_missing);
+	RUN(test_rom_copy_bootstrap);
+	RUN(test_rom_copy_update);
+	RUN(test_rom_browser_delete);
+	RUN(test_rom_copy_no_card);
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_free();

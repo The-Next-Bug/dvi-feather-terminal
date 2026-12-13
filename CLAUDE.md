@@ -338,7 +338,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   Run the machine only when `shell_poll` returned `SHELL_GUEST`.
 - **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
   ROMs by slot (default file and address, size, needed), the user's
-  choices in ROMS.CFG on the card, never in flash; `rompanel` changes them.
+  choices in ROMS.CFG on the card, never in flash; `rompanel` changes them,
+  its `rombrowser` copies ROM files from a USB stick (never disk images).
   A short file is padded (FFh), a long one runs on into later addresses,
   later slots win; a slot has a named file or none, never one found by
   its checksum (user, 2026-12-13).

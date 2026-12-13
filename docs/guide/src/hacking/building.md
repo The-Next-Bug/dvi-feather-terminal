@@ -223,6 +223,7 @@ which known ROM it is.
 | **Left**, **Right** | step through `none`, the slot's default file, and the files in the machine's directory |
 | **Space** | turns the slot on or off (not one the machine needs) |
 | **A** | types another address, in hex; nothing typed is the slot's own. A `*` marks one that was changed |
+| **C** | [copies files from a USB stick](#copying-roms-from-a-usb-stick) |
 | **R** | puts every slot back as the machine comes |
 | **Return** | saves it all on the card |
 | **Esc** | back; without **Return** nothing changes |
@@ -233,6 +234,28 @@ not on the card is offered too, and shown as "missing". The lines under the slot
 what the selected slot is for, then the file's size and CRC-32, or which
 slot it overlaps. After **Return** the machine boots cold with the new ROMs
 once the menu closes.
+
+#### Copying ROMs from a USB stick
+
+**C** in the ROM panel shows the files on a USB stick, to put ROMs on a new
+card or to update one without taking the card out. It works from the
+screen for a missing ROM too: **M**, then **C**. A stick may be plugged in
+while it is open.
+
+| Key | Does |
+|---|---|
+| **Up**, **Down**, **Page Up**, **Page Down** | select a file or directory |
+| **Return** | opens the directory, or copies the file to the machine's directory on the card (made if it is not there) |
+| **D** | deletes the file from the stick, after **Y**; not directories |
+| **Left**, **Backspace** | up a directory |
+| **Esc** | back to the ROM panel |
+
+A file of the same name on the card is replaced only after **Y**, and only
+once the new one is copied whole. Disk images, `.CFG` files and files too
+long to be a ROM of the machine are not shown. Copying does not choose a
+file for a slot; a slot that already has a file of that name gets the new
+one at the cold boot when the menu closes. Nothing is loaded from the
+stick itself.
 
 ### keyview
 

@@ -108,7 +108,9 @@ gfx_cells_t *demobox_video(unsigned w, unsigned h, unsigned bottom) {
 	cells = (gfx_cells_t){
 		.mem = vmem, .mem_mask = sizeof vmem - 1, .cols = DEMOBOX_COLS, .rows = DEMOBOX_ROWS,
 		.stride = 2 * DEMOBOX_COLS, .cell_bytes = 2, .font = font, .font_rows = (uint8_t)rows,
-		.glyph_w = cell_w, .cell_w = cell_w, .cursor_row = INPUT_ROW, .cursor_top = (uint8_t)(rows - 3),
+		.glyph_w = cell_w, .cell_w = cell_w, .cursor_row = INPUT_ROW,
+		.cursor_col = cells.cursor_col, // where draw_note put it: the machine starts before its video
+		.cursor_top = (uint8_t)(rows - 3),
 		.cursor_bottom = (uint8_t)(rows - 2), .lut = lut, .decoded = decoded,
 	};
 	gfx_place_center(&cells.place, w, h - bottom, (unsigned)DEMOBOX_COLS * cell_w, DEMOBOX_ROWS * rows, 1, 1);

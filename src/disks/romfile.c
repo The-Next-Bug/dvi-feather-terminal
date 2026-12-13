@@ -8,7 +8,7 @@
 #include "ff.h"
 #include "scratch.h"
 
-#define PATH_MAX_LEN 40
+#define PATH_MAX_LEN 100 // a directory on a stick (rombrowser.h), and a name
 
 static rom_result_t failed(FRESULT r) {
 	switch (r) {
@@ -83,26 +83,97 @@ rom_result_t rom_read(const char *dir, const char *file, uint8_t *buf, uint32_t 
 }
 
 static int by_name(const void *a, const void *b) {
-	return strcmp(((const rom_file_t *)a)->name, ((const rom_file_t *)b)->name);
+	const rom_file_t *x = a, *y = b;
+	return !x->size != !y->size ? (x->size ? 1 : -1) : strcmp(x->name, y->name);
 }
 
-unsigned rom_files(const char *dir, const char *ext, uint32_t max_size, rom_file_t *files, unsigned max) {
+static bool may_be_rom(const FILINFO *info, const char *ext, uint32_t max_size) {
+	const char *dot = strchr(info->fname, '.');
+	return info->fsize && info->fsize <= max_size &&
+		!(dot && (strcmp(dot + 1, ext) == 0 || strcmp(dot + 1, "CFG") == 0));
+}
+
+rom_result_t rom_files(const char *dir, const char *ext, uint32_t max_size, bool dirs, rom_file_t *files,
+	unsigned max, unsigned *n) {
 	DIR d;
 	FILINFO info;
-	unsigned n = 0;
-	if (f_opendir(&d, dir) != FR_OK) {
-		return 0;
+	*n = 0;
+	FRESULT r = f_opendir(&d, dir);
+	if (r != FR_OK) {
+		return failed(r);
 	}
-	while (n < max && f_readdir(&d, &info) == FR_OK && info.fname[0]) {
-		const char *dot = strchr(info.fname, '.');
-		if (info.fattrib & (AM_DIR | AM_HID | AM_SYS) || info.fsize == 0 || info.fsize > max_size ||
-			(dot && (strcmp(dot + 1, ext) == 0 || strcmp(dot + 1, "CFG") == 0))) {
+	while (*n < max && (r = f_readdir(&d, &info)) == FR_OK && info.fname[0]) {
+		bool is_dir = info.fattrib & AM_DIR;
+		if (info.fattrib & (AM_HID | AM_SYS) || !(is_dir ? dirs : may_be_rom(&info, ext, max_size))) {
 			continue;
 		}
-		strcpy(files[n].name, info.fname);
-		files[n++].size = (uint32_t)info.fsize;
+		strcpy(files[*n].name, info.fname);
+		files[(*n)++].size = is_dir ? 0 : (uint32_t)info.fsize;
 	}
 	f_closedir(&d);
-	qsort(files, n, sizeof files[0], by_name);
-	return n;
+	if (r != FR_OK) {
+		*n = 0;
+		return failed(r);
+	}
+	qsort(files, *n, sizeof files[0], by_name);
+	return ROM_OK;
+}
+
+bool rom_there(const char *dir, const char *file) {
+	char path[PATH_MAX_LEN];
+	snprintf(path, sizeof path, "%s/%s", dir, file);
+	return f_stat(path, NULL) == FR_OK;
+}
+
+bool rom_delete(const char *dir, const char *file) {
+	char path[PATH_MAX_LEN];
+	snprintf(path, sizeof path, "%s/%s", dir, file);
+	return f_unlink(path) == FR_OK;
+}
+
+// All of in into the new file path.
+static rom_copy_t copy_into(FIL *in, const char *path) {
+	FIL out;
+	uint8_t *buf = scratch_acquire();
+	if (!buf) {
+		return ROM_COPY_WRITE;
+	}
+	rom_copy_t result = f_open(&out, path, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK ? ROM_COPY_OK : ROM_COPY_WRITE;
+	if (result == ROM_COPY_OK) {
+		UINT got = SCRATCH_SIZE, put;
+		while (result == ROM_COPY_OK && got == SCRATCH_SIZE) {
+			if (f_read(in, buf, SCRATCH_SIZE, &got) != FR_OK) {
+				result = ROM_COPY_READ;
+			} else if (f_write(&out, buf, got, &put) != FR_OK || put != got) {
+				result = ROM_COPY_WRITE;
+			}
+		}
+		if (f_close(&out) != FR_OK && result == ROM_COPY_OK) {
+			result = ROM_COPY_WRITE;
+		}
+	}
+	scratch_release(buf);
+	return result;
+}
+
+rom_copy_t rom_copy(const char *from, const char *file, const char *to) {
+	char path[PATH_MAX_LEN], whole[PATH_MAX_LEN];
+	FIL in;
+	if (open_file(&in, from, file) != FR_OK) {
+		return ROM_COPY_READ;
+	}
+	snprintf(path, sizeof path, "%s/ROMCOPY.TMP", to);
+	snprintf(whole, sizeof whole, "%s/%s", to, file);
+	rom_copy_t result = copy_into(&in, path);
+	f_close(&in);
+	if (result == ROM_COPY_OK) {
+		FRESULT r = f_unlink(whole);
+		if ((r != FR_OK && r != FR_NO_FILE) || f_rename(path, whole) != FR_OK) {
+			result = ROM_COPY_WRITE;
+		}
+	}
+	if (result != ROM_COPY_OK) {
+		f_unlink(path);
+	}
+	return result;
 }

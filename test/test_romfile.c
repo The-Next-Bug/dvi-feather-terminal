@@ -73,7 +73,9 @@ static void test_identify(void) {
 static void test_files(void) {
 	start();
 	rom_file_t files[4];
-	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, files, 4), 0);
+	unsigned n = 9;
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, false, files, 4, &n), ROM_MISSING);
+	CHECK_EQ(n, 0);
 	CHECK_EQ(f_mkdir(DIRECTORY), FR_OK);
 	CHECK_EQ(f_mkdir(DIRECTORY "/SETS"), FR_OK);
 	put(DIRECTORY "/B.ROM", small, sizeof small);
@@ -82,11 +84,57 @@ static void test_files(void) {
 	put(DIRECTORY "/WORK.DSK", small, sizeof small);
 	put(DIRECTORY "/ROMS.CFG", small, 10);
 	put(DIRECTORY "/C.BIN", other, sizeof other);
-	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, files, 4), 3);
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, false, files, 4, &n), ROM_OK);
+	CHECK_EQ(n, 3);
 	CHECK(strcmp(files[0].name, "A") == 0 && strcmp(files[1].name, "B.ROM") == 0 && strcmp(files[2].name, "C.BIN") == 0);
 	CHECK_EQ(files[1].size, sizeof small);
-	CHECK_EQ(rom_files(DIRECTORY, "DSK", sizeof small, files, 4), 2);
-	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, files, 1), 1);
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", sizeof small, false, files, 4, &n), ROM_OK);
+	CHECK_EQ(n, 2);
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, false, files, 1, &n), ROM_OK);
+	CHECK_EQ(n, 1);
+	CHECK_EQ(rom_files(DIRECTORY, "DSK", 65536, true, files, 4, &n), ROM_OK);
+	CHECK_EQ(n, 4);
+	CHECK(strcmp(files[0].name, "SETS") == 0 && files[0].size == 0 && strcmp(files[1].name, "A") == 0);
+}
+
+static void test_copy(void) {
+	start();
+	CHECK_EQ(f_mkdir(DIRECTORY), FR_OK);
+	CHECK_EQ(f_mkdir("/FROM"), FR_OK);
+	static const uint32_t sizes[] = {1, 4095, 4096, 4097, 12288}; // the buffer is 4096
+	for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+		memset(other, (int)i + 50, sizeof other);
+		put("/FROM/A.ROM", other, sizes[i]);
+		CHECK_EQ(rom_copy("/FROM", "A.ROM", DIRECTORY), ROM_COPY_OK); // the last one replaced
+		rom_report_t rep;
+		CHECK_EQ(rom_identify(DIRECTORY, "A.ROM", NULL, 0, &rep), ROM_OK);
+		CHECK_EQ(rep.size, sizes[i]);
+		CHECK_EQ(rep.crc, crc32_update(0, other, sizes[i]));
+	}
+	CHECK(rom_there(DIRECTORY, "A.ROM") && !rom_there(DIRECTORY, "B.ROM") && !rom_there(DIRECTORY, "ROMCOPY.TMP"));
+	CHECK_EQ(rom_copy("/FROM", "B.ROM", DIRECTORY), ROM_COPY_READ);
+	CHECK(!rom_there(DIRECTORY, "B.ROM"));
+
+	// A full card: the file there stays, and nothing is left over.
+	FIL f;
+	UINT done;
+	static uint8_t block[4096];
+	CHECK_EQ(f_open(&f, "/FILL", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	do {
+		CHECK_EQ(f_write(&f, block, sizeof block, &done), FR_OK);
+	} while (done == sizeof block);
+	CHECK_EQ(f_close(&f), FR_OK);
+	put("/FROM/A.ROM", other, 1); // frees some, not enough
+	CHECK_EQ(f_open(&f, "/FILL2", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	do {
+		CHECK_EQ(f_write(&f, block, 512, &done), FR_OK);
+	} while (done == 512);
+	CHECK_EQ(f_close(&f), FR_OK);
+	CHECK_EQ(rom_copy("/FROM", "A.ROM", DIRECTORY), ROM_COPY_WRITE);
+	rom_report_t rep;
+	CHECK_EQ(rom_identify(DIRECTORY, "A.ROM", NULL, 0, &rep), ROM_OK);
+	CHECK_EQ(rep.size, 12288);
+	CHECK(!rom_there(DIRECTORY, "ROMCOPY.TMP"));
 }
 
 // ---- slots: ROMs from C000 to FFFF
@@ -281,6 +329,7 @@ static void test_slots_config(void) {
 int main(void) {
 	RUN(test_identify);
 	RUN(test_files);
+	RUN(test_copy);
 	RUN(test_slots_default);
 	RUN(test_slots_chosen);
 	RUN(test_slots_config);

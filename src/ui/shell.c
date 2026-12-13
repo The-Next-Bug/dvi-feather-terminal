@@ -289,7 +289,7 @@ static void roms_draw_known(unsigned row) {
 static void roms_open(void) {
 	static const char *const keys[] = {
 		" S or Return  look again, after changing the card",
-		" M  pick ROM files",
+		" M  pick ROM files, or copy them from a USB stick",
 		" U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)",
 		" R  restart the board",
 	};
@@ -360,7 +360,7 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	if (cfg->machine) {
 		lines[n++] = " D  the disks: mount, make, rename and delete them, format the card";
 		if (cfg->machine->roms) {
-			lines[n++] = " M  the ROMs: pick their files and addresses";
+			lines[n++] = " M  the ROMs: pick their files and addresses, copy files from a USB stick";
 		}
 		lines[n++] = " W  reset the machine";
 		if (cfg->machine->cold_boot) {
@@ -640,21 +640,22 @@ static void disks_service(uint32_t now) {
 	}
 }
 
-// Left with other ROMs saved, the machine starts with them: from the ROMs'
+// Left with other ROMs, the machine starts with them: from the ROMs'
 // screen at once, from the menu when that closes.
 static void rom_panel_action(rompanel_action_t a) {
 	if (a == ROMPANEL_REDRAW) {
 		rom_panel_draw();
-	} else if (a == ROMPANEL_CLOSE && rom_panel.saved && panel_from == SHELL_ROMS) {
+	} else if (a == ROMPANEL_CLOSE && rom_panel.changed && panel_from == SHELL_ROMS) {
 		guest_open(false);
 	} else if (a == ROMPANEL_CLOSE) {
-		roms_due |= rom_panel.saved;
+		roms_due |= rom_panel.changed;
 		panel_closed();
 	}
 }
 
 static void rom_panel_service(uint32_t now) {
 	uint8_t c;
+	rom_panel_action(rompanel_stick(&rom_panel, plat->stick()));
 	while (mode == SHELL_ROM_PANEL && menu_byte(&c)) {
 		rom_panel_action(rompanel_input(&rom_panel, c, now));
 	}
