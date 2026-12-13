@@ -339,9 +339,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   Run the machine only when `shell_poll` returned `SHELL_GUEST`.
 - **Host harness** (`test/harness`, bd c0e.10.4): runs a machine in the
   real shell from a script (keys, card, stick, simulated time), checks
-  text and writes the picture the output would show; a new machine is an
-  entry in `machines.c`. `test/picture.c` composes as `video.c` does
-  (change both); docgen uses it too.
+  text and sound (tones, silence, WAVs) and writes the picture the output
+  would show; a new machine is an entry in `machines.c`. `test/picture.c`
+  composes as `video.c` does (change both); docgen uses it too.
 - **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
   ROMs by slot (default file and address, size, needed), the user's
   choices in ROMS.CFG on the card, never in flash; `rompanel` changes them,

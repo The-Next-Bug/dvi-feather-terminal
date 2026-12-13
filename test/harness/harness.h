@@ -3,8 +3,8 @@
 
 // Runs a machine in the platform's shell on the host (bd c0e.10.4), as a
 // board's main.c does: the start screen, the menu and its panels, the card
-// and a USB stick as RAM volumes, scripted keys, and the picture the DVI
-// output would show (picture.h). A script says what happens; the clock is
+// and a USB stick as RAM volumes, scripted keys, the picture the DVI output
+// would show (picture.h), and the sound the DAC would get (mixer.h). A script says what happens; the clock is
 // simulated and moves only with it, so a script does the same every time.
 //
 // A script is lines of words; "..." is one word, # starts a comment:
@@ -27,6 +27,10 @@
 //   absent "text"          it does not
 //   shot NAME              write the picture to NAME.ppm
 //   text                   print the screen as text
+//   tone HZ MS             let time pass until a tone of HZ sounds, MS at most
+//   silence MS             let MS pass, in which nothing may sound
+//   record [NAME]          the sound from now on to NAME.wav, until the next
+//                          record or the script's end
 //
 // FILE is a file's name in the directory for files, or FILE=PATH to have it
 // under another name (directories in PATH are made). The machine is switched
@@ -34,7 +38,8 @@
 // card can be put in later while none is mounted.
 //
 // "Shows" is the text in the screen's rows that are shown, and all of the
-// machine's own, also under the menu.
+// machine's own, also under the menu. A tone "sounds" when it makes up most
+// of 48 ms: what a key does is heard about 25 ms later, as on a board.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -43,6 +48,7 @@
 #include "drives.h"
 #include "hidkeys.h"
 #include "shell.h"
+#include "speaker.h"
 #include "video.h"
 
 // A machine, as its program on a board has it.
@@ -62,6 +68,7 @@ typedef struct {
 	// Its screen as text, for expect; NULL if it has none.
 	char (*character)(unsigned col, unsigned row);
 	unsigned cols, rows;
+	speaker_t *(*speaker)(void); // its speaker, after start; NULL if it has none
 } harness_machine_t;
 
 // The machines there are (machines.c), ended by NULL.
@@ -70,7 +77,7 @@ extern const harness_machine_t *const harness_machines[];
 typedef struct {
 	const char *name;  // the script's, for messages
 	const char *files; // the directory for FILEs; NULL: the machine's
-	const char *out;   // the directory for pictures
+	const char *out;   // the directory for pictures and sound
 	FILE *print;       // for text; NULL: not printed
 } harness_options_t;
 

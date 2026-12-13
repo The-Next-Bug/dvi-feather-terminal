@@ -134,7 +134,7 @@ target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} 
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
-target_link_libraries(harness_lib PUBLIC dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound)
+target_link_libraries(harness_lib PUBLIC dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound m)
 add_dependencies(harness_lib demobox_roms)
 unit_test(harness harness_lib)
 add_executable(harness harness/main.c)
