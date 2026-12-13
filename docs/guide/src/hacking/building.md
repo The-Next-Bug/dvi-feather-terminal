@@ -95,10 +95,11 @@ flash timed for that clock, the status LED and the crash reports. The
 board's extras only come up for a program that names them in its
 `system_config_t`, each by the function that starts it, so a program
 that leaves one out does not even link its code (the terminal names all
-four; the test programs none, as they have no SET-UP for them):
+four, `demobox` the sound, the other test programs none):
 `serial = system_serial`, the UART at the saved line; `rtc = system_rtc`,
 the time from the RTC chip (otherwise the clock runs from 1.1.2026);
-`sound = system_sound`, the DAC by the Sound setting; `modem =
+`sound = system_sound`, the DAC by the Sound DAC setting, at the saved
+Bell and Sound chip levels; `modem =
 system_modem`, the WiFi modem's control lines. Left out, or on a board
 without it, the part stays as the reset left it. Then the program sets its palette, says which screen row
 crash reports go on (`crash_set_display`: its status line), starts the
@@ -211,6 +212,26 @@ runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
 `diskcard_problem` says why there is none. The shell knows the board only
 through `shell_platform_t`, so `test/test_shell.c` runs all of it on the
 host. No program uses the machine side yet.
+
+### A machine's speaker
+
+`src/sound/speaker.h` turns an output that a program switches (a PC's
+speaker, a TRS-80's sound port, a small DAC) into samples. The machine
+calls `speaker_level` with the new level and the machine's own time
+(`runner_time`) at each change, and `speaker_advance` with the runner's
+`time_ns` after every `runner_run`, as a level that stays needs samples
+too; `audio_attach_speaker` has it played, as loud as the Sound chip
+setting says. A level is 0 and `SPEAKER_ONE` for a one-bit output, or
+anything between -32768 and 32767. Each sample is the level's average over
+its 31 µs, so sound made by pulse width comes out right however fast the
+pulses are.
+
+A change is heard 20 to 30 ms later: that much is kept, as the machine
+runs in slices. Where the machine stands still (the menu, a slow disk)
+the sound stops without a click and goes on afterwards. A machine whose
+clock starts again at 0 needs to do nothing; one that is reset sets the
+level back to 0 itself. On a board without a DAC the same calls do
+nothing audible and need no `#if`. `demobox` is the example.
 
 ### The ROM panel
 
@@ -410,9 +431,14 @@ It shows:
   period) and **Return** writes it; the last 8 are kept. Changing the
   floppy shows the other one's notes, without a reset.
 
+On a board with a DAC its [speaker](#a-machines-speaker) clicks for each
+character typed and plays four notes when a note is written. They stop
+under the menu and go on after it; a reset ends them.
+
 The bottom line has the ROM and its file, core 1's longest line and late
-lines as in gfxtest, and how much of core 0's stack has been used so far:
-2048 bytes are set aside for it, and the 2048 below them are free. It
+lines as in gfxtest, the part of core 0's time the sound takes (with a
+DAC), and how many bytes of core 0's stack have been used so far: 2048 are
+set aside for it, and the 2048 below them are free. It
 starts, updates and has its menu as gfxtest does, uses the terminal's
 saved Display mode, and is not in CI or the release ZIP.
 

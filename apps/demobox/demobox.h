@@ -4,14 +4,15 @@
 // The demo machine (bd c0e.10.3): made up, with what a program around a
 // real one needs from the platform and nothing more. Its disks (a floppy
 // drive and a fixed disk, drives.h), a ROM the user has to put on the card
-// and an option ROM that may be there (romslots.h), a text screen of its own (gfx_cells), keys as events, and a
-// timer interrupt through the runner. It has no CPU: it only waits for
+// and an option ROM that may be there (romslots.h), a text screen of its
+// own (gfx_cells), keys as events, a timer interrupt through the runner, and
+// a one-bit speaker (speaker.h). It has no CPU: it only waits for
 // interrupts, and what they do is C.
 //
 // The fixed disk counts how often the machine was started from it, the
 // floppy keeps notes typed on the keyboard, the last NOTES of them. So a
 // disk changed, a reset, a cold boot and the machine standing still under
-// the menu all show.
+// the menu all show. A key typed clicks, a note written plays a short tune.
 //
 // Portable C, host-tested (test_demobox); main.c is the board's side.
 
@@ -21,6 +22,7 @@
 #include "gfx.h"
 #include "hidkeys.h"
 #include "shell.h"
+#include "speaker.h"
 
 #define DEMOBOX_COLS 80
 #define DEMOBOX_ROWS 24
@@ -46,6 +48,10 @@ void demobox_key(void *ctx, const key_event_t *ev);
 // lines left free for a status line. For gfx_cells_line, until the next call
 // (core 1 off it then); demobox_run keeps it up to date.
 gfx_cells_t *demobox_video(unsigned w, unsigned h, unsigned bottom);
+
+// Its speaker, for the audio (audio_attach_speaker, mixer_t); after
+// demobox_start.
+speaker_t *demobox_speaker(void);
 
 // The screen's character at a cell, for the tests.
 char demobox_char(unsigned col, unsigned row);

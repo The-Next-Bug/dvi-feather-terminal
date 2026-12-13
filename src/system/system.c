@@ -148,6 +148,8 @@ void system_rtc(void) {
 
 void system_sound(const settings_t *s) {
 	audio_set_fitted(s->sound_dac != 0); // not started at all when not fitted
+	bell_set_level(s->bell);
+	audio_set_ay_level(s->sound_level);
 	bell_init(); // its sample rate from clk_sys, final now
 }
 
