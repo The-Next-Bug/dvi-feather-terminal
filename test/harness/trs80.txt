@@ -1,0 +1,51 @@
+# The TRS-80 (apps/trs80) with a ROM of the tests' own (test/trs80_rom.py):
+# the missing ROM, the text modes, the menu, a reset and a cold boot. Run by
+# ctest.
+machine trs80
+card
+
+expect "The machine starts in 10 s."
+key return
+expect "The machine cannot start without its ROMs."
+expect "MODEL4.ROM"
+expect "Model III"
+shot trs80-no-rom
+key m
+key c
+stick TEST.ROM=ROMS/MODEL4.ROM
+wait "ROMS" 100
+key return
+key return
+expect "Copied MODEL4.ROM to /TRS80 on the card"
+unplug
+key esc
+key esc
+
+expect "TRS-80 TEST ROM"
+expect "STARTS: 1"
+run 100
+shot trs80-64x16
+key 8
+run 100
+shot trs80-80x24
+key i
+run 100
+shot trs80-inverse
+key w
+run 100
+shot trs80-wide
+key f
+run 100
+
+# The menu: no disks yet
+hold ctrl+alt+del 2100
+expect "The machine stands still"
+absent " D  the disks"
+shot trs80-menu
+key d
+expect "The machine stands still"
+key w
+wait "STARTS: 2" 100
+hold ctrl+alt+del 2100
+key c
+wait "STARTS: 1" 100

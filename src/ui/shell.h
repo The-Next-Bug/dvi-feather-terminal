@@ -25,7 +25,8 @@
 // the shell's (diskcard.h): mounted, and the drives with it, before the
 // guest starts, then kept mounted, and only written back and let go before
 // an update is installed or the board restarts. The menu then also has D
-// the disks (the mount panel, drivepanel.c), W a reset, C a cold boot and S
+// the disks (the mount panel, drivepanel.c; not for a machine without
+// drives), W a reset, C a cold boot and S
 // to look at the card again, which the boards cannot notice by themselves.
 // When a disk was changed that the machine cannot have changed under it (a
 // fixed drive's, drives.h), closing the menu resets it.

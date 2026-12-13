@@ -22,6 +22,7 @@
 #include "screen.h"
 #include "settings.h"
 #include "shell_board.h"
+#include "stackwatch.h"
 #include "system.h"
 #include "usbkbd.h"
 #include "video.h"
@@ -34,26 +35,6 @@
 static screen_t screen;
 static video_guest_t guest;
 static bool running; // the machine has started
-
-// ---- core 0's stack: painted at the start, looked at for the status line
-
-#define STACK_PAINT 0x5ac3a55au
-extern uint32_t __scratch_y_end__[], __StackTop[]; // the linker's: free memory, the stack's top
-
-static void __attribute__((noinline)) stack_paint(void) {
-	uint32_t *end = (uint32_t *)__builtin_frame_address(0) - 32; // below this function's own use
-	for (volatile uint32_t *p = __scratch_y_end__; p < end; ++p) {
-		*p = STACK_PAINT;
-	}
-}
-
-static unsigned stack_used(void) {
-	const uint32_t *p = __scratch_y_end__;
-	while (p < __StackTop && *p == STACK_PAINT) {
-		++p;
-	}
-	return (unsigned)((uintptr_t)__StackTop - (uintptr_t)p);
-}
 
 // ---- the status line
 
@@ -78,8 +59,8 @@ static void draw_status(uint32_t now) {
 	const rom_report_t *rom = &romslots_state(0)->report;
 	char text[COLS + 1];
 	snprintf(text, sizeof text, " %s (%s)  core 1 %u%%  late %lu%s  stack %u/%u", rom->rom ? rom->rom->name : "ROM not known",
-		rom->file, pct, (unsigned long)st.late, sound, stack_used(),
-		(unsigned)((uintptr_t)__StackTop - (uintptr_t)__scratch_y_end__));
+		rom->file, pct, (unsigned long)st.late, sound, stackwatch_used(),
+		stackwatch_size());
 	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
 }
@@ -124,7 +105,7 @@ static shell_config_t shell = {
 };
 
 int main(void) {
-	stack_paint();
+	stackwatch_paint();
 	// The terminal's saved Display, Colors and Palette; nothing is saved here.
 	system_start_t start;
 	system_start(&(system_config_t){.name = "demobox", .sound = system_sound}, &start);

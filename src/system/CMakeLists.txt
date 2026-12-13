@@ -2,11 +2,13 @@
 # c0e.3, system.h): the bring-up order and the main loop's services
 # (system.c), core 0's crash and hang reports (crash.c), the USB log on the
 # card (usblog.c), the board for the shell around a guest program
-# (shell_board.c; the shell is src/ui/shell.c). usblog.c and shell_board.c
+# (shell_board.c; the shell is src/ui/shell.c), how deep core 0's stack
+# went (stackwatch.c). usblog.c and shell_board.c
 # are cold code (ld/).
 add_library(dvt_system STATIC
   crash.c
   shell_board.c
+  stackwatch.c
   system.c
   usblog.c
 )

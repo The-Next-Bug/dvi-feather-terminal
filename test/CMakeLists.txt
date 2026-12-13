@@ -135,19 +135,35 @@ add_dependencies(test_demobox demobox_roms)
 # The harness (test/harness, bd c0e.10.4): any machine in the shell run by a
 # script; its tests, and the command with the machines' own scripts.
 add_library(harness_lib STATIC harness/harness.c harness/machines.c picture.c diskio_ram.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox)
-target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms")
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
+target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
+  TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
-target_link_libraries(harness_lib PUBLIC dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound m)
-add_dependencies(harness_lib demobox_roms)
+# dvt_trs80 before dvt_ui, which brings dvt_machine: both have z80pack's CPU,
+# and only one of them may be used here (as in apps/trs80).
+target_link_libraries(harness_lib PUBLIC dvt_trs80 dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound m)
+# For the TRS-80 a ROM of the tests' own.
+add_custom_target(trs80_roms
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/trs80_rom.py ${CMAKE_BINARY_DIR}/trs80-roms
+  VERBATIM)
+add_dependencies(harness_lib demobox_roms trs80_roms)
 unit_test(harness harness_lib)
 add_executable(harness harness/main.c)
 target_link_libraries(harness harness_lib)
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
+# With the user's own ROM, where there is one.
+set(_roms "${CMAKE_CURRENT_LIST_DIR}/../roms/trs80")
+if(EXISTS ${_roms}/model4.rom)
+  add_test(NAME harness_trs80_basic
+    COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-basic.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
+else()
+  message(STATUS "harness_trs80_basic: skipped, no roms/trs80/model4.rom")
+endif()
 unit_test(romfile dvt_disks)
 target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)

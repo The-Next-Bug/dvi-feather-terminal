@@ -1,7 +1,8 @@
 # TRS-80 Model 4: the prior art, and what we take from it
 
-Status: study (2026-12-13, bd k3o.2); the machine without a screen is built
-(k3o.3, `src/trs80`), the rest is not. The target is a
+Status: study (2026-12-13, bd k3o.2); the machine, its picture and keyboard
+are built (`src/trs80`), and the program to ROM BASIC (`apps/trs80`,
+k3o.6), not yet seen on a board; no disks or sound. The target is a
 Model 4 that starts in its Model III mode (user, 2026-12-13); where this
 fits is in [multi-firmware.md](multi-firmware.md). Sizes are estimates
 unless it says measured; measure again before relying on them.
@@ -386,6 +387,10 @@ video 2 KB, font 8 KB, the lost writes' page 1 KB, the machine's own code
 | feather-rp2350-hstx (and -adalogger) | 0x20045238 | ~40 KB | ~104 KB |
 | feather-rp2350-hstx-psram (and -adalogger) | 0x2004571c | ~38 KB | ~102 KB |
 | frankless | 0x2004780c | ~30 KB | ~94 KB |
+
+Built (k3o.6, 2026-12-13, 128 KB), `__end__` is 0x20071d04 on the Sock,
+0x2007221c at most on the Feathers and 0x20072d08 on the frankless: 51-55 KB
+left, more than estimated.
 
 So 128 KB everywhere, in SRAM, the PSRAM boards too, and 64 KB is the way
 out if something does not fit. The setting (user, 2026-12-13: in the

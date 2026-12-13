@@ -139,7 +139,7 @@ static void card_check(void) {
 	reset_due |= fixed_mounted();
 	bool ok = diskcard_mount();
 	reset_due |= fixed_mounted();
-	card_say(ok, " (D, then F formats it)");
+	card_say(ok, drives_count() ? " (D, then F formats it)" : "");
 	menu_message = message_buf;
 }
 
@@ -357,8 +357,10 @@ static void guest_open(bool look) {
 // The menu's lines, the last two what the last key did and the note.
 static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	unsigned n = 0;
-	if (cfg->machine) {
+	if (cfg->machine && drives_count()) {
 		lines[n++] = " D  the disks: mount, make, rename and delete them, format the card";
+	}
+	if (cfg->machine) {
 		if (cfg->machine->roms) {
 			lines[n++] = " M  the ROMs: pick their files and addresses, copy files from a USB stick";
 		}
@@ -540,7 +542,7 @@ static void menu_service(panel_key_t key, uint8_t c) {
 		restart();
 		return;
 	case 'd':
-		if (m) {
+		if (m && drives_count()) {
 			disks_open();
 			return;
 		}

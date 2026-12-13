@@ -18,7 +18,7 @@ it) or RP2350-only.
 | `src/settings` | portable | `settings` (the terminal's fields), `record` (the record in flash, any firmware's), `firmware_id` (which firmware an image is), `uf2` (firmware file checks) | [SET-UP](../terminal/setup.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/runner` | portable | `runner` (runs an emulated CPU at a set speed or free, and its timed events) | [The speed](../cpm/overview.md#the-speed), [How it works](how-it-works.md#core-0) |
 | `src/machine` | portable | `machine` (the Z80 machine on z80pack's core); `cpm/` (the BIOSes and the CP/M tools, in assembler), `cpm/cpm22/` (CP/M 2.2 from DRI's sources), `cpm/cpm3/` (CP/M 3: DRI's sources, `CPM3.SYS`, `cpmrun`), `cpm/plm80/` (the PL/M-80 toolchain), `cpm/mpm/`, `cpm/f83/`, `cpm/tunes/`, `cpm/ws4/` (WordStar's patches) | [The Z80 CP/M machine](../cpm/overview.md), [MP/M II](../cpm/mpm.md), [Z80 I/O ports](../reference/ports.md), [Building: the CP/M disks](building.md#the-cpm-disks) |
-| `src/trs80` | portable | `trs80` (a TRS-80 Model 4 on z80pack's core, built a second time: ports, interrupts, speeds), `trs80_memory` (its memory maps and banks), `trs80_keyboard` (USB keys to its matrix), `trs80_picture` (its screen in the output), `font_gen.py` (its character generator, from misc-fixed and `assets/fonts/trs80-glyphs.txt`); in no program yet | `docs/ideas/trs80.md` |
+| `src/trs80` | portable | `trs80` (a TRS-80 Model 4 on z80pack's core, built a second time: ports, interrupts, speeds), `trs80_memory` (its memory maps and banks), `trs80_keyboard` (USB keys to its matrix), `trs80_picture` (its screen in the output), `font_gen.py` (its character generator, from misc-fixed and `assets/fonts/trs80-glyphs.txt`) | [Building: trs80](building.md#trs80), `docs/ideas/trs80.md` |
 | `src/printer` | portable | `printjob` (print jobs through a Zimodem's AT+PRINT) | [Printing](../cpm/printing.md) |
 | `src/modem` | portable | `modem` (the WiFi modem's start-up), `carrier` (DCD and DTR for calls), `zmi` (its firmware image container), `espflash` (writing it through the ESP8266's or the ESP32-C3's boot loader; `md5` checks the C3's read-back) | [WiFi modem](../terminal/wifi-modem.md) |
 | `src/sound` | portable | `ay8910`, `speaker` (a machine's one-bit speaker or small DAC, as samples), `mixer` (both and the bell), `tune` | [Bell and sound](../terminal/sound.md) |
@@ -40,6 +40,7 @@ it) or RP2350-only.
 | `apps/keyview/` | key events on the screen (`keyview.uf2`, not in the release ZIP): the video and USB host without the terminal, `usbname.c` (key names); its start screen's U installs `FIRMWARE.UF2` (`fwpanel.c`); Ctrl+Alt+Del held opens its menu (`keyroute.c`) |
 | `apps/gfxtest/` | test pages of guest video (`gfxtest.uf2`, not in the release ZIP): CGA, Tandy and VGA packed pixels and PC text through `src/gfx`, and Mystify (`mystify.c`), the status line and menu as text rows over them; starts and updates as keyview does |
 | `apps/demobox/` | a made-up machine in the shell (`demobox.uf2`, not in the release ZIP): `demobox.c` (the machine, portable), `main.c`, `rom_gen.py` (its ROMs): [Building: demobox](building.md#demobox) |
+| `apps/trs80/` | the TRS-80 in the shell (`trs80.uf2`, not in the release ZIP yet): `model4.c` (its ROM slot and directory, portable), `main.c`: [Building: trs80](building.md#trs80) |
 
 ## Elsewhere
 

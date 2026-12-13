@@ -69,13 +69,13 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest) and [demobox](#demobox)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest), [demobox](#demobox) and [trs80](#trs80)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
 pins: the first program to try on a new board); `keyview`, `gfxtest`
-and `demobox` (below) only when asked for.
+`demobox` and `trs80` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -441,6 +441,41 @@ DAC), and how many bytes of core 0's stack have been used so far: 2048 are
 set aside for it, and the 2048 below them are free. It
 starts, updates and has its menu as gfxtest does, uses the terminal's
 saved Display mode, and is not in CI or the release ZIP.
+
+### trs80
+
+`trs80` is a TRS-80 Model 4 in the shell, being built: so far it starts in
+its Model III mode and gets to the ROM's BASIC, without disks, cassette or
+sound. `src/trs80` is the machine, `apps/trs80/model4.c` its ROM and
+directory for the shell, `main.c` the board around it.
+
+```bash
+PROGRAMS=trs80 scripts/build.sh
+```
+
+writes `trs80.uf2`. The ROM is not ours to give: the 14,336 bytes of a
+Model 4 (CRC-32 1a92d54d) or a Model III (bddbf843), as `MODEL4.ROM` in a
+directory `/TRS80` on the SD card. Without it the program says what is
+missing, and **M** there copies it from a USB stick.
+
+At `Cass ?` and `Memory Size?` press Return. Keys go by what they type on a
+US keyboard; the others are
+
+| PC | TRS-80 |
+|---|---|
+| Esc | Break |
+| Home, Num Lock | Clear |
+| Backspace, Tab | left and right arrow |
+| Caps Lock, Ctrl, F1-F3 | the Model 4's |
+| Shift + keypad 0 | Shift+0, the Model III's small letters |
+| Ctrl+Alt+Del, held 2 s | the menu: reset, cold boot, ROM, update |
+
+The picture is in the mode the terminal's Display setting says (720x480 in
+place of 720x400, which is too low): 64x16 text as 1024x576 at 1024x600,
+else as 512x384, and 80x24 as 640x480. At 640x480 and 720x480 it has all the
+lines, and the status line shows only with the menu. The line has the ROM,
+the text mode and the speed the program chose, then core 1's longest line
+and the lines it was late for, and how much of core 0's stack was used.
 
 ## Build options
 

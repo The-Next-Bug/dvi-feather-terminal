@@ -216,11 +216,15 @@ static uint32_t text_rows;
 static bool on, running; // the board; the machine
 static uint32_t frames;
 
+static uint32_t status_rows(void) {
+	return !machine->status || machine->status(raster_height(), raster_row_height()) ? ROWS_STATUS : 0;
+}
+
 static void machine_start(void) {
 	machine->start(clock_us);
-	machine->video(&guest, raster_width(), raster_height(), raster_row_height());
+	machine->video(&guest, raster_width(), raster_height(), status_rows() ? raster_row_height() : 0);
 	mix.speaker = machine->speaker ? machine->speaker() : NULL;
-	text_rows = ROWS_STATUS;
+	text_rows = status_rows();
 	running = true;
 }
 
@@ -229,7 +233,7 @@ static void machine_cover(unsigned top, unsigned rows) {
 }
 
 static void machine_uncover(void) {
-	text_rows = ROWS_STATUS;
+	text_rows = status_rows();
 }
 
 static void draw_status(void) {

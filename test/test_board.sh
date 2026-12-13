@@ -177,6 +177,8 @@ check "modem RST on a DVI pin" "DVI pin" "$sock" "$(modem 26 27 12 8)"
 check "no LED" "" "$sock" "#undef PICO_DEFAULT_LED_PIN"
 check "DVI drive 8 mA" "" "$sock" "#define BOARD_DVI_DRIVE_MA 8"
 check "DVI drive 6 mA" "must be 2, 4, 8 or 12" "$sock" "#define BOARD_DVI_DRIVE_MA 6"
+check "a TRS-80 with 64 KB" "" "$sock" "#define BOARD_TRS80_RAM_KB 64"
+check "a TRS-80 with 48 KB" "must be 128 or 64" "$sock" "#define BOARD_TRS80_RAM_KB 48"
 check "no SD pins" "must set BOARD_SD_SPI" "$sock" "#undef BOARD_SD_SPI"
 check "no DVI pins" "must set every BOARD_DVI" "$sock" "#undef BOARD_DVI_D2_N_PIN"
 

@@ -62,6 +62,9 @@ typedef struct {
 	// Its picture for an output of w x h pixels, bottom lines left free for
 	// the status line; after start.
 	void (*video)(video_guest_t *guest, unsigned w, unsigned h, unsigned bottom);
+	// Whether there is a status line in an output of h lines, its rows row_h
+	// high; NULL: always. Without one it shows only with the menu.
+	bool (*status)(unsigned h, unsigned row_h);
 	// Run what is due, for max_us at most.
 	void (*run)(uint32_t max_us);
 	key_event_fn key;

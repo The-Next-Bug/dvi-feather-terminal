@@ -44,7 +44,7 @@ static void test_script(void) {
 	CHECK(run(""));
 	CHECK(run("# nothing\n\n   \t# here\r\n"));
 	CHECK(fails("card\n", "s:1: the script starts with machine NAME"));
-	CHECK(fails("\nmachine trs80\n", "s:2: there is no machine trs80"));
+	CHECK(fails("\nmachine pdp11\n", "s:2: there is no machine pdp11"));
 	CHECK(fails("machine demobox\nmachine demobox", "s:2: the machine is demobox already"));
 	CHECK(fails("machine demobox\nfly\n", "s:2: there is no command fly"));
 	CHECK(fails("machine demobox\nrun\n", "s:2: run: the wrong number of words after it"));

@@ -90,8 +90,8 @@ Useful knobs:
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
-- `PROGRAMS="keyview"` builds only the named programs; keyview, gfxtest
-  and demobox are extras, built only when named. `EXPERIMENTAL=1` is
+- `PROGRAMS="keyview"` builds only the named programs; keyview, gfxtest,
+  demobox and trs80 are extras, built only when named. `EXPERIMENTAL=1` is
   needed for `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
 - `DISKIMG_DIR=build/disks/generated` lets test.sh/build.sh skip the
   whole CP/M chain. A stale directory makes test_machine hang (sysgen,
@@ -172,7 +172,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `apps/keyview/` (key events on screen; the way back to the terminal on
   boards without BOOTSEL; not packaged), `apps/gfxtest/` (guest video
   test pages, src/gfx's composers; also starts with U for an update; not
-  packaged), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
+  packaged), `apps/trs80/` (the TRS-80, EXTRA until its release: ROM BASIC so
+  far), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
   reset; `demobox.c` is portable and tested; not packaged),
   `apps/hstx_test/`. package.sh
   packages only the terminal.
@@ -318,10 +319,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `machine.h` and the guide's `reference/ports.md`. FDC I/O to a hard disk
   image is refused until the BIOS asked port 8 about that drive, so
   picosim's BIOSes cannot write over an HD as a floppy.
-- **TRS-80** (`src/trs80`, bd k3o; design in `docs/ideas/trs80.md`; in no
-  program yet): a Model 4 on a second build of z80pack's core with its own
-  `sim*.h`. The core's state is globals: a program or test links dvt_trs80
-  or dvt_machine, never both. Memory is a table of 1 KB pages
+- **TRS-80** (`src/trs80`, bd k3o; design in `docs/ideas/trs80.md`; the
+  program is `apps/trs80`): a Model 4 on a second build of z80pack's core with its own
+  `sim*.h`. The core's state is globals: a program or test uses dvt_trs80
+  or dvt_machine, never both (dvt_ui and dvt_disks bring dvt_machine along:
+  name dvt_trs80 first). Memory is a table of 1 KB pages
   (`trs80_memory.c`; LS-DOS writes port 84h for every look at the screen:
   keep that cheap). Interrupt sources go through `trs80_int`/`trs80_nmi`
   (`trs80_internal.h`), never `int_int` itself, which is a level here. The
