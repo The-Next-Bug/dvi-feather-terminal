@@ -108,7 +108,7 @@ void rom_message(char *text, size_t size, const char *what, const char *dir, rom
 			(unsigned long)report->crc);
 		break;
 	case ROM_NO_CARD:
-		snprintf(text, size, "%s: no SD card to load it from", what);
+		snprintf(text, size, "%s: no SD card it could be loaded from", what);
 		break;
 	case ROM_IO_ERROR:
 		snprintf(text, size, "%s: the SD card could not be read", what);

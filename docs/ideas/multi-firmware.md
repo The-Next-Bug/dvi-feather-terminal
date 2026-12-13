@@ -207,7 +207,9 @@ would be a separate project.
   (c0e.10.2): the shell keeps a machine's card mounted and has its menu
   entries: the disks, reset, cold boot, the card checked again; portable
   now (`src/ui/shell.c`, the board in `src/system/shell_board.c`).
-  Needed: a demo machine and the "ROM missing" screen (.3), a portable host
+  Built (c0e.10.3): the screen for a missing ROM (the shell loads a
+  machine's ROMs, `shell_rom_t`) and a demo machine, `apps/demobox`.
+  Needed: a portable host
   harness that runs a machine and renders its screen to PPM (.4). Nothing
   runs from a USB stick; whether the firmware should copy images from one
   to the card is open (user, 2026-12-12).

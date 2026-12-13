@@ -89,9 +89,9 @@ Useful knobs:
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
-- `PROGRAMS="keyview"` builds only the named programs; keyview and
-  gfxtest are extras, built only when named. `EXPERIMENTAL=1` is needed for
-  `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
+- `PROGRAMS="keyview"` builds only the named programs; keyview, gfxtest
+  and demobox are extras, built only when named. `EXPERIMENTAL=1` is
+  needed for `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
 - `DISKIMG_DIR=build/disks/generated` lets test.sh/build.sh skip the
   whole CP/M chain. A stale directory makes test_machine hang (sysgen,
   copysys): run `scripts/disks.sh` again.
@@ -171,7 +171,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `apps/keyview/` (key events on screen; the way back to the terminal on
   boards without BOOTSEL; not packaged), `apps/gfxtest/` (guest video
   test pages, src/gfx's composers; also starts with U for an update; not
-  packaged), `apps/hstx_test/`. package.sh
+  packaged), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
+  reset; `demobox.c` is portable and tested; not packaged),
+  `apps/hstx_test/`. package.sh
   packages only the terminal.
 - FatFs is the `fatfs` target (`lib/fatfs.cmake`, R0.15a vendored; its
   `ffconf.h` has CRLF line endings: edit it byte-wise). Host tests use
@@ -327,10 +329,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
   Mounted files use FatFs's fast seek (a 16-word cluster map each): they
   must not grow or be rewritten while mounted.
-- **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2; portable, the board in
+- **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3; portable, the board in
   `src/system/shell_board.c`): start screen, menu and update around a
   guest program. With a `shell_machine_t` it owns the card: mounted before
-  the guest starts, let go only before an update's commit or a restart.
+  the guest starts, let go only before an update's commit or a restart;
+  its ROMs (`shell_rom_t`) are loaded then, and it does not start without
+  them (`SHELL_ROMS`).
   Run the machine only when `shell_poll` returned `SHELL_GUEST`.
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in

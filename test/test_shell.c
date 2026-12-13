@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "crc32.h"
 #include "diskcard.h"
 #include "diskio_ram.h"
 #include "ff.h"
@@ -154,6 +155,39 @@ static const shell_machine_t plain_machine = {
 	.disks = {.drives_title = "The PC's drives", .disks_title = "The PC's disks", .no_disks = "None yet: N makes one"},
 	.reset = reset,
 };
+
+// One that needs two ROMs from the card: either version of the first.
+static uint8_t bios[2][1024], video_rom[512], bios_buf[1024], video_buf[512];
+static rom_t bios_versions[2], video_versions[1];
+static const shell_rom_t roms[] = {
+	{"The BIOS", bios_versions, 2, bios_buf},
+	{"The video ROM", video_versions, 1, video_buf},
+};
+static const shell_machine_t rom_machine = {
+	.disks = {.drives_title = "The PC's drives", .disks_title = "The PC's disks", .no_disks = "None yet: N makes one"},
+	.reset = reset, .roms = roms, .n_roms = 2,
+};
+
+static void make_roms(void) {
+	memset(bios[0], 2, sizeof bios[0]);
+	memset(bios[1], 1, sizeof bios[1]);
+	memset(video_rom, 9, sizeof video_rom);
+	bios_versions[0] = (rom_t){"BIOS 2", sizeof bios[0], crc32_update(0, bios[0], sizeof bios[0])};
+	bios_versions[1] = (rom_t){"BIOS 1", sizeof bios[1], crc32_update(0, bios[1], sizeof bios[1])};
+	video_versions[0] = (rom_t){"Video", sizeof video_rom, crc32_update(0, video_rom, sizeof video_rom)};
+}
+
+// A file put on the card as a PC would, the shell's mount aside.
+static void put(const char *path, const uint8_t *data, unsigned n) {
+	static FATFS fs;
+	FIL f;
+	UINT done;
+	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
+	CHECK_EQ(f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	CHECK_EQ(f_write(&f, data, n, &done), FR_OK);
+	CHECK_EQ(f_close(&f), FR_OK);
+	CHECK_EQ(f_unmount(""), FR_OK);
+}
 
 static void start(const shell_machine_t *m) {
 	static shell_config_t config;
@@ -528,6 +562,80 @@ static void test_start_update(void) {
 	CHECK(!drives_name(0) && !diskcard_mounted());
 }
 
+// A machine that needs ROMs: it does not start until they are on the card.
+static void test_machine_roms(void) {
+	make_roms();
+	diskio_ram_free();
+	drives_init(&pc);
+	card_in = false;
+	start(&rom_machine);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK_EQ(starts, 0);
+	CHECK(shown("The machine cannot start without its ROMs.") && shown("SD card: none found (GP4-7)"));
+	CHECK(shown("The BIOS: no SD card") && shown("The video ROM: no SD card") && shown("in /PC on the card"));
+	CHECK(shown("BIOS 2 ") && shown("BIOS 1 ") && shown("512 bytes") && shown("keyboards 1"));
+	keyboards = 2;
+	hold_escape(); // no guest to leave: nothing
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK(shown("keyboards 2"));
+	CHECK_EQ(guest_keys, 0);
+
+	// A card without them; then one that is not a ROM, and one that is.
+	make_card(true);
+	card_in = true;
+	type("s");
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK(shown("SD card: RAM, 64 MB") && shown("The BIOS: none in /PC on the card"));
+	diskcard_unmount(); // pulled out
+	uint8_t other[1024] = {0};
+	put("/PC/OTHER.ROM", other, sizeof other);
+	put("/PC/ANY.XYZ", video_rom, sizeof video_rom);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK(shown("The BIOS: /PC/OTHER.ROM is not one known (CRC-32 "));
+	CHECK(shown("The video ROM: Video (ANY.XYZ)") && !shown("512 bytes")); // no longer asked for
+	CHECK_EQ(starts, 0);
+
+	// The update from here, and back.
+	type("u");
+	CHECK_EQ(mode, SHELL_UPDATE);
+	CHECK(shown("pc v1") && !shown("The BIOS"));
+	type("n");
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK(shown("The BIOS: /PC/OTHER.ROM"));
+
+	// The card put right.
+	diskcard_unmount();
+	put("/PC/OLD.ROM", bios[1], sizeof bios[1]);
+	type("s");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(starts, 1);
+	CHECK(strcmp(a_at_start, "DOS") == 0);
+	CHECK(memcmp(bios_buf, bios[1], sizeof bios_buf) == 0 && memcmp(video_buf, video_rom, sizeof video_buf) == 0);
+	CHECK(shell_rom(0)->rom == &bios_versions[1] && strcmp(shell_rom(0)->file, "OLD.ROM") == 0);
+	CHECK(!shown("cannot start"));
+	hold_escape();
+	CHECK_EQ(mode, SHELL_MENU);
+
+	// Running, it needs them no more.
+	diskio_ram_free();
+	card_in = false;
+	type("sw");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 1);
+
+	// R on that screen lets the card go first; no file system is said so.
+	diskio_ram_init(VOLUME_SECTORS);
+	card_in = true;
+	start(&rom_machine);
+	key(RETURN);
+	CHECK(shown("SD card: no FAT file system on it"));
+	type("r");
+	CHECK_EQ(restarts, 1);
+	CHECK(!mounted_at_restart);
+}
+
 int main(void) {
 	RUN(test_plain_guest);
 	RUN(test_machine_card);
@@ -535,6 +643,7 @@ int main(void) {
 	RUN(test_machine_check_card);
 	RUN(test_machine_update);
 	RUN(test_start_update);
+	RUN(test_machine_roms);
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_free();

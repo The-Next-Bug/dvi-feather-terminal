@@ -114,6 +114,19 @@ static bool fixed_mounted(void) {
 	return false;
 }
 
+// What was found at a look at the card; unformatted: what to do about a card
+// without a file system, or "".
+static void card_say(bool ok, const char *unformatted) {
+	const char *info = plat->card_info();
+	if (ok) {
+		snprintf(message_buf, sizeof message_buf, " SD card: %s", info ? info : "mounted");
+	} else if (info) {
+		snprintf(message_buf, sizeof message_buf, " SD card: no FAT file system on it%s", unformatted);
+	} else {
+		snprintf(message_buf, sizeof message_buf, " SD card: none found (%s)", plat->card_pins);
+	}
+}
+
 // S: the card mounted again, and the drives as saved on it. It may be
 // another card with disks of the same names, so a machine with a fixed
 // drive, before or now, starts again.
@@ -121,14 +134,7 @@ static void card_check(void) {
 	reset_due |= fixed_mounted();
 	bool ok = diskcard_mount();
 	reset_due |= fixed_mounted();
-	if (ok) {
-		const char *info = plat->card_info();
-		snprintf(message_buf, sizeof message_buf, " SD card: %s", info ? info : "mounted");
-	} else if (plat->card_info()) {
-		snprintf(message_buf, sizeof message_buf, " SD card: no FAT file system on it (D, then F formats it)");
-	} else {
-		snprintf(message_buf, sizeof message_buf, " SD card: none found (%s)", plat->card_pins);
-	}
+	card_say(ok, " (D, then F formats it)");
 	menu_message = message_buf;
 }
 
@@ -150,7 +156,7 @@ static void disks_show(const drivepanel_t *p) {
 
 static fwpanel_t fw;
 static bool fw_work;
-static bool fw_from_menu; // leaving it goes back to the menu, not the start screen
+static shell_mode_t fw_back; // where leaving it goes: the menu, the start screen or the ROMs'
 
 static bool fw_mount(char *info, size_t n) {
 	if (diskcard_mounted()) {
@@ -209,6 +215,14 @@ static void start_draw_status(void) {
 	screen_puts(cfg->screen, 0, SHELL_STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
 }
 
+static void start_poll_status(void) {
+	if (plat->keyboards() != start_keyboards || plat->stick() != start_stick) {
+		start_keyboards = plat->keyboards();
+		start_stick = plat->stick();
+		start_draw_status();
+	}
+}
+
 // The start screen, its countdown from the top. Its keys are the shell's:
 // the guest has not started.
 static void start_open(void) {
@@ -234,17 +248,90 @@ static void start_open(void) {
 	start_draw_status();
 }
 
-// The guest: a machine's card and drives, its keys, the escape set, its
-// screen.
+// ---- a machine's ROMs (romfile.h), and the screen while one is missing
+
+#define ROMS_LIST_ROW 6   // after the card's line: what was found, then what would do
+#define ROMS_KEYS_ROW 20  // and the two rows below it
+
+static rom_result_t rom_results[SHELL_ROMS_MAX];
+static rom_report_t rom_reports[SHELL_ROMS_MAX];
+
+const rom_report_t *shell_rom(unsigned n) {
+	return &rom_reports[n];
+}
+
+// All of them, also after one is missing: the screen then says everything
+// that is wrong at once.
+static bool roms_load(void) {
+	const shell_machine_t *m = cfg->machine;
+	bool ok = true;
+	for (unsigned i = 0; i < m->n_roms; ++i) {
+		const shell_rom_t *r = &m->roms[i];
+		rom_results[i] = rom_load(drives_dir(), r->known, r->n, r->buf, &rom_reports[i]);
+		ok &= rom_results[i] == ROM_LOADED;
+	}
+	return ok;
+}
+
+// Every version of the missing ROMs that fits from row to above the keys.
+static void roms_draw_known(unsigned row) {
+	const shell_machine_t *m = cfg->machine;
+	char text[COLS + 1];
+	for (unsigned i = 0; i < m->n_roms; ++i) {
+		for (unsigned k = 0; rom_results[i] != ROM_LOADED && k < m->roms[i].n; ++k) {
+			const rom_t *rom = &m->roms[i].known[k];
+			if (row >= ROMS_KEYS_ROW - 1) {
+				return;
+			}
+			snprintf(text, sizeof text, "   %-30s %7lu bytes  CRC-32 %08lx", rom->name, (unsigned long)rom->size,
+				(unsigned long)rom->crc);
+			screen_puts(cfg->screen, 0, row++, text, PALETTE_TEXT, PALETTE_BACKGROUND);
+		}
+	}
+}
+
+static void roms_open(void) {
+	const shell_machine_t *m = cfg->machine;
+	screen_t *s = cfg->screen;
+	char text[COLS + 1];
+	mode = SHELL_ROMS;
+	clear_rows(0, SHELL_STATUS_ROW);
+	screen_puts(s, 0, 0, cfg->title, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
+	screen_puts(s, 0, 2, m->n_roms == 1 ? "The machine cannot start without its ROM."
+		: "The machine cannot start without its ROMs.", PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
+	card_say(diskcard_mounted(), "");
+	screen_puts(s, 0, ROMS_LIST_ROW - 2, message_buf, PALETTE_TEXT, PALETTE_BACKGROUND);
+	unsigned row = ROMS_LIST_ROW - 1;
+	for (unsigned i = 0; i < m->n_roms; ++i) {
+		rom_message(text, sizeof text, m->roms[i].what, drives_dir(), rom_results[i], &rom_reports[i]);
+		screen_puts(s, 1, row++, text, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
+	snprintf(text, sizeof text, " These will do, in %s on the card, whatever the file is called:", drives_dir());
+	screen_puts(s, 0, row + 1, text, PALETTE_TEXT, PALETTE_BACKGROUND);
+	roms_draw_known(row + 2);
+	screen_puts(s, 0, ROMS_KEYS_ROW, " S or Return  look again, after changing the card", PALETTE_TEXT,
+		PALETTE_BACKGROUND);
+	screen_puts(s, 0, ROMS_KEYS_ROW + 1,
+		" U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)", PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_puts(s, 0, ROMS_KEYS_ROW + 2, " R  restart the board", PALETTE_TEXT, PALETTE_BACKGROUND);
+	start_draw_status();
+}
+
+// The guest: a machine's card, drives and ROMs (one missing: its screen
+// instead), its keys, the escape set, its screen.
 static void guest_open(void) {
+	if (cfg->machine) {
+		diskcard_mount();
+		if (!roms_load()) {
+			roms_open();
+			return;
+		}
+	}
 	mode = SHELL_GUEST;
 	keyroute_menu(&route, false, plat->now());
 	keyroute_escape_t escape = KEYROUTE_ESCAPE_DEFAULT;
 	keyroute_set_escape(&route, &escape, on_escape, NULL);
 	clear_rows(0, SHELL_STATUS_ROW);
-	if (cfg->machine) {
-		diskcard_mount();
-	}
 	cfg->guest_start();
 }
 
@@ -321,13 +408,14 @@ static void disks_open(void) {
 	disks_draw();
 }
 
-static void fw_open(bool from_menu) {
+// The update, from the menu, the start screen or the ROMs': it goes back there.
+static void fw_open(void) {
+	fw_back = mode;
 	mode = SHELL_UPDATE;
-	fw_from_menu = from_menu;
-	if (from_menu) {
+	if (fw_back == SHELL_MENU) {
 		panel_rows();
 	} else {
-		clear_rows(SHELL_START_COUNT_ROW, SHELL_STATUS_ROW - 1);
+		clear_rows(fw_back == SHELL_ROMS ? ROMS_LIST_ROW - 2 : SHELL_START_COUNT_ROW, SHELL_STATUS_ROW - 1);
 	}
 	fwpanel_open(&fw);
 	fw_work = true; // the search
@@ -339,7 +427,7 @@ static void fw_open(bool from_menu) {
 
 static void start_service(panel_key_t key, uint8_t c) {
 	if (key == PANEL_KEY_BYTE && (c == 'u' || c == 'U')) {
-		fw_open(false);
+		fw_open();
 		return;
 	}
 	uint32_t now = plat->now();
@@ -355,10 +443,28 @@ static void start_service(panel_key_t key, uint8_t c) {
 		screen_clear_line(cfg->screen, SHELL_START_COUNT_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
 		screen_puts(cfg->screen, 0, SHELL_START_COUNT_ROW, text, PALETTE_DIM, PALETTE_BACKGROUND);
 	}
-	if (plat->keyboards() != start_keyboards || plat->stick() != start_stick) {
-		start_keyboards = plat->keyboards();
-		start_stick = plat->stick();
-		start_draw_status();
+	start_poll_status();
+}
+
+// The board started again, a machine's card let go first.
+static void restart(void) {
+	if (cfg->machine) {
+		diskcard_unmount();
+	}
+	plat->restart();
+}
+
+static void roms_service(panel_key_t key, uint8_t c) {
+	start_poll_status();
+	if (key != PANEL_KEY_BYTE) {
+		return;
+	}
+	if (c == 'u' || c == 'U') {
+		fw_open();
+	} else if (c == 'r' || c == 'R') {
+		restart();
+	} else if (c == 's' || c == 'S' || panel_is_enter(c)) {
+		guest_open();
 	}
 }
 
@@ -374,13 +480,10 @@ static void menu_service(panel_key_t key, uint8_t c) {
 	menu_message = NULL;
 	switch (c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c) {
 	case 'u':
-		fw_open(true);
+		fw_open();
 		return;
 	case 'r':
-		if (m) {
-			diskcard_unmount();
-		}
-		plat->restart();
+		restart();
 		return;
 	case 'd':
 		if (m) {
@@ -442,9 +545,11 @@ static void fw_service(panel_key_t key, uint8_t c) {
 		if (a == FWPANEL_CANCEL) {
 			fwpanel_close(&fw, &fw_platform);
 			fw_work = false;
-			if (fw_from_menu) {
+			if (fw_back == SHELL_MENU) {
 				clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
 				menu_open();
+			} else if (fw_back == SHELL_ROMS) {
+				roms_open();
 			} else {
 				start_open();
 			}
@@ -532,6 +637,8 @@ shell_mode_t shell_poll(void) {
 	}
 	if (mode == SHELL_START) {
 		start_service(key, c);
+	} else if (mode == SHELL_ROMS) {
+		roms_service(key, c);
 	} else if (mode == SHELL_UPDATE) {
 		fw_service(key, c);
 	} else if (mode == SHELL_MENU) {

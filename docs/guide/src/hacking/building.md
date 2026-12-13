@@ -68,13 +68,13 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview) and [gfxtest](#gfxtest)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest) and [demobox](#demobox)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
-pins: the first program to try on a new board); `keyview` and `gfxtest`
-(below) only when asked for.
+pins: the first program to try on a new board); `keyview`, `gfxtest`
+and `demobox` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -94,7 +94,7 @@ flash timed for that clock, the status LED and the crash reports. The
 board's extras only come up for a program that names them in its
 `system_config_t`, each by the function that starts it, so a program
 that leaves one out does not even link its code (the terminal names all
-four; keyview and gfxtest none, as they have no SET-UP for them):
+four; the test programs none, as they have no SET-UP for them):
 `serial = system_serial`, the UART at the saved line; `rtc = system_rtc`,
 the time from the RTC chip (otherwise the clock runs from 1.1.2026);
 `sound = system_sound`, the DAC by the Sound setting; `modem =
@@ -145,8 +145,9 @@ decides what to do.
 ROMs that cannot be shipped with a program are the user's to put on the
 card. `rom_load` (`src/disks/romfile.h`) looks for them in the program's
 directory and knows them by size and CRC-32, whatever the files are
-called; `rom_message` says which was found, or what is wrong. No program
-uses it yet.
+called; `rom_message` says which was found, or what is wrong. A program
+in the shell only lists its ROMs: see
+[below](#a-machine-in-the-shell).
 
 ### A machine in the shell
 
@@ -173,6 +174,15 @@ again: the menu says so, and resets it when it closes. Before an update is
 installed or the board restarts, everything written is flushed, the disks
 are closed and the card unmounted. Leaving the update without installing
 leaves the disks as they were.
+
+A machine that needs ROMs from the card lists them (`roms`, each with the
+versions that will do and a buffer). The shell loads them once the card is
+mounted, before the guest starts. While one is missing the machine does
+not start: a screen says what was found on the card and which ROMs would
+do, with their sizes and CRC-32s. **S** or **Return** there looks at the
+card again, **U** is the firmware update and **R** restarts the board.
+Once started, the machine no longer needs the ROM files: a card changed
+later may lack them.
 
 The machine stands still while the menu or a panel is open: the program
 runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
@@ -280,6 +290,49 @@ without BOOTSEL), and **Ctrl+Alt+Del** held for 2 seconds on the pages
 for the menu (U, R, Esc), drawn as text rows over the picture: the
 picture shows above and below its box. Build it
 with `PROGRAMS=gfxtest` (not in CI or the release ZIP).
+
+### demobox
+
+`demobox` is a made-up machine in the shell, for development: the disks,
+the reset and the missing ROM of [A machine in the
+shell](#a-machine-in-the-shell), with nothing of a real machine in it. It
+is also the shortest example of such a program: `apps/demobox/demobox.c`
+is the machine (portable, also run by `test/test_demobox.c`), `main.c` the
+board around it.
+
+```bash
+PROGRAMS=demobox scripts/build.sh
+```
+
+writes `demobox.uf2` and, in `build/<target>/demobox-roms`, its ROMs.
+It needs one of them in a directory `/DEMOBOX` on the SD card, under any
+name of 8 characters and an extension of 3:
+
+| File | |
+|---|---|
+| `BOX11.ROM` | version 1.1, in amber; used if both are there |
+| `BOX10.ROM` | version 1.0, in green |
+| `WRONG.ROM` | a ROM's size, but one bit off: refused |
+
+It has a floppy drive (A, 160 KB) and a hard disk (HD0, 5 MB), both empty
+at first: **D** in the menu, then **N** on the Disks page, makes disks.
+Its screen shows:
+
+- the first lines of its ROM;
+- how long it has run since the last reset (the time stands still under
+  the menu), and the resets and cold boots. A reset keeps a note being
+  typed, a cold boot does not;
+- how often it was started from the disk in HD0, counted on that disk.
+  Changing that disk resets the machine;
+- the notes on the floppy. Type one (letters, digits, space, comma and
+  period) and **Return** writes it; the last 8 are kept. Changing the
+  floppy shows the other one's notes, without a reset.
+
+The bottom line has the ROM and its file, core 1's longest line and late
+lines as in gfxtest, and how much of core 0's stack has been used so far:
+2048 bytes are set aside for it, and the 2048 below them are free. It
+starts, updates and has its menu as gfxtest does, uses the terminal's
+saved Display mode, and is not in CI or the release ZIP.
 
 ## Build options
 

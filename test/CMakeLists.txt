@@ -114,6 +114,15 @@ unit_test(drivepanel dvt_ui)
 target_sources(test_drivepanel PRIVATE diskio_ram.c)
 unit_test(shell dvt_ui)
 target_sources(test_shell PRIVATE diskio_ram.c)
+# The demo machine (apps/demobox, portable), and its ROMs as rom_gen.py makes them.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+unit_test(demobox dvt_ui dvt_gfx dvt_runner dvt_render)
+target_sources(test_demobox PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c)
+target_include_directories(test_demobox PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox)
+target_compile_definitions(test_demobox PRIVATE ROMS_DIR="${CMAKE_BINARY_DIR}/demobox-roms")
+add_custom_command(TARGET test_demobox POST_BUILD
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/rom_gen.py ${CMAKE_BINARY_DIR}/demobox-roms
+  VERBATIM)
 unit_test(romfile dvt_disks)
 target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)

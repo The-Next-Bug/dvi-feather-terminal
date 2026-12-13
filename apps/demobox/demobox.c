@@ -1,0 +1,352 @@
+#include "demobox.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "font.h"
+#include "runner.h"
+
+// ---- its ROM: rom_gen.py's, at these places
+
+#define ROM_SIZE 2048
+#define ROM_VERSION 12
+#define ROM_COLORS 16 // five, RGB565, low byte first
+#define ROM_TEXT 32
+
+static uint8_t rom[ROM_SIZE];
+static const rom_t rom_versions[] = {
+	{"version 1.1", ROM_SIZE, 0xbc53b4dd},
+	{"version 1.0", ROM_SIZE, 0x993aae01},
+};
+static const shell_rom_t roms[] = {
+	{"Demo machine's ROM", rom_versions, sizeof rom_versions / sizeof rom_versions[0], rom},
+};
+
+// ---- its disks
+
+#define FLOPPY_SECTOR 256
+#define HARD_SECTOR 512
+
+static const drives_geometry_t geometry[] = {
+	[DEMOBOX_FLOPPY - 1] = DRIVES_GEOMETRY("160 KB floppy", "160", 40, 1, 16, FLOPPY_SECTOR, 1, true),
+	[DEMOBOX_HARD - 1] = DRIVES_GEOMETRY("5 MB hard disk", "5MB", 160, 4, 16, HARD_SECTOR, 0, true),
+};
+static const drives_slot_t slots[] = {
+	{"A", DRIVES_TAKES(DEMOBOX_FLOPPY), .unit = DEMOBOX_UNIT_FLOPPY},
+	{"HD0", DRIVES_TAKES(DEMOBOX_HARD), .unit = DEMOBOX_UNIT_HARD, .fixed = true},
+};
+const drives_config_t demobox_disks = {
+	.dir = "/DEMOBOX",
+	.ext = "IMG",
+	.drives = sizeof slots / sizeof slots[0],
+	.formats = sizeof geometry / sizeof geometry[0],
+	.blank = 0,
+	.geometry = geometry,
+	.slots = slots,
+};
+
+// ---- its screen: a character and an attribute (colors) a cell
+
+enum { BACKGROUND, BORDER, TEXT, BRIGHT, DIM, COLORS };
+
+static uint8_t vmem[4096];
+static uint16_t lut[16];
+static uint16_t font[FONT_GLYPHS * FONT_12X24_HEIGHT];
+static uint32_t decoded[DEMOBOX_COLS * DEMOBOX_ROWS];
+static gfx_cells_t cells;
+
+#define HEAD_ROW 0 // the ROM's lines
+#define TIME_ROW 4
+#define STARTS_ROW 5
+#define HARD_ROW 7
+#define FLOPPY_ROW 8
+#define NOTES_ROW 10
+#define INPUT_ROW (NOTES_ROW + DEMOBOX_NOTES + 1)
+#define HELP_ROW (INPUT_ROW + 2)
+_Static_assert(HELP_ROW < DEMOBOX_ROWS, "the help is on the screen");
+
+// text on row from col on, the rest of the row blank.
+static void put_line(unsigned col, unsigned row, const char *text, unsigned color) {
+	uint8_t *cell = vmem + 2 * (row * DEMOBOX_COLS + col);
+	for (unsigned c = col; c < DEMOBOX_COLS; ++c) {
+		*cell++ = *text ? (uint8_t)*text++ : ' ';
+		*cell++ = (uint8_t)(BACKGROUND << 4 | color);
+	}
+}
+
+char demobox_char(unsigned col, unsigned row) {
+	return (char)vmem[2 * (row * DEMOBOX_COLS + col)];
+}
+
+gfx_cells_t *demobox_video(unsigned w, unsigned h, unsigned bottom) {
+	// The terminal's font for this width, in SRAM: core 1 must not read flash.
+	unsigned rows = w >= 1024 ? FONT_12X24_HEIGHT : w >= 800 ? FONT_10X20_HEIGHT : FONT_8X16_HEIGHT;
+	const uint16_t *src = w >= 1024 ? font_12x24 : w >= 800 ? font_10x20 : font_9x16;
+	for (unsigned i = 0; i < FONT_GLYPHS * rows; ++i) {
+		font[i] = w == 640 ? font_8x16[i] : src[i];
+	}
+	uint8_t cell_w = (uint8_t)(w / DEMOBOX_COLS);
+	cells = (gfx_cells_t){
+		.mem = vmem, .mem_mask = sizeof vmem - 1, .cols = DEMOBOX_COLS, .rows = DEMOBOX_ROWS,
+		.stride = 2 * DEMOBOX_COLS, .cell_bytes = 2, .font = font, .font_rows = (uint8_t)rows,
+		.glyph_w = cell_w, .cell_w = cell_w, .cursor_row = INPUT_ROW, .cursor_top = (uint8_t)(rows - 3),
+		.cursor_bottom = (uint8_t)(rows - 2), .lut = lut, .decoded = decoded,
+	};
+	gfx_place_center(&cells.place, w, h - bottom, (unsigned)DEMOBOX_COLS * cell_w, DEMOBOX_ROWS * rows, 1, 1);
+	cells.place.out_h = (uint16_t)h;
+	cells.place.border = lut[BORDER];
+	gfx_cells_refresh(&cells);
+	return &cells;
+}
+
+// ---- what it does
+
+#define TICK_HZ 10
+#define NOTE_MAX 70 // characters, with its NUL well within a sector
+
+static runner_t runner;
+static runner_event_t tick_event;
+static uint32_t ticks, resets, cold_boots;
+static char note[NOTE_MAX + 1]; // being typed; a reset keeps it, as memory
+static unsigned note_len;
+
+static char notes[DEMOBOX_NOTES][FLOPPY_SECTOR]; // as on the floppy, a sector each
+static uint8_t notes_mounts; // drives_mounts when they were read
+static bool notes_there;
+
+// Its memory's copy of the fixed disk's first sector.
+static uint8_t hard[HARD_SECTOR];
+static const char hard_magic[8] = "DEMOBOX";
+
+static void draw_time(void) {
+	char text[DEMOBOX_COLS + 1];
+	snprintf(text, sizeof text, "Running for %lu.%lu s", (unsigned long)(ticks / TICK_HZ),
+		(unsigned long)(ticks % TICK_HZ * 10 / TICK_HZ));
+	put_line(1, TIME_ROW, text, TEXT);
+}
+
+static void draw_note(void) {
+	char text[NOTE_MAX + 3];
+	snprintf(text, sizeof text, "> %s", note);
+	put_line(1, INPUT_ROW, text, BRIGHT);
+	cells.cursor_col = (int16_t)(3 + note_len);
+}
+
+// A drive's line: its label, then what is in it, or why it cannot be used.
+static void draw_drive(unsigned row, unsigned unit, uint8_t status, const char *more) {
+	unsigned d = drives_of_unit(unit);
+	const char *name = drives_name(d);
+	char text[DEMOBOX_COLS + 1];
+	if (!name) {
+		snprintf(text, sizeof text, "%s: no disk", drives_slot(d)->label);
+	} else if (status != DRIVES_ST_OK) {
+		snprintf(text, sizeof text, "%s: %s: disk error %u", drives_slot(d)->label, name, status);
+	} else {
+		snprintf(text, sizeof text, "%s: %s, a %s%s", drives_slot(d)->label, name,
+			drives_geometry(drives_format(d))->name, more);
+	}
+	put_line(1, row, text, name ? TEXT : DIM);
+}
+
+// The fixed disk's count of starts, one more.
+static void hard_start(void) {
+	unsigned d = drives_of_unit(DEMOBOX_UNIT_HARD);
+	uint8_t status = drives_read_sector(d, 0, 0, 0, hard, sizeof hard, NULL);
+	uint32_t starts = 0;
+	if (status == DRIVES_ST_OK) {
+		if (memcmp(hard, hard_magic, sizeof hard_magic) == 0) {
+			memcpy(&starts, hard + sizeof hard_magic, sizeof starts);
+		} else {
+			memcpy(hard, hard_magic, sizeof hard_magic);
+		}
+		++starts;
+		memcpy(hard + sizeof hard_magic, &starts, sizeof starts);
+		status = drives_write_sector(d, 0, 0, 0, hard, NULL);
+	}
+	char more[40];
+	snprintf(more, sizeof more, ", started from %lu time%s", (unsigned long)starts, starts == 1 ? "" : "s");
+	draw_drive(HARD_ROW, DEMOBOX_UNIT_HARD, status, more);
+}
+
+static void draw_notes(uint8_t status) {
+	draw_drive(FLOPPY_ROW, DEMOBOX_UNIT_FLOPPY, status, ", its notes:");
+	for (unsigned i = 0; i < DEMOBOX_NOTES; ++i) {
+		put_line(3, NOTES_ROW + i, notes[i], TEXT);
+	}
+}
+
+// The floppy's notes: after a start, and when another was put in.
+static void notes_read(void) {
+	unsigned d = drives_of_unit(DEMOBOX_UNIT_FLOPPY);
+	notes_mounts = drives_mounts(d);
+	notes_there = drives_name(d) != NULL;
+	uint8_t status = DRIVES_ST_OK;
+	memset(notes, 0, sizeof notes);
+	for (unsigned i = 0; notes_there && status == DRIVES_ST_OK && i < DEMOBOX_NOTES; ++i) {
+		status = drives_read_sector(d, 0, 0, i + 1, (uint8_t *)notes[i], FLOPPY_SECTOR, NULL);
+		notes[i][NOTE_MAX] = 0;
+	}
+	draw_notes(status);
+}
+
+// Return: the note on the floppy, after the last; with no room the oldest
+// goes.
+static void note_write(void) {
+	unsigned i = 0;
+	while (i < DEMOBOX_NOTES && notes[i][0]) {
+		++i;
+	}
+	unsigned from = i;
+	if (i == DEMOBOX_NOTES) {
+		memmove(notes[0], notes[1], sizeof notes - sizeof notes[0]);
+		from = 0;
+		--i;
+	}
+	memset(notes[i], 0, sizeof notes[i]);
+	memcpy(notes[i], note, note_len);
+	uint8_t status = DRIVES_ST_OK;
+	for (; from <= i && status == DRIVES_ST_OK; ++from) {
+		status = drives_write_sector(drives_of_unit(DEMOBOX_UNIT_FLOPPY), 0, 0, from + 1,
+			(const uint8_t *)notes[from], NULL);
+	}
+	draw_notes(status);
+}
+
+static void on_tick(void) {
+	++ticks;
+	draw_time();
+	cells.cursor_hidden = ticks / (TICK_HZ / 2) & 1;
+	unsigned d = drives_of_unit(DEMOBOX_UNIT_FLOPPY);
+	if (notes_mounts != drives_mounts(d) || notes_there != (drives_name(d) != NULL)) {
+		notes_read();
+	}
+}
+
+// ---- its keyboard: letters (capitals), digits, the space, a few signs
+
+#define USAGE_A 0x04
+#define USAGE_1 0x1e
+#define USAGE_0 0x27
+#define USAGE_RETURN 0x28
+#define USAGE_BACKSPACE 0x2a
+#define USAGE_SPACE 0x2c
+#define USAGE_COMMA 0x36
+#define USAGE_PERIOD 0x37
+
+static uint8_t keys[16]; // usages
+static unsigned keys_head, keys_tail;
+
+void demobox_key(void *ctx, const key_event_t *ev) {
+	(void)ctx;
+	unsigned next = (keys_tail + 1) % sizeof keys;
+	if (ev->down && next != keys_head) {
+		keys[keys_tail] = ev->usage;
+		keys_tail = next;
+	}
+}
+
+static void type(uint8_t usage) {
+	char c = 0;
+	if (usage >= USAGE_A && usage < USAGE_1) {
+		c = (char)('A' + usage - USAGE_A);
+	} else if (usage >= USAGE_1 && usage < USAGE_0) {
+		c = (char)('1' + usage - USAGE_1);
+	} else if (usage == USAGE_0) {
+		c = '0';
+	} else if (usage == USAGE_SPACE) {
+		c = ' ';
+	} else if (usage == USAGE_COMMA) {
+		c = ',';
+	} else if (usage == USAGE_PERIOD) {
+		c = '.';
+	} else if (usage == USAGE_BACKSPACE && note_len) {
+		note[--note_len] = 0;
+	} else if (usage == USAGE_RETURN && note_len && notes_there) {
+		note_write();
+		memset(note, 0, sizeof note);
+		note_len = 0;
+	}
+	if (c && note_len < NOTE_MAX) {
+		note[note_len++] = c;
+	}
+	draw_note();
+}
+
+// ---- starting it
+
+static runner_cpu_state_t no_cpu(uint32_t cycles, uint32_t *done) {
+	(void)cycles;
+	*done = 0;
+	return RUNNER_CPU_WAITING; // for the next interrupt
+}
+static runner_cpu_t cpu = {.run = no_cpu};
+
+static void boot(void) {
+	for (unsigned row = 0; row < DEMOBOX_ROWS; ++row) {
+		put_line(0, row, "", TEXT);
+	}
+	for (unsigned i = 0; i < COLORS; ++i) {
+		lut[i] = (uint16_t)(rom[ROM_COLORS + 2 * i] | rom[ROM_COLORS + 2 * i + 1] << 8);
+	}
+	unsigned row = HEAD_ROW;
+	for (const char *line = (const char *)rom + ROM_TEXT; *line; line += strlen(line) + 1) {
+		put_line(1, row, line, row == HEAD_ROW ? BRIGHT : TEXT);
+		++row;
+	}
+	char text[DEMOBOX_COLS + 1];
+	snprintf(text, sizeof text, "Resets since the cold boot: %lu; cold boots: %lu", (unsigned long)resets,
+		(unsigned long)cold_boots);
+	put_line(1, STARTS_ROW, text, TEXT);
+	put_line(1, HELP_ROW, "Type a note, Return writes it on the floppy. Ctrl+Alt+Del for 2 s: the menu.", DIM);
+	hard_start();
+	notes_read();
+	draw_note();
+	ticks = 0;
+	draw_time();
+	keys_head = keys_tail;
+	runner_at(&runner, &tick_event, runner_time(&runner, 0) + 1000000000u / TICK_HZ, 1000000000u / TICK_HZ);
+}
+
+static void reset(void) {
+	++resets;
+	boot();
+}
+
+// As from power-on: its memory is gone. The count is the demonstration's.
+static void cold_boot(void) {
+	++cold_boots;
+	resets = 0;
+	memset(note, 0, sizeof note);
+	note_len = 0;
+	boot();
+}
+
+void demobox_start(uint64_t (*clock_us)(void)) {
+	cpu.clock_us = clock_us;
+	runner_init(&runner, &cpu);
+	memset(&tick_event, 0, sizeof tick_event);
+	tick_event.fn = on_tick;
+	cold_boots = 0;
+	cold_boot();
+}
+
+void demobox_run(uint32_t max_us) {
+	while (keys_head != keys_tail) {
+		type(keys[keys_head]);
+		keys_head = (keys_head + 1) % sizeof keys;
+	}
+	runner_run(&runner, max_us);
+	gfx_cells_refresh(&cells);
+}
+
+const shell_machine_t demobox_machine = {
+	.disks = {
+		.drives_title = "The demo machine's drives",
+		.disks_title = "The demo machine's disks",
+		.no_disks = "No disks in /DEMOBOX yet: N makes one",
+	},
+	.reset = reset,
+	.cold_boot = cold_boot,
+	.roms = roms,
+	.n_roms = sizeof roms / sizeof roms[0],
+};

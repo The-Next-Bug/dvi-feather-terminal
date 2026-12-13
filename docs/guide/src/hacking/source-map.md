@@ -22,7 +22,7 @@ it) or RP2350-only.
 | `src/modem` | portable | `modem` (the WiFi modem's start-up), `carrier` (DCD and DTR for calls), `zmi` (its firmware image container), `espflash` (writing it through the ESP8266's or the ESP32-C3's boot loader; `md5` checks the C3's read-back) | [WiFi modem](../terminal/wifi-modem.md) |
 | `src/sound` | portable | `ay8910`, `mixer`, `tune` | [Bell and sound](../terminal/sound.md) |
 | `src/disks` | portable | `drives` (sector I/O; `drivemount`: mounting and creating images; `drivecfg`: the image list, DRIVES.CFG, sets) for the disks a firmware describes, `cpmdisks` (the CP/M machine's), `romfile` (a guest's ROMs on the card), `diskcard` (the SD card they are on: mounted, let go, formatted), `diskimg` (the built-in disks), `cpminstall` (installing them and the starter sets), `xfer` (port 0Ah), `usbvol`, `sdformat` | [Drives](../cpm/drives.md), [Moving files](../cpm/moving-files.md), [File transfer](../reference/xfer.md), [Building: a program's disks and ROMs](building.md#a-programs-disks-and-roms) |
-| `src/ui` | portable | `setup`, `videopanel`, `clockpanel`, `printpanel`, `telnetpanel`, `modempanel`, `drivepanel`, `fwpanel`, `monitor`, `demo`, `panel` (their key decoder and rows), `shell` (the start screen, menu, firmware update and, for a machine, disks around a guest program) | [SET-UP](../terminal/setup.md), [The monitor](../cpm/monitor.md), [Building: a machine in the shell](building.md#a-machine-in-the-shell) |
+| `src/ui` | portable | `setup`, `videopanel`, `clockpanel`, `printpanel`, `telnetpanel`, `modempanel`, `drivepanel`, `fwpanel`, `monitor`, `demo`, `panel` (their key decoder and rows), `shell` (the start screen, menu, firmware update and, for a machine, disks and missing ROMs around a guest program) | [SET-UP](../terminal/setup.md), [The monitor](../cpm/monitor.md), [Building: a machine in the shell](building.md#a-machine-in-the-shell) |
 | `src/board` | RP2350 | `board.h` (the board header, checked) | [Adding a board](boards.md) |
 | `src/platform` | RP2350 | `serial`, `led`, `audio`, `modem_lines` (the WiFi modem's pins), `early_pins` (the pins set first), `nvflash` (the settings' flash), `fwupdate`, `extram` (PSRAM), `diag` | [Troubleshooting](../terminal/troubleshooting.md), [Firmware updates](../terminal/firmware-update.md) |
 | `src/usb` | RP2350 | `usbkbd` (keyboards, the USB log, the watchdog), `tusb_config.h` | [Keyboard](../terminal/keyboard.md) |
@@ -38,6 +38,7 @@ it) or RP2350-only.
 | `apps/hstx_test/` | the HSTX test pattern, in any of the driver's modes |
 | `apps/keyview/` | key events on the screen (`keyview.uf2`, not in the release ZIP): the video and USB host without the terminal, `usbname.c` (key names); its start screen's U installs `FIRMWARE.UF2` (`fwpanel.c`); Ctrl+Alt+Del held opens its menu (`keyroute.c`) |
 | `apps/gfxtest/` | test pages of guest video (`gfxtest.uf2`, not in the release ZIP): CGA, Tandy and VGA packed pixels and PC text through `src/gfx`, and Mystify (`mystify.c`), the status line and menu as text rows over them; starts and updates as keyview does |
+| `apps/demobox/` | a made-up machine in the shell (`demobox.uf2`, not in the release ZIP): `demobox.c` (the machine, portable), `main.c`, `rom_gen.py` (its ROMs): [Building: demobox](building.md#demobox) |
 
 ## Elsewhere
 
