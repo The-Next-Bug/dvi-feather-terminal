@@ -181,6 +181,14 @@ static bool held(void) {
 		trs80_time_ns() - k.since_ns >= (uint64_t)k.hold_cycles * 1000000u / TRS80_SLOW_KHZ;
 }
 
+bool trs80_keyboard_down(void) {
+	uint8_t down = k.rows[ROW_7] & (uint8_t)~MODIFIERS;
+	for (unsigned row = 0; row < ROW_7; ++row) {
+		down |= k.rows[row];
+	}
+	return down;
+}
+
 // The next change the program sees.
 static void take(void) {
 	const change_t c = k.queue[k.head];
@@ -189,8 +197,11 @@ static void take(void) {
 	if (k.rows[c.row] == c.value) {
 		return;
 	}
-	const bool press = c.value & ~k.rows[c.row];
+	const bool press = c.value & ~k.rows[c.row], down = trs80_keyboard_down();
 	k.rows[c.row] = c.value;
+	if (trs80_keyboard_down() != down) {
+		trs80_speed_changed();
+	}
 	k.waiting = true;
 	k.seen = c.modifiers;
 	k.row = c.row;

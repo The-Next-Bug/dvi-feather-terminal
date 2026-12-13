@@ -155,11 +155,12 @@ static BYTE timer_in(void) {
 
 // ---- ports
 
+static uint32_t own_khz(void) {
+	return m.mode & MODE_FAST ? TRS80_FAST_KHZ : TRS80_SLOW_KHZ;
+}
+
 uint32_t trs80_khz(void) {
-	if (set_khz == TRS80_SPEED_FREE) {
-		return 0;
-	}
-	return set_khz != TRS80_SPEED_OWN ? set_khz : m.mode & MODE_FAST ? TRS80_FAST_KHZ : TRS80_SLOW_KHZ;
+	return set_khz == TRS80_SPEED_FREE ? 0 : set_khz == TRS80_SPEED_OWN ? own_khz() : set_khz;
 }
 
 uint64_t trs80_time_ns(void) {
@@ -170,8 +171,21 @@ uint64_t trs80_cycles(void) {
 	return m.runner.cycles + (m.running ? (uint32_t)(T - m.run_T) : 0);
 }
 
+// Free running it has its own speed while a key is down: the ROM repeats a key
+// after having looked at it 1500 times, which took less than a key press.
 static void on_speed(void) {
-	runner_set_speed(&m.runner, trs80_khz());
+	const uint32_t khz = trs80_khz();
+	runner_set_speed(&m.runner, khz || !trs80_keyboard_down() ? khz : own_khz());
+}
+
+void trs80_speed_changed(void) {
+	if (!m.running) {
+		on_speed();
+		return;
+	}
+	// What ran so far ran at the old speed: the run ends here.
+	runner_at(&m.runner, &m.speed, runner_time(&m.runner, (uint32_t)(T - m.run_T)), 0);
+	end_run();
 }
 
 void trs80_set_speed(uint32_t khz) {
@@ -183,9 +197,7 @@ static void mode_out(BYTE data) {
 	uint8_t changed = data ^ m.mode;
 	m.mode = data;
 	if (changed & MODE_FAST) {
-		// What ran so far ran at the old speed: the run ends here.
-		runner_at(&m.runner, &m.speed, runner_time(&m.runner, (uint32_t)(T - m.run_T)), 0);
-		end_run();
+		trs80_speed_changed();
 	}
 }
 

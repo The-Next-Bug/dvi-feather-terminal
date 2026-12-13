@@ -497,7 +497,7 @@ Return saves them, Esc puts them back.
 | Picture | stretched or as on its tube, below |
 | Colors | white, green, amber or blue, the menu's too |
 | Status line | shown, hidden, or debug. It has the ROM, the text mode and the Z80's speed; as debug also core 1's longest line and the lines it was late for, and how much of core 0's stack was used |
-| Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or as fast as it goes. The clock keeps its time, but programs that time with loops, games above all, run fast |
+| Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or as fast as it goes (the program's choice while a key is held, as the ROM would repeat it at once). The clock keeps its time, but programs that time with loops, games above all, run fast |
 | Blank after | minutes without a key before the signal goes off; the next key only wakes it |
 
 Until they are saved, Display (720x480 for 720x400, which is too low),
