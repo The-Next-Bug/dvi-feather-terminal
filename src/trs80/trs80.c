@@ -3,7 +3,6 @@
 
 #include "trs80_internal.h"
 
-#include <stdbool.h>
 #include <string.h>
 
 #include "runner.h"
@@ -23,6 +22,7 @@ static struct {
 	Tstates_t end_T;
 	bool running;
 	bool halted; // in HALT (PC past it)
+	uint8_t options; // port 84h's last write
 } m;
 
 // ---- running: the runner (runner.h) and z80pack's hooks (simport.h)
@@ -69,14 +69,39 @@ static runner_cpu_t runner_cpu = {.run = cpu_run};
 
 // ---- ports
 
+#define OPT_80 0x04      // port 84h: 80x24
+#define OPT_INVERSE 0x08 // codes 80-FF are 00-7F inverted
+
+static void options_out(BYTE data) {
+	if (data != m.options) {
+		m.options = data;
+		trs80_memory_map(data);
+	}
+}
+
+// A port's address is not decoded in full: most are there four times.
+#define X4(port, fn) [port] = (fn), [(port) + 1] = (fn), [(port) + 2] = (fn), [(port) + 3] = (fn)
+
 in_func_t *const port_in[256] = {0};
-out_func_t *const port_out[256] = {0};
+out_func_t *const port_out[256] = {
+	X4(0x84, options_out),
+};
+
+trs80_video_t trs80_video(void) {
+	return (trs80_video_t){
+		.mem = trs80_video_ram,
+		.cols80 = m.options & OPT_80,
+		.inverse = m.options & OPT_INVERSE,
+	};
+}
 
 // ---- starting it
 
 void trs80_reset(void) {
 	reset_cpu();
 	m.halted = false;
+	m.options = 0;
+	trs80_memory_reset();
 }
 
 void trs80_cold_boot(void) {

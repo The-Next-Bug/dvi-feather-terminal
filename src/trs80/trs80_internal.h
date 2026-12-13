@@ -5,10 +5,21 @@
 
 #include "trs80.h"
 
-// The memory of config, as after a reset.
+#define TRS80_PRINTER_READY 0x30 // selected, with paper, not busy, no fault
+
+extern uint8_t trs80_video_ram[TRS80_VIDEO_SIZE];
+
+// Use config's memory; trs80_memory_reset before the CPU runs.
 void trs80_memory_init(const trs80_config_t *config);
 
-// Clear the RAM.
+// Port 84h at 0.
+void trs80_memory_reset(void);
+
+// Port 84h: the map, the bank and the video page in value; a write that
+// changes none of them costs nothing.
+void trs80_memory_map(uint8_t value);
+
+// Clear the RAM, the video's too.
 void trs80_memory_clear(void);
 
 #endif

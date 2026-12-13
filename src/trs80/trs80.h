@@ -8,15 +8,17 @@
 //
 // Portable C, host-tested (test_trs80).
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define TRS80_ROM_SIZE 0x3800u
+#define TRS80_VIDEO_SIZE 2048u // two pages of 64x16, or 80x24
 
 typedef struct {
 	uint64_t (*clock_us)(void); // the platform's clock
-	uint8_t *rom;    // TRS80_ROM_SIZE bytes
+	uint8_t *rom;    // TRS80_ROM_SIZE bytes; the printer's status is put in it
 	uint8_t *ram;    // ram_kb KB
-	unsigned ram_kb; // 64 or 128
+	unsigned ram_kb; // 64 or 128; with 64 port 84h's banks do nothing
 } trs80_config_t;
 
 // Switch it on: the ROM is loaded. The memory stays the machine's.
@@ -30,5 +32,17 @@ void trs80_cold_boot(void);
 
 // Run what is due, for at most about max_us; never waits.
 void trs80_run(uint32_t max_us);
+
+// The keys down in a row (0-7) of the matrix, until the next call for it.
+// What key is where: docs/ideas/trs80.md, section 3.
+void trs80_key_row(unsigned row, uint8_t keys);
+
+// The picture, as the program set it last.
+typedef struct {
+	const uint8_t *mem; // TRS80_VIDEO_SIZE bytes, written as the machine runs
+	bool cols80;        // 80x24, not 64x16
+	bool inverse;       // codes 80-FF are 00-7F inverted
+} trs80_video_t;
+trs80_video_t trs80_video(void);
 
 #endif

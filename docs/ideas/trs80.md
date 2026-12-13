@@ -81,10 +81,12 @@ What matters, and what does not:
   says which half) stand in for the RAM at 0000-7FFF (bit 6 set) or
   8000-FFFF. The ROM, keyboard and video stay on top.
 - The video page (bit 7) chooses what is at 3C00 in maps 0 and 1. In map
-  2 xtrs and sdltrs have the pages in order whatever bit 7 says;
-  Kesteloot has it swap them, the straight order being that with bit 7
-  set. LS-DOS always sets it (86h, 87h), so both work for it. Not settled:
-  to be looked up in Tandy's hardware manual.
+  2 it swaps the two pages: the straight order is that with bit 7 set, as
+  LS-DOS always does (86h, 87h). Kesteloot has it so; xtrs and sdltrs have
+  the pages in order whatever the bit says. Settled by the [schematic](https://electrickery.hosting.philpem.me.uk/comp/trs80-4p/doc/Model_4_Technical_Reference_Manual_1985_Tandy.pdf)
+  in Tandy's *Model 4 and 4P Technical Reference Manual* (1985), figure
+  2-16: the video RAM's A10 is the CPU's XORed (U21, an LS86) with the
+  page bit inverted.
 - The timer interrupts at 30 Hz at 2 MHz and 60 Hz at 4 MHz (60 Hz
   machines; the European and Australian ones 25 and 50). The clocks are
   2.02752 and 4.05504 MHz: `runner_set_speed` 2028 and 4055. The interrupt
