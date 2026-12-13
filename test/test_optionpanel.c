@@ -124,15 +124,18 @@ static void test_display(void) {
 	CHECK_EQ(keys("\r", 1000), OPTIONPANEL_MODE);
 	CHECK_EQ(mode_shown, 2);
 	CHECK_EQ(saves, 0);
-	CHECK(shown("Any key keeps") && shown(" 15 s") && !shown("Return changes"));
+	CHECK(shown("Display: middle") && shown("Press any key to keep it.") && shown("Back to low in 20 s"));
+	CHECK(!shown("The settings")); // over the program's picture alone
 	CHECK_EQ(optionpanel_tick(&panel, 1000), OPTIONPANEL_NONE);
-	CHECK_EQ(optionpanel_tick(&panel, 1000 + OPTIONPANEL_KEEP_MS - 1), OPTIONPANEL_REDRAW);
-	CHECK(shown(" 1 s"));
-	CHECK_EQ(optionpanel_tick(&panel, 1000 + OPTIONPANEL_KEEP_MS), OPTIONPANEL_MODE); // no key
+	CHECK_EQ(optionpanel_tick(&panel, 1000 + DISPLAYASK_MS - 1), OPTIONPANEL_REDRAW);
+	CHECK(shown("in  1 s"));
+	CHECK_EQ(optionpanel_tick(&panel, 1000 + DISPLAYASK_MS), OPTIONPANEL_MODE); // no key
 	CHECK_EQ(mode_shown, 1);
 	CHECK_EQ(values[1], 1);
 	CHECK_EQ(saves, 0);
 	CHECK(shown("No key came"));
+
+	CHECK_EQ(optionpanel_other_key(&panel), OPTIONPANEL_NONE);
 
 	// Any key, whole: none of its bytes are left for whoever is next.
 	keys(RIGHT "\r", 20000);
@@ -147,6 +150,13 @@ static void test_display(void) {
 	keys(DOWN RIGHT "\r", 0);
 	keys("\x1b", 500);
 	CHECK_EQ(optionpanel_tick(&panel, 500 + PANEL_ESC_TIMEOUT_MS), OPTIONPANEL_CLOSE);
+	CHECK_EQ(values[1], 2);
+	CHECK_EQ(saves, 1);
+
+	// One without bytes (the shell's F12).
+	open();
+	keys(DOWN RIGHT "\r", 0);
+	CHECK_EQ(optionpanel_other_key(&panel), OPTIONPANEL_CLOSE);
 	CHECK_EQ(values[1], 2);
 	CHECK_EQ(saves, 1);
 

@@ -33,7 +33,6 @@
 
 #include "pico/stdlib.h"
 #include "hardware/clocks.h"
-#include "hardware/watchdog.h"
 
 #include "audio.h"
 #include "bell.h"
@@ -147,21 +146,17 @@ bool settings_store(const settings_t *s) {
 	return true;
 }
 
-// A new Display mode is kept only once seen (bd cpx.6): saving one stores
-// the old mode as display_was (setupflow.c), and every boot that finds it
-// set asks for a key (displayask.h) instead of showing the logo; without one
-// the old mode is saved back and the board reboots into
-// it. In flash, so a power cycle during the prompt (no picture: the
-// monitor cannot show the mode) asks again rather than keeping it.
-// The signal first goes off for this long, then comes on as after a wake:
-// with a second start 3 s later (video.c). A capture device mostly missed
-// the new mode when it started once, and the prompt ran out unseen.
+// SET-UP asks itself whether to keep a new Display (setupflow.h). Firmware
+// before bd c0e.12.1 restarted into it, the old mode saved as display_was,
+// and the start after that asks (displayask.h) instead of showing the logo:
+// so for a record of its, as when it was updated or switched off before a
+// key. The signal first goes off for this long, then comes on as after a
+// wake: with a second start 3 s later (video.c). A capture device mostly
+// missed the new mode when it started once, and the prompt ran out unseen.
 #define DISPLAY_GAP_MS 1000
-uint8_t display_booted;
 
-// After a Display change not yet kept: the prompt until a key (true: kept,
-// display_was cleared) or the time is up (the old mode saved back, reboot).
-// False when no change is waiting.
+// The prompt until a key (true: kept) or the time is up (the old mode back);
+// either way saved, without display_was. False too when no change is waiting.
 static bool display_confirm(void) {
 	uint8_t previous = settings.display_was;
 	if (previous == SETTINGS_DISPLAY_NONE) {
@@ -176,7 +171,7 @@ static bool display_confirm(void) {
 	keys_held = true;
 	key_pressed = false;
 	displayask_t ask;
-	displayask_open(&ask, settings.display, previous, to_ms_since_boot(get_absolute_time()));
+	displayask_open(&ask, settings_display_name(settings.display), settings_display_name(previous), to_ms_since_boot(get_absolute_time()));
 	absolute_time_t on = make_timeout_time_ms(DISPLAY_GAP_MS);
 	video_set_blank(true);
 	displayask_action_t answer;
@@ -185,7 +180,7 @@ static bool display_confirm(void) {
 			video_set_blank(false);
 		}
 		if (answer == DISPLAYASK_REDRAW) {
-			displayask_draw(&ask, &screen);
+			displayask_draw(&ask, &screen, PALETTE_TEXT, PALETTE_BACKGROUND, colors.status_bg);
 			video_update(&screen);
 		}
 		keyboard_poll();
@@ -200,11 +195,11 @@ static bool display_confirm(void) {
 		return true;
 	}
 	now.display = previous;
-	settings_store(&now); // failed: asked again after the reboot
-	watchdog_reboot(0, 0, 0);
-	while (true) {
-		tight_loop_contents();
+	if (!settings_store(&now)) {
+		settings.display = previous; // asked again at the next start
 	}
+	video_set_mode(system_display_mode(previous));
+	return false;
 }
 
 // The logo's status line: the build, and the WiFi modem while it starts
@@ -318,7 +313,6 @@ int main(void) {
 	const char *previous_crash = start.previous_crash;
 	colors = settings_colors(&settings);
 	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
-	display_booted = settings.display;
 	system_show_palette(&settings);
 	// Before the keyboard: send_key goes through telnet_glue_send from the
 	// first key (one during the logo jumped to tn.send == NULL).
@@ -351,7 +345,7 @@ int main(void) {
 	term_init(&term, &screen, 0, TERM_ROWS);
 	screen_stash_init(&stash, stash_buf, sizeof stash_buf);
 	term_set_stash(&term, &stash);
-	term_set_max_columns(&term, settings_display_only_80(display_booted) ? 80 : 132);
+	term_set_max_columns(&term, settings_display_only_80(settings.display) ? 80 : 132);
 	apply_settings(&settings);
 	term_set_reply(&term, send_reply, NULL);
 	setup_glue_init();

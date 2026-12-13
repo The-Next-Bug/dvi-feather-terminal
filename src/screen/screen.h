@@ -63,6 +63,10 @@ typedef struct {
 // Every slot is marked dirty.
 void screen_init(screen_t *s, unsigned cols, uint8_t fg, uint8_t bg);
 
+// Show another width (80 or 132) with the cells as they are: those past a
+// smaller one are there again once it is wider. Every slot is marked dirty.
+void screen_set_cols(screen_t *s, unsigned cols);
+
 // The recycle hook (screen_t.recycle).
 void screen_set_recycle(screen_t *s, void (*recycle)(void *ctx, unsigned slot, unsigned row, uint8_t fg, uint8_t bg),
 	void *ctx);

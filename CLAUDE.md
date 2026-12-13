@@ -357,6 +357,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   opening, closing, saving, restarting, the demo, and a table of panels
   (`setupflow_panel_t`), one open at a time, their states in a union: keep
   nothing in a panel's state that is needed while it is closed.
+  A new Display is tried there without a restart (`video_set_mode`;
+  `displayask.c`, shared with optionpanel, asks): `term_show_columns` shows 80
+  of 132 columns meanwhile without clearing. `display_was` is only read at the
+  start, for older firmware's records.
   `setup_glue.c` is only the board behind `setupflow_config_t`;
   `apps/terminal/modem_glue.c` has the Modem panel. Keys arrive inside the
   USB stack: an action that is slow or touches the card, flash or RTC goes
@@ -415,11 +419,11 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-13) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007bb20 | ~15.2 KB |
-| feather-rp2350-hstx | 0x2007bb40 | ~15.2 KB |
-| feather-rp2350-hstx-adalogger | 0x2007c4d0 | ~12.8 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x2006421c | ~109 KB |
-| frankless | 0x20068948 | ~91 KB |
+| pico2-dvi-sock | 0x2007bdcc | ~14.6 KB |
+| feather-rp2350-hstx | 0x2007bdec | ~14.5 KB |
+| feather-rp2350-hstx-adalogger | 0x2007c780 | ~12.1 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x200644c4 | ~109 KB |
+| frankless | 0x20068960 | ~91 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

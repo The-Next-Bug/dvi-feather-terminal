@@ -33,19 +33,25 @@ columns. The startup logo does not fit and is left out.
 
 ## Changing the display mode
 
-SET-UP's **Display** row picks the mode. Saving a new one restarts the
-board in it, and the first screen asks whether to keep it:
+**Display** in SET-UP's [Video panel](../terminal/setup.md#the-video-panel)
+picks the mode, as does the row of that name on SET-UP's own page. Return
+changes to it at once, without a restart, and asks whether to keep it:
 
 ![The prompt after changing the display mode](../images/generated/display-prompt.png)
 
-- Any key keeps the new mode (the key goes nowhere else).
+- Any key keeps the new mode (the key goes nowhere else). On SET-UP's own
+  page that also saves it; from the Video panel it goes back to that page,
+  whose Return saves it. Leaving SET-UP without saving changes back.
 - Without a key within 20 seconds (say the monitor shows nothing in the new
-  mode), the board goes back to the old mode and restarts again.
-- The picture goes away once for a moment, about 4 seconds in: the signal
+  mode), the old mode is back, and SET-UP as it was.
+- The picture goes away once more for a moment, about 3 seconds in: the signal
   starts a second time, for capture devices and monitors that missed the
   first.
-- Until a key keeps it, every start asks, so switching the board off and
-  on during the wait also comes back to the old mode.
+- Nothing is saved before the key, so switching the board off and on during
+  the wait also comes back to the old mode.
+- What is on the screen stays, and in CP/M mode the program goes on
+  afterwards. At 132 columns a mode with room for 80 shows the first 80 while
+  it is tried; saving it clears the screen, as any change of the width does.
 
 A release build starts in 1024x600 until a mode is saved; a build made
 with `-DDVI_MODE=800x600` starts in 800x600 (see
@@ -69,8 +75,7 @@ once more: a monitor that woke without locking to it gets a fresh start
 
 At power-on the logo shows for 10 seconds, tinted with the Colors setting,
 with the build on the status line. A key or the first byte from the host
-ends it early. It is not shown on the boot that asks to keep a new display
-mode, nor in the modes smaller than 800x600.
+ends it early. It is not shown in the modes smaller than 800x600.
 
 ## Test pattern
 

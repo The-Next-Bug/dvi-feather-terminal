@@ -11,7 +11,9 @@
 //
 //   machine NAME           which one: the first line ("terminal": the
 //                          terminal itself, with a made-up host)
-//   mode WxH               the video mode (1024x600 if not given)
+//   mode WxH [WxH]         the video mode (1024x600 if not given); the
+//                          terminal: the one before, if firmware before bd
+//                          c0e.12.1 saved it and has not asked yet
 //   card [FILE...]         an SD card with FILEs in the machine's directory
 //   nocard                 no SD card, as at first
 //   disk DRIVE NAME FORMAT a new disk NAME.<ext> on the card, in DRIVE;
@@ -102,6 +104,7 @@ void harness_mode(unsigned w, unsigned h);
 // The same as a Display setting (SETTINGS_DISPLAY_*), and the one it is in.
 void harness_set_display(uint8_t display);
 uint8_t harness_display(void);
+uint8_t harness_display_was(void); // mode's second, or SETTINGS_DISPLAY_NONE
 
 // For a program: a millisecond clock, whether a card and a stick are in, and
 // its restart, once its pass is over.

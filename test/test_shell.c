@@ -432,7 +432,17 @@ static void test_options(void) {
 		covered_rows = 0;
 		key(RETURN);
 		CHECK_EQ(modes_shown, 1);
-		CHECK_EQ(covered_rows, OPTIONPANEL_ROWS(2)); // again, in the new mode
+		CHECK_EQ(covered_top, DISPLAYASK_TOP); // the question's box only
+		CHECK_EQ(covered_rows, DISPLAYASK_ROWS);
+		CHECK(shown("Press any key to keep it.") && !shown("The guest's settings"));
+		clock_ms += DISPLAYASK_MS;
+		mode = shell_poll();
+		CHECK_EQ(modes_shown, 2); // no key: the old one
+		CHECK_EQ(covered_rows, OPTIONPANEL_ROWS(2));
+		CHECK(shown("The guest's settings") && shown("No key came") && !shown("Press any key"));
+		key(RIGHT);
+		key(RETURN);
+		CHECK_EQ(modes_shown, 3);
 		CHECK_EQ(saves, 0);
 		key(RIGHT); // an arrow's bytes are no menu keys: C is the cold boot
 		CHECK_EQ(mode, SHELL_MENU);

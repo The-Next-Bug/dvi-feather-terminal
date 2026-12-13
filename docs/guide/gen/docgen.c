@@ -23,6 +23,7 @@
 #include "datetime.h"
 #include "demo.h"
 #include "diskio_ram.h"
+#include "displayask.h"
 #include "drivepanel.h"
 #include "ff.h"
 #include "monitor.h"
@@ -247,17 +248,17 @@ static void shot_terminal(const char *name, unsigned hue, bool mono) {
 	settings_defaults(&settings);
 }
 
-// main.c's display_prompt, as the first boot in a new Display mode shows it.
+// The question after a new Display mode, over SET-UP's rows (setupflow.c).
 static void shot_display_prompt(void) {
 	raster_set_size(RASTER_WIDTH_800, RASTER_MAX_HEIGHT);
-	colors = settings_colors(&settings);
-	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
-	const char *lines[] = {"Display: 800x600", "", "Press any key to keep it.", "Back to 1024x600 in 12 s"};
-	const unsigned row = TERM_ROWS / 2 - 2;
-	for (unsigned i = 0; i < 4; ++i) {
-		screen_puts(&screen, (80 - (unsigned)strlen(lines[i])) / 2, row + i, lines[i],
-			i ? PALETTE_TEXT : PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
+	start_terminal(80);
+	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
+		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
 	}
+	displayask_t ask;
+	displayask_open(&ask, "800x600", "1024x600", 0);
+	displayask_poll(&ask, false, 8000);
+	displayask_draw(&ask, &screen, PALETTE_TEXT, PALETTE_BACKGROUND, colors.status_bg);
 	write_ppm("display-prompt.ppm", false);
 }
 

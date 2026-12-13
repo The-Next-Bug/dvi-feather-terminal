@@ -238,37 +238,110 @@ send "\e[?1049l"
 expect "MAIN"
 shot terminal-132
 
-# A display mode is kept only by a key: without one the old one is back
+# A display mode is kept only by a key: without one the old one is back, and
+# the panel with its other choices. Nothing restarts, and the screen stays
+send "\e[2J\e[1;1HTOP LEFT\e[1;123HTOP RIGHT\e[20;1HUNDER LEFT\e[20;121HUNDER RIGHT"
+run 100
 key f12
 key v
 key right
+expect "Return changes to it"
+key down 2
+key right
 key return
-expect "Return here saves the video settings"
-expect "Return saves and restarts"
-key return
-run 100
+expect "800x600  132 x 24"
 expect "Display: 800x600"
 expect "Press any key to keep it."
 expect "Back to 1024x600 in 20 s"
+expect "TOP LEFT"
+expect "TOP RIGHT"
+absent "SET-UP"
 shot terminal-mode
 run 19000
 expect "in  1 s"
 run 1500
 expect "1024x600  132 x 24"
 absent "Press any key"
+expect "SET-UP  Video"
+expect "No key came: back in the display mode before"
+expect "< 1024x600 >"
+shot terminal-mode-back
 
-# Kept: 80 columns only in this one, the saved 132 stand
+# The same in a mode with 80 columns only: the others come back. Kept, it is
+# not saved yet: leaving without saving goes back too
+key up 2
+key right 2
+key return
+expect "640x480  80 x 24"
+expect "Display: 640x480"
+expect "TOP LEFT"
+absent "TOP RIGHT"
+run 20500
+expect "1024x600  132 x 24"
+expect "TOP RIGHT"
+key right 2
+key return
+key f12
+run 100
+expect "640x480  80 x 24"
+expect "Return here saves the video settings"
+expect "SET-UP  DVI Terminal"
+expect "< 640x480 >"
+key esc
+absent "SET-UP"
+expect "1024x600  132 x 24"
+expect "TOP LEFT"
+expect "TOP RIGHT"
+expect "UNDER LEFT"
+expect "UNDER RIGHT"
+shot terminal-mode-left
+
+# On SET-UP's own row Return saves once a key is pressed, at 132 columns in
+# both without clearing the screen. With no key SET-UP stays
+key f12
+key down 7
+key right
+expect "Return changes to it, and saves"
+key return
+expect "Display: 800x600"
+run 20500
+expect "SET-UP  DVI Terminal"
+expect "No key came: back in the display mode before"
+key right
+key return
+expect "Display: 800x600"
+key esc
+run 100
+absent "SET-UP"
+expect "800x600  132 x 24"
+expect "TOP RIGHT"
+expect "UNDER RIGHT"
+key f12
+key r
+run 100
+expect "800x600  132 x 24"
+key f12
+key down 7
+key left
+key return
+key a
+run 100
+expect "1024x600  132 x 24"
+
+# Kept and saved: 80 columns only in this one, the saved 132 stand
 key f12
 key v
 key right 2
 key return
-key return
-run 100
 expect "Display: 640x480"
 key a
 run 100
 expect "640x480  80 x 24"
 absent "Press any key"
+key return
+run 100
+absent "SET-UP"
+expect "640x480  80 x 24"
 send "\e[?3h"
 run 100
 expect "640x480  80 x 24"
@@ -286,10 +359,10 @@ key f12
 key v
 key left 2
 key return
-key return
-run 100
 expect "Display: 1024x600"
 key f12
+run 100
+key return
 run 100
 absent "SET-UP"
 expect "1024x600  132 x 24"

@@ -155,14 +155,17 @@ unsigned settings_columns(const settings_t *s) {
 	return s->term_type == SETTINGS_TERM_ADM3A || settings_display_only_80(s->display) ? 80 : s->columns;
 }
 
-const char *settings_display_name(uint8_t display) {
-	const settings_field_t *f = &settings_fields[offsetof(settings_t, display)];
+const char *settings_field_label(const settings_field_t *f, uint8_t value) {
 	for (unsigned i = 0; i < f->n_choices; ++i) {
-		if (f->values[i] == display) {
+		if (f->values[i] == value) {
 			return f->labels[i];
 		}
 	}
 	return "";
+}
+
+const char *settings_display_name(uint8_t display) {
+	return settings_field_label(&settings_fields[offsetof(settings_t, display)], display);
 }
 
 const char *settings_field_fixed(const settings_t *s, unsigned i) {

@@ -10,7 +10,7 @@
 // from the host): Up/Down (ESC [ A/B or ESC O A/B) select a setting,
 // Left/Right and Space change it, Return saves, Escape cancels, T shows the
 // demo screen, R reboots the board, U opens the firmware update (fwpanel.h),
-// V (or Return on the Display row, unless it was changed) the Video panel
+// V (or Return on the Display row, if it is the mode in use) the Video panel
 // (videopanel.h), C the Clock panel (clockpanel.h), P the Printer panel
 // (printpanel.h), Return on the Port row, with the WiFi modem saved and
 // chosen, the Modem panel (WIFI_MODEM builds), and
@@ -58,7 +58,7 @@ typedef struct {
 	bool machine_menu;   // offer M for the Z80 machine's menu (set after setup_open)
 	bool no_rtscts;      // the board has no CTS/RTS pins: Flow control offers no RTS/CTS
 	uint8_t saved_port;  // the Port as saved (and in use) when SET-UP opened
-	uint8_t saved_display; // likewise the Display
+	uint8_t display;     // the Display in use: setupflow.c's to change
 } setup_t;
 
 void setup_open(setup_t *u, const settings_t *values);

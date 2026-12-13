@@ -237,7 +237,7 @@ static void test_video_key(void) {
 		CHECK_EQ(send("\r", 0), SETUP_VIDEO);
 		send(" ", 0);
 		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, row, "< 800x600 >") && row_contains(&s, row, "Return saves and restarts"));
+		CHECK(row_contains(&s, row, "< 800x600 >") && row_contains(&s, row, "Return changes to it, and saves"));
 		CHECK_EQ(send("\r", 0), SETUP_SAVE);
 	}
 }
@@ -283,7 +283,7 @@ static void test_video_panel(void) {
 	CHECK_EQ(screen_glyph(&s, 0, VIDEOPANEL_ROWS - 1), GLYPH_DEC_GRAPHICS('m'));
 	video_send(" ");
 	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, 1, "< 800x600 >") && row_contains(&s, 1, "restarts the board"));
+	CHECK(row_contains(&s, 1, "< 800x600 >") && row_contains(&s, 1, "Return changes to it"));
 	CHECK(VIDEOPANEL_ROWS <= SETUP_ROWS && MODEMPANEL_ROWS <= SETUP_ROWS && CLOCKPANEL_ROWS <= SETUP_ROWS);
 }
 

@@ -28,18 +28,18 @@
 typedef enum {
 	VIDEOPANEL_NONE,
 	VIDEOPANEL_REDRAW,
-	VIDEOPANEL_APPLY,  // Return: videopanel_keep, then close
+	VIDEOPANEL_APPLY,  // Return: change to another Display first, then videopanel_keep, and close
 	VIDEOPANEL_CANCEL, // Escape
 } videopanel_action_t;
 
 typedef struct {
 	settings_t values;     // SET-UP's edited settings, the video ones changed here
-	uint8_t saved_display; // the Display in use: another restarts the board
+	uint8_t display_used;  // the Display in use
 	panel_rows_t rows;
 } videopanel_t;
 
-// With SET-UP's edited settings and the Display saved (and in use).
-void videopanel_open(videopanel_t *p, const settings_t *values, uint8_t saved_display);
+// With SET-UP's edited settings and the Display in use.
+void videopanel_open(videopanel_t *p, const settings_t *values, uint8_t display_used);
 
 videopanel_action_t videopanel_input(videopanel_t *p, uint8_t c, uint32_t now_ms);
 // Call regularly: a lone ESC becomes VIDEOPANEL_CANCEL after the timeout.

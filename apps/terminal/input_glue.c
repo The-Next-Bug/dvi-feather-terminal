@@ -71,7 +71,12 @@ static void setup_key(void *ctx) {
 void reset_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
-	if (term_started && !key_wakes() && !setupflow.active) {
+	if (!term_started || key_wakes()) {
+		return;
+	}
+	if (setupflow.active) {
+		setupflow_dial_key(); // only an answer to its question
+	} else {
 		cpm.reset_requested = true;
 	}
 }

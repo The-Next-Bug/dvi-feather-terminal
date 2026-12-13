@@ -95,6 +95,14 @@ static void test_terminal(void) {
 	CHECK(fails(ON "send x\n", "s:4: send: demobox has no host"));
 	CHECK(fails("machine terminal\ncard\ndisk A ONE 160\n", "s:3: disk: terminal has no drives"));
 	CHECK(run("machine terminal\nmode 800x600\nsend \"a\\\\b\\e[2Cc\"\nexpect \"a\\b  c\"\nexpect \"800x600\"\n"));
+	// Firmware before bd c0e.12.1 saved the mode before and restarted: asked
+	// at the start, once, and without a key back to it.
+#define WAS "machine terminal\nmode 800x600 1024x600\nexpect \"Back to 1024x600 in 20 s\"\nabsent \"on the host\"\n"
+	CHECK(run(WAS "key a\nrun 100\nexpect \"on the host  800x600\"\nkey f12\nkey r\nrun 100\n"
+		"expect \"on the host  800x600\"\n"));
+	CHECK(run(WAS "run 20500\nexpect \"on the host  1024x600\"\nkey f12\nkey r\nrun 100\n"
+		"expect \"on the host  1024x600\"\n"));
+	CHECK(run("machine terminal\nexpect \"on the host\"\n"));
 	// A new board each time.
 	CHECK(run("machine terminal\nkey f12\nkey down\nkey right\nkey return\ntype \"x\"\nexpect \"xx\"\n"));
 	CHECK(run("machine terminal\ntype \"x\"\nabsent \"xx\"\n"));

@@ -47,7 +47,7 @@ setting's current choice is shown in reverse video.
 | Baud rate, Data/parity/stop | the serial line; applied as soon as SET-UP saves |
 | Flow control | see [Connecting a host](../start/host.md#flow-control); RTS/CTS only on boards with the pins |
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
-| Display | 1024x600, 800x600, 640x480, 720x400, 720x480 or 720x576; saving a new one restarts the board and asks to keep it (see [Displays](../start/displays.md)). Return on this row, unless it was just changed, opens the [Video panel](#the-video-panel) |
+| Display | 1024x600, 800x600, 640x480, 720x400, 720x480 or 720x576; Return changes to a new one, without a restart, and saves it once a key was pressed in it (see [Displays](../start/displays.md#changing-the-display-mode)). Return on this row, unless it was just changed, opens the [Video panel](#the-video-panel) |
 | Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
 | Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz; applied as soon as SET-UP saves. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M machine only)` and is skipped |
 | Status line | shown, hidden (row 24 stays blank), or the [debug lines](status-line.md#debug-lines) |
@@ -71,7 +71,9 @@ so SET-UP comes back over a cleared screen, as after a width change.
 
 {{#include ../generated/settings-video.md}}
 
-- **Display** is the same setting as on SET-UP's own row.
+- **Display** is the same setting as on SET-UP's own row. Return changes to
+  a new one and [asks whether to keep it](../start/displays.md#changing-the-display-mode);
+  without a key the panel is back, in the old mode.
 - **Columns**: the width at power-on, and after F11 in CP/M mode. With
   Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A
   has 80 columns only. So have the Display modes smaller than 800x600,

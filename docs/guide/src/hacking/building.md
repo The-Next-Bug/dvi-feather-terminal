@@ -493,7 +493,7 @@ Return saves them, Esc puts them back.
 
 | Setting | |
 |---|---|
-| Display | 1024x600, 800x600, 640x480, 720x480 or 720x576. Return changes to it, and it is kept only if a key is pressed within 15 s: without a picture, just wait |
+| Display | 1024x600, 800x600, 640x480, 720x480 or 720x576. Return changes to it, and it is kept only if a key is pressed within 20 s, as [the terminal's](../start/displays.md#changing-the-display-mode): without a picture, just wait |
 | Picture | stretched or as on its tube, below |
 | Colors | white, green, amber or blue, the menu's too |
 | Status line | shown, hidden, or debug. It has the ROM, the text mode and the Z80's speed; as debug also core 1's longest line and the lines it was late for, and how much of core 0's stack was used |

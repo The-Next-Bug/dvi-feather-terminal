@@ -16,6 +16,7 @@
 static_assert(SHELL_FW_TOP + DRIVEPANEL_ROWS <= SHELL_STATUS_ROW, "the disk panel fits above the status line");
 static_assert(SHELL_FW_TOP + ROMPANEL_ROWS <= SHELL_STATUS_ROW, "the ROM panel fits above the status line");
 static_assert(SHELL_FW_TOP + FWPANEL_ROWS <= SHELL_STATUS_ROW, "the firmware panel fits above the status line");
+static_assert(DISPLAYASK_TOP >= SHELL_FW_TOP, "the display mode's question is where the panels are");
 static_assert(OPTIONPANEL_ROWS(OPTIONPANEL_MAX) <= SHELL_STATUS_ROW - SHELL_FW_TOP, "the settings fit where the panels are");
 static_assert(SHELL_MENU_TOP + SHELL_MENU_MACHINE_ROWS <= SHELL_STATUS_ROW, "the menu fits above the status line");
 
@@ -67,7 +68,7 @@ static bool hot_key(const key_event_t *ev) {
 		return false;
 	}
 	const bool menu = ev->usage == KEYROUTE_USAGE_F12 || ev->usage == KEYROUTE_USAGE_PAUSE;
-	if (mode == SHELL_MENU && menu) {
+	if ((mode == SHELL_MENU || mode == SHELL_OPTIONS) && menu) {
 		menu_dismissed = true;
 		return true;
 	}
@@ -495,8 +496,13 @@ static void options_action(optionpanel_action_t a) {
 		menu_open();
 		return;
 	}
-	if (a == OPTIONPANEL_MODE) {
-		cover(options_top(), SHELL_STATUS_ROW - options_top()); // the program placed its picture again
+	if (a == OPTIONPANEL_MODE) { // the program placed its picture again
+		clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
+		if (options.asking) {
+			cover(DISPLAYASK_TOP, DISPLAYASK_ROWS);
+		} else {
+			cover(options_top(), SHELL_STATUS_ROW - options_top());
+		}
 	}
 	if (a != OPTIONPANEL_NONE) {
 		options_draw();
@@ -801,6 +807,8 @@ shell_mode_t shell_poll(void) {
 		menu_open();
 	} else if (menu_dismissed && mode == SHELL_MENU) {
 		menu_close(NULL);
+	} else if (menu_dismissed && mode == SHELL_OPTIONS) {
+		options_action(optionpanel_other_key(&options)); // any key for its question
 	}
 	menu_dismissed = false;
 	uint8_t c = 0;

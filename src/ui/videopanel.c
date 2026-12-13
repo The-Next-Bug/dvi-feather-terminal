@@ -17,13 +17,13 @@ static void row_of(void *ctx, unsigned line, panel_row_t *row) {
 	videopanel_t *p = ctx;
 	const unsigned f = videopanel_field(line);
 	panel_row_setting(row, &p->values, f);
-	if (f == offsetof(settings_t, display) && p->values.display != p->saved_display) {
-		row->hint = "saving it restarts the board";
+	if (f == offsetof(settings_t, display) && p->values.display != p->display_used) {
+		row->hint = "Return changes to it";
 	}
 }
 
-void videopanel_open(videopanel_t *p, const settings_t *values, uint8_t saved_display) {
-	*p = (videopanel_t){.values = *values, .saved_display = saved_display};
+void videopanel_open(videopanel_t *p, const settings_t *values, uint8_t display_used) {
+	*p = (videopanel_t){.values = *values, .display_used = display_used};
 	panel_rows_open(&p->rows, row_of, p, VIDEOPANEL_LINES, 0);
 }
 

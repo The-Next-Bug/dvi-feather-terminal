@@ -17,7 +17,8 @@ static term_t term;
 static screen_stash_t stash;
 static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];
 static settings_t settings;
-static uint8_t display;
+static uint8_t display; // the mode shown
+static unsigned modes;
 static uint32_t now;
 static uint8_t registers[32];
 static bool chip_attached, store_fails;
@@ -39,6 +40,10 @@ static bool store(const settings_t *s) {
 	++stores;
 	settings = *s;
 	return true;
+}
+static void set_display(uint8_t value) {
+	display = value;
+	++modes;
 }
 static void apply(const settings_t *s) {
 	(void)s;
@@ -98,7 +103,8 @@ static const setupflow_panel_t modem = {
 };
 
 static const setupflow_config_t config = {
-	.screen = &screen, .term = &term, .stash = &stash, .title = "test", .settings = &settings, .display = &display,
+	.screen = &screen, .term = &term, .stash = &stash, .title = "test", .settings = &settings,
+	.set_display = set_display,
 	.now = clock_ms, .show = nothing, .busy = nothing, .restart = restart, .store = store, .apply = apply,
 	.demo = demo, .palette = palette, .bell_level = level, .bell = nothing, .sound_level = level,
 	.sound_stereo = level, .sound_present = present, .sound_attach = attach, .sound_write = chip_write,
@@ -125,11 +131,12 @@ static void start(const setupflow_machine_t *m) {
 	memset(registers, 0, sizeof registers);
 	chip_attached = m != NULL;
 	store_fails = false;
-	restarts = stores = applies = closes = modem_runs = 0;
+	restarts = stores = applies = closes = modem_runs = modes = 0;
 	term = (term_t){0};
 	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
 	term_init(&term, &screen, 0, SCREEN_ROWS - 1);
 	screen_stash_init(&stash, stash_buf, sizeof stash_buf);
+	term_set_stash(&term, &stash);
 	setupflow_init(&config, m);
 	setupflow_setup_key();
 	CHECK(setupflow_due() && !setupflow.active);
@@ -194,8 +201,7 @@ static void test_save_fails(void) {
 	CHECK(!setupflow.active);
 }
 
-// What starts from power-on only: the mode, the port, the display mode, whose
-// old one is saved too.
+// What starts from power-on only: the mode and the port.
 static void test_restarts(void) {
 	start(NULL);
 	setupflow.ui.values.mode = SETTINGS_MODE_CPM;
@@ -208,17 +214,152 @@ static void test_restarts(void) {
 	setupflow.ui.values.port = SETTINGS_PORT_WIFI;
 	key("\r");
 	CHECK_EQ(restarts, 1);
-	start(NULL);
-	setupflow.ui.values.display = SETTINGS_DISPLAY_640X480;
-	key("\r");
-	CHECK_EQ(restarts, 1);
-	CHECK_EQ(settings.display, SETTINGS_DISPLAY_640X480);
-	CHECK_EQ(settings.display_was, SETTINGS_DISPLAY_DEFAULT);
 	// R saves nothing.
 	start(NULL);
 	key("r");
 	CHECK_EQ(restarts, 1);
 	CHECK_EQ(stores, 0);
+}
+
+// A new display mode: shown from the main loop, saved only after a key, and
+// without a restart (the rest is in the harness's script).
+static void test_display(void) {
+	start(NULL);
+	settings.display_was = SETTINGS_DISPLAY_800; // as if an old record's were left
+	setupflow_open(false);
+	setupflow.ui.values.display = SETTINGS_DISPLAY_640X480;
+	keys("\r");
+	CHECK_EQ(modes, 0);
+	setupflow_poll();
+	CHECK_EQ(modes, 1);
+	CHECK_EQ(display, SETTINGS_DISPLAY_640X480);
+	CHECK_EQ(setupflow.panel, SETUPFLOW_ASK);
+	CHECK(shows("Display: 640x480") && shows("Back to 1024x600 in 20 s") && !shows("SET-UP"));
+	CHECK_EQ(stores, 0);
+	keys("\x1b[");
+	setupflow_poll();
+	CHECK_EQ(setupflow.panel, SETUPFLOW_ASK); // half a key
+	keys("A");
+	CHECK_EQ(stores, 0);
+	setupflow_poll();
+	CHECK(!setupflow.active);
+	CHECK_EQ(stores, 1);
+	CHECK_EQ(applies, 1);
+	CHECK_EQ(restarts, 0);
+	CHECK_EQ(modes, 1);
+	CHECK_EQ(settings.display, SETTINGS_DISPLAY_640X480);
+	CHECK_EQ(settings.display_was, SETTINGS_DISPLAY_NONE);
+
+	// Escape, the SET-UP key and F11 are keys too.
+	for (unsigned k = 0; k < 3; ++k) {
+		start(&machine);
+		setupflow.ui.values.display = SETTINGS_DISPLAY_800;
+		key("\r");
+		CHECK_EQ(setupflow.panel, SETUPFLOW_ASK);
+		if (k == 0) {
+			key("\x1b");
+		} else {
+			(k == 1 ? setupflow_setup_key : setupflow_dial_key)();
+			setupflow_poll();
+		}
+		CHECK(!setupflow.active);
+		CHECK_EQ(settings.display, SETTINGS_DISPLAY_800);
+		CHECK_EQ(closes, 1);
+	}
+
+	// No key: the old mode, and SET-UP as it was.
+	start(NULL);
+	setupflow.ui.values.display = SETTINGS_DISPLAY_800;
+	setupflow.ui.values.backspace = 0x08;
+	key("\r");
+	now += DISPLAYASK_MS;
+	setupflow_poll();
+	CHECK_EQ(display, SETTINGS_DISPLAY_DEFAULT);
+	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
+	CHECK_EQ(setupflow.ui.values.display, SETTINGS_DISPLAY_DEFAULT);
+	CHECK_EQ(setupflow.ui.values.backspace, 0x08);
+	CHECK(shows("No key came"));
+	CHECK_EQ(stores, 0);
+
+	// Kept, but not saved: each way out but the save's goes back.
+	for (unsigned k = 0; k < 3; ++k) {
+		start(&machine);
+		key("v");
+		key("\x1b[C\r");
+		CHECK_EQ(setupflow.panel, SETUPFLOW_ASK);
+		key("x");
+		CHECK(shows("Return here saves"));
+		CHECK(display != SETTINGS_DISPLAY_DEFAULT);
+		CHECK_EQ(display, setupflow.ui.values.display);
+		if (k < 2) {
+			key(k ? "m" : "\x1b");
+		} else {
+			setupflow_setup_key();
+			setupflow_poll();
+		}
+		CHECK(!setupflow.active);
+		CHECK_EQ(display, SETTINGS_DISPLAY_DEFAULT);
+		CHECK_EQ(modes, 2);
+		CHECK_EQ(stores, 0);
+	}
+
+	// A save that fails leaves the mode, asked about once.
+	start(NULL);
+	setupflow.ui.values.display = SETTINGS_DISPLAY_800;
+	key("\r");
+	store_fails = true;
+	key("x");
+	CHECK(shows("Saving to flash failed"));
+	CHECK_EQ(display, SETTINGS_DISPLAY_800);
+	store_fails = false;
+	key("\r");
+	CHECK(!setupflow.active);
+	CHECK_EQ(modes, 1);
+
+	// Together with a setting that restarts: asked first.
+	start(NULL);
+	setupflow.ui.values.display = SETTINGS_DISPLAY_800;
+	setupflow.ui.values.mode = SETTINGS_MODE_CPM;
+	key("\r");
+	CHECK_EQ(restarts, 0);
+	key("x");
+	CHECK_EQ(restarts, 1);
+	CHECK_EQ(settings.display, SETTINGS_DISPLAY_800);
+}
+
+// The alternate screen at 132 columns through a mode with room for 80, and
+// the demo in it.
+static void test_display_columns(void) {
+	start(NULL);
+	key("\x1b");
+	term_set_columns(&term, 132);
+	term_puts(&term, "\x1b[1;120HMAIN\x1b[?1049h\x1b[1;120HALTERNATE");
+	settings.columns = 132;
+	setupflow_open(false);
+	setupflow.ui.values.display = SETTINGS_DISPLAY_720X480;
+	key("v");
+	key("\r");
+	CHECK_EQ(setupflow.panel, SETUPFLOW_ASK);
+	CHECK_EQ(screen.cols, 80);
+	key("x");
+	key("\x1b");
+	CHECK_EQ(screen.cols, 132);
+	CHECK(shows("ALTERNATE"));
+	term_puts(&term, "\x1b[?1049l");
+	CHECK(shows("MAIN") && !shows("ALTERNATE"));
+
+	setupflow_open(false);
+	setupflow.ui.values.display = SETTINGS_DISPLAY_720X480;
+	key("v");
+	key("\r");
+	key("x");
+	key("t");
+	key("x");
+	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
+	CHECK_EQ(screen.cols, 80);
+	key("\x1b");
+	CHECK_EQ(screen.cols, 132);
+	CHECK(!shows("MAIN")); // the demo cleared it
 }
 
 // The program's own panel.
@@ -316,6 +457,8 @@ int main(void) {
 	RUN(test_later);
 	RUN(test_save_fails);
 	RUN(test_restarts);
+	RUN(test_display);
+	RUN(test_display_columns);
 	RUN(test_modem);
 	RUN(test_chip);
 	RUN(test_machine);

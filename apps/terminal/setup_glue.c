@@ -93,6 +93,10 @@ static void restart(void) {
 	}
 }
 
+static void set_display(uint8_t display) {
+	video_set_mode(system_display_mode(display));
+}
+
 static bool time_kept(void) {
 	rtc_state_t st = rtc_state();
 	return st != RTC_NONE && st != RTC_MISSING;
@@ -100,7 +104,7 @@ static bool time_kept(void) {
 
 // The demo screen at cols, with `what` on its status line.
 void draw_demo(unsigned cols, const char *what) {
-	cols = settings_display_only_80(display_booted) ? 80 : cols;
+	cols = raster_layouts() > RASTER_132 ? cols : 80;
 	char status[SCREEN_MAX_COLS + 1];
 	snprintf(status, sizeof status, " demo | %u x 24 | build %s (%s, %s) | %s",
 		cols, TERM_BUILD_ID, TERM_BUILD_COMMIT, TERM_BUILD_DATE, what);
@@ -135,7 +139,7 @@ static const setupflow_config_t config = {
 	.stash = &stash,
 	.title = "DVI Terminal build " TERM_BUILD_ID,
 	.settings = &settings,
-	.display = &display_booted,
+	.set_display = set_display,
 	.no_rtscts = !BOARD_HAS_RTSCTS,
 	.has_dac = BOARD_AUDIO_I2S != 0,
 	.now = now_ms,

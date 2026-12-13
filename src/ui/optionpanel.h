@@ -8,14 +8,15 @@
 // Up/Down select a row, Left/Right or Space step its choice, which takes
 // effect at once; Return saves them all, Escape puts back what was there.
 // One row may be the video mode: it changes only with Return, and is kept
-// only if a key is pressed within OPTIONPANEL_KEEP_MS, as the monitor may not
-// show it. Without one it goes back, and the panel stays open. Nothing is
-// saved before that key, so a board switched off meanwhile starts in the old
-// mode.
+// only if a key is pressed in time, as the monitor may not show it
+// (displayask.h, alone over the program's picture). Without one it goes back,
+// and the panel stays open. Nothing is saved before that key, so a board
+// switched off meanwhile starts in the old mode.
 
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "displayask.h"
 #include "panelrows.h"
 #include "screen.h"
 #include "settings.h"
@@ -24,7 +25,6 @@
 // In a box: the title line, the rows, a gap, a message, 2 help lines, the
 // bottom line.
 #define OPTIONPANEL_ROWS(n) ((n) + 2 + PANEL_FOOT_ROWS)
-#define OPTIONPANEL_KEEP_MS 15000
 
 typedef struct {
 	const char *title; // the box's, e.g. "TRS-80 settings"
@@ -44,7 +44,7 @@ typedef struct {
 typedef enum {
 	OPTIONPANEL_NONE,
 	OPTIONPANEL_REDRAW,
-	OPTIONPANEL_MODE,  // the video mode changed: the panel's rows shown again, and drawn
+	OPTIONPANEL_MODE,  // the video mode changed: other rows are the panel's now (asking), to be drawn
 	OPTIONPANEL_CLOSE, // saved, or put back
 } optionpanel_action_t;
 
@@ -52,9 +52,8 @@ typedef struct {
 	const optionpanel_program_t *program;
 	uint8_t before[OPTIONPANEL_MAX]; // as they were when it opened
 	panel_rows_t rows;
-	bool asking;          // whether to keep the video mode
-	uint32_t deadline_ms; // then it goes back
-	unsigned seconds;     // left, as drawn
+	bool asking;          // whether to keep the video mode: ask has the rows then
+	displayask_t ask;
 	const char *result;   // after OPTIONPANEL_CLOSE: " Settings saved.", or NULL
 } optionpanel_t;
 
@@ -62,6 +61,9 @@ void optionpanel_open(optionpanel_t *p, const optionpanel_program_t *program);
 optionpanel_action_t optionpanel_input(optionpanel_t *p, uint8_t c, uint32_t now_ms);
 // Call regularly: the Escape key's timeout, and the question's.
 optionpanel_action_t optionpanel_tick(optionpanel_t *p, uint32_t now_ms);
+// A key that does not come as bytes: the question's any key, else none.
+optionpanel_action_t optionpanel_other_key(optionpanel_t *p);
+// Asking, only the question's box, at DISPLAYASK_TOP.
 void optionpanel_draw(const optionpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border);
 
 #endif

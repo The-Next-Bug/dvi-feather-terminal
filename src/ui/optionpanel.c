@@ -1,6 +1,5 @@
 #include "optionpanel.h"
 
-#include <stdio.h>
 #include <string.h>
 
 // The video mode's row says what it takes, until it is asked about.
@@ -40,20 +39,17 @@ static optionpanel_action_t cancel(optionpanel_t *p) {
 	return OPTIONPANEL_CLOSE;
 }
 
-static unsigned seconds_left(const optionpanel_t *p, uint32_t now_ms) {
-	const int32_t left = (int32_t)(p->deadline_ms - now_ms);
-	return left > 0 ? ((unsigned)left + 999) / 1000 : 0;
-}
-
 static optionpanel_action_t enter(optionpanel_t *p, uint32_t now_ms) {
 	const optionpanel_program_t *o = p->program;
 	if (!has_display(p) || o->values[o->display] == p->before[o->display]) {
 		return save(p);
 	}
+	const settings_field_t *f = &o->fields[o->display];
 	o->set_display();
 	p->asking = true;
-	p->deadline_ms = now_ms + OPTIONPANEL_KEEP_MS;
-	p->seconds = seconds_left(p, now_ms);
+	displayask_open(&p->ask, settings_field_label(f, o->values[o->display]),
+		settings_field_label(f, p->before[o->display]), now_ms);
+	displayask_poll(&p->ask, false, now_ms); // the seconds
 	return OPTIONPANEL_MODE;
 }
 
@@ -85,8 +81,8 @@ optionpanel_action_t optionpanel_tick(optionpanel_t *p, uint32_t now_ms) {
 	if (!p->asking) {
 		return OPTIONPANEL_NONE;
 	}
-	const unsigned left = seconds_left(p, now_ms);
-	if (!left) {
+	switch (displayask_poll(&p->ask, false, now_ms)) {
+	case DISPLAYASK_BACK: {
 		const optionpanel_program_t *o = p->program;
 		o->values[o->display] = p->before[o->display];
 		o->set_display();
@@ -94,26 +90,28 @@ optionpanel_action_t optionpanel_tick(optionpanel_t *p, uint32_t now_ms) {
 		p->rows.message = "No key came: back in the display mode before.";
 		return OPTIONPANEL_MODE;
 	}
-	if (left != p->seconds) {
-		p->seconds = left;
+	case DISPLAYASK_REDRAW:
 		return OPTIONPANEL_REDRAW;
+	default:
+		return OPTIONPANEL_NONE;
 	}
-	return OPTIONPANEL_NONE;
+}
+
+optionpanel_action_t optionpanel_other_key(optionpanel_t *p) {
+	return p->asking ? save(p) : OPTIONPANEL_NONE;
 }
 
 void optionpanel_draw(const optionpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
 	const optionpanel_program_t *o = p->program;
 	const unsigned rows = OPTIONPANEL_ROWS(o->n);
+	if (p->asking) {
+		displayask_draw(&p->ask, s, fg, bg, border);
+		return;
+	}
 	screen_frame(s, top, rows, o->title, fg, bg, border);
 	for (unsigned i = 0; i < o->n; ++i) {
 		panel_rows_draw(&p->rows, s, i, top + 1 + i, fg, bg);
 	}
-	if (p->asking) {
-		char text[SCREEN_MAX_COLS + 1];
-		snprintf(text, sizeof text, "Any key keeps this display mode, else back to the last one in %u s.", p->seconds);
-		panel_foot_draw(s, top, rows, text, "", "", fg, bg);
-	} else {
-		panel_foot_draw(s, top, rows, p->rows.message, "Up/Down row   Left/Right/Space choice",
-			"Return save   Esc back without saving", fg, bg);
-	}
+	panel_foot_draw(s, top, rows, p->rows.message, "Up/Down row   Left/Right/Space choice",
+		"Return save   Esc back without saving", fg, bg);
 }

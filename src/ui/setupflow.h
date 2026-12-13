@@ -6,6 +6,14 @@
 // Modem, Drives, the firmware update) and the demo with the terminal under
 // it: opening and closing, the rows and the cursor put back, saving, the
 // restart a setting needs, what is seen and heard of a setting being edited.
+//
+// A new Display is tried, not restarted into (bd c0e.12.1): where it would be
+// kept (the Video panel's Return) or saved, the mode changes and displayask.h
+// asks, over SET-UP's rows. A key lets the Return go on; without one the mode
+// before is back, and what was open. Flash has it only once SET-UP saves;
+// left without saving, the saved mode is back. The terminal's screen stays
+// as it is meanwhile, its columns past 80 unseen where there is no room.
+//
 // Portable C: the board is a setupflow_config_t (the terminal's is
 // apps/terminal/setup_glue.c), so the host harness runs the same
 // (test/harness/terminal.c).
@@ -24,6 +32,7 @@
 #include <stdint.h>
 
 #include "clockpanel.h"
+#include "displayask.h"
 #include "drivepanel.h"
 #include "fwpanel.h"
 #include "printpanel.h"
@@ -55,6 +64,7 @@ typedef enum {
 	SETUPFLOW_DRIVES,
 	SETUPFLOW_FIRMWARE,
 	SETUPFLOW_DEMO, // the whole screen, until a key
+	SETUPFLOW_ASK,  // whether to keep the display mode
 	SETUPFLOW_PANELS
 } setupflow_id_t;
 
@@ -93,7 +103,9 @@ typedef struct {
 	screen_stash_t *stash; // for the rows under SET-UP
 	const char *title;     // after "SET-UP" on its first line
 	const settings_t *settings; // as saved (store changes them)
-	const uint8_t *display; // the Display setting in use: a new one needs a restart
+	// Show this Display setting's mode, the screen rendered for it. At first,
+	// and whenever SET-UP is closed, it is the saved one.
+	void (*set_display)(uint8_t display);
 	bool no_rtscts;         // the board has no CTS/RTS pins
 	bool has_dac;           // it has a DAC
 	uint32_t (*now)(void);  // a millisecond clock
@@ -144,7 +156,14 @@ typedef struct {
 	uint8_t bell_heard, sound_heard, stereo_heard; // the levels and the layout last set
 	bool drives_changed, drives_restart; // since it was opened
 	bool telnet_direct;  // the Telnet panel opened by F11: its Escape leaves SET-UP too
-	unsigned demo_cols, term_cols;
+	uint8_t display; // the mode in use
+	// The question: the mode before, and what asked, whose action goes on.
+	displayask_t ask;
+	uint8_t ask_previous;
+	setupflow_id_t ask_panel;
+	int ask_action;
+	unsigned cols;      // the terminal's width, though fewer may show
+	unsigned demo_cols;
 	uint32_t demo_switch; // ms: when the demo changes its width
 	// The open panel's.
 	union {
@@ -174,7 +193,8 @@ void setupflow_feed(const uint8_t *data, size_t len);
 
 // The SET-UP key: opens it, or leaves it without saving (the demo: back to
 // SET-UP). F11 in terminal mode: opens the Telnet panel at the host. Both
-// for the main loop to do.
+// for the main loop to do, and both any key for the question (in CP/M mode
+// too: F11 comes here while SET-UP is open).
 void setupflow_setup_key(void);
 void setupflow_dial_key(void);
 

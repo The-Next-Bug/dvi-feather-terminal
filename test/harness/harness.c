@@ -254,6 +254,12 @@ uint8_t harness_display(void) {
 	return field->values[i];
 }
 
+static uint8_t display_was = SETTINGS_DISPLAY_NONE;
+
+uint8_t harness_display_was(void) {
+	return display_was;
+}
+
 static void machine_start(void) {
 	machine->start(clock_us);
 	place_guest();
@@ -720,22 +726,26 @@ static bool do_send(char **words, unsigned n) {
 }
 
 static bool do_mode(char **words, unsigned n) {
-	static const struct {
-		const char *name;
-		uint16_t w, h;
-	} modes[] = {{"1024x600", 1024, 600}, {"800x600", 800, 600}, {"640x480", 640, 480}, {"720x400", 720, 400},
-		{"720x480", 720, 480}, {"720x576", 720, 576}};
-	(void)n;
+	const settings_field_t *field = &settings_fields[offsetof(settings_t, display)];
 	if (on) {
 		return fail("mode: only before the machine is switched on");
 	}
-	for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
-		if (strcmp(words[0], modes[i].name) == 0) {
-			raster_set_size(modes[i].w, modes[i].h);
-			return true;
+	display_was = SETTINGS_DISPLAY_NONE;
+	for (unsigned w = 0; w < n; ++w) {
+		unsigned i = 0;
+		while (i < field->n_choices && strcmp(words[w], field->labels[i]) != 0) {
+			++i;
+		}
+		if (i == field->n_choices) {
+			return fail("there is no mode %s", words[w]);
+		}
+		if (w) {
+			display_was = field->values[i];
+		} else {
+			harness_set_display(field->values[i]);
 		}
 	}
-	return fail("there is no mode %s", words[0]);
+	return true;
 }
 
 static bool do_run(char **words, unsigned n) {
@@ -870,7 +880,7 @@ static const struct {
 	bool (*run)(char **words, unsigned n);
 } commands[] = {
 	{"machine", 1, 1, false, do_machine},
-	{"mode", 1, 1, false, do_mode},
+	{"mode", 1, 2, false, do_mode},
 	{"card", 0, WORDS_MAX, false, do_card},
 	{"nocard", 0, 0, false, do_nocard},
 	{"disk", 3, 3, false, do_disk},
@@ -961,6 +971,7 @@ bool harness_run(const char *script, const harness_options_t *o) {
 	machine = NULL;
 	error_text[0] = '\0';
 	power_off();
+	display_was = SETTINGS_DISPLAY_NONE;
 	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	now_us = 1000000;
 	frames = 0;

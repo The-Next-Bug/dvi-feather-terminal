@@ -32,7 +32,7 @@ static void select_next(setup_t *u, int step) {
 }
 
 void setup_open(setup_t *u, const settings_t *values) {
-	*u = (setup_t){.values = *values, .saved_port = values->port, .saved_display = values->display};
+	*u = (setup_t){.values = *values, .saved_port = values->port, .display = values->display};
 	if (settings_field_fixed(&u->values, settings_main_field(u->item))) {
 		select_next(u, 1);
 	}
@@ -86,7 +86,7 @@ setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms) {
 			return SETUP_MODEM;
 		}
 		// Likewise on the Display row: the video settings.
-		if (settings_main_field(u->item) == offsetof(settings_t, display) && u->saved_display == u->values.display) {
+		if (settings_main_field(u->item) == offsetof(settings_t, display) && u->display == u->values.display) {
 			return SETUP_VIDEO;
 		}
 		return SETUP_SAVE;
@@ -154,7 +154,7 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 			hint = values->port != u->saved_port ? "Return saves and restarts"
 				: settings_wifi(values) ? "Return: modem settings" : "";
 		} else if (f == offsetof(settings_t, display)) {
-			hint = values->display != u->saved_display ? "Return saves and restarts" : "Return: video settings";
+			hint = values->display != u->display ? "Return changes to it, and saves" : "Return: video settings";
 		}
 		screen_puts(s, col + 1, row, hint, fg, bg);
 	}

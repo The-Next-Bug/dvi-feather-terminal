@@ -36,9 +36,8 @@ static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];
 static vtkeys_t keys;
 static settings_t settings;
 static settings_t shown; // whose palette shows
-static uint8_t display_booted;
 static uint32_t clock_base; // the time when the board's clock was 0
-static bool asking;         // whether to keep the display mode
+static bool asking;         // at the start, whether to keep the display mode
 static displayask_t ask;
 static bool key_pressed;
 static unsigned setup_requests, bells;
@@ -120,7 +119,7 @@ static void apply(const settings_t *s) {
 
 static void demo(unsigned cols, const char *what) {
 	char status[SCREEN_MAX_COLS + 1], mode[24];
-	cols = settings_display_only_80(display_booted) ? 80 : cols;
+	cols = raster_layouts() > RASTER_132 ? cols : 80;
 	snprintf(status, sizeof status, " demo | %u x 24 | %s", cols, what);
 	snprintf(mode, sizeof mode, "%ux%u", raster_width(), raster_height());
 	demo_draw(screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
@@ -286,7 +285,7 @@ static void start_terminal(void) {
 	term_init(&term, screen, 0, TERM_ROWS);
 	screen_stash_init(&stash, stash_buf, sizeof stash_buf);
 	term_set_stash(&term, &stash);
-	term_set_max_columns(&term, settings_display_only_80(display_booted) ? 80 : 132);
+	term_set_max_columns(&term, settings_display_only_80(settings.display) ? 80 : 132);
 	apply(&settings);
 	term_set_reply(&term, to_host, NULL);
 	setup_requests = term.setup_requests;
@@ -298,7 +297,7 @@ static void start_terminal(void) {
 static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	static setupflow_config_t config = {
 		.term = &term, .stash = &stash, .title = "DVI Terminal on the host", .settings = &settings,
-		.display = &display_booted, .has_dac = true, .now = harness_ms, .show = nothing, .busy = nothing,
+		.set_display = harness_set_display, .has_dac = true, .now = harness_ms, .show = nothing, .busy = nothing,
 		.restart = harness_restart, .store = store, .apply = apply, .demo = demo, .palette = palette,
 		.bell_level = bell_level, .bell = bell, .sound_level = chip_level, .sound_stereo = chip_stereo,
 		.sound_present = chip_present, .sound_attach = chip_attach, .sound_write = chip_write,
@@ -313,12 +312,12 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	if (new_board) { // in the script's mode, as if it had been saved
 		settings_defaults(&settings);
 		settings.display = harness_display();
+		settings.display_was = harness_display_was();
 		store(&settings);
 		clock_base = DATETIME_DEFAULT_DAYS * DATETIME_DAY;
 	}
 	settings_decode(flash, &settings, &seq);
-	display_booted = settings.display;
-	harness_set_display(display_booted);
+	harness_set_display(settings.display);
 	shown = settings;
 	line_used = 0;
 	call[0] = '\0';
@@ -335,7 +334,8 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	if (asking) {
 		key_pressed = false;
 		screen_init(screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
-		displayask_open(&ask, settings.display, settings.display_was, harness_ms());
+		displayask_open(&ask, settings_display_name(settings.display), settings_display_name(settings.display_was),
+			harness_ms());
 	} else {
 		start_terminal();
 	}
@@ -346,7 +346,7 @@ static void ask_pass(void) {
 	settings_t s = settings;
 	s.display_was = SETTINGS_DISPLAY_NONE;
 	if (answer == DISPLAYASK_REDRAW) {
-		displayask_draw(&ask, screen);
+		displayask_draw(&ask, screen, PALETTE_TEXT, PALETTE_BACKGROUND, settings_colors(&settings).status_bg);
 	} else if (answer == DISPLAYASK_KEEP) {
 		store(&s);
 		asking = false;
@@ -354,7 +354,9 @@ static void ask_pass(void) {
 	} else if (answer == DISPLAYASK_BACK) {
 		s.display = settings.display_was;
 		store(&s);
-		harness_restart();
+		harness_set_display(s.display);
+		asking = false;
+		start_terminal();
 	}
 }
 

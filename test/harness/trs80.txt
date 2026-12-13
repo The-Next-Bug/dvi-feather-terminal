@@ -80,16 +80,22 @@ key v
 key right
 expect "Return changes to it"
 key return
-expect "Any key keeps this display mode"
-expect "800x600  "
+expect "Display: 800x600"
+expect "Press any key to keep it."
+expect "Back to 1024x600 in 20 s"
+expect "TRS-80 TEST ROM"
+absent "TRS-80 settings"
 shot trs80-mode
-run 15000
+run 20000
 expect "No key came"
+absent "Press any key"
 expect "< 1024x600 >"
 key right
 key return
 run 100
-key right
+expect "Press any key to keep it."
+key f12
+run 100
 expect "Settings saved."
 key esc
 run 200

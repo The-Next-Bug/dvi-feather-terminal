@@ -24,6 +24,11 @@ void screen_init(screen_t *s, unsigned cols, uint8_t fg, uint8_t bg) {
 	s->reverse_rows = 0;
 }
 
+void screen_set_cols(screen_t *s, unsigned cols) {
+	s->cols = cols == 132 ? 132 : 80;
+	s->dirty = (1u << SCREEN_ROWS) - 1;
+}
+
 void screen_set_recycle(screen_t *s, void (*recycle)(void *ctx, unsigned slot, unsigned row, uint8_t fg, uint8_t bg),
 		void *ctx) {
 	s->recycle = recycle;

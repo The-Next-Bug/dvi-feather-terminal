@@ -167,4 +167,10 @@ void term_set_columns(term_t *t, unsigned cols);
 // 132, the host's too, clears the screen as ever but stays at 80.
 void term_set_max_columns(term_t *t, unsigned cols);
 
+// Show only 80 of its columns, or all cols it has again, clearing nothing:
+// for a display mode being tried, which may not stay. Not to be written to
+// with fewer shown than it has: term_set_columns first. Counts as a screen
+// reset, as the status line has another width.
+void term_show_columns(term_t *t, unsigned cols);
+
 #endif
