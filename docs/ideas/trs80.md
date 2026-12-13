@@ -225,13 +225,15 @@ them, and their keys are ORed together:
   and the sets), and a step of two cells with doubled pixels. Video memory
   is plain RAM to the CPU; the refresh reads it, as the CP/M machine's.
   Core 1 sees no difference.
-- On the output, at 1024x600: 64x16 is 1024x576 (x2, x3 lines). 80x24 of
-  8x10 only goes in whole steps to 640x480, so for this mode a second
-  font of 12x24 fills 960x576 (`gfx_cells_line` is quick at cells 12
-  wide); both leave 24 lines for a status line. The modes 640 and 720
-  wide show 8x10, lines doubled; 640x480 has no room for a status line
-  then, nor 720x400 for the picture's 480 lines: lines single there, or
-  the mode not offered.
+- The machine's own picture is 640x240 at 80x24 and 512x192 at 64x16, both
+  equally wide on its tube: pixels of 1:2 and 5:8. So 80x24 is shown as
+  640x480, the lines doubled, which is exact, and at 64x16 1024x576 (x2, x3
+  lines) is close. Where the output is larger the picture is centered.
+- **No status line in the modes of 480 lines** (640x480; user, 2026-12-13;
+  720x480 for the same reason): the picture has all of them, in both text
+  modes, so that nothing moves when a program changes between them. What
+  the status line says is then in the menu. The larger modes have one
+  below the picture. 720x400 has no room for 480 lines and is not offered.
 - **The font is ours**: misc-fixed 6x12, public domain and in the tree
   already (`assets/fonts`, the 132-column font), one column in from the
   left of the 8x12 cell, its codes put in the Model 4's order. (Terminus
@@ -242,11 +244,11 @@ them, and their keys are ORed together:
   cells, which we draw. The katakana set of the Model III and the
   first Model 4s is not counted: the international one is ours, katakana
   an option for later (user, 2026-12-13; k3o.12).
-- The 12x24 font for 80x24 is Terminus (in `assets/fonts`, OFL, as the
-  terminal's); of the Model 4's signs it lacks 31, to be doubled from the
-  8x12 ones.
-- Where 80x24 is shown in 10 lines a cell, the 8x12 font's top two are left
-  out. Text loses nothing; 27 characters (accented capitals, fractions, a
+- Later, if wanted: a 12x24 font (Terminus, which lacks 31 of the signs) to
+  fill 960x576 at 1024x600. It is a quarter too wide, its letters are not
+  the machine's 8x10, and the hi-res board's picture would not match it.
+- At 80x24 the cell has 10 lines: the 8x12 font's top two are left out.
+  Text loses nothing; 27 characters (accented capitals, fractions, a
   few signs) need a lower drawing for it. A trial picture of both sizes is in
   `~/fz80/trs80-ref/font` (`sheet.png`, `sheet.py`).
 - What we do not take: xtrs's
@@ -365,9 +367,8 @@ and the rest have no such permission: the user's own copies.
 The program as it would be, from demobox's builds of 2026-12-13 (the
 shell, USB, card, sound, video and no machine), less demobox's ROM space,
 video memory and font, plus: the core 83 KB (with its tables), ROM 14 KB,
-video 2 KB, font 8 KB (the 12x24 one, with the alternates, takes 15 KB:
-7 KB less than the table says), the lost writes' page 1 KB, the machine's
-own code 6 KB:
+video 2 KB, font 8 KB, the lost writes' page 1 KB, the machine's own code
+6 KB:
 
 | Board | demobox's `__end__` | Left with 128 KB | With 64 KB |
 |---|---|---|---|
