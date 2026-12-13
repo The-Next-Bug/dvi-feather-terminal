@@ -11,3 +11,7 @@
 /.toolchain/
 __pycache__/
 *.local.md
+
+# The user's own ROM images, for the tests that need one (roms/trs80/):
+# never published
+/roms/

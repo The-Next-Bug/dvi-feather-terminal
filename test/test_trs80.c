@@ -1,6 +1,10 @@
 // The TRS-80 (src/trs80, bd k3o.3): small programs of ours in place of its
-// ROM.
+// ROM; and, where there is one, the real ROM to BASIC's READY. That is the
+// user's own, never in the repository: roms/trs80/model4.rom, which git
+// ignores; without it the test says so.
 
+#include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "test.h"
@@ -533,6 +537,82 @@ static void test_ports(void) {
 	CHECK(v.start == 0 && !v.wide && !v.alternate);
 }
 
+// ---- the real ROM
+
+static bool load_rom(void) {
+	FILE *f = fopen(MODEL4_ROM, "rb");
+	if (!f) {
+		printf("skipped: no %s\n", MODEL4_ROM);
+		return false;
+	}
+	size_t n = fread(rom, 1, sizeof rom, f);
+	fclose(f);
+	CHECK_EQ(n, sizeof rom);
+	return n == sizeof rom;
+}
+
+static bool on_screen(const char *text) {
+	trs80_video_t v = trs80_video();
+	char screen[16 * 64 + 1];
+	for (unsigned i = 0; i < sizeof screen - 1; ++i) {
+		uint8_t c = v.mem[(v.start + i) % TRS80_VIDEO_SIZE];
+		screen[i] = c ? (char)c : ' ';
+	}
+	screen[sizeof screen - 1] = 0;
+	return strstr(screen, text) != NULL;
+}
+
+static bool wait_for(const char *text, unsigned ms) {
+	for (unsigned i = 0; i < ms && !on_screen(text); i += 10) {
+		run_ms(10);
+	}
+	return on_screen(text);
+}
+
+// Each key down for long enough to be seen by two scans, and up as long.
+static void type(const char *text) {
+	for (; *text; ++text) {
+		unsigned row = 6, bit = 0; // Enter
+		if (isupper((unsigned char)*text)) {
+			row = (unsigned)(*text - '@') / 8;
+			bit = (unsigned)(*text - '@') % 8;
+		} else if (isdigit((unsigned char)*text)) {
+			row = 4 + (unsigned)(*text - '0') / 8;
+			bit = (unsigned)(*text - '0') % 8;
+		} else if (*text == '-') {
+			row = 5;
+			bit = 5;
+		} else if (*text == ' ') {
+			bit = 7;
+		}
+		trs80_key_row(row, (uint8_t)(1u << bit));
+		run_ms(70);
+		trs80_key_row(row, 0);
+		run_ms(70);
+	}
+}
+
+static void test_rom_to_ready(void) {
+	if (!load_rom()) {
+		return;
+	}
+	for (unsigned ram_kb = 64; ram_kb <= 128; ram_kb += 64) {
+		trs80_start(&(trs80_config_t){.clock_us = clock_us, .rom = rom, .ram = ram, .ram_kb = ram_kb});
+		CHECK(wait_for("Cass ?", 3000));
+		type("\n");
+		CHECK(wait_for("Memory Size?", 3000));
+		CHECK(!on_screen("READY"));
+		type("\n");
+		CHECK(wait_for("READY", 3000));
+		type("PRINT 99-57\n");
+		CHECK(wait_for(" 42 ", 3000));
+		trs80_reset();
+		run_ms(10);
+		CHECK(wait_for("Cass ?", 3000));
+		CHECK(!on_screen("READY"));
+	}
+}
+
 int main(void) {
 	RUN(test_cpu_runs);
 	RUN(test_unknown_opcodes);
@@ -550,5 +630,6 @@ int main(void) {
 	RUN(test_nmi_mask);
 	RUN(test_speed);
 	RUN(test_ports);
+	RUN(test_rom_to_ready);
 	return tests_done();
 }
