@@ -65,6 +65,7 @@ unit_test(runner dvt_runner)
 # Never with dvt_machine: both have z80pack's CPU, whose state is globals.
 unit_test(trs80 dvt_trs80)
 unit_test(trs80_picture dvt_trs80 dvt_screen)
+unit_test(trs80_keyboard dvt_trs80)
 # The user's own ROM, if it is there: roms/ is ignored by git.
 target_compile_definitions(test_trs80 PRIVATE
   MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../roms/trs80/model4.rom")

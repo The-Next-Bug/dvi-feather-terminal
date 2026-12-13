@@ -124,6 +124,7 @@ static void on_frame(void) {
 	m.odd_frame = !m.odd_frame;
 	if (m.odd_frame || (m.mode & MODE_FAST)) {
 		trs80_int(TRS80_INT_TIMER, true);
+		trs80_keyboard_tick();
 	}
 }
 
@@ -156,6 +157,10 @@ static BYTE timer_in(void) {
 
 uint32_t trs80_khz(void) {
 	return m.mode & MODE_FAST ? FAST_KHZ : SLOW_KHZ;
+}
+
+uint64_t trs80_time_ns(void) {
+	return runner_time(&m.runner, m.running ? (uint32_t)(T - m.run_T) : 0);
 }
 
 static void on_speed(void) {
@@ -261,6 +266,7 @@ void trs80_start(const trs80_config_t *config) {
 	runner_at(&m.runner, &m.frame, FRAME_NS, FRAME_NS);
 	f_value = 0; // z80pack's own speed limit: the runner's is used
 	trs80_memory_init(config);
+	trs80_keyboard_init();
 	init_cpu();
 	trs80_cold_boot();
 }

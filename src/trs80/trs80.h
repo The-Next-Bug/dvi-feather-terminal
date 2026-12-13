@@ -11,6 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "hidkeys.h"
+
 #define TRS80_ROM_SIZE 0x3800u
 #define TRS80_VIDEO_SIZE 2048u // two pages of 64x16, or 80x24
 
@@ -33,9 +35,11 @@ void trs80_cold_boot(void);
 // Run what is due, for at most about max_us; never waits.
 void trs80_run(uint32_t max_us);
 
-// The keys down in a row (0-7) of the matrix, until the next call for it.
-// What key is where: docs/ideas/trs80.md, section 3.
-void trs80_key_row(unsigned row, uint8_t keys);
+// A USB key goes down or up (hidkeys.h's key_event_fn). Between runs. Keys go
+// by what they type on a US keyboard; Esc is Break, Home and Num Lock
+// Clear, Backspace left. The program sees the changes one after the other,
+// each when it has had time to see the last (trs80_keyboard.c).
+void trs80_key(void *ctx, const key_event_t *ev);
 
 // The picture, as the program set it last.
 typedef struct {

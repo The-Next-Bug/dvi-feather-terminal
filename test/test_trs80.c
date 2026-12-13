@@ -3,12 +3,12 @@
 // user's own, never in the repository: roms/trs80/model4.rom, which git
 // ignores; without it the test says so.
 
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "test.h"
 #include "trs80_internal.h"
+#include "trs80_typing.h"
 
 static uint8_t rom[TRS80_ROM_SIZE], ram[128 * 1024];
 static uint64_t now_us;
@@ -17,12 +17,17 @@ static uint64_t clock_us(void) {
 	return now_us;
 }
 
+static uint8_t keys_down[8]; // the matrix, from the start on
+
 // The machine switched on with that program at 0000.
 static void boot_kb(unsigned ram_kb, const uint8_t *code, size_t size) {
 	memset(rom, 0xff, sizeof rom);
 	memcpy(rom, code, size);
 	memset(ram, 0xee, sizeof ram);
 	trs80_start(&(trs80_config_t){.clock_us = clock_us, .rom = rom, .ram = ram, .ram_kb = ram_kb});
+	for (unsigned row = 0; row < 8; ++row) {
+		trs80_key_row(row, keys_down[row]);
+	}
 }
 
 #define BOOT(...) do { \
@@ -137,8 +142,8 @@ static void run_moved(unsigned ram_kb) {
 }
 
 static void test_map_iii(void) {
-	trs80_key_row(0, 0x01);
-	trs80_key_row(3, 0x80);
+	keys_down[0] = 0x01;
+	keys_down[3] = 0x80;
 	store(0x0123, 0x11); // the ROM: lost
 	store(0x3801, 0x22); // the keyboard: lost
 	store(0x3c05, 0x33); // the video
@@ -163,13 +168,13 @@ static void test_map_iii(void) {
 	CHECK_EQ(ram[0xffff], 0x55);
 	static const uint8_t want[] = {0x81, 0x01, 0x80, 0x00, 0x30, 0x30, 0xff, 0x33};
 	CHECK(memcmp(ram + 0xa000, want, sizeof want) == 0);
-	trs80_key_row(0, 0);
-	trs80_key_row(3, 0);
+	keys_down[0] = 0;
+	keys_down[3] = 0;
 }
 
 // Map 1: RAM in the ROM's place, the keyboard and video where they were.
 static void test_map_iii_ram(void) {
-	trs80_key_row(0, 0x04);
+	keys_down[0] = 0x04;
 	out84(0x01);
 	store(0x0000, 0x11);
 	store(0x37e8, 0x22);
@@ -186,12 +191,12 @@ static void test_map_iii_ram(void) {
 	CHECK_EQ(ram[0x3c00], 0);
 	static const uint8_t want[] = {0x11, 0x22, 0x04, 0x33, 0x31};
 	CHECK(memcmp(ram + 0xa000, want, sizeof want) == 0);
-	trs80_key_row(0, 0);
+	keys_down[0] = 0;
 }
 
 // Maps 2 and 3, straight from one to the other and by way of 0.
 static void test_map_4(void) {
-	trs80_key_row(1, 0x02);
+	keys_down[1] = 0x02;
 	out84(0x86); // 80x24, the pages in order
 	store(0xf800, 0x11);
 	store(0xffff, 0x22);
@@ -221,7 +226,7 @@ static void test_map_4(void) {
 	CHECK_EQ(ram[0x3800], 0x44);
 	CHECK_EQ(ram[0xffff], 0x88);
 	CHECK(trs80_video().cols80 && trs80_video().inverse);
-	trs80_key_row(1, 0);
+	keys_down[1] = 0;
 }
 
 // Bit 7: which page is at 3C00, and the two in the other order in map 2.
@@ -267,7 +272,7 @@ static void banks_low(void) {
 }
 
 static void test_banks_low(void) {
-	trs80_key_row(0, 0x10);
+	keys_down[0] = 0x10;
 	banks_low();
 	run_moved(128);
 	CHECK_EQ(ram[0x1000], 0x11);
@@ -288,7 +293,7 @@ static void test_banks_low(void) {
 	CHECK_EQ(ram[0x7fff], 0x44);
 	CHECK_EQ(ram[0x5000], 0x77);
 	CHECK_EQ(ram[0x11000], 0xee); // not its memory
-	trs80_key_row(0, 0);
+	keys_down[0] = 0;
 }
 
 // At 8000-FFFF, from a program in the RAM below.
@@ -569,27 +574,16 @@ static bool wait_for(const char *text, unsigned ms) {
 	return on_screen(text);
 }
 
-// Each key down for long enough to be seen by two scans, and up as long.
+// All of it at once: the keyboard's queue hands it on.
 static void type(const char *text) {
 	for (; *text; ++text) {
-		unsigned row = 6, bit = 0; // Enter
-		if (isupper((unsigned char)*text)) {
-			row = (unsigned)(*text - '@') / 8;
-			bit = (unsigned)(*text - '@') % 8;
-		} else if (isdigit((unsigned char)*text)) {
-			row = 4 + (unsigned)(*text - '0') / 8;
-			bit = (unsigned)(*text - '0') % 8;
-		} else if (*text == '-') {
-			row = 5;
-			bit = 5;
-		} else if (*text == ' ') {
-			bit = 7;
-		}
-		trs80_key_row(row, (uint8_t)(1u << bit));
-		run_ms(70);
-		trs80_key_row(row, 0);
-		run_ms(70);
+		bool shift;
+		const uint8_t usage = usage_of(*text, &shift);
+		event(SHIFT, shift);
+		event(usage, true);
+		event(usage, false);
 	}
+	event(SHIFT, false);
 }
 
 static void test_rom_to_ready(void) {
@@ -606,6 +600,14 @@ static void test_rom_to_ready(void) {
 		CHECK(wait_for("READY", 3000));
 		type("PRINT 99-57\n");
 		CHECK(wait_for(" 42 ", 3000));
+		type("? CHR$(34); (2+3)*4\n");
+		CHECK(wait_for("\" 20 ", 4000));
+		type("rem Abc\n");
+		CHECK(wait_for("REM ABC", 3000));
+		event(0x39, true); // Caps Lock, which is on at first
+		event(0x39, false);
+		type("rem Abc\n");
+		CHECK(wait_for("rem Abc", 3000));
 		trs80_reset();
 		run_ms(10);
 		CHECK(wait_for("Cass ?", 3000));

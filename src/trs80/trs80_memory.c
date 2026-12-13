@@ -20,22 +20,9 @@ static unsigned ram_size;
 static uint8_t lost[PAGE_SIZE]; // written to, never read: the ROM's and keyboard's writes
 uint8_t trs80_video_ram[TRS80_VIDEO_SIZE];
 
-// The keyboard, the only device in the memory: the rows address bits 0-7
-// pick, ORed together.
-static uint8_t key_rows[8];
-
-void trs80_key_row(unsigned row, uint8_t keys) {
-	key_rows[row] = keys;
-}
-
+// The keyboard, the only device in the memory: address bits 0-7 pick rows.
 BYTE mem_device_read(WORD addr) {
-	BYTE keys = 0;
-	for (unsigned row = 0; row < 8; ++row) {
-		if (addr >> row & 1) {
-			keys |= key_rows[row];
-		}
-	}
-	return keys;
+	return trs80_keyboard_read((uint8_t)addr);
 }
 
 // The pages of addresses from .. to - 1: `memory` read there and, if

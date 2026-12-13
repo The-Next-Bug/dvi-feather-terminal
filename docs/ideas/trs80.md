@@ -210,9 +210,13 @@ them, and their keys are ORed together:
   as Kesteloot's, in the machine's time (free running it would be
   shorter: in cycles).
 - A change nobody looks at must not wait forever (games that never read a
-  row): xtrs gives up after 3 timer interrupts.
+  row): xtrs gives up after 3 timer interrupts, and so do we. Shift and
+  Ctrl, which the ROM looks at only with another key down, are not waited
+  for: they come 20,000 cycles (10 ms at 2 MHz) before the key.
 - Chosen here: Esc is Break, Home (and the keypad's Num Lock/Clear) is
-  Clear, Backspace is left. The menu stays Ctrl+Alt+Del held.
+  Clear, Backspace is left, Tab right. The menu stays Ctrl+Alt+Del held. The
+  Model 4's ROM passes over the characters the keyboard has no key for
+  ([ \ ] ^ _ and their shifted ones); LS-DOS is said to take them.
 
 ## 4. The picture
 

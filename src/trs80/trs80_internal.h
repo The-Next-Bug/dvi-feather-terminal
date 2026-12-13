@@ -33,4 +33,15 @@ void trs80_int(uint8_t bit, bool up);
 #define TRS80_NMI_MOTOR_OFF 0x40 // the drives' motor stopped
 void trs80_nmi(uint8_t bit, bool up);
 
+// The machine's time, also within a run.
+uint64_t trs80_time_ns(void);
+
+// The keyboard: no key down; the keys of these rows (a bit each) ORed
+// together, as the CPU reads them; a timer interrupt went by.
+void trs80_keyboard_init(void);
+uint8_t trs80_keyboard_read(uint8_t rows);
+void trs80_keyboard_tick(void);
+// The matrix itself, for the tests: row 0-7 has these keys down at once.
+void trs80_key_row(unsigned row, uint8_t down);
+
 #endif
