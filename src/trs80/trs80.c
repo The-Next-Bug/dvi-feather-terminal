@@ -115,7 +115,7 @@ void trs80_nmi(uint8_t bit, bool up) {
 }
 
 #define MODE_FAST 0x40      // port ECh: 4 MHz
-#define MODE_ALTERNATE 0x08 // the alternate characters
+#define MODE_SPECIAL 0x08   // C0-FF: the special characters, else the alternate ones
 #define MODE_WIDE 0x04
 #define MODE_READ 0x7e      // its bits read back at port FFh
 
@@ -229,7 +229,7 @@ trs80_video_t trs80_video(void) {
 		.start = (uint16_t)((m.crtc[12] << 8 | m.crtc[13]) % TRS80_VIDEO_SIZE),
 		.inverse = m.options & OPT_INVERSE,
 		.wide = m.mode & MODE_WIDE,
-		.alternate = m.mode & MODE_ALTERNATE,
+		.alternate = !(m.mode & MODE_SPECIAL),
 	};
 }
 

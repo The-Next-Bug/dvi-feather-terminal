@@ -13,7 +13,7 @@ picosim.
 | Component | License |
 |---|---|
 | Terminus Font (the 80-column fonts) | SIL Open Font License 1.1 (`assets/fonts/Terminus-OFL.txt`); the tables generated from it stay under it |
-| misc-fixed 6x12 (the 132-column font) | public domain |
+| misc-fixed 6x12 (the 132-column font, and the TRS-80's characters) | public domain |
 | pico-sdk | BSD-3-Clause; its CMSIS headers Apache-2.0 |
 | TinyUSB | MIT |
 | z80pack (the Z80 core, picosim, z80asm) | MIT; its CPU core's `log.h` Apache-2.0 |

@@ -1,6 +1,7 @@
 # The TRS-80 Model 4 (bd k3o; docs/ideas/trs80.md): trs80.c, the machine
-# around z80pack's Z80 core (lib/z80pack, vendored, MIT), and trs80_memory.c,
-# its memory. Portable, host-tested (test/test_trs80.c).
+# around z80pack's Z80 core (lib/z80pack, vendored, MIT), trs80_memory.c, its
+# memory, and trs80_picture.c, its screen, with the character generator
+# font_gen.py makes. Portable, host-tested (test/test_trs80.c).
 
 # The core in a second configuration, our sim*.h in z80pack/: src/machine's
 # is the CP/M machine's. Its CPU state is globals (A, B, PC, ...), so a
@@ -23,7 +24,18 @@ target_include_directories(dvt_trs80_z80pack PUBLIC
   ${Z80PACK_DIR}/z80core)
 dvt_compile_options(dvt_trs80_z80pack THIRD_PARTY)
 
-add_library(dvt_trs80 STATIC trs80.c trs80_memory.c)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(FONTS "${CMAKE_CURRENT_LIST_DIR}/../../assets/fonts")
+set(TRS80_FONT "${CMAKE_CURRENT_BINARY_DIR}/trs80_font.c")
+add_custom_command(
+  OUTPUT ${TRS80_FONT}
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/font_gen.py
+          ${FONTS}/misc-fixed-6x12.bdf ${FONTS}/trs80-glyphs.txt ${TRS80_FONT}
+  DEPENDS font_gen.py ../render/font_gen.py ${FONTS}/misc-fixed-6x12.bdf ${FONTS}/trs80-glyphs.txt
+  COMMENT "Generating the TRS-80's character generator"
+  VERBATIM)
+
+add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_picture.c ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_trs80 PRIVATE dvt_runner dvt_trs80_z80pack)
+target_link_libraries(dvt_trs80 PUBLIC dvt_gfx PRIVATE dvt_runner dvt_screen dvt_trs80_z80pack)
 dvt_compile_options(dvt_trs80)

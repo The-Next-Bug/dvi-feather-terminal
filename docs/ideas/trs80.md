@@ -63,7 +63,7 @@ the ROM, keyboard and video is there and appears in the other maps.
 | 90 (-93) | bit 0: the speaker | |
 | E0 | interrupts let through: 0-1 cassette edges, 2 timer, 3 I/O bus, 4-6 serial port | the latch, active low: 0 is pending |
 | E4 (-E7) | NMIs let through: 7 controller's INTRQ, 6 motor off | the same, active low; bit 5 the reset button |
-| EC (-EF) | 1 cassette motor, 2 wide characters, 3 alternate characters, 4 I/O bus, 5 video waits, 6 4 MHz | any read takes back the timer's interrupt |
+| EC (-EF) | 1 cassette motor, 2 wide characters, 3 the special characters at C0-FF (0: the alternate ones), 4 I/O bus, 5 video waits, 6 4 MHz | any read takes back the timer's interrupt |
 | F0-F3 | the controller: command, track, sector, data | status, track, sector, data |
 | F4 (-F7) | 0-3 drive, 4 side, 5 precompensation, 6 wait, 7 double density | |
 | F8 (-FB) | the printer's data | its status (30h: ready) |
@@ -220,12 +220,14 @@ them, and their keys are ORed together:
   doubled. In both the wide mode (EC bit 2) shows every other cell at
   twice the width.
 - Codes 80-BF are the 2x3 blocks, bit 0 the top left. C0-FF are special
-  characters, or with EC bit 3 the alternate set (Japanese on older
+  characters, or with EC bit 3 at 0 the alternate set (Japanese on older
   generators, accents on newer). With inverse video on (84h bit 3), 80-FF
   are 00-7F inverted instead.
-- `gfx_cells` does this but for two things its refresh lacks: a table of
-  256 glyphs and attributes in place of `attr` alone (for inverse video
-  and the sets), and a step of two cells with doubled pixels. Video memory
+  (Tandy's manual says it the other way round; both emulators have it so,
+  and the ROM, which starts with the special characters, sets the bit.)
+- `gfx_cells` does this (k3o.4), with a table of what each code shows
+  (glyph and attribute, for inverse video and the sets); wide characters
+  are a step of two bytes and twice the scale. Video memory
   is plain RAM to the CPU; the refresh reads it, as the CP/M machine's.
   Core 1 sees no difference.
 - The machine's own picture is 640x240 at 80x24 and 512x192 at 64x16, both
@@ -252,7 +254,8 @@ them, and their keys are ORed together:
   the machine's 8x10, and the hi-res board's picture would not match it.
 - At 80x24 the cell has 10 lines: the 8x12 font's top two are left out.
   Text loses nothing; 27 characters (accented capitals, fractions, a
-  few signs) need a lower drawing for it. A trial picture of both sizes is in
+  few signs) are pressed into it: an empty line or a repeated one goes
+  (`src/trs80/font_gen.py`). A trial picture of both sizes is in
   `~/fz80/trs80-ref/font` (`sheet.png`, `sheet.py`).
 - What we do not take: xtrs's
   `trs_chars.c` is partly dumps of the generator ROMs ("exact dumps of two

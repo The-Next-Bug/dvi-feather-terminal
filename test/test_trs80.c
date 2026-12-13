@@ -523,7 +523,7 @@ static void test_ports(void) {
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		0x88, 12, 0x89, 0x0c,   // 0027: the picture starts at 0C05, so 405
 		0x8a, 13, 0x8b, 0x05,
-		0xef, 0x8d,             // EC: wide, alternate
+		0xef, 0x8d,             // EC: wide, special characters
 		0xe3, 0x00,
 		0xf0, 0xe8, 0xc0, 0x84, 0xe4, 0xf8, 0xfb, 0xff, 0xfc, 0x00);
 	run_ms(5);
@@ -531,10 +531,10 @@ static void test_ports(void) {
 	CHECK(memcmp(ram + 0x9000, want, sizeof want) == 0);
 	trs80_video_t v = trs80_video();
 	CHECK_EQ(v.start, 0x405);
-	CHECK(v.wide && v.alternate && !v.inverse);
+	CHECK(v.wide && !v.alternate && !v.inverse);
 	trs80_reset();
 	v = trs80_video();
-	CHECK(v.start == 0 && !v.wide && !v.alternate);
+	CHECK(v.start == 0 && !v.wide && v.alternate);
 }
 
 // ---- the real ROM
