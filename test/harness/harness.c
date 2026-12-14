@@ -354,6 +354,9 @@ static void pass(void) {
 		shell_pass();
 	}
 	++frames;
+	if (running && guest.frame) { // as core 1 does for every frame
+		guest.frame(guest.ctx, frames);
+	}
 	if (now_us < end) {
 		now_us = end;
 	}
