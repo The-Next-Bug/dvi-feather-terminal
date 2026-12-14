@@ -1,0 +1,17 @@
+# LS-DOS 6.3.1 (trs80-lsdos.txt) on a TRS-80 with 64 KB: one 32 KB bank, the
+# one at 8000, is all there is.
+machine trs80-64k
+mode 640x480
+card model4.rom=MODEL4.ROM lsdos.dmk=LSDOS.DMK
+disk 0 LSDOS
+key return
+wait "Date MM/DD/YY ?" 6000
+run 200
+type "12/13/91"
+key return
+wait "Time HH:MM:SS ?" 2000
+key return
+wait "LS-DOS Ready" 3000
+type "memory"
+key return
+wait "32K Banks avail = 01/01" 4000

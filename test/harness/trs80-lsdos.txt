@@ -1,0 +1,98 @@
+# LS-DOS 6.3.1, the Model 4's own system, on the TRS-80 with the real ROM:
+# 80x24 at 4 MHz, its memory banks, a blank disk formatted with two sides,
+# the system copied to another and booted from there, and back to the Model
+# III's mode by a reset. Run by ctest where the user's own
+# roms/trs80/model4.rom is, and lsdos.dmk, the system's disk as
+# tools/trs80disk.py converts it.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM lsdos.dmk=LSDOS.DMK
+disk 0 LSDOS
+disk 1 COPY 40x1
+disk 2 DATA 80x2
+
+key return
+wait "Date MM/DD/YY ?" 6000
+run 200
+type "12/13/91"
+key return
+wait "Fri, Dec 13, 1991" 1000
+wait "Time HH:MM:SS ?" 1000
+type "10:11:12"
+key return
+wait "LS-DOS Ready" 3000
+shot trs80-lsdos
+type "time"
+key return
+wait "10:11:1" 3000
+type "device"
+key return
+wait "Floppy #2, Cyls= 40" 6000
+expect "[LSDOS631]"
+type "memory"
+key return
+wait "32K Banks avail = 03/03" 4000
+type "system (drive=2,enable)"
+key return
+run 1000
+type "format :2 (sides=2,cyl=80,q=n,abs)"
+key return
+wait "Formatting complete" 120000
+wait "LS-DOS Ready" 1000
+run 500
+type "free :2"
+key return
+wait "1 Position =  1.50K" 5000
+expect "DATADISK"
+expect "709.50K/  720.00K"
+expect "Heads = 2   Density = DOUBLE"
+
+# Copied and booted from the copy
+type "cls"
+key return
+run 500
+type "format :1 (q=n,abs)"
+key return
+wait "Formatting complete" 60000
+run 1000
+type "cls"
+key return
+run 500
+type "backup :0 :1"
+key return
+wait "Are you sure you want to backup to it" 5000
+type "y"
+key return
+wait "Backup complete" 120000
+run 1000
+hold ctrl+alt+del 2100
+key d
+key down
+key left
+key return
+run 200
+expect "1: < none "
+key left
+key return
+run 200
+expect "0: < COPY "
+key esc
+key w
+wait "Time HH:MM:SS ?" 8000 # it remembers the date
+run 200
+key return
+wait "LS-DOS Ready" 3000
+type "free :0"
+key return
+wait "LSDOS631  12/13/91" 5000
+
+# Without a disk the ROM goes on to BASIC
+hold ctrl+alt+del 2100
+key d
+key left
+key return
+run 200
+expect "0: < none "
+key esc
+key w
+wait "Cass ?" 3000

@@ -32,9 +32,14 @@ static const harness_machine_t demobox = {
 
 // The TRS-80 (apps/trs80), its ROM the user's own or the test's
 // (trs80_rom.py).
+static uint8_t trs80_ram[128 * 1024];
+
 static void trs80_switch_on(uint64_t (*clock_us)(void)) {
-	static uint8_t ram[128 * 1024];
-	model4_start(clock_us, ram, sizeof ram / 1024);
+	model4_start(clock_us, trs80_ram, 128);
+}
+
+static void trs80_64_switch_on(uint64_t (*clock_us)(void)) {
+	model4_start(clock_us, trs80_ram, 64);
 }
 
 static void trs80_apply(void) {
@@ -95,23 +100,26 @@ static const optionpanel_program_t trs80_options = {
 	.save = trs80_save,
 };
 
-static const harness_machine_t trs80 = {
-	.name = "trs80",
-	.machine = &model4_machine,
-	.disks = &model4_disks,
-	.files = TRS80_ROMS,
-	.start = trs80_switch_on,
-	.video = trs80_guest,
-	.status = model4_status_shown,
-	.options = &trs80_options,
-	.power_on = trs80_power_on,
-	.run = trs80_pass,
-	.key = trs80_key,
-	.character = trs80_picture_char,
-	.cols = 80,
-	.rows = 24,
-};
+// As its RAM is BOARD_TRS80_RAM_KB.
+#define TRS80_MACHINE(NAME, START) { \
+	.name = NAME, \
+	.machine = &model4_machine, \
+	.disks = &model4_disks, \
+	.files = TRS80_ROMS, \
+	.start = START, \
+	.video = trs80_guest, \
+	.status = model4_status_shown, \
+	.options = &trs80_options, \
+	.power_on = trs80_power_on, \
+	.run = trs80_pass, \
+	.key = trs80_key, \
+	.character = trs80_picture_char, \
+	.cols = 80, \
+	.rows = 24, \
+}
+static const harness_machine_t trs80 = TRS80_MACHINE("trs80", trs80_switch_on);
+static const harness_machine_t trs80_64 = TRS80_MACHINE("trs80-64k", trs80_64_switch_on);
 
 static const harness_machine_t terminal = {.name = "terminal", .program = &terminal_program, .files = "."};
 
-const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &terminal, NULL};
+const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &trs80_64, &terminal, NULL};

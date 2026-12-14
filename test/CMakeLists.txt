@@ -177,10 +177,11 @@ add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/tr
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
 # With the user's own ROM and system disks, where there are any.
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../roms/trs80")
-foreach(_t basic ldos)
+foreach(_t basic ldos lsdos lsdos-64k)
   set(_needs model4.rom)
   if(NOT _t STREQUAL basic)
-    list(APPEND _needs ${_t}.dmk)
+    string(REPLACE -64k "" _disk ${_t})
+    list(APPEND _needs ${_disk}.dmk)
   endif()
   set(_missing ${_needs})
   foreach(_f ${_needs})
