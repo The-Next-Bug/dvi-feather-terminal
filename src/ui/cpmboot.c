@@ -15,7 +15,7 @@
 #define LIST_ROWS (CRASH_ROW - LIST_ROW)
 
 static const cpmboot_config_t *cfg;
-static bool up;
+static bool up, paused;
 static uint32_t deadline, redraw;
 
 // ---- the card
@@ -58,11 +58,15 @@ static const char *no_boot(void) {
 	if (drives_name(0)) {
 		return NULL;
 	}
-	if (!cfg->card_info() && !drives_ramdisk_format()) {
-		return "No SD card: put one in, then F12, D, C looks again";
-	}
-	if (cfg->card_info() && !diskcard_mounted()) {
+	switch (diskcard_state()) {
+	case DISKCARD_NONE:
+		return "No SD card: best put in with the power off; else F12, D, C looks again";
+	case DISKCARD_NO_FAT:
 		return "No FAT file system on the card: F12, D, F formats it";
+	case DISKCARD_UNREADABLE:
+		return "The SD card cannot be read: put it in again with the power off";
+	default:
+		break;
 	}
 	static char names[2][DRIVES_NAME_MAX + 1];
 	const unsigned blank = drives_ramdisk_format() ? 1 : 0; // the RAM disk is always there
@@ -89,15 +93,21 @@ static void draw(uint32_t now_ms) {
 		put_row(SAY_ROW, missing, PALETTE_BOLD_TEXT);
 		put_row(SAY_ROW + 1, "F12 SET-UP   F12, D: the disks and the card", PALETTE_TEXT);
 	} else {
-		snprintf(text, sizeof text, "Booting from A: %s in %u s", drives_name(0),
-			(unsigned)((deadline - now_ms + 999) / 1000));
+		if (paused) {
+			snprintf(text, sizeof text, "Paused: A: is %s", drives_name(0));
+		} else {
+			snprintf(text, sizeof text, "Booting from A: %s in %u s", drives_name(0),
+				(unsigned)((deadline - now_ms + 999) / 1000));
+		}
 		put_row(SAY_ROW, text, PALETTE_BOLD_TEXT);
-		put_row(SAY_ROW + 1, "Any key boots now   F12 SET-UP   F12, D: the disks and the card", PALETTE_TEXT);
+		put_row(SAY_ROW + 1, paused ? "Space goes on   Another key boots now   F12 SET-UP   F12, D: disks and card"
+			: "Space waits   Another key boots now   F12 SET-UP   F12, D: disks and card", PALETTE_TEXT);
 	}
 	redraw = now_ms + HWLIST_REFRESH_MS;
 }
 
 void cpmboot_show(uint32_t now_ms) {
+	paused = paused && up; // SET-UP was over it
 	up = true;
 	deadline = now_ms + CPMBOOT_WAIT_MS;
 	for (unsigned r = 0; r < CPMBOOT_ROWS; ++r) {
@@ -121,9 +131,15 @@ void cpmboot_end(void) {
 	up = false;
 }
 
-bool cpmboot_poll(bool key, uint32_t now_ms) {
-	if (drives_name(0) && (key || (int32_t)(now_ms - deadline) >= 0)) {
-		return true;
+bool cpmboot_poll(int key, uint32_t now_ms) {
+	if (drives_name(0)) {
+		if (key == ' ') {
+			paused = !paused;
+			deadline = now_ms + CPMBOOT_WAIT_MS;
+			redraw = now_ms;
+		} else if (key != CPMBOOT_NO_KEY || (!paused && (int32_t)(now_ms - deadline) >= 0)) {
+			return true;
+		}
 	}
 	if ((int32_t)(now_ms - redraw) >= 0) {
 		draw(now_ms);
@@ -133,6 +149,7 @@ bool cpmboot_poll(bool key, uint32_t now_ms) {
 
 void cpmboot_init(const cpmboot_config_t *config, uint32_t now_ms) {
 	cfg = config;
+	up = false;
 	card_config.card_pins = config->card_pins;
 	diskcard_init(&card_config);
 	diskcard_mount();

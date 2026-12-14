@@ -39,7 +39,12 @@ bool fw_stick(void) {
 
 bool fw_mount(char *info, size_t n) {
 	if (cpm.on) {
-		return true;
+		// Put in since the start, maybe: nothing is open on it yet.
+		if (diskcard_mounted() || diskcard_mount()) {
+			return true;
+		}
+		diskcard_found(info, n);
+		return false;
 	}
 	FRESULT r = f_mount(diskcard_fs(), "", 1);
 	if (r == FR_OK) {

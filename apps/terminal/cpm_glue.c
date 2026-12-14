@@ -185,7 +185,7 @@ void cpm_step(void) {
 				cpm_stop(machine_stop_reason());
 			}
 		} else {
-			const bool key = cpm.key_tail != cpm.key_head;
+			const int key = cpm.key_tail != cpm.key_head ? cpm.keys[cpm.key_tail % CPM_KEY_QUEUE] : CPMBOOT_NO_KEY;
 			cpm.key_tail = cpm.key_head;
 			if (cpmboot_shown() && cpmboot_poll(key, now)) {
 				cpm_boot(NULL);

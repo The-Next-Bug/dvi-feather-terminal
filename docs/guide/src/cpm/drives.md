@@ -62,7 +62,7 @@ Tab again goes back to the drives.
 | **D**, Delete | delete the disk and everything on it (after **Y**). A mounted disk is unmounted first; drive sets naming it leave it out from then on |
 | **I** | install the [built-in disks](#the-built-in-disks-i) on the card |
 | **F** | [format the card](#formatting-the-card-f) |
-| **C** | look at the card again, put in or changed since; also on the drives' page. It may be another card, with other disks under the running CP/M, so the machine stops when SET-UP closes: **F11** starts it again |
+| **C** | look at the card again, put in or changed since; also on the drives' page. It may be another card, with other disks under the running CP/M, so the machine stops when SET-UP closes: **F11** starts it again. Cards are better changed [with the power off](start.md) |
 | Esc | back to SET-UP |
 
 The RAM disk can be neither renamed nor deleted. Deleting a disk CP/M is

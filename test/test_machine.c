@@ -818,7 +818,7 @@ static void test_start_format(void) {
 	start_screen(0);
 	CHECK(boot_has("RAM, 64 MB, no FAT file system on it"));
 	CHECK(boot_has("No FAT file system on the card: F12, D, F formats it"));
-	CHECK(!cpmboot_poll(true, 0) && !cpmboot_poll(false, CPMBOOT_WAIT_MS)); // nothing to boot
+	CHECK(!cpmboot_poll('\r', 0) && !cpmboot_poll(CPMBOOT_NO_KEY, CPMBOOT_WAIT_MS)); // nothing to boot
 	CHECK_EQ(screen_len, 0);
 	drivepanel_t *p = &card_panel;
 	drivepanel_open(p, &cpm_drivepanel);
@@ -877,6 +877,51 @@ static void test_start_format(void) {
 	CHECK(strstr(screen, "*** The card or its disks changed\r\n    No disks on the card: F12, D, I") != NULL);
 	CHECK(strstr(screen, "F11 resets the machine, F12 is SET-UP\r\n") != NULL);
 	CHECK(lines_fit());
+}
+
+// No card at the start, and one put in later: it is not there until C looks,
+// whatever lists the disks meanwhile (FatFs would mount it by itself, and the
+// screen said it had no file system; bd 09z). With a RAM disk too.
+static void test_start_late_card(void) {
+	let_go();
+	drives_unmount_all();
+	f_unmount("");
+	diskio_ram_init(VOLUME_SECTORS);
+	static uint8_t work[4096];
+	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
+	CHECK_EQ(f_mkfs("", &opt, work, sizeof work), FR_OK);
+	diskio_ram_pull(true);
+	uint8_t *memory = malloc(drives_geometry(DRIVES_FLOPPY)->size);
+	drives_set_ramdisk(memory, DRIVES_FLOPPY);
+
+	machine_init(&host_platform);
+	start_screen(0);
+	CHECK(boot_has("none found (GP4-7)") && boot_has("No SD card: best put in with the power off"));
+	diskio_ram_pull(false);
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, HWLIST_REFRESH_MS));
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 2 * HWLIST_REFRESH_MS));
+	CHECK(boot_has("none found (GP4-7)") && !boot_has("No FAT file system"));
+	drivepanel_open(&card_panel, &cpm_drivepanel);
+	CHECK_EQ(diskcard_state(), DISKCARD_NONE);
+	CHECK_EQ(diskcard_fs()->fs_type, 0);
+	CHECK_EQ(panel_keys(&card_panel, "c"), DRIVEPANEL_LOOK_AGAIN);
+	drivepanel_look_again(&card_panel);
+	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "SD card: RAM, 64 MB, FAT32"));
+	cpmboot_show(5000);
+	CHECK(boot_has("RAM, 64 MB, FAT32") && boot_has("No disks on the card: F12, D, I"));
+
+	// One that answers but cannot be read is not to be formatted.
+	drives_unmount_all();
+	diskio_ram_fail_reads(true);
+	CHECK(!diskcard_mount());
+	CHECK_EQ(diskcard_state(), DISKCARD_UNREADABLE);
+	cpmboot_show(6000);
+	CHECK(boot_has("cannot be read (error 1)") && boot_has("The SD card cannot be read: put it in again"));
+	CHECK(!boot_has("formats"));
+	diskio_ram_fail_reads(false);
+	drives_set_ramdisk(NULL, DRIVES_NONE);
+	free(memory);
+	cpmboot_end();
 }
 
 // A blank card: the start screen points at the panel's I, which mounts the new
@@ -1108,13 +1153,24 @@ static void test_start_boot(void) {
 	start_screen(1000);
 	CHECK(cpmboot_shown() && boot_has("The terminal") && !boot_has("last run"));
 	CHECK(boot_has("Booting from A: CPM22 in 3 s") && !boot_screen.cursor_visible);
-	CHECK(!cpmboot_poll(false, 1000 + CPMBOOT_WAIT_MS - 1));
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 1000 + CPMBOOT_WAIT_MS - 1));
 	CHECK(boot_has("in 1 s"));
-	CHECK(cpmboot_poll(false, 1000 + CPMBOOT_WAIT_MS));
+	CHECK(cpmboot_poll(CPMBOOT_NO_KEY, 1000 + CPMBOOT_WAIT_MS));
 	cpmboot_show(9000); // the time from the top
-	CHECK(!cpmboot_poll(false, 9010) && cpmboot_poll(true, 9020));
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 9010) && cpmboot_poll('\r', 9020));
+	// Space holds it, under SET-UP too, and lets it go on from the top.
+	cpmboot_show(9000);
+	CHECK(!cpmboot_poll(' ', 9100) && boot_has("Paused: A: is CPM22") && boot_has("Space goes on"));
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 9100 + 10 * CPMBOOT_WAIT_MS));
+	cpmboot_show(50000);
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 50000 + CPMBOOT_WAIT_MS) && boot_has("Paused"));
+	CHECK(!cpmboot_poll(' ', 60000) && boot_has("Booting from A: CPM22 in 3 s"));
+	CHECK(!cpmboot_poll(' ', 60100) && cpmboot_poll('\r', 60200)); // another key boots, paused too
 	cpmboot_end();
 	CHECK(!cpmboot_shown());
+	cpmboot_show(70000);
+	CHECK(boot_has("Booting from A:")); // not paused from the last time
+	cpmboot_end();
 	clear_screen();
 	machine_reset();
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
@@ -4179,6 +4235,7 @@ int main(void) {
 	RUN(test_bye_halts);
 	RUN(test_no_disk_boot_rom);
 	RUN(test_start_format);
+	RUN(test_start_late_card);
 	RUN(test_start_fresh_card);
 	RUN(test_start_boot);
 	RUN(test_firmware_panel);

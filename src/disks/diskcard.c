@@ -36,8 +36,12 @@ bool diskcard_mount(void) {
 	result = f_mount(&fs, "", 1);
 	if (result == FR_OK) {
 		drives_load_config();
+		return true;
 	}
-	return result == FR_OK;
+	// FatFs keeps a volume it could not mount, and would mount it in whatever
+	// call comes next: a card put in meanwhile, behind result's back.
+	f_unmount("");
+	return false;
 }
 
 bool diskcard_mounted(void) {
@@ -48,10 +52,24 @@ FRESULT diskcard_error(void) {
 	return result;
 }
 
+diskcard_state_t diskcard_state(void) {
+	return result == FR_OK ? DISKCARD_MOUNTED
+		: result == FR_NOT_READY || !config->info() ? DISKCARD_NONE
+		: result == FR_NO_FILESYSTEM ? DISKCARD_NO_FAT
+		: DISKCARD_UNREADABLE;
+}
+
 const char *diskcard_problem(void) {
-	return !config->info() ? config->no_card
-		: result != FR_OK ? "No FAT file system on the card: F formats it"
-		: NULL;
+	switch (diskcard_state()) {
+	case DISKCARD_MOUNTED:
+		return NULL;
+	case DISKCARD_NONE:
+		return config->no_card;
+	case DISKCARD_NO_FAT:
+		return "No FAT file system on the card: F formats it";
+	default:
+		return "The card cannot be read: put it in again with the power off";
+	}
 }
 
 static const char *fs_name(void) {
@@ -68,9 +86,11 @@ static const char *fs_name(void) {
 }
 
 void diskcard_found(char *text, size_t n) {
-	const char *info = config->info();
-	if (info) {
-		snprintf(text, n, "%s, %s", info, diskcard_mounted() ? fs_name() : "no FAT file system on it");
+	const diskcard_state_t state = diskcard_state();
+	if (state == DISKCARD_UNREADABLE) {
+		snprintf(text, n, "%s, cannot be read (error %d)", config->info(), (int)result);
+	} else if (state != DISKCARD_NONE) {
+		snprintf(text, n, "%s, %s", config->info(), state == DISKCARD_MOUNTED ? fs_name() : "no FAT file system on it");
 	} else if (config->card_pins) {
 		snprintf(text, n, "none found (%s)", config->card_pins);
 	} else {

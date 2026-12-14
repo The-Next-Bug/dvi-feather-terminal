@@ -4,7 +4,8 @@
 // How the CP/M machine starts and stops (bd c0e.12.7, c0e.12.8): the start
 // screen, which mounts the SD card and the drives as saved
 // (/DISKS80/DRIVES.CFG), lists the hardware found as a PC BIOS does
-// (hwlist.h) and boots from drive A after CPMBOOT_WAIT_MS or at any key; with
+// (hwlist.h) and boots from drive A after CPMBOOT_WAIT_MS or at any key but
+// Space, which holds the time for reading, and starts it again; with
 // nothing to boot it says what to do and waits until there is a disk. And
 // the notice on the console when the CPU stopped. There is no menu: the disks
 // and the card are the Drives panel's, with the hooks here, the reset F11 or
@@ -44,9 +45,10 @@ void cpmboot_show(uint32_t now_ms);
 bool cpmboot_shown(void);
 void cpmboot_end(void);
 
-// Each main-loop pass while it is up and SET-UP is not; key: one came. True:
-// boot now.
-bool cpmboot_poll(bool key, uint32_t now_ms);
+// Each main-loop pass while it is up and SET-UP is not; key: the first byte of
+// one that came, or CPMBOOT_NO_KEY. True: boot now.
+#define CPMBOOT_NO_KEY (-1)
+bool cpmboot_poll(int key, uint32_t now_ms);
 
 // The CPU stopped: why, and what can be done now, on the console.
 void cpmboot_stopped(const char *reason);

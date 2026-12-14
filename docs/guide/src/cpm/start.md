@@ -3,7 +3,8 @@
 At power-on in CP/M mode, after the logo, the start screen shows what the
 board found, as a PC's BIOS does: the processor and its memory, the display
 mode, the serial port, what is on the USB port, the SD card and the disks on
-the drives. After 3 seconds, or at any key, CP/M boots from drive A.
+the drives. After 3 seconds CP/M boots from drive A. **Space** stops the
+countdown, to read it all, and starts it again; any other key boots at once.
 
 ![The start screen](../images/generated/card-ready.png)
 
@@ -16,10 +17,17 @@ With nothing to boot it waits, and says what to do:
 
 | It says | Then |
 |---|---|
-| `No SD card` | put one in, then **F12**, **D** and **C** to look again |
+| `No SD card` | best switch off and put one in. Put in with the power on, it is found by **F12**, **D** and **C** |
+| `The SD card cannot be read` | it answers, but with errors: switch off and put it in again |
 | `No FAT file system on the card` | **F12**, **D**, **F** [formats it](drives.md#formatting-the-card-f) |
 | `No disks on the card` | **F12**, **D**, **I** [installs the built-in ones](drives.md#the-built-in-disks-i) |
 | `No disk in drive A` | **F12**, **D** [mounts one](drives.md#mounting) |
+
+**Change the card with the power off.** The board cannot tell that a card was
+taken out or put in. One taken out, or put back, while the machine runs can
+lead to unexpected results: lost writes, errors on its drives, and with
+another card in its place damaged files. With CP/M stopped or at its prompt
+and nothing being written, **C** in the Drives panel looks at the card again.
 
 For a new card see [Setting up an SD card](new-card.md). The same list, at
 any time, is SET-UP's [**H**](../terminal/setup.md#keys).

@@ -36,6 +36,15 @@ bool diskcard_mount(void);
 // Write back and close everything on the card, and unmount it.
 void diskcard_unmount(void);
 
+// What the last look came to; a card put in or taken out since is not seen.
+typedef enum {
+	DISKCARD_NONE,       // no card answered, or not looked yet
+	DISKCARD_MOUNTED,
+	DISKCARD_NO_FAT,     // read, but no file system of ours on it
+	DISKCARD_UNREADABLE, // a card that answers, with errors
+} diskcard_state_t;
+diskcard_state_t diskcard_state(void);
+
 bool diskcard_mounted(void);
 FRESULT diskcard_error(void); // the last mount's
 
