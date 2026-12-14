@@ -29,15 +29,12 @@ void videopanel_open(videopanel_t *p, const settings_t *values, uint8_t display_
 
 static videopanel_action_t action(const videopanel_t *p, panel_rows_event_t event) {
 	switch (event) {
-	case PANEL_ROWS_REDRAW:
-	case PANEL_ROWS_CHANGED:
-		return VIDEOPANEL_REDRAW;
 	case PANEL_ROWS_ENTER:
 		return VIDEOPANEL_APPLY;
 	case PANEL_ROWS_ESCAPE:
 		return VIDEOPANEL_CANCEL;
 	default:
-		return panel_rows_stale(&p->rows) ? VIDEOPANEL_REDRAW : VIDEOPANEL_NONE;
+		return panel_rows_redraw(&p->rows, event) ? VIDEOPANEL_REDRAW : VIDEOPANEL_NONE;
 	}
 }
 
@@ -106,5 +103,5 @@ void videopanel_draw(const videopanel_t *p, screen_t *s, unsigned top, uint8_t f
 		}
 	}
 	panel_foot_draw(s, top, VIDEOPANEL_ROWS, p->rows.message, "Up/Down row   Left/Right/Space choice",
-		"Return keep the choices (SET-UP's F10 or S saves them)   Esc back", fg, bg);
+		PANEL_KEYS_KEEP, fg, bg);
 }

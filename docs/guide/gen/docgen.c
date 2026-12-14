@@ -222,7 +222,7 @@ static void shot_printpanel(void) {
 	settings_set_target(&v, "192.168.1.10:631/ipp/print");
 	printpanel_t p;
 	printpanel_open(&p, &v);
-	p.line = PRINTPANEL_TARGET;
+	p.rows.line = PRINTPANEL_TARGET;
 	p.last_job = "OK (3 jobs, 0 failed, 18342 bytes sent)";
 	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
 		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);

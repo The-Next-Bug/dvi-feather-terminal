@@ -126,10 +126,8 @@ setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms) {
 		return answer(u, panel_answer(panel_keys_input(&u->rows.keys, c, now_ms), c));
 	}
 	setup_action_t action = SETUP_NONE;
-	switch (panel_rows_input(&u->rows, c, now_ms)) {
-	case PANEL_ROWS_REDRAW:
-	case PANEL_ROWS_CHANGED:
-		return SETUP_REDRAW;
+	const panel_rows_event_t event = panel_rows_input(&u->rows, c, now_ms);
+	switch (event) {
 	case PANEL_ROWS_ENTER:
 		return enter(u);
 	case PANEL_ROWS_ESCAPE:
@@ -142,7 +140,7 @@ setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms) {
 	default:
 		break;
 	}
-	return action == SETUP_NONE && panel_rows_stale(&u->rows) ? SETUP_REDRAW : action;
+	return action == SETUP_NONE && panel_rows_redraw(&u->rows, event) ? SETUP_REDRAW : action;
 }
 
 setup_action_t setup_tick(setup_t *u, uint32_t now_ms) {

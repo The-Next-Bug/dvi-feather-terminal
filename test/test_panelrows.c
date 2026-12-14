@@ -182,12 +182,12 @@ static void test_texts(void) {
 	CHECK(!strcmp(box.host, "abcd"));
 	// The message goes with the next whole key, whatever that is.
 	CHECK_EQ(keys("\x1b[5"), PANEL_ROWS_NONE);
-	CHECK(rows.message && !panel_rows_stale(&rows));
+	CHECK(rows.message && !panel_rows_redraw(&rows, PANEL_ROWS_NONE));
 	CHECK_EQ(keys("~"), PANEL_ROWS_KEY);
-	CHECK(!rows.message && panel_rows_stale(&rows));
+	CHECK(!rows.message && panel_rows_redraw(&rows, PANEL_ROWS_NONE));
 	CHECK_EQ(rows.key, PANEL_KEY_PAGE_UP);
 	keys(RIGHT);
-	CHECK(!panel_rows_stale(&rows));
+	CHECK(!panel_rows_redraw(&rows, PANEL_ROWS_NONE));
 	CHECK_EQ(keys("\x08"), PANEL_ROWS_CHANGED);
 	DRAWN(HOST, "  > Host               abc");
 

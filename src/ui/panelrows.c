@@ -129,13 +129,19 @@ static const char *label_of(const panel_row_t *row) {
 	return row->field->labels[0];
 }
 
-// A text and, selected, its cursor; returns the column after both.
+// The longest text shown beside its cursor in 80 columns.
+#define TEXT_SHOWN (80 - 2 - (PANEL_VALUE_COL + 1) - 1)
+
+// A text, or the end of a long one, and, selected, its cursor; returns the
+// column after both.
 static unsigned draw_text(const panel_row_t *row, screen_t *s, unsigned at, bool selected, uint8_t fg, uint8_t bg) {
 	const unsigned col = PANEL_VALUE_COL + 1;
-	const unsigned n = (unsigned)strlen(row->text);
+	unsigned n = (unsigned)strlen(row->text);
+	const unsigned cut = n > TEXT_SHOWN ? n - TEXT_SHOWN : 0;
+	n -= cut;
 	const char *none = row->none ? row->none : "";
 	if (row->kind == PANEL_ROW_TEXT || !n) {
-		panel_draw_text(s, col, at, row->text, none, selected, fg, bg);
+		panel_draw_text(s, col, at, row->text + cut, none, selected, fg, bg);
 	} else {
 		for (unsigned i = 0; i < n; ++i) {
 			screen_put(s, col + i, at, '*', fg, bg);

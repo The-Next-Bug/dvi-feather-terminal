@@ -552,13 +552,13 @@ static void test_printer_panel(void) {
 	CHECK_EQ(print_send(" "), PRINTPANEL_REDRAW); // off -> IPP
 	CHECK_EQ(pp.values.printer, SETTINGS_PRINTER_IPP);
 	CHECK_EQ(print_send("\r"), PRINTPANEL_REDRAW); // no target yet
-	CHECK(pp.message != NULL);
+	CHECK(pp.rows.message != NULL);
 	print_send("\x1b[B\x1b[D"); // IPP sends: text -> raw
 	CHECK_EQ(pp.values.printer_text, 0);
 	print_send("\x1b[B\x1b[C"); // Job ends after: 30 -> 60 s
 	CHECK_EQ(pp.values.printer_idle, 60);
 	print_send("\x1b[B");
-	CHECK_EQ(pp.line, PRINTPANEL_TARGET);
+	CHECK_EQ(pp.rows.line, PRINTPANEL_TARGET);
 	print_send("192.168.1.10:631/ipp/printx \x7f"); // the space is dropped
 	CHECK(strcmp(pp.values.printer_target, "192.168.1.10:631/ipp/print") == 0);
 	CHECK_EQ(print_send(" "), PRINTPANEL_NONE); // Space types nothing here
@@ -571,6 +571,12 @@ static void test_printer_panel(void) {
 	CHECK(row_contains(&s, top + 4, "> Target") && row_contains(&s, top + 4, "192.168.1.10:631/ipp/print"));
 	CHECK(row_contains(&s, top + 8, "Last job: OK, 2 jobs"));
 	CHECK_EQ(print_send("\r"), PRINTPANEL_APPLY);
+	// A long target shows its end, inside the box.
+	memset(pp.values.printer_target, 'x', SETTINGS_TARGET_MAX);
+	memcpy(pp.values.printer_target + SETTINGS_TARGET_MAX - 3, "end", 3);
+	printpanel_draw(&pp, &s, top, FG, BG, BORDER);
+	CHECK(row_contains(&s, top + 4, "> Target             xxx") && row_contains(&s, top + 4, "xxxend  "));
+	CHECK_EQ(screen_glyph(&s, 79, top + 4), screen_glyph(&s, 79, top + 3));
 	// Off and IPP only (raw TCP was dropped): Space goes round.
 	printpanel_open(&pp, &v);
 	print_send("  ");

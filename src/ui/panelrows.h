@@ -16,7 +16,7 @@
 // Up/Down select a row, round, past those that cannot be changed;
 // Left/Right and Space step a choice; on a text row printable characters
 // are added at the end and Backspace takes the last off. Other keys are the
-// panel's (PANEL_ROWS_KEY).
+// panel's (PANEL_ROWS_KEY). A text too long for its row shows its end.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -87,9 +87,9 @@ panel_rows_event_t panel_rows_input(panel_rows_t *r, uint8_t c, uint32_t now_ms)
 // Call regularly: PANEL_ROWS_ESCAPE once a lone ESC is the Escape key.
 panel_rows_event_t panel_rows_tick(panel_rows_t *r, uint32_t now_ms);
 
-// A key the panel has no use for either: whether to draw again.
-static inline bool panel_rows_stale(const panel_rows_t *r) {
-	return r->cleared;
+// Whether to draw again after it, where the panel had no other use for it.
+static inline bool panel_rows_redraw(const panel_rows_t *r, panel_rows_event_t event) {
+	return event == PANEL_ROWS_REDRAW || event == PANEL_ROWS_CHANGED || r->cleared;
 }
 
 // Row line on the screen's row; returns the column after its value.
@@ -98,6 +98,8 @@ unsigned panel_rows_draw(const panel_rows_t *r, screen_t *s, unsigned line, unsi
 // The last lines in a box of rows rows from top: the message, if any, and
 // two lines of keys (an empty one: "").
 #define PANEL_FOOT_ROWS 4 // with the bottom line
+// The second, of a panel whose Return only keeps its choices.
+#define PANEL_KEYS_KEEP "Return keep the choices (SET-UP's F10 or S saves them)   Esc back"
 void panel_foot_draw(screen_t *s, unsigned top, unsigned rows, const char *message, const char *keys1,
 	const char *keys2, uint8_t fg, uint8_t bg);
 

@@ -67,20 +67,19 @@ optionpanel_action_t optionpanel_input(optionpanel_t *p, uint8_t c, uint32_t now
 	if (p->asking) { // any key, once it is whole: the picture is there
 		return panel_keys_input(&p->rows.keys, c, now_ms) == PANEL_KEY_NONE ? OPTIONPANEL_NONE : OPTIONPANEL_CLOSE;
 	}
-	switch (panel_rows_input(&p->rows, c, now_ms)) {
+	const panel_rows_event_t event = panel_rows_input(&p->rows, c, now_ms);
+	switch (event) {
 	case PANEL_ROWS_CHANGED:
 		if (p->rows.line != p->program->display) {
 			changed(p);
 		}
-		return OPTIONPANEL_REDRAW;
-	case PANEL_ROWS_REDRAW:
 		return OPTIONPANEL_REDRAW;
 	case PANEL_ROWS_ENTER:
 		return enter(p, now_ms);
 	case PANEL_ROWS_ESCAPE:
 		return cancel(p);
 	default:
-		return panel_rows_stale(&p->rows) ? OPTIONPANEL_REDRAW : OPTIONPANEL_NONE;
+		return panel_rows_redraw(&p->rows, event) ? OPTIONPANEL_REDRAW : OPTIONPANEL_NONE;
 	}
 }
 
