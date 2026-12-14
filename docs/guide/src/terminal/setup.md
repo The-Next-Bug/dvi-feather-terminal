@@ -28,7 +28,7 @@ setting's current choice is shown in reverse video.
 | **T** | show the [demo screen](../start/displays.md) in the edited colors until a key |
 | **R** | restart the board, as at power-on (unsaved changes are dropped; CP/M drives are written back first): the last resort when the terminal is stuck |
 | **U** | [update the firmware](firmware-update.md) from `FIRMWARE.UF2` on the SD card or a USB stick |
-| **V** | the [Video panel](#the-video-panel): the display mode, the width, the colors, blanking. So does Return on the Display row |
+| **V** | the [Video panel](#the-video-panel): the display mode, the width, the colors, blanking. |
 | **C** | the [Clock and sound panel](#the-clock-and-sound-panel) |
 | **P** | the Printer panel: the Z80 machine's printer through a WiFi modem; see [Printing](../cpm/printing.md#the-printer-panel) |
 | **N** | terminal mode: the Telnet panel, for a host reached through a WiFi modem; see [Telnet](telnet.md#the-telnet-panel) |
@@ -47,7 +47,6 @@ setting's current choice is shown in reverse video.
 | Baud rate, Data/parity/stop | the serial line; applied as soon as SET-UP saves |
 | Flow control | see [Connecting a host](../start/host.md#flow-control); RTS/CTS only on boards with the pins |
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
-| Display | 1024x600, 800x600, 640x480, 720x400, 720x480 or 720x576; Return changes to a new one, without a restart, and saves it once a key was pressed in it (see [Displays](../start/displays.md#changing-the-display-mode)). Return on this row, unless it was just changed, opens the [Video panel](#the-video-panel) |
 | Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
 | Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz; applied as soon as SET-UP saves. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M machine only)` and is skipped |
 | Status line | shown, hidden (row 24 stays blank), or the [debug lines](status-line.md#debug-lines) |
@@ -65,14 +64,15 @@ so SET-UP comes back over a cleared screen, as after a width change.
 
 ## The Video panel
 
-**V**, or **Return** on the Display row, opens the video settings:
+**V** opens the video settings:
 
 ![The Video panel](../images/generated/videopanel.png)
 
 {{#include ../generated/settings-video.md}}
 
-- **Display** is the same setting as on SET-UP's own row. Return changes to
-  a new one and [asks whether to keep it](../start/displays.md#changing-the-display-mode);
+- **Display**: the [display mode](../start/displays.md). Return changes to a
+  new one, without a restart, and
+  [asks whether to keep it](../start/displays.md#changing-the-display-mode);
   without a key the panel is back, in the old mode.
 - **Columns**: the width at power-on, and after F11 in CP/M mode. With
   Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A

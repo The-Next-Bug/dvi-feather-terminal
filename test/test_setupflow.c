@@ -221,14 +221,20 @@ static void test_restarts(void) {
 	CHECK_EQ(stores, 0);
 }
 
-// A new display mode: shown from the main loop, saved only after a key, and
-// without a restart (the rest is in the harness's script).
+// Choose a display mode in the Video panel, up to its Return.
+static void choose(uint8_t value) {
+	key("v");
+	setupflow.video.values.display = value;
+	keys("\r");
+}
+
+// A new display mode: shown from the main loop, kept only with a key, and
+// saved from SET-UP's page, without a restart (the rest is in the harness's script).
 static void test_display(void) {
 	start(NULL);
 	settings.display_was = SETTINGS_DISPLAY_800; // as if an old record's were left
 	setupflow_open(false);
-	setupflow.ui.values.display = SETTINGS_DISPLAY_640X480;
-	keys("\r");
+	choose(SETTINGS_DISPLAY_640X480);
 	CHECK_EQ(modes, 0);
 	setupflow_poll();
 	CHECK_EQ(modes, 1);
@@ -240,8 +246,11 @@ static void test_display(void) {
 	setupflow_poll();
 	CHECK_EQ(setupflow.panel, SETUPFLOW_ASK); // half a key
 	keys("A");
-	CHECK_EQ(stores, 0);
 	setupflow_poll();
+	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
+	CHECK(shows("Return here saves the video settings"));
+	CHECK_EQ(stores, 0);
+	key("\r");
 	CHECK(!setupflow.active);
 	CHECK_EQ(stores, 1);
 	CHECK_EQ(applies, 1);
@@ -253,8 +262,8 @@ static void test_display(void) {
 	// Escape, the SET-UP key and F11 are keys too.
 	for (unsigned k = 0; k < 3; ++k) {
 		start(&machine);
-		setupflow.ui.values.display = SETTINGS_DISPLAY_800;
-		key("\r");
+		choose(SETTINGS_DISPLAY_800);
+		setupflow_poll();
 		CHECK_EQ(setupflow.panel, SETUPFLOW_ASK);
 		if (k == 0) {
 			key("\x1b");
@@ -262,20 +271,26 @@ static void test_display(void) {
 			(k == 1 ? setupflow_setup_key : setupflow_dial_key)();
 			setupflow_poll();
 		}
+		CHECK(setupflow.active && setupflow.panel == SETUPFLOW_MAIN);
+		key("\r");
 		CHECK(!setupflow.active);
 		CHECK_EQ(settings.display, SETTINGS_DISPLAY_800);
 		CHECK_EQ(closes, 1);
 	}
 
-	// No key: the old mode, and SET-UP as it was.
+	// No key: the old mode, the panel with its other choices, and SET-UP as
+	// it was.
 	start(NULL);
-	setupflow.ui.values.display = SETTINGS_DISPLAY_800;
 	setupflow.ui.values.backspace = 0x08;
-	key("\r");
+	choose(SETTINGS_DISPLAY_800);
+	setupflow.video.values.colors = 2;
+	setupflow_poll();
 	now += DISPLAYASK_MS;
 	setupflow_poll();
 	CHECK_EQ(display, SETTINGS_DISPLAY_DEFAULT);
-	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
+	CHECK_EQ(setupflow.panel, SETUPFLOW_VIDEO);
+	CHECK_EQ(setupflow.video.values.display, SETTINGS_DISPLAY_DEFAULT);
+	CHECK_EQ(setupflow.video.values.colors, 2);
 	CHECK_EQ(setupflow.ui.values.display, SETTINGS_DISPLAY_DEFAULT);
 	CHECK_EQ(setupflow.ui.values.backspace, 0x08);
 	CHECK(shows("No key came"));
@@ -305,10 +320,11 @@ static void test_display(void) {
 
 	// A save that fails leaves the mode, asked about once.
 	start(NULL);
-	setupflow.ui.values.display = SETTINGS_DISPLAY_800;
-	key("\r");
-	store_fails = true;
+	choose(SETTINGS_DISPLAY_800);
+	setupflow_poll();
 	key("x");
+	store_fails = true;
+	key("\r");
 	CHECK(shows("Saving to flash failed"));
 	CHECK_EQ(display, SETTINGS_DISPLAY_800);
 	store_fails = false;
@@ -316,13 +332,14 @@ static void test_display(void) {
 	CHECK(!setupflow.active);
 	CHECK_EQ(modes, 1);
 
-	// Together with a setting that restarts: asked first.
+	// Together with a setting that restarts.
 	start(NULL);
-	setupflow.ui.values.display = SETTINGS_DISPLAY_800;
 	setupflow.ui.values.mode = SETTINGS_MODE_CPM;
-	key("\r");
-	CHECK_EQ(restarts, 0);
+	choose(SETTINGS_DISPLAY_800);
+	setupflow_poll();
 	key("x");
+	CHECK_EQ(restarts, 0);
+	key("\r");
 	CHECK_EQ(restarts, 1);
 	CHECK_EQ(settings.display, SETTINGS_DISPLAY_800);
 }
@@ -336,9 +353,8 @@ static void test_display_columns(void) {
 	term_puts(&term, "\x1b[1;120HMAIN\x1b[?1049h\x1b[1;120HALTERNATE");
 	settings.columns = 132;
 	setupflow_open(false);
-	setupflow.ui.values.display = SETTINGS_DISPLAY_720X480;
-	key("v");
-	key("\r");
+	choose(SETTINGS_DISPLAY_720X480);
+	setupflow_poll();
 	CHECK_EQ(setupflow.panel, SETUPFLOW_ASK);
 	CHECK_EQ(screen.cols, 80);
 	key("x");
@@ -349,9 +365,8 @@ static void test_display_columns(void) {
 	CHECK(shows("MAIN") && !shows("ALTERNATE"));
 
 	setupflow_open(false);
-	setupflow.ui.values.display = SETTINGS_DISPLAY_720X480;
-	key("v");
-	key("\r");
+	choose(SETTINGS_DISPLAY_720X480);
+	setupflow_poll();
 	key("x");
 	key("t");
 	key("x");

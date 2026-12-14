@@ -44,8 +44,7 @@ static const setupflow_panel_t *open_panel(void) {
 // What drawing it needs: the box in the status line's color of the edited
 // settings, as setupflow_poll shows their palette.
 static const settings_t *edited(void) {
-	const setupflow_id_t panel = setupflow.panel == SETUPFLOW_ASK ? setupflow.ask_panel : setupflow.panel;
-	return panel == SETUPFLOW_VIDEO ? &setupflow.video.values : &setupflow.ui.values;
+	return setupflow.panel == SETUPFLOW_VIDEO || setupflow.panel == SETUPFLOW_ASK ? &setupflow.video.values : &setupflow.ui.values;
 }
 
 void setupflow_draw(void) {
@@ -161,69 +160,13 @@ static void preview(void) {
 	}
 }
 
-// ---- the display mode, and the question whether to keep it
-
 static void set_display(uint8_t display) {
 	const setupflow_config_t *c = setupflow.config;
 	const bool only_80 = settings_display_only_80(display);
-	setupflow.display = setupflow.ui.display = display;
+	setupflow.display = display;
 	c->set_display(display);
 	term_set_max_columns(c->term, only_80 ? 80 : 132);
 	term_show_columns(c->term, only_80 ? 80 : setupflow.cols);
-}
-
-// Before action of the open panel keeps or saves display: false if it is the
-// mode in use. Else that mode is shown and the question asked, after which
-// the action is run again, or not.
-static bool ask_display(uint8_t display, int action) {
-	if (display == setupflow.display) {
-		return false;
-	}
-	setupflow.ask_previous = setupflow.display;
-	setupflow.ask_panel = setupflow.panel;
-	setupflow.ask_action = action;
-	set_display(display);
-	displayask_open(&setupflow.ask, settings_display_name(display), settings_display_name(setupflow.ask_previous),
-		setupflow.config->now());
-	displayask_poll(&setupflow.ask, false, setupflow.config->now()); // the seconds
-	setupflow.ui.keys = (panel_keys_t){0};
-	show_panel(SETUPFLOW_ASK);
-	return true;
-}
-
-static void ask_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
-	(void)top;
-	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
-		screen_clear_line(s, SETUPFLOW_TOP + r, fg, bg);
-	}
-	displayask_draw(&setupflow.ask, s, fg, bg, border);
-}
-
-// Any key, once it is whole: none of its bytes are left for the panel.
-static int ask_input(uint8_t c, uint32_t now_ms) {
-	return panel_keys_input(&setupflow.ui.keys, c, now_ms) == PANEL_KEY_NONE ? DISPLAYASK_NONE : DISPLAYASK_KEEP;
-}
-
-static int ask_tick(uint32_t now_ms) {
-	return displayask_poll(&setupflow.ask, panel_keys_tick(&setupflow.ui.keys, now_ms), now_ms);
-}
-
-static void ask_run(int action) {
-	const setupflow_id_t panel = setupflow.ask_panel;
-	if (action == DISPLAYASK_KEEP) {
-		setupflow.panel = panel;
-		panel_of(panel)->run(setupflow.ask_action);
-		return;
-	}
-	set_display(setupflow.ask_previous);
-	if (panel == SETUPFLOW_VIDEO) {
-		setupflow.video.values.display = setupflow.display;
-		setupflow.video.rows.message = ASK_NO_KEY;
-		show_panel(panel);
-	} else {
-		setupflow.ui.values.display = setupflow.display;
-		setupflow_main(ASK_NO_KEY);
-	}
 }
 
 // ---- opening and closing
@@ -330,15 +273,11 @@ static void restart(void) {
 }
 
 // Save the edited settings and leave, using them; or restart, where they
-// need it. action: the open panel's, for after the question about a new
-// Display. False if SET-UP is still open: that is asked first, the flash
-// write failed (or the restart is under way, on the host).
-static bool save_and_leave(int action) {
+// need it. False if SET-UP is still open: the flash write failed (or the
+// restart is under way, on the host).
+static bool save_and_leave(void) {
 	const setupflow_config_t *c = setupflow.config;
 	settings_t *v = &setupflow.ui.values;
-	if (ask_display(v->display, action)) {
-		return false;
-	}
 	// The erase holds core 0 for tens of ms: say so first.
 	setupflow_main("Saving...");
 	c->show();
@@ -370,17 +309,61 @@ static int video_tick(uint32_t now_ms) {
 	return videopanel_tick(&setupflow.video, now_ms);
 }
 
+// Return changes to a new Display first, and asks whether to keep it.
+static void ask_display(void) {
+	const uint8_t display = setupflow.video.values.display;
+	const uint32_t now = setupflow.config->now();
+	setupflow.ask_previous = setupflow.display;
+	set_display(display);
+	displayask_open(&setupflow.ask, settings_display_name(display), settings_display_name(setupflow.ask_previous),
+		now);
+	displayask_poll(&setupflow.ask, false, now); // the seconds
+	setupflow.ui.keys = (panel_keys_t){0};
+	show_panel(SETUPFLOW_ASK);
+}
+
 static void video_run(int action) {
 	const char *message = NULL;
-	if (action == VIDEOPANEL_APPLY && ask_display(setupflow.video.values.display, action)) {
+	if (action == VIDEOPANEL_APPLY && setupflow.video.values.display != setupflow.display) {
+		ask_display();
 		return;
 	}
 	if (action == VIDEOPANEL_APPLY && videopanel_keep(&setupflow.video, &setupflow.ui.values)) {
 		message = "Return here saves the video settings";
-		// Where that Return saves: not on Display.
+		// Where that Return saves: not on Port, with the WiFi modem.
 		setup_select(&setupflow.ui, offsetof(settings_t, mode));
 	}
 	setupflow_main(message);
+}
+
+// ---- its question whether to keep the display mode
+
+static void ask_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
+	(void)top;
+	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
+		screen_clear_line(s, SETUPFLOW_TOP + r, fg, bg);
+	}
+	displayask_draw(&setupflow.ask, s, fg, bg, border);
+}
+
+// Any key, once it is whole: none of its bytes are left for the panel.
+static int ask_input(uint8_t c, uint32_t now_ms) {
+	return panel_keys_input(&setupflow.ui.keys, c, now_ms) == PANEL_KEY_NONE ? DISPLAYASK_NONE : DISPLAYASK_KEEP;
+}
+
+static int ask_tick(uint32_t now_ms) {
+	return displayask_poll(&setupflow.ask, panel_keys_tick(&setupflow.ui.keys, now_ms), now_ms);
+}
+
+static void ask_run(int action) {
+	if (action == DISPLAYASK_KEEP) {
+		video_run(VIDEOPANEL_APPLY);
+		return;
+	}
+	set_display(setupflow.ask_previous);
+	setupflow.video.values.display = setupflow.display;
+	setupflow.video.rows.message = ASK_NO_KEY;
+	show_panel(SETUPFLOW_VIDEO);
 }
 
 // ---- the Clock and sound panel
@@ -506,7 +489,7 @@ static void telnet_run(int action) {
 		setupflow_main(changed ? "Return here saves the telnet settings" : NULL);
 		return;
 	}
-	if (save_and_leave(action) && action == TELNETPANEL_DIAL) {
+	if (save_and_leave() && action == TELNETPANEL_DIAL) {
 		const char *why = setupflow.config->telnet->dial(setupflow.config->settings->telnet_host);
 		if (why) {
 			open_telnet(true, why); // back at the host
@@ -646,7 +629,7 @@ static void main_run(int action) {
 	const settings_t *v = &setupflow.ui.values;
 	switch (action) {
 	case SETUP_SAVE:
-		save_and_leave(action);
+		save_and_leave();
 		break;
 	case SETUP_CANCEL:
 		leave(false, false);

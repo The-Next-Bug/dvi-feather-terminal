@@ -251,7 +251,7 @@ static inline bool settings_display_only_80(uint8_t display) {
 // they are on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
 // settings_main_field's order) or its Clock panel (clockpanel.h).
 #define SETTINGS_FIELDS 31
-#define SETTINGS_MAIN_FIELDS (13 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
+#define SETTINGS_MAIN_FIELDS (12 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
 
 #define SETTINGS_PAGE_MAIN 0
@@ -259,7 +259,7 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_PAGE_NONE 2  // kept, not shown (display_was)
 #define SETTINGS_PAGE_PRINTER 3 // the Printer panel (printpanel.h)
 #define SETTINGS_PAGE_TELNET 4  // the Telnet panel (telnetpanel.h)
-#define SETTINGS_PAGE_VIDEO 5   // the Video panel (videopanel.h), which shows Display too
+#define SETTINGS_PAGE_VIDEO 5   // the Video panel (videopanel.h)
 
 typedef struct {
 	const char *name;
@@ -275,8 +275,8 @@ const char *settings_field_label(const settings_field_t *f, uint8_t value);
 extern const settings_field_t settings_fields[SETTINGS_FIELDS];
 
 // The field shown on SET-UP's row (< SETTINGS_MAIN_FIELDS): the main
-// page's fields in their order, but Flow control under Data/parity/stop,
-// Display above Mode and the Z80's speed under it.
+// page's fields in their order, but Flow control under Data/parity/stop
+// and the Z80's speed under Mode.
 unsigned settings_main_field(unsigned row);
 
 // A field's value in s (i < SETTINGS_FIELDS).

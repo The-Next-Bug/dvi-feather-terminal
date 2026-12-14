@@ -74,11 +74,9 @@ shot terminal-restarted
 type "two"
 expect "ttwwoo"
 
-# Return on the Display row opens it too, and then saves from SET-UP's page
+# And back to white
 key f12
-key down 7
-key return
-expect "SET-UP  Video"
+key v
 key down 2
 key left
 key return
@@ -286,7 +284,6 @@ run 100
 expect "640x480  80 x 24"
 expect "Return here saves the video settings"
 expect "SET-UP  DVI Terminal"
-expect "< 640x480 >"
 key esc
 absent "SET-UP"
 expect "1024x600  132 x 24"
@@ -296,21 +293,16 @@ expect "UNDER LEFT"
 expect "UNDER RIGHT"
 shot terminal-mode-left
 
-# On SET-UP's own row Return saves once a key is pressed, at 132 columns in
-# both without clearing the screen. With no key SET-UP stays
+# Kept and saved, at 132 columns in both without clearing the screen
 key f12
-key down 7
-key right
-expect "Return changes to it, and saves"
-key return
-expect "Display: 800x600"
-run 20500
-expect "SET-UP  DVI Terminal"
-expect "No key came: back in the display mode before"
+key v
 key right
 key return
 expect "Display: 800x600"
 key esc
+run 100
+expect "Return here saves the video settings"
+key return
 run 100
 absent "SET-UP"
 expect "800x600  132 x 24"
@@ -321,10 +313,12 @@ key r
 run 100
 expect "800x600  132 x 24"
 key f12
-key down 7
+key v
 key left
 key return
 key a
+run 100
+key return
 run 100
 expect "1024x600  132 x 24"
 

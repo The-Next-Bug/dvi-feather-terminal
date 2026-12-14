@@ -2,7 +2,7 @@
 
 **My monitor shows nothing.**
 Wait out the 10-second logo; check the monitor takes 1024x600 at 60 Hz, or
-switch to 800x600 in SET-UP (Display). See
+switch to 800x600 in SET-UP's Video panel (V, Display). See
 [Troubleshooting](../terminal/troubleshooting.md#no-picture).
 
 **Which TERM should the host use?**

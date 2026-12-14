@@ -111,46 +111,50 @@ static void start_terminal(unsigned cols) {
 	terminal_status();
 }
 
+static FILE *open_table(const char *name) {
+	FILE *f = open_out(name);
+	fprintf(f, "| Setting | Choices (default in bold) |\n|---|---|\n");
+	return f;
+}
+
+static void settings_row(FILE *f, unsigned i) {
+	const settings_field_t *field = &settings_fields[i];
+	settings_t d;
+	settings_defaults(&d);
+	const uint8_t def = settings_value(&d, i);
+	fprintf(f, "| %s | ", field->name);
+	for (unsigned v = 0; v < field->n_choices; ++v) {
+		fprintf(f, v ? ", " : "");
+		fprintf(f, field->values[v] == def ? "**%s**" : "%s", field->labels[v]);
+	}
+	fprintf(f, " |\n");
+}
+
 // Each setting's row: name, choices (the default marked), notes from the
 // guide's page. page: SETTINGS_PAGE_*.
 static void settings_table(const char *name, unsigned page) {
-	settings_t d;
-	settings_defaults(&d);
-	FILE *f = open_out(name);
-	fprintf(f, "| Setting | Choices (default in bold) |\n|---|---|\n");
+	FILE *f = open_table(name);
 	for (unsigned i = 0; i < SETTINGS_FIELDS; ++i) {
-		const settings_field_t *field = &settings_fields[i];
-		if (field->page != page) {
-			continue;
+		if (settings_fields[i].page == page) {
+			settings_row(f, i);
 		}
-		fprintf(f, "| %s | ", field->name);
-		uint8_t def = *settings_field(&d, i);
-		for (unsigned v = 0; v < field->n_choices; ++v) {
-			const char *fmt = field->values[v] == def ? "**%s**" : "%s";
-			fprintf(f, v ? ", " : "");
-			fprintf(f, fmt, field->labels[v]);
-		}
-		fprintf(f, " |\n");
 	}
 	fclose(f);
 }
 
-// SET-UP's main rows in their order (the table in the order they appear).
+// SET-UP's main rows and the Video panel's, in the order they appear.
 static void setup_rows_table(void) {
-	settings_t d;
-	settings_defaults(&d);
-	FILE *f = open_out("settings-main.md");
-	fprintf(f, "| Setting | Choices (default in bold) |\n|---|---|\n");
+	FILE *f = open_table("settings-main.md");
 	for (unsigned row = 0; row < SETTINGS_MAIN_FIELDS; ++row) {
-		unsigned i = settings_main_field(row);
-		const settings_field_t *field = &settings_fields[i];
-		fprintf(f, "| %s | ", field->name);
-		uint8_t def = *settings_field(&d, i);
-		for (unsigned v = 0; v < field->n_choices; ++v) {
-			fprintf(f, v ? ", " : "");
-			fprintf(f, field->values[v] == def ? "**%s**" : "%s", field->labels[v]);
-		}
-		fprintf(f, " |\n");
+		settings_row(f, settings_main_field(row));
+	}
+	fclose(f);
+}
+
+static void video_rows_table(void) {
+	FILE *f = open_table("settings-video.md");
+	for (unsigned line = 0; line < VIDEOPANEL_LINES; ++line) {
+		settings_row(f, videopanel_field(line));
 	}
 	fclose(f);
 }
@@ -419,7 +423,7 @@ int main(int argc, char **argv) {
 	settings_defaults(&settings);
 	setup_rows_table();
 	settings_table("settings-panel.md", SETTINGS_PAGE_CLOCK);
-	settings_table("settings-video.md", SETTINGS_PAGE_VIDEO);
+	video_rows_table();
 	settings_table("settings-printer.md", SETTINGS_PAGE_PRINTER);
 	settings_table("settings-telnet.md", SETTINGS_PAGE_TELNET);
 	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 80, "demo-1024-80.ppm");

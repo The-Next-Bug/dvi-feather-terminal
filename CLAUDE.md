@@ -250,7 +250,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the old one-page layout byte for byte (older firmware reads it); text
   blocks (printer target, telnet host/type) sit at the page's end; page 1
   (WIFI_MODEM builds, 512-byte record) holds the network and SSH texts.
-  SET-UP's main rows: `SETTINGS_MAIN_FIELDS` (13 + WIFI_MODEM) via
+  SET-UP's main rows: `SETTINGS_MAIN_FIELDS` (12 + WIFI_MODEM) via
   settings.c's `main_rows`; other fields live on panels
   (`settings_field_t.page`). `SETUP_ROWS` must hold the highest panel (the
   Modem panel, 20 rows: exactly full).
@@ -357,7 +357,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   opening, closing, saving, restarting, the demo, and a table of panels
   (`setupflow_panel_t`), one open at a time, their states in a union: keep
   nothing in a panel's state that is needed while it is closed.
-  A new Display is tried there without a restart (`video_set_mode`;
+  A new Display (the Video panel only) is tried without a restart (`video_set_mode`;
   `displayask.c`, shared with optionpanel, asks): `term_show_columns` shows 80
   of 132 columns meanwhile without clearing. `display_was` is only read at the
   start, for older firmware's records.
@@ -417,12 +417,12 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-13) | `__end__` | Headroom |
+| Build (2026-12-14) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007bdcc | ~14.6 KB |
-| feather-rp2350-hstx | 0x2007bdec | ~14.5 KB |
-| feather-rp2350-hstx-adalogger | 0x2007c780 | ~12.1 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x200644c4 | ~109 KB |
+| pico2-dvi-sock | 0x2007bc84 | ~14.9 KB |
+| feather-rp2350-hstx | 0x2007bca4 | ~14.8 KB |
+| feather-rp2350-hstx-adalogger | 0x2007c638 | ~12.4 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x2006437c | ~109 KB |
 | frankless | 0x20068960 | ~91 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold

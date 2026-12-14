@@ -1,10 +1,9 @@
 #ifndef VIDEOPANEL_H
 #define VIDEOPANEL_H
 
-// SET-UP's Video panel (V, or Return on the Display row; bd c0e.7): the
+// SET-UP's Video panel (V; bd c0e.7): the
 // DVI mode, the width, the colors with their preview, and the blanking time
-// (settings.h's SETTINGS_PAGE_VIDEO fields, after Display, which is a row of
-// SET-UP's own too). Portable C, host-tested; the terminal
+// (settings.h's SETTINGS_PAGE_VIDEO fields, Display first). Portable C, host-tested; the terminal
 // (src/ui/setupflow.c) opens it over SET-UP's rows.
 //
 // Up/Down select a row, Left/Right or Space step its choice; the owner shows

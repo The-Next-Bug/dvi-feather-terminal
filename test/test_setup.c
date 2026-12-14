@@ -219,8 +219,7 @@ static void video_select(unsigned f) {
 	}
 }
 
-// V opens it, in either mode, and so does Return on the Display row, until
-// another Display is chosen there: then Return saves.
+// V opens it, in either mode. SET-UP's page has none of its rows.
 static void test_video_key(void) {
 	for (int machine = 0; machine <= 1; ++machine) {
 		open_with(80);
@@ -231,14 +230,9 @@ static void test_video_key(void) {
 		screen_init(&s, 80, FG, BG);
 		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
 		CHECK(row_contains(&s, SCREEN_ROWS - 3, "V video"));
-		const unsigned row = SCREEN_ROWS - SETUP_ROWS + row_of(offsetof(settings_t, display));
-		CHECK(row_contains(&s, row, "< 1024x600 >") && row_contains(&s, row, "Return: video settings"));
-		setup_select(&u, offsetof(settings_t, display));
-		CHECK_EQ(send("\r", 0), SETUP_VIDEO);
-		send(" ", 0);
-		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, row, "< 800x600 >") && row_contains(&s, row, "Return changes to it, and saves"));
-		CHECK_EQ(send("\r", 0), SETUP_SAVE);
+		for (unsigned row = 0; row < SCREEN_ROWS; ++row) {
+			CHECK(!row_contains(&s, row, "Display"));
+		}
 	}
 }
 

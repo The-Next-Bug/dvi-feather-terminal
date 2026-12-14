@@ -7,10 +7,10 @@
 // it: opening and closing, the rows and the cursor put back, saving, the
 // restart a setting needs, what is seen and heard of a setting being edited.
 //
-// A new Display is tried, not restarted into (bd c0e.12.1): where it would be
-// kept (the Video panel's Return) or saved, the mode changes and displayask.h
-// asks, over SET-UP's rows. A key lets the Return go on; without one the mode
-// before is back, and what was open. Flash has it only once SET-UP saves;
+// A new Display is tried, not restarted into (bd c0e.12.1): at the Video
+// panel's Return the mode changes and displayask.h asks, over SET-UP's rows. A
+// key lets the Return go on; without one the mode before is back, and the
+// panel. Flash has it only once SET-UP saves;
 // left without saving, the saved mode is back. The terminal's screen stays
 // as it is meanwhile, its columns past 80 unseen where there is no room.
 //
@@ -64,7 +64,7 @@ typedef enum {
 	SETUPFLOW_DRIVES,
 	SETUPFLOW_FIRMWARE,
 	SETUPFLOW_DEMO, // the whole screen, until a key
-	SETUPFLOW_ASK,  // whether to keep the display mode
+	SETUPFLOW_ASK,  // the Video panel's: whether to keep the display mode
 	SETUPFLOW_PANELS
 } setupflow_id_t;
 
@@ -157,11 +157,8 @@ typedef struct {
 	bool drives_changed, drives_restart; // since it was opened
 	bool telnet_direct;  // the Telnet panel opened by F11: its Escape leaves SET-UP too
 	uint8_t display; // the mode in use
-	// The question: the mode before, and what asked, whose action goes on.
 	displayask_t ask;
-	uint8_t ask_previous;
-	setupflow_id_t ask_panel;
-	int ask_action;
+	uint8_t ask_previous; // the mode before the question
 	unsigned cols;      // the terminal's width, though fewer may show
 	unsigned demo_cols;
 	uint32_t demo_switch; // ms: when the demo changes its width

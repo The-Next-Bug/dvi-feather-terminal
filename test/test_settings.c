@@ -208,8 +208,7 @@ static void test_clock_settings(void) {
 	CHECK_EQ(out.clock_seconds, 1);
 	CHECK_EQ(out.clock_date, SETTINGS_DATE_SHORT);
 	// They are not SET-UP's rows: those are the main page's fields, in
-	// order but Flow control after Data/parity/stop, Display above Mode, USB
-	// log last; the clock's, Bell and the sound's are the
+	// order but Flow control after Data/parity/stop, USB log last; the clock's, Bell and the sound's are the
 	// Clock and sound panel's.
 	unsigned main = 0;
 	for (unsigned f = 0; f < SETTINGS_FIELDS; ++f) {
@@ -217,7 +216,8 @@ static void test_clock_settings(void) {
 			|| (f >= offsetof(settings_t, sound_level) && f <= offsetof(settings_t, sound_stereo));
 		bool hidden = f == offsetof(settings_t, display_was);
 		bool video = f == offsetof(settings_t, columns) || f == offsetof(settings_t, colors) ||
-			f == offsetof(settings_t, palette) || f == offsetof(settings_t, blank_after);
+			f == offsetof(settings_t, palette) || f == offsetof(settings_t, blank_after) ||
+			f == offsetof(settings_t, display);
 		bool printer = f >= offsetof(settings_t, printer) && f <= offsetof(settings_t, printer_idle);
 		bool telnet = f == offsetof(settings_t, telnet) || f == offsetof(settings_t, call_proto);
 		CHECK_EQ(settings_fields[f].page, panel ? SETTINGS_PAGE_CLOCK : hidden ? SETTINGS_PAGE_NONE
@@ -240,7 +240,7 @@ static void test_clock_settings(void) {
 		offsetof(settings_t, port),
 #endif
 		offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
-		offsetof(settings_t, newline), offsetof(settings_t, display), offsetof(settings_t, mode),
+		offsetof(settings_t, newline), offsetof(settings_t, mode),
 		offsetof(settings_t, cpu_speed), offsetof(settings_t, status_line), offsetof(settings_t, term_type),
 		offsetof(settings_t, charset),
 		offsetof(settings_t, usb_log)};
@@ -254,7 +254,7 @@ static void test_clock_settings(void) {
 
 // Display (bd cpx.6): the build's default (1024x600 on the host) unless
 // saved; records from before it (21 bytes) get that, as do values out of
-// range; its row is above Mode. display_was, after it, is not shown.
+// range; on the Video panel. display_was, after it, is not shown.
 static void test_display_setting(void) {
 	settings_t in, out;
 	uint8_t rec[SETTINGS_RECORD_SIZE];
@@ -302,7 +302,7 @@ static void test_display_setting(void) {
 		CHECK(i < 2 ? !fixed : fixed && strcmp(fixed, f->labels[i]) == 0);
 		CHECK_EQ(out.columns, 132); // kept for a wider mode
 	}
-	CHECK_EQ(f->page, SETTINGS_PAGE_MAIN);
+	CHECK_EQ(f->page, SETTINGS_PAGE_VIDEO);
 	// The mode before an unconfirmed change: none unless saved, kept
 	// through a record, not shown.
 	settings_defaults(&in);
