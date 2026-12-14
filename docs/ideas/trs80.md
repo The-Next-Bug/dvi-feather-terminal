@@ -122,7 +122,7 @@ booted, listed a disk, formatted one and (LS-DOS) backed one up:
 Read address, read track and multiple sectors were not used; copy and
 repair programs (Super Utility) want the first two. xtrs has no multiple
 sectors, and neither has sdltrs ("not implemented"), so few can have
-missed them; Kesteloot has.
+missed them; Kesteloot has, and ours, as they cost little.
 
 **Timing**: xtrs and Kesteloot both make a seek take 2000 cycles whatever
 the distance, the first byte come 64 after the command, and each next one
@@ -426,8 +426,10 @@ Split into bd k3o's tickets:
    on hardware (k3o.6).
 5. The machine's settings (k3o.13), then sound (k3o.7).
 6. DMK images in `src/disks`; the converter beside it (k3o.8, k3o.1).
-7. The controller. LDOS boots, formats and copies (k3o.9).
-8. LS-DOS: 80x24, 4 MHz, the banks, all of it under a real system (k3o.10).
+7. The controller, `src/trs80/wd1793.c`. LDOS boots, formats and copies
+   (k3o.9).
+8. LS-DOS: 80x24, 4 MHz, the banks, all of it under a real system
+   (k3o.10): `test/harness/trs80-lsdos.txt`.
 9. The guide, the release (k3o.11).
 
 Later, if wanted, each a deferred ticket: LDOS and LS-DOS as built-in disks

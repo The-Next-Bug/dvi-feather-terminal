@@ -23,8 +23,9 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `record` | the settings record every firmware uses |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
 | `shell`, `drivepanel`, `romfile`, `optionpanel`, `panelrows`, `demobox` | the shell around a guest program, its disks, ROMs and settings, the rows its panels and SET-UP's are made of, the demo machine |
-| `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's and the terminal's scripts; `harness_trs80_basic` only where there is the TRS-80's ROM, `roms/trs80/model4.rom` |
+| `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's and the terminal's scripts; `harness_trs80_basic` only where there is the TRS-80's ROM, `roms/trs80/model4.rom`, `harness_trs80_ldos` only with LDOS's disk there too, converted: `ldos.dmk` |
 | `trs80`, `trs80_picture`, `trs80_keyboard` | the TRS-80: its memory, ports and interrupts, its screen, its keys |
+| `wd1793` | its disk controller by itself, on DMK images: every command, both densities, formatting, write protection, a disk changed in the middle |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
@@ -73,7 +74,7 @@ shot menu
 | `mode WxH` | the video mode, `1024x600` if not given; before the machine is on |
 | `card [FILE...]` | puts in an SD card with these files in the machine's directory; later on too, while none is mounted |
 | `nocard` | no SD card, as at the start |
-| `disk DRIVE NAME FORMAT` | makes a disk on the card and puts it in the drive; the format by its short name. Before the machine is on |
+| `disk DRIVE NAME [FORMAT]` | puts this disk of the card's in the drive; with a format, by its short name, makes it first. Before the machine is on |
 | `stick [FILE...]`, `unplug` | plugs in a USB stick with these files, pulls it out |
 | `key CHORD [N]` | presses a key, N times: `a`, `return`, `f1`, `shift+1`, `ctrl+alt+del` |
 | `hold CHORD MS` | holds it for MS milliseconds |

@@ -521,7 +521,6 @@ static const char *const drive_errors[] = {
 };
 
 static bool do_disk(char **words, unsigned n) {
-	(void)n;
 	if (machine->program) {
 		return fail("disk: %s has no drives", machine->name);
 	}
@@ -536,7 +535,7 @@ static bool do_disk(char **words, unsigned n) {
 		return fail("there is no drive %s", words[0]);
 	}
 	drives_format_t format = 1;
-	while (drives_geometry(format) && strcmp(drives_geometry(format)->short_name, words[2]) != 0) {
+	while (n == 3 && drives_geometry(format) && strcmp(drives_geometry(format)->short_name, words[2]) != 0) {
 		++format;
 	}
 	if (!drives_geometry(format)) {
@@ -546,7 +545,7 @@ static bool do_disk(char **words, unsigned n) {
 		return fail("cannot read the card");
 	}
 	drives_load_config();
-	drives_result_t r = drives_create(words[1], format, buf, sizeof buf, NULL, NULL);
+	drives_result_t r = n == 3 ? drives_create(words[1], format, buf, sizeof buf, NULL, NULL) : DRIVES_OK;
 	if (r == DRIVES_OK) {
 		r = drives_mount(drive, words[1]);
 	}
@@ -892,7 +891,7 @@ static const struct {
 	{"mode", 1, 2, false, do_mode},
 	{"card", 0, WORDS_MAX, false, do_card},
 	{"nocard", 0, 0, false, do_nocard},
-	{"disk", 3, 3, false, do_disk},
+	{"disk", 2, 3, false, do_disk},
 	{"stick", 0, WORDS_MAX, false, do_stick},
 	{"unplug", 0, 0, false, do_unplug},
 	{"key", 1, 2, true, do_key},

@@ -172,8 +172,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `apps/keyview/` (key events on screen; the way back to the terminal on
   boards without BOOTSEL; not packaged), `apps/gfxtest/` (guest video
   test pages, src/gfx's composers; also starts with U for an update; not
-  packaged), `apps/trs80/` (the TRS-80, EXTRA until its release: ROM BASIC so
-  far), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
+  packaged), `apps/trs80/` (the TRS-80, EXTRA until its release: LDOS and
+  LS-DOS boot), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
   reset; `demobox.c` is portable and tested; not packaged),
   `apps/hstx_test/`. package.sh
   packages only the terminal.
@@ -331,7 +331,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   (`trs80_internal.h`), never `int_int` itself, which is a level here. The
   real ROM is the user's own: `roms/trs80/model4.rom`, ignored by git,
   never in the repository, releases, tickets or CI; tests needing it skip
-  without it and say so.
+  without it and say so, as those needing `ldos.dmk` and `lsdos.dmk` there
+  (the systems' disks, converted by `tools/trs80disk.py`). The disk
+  controller is `wd1793.c`: portable, driven by one timer the machine gives
+  it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
+  a transfer: keep that cheap too. No test uses free running for now: it is
+  known not to work correctly (user, 2026-12-14; bd k3o.24).
 - **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
   8's format numbers), with its drives as slots: label (the key in

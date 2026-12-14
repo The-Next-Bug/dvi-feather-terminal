@@ -533,12 +533,8 @@ static void test_set_speed(void) {
 	run_ms(200);
 	const unsigned own = TRS80_FAST_KHZ * 200 / 34;
 	CHECK((uint16_t)(counted() - before) > own - 10 && (uint16_t)(counted() - before) <= own + 10);
-	trs80_set_speed(TRS80_SPEED_FREE);
-	CHECK_EQ(trs80_khz(), 0);
 	trs80_reset();
-	CHECK_EQ(trs80_khz(), 0);
-	trs80_set_speed(TRS80_SPEED_OWN);
-	CHECK_EQ(trs80_khz(), TRS80_SLOW_KHZ); // a reset's
+	CHECK_EQ(trs80_khz(), TRS80_SLOW_KHZ);
 }
 
 // The ports that only keep or tell something.

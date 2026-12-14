@@ -19,6 +19,7 @@
 #include "simcore.h"
 #include "simio.h"
 #include "simport.h"
+#include "wd1793.h"
 
 static uint32_t set_khz; // the user's, TRS80_SPEED_OWN: the program's
 
@@ -33,6 +34,7 @@ static struct {
 	bool halted;            // in HALT (PC past it)
 	runner_event_t frame;   // the picture's, the timer's source
 	runner_event_t speed;   // a new speed, as it cannot change within a run
+	runner_event_t disk;    // the disk controller's next step
 	bool odd_frame;
 	uint8_t int_latch, int_mask; // port E0h
 	uint8_t nmi_latch, nmi_mask; // port E4h
@@ -121,6 +123,7 @@ void trs80_nmi(uint8_t bit, bool up) {
 
 // The timer is the picture's vertical sync, halved at 2 MHz.
 static void on_frame(void) {
+	wd1793_tick();
 	m.odd_frame = !m.odd_frame;
 	if (m.odd_frame || (m.mode & MODE_FAST)) {
 		trs80_int(TRS80_INT_TIMER, true);
@@ -197,6 +200,77 @@ static void crtc_data_out(BYTE data) {
 	m.crtc[m.crtc_reg] = data;
 }
 
+// ---- the disk controller (wd1793.h)
+
+_Static_assert(WD1793_TICK_HZ == 60, "on_frame is its tick");
+
+static void disk_after(uint32_t ns) {
+	runner_at(&m.runner, &m.disk, trs80_time_ns() + ns, 0);
+	end_run(); // it may come before the run's end
+}
+
+static void disk_cancel(void) {
+	runner_cancel(&m.runner, &m.disk);
+}
+
+static void disk_intrq(bool up) {
+	trs80_nmi(TRS80_NMI_INTRQ, up);
+}
+
+static void disk_motor(bool on) {
+	trs80_nmi(TRS80_NMI_MOTOR_OFF, !on);
+}
+
+static const wd1793_board_t disk_board = {.now_ns = trs80_time_ns, .after = disk_after, .cancel = disk_cancel,
+	.intrq = disk_intrq, .motor = disk_motor};
+
+static BYTE disk_status_in(void) {
+	return wd1793_read(0);
+}
+
+static BYTE disk_track_in(void) {
+	return wd1793_read(1);
+}
+
+static BYTE disk_sector_in(void) {
+	return wd1793_read(2);
+}
+
+static BYTE disk_data_in(void) {
+	return wd1793_read(3);
+}
+
+static void disk_command_out(BYTE data) {
+	wd1793_write(0, data);
+}
+
+static void disk_track_out(BYTE data) {
+	wd1793_write(1, data);
+}
+
+static void disk_sector_out(BYTE data) {
+	wd1793_write(2, data);
+}
+
+static void disk_data_out(BYTE data) {
+	wd1793_write(3, data);
+}
+
+// The systems write it before every byte of a transfer, with the wait: what
+// the controller does next happens now then, and the CPU has waited for it.
+// Free running, where the time is not the cycles', nothing is waited for.
+static void disk_select_out(BYTE data) {
+	wd1793_select(data);
+	while (wd1793_waits()) {
+		const uint64_t now = trs80_time_ns();
+		if (m.runner.khz && m.disk.at > now) {
+			T += (m.disk.at - now) * m.runner.khz / 1000000u + 1;
+		}
+		disk_cancel();
+		wd1793_due();
+	}
+}
+
 static BYTE printer_in(void) {
 	return TRS80_PRINTER_READY;
 }
@@ -219,12 +293,15 @@ static void options_out(BYTE data) {
 // A port's address is not decoded in full: most are there four times.
 #define X4(port, fn) [port] = (fn), [(port) + 1] = (fn), [(port) + 2] = (fn), [(port) + 3] = (fn)
 
-// A port that is not here reads FFh: the disk controller, as when drive 0
-// is empty, so that the ROM goes on to BASIC; and the serial port.
+// A port that is not here reads FFh: the serial port.
 in_func_t *const port_in[256] = {
 	X4(0xe0, int_in),
 	X4(0xe4, nmi_in),
 	X4(0xec, timer_in),
+	[0xf0] = disk_status_in,
+	[0xf1] = disk_track_in,
+	[0xf2] = disk_sector_in,
+	[0xf3] = disk_data_in,
 	X4(0xf8, printer_in),
 	X4(0xfc, cassette_in),
 };
@@ -237,6 +314,11 @@ out_func_t *const port_out[256] = {
 	X4(0xe0, int_out),
 	X4(0xe4, nmi_out),
 	X4(0xec, mode_out),
+	[0xf0] = disk_command_out,
+	[0xf1] = disk_track_out,
+	[0xf2] = disk_sector_out,
+	[0xf3] = disk_data_out,
+	X4(0xf4, disk_select_out),
 };
 
 trs80_video_t trs80_video(void) {
@@ -262,6 +344,7 @@ void trs80_reset(void) {
 	runner_cancel(&m.runner, &m.speed);
 	on_speed();
 	trs80_memory_reset();
+	wd1793_reset(&disk_board);
 }
 
 void trs80_cold_boot(void) {
@@ -275,6 +358,7 @@ void trs80_start(const trs80_config_t *config) {
 	runner_init(&m.runner, &runner_cpu);
 	m.speed.fn = on_speed;
 	m.frame.fn = on_frame;
+	m.disk.fn = wd1793_due;
 	runner_at(&m.runner, &m.frame, FRAME_NS, FRAME_NS);
 	f_value = 0; // z80pack's own speed limit: the runner's is used
 	trs80_memory_init(config);

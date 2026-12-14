@@ -1,6 +1,7 @@
 # The TRS-80 Model 4 (bd k3o; docs/ideas/trs80.md): trs80.c, the machine
 # around z80pack's Z80 core (lib/z80pack, vendored, MIT), trs80_memory.c, its
-# memory, trs80_keyboard.c, and trs80_picture.c, its screen, with the character generator
+# memory, wd1793.c, the disk controller, on src/disks' drives,
+# trs80_keyboard.c, and trs80_picture.c, its screen, with the character generator
 # font_gen.py makes. Portable, host-tested (test/test_trs80.c).
 
 # The core in a second configuration, our sim*.h in z80pack/: src/machine's
@@ -35,7 +36,8 @@ add_custom_command(
   COMMENT "Generating the TRS-80's character generator"
   VERBATIM)
 
-add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c ${TRS80_FONT})
+add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c wd1793.c ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input PRIVATE dvt_runner dvt_screen dvt_trs80_z80pack)
+# dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
+target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input PRIVATE dvt_runner dvt_screen dvt_trs80_z80pack dvt_disks)
 dvt_compile_options(dvt_trs80)

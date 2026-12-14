@@ -16,8 +16,8 @@
 //                          c0e.12.1 saved it and has not asked yet
 //   card [FILE...]         an SD card with FILEs in the machine's directory
 //   nocard                 no SD card, as at first
-//   disk DRIVE NAME FORMAT a new disk NAME.<ext> on the card, in DRIVE;
-//                          FORMAT is its short name
+//   disk DRIVE NAME [FORMAT]  the disk NAME.<ext> on the card in DRIVE; with
+//                          FORMAT, its short name, a new one
 //   stick [FILE...]        plug in a USB stick with FILEs
 //   unplug                 pull it out
 //   key CHORD [N]          press and let go a key, N times: a, return, f1,

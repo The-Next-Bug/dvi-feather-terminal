@@ -479,9 +479,9 @@ saved Display mode, and is not in CI or the release ZIP.
 
 ### trs80
 
-`trs80` is a TRS-80 Model 4 in the shell, being built: so far it starts in
-its Model III mode and gets to the ROM's BASIC, without disks, cassette or
-sound. `src/trs80` is the machine, `apps/trs80/model4.c` its ROM and
+`trs80` is a TRS-80 Model 4 in the shell, being built: it boots LDOS and
+LS-DOS from disk images, or without a disk starts in its Model III mode with
+the ROM's BASIC; it has no cassette and no sound yet. `src/trs80` is the machine, `apps/trs80/model4.c` its ROM and
 directory for the shell, `main.c` the board around it.
 
 ```bash
@@ -493,7 +493,20 @@ Model 4 (CRC-32 1a92d54d) or a Model III (bddbf843), as `MODEL4.ROM` in a
 directory `/TRS80` on the SD card. Without it the program says what is
 missing, and **M** there copies it from a USB stick.
 
-At `Cass ?` and `Memory Size?` press Return. Keys go by what they type on a
+Its four drives take DMK images from the same directory, which **D** in the
+menu puts in. Disks in the other formats, JV1 and JV3 (`.DSK`), are converted
+on a PC first:
+
+```bash
+tools/trs80disk.py convert ld4-631.dsk LSDOS.DMK
+```
+
+and blank ones are made in the panel (**Tab**, then **N**), to be formatted
+by the system. The machine starts from drive 0, when it is switched on or with
+**F11**. With drive 0 empty at that moment it has no disk controller, and goes
+on to BASIC, until the next reset.
+
+In BASIC, at `Cass ?` and `Memory Size?` press Return. Keys go by what they type on a
 US keyboard; the others are
 
 | PC | TRS-80 |
