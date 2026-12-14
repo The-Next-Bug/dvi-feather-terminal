@@ -21,8 +21,7 @@
 // of them, with its keys: panelrows.h.
 //
 // The rules every set-up screen keeps, in any firmware (bd c0e.12.5; as a PC
-// BIOS; not yet so: the Modem panel writes flash itself, bd c0e.12.4). The
-// main page is SET-UP's own (setup.h), or the shell's menu
+// BIOS). The main page is SET-UP's own (setup.h), or the shell's menu
 // (shell.h):
 //   - Up/Down select a row, round, past those that cannot be changed;
 //     Left/Right and Space step a choice; texts are typed.

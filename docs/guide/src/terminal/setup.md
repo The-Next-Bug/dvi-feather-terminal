@@ -53,8 +53,7 @@ restart without saving.
 
 At once, and not undone by leaving: what is kept on the SD card (the
 [Drives panel](../cpm/drives.md#the-drives-panel)), and the clock's time.
-An exception until it follows: Return on the Modem panel's network saves by
-itself.
+Likewise the WiFi module is on a network as soon as the Modem panel joins it.
 
 ## The settings
 
@@ -135,8 +134,9 @@ With Port on the WiFi modem (boards wired for one: the Frankless),
   the terminal's flash (the password in plain text) and given to the
   modem at every start, so a reflashed or replaced module joins by itself.
   Type them (Backspace takes the last character off; the password shows as
-  stars); **Return** on either saves them and has the modem join. Left
-  empty, the modem keeps the network it was given some other way.
+  stars); **Return** on either has the modem join, and keeps them for
+  SET-UP's F10 or S to [save](#saving): a network tried and not saved is
+  forgotten at the next start. Left empty, the modem keeps the network it was given some other way.
   Zimodem cannot take a comma or a quote in the name, or a quote in the
   password.
 - **Address**: `DHCP` (the network gives the modem its address) or
@@ -144,7 +144,7 @@ With Port on the WiFi modem (boards wired for one: the Frankless),
   **Subnet mask**, **Gateway** and **DNS server** (digits and dots, e.g.
   `192.168.1.20`, `255.255.255.0`); under DHCP they show `-` and are
   skipped, but kept for the next time. **Return** on Address or any of
-  them saves the network and has the modem join with that addressing,
+  them keeps the network and has the modem join with that addressing,
   once the addresses make sense together: a mask like `255.255.255.0`,
   the address and the gateway two different hosts on that subnet, a DNS
   server set, and a network name. Going back to DHCP restarts the module

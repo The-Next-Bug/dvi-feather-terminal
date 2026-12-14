@@ -17,7 +17,6 @@
 #include "modempanel.h"
 #include "palette.h"
 #include "serial.h"
-#include "video.h"
 
 #if WIFI_MODEM
 
@@ -138,9 +137,16 @@ static_assert(SETTINGS_ADDRESSES == MODEM_ADDRESSES && SETTINGS_ADDR_IP == MODEM
 	SETTINGS_ADDR_MASK == MODEM_ADDR_MASK && SETTINGS_ADDR_GATEWAY == MODEM_ADDR_GATEWAY &&
 	SETTINGS_ADDR_DNS == MODEM_ADDR_DNS, "the static addresses in the same order");
 
-// The addressing for the start-up and joins (bd xir.17.8).
-static void address_cfg(modem_config_t *cfg, const settings_t *s) {
-	cfg->fixed = settings_static_ip(s);
+// The network for the start-up and the panel's joins: copies, as SET-UP's may
+// not be saved (the modem's configuration points at the texts).
+static char network[SETTINGS_SSID_MAX + 1], network_password[SETTINGS_PASSWORD_MAX + 1];
+
+static void use_network(modem_config_t *cfg, const settings_t *s) {
+	snprintf(network, sizeof network, "%s", s->wifi_ssid);
+	snprintf(network_password, sizeof network_password, "%s", s->wifi_password);
+	cfg->ssid = network;
+	cfg->password = network_password;
+	cfg->fixed = settings_static_ip(s); // bd xir.17.8
 	memcpy(cfg->address, s->wifi_address, sizeof cfg->address);
 }
 
@@ -151,10 +157,8 @@ void modem_glue_start(void) {
 	modem_config_t cfg = {
 		.baud = SETTINGS_MODEM_BAUD,
 		.echo = settings.mode == SETTINGS_MODE_CPM, // Hayes for CP/M programs; quiet for the terminal
-		.ssid = settings.wifi_ssid,
-		.password = settings.wifi_password,
 	};
-	address_cfg(&cfg, &settings);
+	use_network(&cfg, &settings);
 	modem_init(&modem, &io, &cfg);
 	modem_start(&modem, to_ms_since_boot(get_absolute_time()));
 	started = true;
@@ -332,7 +336,7 @@ static void update_check(void) {
 	panel.update_ready = false;
 	if (!zmi_find(&where)) {
 		zmi_close();
-		panel.message = "No " ZMI_NAME " on the SD card or a USB stick";
+		panel.rows.message = "No " ZMI_NAME " on the SD card or a USB stick";
 		return;
 	}
 	zmi_reader_t r;
@@ -348,13 +352,13 @@ static void update_check(void) {
 	zmi_close();
 	if (res == ZMI_WRONG_CHIP) {
 		snprintf(update_message, sizeof update_message, ZMI_NAME " on the %s: for an %s, not on this board", where, zmi_chip_name(r.info.chip));
-		panel.message = update_message;
+		panel.rows.message = update_message;
 		return;
 	}
 	if (res != ZMI_OK) {
 		snprintf(update_message, sizeof update_message, ZMI_NAME " on the %s: %s; not used", where,
 			zmi_result_text(res));
-		panel.message = update_message;
+		panel.rows.message = update_message;
 		return;
 	}
 	snprintf(zmi_version, sizeof zmi_version, "%s", r.info.version);
@@ -363,7 +367,7 @@ static void update_check(void) {
 	zmi_module = m;
 	snprintf(update_message, sizeof update_message, "%s: Zimodem %s for %s. Return again: write it", where,
 		r.info.version, m->name); // the module's own is on the Firmware row
-	panel.message = update_message;
+	panel.rows.message = update_message;
 	panel.update_ready = true;
 }
 
@@ -396,7 +400,7 @@ static void update_start(uint32_t now) {
 	const char *where;
 	if (!zmi_find(&where)) {
 		zmi_close();
-		panel.message = ZMI_NAME " is gone";
+		panel.rows.message = ZMI_NAME " is gone";
 		return;
 	}
 	zmi_init(&zmi, on_data, NULL);
@@ -410,7 +414,7 @@ static void update_start(uint32_t now) {
 	flashing = true;
 	modem_owns_line = true;
 	panel.flashing = true;
-	panel.message = update_message;
+	panel.rows.message = update_message;
 	update_message[0] = '\0'; // the progress, from panel_tick
 }
 
@@ -426,7 +430,7 @@ static void update_end(uint32_t now) {
 	} else {
 		snprintf(update_message, sizeof update_message, "Not written: %.90s", flash.problem ? flash.problem : "?");
 	}
-	panel.message = update_message;
+	panel.rows.message = update_message;
 	modem_start(&modem, now); // a reset with BOOT high: whatever the flash holds runs
 	modem_owns_line = true;
 }
@@ -495,7 +499,7 @@ static void version_service(void) {
 		snprintf(update_message, sizeof update_message, "Written; the module reports %.23s, not %.23s",
 			modem.version[0] ? modem.version : "nothing", zmi_version);
 	}
-	panel.message = update_message;
+	panel.rows.message = update_message;
 }
 
 // ---- the Modem panel in SET-UP (Return on the Port row, bd xir.17.4) ----
@@ -522,7 +526,7 @@ static char panel_shown[256];
 
 static void panel_fingerprint(char *out, size_t size) {
 	snprintf(out, size, "%s|%d|%s|%s|%s|%s|%d|%s", modem_step_name(&modem), modem_glue_busy(), modem.ip, modem.ssid,
-		modem.version, modem.problem ? modem.problem : "", flashing, panel.message ? panel.message : "");
+		modem.version, modem.problem ? modem.problem : "", flashing, panel.rows.message ? panel.rows.message : "");
 }
 
 static void panel_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
@@ -539,37 +543,28 @@ static int panel_input(uint8_t c, uint32_t now) {
 	return modempanel_input(&panel, c, now);
 }
 
-// Return on Network to DNS server: the network and its addressing saved
-// (into SET-UP's edited settings too, so its own save keeps it), then
-// pushed to the module.
-static void take_network(settings_t *to, const settings_t *v) {
+// Return on Network to DNS server: the network and its addressing into
+// SET-UP's edited settings, whose save keeps them, and pushed to the module
+// now.
+static void panel_join(uint32_t now) {
+	const settings_t *v = &panel.values;
+	settings_t *to = &setupflow.ui.values;
+	if (v->wifi_ssid[0] && !modem_network_sendable(v->wifi_ssid, v->wifi_password)) {
+		panel.rows.message = "Zimodem cannot take a comma or quote in the name, a quote in the password";
+		return;
+	}
 	settings_set_wifi_ssid(to, v->wifi_ssid);
 	settings_set_wifi_password(to, v->wifi_password);
 	to->wifi_addressing = v->wifi_addressing;
 	memcpy(to->wifi_address, v->wifi_address, sizeof to->wifi_address);
-}
-
-static void panel_join(uint32_t now) {
-	const settings_t *v = &panel.values;
-	if (v->wifi_ssid[0] && !modem_network_sendable(v->wifi_ssid, v->wifi_password)) {
-		panel.message = "Zimodem cannot take a comma or quote in the name, a quote in the password";
-		return;
-	}
-	settings_t s = settings;
-	take_network(&s, v);
-	panel.message = "Saving...";
-	setupflow_draw();
-	video_update(&screen);
-	if (!settings_store(&s)) {
-		panel.message = "Saving to flash failed";
-		return;
-	}
-	take_network(&setupflow.ui.values, v);
-	take_network(&setupflow.ui.opened, v); // saved
-	address_cfg(&modem.cfg, &settings);
-	modem_join(&modem, now); // cfg points at settings' texts, saved just now
+	use_network(&modem.cfg, to);
+	modem_join(&modem, now);
 	modem_owns_line = modem_busy(&modem);
-	panel.message = v->wifi_ssid[0] ? "Saved; joining the network" : "Saved: the module keeps its own network";
+	const bool saved = !setup_changed(&setupflow.ui);
+	panel.rows.message = v->wifi_ssid[0] ? saved ? "Joining the network"
+		: "Joining the network; not saved yet: SET-UP's F10 or S saves it"
+		: saved ? "The module keeps its own network"
+		: "The module keeps its own network; not saved yet: SET-UP's F10 or S saves";
 }
 
 // Each pass: what the modem or its update has come to, drawn when that
@@ -600,18 +595,20 @@ static void panel_run(int action) {
 		panel_join(now);
 		break;
 	case MODEMPANEL_RESET:
+		use_network(&modem.cfg, &setupflow.ui.values); // not one dropped since
 		modem_start(&modem, now);
 		modem_owns_line = true;
-		panel.message = "Resetting it; the line is the modem's until it is set up";
+		panel.rows.message = "Resetting it; the line is the modem's until it is set up";
 		break;
 	case MODEMPANEL_DEFAULTS:
+		use_network(&modem.cfg, &setupflow.ui.values);
 		modem_factory(&modem, now);
 		modem_owns_line = modem_busy(&modem);
-		panel.message = "Its factory settings, then ours: this takes a while";
+		panel.rows.message = "Its factory settings, then ours: this takes a while";
 		break;
 	case MODEMPANEL_UPDATE:
 		if (modem_glue_busy()) {
-			panel.message = "Wait for the modem's start-up first";
+			panel.rows.message = "Wait for the modem's start-up first";
 		} else {
 			update_check();
 		}

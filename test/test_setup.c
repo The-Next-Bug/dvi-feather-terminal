@@ -1189,7 +1189,7 @@ static void test_modem_panel(void) {
 	settings_t v;
 	settings_defaults(&v);
 	modempanel_open(&p, &v);
-	CHECK_EQ(p.line, MODEMPANEL_NETWORK);
+	CHECK_EQ(p.rows.line, MODEMPANEL_NETWORK);
 	for (const char *k = "My Netx"; *k; ++k) {
 		CHECK_EQ(modempanel_input(&p, (uint8_t)*k, 0), MODEMPANEL_REDRAW);
 	}
@@ -1198,7 +1198,7 @@ static void test_modem_panel(void) {
 	modempanel_input(&p, 0x1b, 0);
 	modempanel_input(&p, '[', 0);
 	CHECK_EQ(modempanel_input(&p, 'B', 0), MODEMPANEL_REDRAW);
-	CHECK_EQ(p.line, MODEMPANEL_PASSWORD);
+	CHECK_EQ(p.rows.line, MODEMPANEL_PASSWORD);
 	for (const char *k = "pa ss"; *k; ++k) {
 		modempanel_input(&p, (uint8_t)*k, 0);
 	}
@@ -1236,18 +1236,18 @@ static void test_modem_panel(void) {
 	modempanel_input(&p, 0x1b, 0);
 	modempanel_input(&p, '[', 0);
 	modempanel_input(&p, 'B', 0);
-	CHECK_EQ(p.line, MODEMPANEL_ADDRESSING);
+	CHECK_EQ(p.rows.line, MODEMPANEL_ADDRESSING);
 	modempanel_input(&p, 0x1b, 0);
 	modempanel_input(&p, '[', 0);
 	modempanel_input(&p, 'B', 0);
-	CHECK_EQ(p.line, MODEMPANEL_RESET_LINE);
+	CHECK_EQ(p.rows.line, MODEMPANEL_RESET_LINE);
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_RESET);
 	modempanel_input(&p, 0x1b, 0);
 	modempanel_input(&p, '[', 0);
 	modempanel_input(&p, 'B', 0);
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_REDRAW);
 	CHECK(p.confirm);
-	CHECK(p.message && strstr(p.message, "Return again"));
+	CHECK(p.rows.message && strstr(p.rows.message, "Return again"));
 	modempanel_input(&p, 0x1b, 0);
 	modempanel_input(&p, '[', 0);
 	modempanel_input(&p, 'A', 0); // away and back: asks again
@@ -1263,7 +1263,7 @@ static void test_modem_panel(void) {
 	modempanel_input(&p, 0x1b, 0);
 	modempanel_input(&p, '[', 0);
 	modempanel_input(&p, 'B', 0);
-	CHECK_EQ(p.line, MODEMPANEL_UPDATE_LINE);
+	CHECK_EQ(p.rows.line, MODEMPANEL_UPDATE_LINE);
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_UPDATE);
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_UPDATE); // not checked yet: again
 	p.update_ready = true;
@@ -1288,7 +1288,7 @@ static void test_modem_panel(void) {
 	modempanel_input(&p, 0x1b, 0);
 	modempanel_input(&p, '[', 0);
 	modempanel_input(&p, 'B', 0);
-	CHECK_EQ(p.line, MODEMPANEL_NETWORK);
+	CHECK_EQ(p.rows.line, MODEMPANEL_NETWORK);
 	CHECK_EQ(modempanel_input(&p, 0x1b, 1000), MODEMPANEL_NONE);
 	CHECK_EQ(modempanel_tick(&p, 1000 + MODEMPANEL_ESC_TIMEOUT_MS), MODEMPANEL_CANCEL);
 }
@@ -1318,7 +1318,7 @@ static void test_modem_panel_static(void) {
 	modempanel_open(&p, &v);
 	panel_key(&p, 'B');
 	panel_key(&p, 'B');
-	CHECK_EQ(p.line, MODEMPANEL_ADDRESSING);
+	CHECK_EQ(p.rows.line, MODEMPANEL_ADDRESSING);
 	CHECK_EQ(modempanel_input(&p, ' ', 0), MODEMPANEL_REDRAW);
 	CHECK(settings_static_ip(&p.values));
 	panel_key(&p, 'C');
@@ -1327,8 +1327,8 @@ static void test_modem_panel_static(void) {
 	CHECK(settings_static_ip(&p.values));
 	// Return with the addresses empty: says which, goes there.
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_REDRAW);
-	CHECK(p.message && strstr(p.message, "IP address"));
-	CHECK_EQ(p.line, MODEMPANEL_IP);
+	CHECK(p.rows.message && strstr(p.rows.message, "IP address"));
+	CHECK_EQ(p.rows.line, MODEMPANEL_IP);
 	panel_type(&p, "192.168.1.7x7"); // the x dropped
 	CHECK(strcmp(p.address[SETTINGS_ADDR_IP], "192.168.1.77") == 0);
 	panel_key(&p, 'B');
@@ -1336,10 +1336,10 @@ static void test_modem_panel_static(void) {
 	panel_key(&p, 'B');
 	panel_type(&p, "192.168.2.1"); // not on the subnet
 	panel_key(&p, 'B');
-	CHECK_EQ(p.line, MODEMPANEL_DNS);
+	CHECK_EQ(p.rows.line, MODEMPANEL_DNS);
 	panel_type(&p, "1.1.1.1");
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_REDRAW);
-	CHECK(p.message && strstr(p.message, "gateway"));
+	CHECK(p.rows.message && strstr(p.rows.message, "gateway"));
 	CHECK(!settings_static_ip(&v) && ipv4_is_zero(p.values.wifi_address[SETTINGS_ADDR_IP]));
 	panel_key(&p, 'A');
 	modempanel_input(&p, 0x7f, 0);
@@ -1349,7 +1349,7 @@ static void test_modem_panel_static(void) {
 	CHECK(strcmp(p.address[SETTINGS_ADDR_GATEWAY], "192.168.1.1") == 0);
 	modempanel_draw(&p, &s, 0, FG, BG, BORDER);
 	// Both choices, as SET-UP's rows; the current one reversed.
-	CHECK(row_contains(&s, 3, " DHCP  static "));
+	CHECK(row_contains(&s, 3, " DHCP   static "));
 	{
 		unsigned dhcp = 0, stat = 0;
 		for (unsigned c = 0; c + 6 < 80; ++c) {
@@ -1388,12 +1388,12 @@ static void test_modem_panel_static(void) {
 	modempanel_input(&p, ' ', 0);
 	CHECK(!settings_static_ip(&p.values));
 	modempanel_draw(&p, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, 3, " DHCP  static "));
+	CHECK(row_contains(&s, 3, " DHCP   static "));
 	CHECK(!row_contains(&s, 4, "192.168.1.77"));
 	panel_key(&p, 'B');
-	CHECK_EQ(p.line, MODEMPANEL_RESET_LINE);
+	CHECK_EQ(p.rows.line, MODEMPANEL_RESET_LINE);
 	panel_key(&p, 'A');
-	CHECK_EQ(p.line, MODEMPANEL_ADDRESSING);
+	CHECK_EQ(p.rows.line, MODEMPANEL_ADDRESSING);
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_JOIN);
 	CHECK_EQ(p.values.wifi_address[SETTINGS_ADDR_IP][3], 77); // kept for next time
 	// Static without a network's name: refused, Network selected.
@@ -1402,8 +1402,8 @@ static void test_modem_panel_static(void) {
 	memcpy(v.wifi_address, saved.wifi_address, sizeof v.wifi_address);
 	modempanel_open(&p, &v);
 	CHECK_EQ(modempanel_input(&p, '\r', 0), MODEMPANEL_REDRAW);
-	CHECK(p.message && strstr(p.message, "network's name"));
-	CHECK_EQ(p.line, MODEMPANEL_NETWORK);
+	CHECK(p.rows.message && strstr(p.rows.message, "network's name"));
+	CHECK_EQ(p.rows.line, MODEMPANEL_NETWORK);
 }
 
 int main(void) {

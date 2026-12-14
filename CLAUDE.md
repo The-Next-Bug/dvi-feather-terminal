@@ -357,9 +357,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   looked at for `without`.
 - **Saving settings** (rules at the top of `panel.h`, bd c0e.12.3): only the
   main page writes flash, SET-UP's (`setup.c`) or the shell's menu, by F10 or
-  S; left with changes it asks. `setup_t.opened` is what "not saved" compares
-  with, so whoever saves behind its back (the Modem panel's join, until
-  c0e.12.4) updates it too.
+  S; left with changes it asks (`setup_t.opened` is what it compares with). So
+  a call dialed or a network joined from a panel goes by the settings as
+  edited, saved or not, never by `settings`.
 - **SET-UP's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
   opening, closing, saving, restarting, the demo, and a table of panels
   (`setupflow_panel_t`), one open at a time, their states in a union: keep
