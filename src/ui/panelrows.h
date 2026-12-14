@@ -46,6 +46,7 @@ typedef struct {
 	const settings_field_t *field;
 	uint8_t *value;
 	unsigned skip;
+	bool all; // every choice shown, though they are many (the levels: a scale)
 	// A text of at most max characters (its buffer max + 1), those that
 	// accept allows (NULL: printable ASCII without spaces).
 	char *text;

@@ -164,6 +164,6 @@ unsigned panel_draw_setting(screen_t *s, unsigned row, const settings_t *values,
 	unsigned skip, uint8_t fg, uint8_t bg);
 // The same for one value of a field of any table, never a fixed one.
 unsigned panel_draw_field(screen_t *s, unsigned row, const settings_field_t *it, uint8_t value, bool selected,
-	unsigned skip, uint8_t fg, uint8_t bg);
+	unsigned skip, bool all, uint8_t fg, uint8_t bg);
 
 #endif

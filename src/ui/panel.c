@@ -200,15 +200,15 @@ unsigned panel_draw_setting(screen_t *s, unsigned row, const settings_t *values,
 		panel_draw_fixed(s, PANEL_VALUE_COL, row, label, fixed, fg, bg);
 		return PANEL_VALUE_COL + (unsigned)(strlen(label) + strlen(fixed)) + 5;
 	}
-	return panel_draw_field(s, row, &settings_fields[f], settings_value(values, f), selected, skip, fg, bg);
+	return panel_draw_field(s, row, &settings_fields[f], settings_value(values, f), selected, skip, false, fg, bg);
 }
 
 unsigned panel_draw_field(screen_t *s, unsigned row, const settings_field_t *it, uint8_t value, bool selected,
-	unsigned skip, uint8_t fg, uint8_t bg) {
+	unsigned skip, bool all, uint8_t fg, uint8_t bg) {
 	panel_draw_name(s, row, it->name, selected, fg, bg);
 	unsigned col = PANEL_VALUE_COL;
 	unsigned current = choice_index(it, value);
-	if (it->n_choices > PANEL_INLINE_CHOICES) {
+	if (it->n_choices > PANEL_INLINE_CHOICES && !all) {
 		char text[SCREEN_MAX_COLS + 1];
 		snprintf(text, sizeof text, "< %s >", it->labels[current]);
 		screen_puts(s, col + 1, row, text, bg, fg);

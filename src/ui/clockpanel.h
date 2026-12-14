@@ -8,19 +8,18 @@
 // Portable C, host-tested; the terminal (src/ui/setupflow.c) opens
 // it over SET-UP's rows.
 //
-// Up/Down select a row. Date and Time follow the clock until edited:
-// digits overwrite the one under the cursor and move on, Left/Right and
-// Backspace move it; Return then sets the clock to them (seconds as typed).
-// The settings' rows (settings.h's SETTINGS_PAGE_CLOCK fields) step
-// through their choices with Left/Right or Space; Return keeps them in
-// SET-UP's edited settings, which SET-UP's F10 saves. Escape goes back
-// without changes. Without a DAC (has_dac false, or Sound DAC not fitted)
-// the sound rows show off, fixed, and are skipped.
+// The rows and their keys are panelrows.h's, but Date's and Time's: they
+// follow the clock until edited; digits overwrite the one under the cursor
+// and move on, Left/Right and Backspace move it; Return then sets the clock
+// to them (seconds as typed). The settings' rows are settings.h's
+// SETTINGS_PAGE_CLOCK fields; Return keeps them in SET-UP's edited settings,
+// which SET-UP's F10 saves. Escape goes back without changes. Without a DAC
+// (has_dac false, or Sound DAC not fitted) the sound rows show off, fixed.
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "panel.h"
+#include "panelrows.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -48,12 +47,10 @@ typedef struct {
 	char time[9];         // "HH:MM:SS"
 	bool edited;          // typed in: no longer follows the clock
 	uint32_t shown_secs;  // the time Date and Time show when not edited
-	unsigned line;        // CLOCKPANEL_DATE, _TIME, then 2.. the settings
+	panel_rows_t rows;    // CLOCKPANEL_DATE, _TIME, then 2.. the settings
 	unsigned cursor;      // in the Date or Time text
 	bool has_rtc;         // the board keeps the time over power-off
 	bool has_dac;         // the board has a DAC (BOARD_AUDIO_I2S)
-	panel_keys_t keys;    // the key decoder
-	const char *message;
 } clockpanel_t;
 
 // With SET-UP's edited settings and the clock now.

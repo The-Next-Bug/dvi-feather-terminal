@@ -812,7 +812,7 @@ static void test_clock_panel_sound(void) {
 	const unsigned top = SCREEN_ROWS - 1 - CLOCKPANEL_ROWS;
 	clock_open_at(0);
 	CHECK_EQ(clock_send("\x1b[A"), CLOCKPANEL_REDRAW); // Up from Date: Sound DAC
-	CHECK_EQ(cp.line, (unsigned)CLOCKPANEL_LINES - 1);
+	CHECK_EQ(cp.rows.line, (unsigned)CLOCKPANEL_LINES - 1);
 	CHECK_EQ(clock_send("\x1b[A "), CLOCKPANEL_REDRAW);
 	CHECK_EQ(cp.values.sound_stereo, SETTINGS_STEREO_ABC);
 	CHECK_EQ(clock_send("\x1b[A "), CLOCKPANEL_REDRAW);
@@ -829,7 +829,7 @@ static void test_clock_panel_sound(void) {
 	CHECK_EQ(clock_send("\x1b[B\x1b[B\x1b[B "), CLOCKPANEL_REDRAW);
 	CHECK_EQ(cp.values.sound_dac, 0);
 	CHECK_EQ(clock_send("\x1b[A"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.line, 4u); // Date's format
+	CHECK_EQ(cp.rows.line, 4u); // Date's format
 	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
 	CHECK(row_contains(&s, top + 9, " off  (the DAC is not fitted)"));
 	CHECK(row_contains(&s, top + 10, " off  (the DAC is not fitted)"));
@@ -840,7 +840,7 @@ static void test_clock_panel_sound(void) {
 	settings_defaults(&v);
 	clockpanel_open(&cp, &v, 0, true, false);
 	CHECK_EQ(clock_send("\x1b[A"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.line, 4u);
+	CHECK_EQ(cp.rows.line, 4u);
 	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
 	CHECK(row_contains(&s, top + 9, " off  (no DAC on this board)"));
 	CHECK(row_contains(&s, top + 12, " not fitted  (no DAC on this board)"));
@@ -904,11 +904,11 @@ static void test_clock_panel_typing(void) {
 	// Not a date: Return stays, with a message.
 	clock_open_at(secs_at(2026, 10, 22, 13, 45, 30));
 	CHECK_EQ(clock_send("20260230\r"), CLOCKPANEL_REDRAW);
-	CHECK(cp.message != NULL);
+	CHECK(cp.rows.message != NULL);
 	CHECK(!clockpanel_time(&cp, &secs));
 	CHECK_EQ(clock_send("\x1b[D2"), CLOCKPANEL_REDRAW); // the 3 of 30 made a 2
 	CHECK(strcmp(cp.date, "2026-02-20") == 0);
-	CHECK(cp.message == NULL);
+	CHECK(cp.rows.message == NULL);
 	CHECK_EQ(clock_send("\r"), CLOCKPANEL_APPLY);
 }
 
@@ -931,9 +931,9 @@ static void test_clock_panel_format(void) {
 	// Down past the sound rows wraps to Date; Up from Date to the last row
 	// (Sound DAC), then up to Date's format.
 	CHECK_EQ(clock_send("\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.line, (unsigned)CLOCKPANEL_DATE);
+	CHECK_EQ(cp.rows.line, (unsigned)CLOCKPANEL_DATE);
 	CHECK_EQ(clock_send("\x1b[A"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.line, (unsigned)CLOCKPANEL_LINES - 1);
+	CHECK_EQ(cp.rows.line, (unsigned)CLOCKPANEL_LINES - 1);
 	CHECK_EQ(clock_send("\x1b[A\x1b[A\x1b[A\x1b[A\x1b[D"), CLOCKPANEL_REDRAW);
 	CHECK_EQ(cp.values.clock_date, SETTINGS_DATE_ISO);
 	// Off: the sample says so; Space on Date does nothing.
@@ -942,7 +942,7 @@ static void test_clock_panel_format(void) {
 	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
 	CHECK(row_contains(&s, top + 7, "no clock"));
 	CHECK_EQ(clock_send("\x1b[A\x1b[A"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.line, (unsigned)CLOCKPANEL_DATE);
+	CHECK_EQ(cp.rows.line, (unsigned)CLOCKPANEL_DATE);
 	CHECK_EQ(clock_send(" "), CLOCKPANEL_NONE);
 	CHECK(!cp.edited);
 }

@@ -165,7 +165,7 @@ static unsigned draw_value(const panel_row_t *row, screen_t *s, unsigned at, boo
 		}
 		note = row->fixed;
 	} else if (row->kind == PANEL_ROW_CHOICE) {
-		return panel_draw_field(s, at, row->field, *row->value, selected, row->skip, fg, bg);
+		return panel_draw_field(s, at, row->field, *row->value, selected, row->skip, row->all, fg, bg);
 	} else if (row->kind != PANEL_ROW_ACTION) {
 		return row->kind == PANEL_ROW_OWN ? PANEL_VALUE_COL : draw_text(row, s, at, selected, fg, bg);
 	}
