@@ -55,6 +55,35 @@ expect "DATADISK"
 expect "709.50K/  720.00K"
 expect "Heads = 2   Density = DOUBLE"
 
+# Another disk in drive 1 while it runs, without a reset
+hold ctrl+alt+del 2100
+key d
+key down
+key left 2
+key return
+run 200
+expect "1: < LDOS "
+expect "Done: Esc goes back to the machine"
+key esc
+key esc
+run 100
+type "dir :1"
+key return
+wait "BASIC/HLP" 4000
+run 1000
+key return
+run 3000
+hold ctrl+alt+del 2100
+key d
+key down
+key right 2
+key return
+run 200
+expect "1: < COPY "
+key esc
+key esc
+run 100
+
 # Copied and booted from the copy
 type "cls"
 key return

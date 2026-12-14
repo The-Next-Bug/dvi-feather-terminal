@@ -135,7 +135,7 @@ const shell_machine_t model4_machine = {
 		.drives_title = "The TRS-80's drives",
 		.disks_title = "The TRS-80's disks",
 		.no_disks = "No disks in /TRS80 yet: I installs LDOS and LS-DOS",
-		.applied = "Done: W in the menu starts the machine from drive 0",
+		.applied = "Done: Esc goes back to the machine, or W in the menu boots from drive 0",
 		.builtin = is_builtin,
 		.install = install,
 	},

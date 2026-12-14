@@ -29,6 +29,7 @@ What it settled:
 | [lkesteloot/trs80](https://github.com/lkesteloot/trs80) (Lawrence Kesteloot), TypeScript | 88ff0bef | MIT | A second opinion that does not descend from xtrs in all parts; its Model 4 cites Tandy's hardware manual, and its tests say what is expected. JV1/JV3 to DMK in `trs80-base` |
 | [kiwisincebirth/TRS-80-ROMS](https://github.com/kiwisincebirth/TRS-80-ROMS) | 2627767a | none given | To read only |
 | [trs-80.com's ROM pages](https://www.trs-80.com/main-internal-rom-related.htm) | | | To read only: sums, disassemblies, bugs, entry points |
+| [trs-80.com's LS-DOS page](https://www.trs-80.com/sub-reference-dos-lsdos-main.htm) | | | To read only: LS-DOS 6.3 and 6.3.1, its levels, manuals, a disassembly file by file, known bugs, and which sources there are |
 | [Tim Mann's Misosys page](http://www.tim-mann.org/misosys.html) | | see Systems below | LDOS, LS-DOS, their manuals and source |
 
 Whatever becomes code of ours gets CLAUDE.md's treatment: the file's

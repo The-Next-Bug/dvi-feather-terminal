@@ -511,6 +511,17 @@ and beside them `MISOSYS.TXT`, the [permission](licenses.md) they come with.
 Then **W** starts the machine from drive 0. Both ask for the date, as
 `12/13/91`, and take years up to 2011 (`11`); Return passes over the time.
 
+Disks can be changed while the machine runs, as on the real one: **F12**,
+**D**, pick them with Left and Right, **Return**; **Esc**, and again, goes on
+where it was. Nothing is reset; the system finds the new disk the next time
+it looks. Leave the system's own disk in drive 0: the systems load parts of
+themselves from it all the time.
+
+`DIR` shows only the ordinary files. `DIR :0 (I)` adds the invisible ones,
+BASIC and FORMAT among them, and `DIR :0 (S,I)` the system's too.
+trs-80.com's [LS-DOS page](https://www.trs-80.com/sub-reference-dos-lsdos-main.htm)
+has the manuals, the history and the known bugs.
+
 Disks in the other formats, JV1 and JV3 (`.DSK`), are converted on a PC
 first:
 
