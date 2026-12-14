@@ -7,7 +7,6 @@
 #include "scratch.h"
 
 // The text starts inside the box (screen_frame).
-#define LEFT PANEL_LEFT
 
 // The column of the choices: after the longest label, "A:" or "HD0:".
 static unsigned name_col(void) {
@@ -16,7 +15,7 @@ static unsigned name_col(void) {
 		size_t n = strlen(drives_slot(d)->label);
 		w = n > w ? n : w;
 	}
-	return LEFT + 5 + (unsigned)w;
+	return PANEL_LEFT + 5 + (unsigned)w;
 }
 
 static void read_images(drivepanel_t *p) {
@@ -744,7 +743,7 @@ static void draw_row(screen_t *s, unsigned row, const char *label, bool selected
 static void draw_above(screen_t *s, unsigned row, const char *text, uint8_t fg, uint8_t bg) {
 	char line[SCREEN_MAX_COLS + 1];
 	snprintf(line, sizeof line, "%-73s", text);
-	screen_puts(s, LEFT + 3, row, line, fg, bg);
+	screen_puts(s, PANEL_LEFT + 3, row, line, fg, bg);
 }
 
 // The Disks page: a heading, then a window of the list.
@@ -757,7 +756,7 @@ static void draw_disks(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t
 		snprintf(text, sizeof text, "   %u disk%s in %s%s", p->n_images, p->n_images == 1 ? "" : "s", drives_dir(),
 			p->n_images > DRIVEPANEL_DISK_ROWS ? " (Up/Down, Page Up/Down scroll)" : "");
 	}
-	screen_puts(s, LEFT, top + 1, text, fg, bg);
+	screen_puts(s, PANEL_LEFT, top + 1, text, fg, bg);
 	// ^ and v beside the first and last rows: more above or below.
 	for (unsigned r = 0; r < DRIVEPANEL_DISK_ROWS && p->disk_top + r < p->n_images; ++r) {
 		unsigned i = p->disk_top + r;
@@ -786,23 +785,23 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 		if (p->prompt == DRIVEPANEL_PROMPT_RENAME) {
 			snprintf(text, sizeof text, "Rename %s to: %s_  (Return renames, Esc cancels)", p->images[p->disk],
 				p->name);
-			screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
+			screen_puts(s, PANEL_LEFT + 3, msg_row, text, fg, bg);
 		} else if (p->prompt == DRIVEPANEL_PROMPT_NEW) {
 			snprintf(text, sizeof text, "Name of the new disk: %s_  (Return goes on, Esc cancels)", p->name);
-			screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
+			screen_puts(s, PANEL_LEFT + 3, msg_row, text, fg, bg);
 		} else if (p->prompt == DRIVEPANEL_PROMPT_FORMAT) {
 			snprintf(text, sizeof text, "%s: < %s >  (Left/Right format, Return makes it, Esc cancels)", p->name,
 				drives_geometry(p->new_format)->name);
-			screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
+			screen_puts(s, PANEL_LEFT + 3, msg_row, text, fg, bg);
 		} else if (p->prompt == DRIVEPANEL_PROMPT_DELETE) {
 			char where[MOUNTED_ON_MAX];
 			mounted_on(p->images[p->disk], where);
 			snprintf(text, sizeof text, "Delete %s%s%s and all on it? (Y/N)", p->images[p->disk],
 				where[0] ? ", mounted " : "", where);
-			screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
+			screen_puts(s, PANEL_LEFT + 3, msg_row, text, fg, bg);
 		} else if (p->prompt == DRIVEPANEL_PROMPT_REPLACE) {
 			draw_above(s, msg_row - 1, "Replace the built-in disks on the card, losing changes to them?", fg, bg);
-			screen_puts(s, LEFT + 3, msg_row, "Y replaces them, N only adds those missing, Esc cancels", fg, bg);
+			screen_puts(s, PANEL_LEFT + 3, msg_row, "Y replaces them, N only adds those missing, Esc cancels", fg, bg);
 		} else if (p->prompt == DRIVEPANEL_PROMPT_CARD) {
 			char card[48];
 			if (!p->program->card(card, sizeof card)) {
@@ -811,15 +810,12 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 			snprintf(text, sizeof text, "Format the card (%s)?", card);
 			draw_above(s, msg_row - 1, text, fg, bg);
 			snprintf(text, sizeof text, "All on it is lost. Type FORMAT and Return: %s_  (Esc cancels)", p->name);
-			screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
-		} else if (p->message) {
-			screen_puts(s, LEFT + 3, msg_row, p->message, fg, bg);
+			screen_puts(s, PANEL_LEFT + 3, msg_row, text, fg, bg);
 		}
-		screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 3,
-			" Up/Down/PgUp/PgDn disk   R rename   D/Delete delete   Tab drives   Esc back", fg, bg);
-		snprintf(text, sizeof text, " N new disk%s%s%s", p->program->builtin ? "   I install the built-in disks" : "",
+		snprintf(text, sizeof text, "N new disk%s%s%s", p->program->builtin ? "   I install the built-in disks" : "",
 			p->program->card ? "   F format card" : "", p->program->look_again ? "   C check the card" : "");
-		screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 2, text, fg, bg);
+		panel_foot_draw(s, top, DRIVEPANEL_ROWS, p->prompt ? NULL : p->message,
+			"Up/Down/PgUp/PgDn disk   R rename   D/Delete delete   Tab drives   Esc back", text, fg, bg);
 		return;
 	}
 	screen_frame(s, top, DRIVEPANEL_ROWS, p->program->drives_title, fg, bg, border);
@@ -853,16 +849,13 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 	}
 	if (p->prompt == DRIVEPANEL_PROMPT_NAME) {
 		snprintf(text, sizeof text, "Save these drives as set: %s_  (Return saves, Esc cancels)", p->name);
-		screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
+		screen_puts(s, PANEL_LEFT + 3, msg_row, text, fg, bg);
 	} else if (p->prompt == DRIVEPANEL_PROMPT_REMOVE) {
 		snprintf(text, sizeof text, "Remove set %s from the card? (Y/N)", p->sets[p->set]);
-		screen_puts(s, LEFT + 3, msg_row, text, fg, bg);
-	} else if (p->message) {
-		screen_puts(s, LEFT + 3, msg_row, p->message, fg, bg);
+		screen_puts(s, PANEL_LEFT + 3, msg_row, text, fg, bg);
 	}
-	screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 3,
-		" Up/Down row   Left/Right/Space disk or set   Return mount   Esc back", fg, bg);
-	snprintf(text, sizeof text, " S save as a set   R/Delete remove the set   Tab disks%s",
+	snprintf(text, sizeof text, "S save as a set   R/Delete remove the set   Tab disks%s",
 		p->program->look_again ? "   C check the card" : "");
-	screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 2, text, fg, bg);
+	panel_foot_draw(s, top, DRIVEPANEL_ROWS, p->prompt ? NULL : p->message,
+		"Up/Down row   Left/Right/Space disk or set   Return mount   Esc back", text, fg, bg);
 }

@@ -15,10 +15,9 @@
 // is the Escape key at once, a sequence after it is still swallowed, and
 // any other byte after it counts as itself.
 //
-// The rows: a name with the selection mark, a text field with its block
-// cursor, a choice in reverse when it is the current one, a value fixed
-// by something else, as SET-UP has drawn them since the start. A whole list
-// of them, with its keys: panelrows.h.
+// The rows of settings, texts and actions, with their keys: panelrows.h. Here
+// is what the other panels (drives, ROMs) use too: a row's name with the
+// selection mark, a typed text's keys, and the lines at the bottom.
 //
 // The rules every set-up screen keeps, in any firmware (bd c0e.12.5; as a PC
 // BIOS). The main page is SET-UP's own (setup.h), or the shell's menu
@@ -132,38 +131,20 @@ typedef enum {
 // Backspace takes the last one off, c is added at the end if accept.
 panel_text_t panel_text_key(char *text, size_t max, uint8_t c, bool accept);
 
-// The next (step 1) or previous (-1) choice of settings field f, round;
-// a value that is none of them becomes the first.
-void panel_step_choice(settings_t *v, unsigned f, int step);
-// The same for one value of a field of any table (optionpanel.h).
+// The next (step 1) or previous (-1) choice of a field, round; a value that
+// is none of them becomes the first.
 void panel_step_value(const settings_field_t *it, uint8_t *value, int step);
 
 // A row's name from PANEL_LEFT, the selected one marked with '>' and in
 // bold.
 void panel_draw_name(screen_t *s, unsigned row, const char *name, bool selected, uint8_t fg, uint8_t bg);
 
-// A text at col, or none when it is empty and not selected; while
-// selected a block cursor after it.
-void panel_draw_text(screen_t *s, unsigned col, unsigned row, const char *text, const char *none, bool selected,
-	uint8_t fg, uint8_t bg);
-
-// A choice " label " at col, reversed when on; returns the column after it.
-unsigned panel_draw_choice(screen_t *s, unsigned col, unsigned row, const char *label, bool on, uint8_t fg,
-	uint8_t bg);
-
-// A value fixed by something else: " label " reversed, then "(why)".
-void panel_draw_fixed(screen_t *s, unsigned col, unsigned row, const char *label, const char *why, uint8_t fg,
-	uint8_t bg);
-
-// Settings field f's row: its name, then every choice but those in skip
-// (bit n: the field's choice n), the current one reversed; only the current
-// one of many, as "< value >"; or, where other settings decide it
-// (settings_field_fixed), the value in use and why. Returns the column after
-// it.
-unsigned panel_draw_setting(screen_t *s, unsigned row, const settings_t *values, unsigned f, bool selected,
-	unsigned skip, uint8_t fg, uint8_t bg);
-// The same for one value of a field of any table, never a fixed one.
-unsigned panel_draw_field(screen_t *s, unsigned row, const settings_field_t *it, uint8_t value, bool selected,
-	unsigned skip, bool all, uint8_t fg, uint8_t bg);
+// The last lines in a box of rows rows from top: the message, if any, and
+// two lines of keys (an empty one: "").
+#define PANEL_FOOT_ROWS 4 // with the bottom line
+// The second, of a panel whose Return only keeps its choices.
+#define PANEL_KEYS_KEEP "Return keep the choices (SET-UP's F10 or S saves them)   Esc back"
+void panel_foot_draw(screen_t *s, unsigned top, unsigned rows, const char *message, const char *keys1,
+	const char *keys2, uint8_t fg, uint8_t bg);
 
 #endif

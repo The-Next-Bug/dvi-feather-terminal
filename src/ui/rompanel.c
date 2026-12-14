@@ -364,7 +364,7 @@ void rompanel_draw(const rompanel_t *p, screen_t *s, unsigned top, uint8_t fg, u
 		draw_slot(p, s, top + 2 + i, i, fg, bg);
 	}
 	draw_about(p, s, top + 2 + ROMSLOTS_MAX, fg, bg);
-	screen_puts(s, PANEL_LEFT, top + ROMPANEL_ROWS - 3,
-		" Up/Down slot   Left/Right file   Space on or off   A address   Return save", fg, bg);
-	screen_puts(s, PANEL_LEFT, top + ROMPANEL_ROWS - 2, " C copy files from a USB stick   R all back to the defaults   Esc back", fg, bg);
+	panel_foot_draw(s, top, ROMPANEL_ROWS, NULL,
+		"Up/Down slot   Left/Right file   Space on or off   A address   Return save",
+		"C copy files from a USB stick   R all back to the defaults   Esc back", fg, bg);
 }

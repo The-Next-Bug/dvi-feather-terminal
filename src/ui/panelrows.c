@@ -1,5 +1,6 @@
 #include "panelrows.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static panel_row_t row_at(const panel_rows_t *r, unsigned line) {
@@ -120,13 +121,52 @@ panel_rows_event_t panel_rows_tick(panel_rows_t *r, uint32_t now_ms) {
 	return panel_keys_tick(&r->keys, now_ms) ? PANEL_ROWS_ESCAPE : PANEL_ROWS_NONE;
 }
 
-static const char *label_of(const panel_row_t *row) {
+// Index of a choice's value (the first if it is none).
+static unsigned choice_index(const panel_row_t *row) {
 	for (unsigned i = 0; i < row->field->n_choices; ++i) {
 		if (row->field->values[i] == *row->value) {
-			return row->field->labels[i];
+			return i;
 		}
 	}
-	return row->field->labels[0];
+	return 0;
+}
+
+static const char *label_of(const panel_row_t *row) {
+	return row->field->labels[choice_index(row)];
+}
+
+// The choices that are offered, the current one reversed; only that one of
+// many, as "< value >".
+static unsigned draw_choices(const panel_row_t *row, screen_t *s, unsigned at, uint8_t fg, uint8_t bg) {
+	const settings_field_t *it = row->field;
+	const unsigned current = choice_index(row);
+	unsigned col = PANEL_VALUE_COL;
+	char text[SCREEN_MAX_COLS + 1];
+	if (it->n_choices > PANEL_INLINE_CHOICES && !row->all) {
+		snprintf(text, sizeof text, "< %s >", it->labels[current]);
+		screen_puts(s, col + 1, at, text, bg, fg);
+		return col + 1 + (unsigned)strlen(text);
+	}
+	for (unsigned c = 0; c < it->n_choices; ++c) {
+		if (!(row->skip & 1u << c)) {
+			snprintf(text, sizeof text, " %s ", it->labels[c]);
+			screen_puts(s, col, at, text, c == current ? bg : fg, c == current ? fg : bg);
+			col += (unsigned)strlen(text) + 1; // a gap between
+		}
+	}
+	return col;
+}
+
+// A value fixed by something else: reversed, then why. Returns the column
+// after it.
+static unsigned draw_fixed(screen_t *s, unsigned at, const char *value, const char *why, uint8_t fg, uint8_t bg) {
+	char text[SCREEN_MAX_COLS + 1];
+	snprintf(text, sizeof text, " %s ", value);
+	screen_puts(s, PANEL_VALUE_COL, at, text, bg, fg);
+	const unsigned col = PANEL_VALUE_COL + (unsigned)strlen(text) + 1;
+	snprintf(text, sizeof text, "(%s)", why);
+	screen_puts(s, col, at, text, fg, bg);
+	return col + (unsigned)strlen(text);
 }
 
 // The longest text shown beside its cursor in 80 columns.
@@ -136,21 +176,21 @@ static const char *label_of(const panel_row_t *row) {
 // column after both.
 static unsigned draw_text(const panel_row_t *row, screen_t *s, unsigned at, bool selected, uint8_t fg, uint8_t bg) {
 	const unsigned col = PANEL_VALUE_COL + 1;
-	unsigned n = (unsigned)strlen(row->text);
-	const unsigned cut = n > TEXT_SHOWN ? n - TEXT_SHOWN : 0;
-	n -= cut;
 	const char *none = row->none ? row->none : "";
-	if (row->kind == PANEL_ROW_TEXT || !n) {
-		panel_draw_text(s, col, at, row->text + cut, none, selected, fg, bg);
-	} else {
-		for (unsigned i = 0; i < n; ++i) {
-			screen_put(s, col + i, at, '*', fg, bg);
-		}
-		if (selected) {
-			screen_put(s, col + n, at, ' ', bg, fg);
-		}
+	const size_t len = strlen(row->text);
+	const char *shown = row->text + (len > TEXT_SHOWN ? len - TEXT_SHOWN : 0);
+	if (!len && !selected) {
+		screen_puts(s, col, at, none, fg, bg);
+		return col + (unsigned)strlen(none);
 	}
-	return col + (n || selected ? n + 1 : (unsigned)strlen(none));
+	unsigned n = 0;
+	for (; shown[n]; ++n) {
+		screen_put(s, col + n, at, row->kind == PANEL_ROW_SECRET ? '*' : (uint8_t)shown[n], fg, bg);
+	}
+	if (selected) {
+		screen_put(s, col + n, at, ' ', bg, fg);
+	}
+	return col + n + 1;
 }
 
 static unsigned draw_value(const panel_row_t *row, screen_t *s, unsigned at, bool selected, uint8_t fg, uint8_t bg) {
@@ -160,12 +200,11 @@ static unsigned draw_value(const panel_row_t *row, screen_t *s, unsigned at, boo
 			note = label_of(row);
 		}
 		if (note) {
-			panel_draw_fixed(s, PANEL_VALUE_COL, at, note, row->fixed, fg, bg);
-			return PANEL_VALUE_COL + (unsigned)(strlen(note) + strlen(row->fixed)) + 5;
+			return draw_fixed(s, at, note, row->fixed, fg, bg);
 		}
 		note = row->fixed;
 	} else if (row->kind == PANEL_ROW_CHOICE) {
-		return panel_draw_field(s, at, row->field, *row->value, selected, row->skip, row->all, fg, bg);
+		return draw_choices(row, s, at, fg, bg);
 	} else if (row->kind != PANEL_ROW_ACTION) {
 		return row->kind == PANEL_ROW_OWN ? PANEL_VALUE_COL : draw_text(row, s, at, selected, fg, bg);
 	}
@@ -187,16 +226,6 @@ unsigned panel_rows_draw(const panel_rows_t *r, screen_t *s, unsigned line, unsi
 	}
 	screen_puts(s, col + 1, row, it.hint, fg, bg);
 	return col + 1 + (unsigned)strlen(it.hint);
-}
-
-void panel_foot_draw(screen_t *s, unsigned top, unsigned rows, const char *message, const char *keys1,
-	const char *keys2, uint8_t fg, uint8_t bg) {
-	const unsigned at = top + rows - PANEL_FOOT_ROWS;
-	if (message) {
-		screen_puts(s, PANEL_LEFT + 3, at, message, fg, bg);
-	}
-	screen_puts(s, PANEL_LEFT + 1, at + 1, keys1, fg, bg);
-	screen_puts(s, PANEL_LEFT + 1, at + 2, keys2, fg, bg);
 }
 
 // The label of the value in use where other settings decide field f. Apart,

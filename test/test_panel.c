@@ -111,12 +111,12 @@ static void test_step_choice(void) {
 	unsigned f = offsetof(settings_t, colors);
 	const settings_field_t *it = &settings_fields[f];
 	v.colors = it->values[0];
-	panel_step_choice(&v, f, -1);
+	panel_step_value(it, &v.colors, -1);
 	CHECK_EQ(v.colors, it->values[it->n_choices - 1]); // round
-	panel_step_choice(&v, f, 1);
+	panel_step_value(it, &v.colors, 1);
 	CHECK_EQ(v.colors, it->values[0]);
 	v.colors = 0xEE; // none of them
-	panel_step_choice(&v, f, 1);
+	panel_step_value(it, &v.colors, 1);
 	CHECK_EQ(v.colors, it->values[0]);
 }
 

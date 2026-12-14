@@ -96,14 +96,6 @@ static inline bool panel_rows_redraw(const panel_rows_t *r, panel_rows_event_t e
 // Row line on the screen's row; returns the column after its value.
 unsigned panel_rows_draw(const panel_rows_t *r, screen_t *s, unsigned line, unsigned row, uint8_t fg, uint8_t bg);
 
-// The last lines in a box of rows rows from top: the message, if any, and
-// two lines of keys (an empty one: "").
-#define PANEL_FOOT_ROWS 4 // with the bottom line
-// The second, of a panel whose Return only keeps its choices.
-#define PANEL_KEYS_KEEP "Return keep the choices (SET-UP's F10 or S saves them)   Esc back"
-void panel_foot_draw(screen_t *s, unsigned top, unsigned rows, const char *message, const char *keys1,
-	const char *keys2, uint8_t fg, uint8_t bg);
-
 // A choice row for settings field f of v: fixed, with the value in use,
 // where other settings decide it (settings_field_fixed).
 void panel_row_setting(panel_row_t *row, settings_t *v, unsigned f);
