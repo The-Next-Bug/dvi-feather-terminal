@@ -2,8 +2,9 @@
 #define MODEL4_H
 
 // The TRS-80 Model 4 (src/trs80) as a machine in the platform's shell (bd
-// k3o.6): its ROM, which the user puts on the card, its directory there, its
-// reset and cold boot, and its settings (bd k3o.13). No disks yet (k3o.7).
+// k3o.6): its ROM, which the user puts on the card, its directory there and
+// the disks in it (bd k3o.8), its reset and cold boot, and its settings (bd
+// k3o.13).
 //
 // Portable C; main.c is the board's side, test/harness the host's.
 

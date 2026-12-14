@@ -27,7 +27,9 @@
 // _delete_disk, run by the caller as above. N makes a blank disk (a name
 // typed in, then its format): drivepanel_create_disk. A mounted disk stays
 // mounted under its new name, and the sets naming it follow; a deleted one
-// is unmounted. The RAM disk is neither renamed nor deleted.
+// is unmounted. The RAM disk is neither renamed nor deleted. W sets or takes
+// off the selected disk's write protection, where images have one
+// (drives_can_protect): drivepanel_protect_disk.
 //
 // The card itself is also the Disks page's (bd c0e.10.5), where the
 // program has the hooks for it: I installs the program's built-in disks
@@ -58,6 +60,7 @@ typedef enum {
 	DRIVEPANEL_RENAME_DISK, // drivepanel_rename_disk
 	DRIVEPANEL_DELETE_DISK, // drivepanel_delete_disk
 	DRIVEPANEL_CREATE_DISK, // drivepanel_create_disk
+	DRIVEPANEL_PROTECT_DISK, // drivepanel_protect_disk
 	DRIVEPANEL_INSTALL, // drivepanel_install
 	DRIVEPANEL_FORMAT,  // drivepanel_format
 	DRIVEPANEL_LOOK_AGAIN, // drivepanel_look_again
@@ -156,6 +159,7 @@ void drivepanel_remove_set(drivepanel_t *p);
 // how it went.
 void drivepanel_rename_disk(drivepanel_t *p);
 void drivepanel_delete_disk(drivepanel_t *p);
+void drivepanel_protect_disk(drivepanel_t *p); // or not, if it is
 
 // Make the blank disk p->name of p->new_format, and select it. It takes
 // seconds for a large one: busy is called after every piece written (the

@@ -144,6 +144,15 @@ has a deleted-data mark), never a place in the file. Writing a sector
 with attributes a flat image cannot keep is refused, and the caller
 decides what to do.
 
+Or the description says that the images are DMKs (`.dmk`), which keep each
+track as a floppy controller writes it. Then the header tells an image's
+tracks and sides, the geometries are the blank disks the panel can make,
+the panel's **W** sets and takes off the image's write protection, and the
+machine's controller reads and writes pieces of a track itself
+(`drives_dmk_read`). An image whose file ends before its last track, as
+some emulators make them, is not mounted: `tools/trs80disk.py convert`
+makes it whole.
+
 ROMs that cannot be shipped with a program are the user's to put on the
 card, in the program's directory. The machine describes its ROM slots
 (`src/disks/romslots.h`): a label, an address, a size, the name of the

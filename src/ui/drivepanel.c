@@ -429,6 +429,8 @@ drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms
 		if (c == 'r' || c == 'R' || c == 'd' || c == 'D') {
 			start_disk_prompt(p, c == 'r' || c == 'R' ? DRIVEPANEL_PROMPT_RENAME : DRIVEPANEL_PROMPT_DELETE);
 			action = DRIVEPANEL_REDRAW;
+		} else if ((c == 'w' || c == 'W') && drives_can_protect() && p->n_images) {
+			action = DRIVEPANEL_PROTECT_DISK;
 		} else if (c == 'n' || c == 'N' || ((c == 'i' || c == 'I') && p->program->builtin) ||
 			((c == 'f' || c == 'F') && p->program->card)) {
 			action = start_card_job(p, (uint8_t)toupper(c));
@@ -566,6 +568,21 @@ void drivepanel_delete_disk(drivepanel_t *p) {
 	relist(p, NULL, NULL, NULL);
 }
 
+void drivepanel_protect_disk(drivepanel_t *p) {
+	if (p->disk >= p->n_images) {
+		return;
+	}
+	char name[DRIVES_NAME_MAX + 1];
+	strcpy(name, p->images[p->disk]);
+	const bool on = !(p->formats[p->disk] & DRIVES_DMK_PROTECTED);
+	drives_flush();
+	const bool ok = drives_protect(name, on) == DRIVES_OK;
+	snprintf(p->message_buf, sizeof p->message_buf, ok && on ? "%s is write protected" : ok ? "%s can be written to"
+		: "%s could not be changed", name);
+	p->message = p->message_buf;
+	relist(p, NULL, NULL, name);
+}
+
 typedef struct {
 	drivepanel_t *p;
 	const drivepanel_progress_t *progress;
@@ -608,7 +625,7 @@ void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progre
 	drives_result_t r = drives_create(name, p->new_format, buf, SCRATCH_SIZE, create_progress, &c);
 	scratch_release(buf);
 	if (r == DRIVES_OK) {
-		snprintf(p->message_buf, sizeof p->message_buf, "Made %s, a blank %s", name, g->name);
+		snprintf(p->message_buf, sizeof p->message_buf, "Made %s, %s%s", name, drives_can_protect() ? "a blank disk of " : "a blank ", g->name);
 	} else {
 		snprintf(p->message_buf, sizeof p->message_buf, "Not made: %s %s", name,
 			r == DRIVES_EXISTS ? "is taken" : "could not be written (card full?)");
@@ -721,6 +738,9 @@ bool drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_
 	case DRIVEPANEL_DELETE_DISK:
 		drivepanel_delete_disk(p);
 		return true;
+	case DRIVEPANEL_PROTECT_DISK:
+		drivepanel_protect_disk(p);
+		return true;
 	case DRIVEPANEL_CREATE_DISK:
 		drivepanel_create_disk(p, progress);
 		return true;
@@ -767,16 +787,20 @@ static void draw_disks(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t
 			p->n_images > DRIVEPANEL_DISK_ROWS ? " (Up/Down, Page Up/Down scroll)" : "");
 	}
 	screen_puts(s, PANEL_LEFT, top + 1, text, fg, bg);
+	unsigned width = 19; // the formats' column
+	for (unsigned i = 0; i < p->n_images; ++i) {
+		drives_format_text(p->formats[i], text);
+		width = strlen(text) > width ? (unsigned)strlen(text) : width;
+	}
 	// ^ and v beside the first and last rows: more above or below.
 	for (unsigned r = 0; r < DRIVEPANEL_DISK_ROWS && p->disk_top + r < p->n_images; ++r) {
 		unsigned i = p->disk_top + r;
 		const char *name = p->images[i];
-		const drives_geometry_t *g = drives_geometry(p->formats[i]);
-		char where[MOUNTED_ON_MAX], format[32], info[SCREEN_MAX_COLS + 1];
+		char where[MOUNTED_ON_MAX], format[DRIVES_TEXT_MAX + 10], info[SCREEN_MAX_COLS + 1];
 		mounted_on(name, where);
-		snprintf(format, sizeof format, "%s%s", g ? g->name : "not a disk image",
-			strcmp(name, DRIVES_RAMDISK) == 0 ? " in PSRAM" : "");
-		snprintf(info, sizeof info, "%-20s%s%s", format, where[0] ? "mounted " : "", where);
+		drives_format_text(p->formats[i], format);
+		strcat(format, strcmp(name, DRIVES_RAMDISK) == 0 ? " in PSRAM" : "");
+		snprintf(info, sizeof info, "%-*s %s%s", (int)width, format, where[0] ? "mounted " : "", where);
 		bool more = (r == 0 && p->disk_top > 0) || (r == DRIVEPANEL_DISK_ROWS - 1 && i + 1 < p->n_images);
 		char label[3] = {more ? (r == 0 ? '^' : 'v') : ' ', ' ', '\0'};
 		draw_row(s, top + 2 + r, label, i == p->disk, name, info, fg, bg);
@@ -822,7 +846,9 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 			snprintf(text, sizeof text, "All on it is lost. Type FORMAT and Return: %s_  (Esc cancels)", p->name);
 			screen_puts(s, PANEL_LEFT + 3, msg_row, text, fg, bg);
 		}
-		snprintf(text, sizeof text, "N new disk%s%s%s", p->program->builtin ? "   I install the built-in disks" : "",
+		const bool protect = drives_can_protect();
+		snprintf(text, sizeof text, "N new disk%s%s%s%s", protect ? "   W protect" : "",
+			!p->program->builtin ? "" : protect ? "   I built-in disks" : "   I install the built-in disks",
 			p->program->card ? "   F format card" : "", p->program->look_again ? "   C check the card" : "");
 		panel_foot_draw(s, top, DRIVEPANEL_ROWS, p->prompt ? NULL : p->message,
 			"Up/Down/PgUp/PgDn disk   R rename   D/Delete delete   Tab drives   Esc back", text, fg, bg);
@@ -840,10 +866,10 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 		snprintf(label, sizeof label, "%s:", slot->label);
 		char info[SCREEN_MAX_COLS + 1];
 		int c = p->choice[d];
-		const char *format = "", *where = "";
+		char format[DRIVES_TEXT_MAX] = "";
+		const char *where = "";
 		if (c >= 0) {
-			const drives_geometry_t *g = drives_geometry(p->formats[c]);
-			format = g ? g->name : "not a disk image";
+			drives_format_text(p->formats[c], format);
 			if (strcmp(p->images[c], DRIVES_RAMDISK) == 0) {
 				where = " in PSRAM, lost at power-off";
 			}

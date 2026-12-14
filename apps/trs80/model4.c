@@ -25,9 +25,26 @@ static const romslots_config_t roms = {
 	.size = sizeof rom,
 };
 
+// Its floppies: DMK images, which tools/trs80disk.py makes of other ones.
+static const drives_geometry_t blanks[] = {
+	DRIVES_DMK_GEOMETRY("40 tracks, 1 side", "40x1", 40, 1),
+	DRIVES_DMK_GEOMETRY("40 tracks, 2 sides", "40x2", 40, 2),
+	DRIVES_DMK_GEOMETRY("80 tracks, 2 sides", "80x2", 80, 2),
+};
+static const drives_slot_t drive_slots[] = { // the controller's numbers
+	{"0", DRIVES_TAKES_ANY, .unit = 0},
+	{"1", DRIVES_TAKES_ANY, .unit = 1},
+	{"2", DRIVES_TAKES_ANY, .unit = 2},
+	{"3", DRIVES_TAKES_ANY, .unit = 3},
+};
 const drives_config_t model4_disks = {
 	.dir = "/TRS80",
-	.ext = "DSK",
+	.ext = "DMK",
+	.drives = sizeof drive_slots / sizeof drive_slots[0],
+	.formats = sizeof blanks / sizeof blanks[0],
+	.dmk = true,
+	.geometry = blanks,
+	.slots = drive_slots,
 };
 
 // ---- the settings
@@ -103,7 +120,7 @@ const shell_machine_t model4_machine = {
 	.disks = {
 		.drives_title = "The TRS-80's drives",
 		.disks_title = "The TRS-80's disks",
-		.no_disks = "No disks in /TRS80 yet",
+		.no_disks = "No DMK disks in /TRS80 yet: N makes a blank one",
 	},
 	.reset = trs80_reset,
 	.cold_boot = trs80_cold_boot,

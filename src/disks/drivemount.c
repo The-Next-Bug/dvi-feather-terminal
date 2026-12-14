@@ -14,6 +14,9 @@
 static const drives_config_t no_drives = {.dir = "/", .ext = ""};
 static const drives_config_t *config = &no_drives;
 
+// The file worked on, not a drive's: too big for the small stack.
+static FIL work;
+
 static struct {
 	uint8_t *memory;
 	drives_format_t format; // DRIVES_NONE: none
@@ -43,7 +46,7 @@ unsigned drives_of_unit(unsigned unit) {
 }
 
 bool drives_takes(unsigned d, drives_format_t f) {
-	return d < config->drives && drives_geometry(f) && config->slots[d].formats & DRIVES_TAKES(f);
+	return d < config->drives && (f & DRIVES_DMK || (drives_geometry(f) && config->slots[d].formats & DRIVES_TAKES(f)));
 }
 
 const char *drives_dir(void) {
@@ -77,6 +80,70 @@ static drives_format_t format_of_size(FSIZE_t size) {
 	return DRIVES_NONE;
 }
 
+// ---- DMK images: the header's bytes
+
+#define DMK_PROTECT 0 // FF: write protected
+#define DMK_TRACKS 1
+#define DMK_LENGTH 2  // of a track, 2 bytes
+#define DMK_OPTIONS 4
+#define DMK_OPT_ONE_SIDE 0x10
+#define DMK_OPT_SINGLE 0x40     // single density only, its bytes once
+#define DMK_OPT_NO_DENSITY 0x80 // the density is not said; bytes once
+#define DMK_REAL_DISK 12 // 4 bytes: not 0 in a file that stands for a PC's floppy drive
+#define DMK_LENGTH_MAX 0x4000u
+
+// The DMK the open file is, and its format; DRIVES_NONE if it is none, or
+// cut short.
+static drives_format_t dmk_format(FIL *file, drives_dmk_t *k) {
+	uint8_t h[DRIVES_DMK_HEADER + 2]; // and the first track's first pointer
+	UINT n;
+	if (f_lseek(file, 0) != FR_OK || f_read(file, h, sizeof h, &n) != FR_OK || n != sizeof h) {
+		return DRIVES_NONE;
+	}
+	const uint8_t options = h[DMK_OPTIONS];
+	*k = (drives_dmk_t){
+		.tracks = h[DMK_TRACKS],
+		.sides = options & DMK_OPT_ONE_SIDE ? 1 : 2,
+		.track_len = (uint16_t)(h[DMK_LENGTH] | h[DMK_LENGTH + 1] << 8),
+		.once = options & (DMK_OPT_SINGLE | DMK_OPT_NO_DENSITY),
+		.write_protected = h[DMK_PROTECT] != 0,
+	};
+	static const uint8_t none[4];
+	if ((h[DMK_PROTECT] != 0 && h[DMK_PROTECT] != 0xff) || memcmp(h + DMK_REAL_DISK, none, sizeof none) != 0 ||
+		k->tracks == 0 || k->tracks > DRIVES_DMK_TRACKS || k->track_len <= DRIVES_DMK_TABLE ||
+		k->track_len > DMK_LENGTH_MAX ||
+		f_size(file) < DRIVES_DMK_HEADER + (uint32_t)k->tracks * k->sides * k->track_len) {
+		return DRIVES_NONE;
+	}
+	const unsigned first = h[DRIVES_DMK_HEADER] | h[DRIVES_DMK_HEADER + 1] << 8;
+	return (drives_format_t)(DRIVES_DMK | k->tracks | (k->sides == 2 ? DRIVES_DMK_TWO_SIDES : 0) |
+		(first == 0 ? DRIVES_DMK_BLANK : first & 0x8000 ? 0 : DRIVES_DMK_SINGLE) |
+		(k->write_protected ? DRIVES_DMK_PROTECTED : 0));
+}
+
+static void dmk_header(uint8_t h[DRIVES_DMK_HEADER], const drives_geometry_t *g) {
+	memset(h, 0, DRIVES_DMK_HEADER);
+	h[DMK_TRACKS] = (uint8_t)g->tracks;
+	h[DMK_LENGTH] = (uint8_t)DRIVES_DMK_TRACK;
+	h[DMK_LENGTH + 1] = DRIVES_DMK_TRACK >> 8;
+	h[DMK_OPTIONS] = g->sides == 1 ? DMK_OPT_ONE_SIDE : 0;
+}
+
+bool drives_can_protect(void) {
+	return config->dmk;
+}
+
+void drives_format_text(drives_format_t f, char text[DRIVES_TEXT_MAX]) {
+	if (f & DRIVES_DMK) {
+		snprintf(text, DRIVES_TEXT_MAX, "%u tracks, %s, %s%s", f & DRIVES_DMK_TRACKS,
+			f & DRIVES_DMK_TWO_SIDES ? "2 sides" : "1 side", f & DRIVES_DMK_BLANK ? "blank"
+			: f & DRIVES_DMK_SINGLE ? "SD" : "DD", f & DRIVES_DMK_PROTECTED ? ", protected" : "");
+		return;
+	}
+	const drives_geometry_t *g = drives_geometry(f);
+	snprintf(text, DRIVES_TEXT_MAX, "%s", g ? g->name : config->dmk ? "not a whole DMK image" : "not a disk image");
+}
+
 drives_format_t drives_format_fit(size_t size) {
 	drives_format_t best = DRIVES_NONE;
 	for (drives_format_t f = 1; f <= config->formats; ++f) {
@@ -95,7 +162,7 @@ void drives_set_ramdisk(uint8_t *memory, drives_format_t f) {
 		}
 	}
 	const drives_geometry_t *g = drives_geometry(f);
-	ramdisk.format = memory && g ? f : DRIVES_NONE;
+	ramdisk.format = memory && g && !config->dmk ? f : DRIVES_NONE;
 	ramdisk.memory = ramdisk.format ? memory : NULL;
 	if (ramdisk.memory) {
 		memset(ramdisk.memory, config->blank, g->size);
@@ -173,10 +240,14 @@ drives_result_t drives_mount(unsigned d, const char *name) {
 	if (r != FR_OK) {
 		return DRIVES_IO_ERROR;
 	}
-	drives_format_t f = format_of_size(f_size(file));
+	drives_format_t f = config->dmk ? dmk_format(file, &drives_table[d].dmk) : format_of_size(f_size(file));
 	if (!drives_takes(d, f)) {
 		f_close(file);
 		return f ? DRIVES_WRONG_KIND : DRIVES_BAD_IMAGE;
+	}
+	if (f & DRIVES_DMK && !(file->flag & FA_WRITE)) {
+		drives_table[d].dmk.write_protected = true;
+		f |= DRIVES_DMK_PROTECTED;
 	}
 	map_clusters(d);
 	mounted(d, upper, f, NULL);
@@ -227,8 +298,7 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 		return DRIVES_IO_ERROR;
 	}
 	drives_image_path(path, upper);
-	static FIL file; // static: too big for the small stack
-	FRESULT r = f_open(&file, path, FA_WRITE | FA_CREATE_NEW);
+	FRESULT r = f_open(&work, path, FA_WRITE | FA_CREATE_NEW);
 	if (r == FR_EXIST) {
 		return DRIVES_EXISTS;
 	}
@@ -236,16 +306,22 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 		return DRIVES_IO_ERROR;
 	}
 	memset(buf, config->blank, buf_size);
+	if (config->dmk) {
+		dmk_header(buf, g);
+	}
 	bool ok = true;
 	for (uint32_t done = 0; ok && done < g->size;) {
 		UINT n = g->size - done < buf_size ? (UINT)(g->size - done) : (UINT)buf_size, written;
-		ok = f_write(&file, buf, n, &written) == FR_OK && written == n;
+		ok = f_write(&work, buf, n, &written) == FR_OK && written == n;
 		done += n;
+		if (config->dmk) {
+			memset(buf, 0, DRIVES_DMK_HEADER);
+		}
 		if (progress) {
 			progress(ctx, done, g->size);
 		}
 	}
-	ok = f_close(&file) == FR_OK && ok;
+	ok = f_close(&work) == FR_OK && ok;
 	if (!ok) {
 		f_unlink(path);
 		return DRIVES_IO_ERROR;
@@ -263,5 +339,38 @@ drives_format_t drives_image_format(const char *name) {
 		return ramdisk.format;
 	}
 	drives_image_path(path, upper);
+	if (config->dmk) {
+		drives_dmk_t k;
+		if (f_stat(path, &info) != FR_OK || f_open(&work, path, FA_READ) != FR_OK) {
+			return DRIVES_NONE;
+		}
+		drives_format_t f = dmk_format(&work, &k);
+		f_close(&work);
+		return f && info.fattrib & AM_RDO ? f | DRIVES_DMK_PROTECTED : f;
+	}
 	return f_stat(path, &info) == FR_OK ? format_of_size(info.fsize) : DRIVES_NONE;
+}
+
+drives_result_t drives_protect(const char *name, bool on) {
+	char upper[DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
+	if (!config->dmk || !drives_image_format(name) || !drives_normalize(name, upper)) {
+		return DRIVES_NOT_FOUND;
+	}
+	unsigned d = 0;
+	while (d < DRIVES && !(drives_name(d) && strcmp(drives_name(d), upper) == 0)) {
+		++d;
+	}
+	drives_unmount(d); // none on DRIVES
+	drives_image_path(path, upper);
+	const uint8_t byte = on ? 0xff : 0;
+	UINT n = 0;
+	bool ok = f_open(&work, path, FA_READ | FA_WRITE) == FR_OK;
+	if (ok) {
+		ok = f_write(&work, &byte, 1, &n) == FR_OK && n == 1;
+		ok = f_close(&work) == FR_OK && ok;
+	}
+	if (d < DRIVES) {
+		drives_mount(d, upper);
+	}
+	return ok ? DRIVES_OK : DRIVES_IO_ERROR;
 }

@@ -9,9 +9,13 @@
 // An image is flat: sectors of one size, in order (track, side, sector),
 // the format told by the file's size. Callers ask for a sector by its
 // track, side and number and get its data with its attributes
-// (drives_sector_t), never a place in the file: an image that keeps more
-// (a TRS-80's deleted-data marks, mixed densities) can come in behind the
-// same calls.
+// (drives_sector_t), never a place in the file.
+//
+// Or the firmware's images are all DMKs (bd k3o.8), as a floppy controller
+// writes them: a header, which tells the format, and then each side of each
+// track raw, a fixed length for all of them. Their sectors are the
+// controller's to find: it reads and writes pieces of a track
+// (drives_dmk_read).
 //
 // The image files stay open while mounted; drives_poll flushes written
 // data a quarter of a second after the first unflushed write, drives_flush
@@ -37,9 +41,16 @@
 #define DRIVES_LIST_MAX 64 // images drives_list returns at most
 #define DRIVES_PATH_MAX 40 // any path drives_image_path and the sets make
 
-// A format: its place in the firmware's table, from 1.
-typedef uint8_t drives_format_t;
+// A format: its place in the firmware's table, from 1; or, of a DMK image,
+// what its header says: DRIVES_DMK, the tracks and the bits below.
+typedef uint16_t drives_format_t;
 #define DRIVES_NONE 0 // nothing mounted (or not an image)
+#define DRIVES_DMK 0x8000u
+#define DRIVES_DMK_TRACKS 0x7fu
+#define DRIVES_DMK_TWO_SIDES 0x80u
+#define DRIVES_DMK_SINGLE 0x100u    // its first sector is single density
+#define DRIVES_DMK_BLANK 0x200u     // its first track is not formatted
+#define DRIVES_DMK_PROTECTED 0x400u // write protected
 
 typedef struct {
 	const char *name;       // "8\" floppy", "4 MB disk"
@@ -55,6 +66,14 @@ typedef struct {
 #define DRIVES_GEOMETRY(name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm) \
 	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
 		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size)}
+
+// A blank DMK disk for that table, where it lists what drives_create can
+// make; 1900h bytes a track are a 5" disk's in double density.
+#define DRIVES_DMK_HEADER 16u
+#define DRIVES_DMK_TRACK 0x1900u
+#define DRIVES_DMK_GEOMETRY(name, short_name, tracks, sides) \
+	{name, short_name, tracks, sides, 0, 0, 0, true, \
+		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK}
 
 // A drive (bd c0e.10.1). They are numbered from 0 here, in the order of the
 // description; what the machine calls them is in unit, so its disk
@@ -81,8 +100,10 @@ typedef struct {
 	const char *ext; // the images' extension: "DSK"
 	uint8_t drives;  // how many in slots, 1 to DRIVES
 	uint8_t formats; // how many in geometry
-	uint8_t blank;   // what a new disk (and the RAM disk) is filled with
-	// The formats, number 1 first. No two of one size: it tells them apart.
+	uint8_t blank;   // what a new disk (and the RAM disk) is filled with; DMK: 0
+	bool dmk;        // the images are DMKs, for drives that take any format; no RAM disk
+	// The formats, number 1 first. No two of one size: it tells them apart
+	// (not DMKs: what new disks can be).
 	const drives_geometry_t *geometry;
 	const drives_slot_t *slots;
 } drives_config_t;
@@ -105,8 +126,13 @@ bool drives_make_dir(void);
 // The path of the image upper (as from drives_normalize).
 void drives_image_path(char path[DRIVES_PATH_MAX], const char *upper);
 
-// The geometry of format f, NULL for DRIVES_NONE or one not in the table.
+// The geometry of format f, NULL for DRIVES_NONE or one not in the table
+// (a DMK's, always).
 const drives_geometry_t *drives_geometry(drives_format_t f);
+
+// Format f for the user: "8 MB disk", "40 tracks, 1 side, DD, protected".
+#define DRIVES_TEXT_MAX 40
+void drives_format_text(drives_format_t f, char text[DRIVES_TEXT_MAX]);
 
 // The largest format whose image fits in size bytes, DRIVES_NONE if none.
 drives_format_t drives_format_fit(size_t size);
@@ -151,8 +177,9 @@ typedef void (*drives_progress_t)(void *ctx, uint32_t done, uint32_t total);
 drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf, size_t buf_size,
 	drives_progress_t progress, void *ctx);
 
-// The format of image name on the card (by its size), DRIVES_NONE if it is
-// not there or not an image.
+// The format of image name on the card (by its size or header), DRIVES_NONE
+// if it is not there or not an image. A DMK whose file ends before its last
+// track, as other emulators make them, is none: mounted files do not grow.
 drives_format_t drives_image_format(const char *name);
 
 // name (an image's, without extension) in upper case; false if it cannot be
@@ -174,6 +201,11 @@ drives_result_t drives_remove(const char *name);
 // it is mounted again on its drive under the new name (DRIVES.CFG saved),
 // and the sets naming it name the new one.
 drives_result_t drives_rename(const char *from, const char *to);
+
+// Whether the images have a write protection (DMK), and to set the image
+// name's: mounted, it is mounted again, as a disk taken out for it.
+bool drives_can_protect(void);
+drives_result_t drives_protect(const char *name, bool on);
 
 // Make memory (at least drives_geometry(f)->size bytes) the RAM disk of
 // format f, blank; NULL or DRIVES_NONE: none (unmounted where mounted).
@@ -215,6 +247,28 @@ uint8_t drives_read_sector(unsigned drive, unsigned track, unsigned side, unsign
 // written, so that the caller decides what is lost.
 uint8_t drives_write_sector(unsigned drive, unsigned track, unsigned side, unsigned sector,
 	const uint8_t *buf, const drives_sector_t *attr);
+
+// The DMK on drive, false without one. A track's table at its start is
+// DRIVES_DMK_TABLE bytes: for each of its sectors, in order, where its ID
+// address mark (FE) is in the track, low byte first, bit 15 for double
+// density; 0 ends it.
+#define DRIVES_DMK_TABLE 128u
+typedef struct {
+	uint8_t tracks, sides;
+	uint16_t track_len; // of one side, with its table
+	bool once;          // single density's bytes are there once, not twice
+	bool write_protected;
+} drives_dmk_t;
+bool drives_dmk(unsigned drive, drives_dmk_t *dmk);
+
+// Read or write n bytes of a track's side, `at` bytes from its start, all of
+// them in the track (DRIVES_ST_SECTOR). Quickest in pieces that end where
+// the card's sectors do: the next such end is drives_dmk_piece bytes after
+// at.
+uint8_t drives_dmk_read(unsigned drive, unsigned track, unsigned side, unsigned at, uint8_t *buf, size_t n);
+uint8_t drives_dmk_write(unsigned drive, unsigned track, unsigned side, unsigned at, const uint8_t *buf,
+	size_t n);
+unsigned drives_dmk_piece(unsigned drive, unsigned track, unsigned side, unsigned at);
 
 // Flush written data once it has waited long enough (now_ms: a
 // millisecond clock); drives_flush: now. Returns false on a write error.

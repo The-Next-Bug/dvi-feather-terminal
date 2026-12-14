@@ -123,12 +123,18 @@ unit_test(xfer dvt_disks)
 target_sources(test_xfer PRIVATE diskio_ram.c)
 unit_test(drives dvt_disks)
 target_sources(test_drives PRIVATE diskio_ram.c)
+# The TRS-80's disk images for the tests.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_target(trs80_disks
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/trs80_disks.py ${CMAKE_BINARY_DIR}/trs80-disks
+  VERBATIM)
+target_compile_definitions(test_drives PRIVATE TRS80_DISKS="${CMAKE_BINARY_DIR}/trs80-disks")
+add_dependencies(test_drives trs80_disks)
 unit_test(drivepanel dvt_ui)
 target_sources(test_drivepanel PRIVATE diskio_ram.c)
 unit_test(shell dvt_ui)
 target_sources(test_shell PRIVATE diskio_ram.c)
 # The demo machine (apps/demobox, portable), and its ROMs as rom_gen.py makes them.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 unit_test(demobox dvt_ui dvt_gfx dvt_runner dvt_render dvt_sound)
 target_sources(test_demobox PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c)
 target_include_directories(test_demobox PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox)
