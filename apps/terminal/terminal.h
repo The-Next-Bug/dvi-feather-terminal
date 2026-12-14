@@ -22,6 +22,7 @@
 
 #include "cpmdisks.h"
 #include "crash.h"
+#include "hwlist.h"
 #include "machine.h"
 #include "monitor.h"
 #include "screen.h"
@@ -92,6 +93,9 @@ void cpm_step(void);
 
 // The machine's hardware information device (port 12, machine.h).
 size_t cpm_hwinfo(uint8_t item, uint8_t *buf);
+// The hardware found as rows (hwlist.h): SET-UP's H.
+bool hardware_row(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]);
+void hardware_look(void);
 
 // ---- status.c ----
 

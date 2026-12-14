@@ -102,7 +102,18 @@ static const setupflow_panel_t modem = {
 	.rows = 5, .later = 1u << 3, .draw = modem_draw, .input = modem_input, .tick = modem_tick, .run = modem_run,
 };
 
+static unsigned looks;
+static void hardware_look(void) {
+	++looks;
+}
+static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	strcpy(name, "CPU");
+	snprintf(text, HWLIST_TEXT_MAX, "looked at %u, %u MHz", looks, now < 5000 ? 1 : 2);
+	return i == 0;
+}
+
 static const setupflow_config_t config = {
+	.hardware = hardware, .hardware_look = hardware_look,
 	.screen = &screen, .term = &term, .stash = &stash, .title = "test", .settings = &settings,
 	.set_display = set_display,
 	.now = clock_ms, .show = nothing, .busy = nothing, .restart = restart, .store = store, .apply = apply,
@@ -504,6 +515,25 @@ static void test_chip(void) {
 }
 
 // What the machine is told when it closes.
+// H: the hardware found, looked at once and listed again now and then.
+static void test_hardware_page(void) {
+	start(NULL);
+	looks = 0;
+	now = 1000;
+	keys("h");
+	setupflow_poll();
+	CHECK_EQ(setupflow.panel, SETUPFLOW_HARDWARE);
+	CHECK(shows("looked at 1, 1 MHz"));
+	now = 5000;
+	CHECK(setupflow_due());
+	setupflow_poll();
+	CHECK(shows("looked at 1, 2 MHz"));
+	keys("x");
+	setupflow_poll();
+	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
+	CHECK(setupflow.active && !shows("2 MHz"));
+}
+
 static void test_machine(void) {
 	start(&machine);
 	key("n"); // telnet is terminal mode's
@@ -562,6 +592,7 @@ int main(void) {
 	RUN(test_display_columns);
 	RUN(test_modem);
 	RUN(test_chip);
+	RUN(test_hardware_page);
 	RUN(test_machine);
 	return tests_done();
 }

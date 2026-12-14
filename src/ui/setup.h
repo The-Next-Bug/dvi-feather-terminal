@@ -14,8 +14,8 @@
 // from the host): the rows' (panelrows.h), F10 or S saves, Escape leaves, T
 // shows the demo screen, R reboots the board without saving, U opens the
 // firmware update (fwpanel.h), V the Video panel (videopanel.h), C the Clock
-// panel (clockpanel.h), P the Printer panel (printpanel.h), Return on the
-// Port row, with the WiFi modem saved and chosen, the Modem panel
+// panel (clockpanel.h), P the Printer panel (printpanel.h), H the
+// hardware found (hwlist.h), Return on the Port row, with the WiFi modem saved and chosen, the Modem panel
 // (WIFI_MODEM builds), and with machine_menu D opens the Drives panel and M
 // leaves for the Z80 machine's menu. A lone ESC is only known to be the
 // Escape key once SETUP_ESC_TIMEOUT_MS pass without the rest of a sequence
@@ -53,6 +53,7 @@ typedef enum {
 	SETUP_TELNET,   // N, terminal mode only: the Telnet panel (telnetpanel.h)
 	SETUP_MODEM,    // Return on the Port row while the WiFi modem is in use: the Modem panel
 	SETUP_DIAL,     // leave without saving, for the Telnet panel's call by values (setup_dial)
+	SETUP_HARDWARE, // H: the hardware found (hwlist.h)
 	SETUP_HOST,     // back from that question: the Telnet panel at its host
 } setup_action_t;
 

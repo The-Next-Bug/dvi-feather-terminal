@@ -177,6 +177,9 @@ void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress);
 // had one.
 void drivepanel_look_again(drivepanel_t *p);
 
+// What the drives have, "A: CPM22, B: WORK", or "none mounted".
+void drivepanel_drives_text(char *text, size_t n);
+
 // Do the work drivepanel_input returned, one of the functions above, and
 // leave the panel showing the result in p->message. Returns whether the
 // drives or the disks may have changed; p->restart as above.

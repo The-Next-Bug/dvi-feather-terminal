@@ -77,6 +77,13 @@ static bool stick(void) {
 static const char *card_info(void) {
 	return card_in ? "RAM, 64 MB" : NULL;
 }
+static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	if (i == 1) { // 0: one this board does not have
+		strcpy(name, "CPU");
+		strcpy(text, "8088 at 4 MHz");
+	}
+	return i < 2;
+}
 static void show(screen_t *s) {
 	(void)s;
 	++shows;
@@ -111,7 +118,7 @@ static void commit(void) {
 }
 static const shell_platform_t host = {
 	.now = now, .keyboards = count_keyboards, .stick = stick, .card_info = card_info, .card_pins = "GP4-7",
-	.show = show, .busy = busy, .restart = restart, .firmware = &running, .check = check, .stage = stage,
+	.hardware = hardware, .show = show, .busy = busy, .restart = restart, .firmware = &running, .check = check, .stage = stage,
 	.commit = commit,
 };
 
@@ -313,6 +320,7 @@ static void test_plain_guest(void) {
 	keyboards = 2;
 	mode = shell_poll();
 	CHECK(shown("It starts in 1 s.") && shown("keyboards 2"));
+	CHECK(shown("8088 at 4 MHz") && !shown("SD card  ") && !shown("Disk drives"));
 	clock_ms += 1000;
 	mode = shell_poll();
 	CHECK_EQ(mode, SHELL_GUEST);
@@ -781,7 +789,7 @@ static void test_start_update(void) {
 	CHECK(shown("pc v1"));
 	type("n");
 	CHECK_EQ(mode, SHELL_START);
-	CHECK(!diskcard_mounted());
+	CHECK(diskcard_mounted());
 	key(RETURN);
 	CHECK(strcmp(a_at_start, "DOS") == 0);
 
@@ -802,6 +810,34 @@ static void test_start_update(void) {
 	CHECK(shown("pc v1"));
 	type("n");
 	CHECK(!drives_name(0) && !diskcard_mounted());
+}
+
+// What was found, on the start screen: a machine's card is looked at once
+// that has been seen, and again for the update and the start.
+static void test_start_hardware(void) {
+	make_card(true);
+	card_in = true;
+	start(&machine);
+	CHECK(shown("8088 at 4 MHz") && shown("SD card") && !shown("DOS") && !diskcard_mounted());
+	mode = shell_poll();
+	CHECK_EQ(mode, SHELL_START);
+	CHECK(diskcard_mounted() && shown("A: DOS"));
+
+	diskio_ram_free();
+	drives_init(&pc);
+	card_in = false;
+	start(&machine);
+	shell_poll();
+	CHECK(shown("none found (GP4-7)") && shown("none mounted"));
+	make_card(true); // put in now
+	card_in = true;
+	type("u");
+	CHECK_EQ(mode, SHELL_UPDATE);
+	CHECK(shown("pc v1"));
+	type("n");
+	CHECK(shown("A: DOS"));
+	key(RETURN);
+	CHECK(strcmp(a_at_start, "DOS") == 0);
 }
 
 // A machine that needs ROMs: it does not start until they are on the card.
@@ -1273,6 +1309,7 @@ int main(void) {
 	RUN(test_machine_check_card);
 	RUN(test_machine_update);
 	RUN(test_start_update);
+	RUN(test_start_hardware);
 	RUN(test_machine_roms);
 	RUN(test_rom_panel);
 	RUN(test_rom_panel_missing);

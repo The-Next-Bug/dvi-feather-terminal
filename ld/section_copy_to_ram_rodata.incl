@@ -47,6 +47,7 @@ SECTIONS
         *libdvt_disks.a:xfer.c.o(.text* .rodata*)
         *libdvt_storage.a:sdinfo.c.o(.text* .rodata*)
         *libdvt_storage.a:usbmsc.c.o(.text* .rodata*)
+        *libdvt_system.a:boardinfo.c.o(.text* .rodata*)
         *libdvt_system.a:usblog.c.o(.text* .rodata*)
         *libdvt_system.a:shell_board.c.o(.text* .rodata*)
         *libdvt_platform.a:fwupdate.c.o(.text* .rodata*)

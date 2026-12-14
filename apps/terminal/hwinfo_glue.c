@@ -1,21 +1,22 @@
 // The Z80 machine's hardware information device (port 12, machine.h; bd
-// 1ls.9): the board and its hardware for HWINFO.COM, from the board header
+// 1ls.9) and the same as rows for the screen (hwlist.h): the board and its
+// hardware for HWINFO.COM, from the board header
 // and what the firmware found. What the board does not have gets no
 // record (0 bytes: HWINFO skips it). Cold code
 // in flash (ld/): it runs only when a program asks.
 
 #include <stdio.h>
-
-#include "hardware/clocks.h"
-#include "hardware/structs/sysinfo.h"
+#include <string.h>
 
 #include "audio.h"
 #include "ay8910.h"
 #include "bell.h"
 #include "board.h"
+#include "boardinfo.h"
+#include "diskcard.h"
+#include "diskio.h"
+#include "drivepanel.h"
 #include "extram.h"
-#include "hstx_dvi.h"
-#include "nvflash.h"
 #include "rtc.h"
 #include "sdcard.h"
 #include "serial.h"
@@ -36,11 +37,7 @@
 
 static size_t cpu_record(uint8_t *buf) {
 	char text[64];
-	// SYSINFO's PACKAGE_SEL: 1 = QFN60 (RP2350A), 0 = QFN80 (RP2350B).
-	snprintf(text, sizeof text, "RP2350%c at %lu MHz, %lu MB flash, %s reads at %lu MHz",
-		sysinfo_hw->package_sel & 1 ? 'A' : 'B', (unsigned long)(clock_get_hz(clk_sys) / 1000000),
-		(unsigned long)(PICO_FLASH_SIZE_BYTES >> 20), nvflash_quad() ? "quad" : "serial",
-		(unsigned long)(nvflash_read_hz() / 1000000));
+	boardinfo_cpu(text, sizeof text);
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "CPU", text);
 }
 
@@ -88,7 +85,7 @@ static size_t rtc_record(uint8_t *buf) {
 		snprintf(text, sizeof text, "%s on " BOARD_RTC_PINS_TEXT "%s%s", name, tick, battery);
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Real-time clock", text);
 	case RTC_NOT_SET:
-		snprintf(text, sizeof text, "%s on " BOARD_RTC_PINS_TEXT "%s%s, time not set (battery?): DATE SET under CP/M 3 sets it",
+		snprintf(text, sizeof text, "%s on " BOARD_RTC_PINS_TEXT "%s%s, time not set (battery?): SET-UP's C sets it",
 			name, tick, battery);
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Real-time clock", text);
 	default:
@@ -103,10 +100,9 @@ static size_t rtc_record(uint8_t *buf) {
 
 static size_t video_record(uint8_t *buf) {
 	char text[96];
-	const uint32_t frame_us = hstx_dvi_frame_us();
-	unsigned hz = (unsigned)((1000000u + frame_us / 2) / frame_us);
-	snprintf(text, sizeof text, "DVI %ux%u at %u Hz%s, %u x %u text + status line", hstx_timing.h_active,
-		hstx_timing.v_active, hz, hstx_timing.h_active == 1024 ? " (reduced blanking)" : "", screen.cols, TERM_ROWS);
+	boardinfo_video(text, sizeof text);
+	const size_t n = strlen(text);
+	snprintf(text + n, sizeof text - n, ", %u x %u text + status line", screen.cols, TERM_ROWS);
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "Video", text);
 }
 
@@ -116,7 +112,7 @@ static size_t serial_record(uint8_t *buf) {
 	char parity;
 	settings_framing(&settings, &data, &parity, &stop);
 	snprintf(text, sizeof text, BOARD_UART_NAME " TX " GP(BOARD_UART_TX_PIN) " / RX " GP(BOARD_UART_RX_PIN)
-		", %u %u%c%u (SIO2)", serial_baud(), data, parity, stop);
+		", %u %u%c%u%s", serial_baud(), data, parity, stop, cpm.on ? " (SIO2)" : "");
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "Serial port", text);
 }
 
@@ -151,6 +147,9 @@ static size_t sd_record(uint8_t *buf) {
 	uint32_t mb = sdcard_blocks() / 2048;
 	snprintf(text, sizeof text, "%s, %lu.%lu GB; " BOARD_SD_PINS_TEXT, type == SDCARD_SDHC ? "SDHC/SDXC" : "SDSC",
 		(unsigned long)(mb / 1024), (unsigned long)(mb % 1024 * 10 / 1024));
+	if (cpm.on && !diskcard_mounted()) {
+		return hwinfo_record(buf, HWINFO_ST_PRESENT, "SD card", "no FAT file system on it: F12, D, F formats it");
+	}
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "SD card", text);
 }
 
@@ -168,7 +167,7 @@ static size_t usb_record(uint8_t *buf) {
 static size_t stick_record(uint8_t *buf) {
 	usbmsc_status_t u = usbmsc_status();
 	if (u.mounted) {
-		return hwinfo_record(buf, HWINFO_ST_PRESENT, "USB stick", "mounted (USB: to XLS, XPIP, XERA)");
+		return hwinfo_record(buf, HWINFO_ST_PRESENT, "USB stick", cpm.on ? "mounted (USB: to XLS, XPIP, XERA)" : "mounted");
 	}
 	return hwinfo_record(buf, HWINFO_ST_ABSENT, "USB stick", u.unusable ? "none usable (FAT only)" : "none");
 }
@@ -227,16 +226,13 @@ static size_t sound_record(uint8_t *buf) {
 }
 
 static size_t drives_record(uint8_t *buf) {
-	char text[DRIVES * (DRIVES_NAME_MAX + 5) + 1];
-	size_t n = 0;
-	text[0] = 0;
+	char text[HWINFO_MAX];
+	drivepanel_drives_text(text, sizeof text);
+	bool any = false;
 	for (unsigned d = 0; d < DRIVES; ++d) {
-		const char *name = drives_name(d);
-		if (name) {
-			n += (size_t)snprintf(text + n, sizeof text - n, "%s%c: %s", n ? ", " : "", 'A' + d, name);
-		}
+		any |= drives_name(d) != NULL;
 	}
-	return hwinfo_record(buf, n ? HWINFO_ST_PRESENT : HWINFO_ST_ABSENT, "Disk drives", n ? text : "none mounted");
+	return hwinfo_record(buf, any ? HWINFO_ST_PRESENT : HWINFO_ST_ABSENT, "Disk drives", text);
 }
 
 size_t cpm_hwinfo(uint8_t item, uint8_t *buf) {
@@ -279,5 +275,36 @@ size_t cpm_hwinfo(uint8_t item, uint8_t *buf) {
 		return bell_record(buf);
 	default:
 		return 0;
+	}
+}
+
+// The same records as rows; what only the Z80 machine has is left out
+// without it.
+bool hardware_row(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	static const uint8_t items[] = {HWINFO_CPU, HWINFO_PSRAM, HWINFO_VIDEO, HWINFO_RTC, HWINFO_SERIAL,
+		HWINFO_FLOW_CONTROL, HWINFO_MODEM, HWINFO_USB_HOST, HWINFO_USB_STICK, HWINFO_BELL, HWINFO_SD_CARD,
+		// the machine's
+		HWINFO_MEMORY, HWINFO_SOUND, HWINFO_PRINTER, HWINFO_DRIVES};
+	if (i == 0) {
+		strcpy(name, "Board");
+		strcpy(text, PICO_BOARD);
+		return true;
+	}
+	if (i > sizeof items || (!cpm.on && items[i - 1] == HWINFO_MEMORY)) {
+		return false;
+	}
+	static uint8_t buf[HWINFO_MAX]; // status, name, text
+	if (cpm_hwinfo(items[i - 1], buf)) {
+		const char *found = (const char *)buf + 1;
+		snprintf(name, HWLIST_NAME_MAX + 1, "%.*s", HWLIST_NAME_MAX, found);
+		snprintf(text, HWLIST_TEXT_MAX, "%s", found + strlen(found) + 1);
+	}
+	return true;
+}
+
+// Terminal mode has not looked at the card yet, or another is in by now.
+void hardware_look(void) {
+	if (!cpm.on) {
+		disk_initialize(0);
 	}
 }

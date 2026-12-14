@@ -129,15 +129,21 @@ static const diskcard_config_t card_config = {.info = card_info, .closing = card
 	.no_card = "No SD card found"};
 
 // What was found at the last look at the card.
-static void card_say(char *text, size_t n) {
+static void card_text(char *text, size_t n) {
 	const char *info = plat->card_info();
 	if (diskcard_mounted()) {
-		snprintf(text, n, "SD card: %s", info ? info : "mounted");
+		snprintf(text, n, "%s", info ? info : "mounted");
 	} else if (info) {
-		snprintf(text, n, "SD card: no FAT file system on it");
+		snprintf(text, n, "no FAT file system on it");
 	} else {
-		snprintf(text, n, "SD card: none found (%s)", plat->card_pins);
+		snprintf(text, n, "none found (%s)", plat->card_pins);
 	}
+}
+
+static void card_say(char *text, size_t n) {
+	static const char head[] = "SD card: ";
+	snprintf(text, n, "%s", head);
+	card_text(text + sizeof head - 1, n - (sizeof head - 1));
 }
 
 static void card_check(char *text, size_t n) {
@@ -182,8 +188,8 @@ static fwpanel_t fw;
 static bool fw_work;
 
 static bool fw_mount(char *info, size_t n) {
-	if (cfg->machine && !drives_count()) {
-		diskcard_mount(); // no disks' panel to look at another card with, and nothing open on this one
+	if (cfg->machine && (!drives_count() || !started)) {
+		diskcard_mount(); // maybe another card, with no disks' panel to say so, and nothing open on this one
 	}
 	if (diskcard_mounted()) {
 		return true;
@@ -241,6 +247,37 @@ static void start_draw_status(void) {
 	screen_puts(cfg->screen, 0, SHELL_STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
 }
 
+// A machine's rows after the board's: its card and its drives.
+static bool start_looked; // at a machine's card, once the screen is up: it can take a second
+
+static bool machine_row(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	if (i == 0) {
+		strcpy(name, "SD card");
+		if (start_looked) {
+			card_text(text, HWLIST_TEXT_MAX);
+		} else {
+			strcpy(text, "...");
+		}
+	} else if (i == 1 && drives_count()) {
+		strcpy(name, "Disk drives");
+		drivepanel_drives_text(text, HWLIST_TEXT_MAX);
+	}
+	return i < 2;
+}
+
+static bool start_seen; // a pass is over, so the program has shown the screen
+
+static void start_draw_hardware(void) {
+	screen_t *s = cfg->screen;
+	unsigned row = SHELL_START_HARDWARE_ROW;
+	if (plat->hardware) {
+		row += hwlist_draw(s, plat->hardware, row, SHELL_STATUS_ROW - row, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
+	if (cfg->machine) {
+		hwlist_draw(s, machine_row, row, SHELL_STATUS_ROW - row, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
+}
+
 static void start_poll_status(void) {
 	if (plat->keyboards() != start_keyboards || plat->stick() != start_stick) {
 		start_keyboards = plat->keyboards();
@@ -272,6 +309,7 @@ static void start_open(void) {
 	start_keyboards = plat->keyboards();
 	start_stick = plat->stick();
 	start_draw_status();
+	start_draw_hardware();
 }
 
 // ---- a machine's ROMs (romslots.h), and the screen while one is missing
@@ -629,6 +667,12 @@ static void start_service(panel_key_t key, uint8_t c) {
 		screen_puts(cfg->screen, 0, SHELL_START_COUNT_ROW, text, PALETTE_DIM, PALETTE_BACKGROUND);
 	}
 	start_poll_status();
+	if (cfg->machine && !start_looked && start_seen) {
+		diskcard_mount();
+		start_looked = true;
+		start_draw_hardware();
+	}
+	start_seen = true;
 }
 
 // The board started again, a machine's card let go first.
@@ -840,7 +884,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 	fw_platform.check = plat->check;
 	fw_platform.stage = plat->stage;
 	fw_platform.commit = plat->commit;
-	started = roms_due = asking = false;
+	started = roms_due = asking = start_looked = start_seen = false;
 	if (cfg->options) {
 		assert(cfg->options->n <= OPTIONPANEL_MAX);
 		memcpy(options_saved, cfg->options->values, cfg->options->n);

@@ -121,6 +121,8 @@ static setup_action_t letter(setup_t *u, uint8_t c) {
 		return SETUP_CLOCK;
 	case 'p':
 		return SETUP_PRINTER;
+	case 'h':
+		return SETUP_HARDWARE;
 	case 'n':
 		return u->machine_menu ? SETUP_NONE : SETUP_TELNET; // for terminal mode's host
 	default:
@@ -172,7 +174,7 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 		: restarts ? "Save the changes and restart the board? Y / N, Esc: back"
 		: u->leaving == SETUP_DIAL ? "Save the changes before dialing? Y / N, Esc: back"
 		: PANEL_ASK_SAVE;
-	panel_foot_draw(s, top, SETUP_ROWS, message, "Up/Down select  Left/Right change  F10 or S save  Esc leave",
+	panel_foot_draw(s, top, SETUP_ROWS, message, "Up/Down select  Left/Right change  F10 or S save  Esc leave  H hardware",
 		u->machine_menu ? "T demo  U update  R reboot  V video  C clock  P printer  D drives  M monitor"
 		: "T demo  U update  R reboot  V video  C clock & sound  P printer  N telnet", fg, bg);
 }

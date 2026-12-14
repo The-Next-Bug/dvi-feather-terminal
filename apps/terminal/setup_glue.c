@@ -163,6 +163,8 @@ static const setupflow_config_t config = {
 	.time_kept = time_kept,
 	.printer_last = printer_last_job,
 	.telnet = &telnet_calls,
+	.hardware = hardware_row,
+	.hardware_look = hardware_look,
 	.firmware = &firmware,
 #if WIFI_MODEM
 	.modem = &modem_panel,
@@ -176,9 +178,9 @@ void setup_glue_init(void) {
 
 void setup_feed(const uint8_t *data, size_t len) {
 #if USB_RESTART_KEY
-	// Test builds (bd nxv): H on SET-UP's page restarts the USB host.
-	if (len && setupflow.panel == SETUPFLOW_MAIN && (data[0] == 'h' || data[0] == 'H')) {
-		usbkbd_request_reset("hkey");
+	// Test builds (bd nxv): J on SET-UP's page restarts the USB host.
+	if (len && setupflow.panel == SETUPFLOW_MAIN && (data[0] == 'j' || data[0] == 'J')) {
+		usbkbd_request_reset("jkey");
 		return;
 	}
 #endif

@@ -4,11 +4,16 @@
 
 #include "shell_board.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "pico/stdlib.h"
 #include "hardware/watchdog.h"
 
 #include "board.h"
+#include "boardinfo.h"
 #include "crash.h"
+#include "extram.h"
 #include "fwupdate.h"
 #include "sdcard.h"
 #include "usbkbd.h"
@@ -34,12 +39,44 @@ static void restart(void) {
 	}
 }
 
+// The board's part of the list: the machine's card and drives are the
+// shell's, keyboards and a stick on its status line.
+static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	switch (i) {
+	case 0:
+		strcpy(name, "Board");
+		strcpy(text, PICO_BOARD);
+		return true;
+	case 1:
+		strcpy(name, "CPU");
+		boardinfo_cpu(text, HWLIST_TEXT_MAX);
+		return true;
+	case 2:
+#ifdef BOARD_PSRAM_CS_PIN
+		strcpy(name, "PSRAM");
+		if (extram_size()) {
+			snprintf(text, HWLIST_TEXT_MAX, "%u KB", (unsigned)(extram_size() / 1024));
+		} else {
+			strcpy(text, "none found");
+		}
+#endif
+		return true;
+	case 3:
+		strcpy(name, "Video");
+		boardinfo_video(text, HWLIST_TEXT_MAX);
+		return true;
+	default:
+		return false;
+	}
+}
+
 const shell_platform_t shell_board = {
 	.now = now_ms,
 	.keyboards = usbkbd_count,
 	.stick = stick,
 	.card_info = sdcard_info,
 	.card_pins = BOARD_SD_PINS_TEXT,
+	.hardware = hardware,
 	.show = show,
 	.busy = crash_heartbeat,
 	.restart = restart,

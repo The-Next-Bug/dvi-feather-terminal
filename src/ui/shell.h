@@ -8,7 +8,8 @@
 //     installs FIRMWARE.UF2 from the SD card or a USB stick (the firmware
 //     panel, fwpanel.c), the way back to the terminal on boards without a
 //     BOOTSEL button; any other key, or the time running out, starts the
-//     guest. The status line counts keyboards and says whether a stick is
+//     guest. Under that the hardware found, with a machine's card and
+//     drives. The status line counts keyboards and says whether a stick is
 //     mounted, so U is seen in time; a crash report the last run ended
 //     with is shown.
 //   - While the guest runs, its escape (Ctrl+Alt+Del held for 2 s,
@@ -27,9 +28,9 @@
 // stash) or show them as text rows over its picture.
 //
 // Around a machine with disks (shell_machine_t, bd c0e.10.2) the SD card is
-// the shell's (diskcard.h): mounted, and the drives with it, before the
-// guest starts, then kept mounted, and only written back and let go before
-// an update is installed or the board restarts. The menu then also has D
+// the shell's (diskcard.h): mounted, and the drives with it, for the start
+// screen and again before the guest starts, then kept mounted, and only
+// written back and let go before an update is installed or the board restarts. The menu then also has D
 // the disks (the mount panel, drivepanel.c; not for a machine without
 // drives), W a reset and C a cold boot. The boards cannot notice another
 // card by themselves: C in the mount panel looks at it again, and without
@@ -53,6 +54,7 @@
 
 #include "drivepanel.h"
 #include "firmware_id.h"
+#include "hwlist.h"
 #include "keyroute.h"
 #include "optionpanel.h"
 #include "romslots.h"
@@ -63,6 +65,7 @@
 #define SHELL_START_HINT_ROW 2
 #define SHELL_START_COUNT_ROW 6
 #define SHELL_START_CRASH_ROW 7 // and the row below it
+#define SHELL_START_HARDWARE_ROW 10 // what was found, to above the status line
 #define SHELL_FW_TOP 9 // the firmware and disk panels' boxes, to above the status line
 #define SHELL_MENU_TOP 11 // the menu's box
 #define SHELL_MENU_ROWS 7
@@ -75,6 +78,7 @@ typedef struct {
 	bool (*stick)(void); // a USB stick is mounted as volume 1
 	const char *(*card_info)(void); // the card the last mount found, NULL: none
 	const char *card_pins;          // said when there is none
+	hwlist_fn hardware; // the board's rows on the start screen (NULL: none)
 	void (*show)(screen_t *s); // show the screen now, during long work
 	void (*busy)(void);        // called during long work (the hang check)
 	void (*restart)(void);     // restart the board; does not return there

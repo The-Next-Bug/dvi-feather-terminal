@@ -79,6 +79,14 @@ static const char *card_info(void) {
 	return card_in ? "SDHC/SDXC, simulated" : NULL;
 }
 
+bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	if (i == 0) {
+		strcpy(name, "Board");
+		strcpy(text, "simulated on the host");
+	}
+	return i == 0;
+}
+
 static void show(screen_t *s) {
 	(void)s;
 }
@@ -114,6 +122,7 @@ static void commit(void) {
 
 static const shell_platform_t host = {
 	.now = harness_ms, .keyboards = keyboards, .stick = harness_stick_in, .card_info = card_info, .card_pins = "the host",
+	.hardware = harness_hardware,
 	.show = show, .busy = busy, .restart = harness_restart, .firmware = &identity, .check = check, .stage = stage,
 	.commit = commit,
 };

@@ -32,8 +32,8 @@ static_assert(FWPANEL_NONE == 0 && FWPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflo
 static_assert(DISPLAYASK_NONE == 0 && DISPLAYASK_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 
 #define LATER(action) (1u << (action))
-#define ALL_LATER 0xffffu
-static_assert(SETUP_HOST < 16 && DRIVEPANEL_LOOK_AGAIN < 16, "the actions fit setupflow_panel_t's later");
+#define ALL_LATER 0xffffffffu
+static_assert(SETUP_HOST < 32 && DRIVEPANEL_LOOK_AGAIN < 32, "the actions fit setupflow_panel_t's later");
 
 static const setupflow_panel_t *panel_of(setupflow_id_t id);
 
@@ -576,6 +576,34 @@ static void fw_run(int action) {
 	setupflow_draw();
 }
 
+// ---- the hardware found
+
+#define HARDWARE_OVER 2 // its only action
+
+static void hardware_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
+	screen_frame(s, top, SETUP_ROWS, "SET-UP  Hardware", fg, bg, border);
+	hwlist_draw(s, setupflow.config->hardware, top + 1, SETUP_ROWS - 3, fg, bg);
+	screen_puts(s, PANEL_LEFT + 1, top + SETUP_ROWS - 2, "Any key: back to SET-UP", fg, bg);
+	setupflow.hardware_next = setupflow.config->now() + HWLIST_REFRESH_MS;
+}
+
+// Any key, once it is whole.
+static int hardware_input(uint8_t c, uint32_t now_ms) {
+	return panel_keys_input(&setupflow.ui.rows.keys, c, now_ms) == PANEL_KEY_NONE ? 0 : HARDWARE_OVER;
+}
+
+static int hardware_tick(uint32_t now_ms) {
+	if (panel_keys_tick(&setupflow.ui.rows.keys, now_ms)) {
+		return HARDWARE_OVER;
+	}
+	return (int32_t)(now_ms - setupflow.hardware_next) < 0 ? 0 : SETUPFLOW_REDRAW;
+}
+
+static void hardware_run(int action) {
+	(void)action;
+	setupflow_main(NULL);
+}
+
 // ---- the demo, in the edited palette, alternating widths until a key. The
 // terminal's screen is not kept (a copy would cost 13 KB of SRAM): it comes
 // back cleared, at its width, as after DECCOLM, under SET-UP again.
@@ -692,6 +720,12 @@ static void main_run(int action) {
 		drivepanel_open(&setupflow.drives, setupflow.machine->drives);
 		show_panel(SETUPFLOW_DRIVES);
 		break;
+	case SETUP_HARDWARE:
+		if (setupflow.config->hardware_look) {
+			setupflow.config->hardware_look();
+		}
+		show_panel(SETUPFLOW_HARDWARE);
+		break;
 	case SETUP_FIRMWARE:
 		fwpanel_open(&setupflow.fw);
 		show_panel(SETUPFLOW_FIRMWARE);
@@ -713,6 +747,7 @@ static const setupflow_panel_t panels[SETUPFLOW_PANELS] = {
 	[SETUPFLOW_DRIVES] = {DRIVEPANEL_ROWS, ALL_LATER & ~LATER(DRIVEPANEL_CANCEL), drives_draw, drives_input,
 		drives_tick, drives_run},
 	[SETUPFLOW_FIRMWARE] = {FWPANEL_ROWS, ALL_LATER, fw_draw, fw_input, fw_tick, fw_run},
+	[SETUPFLOW_HARDWARE] = {SETUP_ROWS, ALL_LATER, hardware_draw, hardware_input, hardware_tick, hardware_run},
 	[SETUPFLOW_DEMO] = {0, ALL_LATER, demo_draw_screen, demo_input, demo_tick, demo_run},
 	[SETUPFLOW_ASK] = {0, ALL_LATER, ask_draw, ask_input, ask_tick, ask_run},
 };

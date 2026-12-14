@@ -664,6 +664,16 @@ void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress) {
 		: p->program->builtin ? "Formatted: I installs the built-in disks" : "Formatted");
 }
 
+void drivepanel_drives_text(char *text, size_t n) {
+	size_t len = 0;
+	snprintf(text, n, "none mounted");
+	for (unsigned d = 0; d < drives_count() && len < n; ++d) {
+		if (drives_name(d)) {
+			len += (size_t)snprintf(text + len, n - len, "%s%s: %s", len ? ", " : "", drives_slot(d)->label, drives_name(d));
+		}
+	}
+}
+
 static bool fixed_mounted(void) {
 	for (unsigned d = 0; d < drives_count(); ++d) {
 		if (drives_slot(d)->fixed && drives_name(d)) {

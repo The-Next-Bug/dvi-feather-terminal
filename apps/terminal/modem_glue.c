@@ -625,7 +625,7 @@ static void panel_run(int action) {
 static_assert(MODEMPANEL_NONE == 0 && MODEMPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 
 const setupflow_panel_t modem_panel = {
-	.rows = MODEMPANEL_ROWS, .later = 0xffff, .draw = panel_draw, .input = panel_input, .tick = panel_tick,
+	.rows = MODEMPANEL_ROWS, .later = UINT32_MAX, .draw = panel_draw, .input = panel_input, .tick = panel_tick,
 	.run = panel_run,
 };
 

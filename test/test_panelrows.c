@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "hwlist.h"
 #include "panelrows.h"
 #include "test.h"
 #include "test_helpers.h"
@@ -253,6 +254,38 @@ static void test_setting(void) {
 	CHECK(row.fixed && row.note && !strcmp(row.note, "80"));
 }
 
+// The hardware's list: a long text's second row only where there is room.
+static unsigned long_rows;
+static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	if (i != 1) { // 1: nothing in it
+		snprintf(name, HWLIST_NAME_MAX + 1, "Row %u", i);
+		strcpy(text, i < long_rows ? "words that go on and on until they need the second row for the last" : "short");
+	}
+	return i < 4;
+}
+
+static bool row_has(unsigned row, const char *want) {
+	char text[81] = "";
+	for (unsigned c = 0; c < 80; ++c) {
+		const uint8_t g = screen_glyph(&screen, c, row);
+		text[c] = (char)(g ? g : ' ');
+	}
+	return strstr(text, want) != NULL;
+}
+
+static void test_hardware(void) {
+	screen_init(&screen, 80, 7, 0);
+	long_rows = 0;
+	CHECK_EQ(hwlist_draw(&screen, hardware, 2, 6, 7, 0), 3);
+	CHECK(row_has(2, "Row 0") && row_has(3, "Row 2") && row_has(4, "Row 3"));
+	long_rows = 4;
+	CHECK_EQ(hwlist_draw(&screen, hardware, 2, 6, 7, 0), 6);
+	CHECK(row_has(3, "last") && !row_has(3, "Row") && row_has(6, "Row 3") && row_has(7, "last"));
+	CHECK_EQ(hwlist_draw(&screen, hardware, 2, 4, 7, 0), 4);
+	CHECK(row_has(3, "last") && row_has(4, "Row 2") && !row_has(4, "last") && row_has(5, "Row 3"));
+	CHECK_EQ(hwlist_draw(&screen, hardware, 2, 2, 7, 0), 2);
+}
+
 int main(void) {
 	RUN(test_selection);
 	RUN(test_choices);
@@ -261,5 +294,6 @@ int main(void) {
 	RUN(test_escape);
 	RUN(test_foot);
 	RUN(test_setting);
+	RUN(test_hardware);
 	return tests_done();
 }

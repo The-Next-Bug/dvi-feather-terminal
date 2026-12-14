@@ -333,7 +333,9 @@ without a BOOTSEL button: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
 restart and press U. The bottom line says how many keyboards it sees and
 whether a stick is mounted, so U is seen before the time runs out; N or
 Esc in the update goes back to the start screen, its countdown restarted.
-If the last run ended in a crash, its report is shown there too.
+If the last run ended in a crash, its report is shown there too. Under
+that is the hardware found: the board, the chip, the PSRAM, the display mode
+and, around a machine with disks, its card and drives.
 
 While the events run, hold **Ctrl+Alt+Del** for 2 seconds for keyview's
 menu: **U** the firmware update as above, **R** restarts the board, **Esc**

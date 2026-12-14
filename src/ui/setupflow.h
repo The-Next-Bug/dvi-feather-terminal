@@ -3,7 +3,7 @@
 
 // SET-UP as it runs (bd c0e.12.6): what connects its main page (setup.h) and
 // the panels over the same rows (Video, Clock and sound, Printer, Telnet,
-// Modem, Drives, the firmware update) and the demo with the terminal under
+// Modem, Drives, the hardware, the firmware update) and the demo with the terminal under
 // it: opening and closing, the rows and the cursor put back, saving, the
 // restart a setting needs, what is seen and heard of a setting being edited.
 //
@@ -35,6 +35,7 @@
 #include "displayask.h"
 #include "drivepanel.h"
 #include "fwpanel.h"
+#include "hwlist.h"
 #include "printpanel.h"
 #include "screen.h"
 #include "settings.h"
@@ -63,6 +64,7 @@ typedef enum {
 	SETUPFLOW_MODEM,
 	SETUPFLOW_DRIVES,
 	SETUPFLOW_FIRMWARE,
+	SETUPFLOW_HARDWARE, // the hardware found, until a key
 	SETUPFLOW_DEMO, // the whole screen, until a key
 	SETUPFLOW_ASK,  // the Video panel's: whether to keep the display mode
 	SETUPFLOW_PANELS
@@ -73,7 +75,7 @@ typedef enum {
 #define SETUPFLOW_REDRAW 1
 typedef struct {
 	uint8_t rows;   // drawn at the bottom of SET-UP's, blank ones above; 0: it draws the whole screen
-	uint16_t later; // the actions (bit a: action a) that wait for the main loop
+	uint32_t later; // the actions (bit a: action a) that wait for the main loop
 	void (*draw)(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border);
 	int (*input)(uint8_t c, uint32_t now_ms);
 	int (*tick)(uint32_t now_ms); // each main-loop pass without an action waiting
@@ -133,6 +135,8 @@ typedef struct {
 	bool (*time_kept)(void);
 	void (*printer_last)(char *text, size_t size); // what the last job did
 	const setupflow_telnet_t *telnet;
+	hwlist_fn hardware; // the rows of H
+	void (*hardware_look)(void); // before they are first shown (NULL: nothing)
 	const fwpanel_platform_t *firmware; // its show: setupflow_show_firmware
 	// The WiFi modem's panel, the program's own, and what opens it, before
 	// it is drawn (NULL: none).
@@ -162,6 +166,7 @@ typedef struct {
 	unsigned cols;      // the terminal's width, though fewer may show
 	unsigned demo_cols;
 	uint32_t demo_switch; // ms: when the demo changes its width
+	uint32_t hardware_next; // ms: when the hardware is listed again
 	// The open panel's.
 	union {
 		videopanel_t video;

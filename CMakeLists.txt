@@ -95,7 +95,7 @@ option(WIFI_MODEM "The WiFi modem mode (a board with BOARD_MODEM_* pins)" OFF)
 # came back stale (badcsw, "blocks out of order"). TinyUSB #4458 (bd pb8)
 # drops the RP2350's hardware interrupt endpoint poller (they go on EPX),
 # so INT_EP_CTRL stays 0 and the pause has nothing to stop: OFF again.
-# USB_RESTART_KEY: H in
+# USB_RESTART_KEY: J in
 # SET-UP restarts the USB host, for testing the deinit path.
 set(USB_WA_DEINIT_HELP "Free the RP2350 driver's lock ourselves after tusb_deinit (TinyUSB #4310)")
 set(USB_WA_DATASEQ_HELP "Mask the data sequence error interrupt, restart the host on one (TinyUSB #4312)")
@@ -116,7 +116,7 @@ foreach(wa DEINIT DATASEQ POLL_PAUSE CONTROL_WAIT)
   endif()
   option(USB_WA_${wa} "${wa_doc}" ${USB_WA_${wa}_DEFAULT})
 endforeach()
-option(USB_RESTART_KEY "Test builds: H in SET-UP restarts the USB host" OFF)
+option(USB_RESTART_KEY "Test builds: J in SET-UP restarts the USB host" OFF)
 
 include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 

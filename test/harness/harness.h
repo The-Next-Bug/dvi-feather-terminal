@@ -111,6 +111,7 @@ uint8_t harness_display_was(void); // mode's second, or SETTINGS_DISPLAY_NONE
 uint32_t harness_ms(void);
 bool harness_card_in(void);
 bool harness_stick_in(void);
+bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]); // hwlist_fn
 void harness_restart(void);
 
 extern const harness_program_t terminal_program; // terminal.c

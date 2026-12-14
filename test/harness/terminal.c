@@ -303,7 +303,7 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 		.bell_level = bell_level, .bell = bell, .sound_level = chip_level, .sound_stereo = chip_stereo,
 		.sound_present = chip_present, .sound_attach = chip_attach, .sound_write = chip_write,
 		.sound_read = chip_read, .time = time_now, .set_time = set_time, .time_kept = time_kept,
-		.printer_last = printer_last, .telnet = &calls, .firmware = &firmware,
+		.printer_last = printer_last, .telnet = &calls, .hardware = harness_hardware, .firmware = &firmware,
 	};
 	screen = the_screen;
 	mix = the_mix;
