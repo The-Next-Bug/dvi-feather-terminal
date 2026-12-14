@@ -540,8 +540,15 @@ static int panel_input(uint8_t c, uint32_t now) {
 }
 
 // Return on Network to DNS server: the network and its addressing saved
-// (into SET-UP's edited settings too, so its own Return keeps it), then
+// (into SET-UP's edited settings too, so its own save keeps it), then
 // pushed to the module.
+static void take_network(settings_t *to, const settings_t *v) {
+	settings_set_wifi_ssid(to, v->wifi_ssid);
+	settings_set_wifi_password(to, v->wifi_password);
+	to->wifi_addressing = v->wifi_addressing;
+	memcpy(to->wifi_address, v->wifi_address, sizeof to->wifi_address);
+}
+
 static void panel_join(uint32_t now) {
 	const settings_t *v = &panel.values;
 	if (v->wifi_ssid[0] && !modem_network_sendable(v->wifi_ssid, v->wifi_password)) {
@@ -549,10 +556,7 @@ static void panel_join(uint32_t now) {
 		return;
 	}
 	settings_t s = settings;
-	settings_set_wifi_ssid(&s, v->wifi_ssid);
-	settings_set_wifi_password(&s, v->wifi_password);
-	s.wifi_addressing = v->wifi_addressing;
-	memcpy(s.wifi_address, v->wifi_address, sizeof s.wifi_address);
+	take_network(&s, v);
 	panel.message = "Saving...";
 	setupflow_draw();
 	video_update(&screen);
@@ -560,10 +564,8 @@ static void panel_join(uint32_t now) {
 		panel.message = "Saving to flash failed";
 		return;
 	}
-	settings_set_wifi_ssid(&setupflow.ui.values, v->wifi_ssid);
-	settings_set_wifi_password(&setupflow.ui.values, v->wifi_password);
-	setupflow.ui.values.wifi_addressing = v->wifi_addressing;
-	memcpy(setupflow.ui.values.wifi_address, v->wifi_address, sizeof v->wifi_address);
+	take_network(&setupflow.ui.values, v);
+	take_network(&setupflow.ui.opened, v); // saved
 	address_cfg(&modem.cfg, &settings);
 	modem_join(&modem, now); // cfg points at settings' texts, saved just now
 	modem_owns_line = modem_busy(&modem);

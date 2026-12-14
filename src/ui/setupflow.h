@@ -10,7 +10,7 @@
 // A new Display is tried, not restarted into (bd c0e.12.1): at the Video
 // panel's Return the mode changes and displayask.h asks, over SET-UP's rows. A
 // key lets the Return go on; without one the mode before is back, and the
-// panel. Flash has it only once SET-UP saves;
+// panel. Flash has it only once SET-UP's page saves;
 // left without saving, the saved mode is back. The terminal's screen stays
 // as it is meanwhile, its columns past 80 unseen where there is no room.
 //
@@ -149,7 +149,7 @@ typedef struct {
 	const setupflow_config_t *config;
 	const setupflow_machine_t *machine; // NULL: terminal mode
 	enum { SETUPFLOW_NO_REQUEST, SETUPFLOW_OPEN, SETUPFLOW_DIAL } request; // a key's
-	bool leave;          // the SET-UP key: close without saving
+	bool leave;          // the SET-UP key: close, without the open panel's changes
 	int work;            // the panel's action for the main loop, 0: none
 	uint32_t saved_reverse;
 	bool saved_cursor;
@@ -188,8 +188,8 @@ void setupflow_open(bool from_host);
 // Key bytes while it is open.
 void setupflow_feed(const uint8_t *data, size_t len);
 
-// The SET-UP key: opens it, or leaves it without saving (the demo: back to
-// SET-UP). F11 in terminal mode: opens the Telnet panel at the host. Both
+// The SET-UP key: opens it, or leaves it, from a panel too, dropping what
+// was changed in that; with other changes it asks (the demo: back to SET-UP). F11 in terminal mode: opens the Telnet panel at the host. Both
 // for the main loop to do, and both any key for the question (in CP/M mode
 // too: F11 comes here while SET-UP is open).
 void setupflow_setup_key(void);

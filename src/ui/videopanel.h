@@ -9,7 +9,7 @@
 // Up/Down select a row, Left/Right or Space step its choice; the owner shows
 // the edited Colors and Palette (p->values) while it is open. Return keeps
 // the choices in SET-UP's edited settings (videopanel_keep), which SET-UP's
-// Return saves; Escape goes back without them.
+// F10 or S saves; Escape goes back without them.
 
 #include <stdbool.h>
 #include <stdint.h>

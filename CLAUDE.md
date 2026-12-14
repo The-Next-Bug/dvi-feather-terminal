@@ -352,7 +352,14 @@ and `hacking/source-map.md` first; this section is what they leave out.
   (`SHELL_ROMS`).
   Run the machine only when `shell_poll` returned `SHELL_GUEST`. A
   program's settings (V) are a table for `src/ui/optionpanel.c`, kept in a
-  `system_record_t` of its own (append-only as the terminal's).
+  `system_record_t` of its own (append-only as the terminal's); rows the
+  terminal has too point at `settings_fields`, so a choice added there must be
+  looked at for `without`.
+- **Saving settings** (rules at the top of `panel.h`, bd c0e.12.3): only the
+  main page writes flash, SET-UP's (`setup.c`) or the shell's menu, by F10 or
+  S; left with changes it asks. `setup_t.opened` is what "not saved" compares
+  with, so whoever saves behind its back (the Modem panel's join, until
+  c0e.12.4) updates it too.
 - **SET-UP's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
   opening, closing, saving, restarting, the demo, and a table of panels
   (`setupflow_panel_t`), one open at a time, their states in a union: keep
@@ -419,11 +426,11 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-14) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007bc84 | ~14.9 KB |
-| feather-rp2350-hstx | 0x2007bca4 | ~14.8 KB |
-| feather-rp2350-hstx-adalogger | 0x2007c638 | ~12.4 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x2006437c | ~109 KB |
-| frankless | 0x20068960 | ~91 KB |
+| pico2-dvi-sock | 0x2007bd6c | ~14.6 KB |
+| feather-rp2350-hstx | 0x2007bd8c | ~14.6 KB |
+| feather-rp2350-hstx-adalogger | 0x2007c720 | ~12.2 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x20064464 | ~109 KB |
+| frankless | 0x20068b18 | ~91 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

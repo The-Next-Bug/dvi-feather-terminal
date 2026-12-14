@@ -868,7 +868,7 @@ static void test_monitor_fresh_card(void) {
 	busies = 0;
 	drivepanel_open(&card_panel, &monitor_drivepanel);
 	CHECK(card_panel.disks_page);
-	CHECK(panel_row_has(&card_panel, DRIVEPANEL_ROWS - 2, "I install the built-in disks   F format the card"));
+	CHECK(panel_row_has(&card_panel, DRIVEPANEL_ROWS - 2, "I install the built-in disks   F format card"));
 	shows = 0;
 	CHECK_EQ(panel_keys(&card_panel, "i"), DRIVEPANEL_INSTALL);
 	panel_install(false);

@@ -34,6 +34,7 @@ In the Clock and sound panel, type the date and time over the Date and
 Time rows (Left/Right move the cursor, Backspace goes back) and press
 Return: the clock is set, and the chip with it, so it survives power-off.
 Without a chip the panel says the time lasts only until power-off.
+The other rows are settings, saved by SET-UP's [F10 or S](setup.md#saving).
 
 Under CP/M 3, `DATE` shows the time and `DATE SET` sets it, the chip's
 too. Programs read it from the machine's clock ports (41h/42h; see

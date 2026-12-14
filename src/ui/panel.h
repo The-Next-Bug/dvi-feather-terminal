@@ -21,15 +21,19 @@
 // of them, with its keys: panelrows.h.
 //
 // The rules every set-up screen keeps, in any firmware (bd c0e.12.5; as a PC
-// BIOS; the terminal's and the shell's screens are being moved to them, bd
-// c0e.12):
+// BIOS; not yet so: the Telnet and the Modem panel write flash themselves, bd
+// c0e.12.4). The main page is SET-UP's own (setup.h), or the shell's menu
+// (shell.h):
 //   - Up/Down select a row, round, past those that cannot be changed;
 //     Left/Right and Space step a choice; texts are typed.
 //   - Flash is written only by the main page's save, F10 or S. The main page
 //     has a working copy of the settings: a panel's Return keeps its choices
 //     there and goes back, its Escape puts back what the panel changed.
-//   - While the copy differs from flash the main page says so, and Escape,
-//     F12 or Pause there ask whether to save; without changes they leave.
+//   - While something was changed and not saved the main page says so, and
+//     Escape, F12 or Pause there ask whether to save (panel_answer); without
+//     changes they leave. F12 and Pause in a panel are its Escape first.
+//     What the host set (the width, say) is shown and saved, but is no change.
+//   - Return on the main page opens the row's panel, where it has one.
 //   - What can be shown at once is (colors, the picture, levels).
 //   - What is kept on the SD card (disks, drive sets, ROMs) its own panel
 //     writes, at once, and says so; abandoning does not undo it. So with the
@@ -40,7 +44,8 @@
 //     a machine on its panel.
 //   - A row fixed by something else shows the value in use and why.
 //   - V is the video and other settings, D the disks, U the update, R the
-//     restart, everywhere; M is the machine's own page.
+//     restart (without saving), everywhere; M is the machine's own page. C in
+//     the disks' panel looks at the card again.
 //   - A message stands above the two lines of keys until the next key.
 
 #include <stdbool.h>
@@ -104,6 +109,19 @@ static inline bool panel_is_enter(uint8_t c) {
 static inline bool panel_is_backspace(uint8_t c) {
 	return c == 0x08 || c == 0x7f;
 }
+
+// The main page's save: F10 or S.
+bool panel_is_save(panel_key_t key, uint8_t c);
+
+// Its question when it is left with changes, and what a key says to it.
+#define PANEL_ASK_SAVE "Save the changes? Y / N, Esc: back"
+typedef enum {
+	PANEL_ANSWER_NONE, // no answer: go on asking
+	PANEL_ANSWER_YES,
+	PANEL_ANSWER_NO,
+	PANEL_ANSWER_BACK, // neither: the page again
+} panel_answer_t;
+panel_answer_t panel_answer(panel_key_t key, uint8_t c);
 
 typedef enum {
 	PANEL_TEXT_IGNORED, // not a key for the text

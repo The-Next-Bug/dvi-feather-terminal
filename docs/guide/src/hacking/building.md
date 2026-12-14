@@ -186,9 +186,13 @@ the machine wrote. The escape's menu has more entries:
 | **M** | the [ROM panel](#the-rom-panel) (only where the program has ROM slots) |
 | **W** | resets the machine |
 | **C** | a cold boot (only where the program has one) |
-| **S** | looks at the SD card again, after it was put in or changed: the boards have no card detect |
+| **F10**, **S** | saves the settings and goes back to the guest (with **V**) |
 | **U** | the firmware update |
 | **R** | restarts the board |
+
+The boards have no card detect: after a card was put in or changed, **C** in
+the mount panel looks at it again. For a machine without drives the ROM panel
+and the firmware update do when they are opened.
 
 For a machine whose keyboard has no such keys (`hot_keys`; the TRS-80)
 F11 is the reset and F12 or Pause the menu, without the escape.
@@ -196,15 +200,20 @@ F11 is the reset and F12 or Pause the menu, without the escape.
 A program's settings (`src/ui/optionpanel.h`, for a guest without disks too)
 are a table of choices and a byte for each, which it keeps in a record of its
 own (`system_record_t`). A choice is in effect at once; the one that is the
-video mode changes with Return and is kept only by a key.
+video mode changes with Return and is kept only by a key. A row the terminal
+has too points at its entry in `settings_fields`, without the choices the
+program does not take, so that names and choices cannot differ. The menu
+saves, as SET-UP's own page does: after changes it says `not saved yet`, and
+leaving it, also by **W** or **C**, asks `Save the changes?`. **N** puts them
+back.
 
 Such a screen is a list of rows (`src/ui/panelrows.h`): the program says what
 each row is (a choice, a text, a secret, an action, or one of its own), and
 the list moves the selection, steps and types the values, and draws them.
-SET-UP's Video panel is made of the same rows. The rules every set-up screen
-is to keep, whatever the firmware, are at the top of `src/ui/panel.h`.
+SET-UP's own page and its Video panel are made of the same rows. The rules every
+set-up screen keeps, whatever the firmware, are at the top of `src/ui/panel.h`.
 
-A new disk in a fixed drive (a hard disk), **S** with one mounted,
+A new disk in a fixed drive (a hard disk), **C** in the mount panel with one mounted,
 replaced built-in disks and a formatted card all need the machine to start
 again: the menu says so, and resets it when it closes. Before an update is
 installed or the board restarts, everything written is flushed, the disks
@@ -216,7 +225,7 @@ as `roms`. The shell loads the ROMs once the card is mounted, before the
 guest starts. While the file of a needed one, or one the user picked, is
 not on the card, the machine does not start: a screen says what is
 missing, and which versions of it are known, with their sizes and CRC-32s.
-(A slot that may be empty is, if only its default file is missing.) **S** or **Return**
+(A slot that may be empty is, if only its default file is missing.) **C** or **Return**
 there looks at the card again, **M** opens the ROM panel, **U** is the
 firmware update and **R** restarts the board. Once started, the machine
 no longer needs the ROM files: a card changed later may lack them.
@@ -489,7 +498,8 @@ US keyboard; the others are
 
 **V** in the menu opens the settings, kept in flash apart from the
 terminal's. Left, Right or Space change a row, at once in the picture above;
-Return saves them, Esc puts them back.
+Return goes back to the menu with them, Esc puts them back. In the menu F10 or
+S saves them; left with changes that are not saved, it asks.
 
 | Setting | |
 |---|---|

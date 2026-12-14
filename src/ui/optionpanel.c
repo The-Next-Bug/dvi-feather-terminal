@@ -2,11 +2,26 @@
 
 #include <string.h>
 
+bool optionpanel_offered(const optionpanel_field_t *f, uint8_t value) {
+	if (value < 32 && f->without & 1u << value) {
+		return false;
+	}
+	for (unsigned i = 0; i < f->field->n_choices; ++i) {
+		if (f->field->values[i] == value) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // The video mode's row says what it takes, until it is asked about.
 static void row_of(void *ctx, unsigned line, panel_row_t *row) {
 	const optionpanel_t *p = ctx;
 	const optionpanel_program_t *o = p->program;
-	*row = (panel_row_t){.kind = PANEL_ROW_CHOICE, .field = &o->fields[line], .value = &o->values[line]};
+	*row = (panel_row_t){.kind = PANEL_ROW_CHOICE, .field = o->fields[line].field, .value = &o->values[line]};
+	for (unsigned i = 0; i < row->field->n_choices; ++i) {
+		row->skip |= optionpanel_offered(&o->fields[line], row->field->values[i]) ? 0 : 1u << i;
+	}
 	if (line == o->display && o->values[line] != p->before[line] && !p->asking) {
 		row->hint = "Return changes to it";
 	}
@@ -28,11 +43,6 @@ static bool has_display(const optionpanel_t *p) {
 	return p->program->display < p->program->n;
 }
 
-static optionpanel_action_t save(optionpanel_t *p) {
-	p->result = p->program->save() ? " Settings saved." : " The settings could not be saved: in use until the next start.";
-	return OPTIONPANEL_CLOSE;
-}
-
 static optionpanel_action_t cancel(optionpanel_t *p) {
 	memcpy(p->program->values, p->before, p->program->n);
 	changed(p);
@@ -42,9 +52,9 @@ static optionpanel_action_t cancel(optionpanel_t *p) {
 static optionpanel_action_t enter(optionpanel_t *p, uint32_t now_ms) {
 	const optionpanel_program_t *o = p->program;
 	if (!has_display(p) || o->values[o->display] == p->before[o->display]) {
-		return save(p);
+		return OPTIONPANEL_CLOSE;
 	}
-	const settings_field_t *f = &o->fields[o->display];
+	const settings_field_t *f = o->fields[o->display].field;
 	o->set_display();
 	p->asking = true;
 	displayask_open(&p->ask, settings_field_label(f, o->values[o->display]),
@@ -55,7 +65,7 @@ static optionpanel_action_t enter(optionpanel_t *p, uint32_t now_ms) {
 
 optionpanel_action_t optionpanel_input(optionpanel_t *p, uint8_t c, uint32_t now_ms) {
 	if (p->asking) { // any key, once it is whole: the picture is there
-		return panel_keys_input(&p->rows.keys, c, now_ms) == PANEL_KEY_NONE ? OPTIONPANEL_NONE : save(p);
+		return panel_keys_input(&p->rows.keys, c, now_ms) == PANEL_KEY_NONE ? OPTIONPANEL_NONE : OPTIONPANEL_CLOSE;
 	}
 	switch (panel_rows_input(&p->rows, c, now_ms)) {
 	case PANEL_ROWS_CHANGED:
@@ -76,7 +86,7 @@ optionpanel_action_t optionpanel_input(optionpanel_t *p, uint8_t c, uint32_t now
 
 optionpanel_action_t optionpanel_tick(optionpanel_t *p, uint32_t now_ms) {
 	if (panel_rows_tick(&p->rows, now_ms) == PANEL_ROWS_ESCAPE) {
-		return p->asking ? save(p) : cancel(p);
+		return p->asking ? OPTIONPANEL_CLOSE : cancel(p);
 	}
 	if (!p->asking) {
 		return OPTIONPANEL_NONE;
@@ -98,7 +108,7 @@ optionpanel_action_t optionpanel_tick(optionpanel_t *p, uint32_t now_ms) {
 }
 
 optionpanel_action_t optionpanel_other_key(optionpanel_t *p) {
-	return p->asking ? save(p) : OPTIONPANEL_NONE;
+	return p->asking ? OPTIONPANEL_CLOSE : OPTIONPANEL_NONE;
 }
 
 void optionpanel_draw(const optionpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
@@ -113,5 +123,5 @@ void optionpanel_draw(const optionpanel_t *p, screen_t *s, unsigned top, uint8_t
 		panel_rows_draw(&p->rows, s, i, top + 1 + i, fg, bg);
 	}
 	panel_foot_draw(s, top, rows, p->rows.message, "Up/Down row   Left/Right/Space choice",
-		"Return save   Esc back without saving", fg, bg);
+		"Return keep the choices (the menu's F10 or S saves them)   Esc back", fg, bg);
 }

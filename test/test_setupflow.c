@@ -173,7 +173,7 @@ static bool shows(const char *want) {
 // the keys after it are dropped.
 static void test_later(void) {
 	start(NULL);
-	keys("\rv");
+	keys("sv");
 	CHECK_EQ(stores, 0);
 	CHECK(setupflow.active && setupflow.panel == SETUPFLOW_MAIN);
 	setupflow_poll();
@@ -182,22 +182,103 @@ static void test_later(void) {
 	CHECK(!setupflow.active && !setupflow_due());
 	// The SET-UP key wins over work that waits.
 	start(NULL);
-	keys("\r");
+	keys("s");
 	setupflow_setup_key();
 	setupflow_poll();
 	CHECK(!setupflow.active);
 	CHECK_EQ(stores, 0);
 }
 
+static void setup_key(void) {
+	setupflow_setup_key();
+	setupflow_poll();
+}
+
+// With changes each way out asks: N drops them, Y saves them, Escape or the
+// key again is back. What an open panel changed is dropped by the key.
+static void test_leaving(void) {
+	start(NULL);
+	key(" ");
+	CHECK(shows("Not saved yet"));
+	setup_key();
+	CHECK(setupflow.active && shows("Save the changes? Y / N"));
+	setup_key();
+	CHECK(setupflow.active && !shows("Save the changes?") && shows("Not saved yet"));
+	key("\x1b");
+	CHECK(shows("Save the changes?"));
+	key("\x1b");
+	CHECK(setupflow.active && !shows("Save the changes?"));
+	key("\x1b");
+	key("n");
+	CHECK(!setupflow.active);
+	CHECK_EQ(stores + applies, 0);
+
+	start(NULL);
+	key("\x1b[B "); // Local echo
+	key("v");
+	key("\x1b[B\x1b[B\x1b[C"); // another color
+	setup_key();
+	CHECK(setupflow.active && setupflow.panel == SETUPFLOW_MAIN && shows("Save the changes?"));
+	keys("y");
+	CHECK_EQ(stores, 0); // the main loop's
+	setupflow_poll();
+	CHECK(!setupflow.active);
+	CHECK_EQ(stores, 1);
+	CHECK_EQ(applies, 1);
+	CHECK_EQ(settings.local_echo, 1);
+	CHECK_EQ(settings.colors, 0);
+
+	// Only the panel's changes: nothing to ask.
+	start(NULL);
+	key("v");
+	key("\x1b[B\x1b[B\x1b[C");
+	setup_key();
+	CHECK(!setupflow.active);
+
+	// What the host set is saved by F10, but is no change.
+	start(NULL);
+	key("\x1b");
+	term_puts(&term, "\x1b[20h");
+	setupflow_open(false);
+	CHECK(!shows("Not saved"));
+	key("\x1b[21~");
+	CHECK(!setupflow.active);
+	CHECK_EQ(settings.newline, 1);
+
+	// M, in CP/M mode.
+	for (unsigned yes = 0; yes < 2; ++yes) {
+		start(&machine);
+		key(" ");
+		key("m");
+		CHECK(setupflow.active && shows("Save the changes?"));
+		key(yes ? "y" : "n");
+		CHECK(!setupflow.active);
+		CHECK_EQ(stores, yes);
+		CHECK_EQ(closes, 1);
+		CHECK(closed_menu);
+	}
+	// Not after a save that failed on the way there.
+	start(&machine);
+	key(" ");
+	key("m");
+	store_fails = true;
+	key("y");
+	CHECK(shows("Saving to flash failed") && shows("Not saved yet"));
+	store_fails = false;
+	key("s");
+	CHECK_EQ(closes, 1);
+	CHECK(!closed_menu);
+}
+
 static void test_save_fails(void) {
 	start(NULL);
 	store_fails = true;
-	key("\r");
+	key("s");
 	CHECK(setupflow.active);
 	CHECK(shows("Saving to flash failed"));
 	CHECK_EQ(applies, 0);
 	store_fails = false;
-	key("\r");
+	key("s");
 	CHECK(!setupflow.active);
 }
 
@@ -205,14 +286,14 @@ static void test_save_fails(void) {
 static void test_restarts(void) {
 	start(NULL);
 	setupflow.ui.values.mode = SETTINGS_MODE_CPM;
-	key("\r");
+	key("s");
 	CHECK_EQ(stores, 1);
 	CHECK_EQ(restarts, 1);
 	CHECK_EQ(applies, 0);
 	CHECK_EQ(settings.display_was, SETTINGS_DISPLAY_NONE);
 	start(NULL);
 	setupflow.ui.values.port = SETTINGS_PORT_WIFI;
-	key("\r");
+	key("s");
 	CHECK_EQ(restarts, 1);
 	// R saves nothing.
 	start(NULL);
@@ -248,9 +329,9 @@ static void test_display(void) {
 	keys("A");
 	setupflow_poll();
 	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
-	CHECK(shows("Return here saves the video settings"));
+	CHECK(shows("Not saved yet"));
 	CHECK_EQ(stores, 0);
-	key("\r");
+	key("s");
 	CHECK(!setupflow.active);
 	CHECK_EQ(stores, 1);
 	CHECK_EQ(applies, 1);
@@ -272,7 +353,7 @@ static void test_display(void) {
 			setupflow_poll();
 		}
 		CHECK(setupflow.active && setupflow.panel == SETUPFLOW_MAIN);
-		key("\r");
+		key("s");
 		CHECK(!setupflow.active);
 		CHECK_EQ(settings.display, SETTINGS_DISPLAY_800);
 		CHECK_EQ(closes, 1);
@@ -303,15 +384,17 @@ static void test_display(void) {
 		key("\x1b[C\r");
 		CHECK_EQ(setupflow.panel, SETUPFLOW_ASK);
 		key("x");
-		CHECK(shows("Return here saves"));
+		CHECK(shows("Not saved yet"));
 		CHECK(display != SETTINGS_DISPLAY_DEFAULT);
 		CHECK_EQ(display, setupflow.ui.values.display);
 		if (k < 2) {
 			key(k ? "m" : "\x1b");
 		} else {
-			setupflow_setup_key();
-			setupflow_poll();
+			setup_key();
 		}
+		CHECK(setupflow.active && shows("Save the changes?"));
+		CHECK(display != SETTINGS_DISPLAY_DEFAULT);
+		key("n");
 		CHECK(!setupflow.active);
 		CHECK_EQ(display, SETTINGS_DISPLAY_DEFAULT);
 		CHECK_EQ(modes, 2);
@@ -324,11 +407,11 @@ static void test_display(void) {
 	setupflow_poll();
 	key("x");
 	store_fails = true;
-	key("\r");
+	key("s");
 	CHECK(shows("Saving to flash failed"));
 	CHECK_EQ(display, SETTINGS_DISPLAY_800);
 	store_fails = false;
-	key("\r");
+	key("s");
 	CHECK(!setupflow.active);
 	CHECK_EQ(modes, 1);
 
@@ -339,7 +422,7 @@ static void test_display(void) {
 	setupflow_poll();
 	key("x");
 	CHECK_EQ(restarts, 0);
-	key("\r");
+	key("s");
 	CHECK_EQ(restarts, 1);
 	CHECK_EQ(settings.display, SETTINGS_DISPLAY_800);
 }
@@ -359,6 +442,7 @@ static void test_display_columns(void) {
 	CHECK_EQ(screen.cols, 80);
 	key("x");
 	key("\x1b");
+	key("n");
 	CHECK_EQ(screen.cols, 132);
 	CHECK(shows("ALTERNATE"));
 	term_puts(&term, "\x1b[?1049l");
@@ -373,6 +457,7 @@ static void test_display_columns(void) {
 	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
 	CHECK_EQ(screen.cols, 80);
 	key("\x1b");
+	key("n");
 	CHECK_EQ(screen.cols, 132);
 	CHECK(!shows("MAIN")); // the demo cleared it
 }
@@ -470,6 +555,7 @@ static void test_machine(void) {
 
 int main(void) {
 	RUN(test_later);
+	RUN(test_leaving);
 	RUN(test_save_fails);
 	RUN(test_restarts);
 	RUN(test_display);

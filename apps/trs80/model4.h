@@ -34,7 +34,7 @@ enum {
 
 extern uint8_t model4_settings[MODEL4_SETTINGS];
 // The panel's table (optionpanel_program_t).
-extern const settings_field_t model4_fields[MODEL4_SETTINGS];
+extern const optionpanel_field_t model4_fields[MODEL4_SETTINGS];
 #define MODEL4_OPTIONS_TITLE "TRS-80 settings"
 #define MODEL4_OPTIONS_MENU "the settings: display mode, picture size, colors, speed ..."
 

@@ -55,7 +55,7 @@ so echo and quiet settings saved on the modem do not matter.
   (a CUPS queue: `host:631/printers/NAME`). Type it on the Target row;
   Backspace takes the last character off.
 
-Return takes the choices back to SET-UP, whose Return saves them; Esc goes
+Return takes the choices back to SET-UP, whose F10 or S saves them; Esc goes
 back without them. The last line says how the last job went since
 power-on. SET-UP's [HWINFO](tools/hwinfo.md) tool shows the same as a
 Printer record.

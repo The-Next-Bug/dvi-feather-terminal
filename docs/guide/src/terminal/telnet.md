@@ -28,7 +28,7 @@ sends nothing to the host in terminal mode):
 
 Type the host, a name or an address, with `:port` if it is not 23, and
 press **Return**. The terminal saves the panel's choices (as SET-UP's
-Return does), leaves SET-UP and sends `ATD"host:port"` to the modem, which
+F10 does), leaves SET-UP and sends `ATD"host:port"` to the modem, which
 has to be at its AT prompt. The modem's answer (`CONNECT`, `NO ANSWER`, ...)
 shows on the screen as usual. Until the call is up the terminal reads
 that answer too: `NO ANSWER`, `NO CARRIER`, `BUSY`, `NO DIALTONE` or
@@ -83,7 +83,7 @@ connection: the call is over at once, and the telnet negotiation with it.
 - **Call**: the call dialed with F11, if one is up.
 
 Return on Telnet or Terminal type takes the choices back to SET-UP, whose
-Return saves them (opened with F11, Return saves at once). Esc goes back
+F10 or S saves them (opened with F11, Return saves at once). Esc goes back
 without them.
 
 ## SSH

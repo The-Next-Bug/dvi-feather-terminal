@@ -2,134 +2,151 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 
-// The panel's text starts inside its box (screen_frame).
-#define LEFT PANEL_LEFT
+#include "palette.h"
 
-// Whether field f's value is offered on this board.
-static bool offered(const setup_t *u, unsigned f, uint8_t value) {
-	return !(u->no_rtscts && f == offsetof(settings_t, flow) && value == SETTINGS_FLOW_RTSCTS);
+static bool port_changed(const setup_t *u) {
+	return u->values.port != u->opened.port;
 }
 
-static void change(setup_t *u, int step) {
-	unsigned f = settings_main_field(u->item);
-	if (settings_field_fixed(&u->values, f)) {
-		return;
-	}
-	do {
-		panel_step_choice(&u->values, f, step);
-	} while (!offered(u, f, *settings_field(&u->values, f)));
+static bool mode_changed(const setup_t *u) {
+	return u->values.mode != (u->machine_menu ? SETTINGS_MODE_CPM : SETTINGS_MODE_TERMINAL);
 }
 
-// Select the next setting in direction step (1 or -1) that can be changed.
-static void select_next(setup_t *u, int step) {
-	for (unsigned n = 0; n < SETUP_ITEMS; ++n) {
-		u->item = (u->item + SETUP_ITEMS + (unsigned)step) % SETUP_ITEMS;
-		if (!settings_field_fixed(&u->values, settings_main_field(u->item))) {
-			return;
+static void row_of(void *ctx, unsigned line, panel_row_t *row) {
+	setup_t *u = ctx;
+	const unsigned f = settings_main_field(line);
+	panel_row_setting(row, &u->values, f);
+	if (f == offsetof(settings_t, flow) && u->no_rtscts) {
+		for (unsigned i = 0; i < row->field->n_choices; ++i) {
+			row->skip |= row->field->values[i] == SETTINGS_FLOW_RTSCTS ? 1u << i : 0;
 		}
+	} else if (f == offsetof(settings_t, port)) {
+		row->hint = port_changed(u) ? "restarts the board" : settings_wifi(&u->values) ? "Return: modem settings" : NULL;
+	} else if (f == offsetof(settings_t, mode) && mode_changed(u)) {
+		row->hint = "restarts the board";
 	}
 }
 
 void setup_open(setup_t *u, const settings_t *values) {
-	*u = (setup_t){.values = *values, .saved_port = values->port};
-	if (settings_field_fixed(&u->values, settings_main_field(u->item))) {
-		select_next(u, 1);
-	}
+	memset(u, 0, sizeof *u); // no second setup_t on the stack
+	u->values = u->opened = *values;
+	panel_rows_open(&u->rows, row_of, u, SETUP_ITEMS, 0);
 }
 
 void setup_select(setup_t *u, unsigned f) {
 	for (unsigned i = 0; i < SETUP_ITEMS; ++i) {
 		if (settings_main_field(i) == f) {
-			u->item = i;
+			u->rows.line = i;
 		}
+	}
+}
+
+bool setup_changed(const setup_t *u) {
+	return memcmp(&u->values, &u->opened, sizeof u->values) != 0; // bytes only: no padding
+}
+
+bool setup_restarts(const setup_t *u) {
+	return mode_changed(u) || port_changed(u);
+}
+
+// Leave with action, or ask first.
+static setup_action_t leave(setup_t *u, setup_action_t action) {
+	if (!setup_changed(u)) {
+		return action;
+	}
+	u->asking = true;
+	u->to_machine = action == SETUP_MACHINE;
+	return SETUP_REDRAW;
+}
+
+setup_action_t setup_leave(setup_t *u) {
+	if (u->asking) {
+		u->asking = u->to_machine = false;
+		return SETUP_REDRAW;
+	}
+	return leave(u, SETUP_CANCEL);
+}
+
+static setup_action_t answer(setup_t *u, panel_answer_t a) {
+	switch (a) {
+	case PANEL_ANSWER_YES:
+		u->asking = false;
+		return SETUP_SAVE;
+	case PANEL_ANSWER_NO:
+		u->asking = false;
+		return u->to_machine ? SETUP_MACHINE : SETUP_CANCEL;
+	case PANEL_ANSWER_BACK:
+		return setup_leave(u);
+	default:
+		return SETUP_NONE;
+	}
+}
+
+static setup_action_t enter(setup_t *u) {
+	// With the WiFi modem in use, not just chosen: a new Port starts with
+	// the board.
+	if (settings_main_field(u->rows.line) == offsetof(settings_t, port) && settings_wifi(&u->values) &&
+		!port_changed(u)) {
+		return SETUP_MODEM;
+	}
+	u->rows.message = "F10 or S saves and leaves";
+	return SETUP_REDRAW;
+}
+
+// SETUP_NONE: no key of the page's.
+static setup_action_t letter(setup_t *u, uint8_t c) {
+	switch (c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c) {
+	case 'm':
+		return u->machine_menu ? leave(u, SETUP_MACHINE) : SETUP_NONE;
+	case 'd':
+		return u->machine_menu ? SETUP_DRIVES : SETUP_NONE;
+	case 't':
+		return SETUP_DEMO;
+	case 'r':
+		return SETUP_REBOOT; // in both modes: the last resort
+	case 'u':
+		return SETUP_FIRMWARE;
+	case 'v':
+		return SETUP_VIDEO;
+	case 'c':
+		return SETUP_CLOCK;
+	case 'p':
+		return SETUP_PRINTER;
+	case 'n':
+		return u->machine_menu ? SETUP_NONE : SETUP_TELNET; // for terminal mode's host
+	default:
+		return SETUP_NONE;
 	}
 }
 
 setup_action_t setup_input(setup_t *u, uint8_t c, uint32_t now_ms) {
-	bool had_message = u->message != NULL;
-	u->message = NULL;
+	if (u->asking) {
+		return answer(u, panel_answer(panel_keys_input(&u->rows.keys, c, now_ms), c));
+	}
 	setup_action_t action = SETUP_NONE;
-
-	switch (panel_keys_input(&u->keys, c, now_ms)) {
-	case PANEL_KEY_ESCAPE:
-		return SETUP_CANCEL;
-	case PANEL_KEY_UP:
-		select_next(u, -1);
+	switch (panel_rows_input(&u->rows, c, now_ms)) {
+	case PANEL_ROWS_REDRAW:
+	case PANEL_ROWS_CHANGED:
 		return SETUP_REDRAW;
-	case PANEL_KEY_DOWN:
-		select_next(u, 1);
-		return SETUP_REDRAW;
-	case PANEL_KEY_RIGHT:
-		change(u, 1);
-		return SETUP_REDRAW;
-	case PANEL_KEY_LEFT:
-		change(u, -1);
-		return SETUP_REDRAW;
-	case PANEL_KEY_BYTE:
-		break;
-	default:
-		return had_message ? SETUP_REDRAW : SETUP_NONE;
-	}
-
-	switch (c) {
-	case ' ':
-		change(u, 1);
-		action = SETUP_REDRAW;
-		break;
-	case '\r':
-	case '\n':
-		// On the Port row with the WiFi modem in use (not just chosen: a
-		// new Port is saved, then the board restarts): its settings.
-		if (settings_main_field(u->item) == offsetof(settings_t, port) && settings_wifi(&u->values) &&
-			u->saved_port == u->values.port) {
-			return SETUP_MODEM;
-		}
-		return SETUP_SAVE;
-	case 'm':
-	case 'M':
-		if (u->machine_menu) {
-			return SETUP_MACHINE;
-		}
-		break;
-	case 'd':
-	case 'D':
-		if (u->machine_menu) {
-			return SETUP_DRIVES;
-		}
-		break;
-	case 't':
-	case 'T':
-		return SETUP_DEMO;
-	case 'r':
-	case 'R':
-		return SETUP_REBOOT; // in both modes: the last resort
-	case 'u':
-	case 'U':
-		return SETUP_FIRMWARE;
-	case 'v':
-	case 'V':
-		return SETUP_VIDEO;
-	case 'c':
-	case 'C':
-		return SETUP_CLOCK;
-	case 'p':
-	case 'P':
-		return SETUP_PRINTER;
-	case 'n':
-	case 'N':
-		if (!u->machine_menu) { // telnet is for terminal mode's host
-			return SETUP_TELNET;
-		}
+	case PANEL_ROWS_ENTER:
+		return enter(u);
+	case PANEL_ROWS_ESCAPE:
+		return leave(u, SETUP_CANCEL);
+	case PANEL_ROWS_KEY:
+		action = panel_is_save(u->rows.key, u->rows.byte) ? SETUP_SAVE
+			: u->rows.key == PANEL_KEY_BYTE ? letter(u, u->rows.byte)
+			: SETUP_NONE;
 		break;
 	default:
 		break;
 	}
-	return action == SETUP_NONE && had_message ? SETUP_REDRAW : action;
+	return action == SETUP_NONE && panel_rows_stale(&u->rows) ? SETUP_REDRAW : action;
 }
 
 setup_action_t setup_tick(setup_t *u, uint32_t now_ms) {
-	return panel_keys_tick(&u->keys, now_ms) ? SETUP_CANCEL : SETUP_NONE;
+	return panel_rows_tick(&u->rows, now_ms) == PANEL_ROWS_ESCAPE ? setup_leave(u) : SETUP_NONE;
 }
 
 void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, uint8_t fg, uint8_t bg,
@@ -137,28 +154,19 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 	char text[SCREEN_MAX_COLS + 1];
 	snprintf(text, sizeof text, "SET-UP  %s", title);
 	screen_frame(s, top, SETUP_ROWS, text, fg, bg, border);
-
-	const settings_t *values = &u->values;
 	for (unsigned i = 0; i < SETUP_ITEMS; ++i) {
-		unsigned f = settings_main_field(i), row = top + 1 + i, skip = 0;
-		for (unsigned c = 0; c < settings_fields[f].n_choices; ++c) {
-			skip |= offered(u, f, settings_fields[f].values[c]) ? 0 : 1u << c;
-		}
-		unsigned col = panel_draw_setting(s, row, values, f, i == u->item, skip, fg, bg);
-		const char *hint = "";
-		if (f == offsetof(settings_t, port)) {
-			hint = values->port != u->saved_port ? "Return saves and restarts"
-				: settings_wifi(values) ? "Return: modem settings" : "";
-		}
-		screen_puts(s, col + 1, row, hint, fg, bg);
+		panel_rows_draw(&u->rows, s, i, top + 1 + i, fg, bg);
 	}
-
-	if (u->message) {
-		screen_puts(s, LEFT + 3, top + SETUP_ROWS - 4, u->message, fg, bg);
+	const bool restarts = setup_restarts(u);
+	if (setup_changed(u)) {
+		screen_puts(s, PANEL_LEFT + 3, top + SETUP_ROWS - PANEL_FOOT_ROWS - 1, restarts
+			? "Not saved yet: F10 or S saves and restarts the board" : "Not saved yet: F10 or S saves",
+			PALETTE_BOLD_TEXT, bg);
 	}
-	screen_puts(s, LEFT, top + SETUP_ROWS - 3, " Up/Down select  Left/Right change  Return save  Esc cancel",
-		fg, bg);
-	screen_puts(s, LEFT, top + SETUP_ROWS - 2, u->machine_menu
-		? " T demo  U update  R reboot  V video  C clock  P printer  D drives  M monitor"
-		: " T demo  U update  R reboot  V video  C clock & sound  P printer  N telnet", fg, bg);
+	const char *message = !u->asking ? u->rows.message
+		: restarts ? "Save the changes and restart the board? Y / N, Esc: back"
+		: PANEL_ASK_SAVE;
+	panel_foot_draw(s, top, SETUP_ROWS, message, "Up/Down select  Left/Right change  F10 or S save  Esc leave",
+		u->machine_menu ? "T demo  U update  R reboot  V video  C clock  P printer  D drives  M monitor"
+		: "T demo  U update  R reboot  V video  C clock & sound  P printer  N telnet", fg, bg);
 }

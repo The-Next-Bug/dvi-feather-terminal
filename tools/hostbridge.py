@@ -12,8 +12,8 @@ here both become its input. Watch the DVI screen and type in this window.
 Ctrl-] quits.
 
 Ctrl-\\ opens the terminal's SET-UP (it sends CSI ? 999 ~); what you type
-then goes to the terminal instead of the program, until Return (save) or
-Esc (cancel).
+then goes to the terminal instead of the program, until F10 (save and leave)
+or Ctrl-\\ again: press it once you have left SET-UP with Esc.
 
 This is how to try vttest, vim, top and friends on the terminal from a PC
 (a USB keyboard on the terminal types into the program too). After switching the terminal to 132 columns, tell the program
@@ -44,6 +44,7 @@ import tty
 QUIT = b"\x1d"  # Ctrl-]
 SETUP = b"\x1c"  # Ctrl-\
 SETUP_REQUEST = b"\x1b[?999~"
+SAVE = b"\x1b[21~"  # F10
 
 BAUDS = {n: getattr(termios, f"B{n}") for n in
          (9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600)
@@ -116,13 +117,14 @@ def main():
                 if QUIT in data:
                     break
                 if SETUP in data:
-                    os.write(serial, SETUP_REQUEST)
-                    in_setup = True
+                    # The terminal does not say when SET-UP closes.
+                    if not in_setup:
+                        os.write(serial, SETUP_REQUEST)
+                    in_setup = not in_setup
                     continue
                 if in_setup:
                     os.write(serial, data)
-                    # Return saves, a lone Esc cancels: SET-UP closes.
-                    if b"\r" in data or b"\n" in data or data == b"\x1b":
+                    if SAVE in data:
                         in_setup = False
                 else:
                     os.write(master, data)

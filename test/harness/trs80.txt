@@ -50,7 +50,8 @@ hold ctrl+alt+del 2100
 key c
 wait "STARTS: 1" 100
 
-# The settings: at once in the picture, put back by Escape, saved by Return
+# The settings: at once in the picture, put back by Escape, kept by Return and
+# saved by the menu
 key 8
 run 100
 hold ctrl+alt+del 2100
@@ -79,8 +80,25 @@ key v
 key down 2
 key right
 key return
-expect "Settings saved."
+expect "F10 or S  save the settings: not saved yet"
 shot trs80-green
+key esc
+expect "Save the changes? Y / N, Esc: back"
+key n
+run 100
+absent "The machine stands still"
+shot trs80-white
+key f12
+absent "not saved yet"
+key v
+key down 2
+key right
+key return
+key s
+run 100
+absent "The machine stands still"
+key f12
+absent "not saved yet"
 
 # A display mode is kept only by a key
 key v
@@ -103,8 +121,10 @@ run 100
 expect "Press any key to keep it."
 key f12
 run 100
-expect "Settings saved."
-key esc
+expect "not saved yet"
+key f12
+expect "Save the changes?"
+key y
 run 200
 shot trs80-800x600
 

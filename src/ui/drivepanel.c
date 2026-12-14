@@ -424,6 +424,8 @@ drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms
 		p->disks_page = !p->disks_page;
 		show_disk(p);
 		action = DRIVEPANEL_REDRAW;
+	} else if ((c == 'c' || c == 'C') && p->program->look_again) {
+		return DRIVEPANEL_LOOK_AGAIN;
 	} else if (p->disks_page) {
 		if (c == 'r' || c == 'R' || c == 'd' || c == 'D') {
 			start_disk_prompt(p, c == 'r' || c == 'R' ? DRIVEPANEL_PROMPT_RENAME : DRIVEPANEL_PROMPT_DELETE);
@@ -663,6 +665,26 @@ void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress) {
 		: p->program->builtin ? "Formatted: I installs the built-in disks" : "Formatted");
 }
 
+static bool fixed_mounted(void) {
+	for (unsigned d = 0; d < drives_count(); ++d) {
+		if (drives_slot(d)->fixed && drives_name(d)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void drivepanel_look_again(drivepanel_t *p) {
+	char found[sizeof p->message_buf];
+	const bool disks_page = p->disks_page;
+	p->restart |= fixed_mounted();
+	p->program->look_again(found, sizeof found);
+	p->restart |= fixed_mounted();
+	reopen(p);
+	p->disks_page = disks_page;
+	strcpy(p->message_buf, found);
+}
+
 bool drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_progress_t *progress) {
 	switch (work) {
 	case DRIVEPANEL_APPLY: {
@@ -698,6 +720,9 @@ bool drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_
 		return true;
 	case DRIVEPANEL_FORMAT:
 		drivepanel_format(p, progress);
+		return true;
+	case DRIVEPANEL_LOOK_AGAIN:
+		drivepanel_look_again(p);
 		return true;
 	default:
 		return false;
@@ -792,8 +817,8 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 		}
 		screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 3,
 			" Up/Down/PgUp/PgDn disk   R rename   D/Delete delete   Tab drives   Esc back", fg, bg);
-		snprintf(text, sizeof text, " N new blank disk%s%s", p->program->builtin ? "   I install the built-in disks" : "",
-			p->program->card ? "   F format the card" : "");
+		snprintf(text, sizeof text, " N new disk%s%s%s", p->program->builtin ? "   I install the built-in disks" : "",
+			p->program->card ? "   F format card" : "", p->program->look_again ? "   C check the card" : "");
 		screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 2, text, fg, bg);
 		return;
 	}
@@ -837,6 +862,7 @@ void drivepanel_draw(const drivepanel_t *p, screen_t *s, unsigned top, uint8_t f
 	}
 	screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 3,
 		" Up/Down row   Left/Right/Space disk or set   Return mount   Esc back", fg, bg);
-	screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 2,
-		" S save these drives as a set   R/Delete remove the set shown   Tab disks", fg, bg);
+	snprintf(text, sizeof text, " S save as a set   R/Delete remove the set   Tab disks%s",
+		p->program->look_again ? "   C check the card" : "");
+	screen_puts(s, LEFT, top + DRIVEPANEL_ROWS - 2, text, fg, bg);
 }

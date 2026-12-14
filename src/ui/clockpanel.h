@@ -13,7 +13,7 @@
 // Backspace move it; Return then sets the clock to them (seconds as typed).
 // The settings' rows (settings.h's SETTINGS_PAGE_CLOCK fields) step
 // through their choices with Left/Right or Space; Return keeps them in
-// SET-UP's edited settings, which SET-UP's Return saves. Escape goes back
+// SET-UP's edited settings, which SET-UP's F10 saves. Escape goes back
 // without changes. Without a DAC (has_dac false, or Sound DAC not fitted)
 // the sound rows show off, fixed, and are skipped.
 

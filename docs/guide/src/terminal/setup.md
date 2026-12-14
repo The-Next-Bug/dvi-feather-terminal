@@ -14,7 +14,7 @@ setting's current choice is shown in reverse video.
 - **`CSI ? 999 ~`** (`ESC [ ? 9 9 9 ~`) from the host, a sequence private
   to this terminal. The bytes the host sends next are taken as keys, so it
   can be driven from a PC: `tools/hostbridge.py` sends it on Ctrl-\ and
-  passes your keys to the terminal until Return or Esc. (Not on the
+  passes your keys to the terminal until F10, or Ctrl-\ again. (Not on the
   ADM-3A, which has no such sequence; F12 still works.)
 
 ## Keys
@@ -23,8 +23,9 @@ setting's current choice is shown in reverse video.
 |---|---|
 | Up, Down | select a setting |
 | Left, Right, Space | change it |
-| **Return** | save to flash and apply (a new width clears the screen, as the host's DECCOLM does) |
-| **Esc**, F12 | leave without saving |
+| **F10**, **S** | save to flash, apply and leave (a new width clears the screen, as the host's DECCOLM does) |
+| **Esc**, F12, Pause | leave; with changes that are not saved it [asks first](#saving) |
+| **Return** | on the Port row, with the WiFi modem: the [Modem panel](#the-modem-panel) |
 | **T** | show the [demo screen](../start/displays.md) in the edited colors until a key |
 | **R** | restart the board, as at power-on (unsaved changes are dropped; CP/M drives are written back first): the last resort when the terminal is stuck |
 | **U** | [update the firmware](firmware-update.md) from `FIRMWARE.UF2` on the SD card or a USB stick |
@@ -33,7 +34,27 @@ setting's current choice is shown in reverse video.
 | **P** | the Printer panel: the Z80 machine's printer through a WiFi modem; see [Printing](../cpm/printing.md#the-printer-panel) |
 | **N** | terminal mode: the Telnet panel, for a host reached through a WiFi modem; see [Telnet](telnet.md#the-telnet-panel) |
 | **D** | CP/M mode: the [Drives panel](../cpm/drives.md#the-drives-panel) |
-| **M** | CP/M mode: back to the [monitor](../cpm/monitor.md) |
+| **M** | CP/M mode: back to the [monitor](../cpm/monitor.md); it asks as Esc does |
+
+## Saving
+
+Nothing is written to flash before **F10** or **S** on this page. The panels
+opened from it (V, C, P, N) hand their choices back with Return, and Esc
+drops what was changed in them. While something is not saved, the page says
+`Not saved yet`, and leaving it asks:
+
+![SET-UP asks before it is left with changes](../images/generated/setup-ask.png)
+
+**Y** saves and leaves, **N** leaves with everything as it was, and Esc (or
+F12 again) goes back to the page. F12 in one of the panels drops that
+panel's changes first. A new Mode or Port restarts the board when it is
+saved; its row, the page and the question say so. **R** and a firmware update
+restart without saving.
+
+At once, and not undone by leaving: what is kept on the SD card (the
+[Drives panel](../cpm/drives.md#the-drives-panel)), and the clock's time.
+Exceptions until they follow: Return on the Modem panel's network, and Dial
+in the Telnet panel, save by themselves.
 
 ## The settings
 
@@ -55,8 +76,8 @@ setting's current choice is shown in reverse video.
 | USB log | keep a log of the USB host in `USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log) |
 
 The panel opens with the width, Backspace mode and LNM currently in use,
-so Return alone makes a switch the host made (DECCOLM, DECBKM, LNM) the
-power-on default. While SET-UP is open the whole screen shows the edited
+so F10 alone makes a switch the host made (DECCOLM, DECBKM, LNM) the
+power-on default; without it, leaving asks nothing about them. While SET-UP is open the whole screen shows the edited
 Colors and Palette; leaving without saving puts the old ones back.
 
 **T** does not keep the terminal's screen (there is no memory for a copy),
@@ -83,8 +104,8 @@ so SET-UP comes back over a cleared screen, as after a width change.
   and the 16 ANSI colors as text and as backgrounds.
 - **Blank after**: the [screen blanking](../start/displays.md#screen-blanking)
   time.
-- Return takes the choices back to SET-UP, whose Return saves them with the
-  other settings; Esc goes back without them.
+- Return takes the choices back to SET-UP, whose F10 or S [saves them](#saving)
+  with the other settings; Esc goes back without them.
 
 ## The Clock and sound panel
 
@@ -102,8 +123,8 @@ so SET-UP comes back over a cleared screen, as after a width change.
 - **Bell**, **Sound chip**, **Stereo** and **Sound DAC**: see
   [Bell and sound](sound.md). A new Bell level beeps, a new Sound chip
   level or Stereo layout plays a chime.
-- Return takes the choices back to SET-UP, whose Return saves them with the
-  other settings; Esc goes back without them.
+- Return takes the choices back to SET-UP, whose F10 or S [saves them](#saving)
+  with the other settings; Esc goes back without them.
 
 ## The Modem panel
 

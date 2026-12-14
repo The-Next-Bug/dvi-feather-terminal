@@ -67,24 +67,116 @@ static void test_down_selects_next_setting(void) {
 	u.values.mode = SETTINGS_MODE_CPM; // so that the Z80's speed is a stop
 	u.values.charset = SETTINGS_CHARSET_LATIN1;
 	CHECK_EQ(send("\x1b[B", 0), SETUP_REDRAW);
-	CHECK_EQ(u.item, 1);
+	CHECK_EQ(u.rows.line, 1);
 	send(" ", 0); // Local echo on
 	CHECK_EQ(u.values.local_echo, 1);
 	CHECK_EQ(u.values.backspace, 0x08);
 	for (unsigned i = 1; i < SETUP_ITEMS - 1; ++i) { // all but Character set (CP/M)
 		send("\x1b[B", 0);
 	}
-	CHECK_EQ(u.item, 0); // round to the first
+	CHECK_EQ(u.rows.line, 0); // round to the first
 	send("\x1b[A", 0);
-	CHECK_EQ(u.item, SETUP_ITEMS - 1);
+	CHECK_EQ(u.rows.line, SETUP_ITEMS - 1);
 }
 
-static void test_return_saves(void) {
+#define F10 "\x1b[21~"
+
+// F10 and S save, changed or not; Return on a row without a panel says so.
+static void test_save_keys(void) {
 	open_with(80);
+	CHECK_EQ(send(F10, 0), SETUP_SAVE);
 	send(" ", 0);
-	CHECK_EQ(send("\r", 0), SETUP_SAVE);
+	CHECK_EQ(send(F10, 0), SETUP_SAVE);
+	CHECK_EQ(send("s", 0), SETUP_SAVE);
+	CHECK_EQ(send("S", 0), SETUP_SAVE);
 	CHECK_EQ(u.values.backspace, 0x7f);
-	CHECK_EQ(send("\n", 0), SETUP_SAVE);
+	CHECK(!u.to_machine);
+	CHECK_EQ(send("\r", 0), SETUP_REDRAW);
+	CHECK(u.rows.message && strstr(u.rows.message, "F10 or S saves"));
+}
+
+static bool row_contains(const screen_t *s, unsigned row, const char *text);
+
+static bool page_shows(const char *text) {
+	static screen_t s;
+	screen_init(&s, 80, FG, BG);
+	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
+	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
+		if (row_contains(&s, r, text)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// With changes the page says so, and asks before it is left.
+static void test_leaving_asks(void) {
+	open_with(80);
+	CHECK(!page_shows("Not saved"));
+	send(" ", 0);
+	CHECK(setup_changed(&u) && page_shows("Not saved yet: F10 or S saves"));
+	send(" ", 0); // and back: no change
+	CHECK(!setup_changed(&u) && !page_shows("Not saved"));
+	CHECK_EQ(setup_leave(&u), SETUP_CANCEL);
+
+	// A text is one too.
+	settings_set_target(&u.values, "10.0.0.1");
+	CHECK(setup_changed(&u));
+	CHECK_EQ(send("\x1b", 1000), SETUP_NONE);
+	CHECK_EQ(setup_tick(&u, 1000 + SETUP_ESC_TIMEOUT_MS), SETUP_REDRAW);
+	CHECK(u.asking && page_shows("Save the changes? Y / N, Esc: back") && page_shows("Not saved yet"));
+	// Neither answer: no key does anything else, the arrows' letters neither.
+	CHECK_EQ(send("v\r \x1b[B" F10 "s", 2000), SETUP_NONE);
+	CHECK(u.asking);
+	CHECK_EQ(u.rows.line, 0);
+	CHECK_EQ(send("\x1b", 3000), SETUP_NONE);
+	CHECK_EQ(setup_tick(&u, 3000 + SETUP_ESC_TIMEOUT_MS), SETUP_REDRAW);
+	CHECK(!u.asking && !page_shows("Save the changes?"));
+	CHECK_EQ(setup_leave(&u), SETUP_REDRAW); // the SET-UP key asks, and again is back
+	CHECK(u.asking);
+	CHECK_EQ(setup_leave(&u), SETUP_REDRAW);
+	CHECK(!u.asking);
+	setup_leave(&u);
+	CHECK_EQ(send("n", 4000), SETUP_CANCEL);
+	setup_leave(&u);
+	CHECK_EQ(send("Y", 4000), SETUP_SAVE);
+	CHECK(!u.to_machine);
+
+	// M leaves too.
+	open_with(80);
+	u.machine_menu = true;
+	u.opened.mode = u.values.mode = SETTINGS_MODE_CPM;
+	send(" ", 0);
+	CHECK_EQ(send("m", 0), SETUP_REDRAW);
+	CHECK(u.asking);
+	CHECK_EQ(send("n", 0), SETUP_MACHINE);
+	send("m", 0);
+	CHECK_EQ(send("y", 0), SETUP_SAVE);
+	CHECK(u.to_machine);
+	send("m", 0);
+	setup_leave(&u);
+	CHECK(!u.to_machine);
+	setup_leave(&u);
+	CHECK_EQ(send("n", 0), SETUP_CANCEL);
+}
+
+// A setting that restarts the board says so: its row, the page, the question.
+static void test_restart_said(void) {
+	open_with(80);
+	CHECK(!setup_restarts(&u) && !page_shows("restarts"));
+	setup_select(&u, offsetof(settings_t, mode));
+	send(" ", 0);
+	CHECK(setup_restarts(&u));
+	static screen_t s;
+	screen_init(&s, 80, FG, BG);
+	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
+	CHECK(row_contains(&s, 1 + row_of(offsetof(settings_t, mode)), "restarts the board"));
+	CHECK(page_shows("F10 or S saves and restarts the board"));
+	setup_leave(&u);
+	CHECK(page_shows("Save the changes and restart the board? Y / N, Esc: back"));
+	setup_leave(&u);
+	send(" ", 0);
+	CHECK(!setup_restarts(&u) && !page_shows("restarts"));
 }
 
 static void test_lone_escape_cancels_after_timeout(void) {
@@ -110,9 +202,9 @@ static void test_other_sequences_are_ignored(void) {
 
 static void test_message_cleared_by_next_key(void) {
 	open_with(80);
-	u.message = "Saving to flash failed";
+	u.rows.message = "Saving to flash failed";
 	CHECK_EQ(send("a", 0), SETUP_REDRAW);
-	CHECK(u.message == NULL);
+	CHECK(u.rows.message == NULL);
 }
 
 static bool row_contains(const screen_t *s, unsigned row, const char *text) {
@@ -139,7 +231,7 @@ static void test_draw_marks_current_choice(void) {
 	CHECK(row_contains(&s, baud + 1, "< 8N1 >"));
 	CHECK(row_contains(&s, baud + 2, "  Flow control")); // the line's settings together
 	CHECK(row_contains(&s, baud + 2, " none   RTS/CTS   XON/XOFF ")); // short lists: all
-	CHECK(row_contains(&s, top + SETUP_ROWS - 3, "Return save"));
+	CHECK(row_contains(&s, top + SETUP_ROWS - 3, "F10 or S save"));
 	for (unsigned r = top; r < top + SETUP_ROWS; ++r) { // the Video panel's
 		CHECK(!row_contains(&s, r, "Columns") && !row_contains(&s, r, "Palette"));
 	}
@@ -177,13 +269,13 @@ static void test_speed_row(void) {
 	CHECK(row_contains(&s, mode + 2, "Z80 speed"));
 	CHECK(row_contains(&s, mode + 2, " free running  (CP/M machine only)"));
 	setup_select(&u, offsetof(settings_t, mode));
-	CHECK_EQ(u.item, mode);
+	CHECK_EQ(u.rows.line, mode);
 	send("\x1b[B", 0);
-	CHECK_EQ(u.item, mode + 2); // past it
+	CHECK_EQ(u.rows.line, mode + 2); // past it
 	send("\x1b[A", 0);
-	CHECK_EQ(u.item, mode);
+	CHECK_EQ(u.rows.line, mode);
 	send(" \x1b[B", 0); // CP/M machine, then down
-	CHECK_EQ(u.item, mode + 1);
+	CHECK_EQ(u.rows.line, mode + 1);
 	send("\x1b[C", 0);
 	CHECK_EQ(u.values.cpu_speed, 2);
 	send("\x1b[D\x1b[D", 0);
@@ -386,8 +478,8 @@ static void test_reboot_key(void) {
 		screen_init(&s, 80, FG, BG);
 		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
 		CHECK(row_contains(&s, SCREEN_ROWS - 3, "R reboot"));
-		CHECK(row_contains(&s, SCREEN_ROWS - 4, "Return save"));
-		CHECK(row_contains(&s, SCREEN_ROWS - 4, "Esc cancel"));
+		CHECK(row_contains(&s, SCREEN_ROWS - 4, "F10 or S save"));
+		CHECK(row_contains(&s, SCREEN_ROWS - 4, "Esc leave"));
 		// Inside the box: the right-hand line is still there.
 		CHECK_EQ(screen_glyph(&s, 79, SCREEN_ROWS - 3), GLYPH_DEC_GRAPHICS('x'));
 	}
@@ -644,7 +736,7 @@ static void test_usb_log_row(void) {
 	const unsigned top = SCREEN_ROWS - 1 - SETUP_ROWS;
 	open_with(80);
 	send("\x1b[A", 0); // round to the last row
-	CHECK_EQ(u.item, SETUP_ITEMS - 1);
+	CHECK_EQ(u.rows.line, SETUP_ITEMS - 1);
 	CHECK_EQ(u.values.usb_log, SETTINGS_USB_LOG_OFF);
 	send(" ", 0);
 	CHECK_EQ(u.values.usb_log, SETTINGS_USB_LOG_SD);
@@ -889,7 +981,7 @@ static void test_flow_control_row(void) {
 	CHECK_EQ(row, row_of(offsetof(settings_t, framing)) + 1);
 	open_with(80);
 	CHECK_EQ(u.values.flow, SETTINGS_FLOW_NONE);
-	u.item = row;
+	u.rows.line = row;
 	send(" ", 0);
 	CHECK_EQ(u.values.flow, SETTINGS_FLOW_RTSCTS);
 	send(" ", 0);
@@ -899,7 +991,7 @@ static void test_flow_control_row(void) {
 
 	open_with(80);
 	u.no_rtscts = true;
-	u.item = row;
+	u.rows.line = row;
 	send("\x1b[C", 0);
 	CHECK_EQ(u.values.flow, SETTINGS_FLOW_XONXOFF); // past RTS/CTS
 	send("\x1b[C", 0);
@@ -915,7 +1007,7 @@ static void test_flow_control_row(void) {
 // The Port row (bd xir.17.3, WIFI_MODEM builds): before Baud rate. With the
 // WiFi modem, Baud rate and Flow control show its fixed line and are
 // skipped; Return on the Port row opens the Modem panel once the modem is
-// the saved Port, and saves (then restarts) while the Port is changed.
+// the saved Port.
 static void test_port_row(void) {
 	static screen_t s;
 	screen_init(&s, 80, FG, BG);
@@ -926,15 +1018,15 @@ static void test_port_row(void) {
 	CHECK_EQ(baud, port + 1);
 	open_with(80);
 	CHECK_EQ(u.values.port, SETTINGS_PORT_SERIAL);
-	u.item = port;
+	u.rows.line = port;
 	send(" ", 0);
 	CHECK_EQ(u.values.port, SETTINGS_PORT_WIFI);
 	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
 	CHECK(row_contains(&s, 1 + port, "> Port"));
 	CHECK(row_contains(&s, 1 + port, " serial   WiFi modem "));
-	CHECK(row_contains(&s, 1 + port, "Return saves and restarts"));
+	CHECK(row_contains(&s, 1 + port, "restarts the board"));
 	CHECK(row_contains(&s, 1 + baud, "(WiFi modem)"));
-	CHECK_EQ(send("\r", 0), SETUP_SAVE); // a new Port: saved, not the panel
+	CHECK_EQ(send("\r", 0), SETUP_REDRAW); // a new Port: not the panel yet
 
 	settings_t v;
 	settings_defaults(&v);
@@ -956,24 +1048,25 @@ static void test_port_row(void) {
 	CHECK(row_contains(&s, 1 + baud + 1, " 8N1  (WiFi modem)"));
 	CHECK(row_contains(&s, 1 + flow, " RTS/CTS  (WiFi modem)"));
 	CHECK(!row_contains(&s, 1 + flow, "XON/XOFF"));
-	u.item = port;
+	u.rows.line = port;
 	send("\x1b[B", 0); // past Baud rate, Data/parity/stop and Flow control
-	CHECK_EQ(u.item, flow + 1);
+	CHECK_EQ(u.rows.line, flow + 1);
 	send("\x1b[A", 0);
-	CHECK_EQ(u.item, port);
+	CHECK_EQ(u.rows.line, port);
 	CHECK_EQ(send("\r", 0), SETUP_MODEM);
-	u.item = baud + 1;
-	CHECK_EQ(send("\r", 0), SETUP_SAVE); // elsewhere: save
+	u.rows.line = baud + 1;
+	CHECK_EQ(send("\r", 0), SETUP_REDRAW); // no panel elsewhere
 	CHECK_EQ(u.values.baud, 4);
 	CHECK_EQ(u.values.flow, SETTINGS_FLOW_XONXOFF);
 	CHECK_EQ(u.values.framing, 4);
-	// Back to serial: the line's rows count again; Return saves.
-	u.item = port;
+	// Back to serial: the line's rows count again.
+	u.rows.line = port;
 	send(" ", 0);
 	CHECK_EQ(u.values.port, SETTINGS_PORT_SERIAL);
 	CHECK(!settings_field_fixed(&u.values, offsetof(settings_t, baud)));
 	CHECK_EQ(settings_baud_rate(&u.values), 9600);
-	CHECK_EQ(send("\r", 0), SETUP_SAVE);
+	CHECK_EQ(send("\r", 0), SETUP_REDRAW);
+	CHECK(setup_restarts(&u));
 }
 
 // The ADM-3A is 80 columns only: Columns shows 80 and what fixes it, is
@@ -1288,7 +1381,9 @@ static void test_modem_panel_static(void) {
 int main(void) {
 	RUN(test_space_and_arrows_change);
 	RUN(test_down_selects_next_setting);
-	RUN(test_return_saves);
+	RUN(test_save_keys);
+	RUN(test_leaving_asks);
+	RUN(test_restart_said);
 	RUN(test_lone_escape_cancels_after_timeout);
 	RUN(test_escape_then_other_key_cancels);
 	RUN(test_other_sequences_are_ignored);

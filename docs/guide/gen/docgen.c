@@ -173,13 +173,19 @@ static void shot_setup(void) {
 	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	start_terminal(80);
 	setup_t u;
-	setup_open(&u, &settings);
+	settings_t saved = settings;
+	saved.mode = SETTINGS_MODE_CPM;
+	setup_open(&u, &saved);
 	u.machine_menu = true;
-	u.values.mode = SETTINGS_MODE_CPM;
 	setup_select(&u, offsetof(settings_t, cpu_speed));
 	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
 		colors.status_bg);
 	write_ppm("setup.ppm", false);
+	u.values.cpu_speed = 4; // left with a change
+	setup_leave(&u);
+	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
+		colors.status_bg);
+	write_ppm("setup-ask.ppm", false);
 }
 
 static void shot_videopanel(void) {

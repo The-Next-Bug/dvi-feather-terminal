@@ -106,5 +106,5 @@ void videopanel_draw(const videopanel_t *p, screen_t *s, unsigned top, uint8_t f
 		}
 	}
 	panel_foot_draw(s, top, VIDEOPANEL_ROWS, p->rows.message, "Up/Down row   Left/Right/Space choice",
-		"Return keep the choices (SET-UP's Return saves them)   Esc back", fg, bg);
+		"Return keep the choices (SET-UP's F10 or S saves them)   Esc back", fg, bg);
 }

@@ -34,31 +34,24 @@ const drives_config_t model4_disks = {
 
 uint8_t model4_settings[MODEL4_SETTINGS] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
-const settings_field_t model4_fields[MODEL4_SETTINGS] = {
-	[MODEL4_DISPLAY] = {"Display", 5, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480,
-		SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
-		{"1024x600", "800x600", "640x480", "720x480", "720x576"}, SETTINGS_PAGE_NONE},
-	[MODEL4_STRETCH] = {"Picture", 2, {1, 0}, {"stretched", "as on its tube"}, SETTINGS_PAGE_NONE},
-	[MODEL4_COLORS] = {"Colors", 4, {PALETTE_HUE_WHITE, PALETTE_HUE_GREEN, PALETTE_HUE_AMBER, PALETTE_HUE_BLUE},
-		{"white", "green", "amber", "blue"}, SETTINGS_PAGE_NONE},
-	[MODEL4_STATUS] = {"Status line", 3, {1, 0, SETTINGS_STATUS_DEBUG}, {"shown", "hidden", "debug"},
-		SETTINGS_PAGE_NONE},
-	[MODEL4_SPEED] = {"Z80 speed", 6, {MODEL4_SPEED_OWN, 2, 4, 8, 12, MODEL4_SPEED_FREE},
-		{"the program's choice, 2 or 4 MHz", "2 MHz", "4 MHz", "8 MHz", "12 MHz",
-		"free running: may not work correctly"},
-		SETTINGS_PAGE_NONE},
-	[MODEL4_BLANK] = {"Blank after", 6, {0, 1, 5, 10, 30, 60},
-		{"never", "1 min", "5 min", "10 min", "30 min", "60 min"}, SETTINGS_PAGE_NONE},
+static const settings_field_t picture_field = {"Picture", 2, {1, 0}, {"stretched", "as on its tube"}, SETTINGS_PAGE_NONE};
+static const settings_field_t speed_field = {"Z80 speed", 6, {MODEL4_SPEED_OWN, 2, 4, 8, 12, MODEL4_SPEED_FREE},
+	{"the program's choice, 2 or 4 MHz", "2 MHz", "4 MHz", "8 MHz", "12 MHz", "free running: may not work correctly"},
+	SETTINGS_PAGE_NONE};
+#define TERMINALS(member) &settings_fields[offsetof(settings_t, member)]
+
+const optionpanel_field_t model4_fields[MODEL4_SETTINGS] = {
+	[MODEL4_DISPLAY] = {TERMINALS(display), .without = 1u << SETTINGS_DISPLAY_720X400},
+	[MODEL4_STRETCH] = {&picture_field, 0},
+	[MODEL4_COLORS] = {TERMINALS(colors), 0},
+	[MODEL4_STATUS] = {TERMINALS(status_line),
+		.without = 1u << SETTINGS_STATUS_DEBUG_USB | 1u << SETTINGS_STATUS_DEBUG_SERIAL},
+	[MODEL4_SPEED] = {&speed_field, 0},
+	[MODEL4_BLANK] = {TERMINALS(blank_after), 0},
 };
 
 static bool is_choice(unsigned field, uint8_t value) {
-	const settings_field_t *f = &model4_fields[field];
-	for (unsigned i = 0; i < f->n_choices; ++i) {
-		if (f->values[i] == value) {
-			return true;
-		}
-	}
-	return false;
+	return optionpanel_offered(&model4_fields[field], value);
 }
 
 void model4_settings_check(const settings_t *terminal) {
@@ -69,7 +62,7 @@ void model4_settings_check(const settings_t *terminal) {
 	};
 	for (unsigned i = 0; i < MODEL4_SETTINGS; ++i) {
 		if (!is_choice(i, model4_settings[i])) {
-			model4_settings[i] = is_choice(i, defaults[i]) ? defaults[i] : model4_fields[i].values[0];
+			model4_settings[i] = is_choice(i, defaults[i]) ? defaults[i] : model4_fields[i].field->values[0];
 		}
 	}
 }

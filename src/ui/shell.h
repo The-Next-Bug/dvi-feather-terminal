@@ -15,6 +15,10 @@
 //     KEYROUTE_ESCAPE_DEFAULT) opens the menu: V the program's settings if
 //     it has any (optionpanel.h), U the update, R a restart,
 //     Esc or Return back to the guest.
+// The menu is the program's main page, by panel.h's rules: what V changed is
+// in use at once, F10 or S there saves it and goes back to the guest, and the
+// menu left otherwise, also by a reset, asks whether to save. A restart does
+// not save.
 // The keys go to the guest or to the shell (keyroute.c): the shell's
 // through the VT100 encoder (vtkeys.c, ANSI) and the panels' decoder
 // (panel.c), as SET-UP's do. Everything is drawn into the program's
@@ -27,14 +31,15 @@
 // guest starts, then kept mounted, and only written back and let go before
 // an update is installed or the board restarts. The menu then also has D
 // the disks (the mount panel, drivepanel.c; not for a machine without
-// drives), W a reset, C a cold boot and S
-// to look at the card again, which the boards cannot notice by themselves.
+// drives), W a reset and C a cold boot. The boards cannot notice another
+// card by themselves: C in the mount panel looks at it again, and without
+// drives the ROM panel and the update do when they are opened.
 // When a disk was changed that the machine cannot have changed under it (a
 // fixed drive's, drives.h), closing the menu resets it.
 //
 // A machine whose ROMs the user has to supply (romslots.h, bd c0e.10.3,
 // c0e.10.6) starts only once the files of those it needs are on the card, in
-// the drives' directory. Until then a screen says what is missing; S or Return there looks at the card again, M picks ROM files
+// the drives' directory. Until then a screen says what is missing; C or Return there looks at the card again, M picks ROM files
 // (rompanel.h), U is the update and R the restart. M is in the menu too:
 // other ROMs are loaded, and the machine booted cold, when it closes. ROMs
 // once loaded stay otherwise: a card changed later needs none.

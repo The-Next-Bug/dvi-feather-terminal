@@ -71,7 +71,7 @@ static void test_card(void) {
 	CHECK(fails(ON "nocard\n", "s:4: the card in is in use"));
 	// Nothing of the last machine's is left.
 	CHECK(run("machine demobox\nkey return\nexpect \"SD card: none found\"\n"
-		"card BOX10.ROM=BOX11.ROM\nkey s\nexpect \"version 1.0.\"\n"));
+		"card BOX10.ROM=BOX11.ROM\nkey c\nexpect \"version 1.0.\"\n"));
 	CHECK(run("machine demobox\ncard BOX10.ROM=BOX11.ROM\ndisk A ONE 160\ndisk HD0 TWO 5MB\nkey return\n"
 		"expect \"A: ONE\"\nexpect \"HD0: TWO\"\n"));
 }
@@ -104,7 +104,7 @@ static void test_terminal(void) {
 		"expect \"on the host  1024x600\"\n"));
 	CHECK(run("machine terminal\nexpect \"on the host\"\n"));
 	// A new board each time.
-	CHECK(run("machine terminal\nkey f12\nkey down\nkey right\nkey return\ntype \"x\"\nexpect \"xx\"\n"));
+	CHECK(run("machine terminal\nkey f12\nkey down\nkey right\nkey f10\ntype \"x\"\nexpect \"xx\"\n"));
 	CHECK(run("machine terminal\ntype \"x\"\nabsent \"xx\"\n"));
 }
 

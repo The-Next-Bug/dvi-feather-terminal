@@ -33,7 +33,8 @@
 // program has the hooks for it: I installs the program's built-in disks
 // (drivepanel_install), F formats the card after FORMAT is typed out
 // (drivepanel_format). The panel opens on this page when the card has no
-// disks, as there is nothing to mount.
+// disks, as there is nothing to mount. C, on both pages, looks at the card
+// again, as the boards have no card detect (drivepanel_look_again).
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -59,6 +60,7 @@ typedef enum {
 	DRIVEPANEL_CREATE_DISK, // drivepanel_create_disk
 	DRIVEPANEL_INSTALL, // drivepanel_install
 	DRIVEPANEL_FORMAT,  // drivepanel_format
+	DRIVEPANEL_LOOK_AGAIN, // drivepanel_look_again
 } drivepanel_action_t;
 
 static inline bool drivepanel_is_work(drivepanel_action_t a) {
@@ -97,6 +99,9 @@ typedef struct {
 	// mounted and the drives empty. False: it failed.
 	bool (*card)(char *text, size_t n);
 	bool (*format)(uint8_t *buf);
+	// Looking at the card again, put in or changed since (NULL: no C): mount
+	// it, and the drives as saved on it, what was found into text.
+	void (*look_again)(char *text, size_t n);
 } drivepanel_program_t;
 
 typedef struct {
@@ -126,7 +131,7 @@ typedef struct {
 	bool restart;        // the disks changed under the machine: restart it
 	panel_keys_t keys;   // the key decoder
 	const char *message;
-	char message_buf[64];
+	char message_buf[76]; // as wide as the box
 } drivepanel_t;
 
 // Read the card's images and the drives' assignments. program stays in use.
@@ -166,6 +171,11 @@ void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progre
 // p->restart when disks the machine may be using were replaced or are gone.
 void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress);
 void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress);
+
+// The card again, and the panel as it now is. It may be another card with
+// disks of the same names, so p->restart is set where a fixed drive has or
+// had one.
+void drivepanel_look_again(drivepanel_t *p);
 
 // Do the work drivepanel_input returned, one of the functions above, and
 // leave the panel showing the result in p->message. Returns whether the

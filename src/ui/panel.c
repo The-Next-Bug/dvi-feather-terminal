@@ -94,6 +94,20 @@ bool panel_keys_tick(panel_keys_t *k, uint32_t now_ms) {
 	return false;
 }
 
+bool panel_is_save(panel_key_t key, uint8_t c) {
+	return key == PANEL_KEY_F10 || (key == PANEL_KEY_BYTE && (c == 's' || c == 'S'));
+}
+
+panel_answer_t panel_answer(panel_key_t key, uint8_t c) {
+	if (key == PANEL_KEY_ESCAPE) {
+		return PANEL_ANSWER_BACK;
+	}
+	return key != PANEL_KEY_BYTE ? PANEL_ANSWER_NONE
+		: c == 'y' || c == 'Y' ? PANEL_ANSWER_YES
+		: c == 'n' || c == 'N' ? PANEL_ANSWER_NO
+		: PANEL_ANSWER_NONE;
+}
+
 panel_text_t panel_text_key(char *text, size_t max, uint8_t c, bool accept) {
 	size_t n = strlen(text);
 	if (panel_is_backspace(c)) {

@@ -9,7 +9,7 @@ expect "hello"
 absent "hhello"
 shot terminal
 
-# A row changed: Escape drops it, Return saves it. What was under SET-UP is
+# A row changed: Escape asks, N drops it, F10 saves it. What was under SET-UP is
 # back, the host's text waits meanwhile
 send "\e[20;1HUNDERNEATH\e[5;1H"
 expect "UNDERNEATH"
@@ -21,7 +21,15 @@ run 100
 shot terminal-setup
 key down
 key right
+expect "Not saved yet: F10 or S saves"
 key esc
+expect "Save the changes? Y / N, Esc: back"
+shot terminal-ask
+key esc
+absent "Save the changes?"
+key f12
+expect "Save the changes?"
+key n
 absent "SET-UP"
 expect "UNDERNEATH"
 expect "LATER"
@@ -33,6 +41,8 @@ key f12
 key down
 key right
 key return
+expect "F10 or S saves and leaves"
+key f10
 absent "SET-UP"
 type "two"
 expect "ttwwoo"
@@ -50,20 +60,20 @@ absent "SET-UP"
 shot terminal-white
 
 # The Video panel: Escape goes back without its choices, Return with them,
-# SET-UP's Return saves them
+# SET-UP's F10 or S saves them
 key f12
 key v
 key down 2
 key right
 key esc
 expect "SET-UP  DVI Terminal"
-absent "Return here saves"
+absent "Not saved"
 key v
 key down 2
 key right
 key return
-expect "Return here saves the video settings"
-key return
+expect "Not saved yet"
+key s
 absent "SET-UP"
 shot terminal-green
 key f12
@@ -80,14 +90,16 @@ key v
 key down 2
 key left
 key return
-expect "Return here saves the video settings"
-key return
+expect "Not saved yet"
+key esc
+key y
 absent "SET-UP"
 
 # SET-UP shows the modes as the host set them, and saves those: LNM
 send "\e[20h"
 key f12
-key return
+absent "Not saved"
+key f10
 key f12
 key r
 run 100
@@ -96,7 +108,7 @@ expect "second"
 absent " second"
 send "\e[20l"
 key f12
-key return
+key f10
 send "\r\nfirst\nthird"
 run 100
 expect " third"
@@ -137,11 +149,12 @@ expect "Last job: no job yet"
 key down 3
 type "10.0.0.9:631/ipp/print"
 key return
-expect "Return here saves the printer settings"
+expect "Not saved yet"
 key p
 expect "10.0.0.9:631/ipp/print"
 key esc
 key esc
+key n
 key f12
 key p
 absent "10.0.0.9"
@@ -210,7 +223,7 @@ expect "SET-UP  Video"
 send "\e"
 run 200
 expect "SET-UP  DVI Terminal"
-send "\e[B\e[D\r"
+send "\e[B\e[Ds"
 absent "SET-UP"
 type "one"
 absent "oonnee"
@@ -222,7 +235,7 @@ key v
 key down
 key right
 key return
-key return
+key f10
 run 100
 absent "SET-UP"
 expect "132 x 24"
@@ -282,9 +295,11 @@ key return
 key f12
 run 100
 expect "640x480  80 x 24"
-expect "Return here saves the video settings"
+expect "Not saved yet"
 expect "SET-UP  DVI Terminal"
 key esc
+expect "640x480  80 x 24"
+key n
 absent "SET-UP"
 expect "1024x600  132 x 24"
 expect "TOP LEFT"
@@ -301,8 +316,8 @@ key return
 expect "Display: 800x600"
 key esc
 run 100
-expect "Return here saves the video settings"
-key return
+expect "Not saved yet"
+key s
 run 100
 absent "SET-UP"
 expect "800x600  132 x 24"
@@ -318,7 +333,7 @@ key left
 key return
 key a
 run 100
-key return
+key s
 run 100
 expect "1024x600  132 x 24"
 
@@ -332,7 +347,7 @@ key a
 run 100
 expect "640x480  80 x 24"
 absent "Press any key"
-key return
+key s
 run 100
 absent "SET-UP"
 expect "640x480  80 x 24"
@@ -356,7 +371,7 @@ key return
 expect "Display: 1024x600"
 key f12
 run 100
-key return
+key s
 run 100
 absent "SET-UP"
 expect "1024x600  132 x 24"

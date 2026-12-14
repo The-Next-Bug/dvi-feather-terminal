@@ -9,7 +9,7 @@
 // SETTINGS_PAGE_PRINTER fields) step through their choices with
 // Left/Right or Space. On the Target row printable characters are added at
 // the end and Backspace (BS or DEL) takes the last one off. Return keeps
-// them in SET-UP's edited settings, which SET-UP's Return saves; Escape
+// them in SET-UP's edited settings, which SET-UP's F10 saves; Escape
 // goes back without changes.
 
 #include <stdbool.h>

@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "diskcard.h"
 #include "ff.h"
@@ -113,7 +114,6 @@ static drivepanel_t disks;
 static bool reset_due; // a fixed drive's disk changed: the machine resets when the menu closes
 static bool roms_due;  // other ROMs were picked: loaded then, and a cold boot
 static const char *menu_message; // what the menu's last key did
-static char message_buf[COLS + 1];
 
 static const char *card_info(void) {
 	return plat->card_info();
@@ -126,7 +126,24 @@ static void card_closing(void) {
 }
 
 static const diskcard_config_t card_config = {.info = card_info, .closing = card_closing,
-	.no_card = "No SD card found (S in the menu looks again)"};
+	.no_card = "No SD card found"};
+
+// What was found at the last look at the card.
+static void card_say(char *text, size_t n) {
+	const char *info = plat->card_info();
+	if (diskcard_mounted()) {
+		snprintf(text, n, "SD card: %s", info ? info : "mounted");
+	} else if (info) {
+		snprintf(text, n, "SD card: no FAT file system on it");
+	} else {
+		snprintf(text, n, "SD card: none found (%s)", plat->card_pins);
+	}
+}
+
+static void card_check(char *text, size_t n) {
+	diskcard_mount();
+	card_say(text, n);
+}
 
 static void disks_init(void) {
 	diskcard_init(&card_config);
@@ -140,39 +157,9 @@ static void disks_init(void) {
 	if (!disks_program.format) {
 		disks_program.format = diskcard_format;
 	}
-}
-
-static bool fixed_mounted(void) {
-	for (unsigned d = 0; d < drives_count(); ++d) {
-		if (drives_slot(d)->fixed && drives_name(d)) {
-			return true;
-		}
+	if (!disks_program.look_again) {
+		disks_program.look_again = card_check;
 	}
-	return false;
-}
-
-// What was found at a look at the card; unformatted: what to do about a card
-// without a file system, or "".
-static void card_say(bool ok, const char *unformatted) {
-	const char *info = plat->card_info();
-	if (ok) {
-		snprintf(message_buf, sizeof message_buf, " SD card: %s", info ? info : "mounted");
-	} else if (info) {
-		snprintf(message_buf, sizeof message_buf, " SD card: no FAT file system on it%s", unformatted);
-	} else {
-		snprintf(message_buf, sizeof message_buf, " SD card: none found (%s)", plat->card_pins);
-	}
-}
-
-// S: the card mounted again, and the drives as saved on it. It may be
-// another card with disks of the same names, so a machine with a fixed
-// drive, before or now, starts again.
-static void card_check(void) {
-	reset_due |= fixed_mounted();
-	bool ok = diskcard_mount();
-	reset_due |= fixed_mounted();
-	card_say(ok, drives_count() ? " (D, then F formats it)" : "");
-	menu_message = message_buf;
 }
 
 static void disks_draw(void) {
@@ -195,6 +182,9 @@ static fwpanel_t fw;
 static bool fw_work;
 
 static bool fw_mount(char *info, size_t n) {
+	if (cfg->machine && !drives_count()) {
+		diskcard_mount(); // no disks' panel to look at another card with, and nothing open on this one
+	}
 	if (diskcard_mounted()) {
 		return true;
 	}
@@ -320,7 +310,7 @@ static void roms_draw_known(unsigned row) {
 // Over the guest's whole screen, if other ROMs were picked while it ran.
 static void roms_open(void) {
 	static const char *const keys[] = {
-		" S or Return  look again, after changing the card",
+		" C or Return  look again, after changing the card",
 		" M  pick ROM files, or copy them from a USB stick",
 		" U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)",
 		" R  restart the board",
@@ -334,8 +324,8 @@ static void roms_open(void) {
 	clear_rows(0, SHELL_STATUS_ROW);
 	screen_puts(s, 0, 0, cfg->title, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
 	screen_puts(s, 0, 2, "The machine cannot start without its ROMs.", PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
-	card_say(diskcard_mounted(), "");
-	screen_puts(s, 0, ROMS_LIST_ROW - 2, message_buf, PALETTE_TEXT, PALETTE_BACKGROUND);
+	card_say(text, sizeof text);
+	screen_puts(s, 1, ROMS_LIST_ROW - 2, text, PALETTE_TEXT, PALETTE_BACKGROUND);
 	unsigned row = ROMS_LIST_ROW - 1;
 	for (unsigned i = 0; i < cfg->machine->roms->n; ++i) {
 		romslots_message(text, sizeof text, i);
@@ -386,7 +376,18 @@ static void guest_open(bool look) {
 
 #define MENU_LINES (SHELL_MENU_MACHINE_ROWS - 2)
 
-// The menu's lines, the last two what the last key did and the note.
+// The program's settings: options->values are the working copy, and in use;
+// these are as saved, or at the start as the program had them.
+static uint8_t options_saved[OPTIONPANEL_MAX];
+static bool asking;                // whether to save them, on the way out
+static void (*asking_start)(void); // what menu_close is given then
+
+static bool options_changed(void) {
+	return cfg->options && memcmp(cfg->options->values, options_saved, cfg->options->n) != 0;
+}
+
+// The menu's lines, the last two what the last key did, or its question, and
+// the note.
 static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	unsigned n = 0;
 	if (cfg->machine && drives_count()) {
@@ -405,12 +406,14 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 		if (cfg->machine->cold_boot) {
 			lines[n++] = " C  cold boot: the machine as from power-on";
 		}
-		lines[n++] = " S  check the SD card again, after changing it";
+	}
+	if (cfg->options) {
+		lines[n++] = options_changed() ? " F10 or S  save the settings: not saved yet" : " F10 or S  save the settings";
 	}
 	lines[n++] = " U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)";
 	lines[n++] = " R  restart the board";
 	lines[n++] = " Esc or Return  back";
-	lines[n++] = menu_message ? menu_message : "";
+	lines[n++] = asking ? " " PANEL_ASK_SAVE : menu_message ? menu_message : "";
 	lines[n++] = roms_due ? " The machine boots cold when the menu closes: its ROMs changed."
 		: reset_due ? " The machine resets when the menu closes: its disks changed."
 		: cfg->menu_note;
@@ -430,6 +433,7 @@ static void menu_draw(void) {
 // rows). The guest's rows around the box stay.
 static void menu_open(void) {
 	mode = SHELL_MENU;
+	asking = false;
 	keyroute_menu(&route, true, plat->now()); // the escape did already
 	const char *lines[MENU_LINES];
 	cover(SHELL_MENU_TOP, menu_lines(lines) + 2);
@@ -452,6 +456,56 @@ static void menu_close(void (*start)(void)) {
 	reset_due = false;
 	if (start) {
 		start();
+	}
+}
+
+// The same, but asking first where settings are not saved. Asking already:
+// the menu again.
+static void menu_leave(void (*start)(void)) {
+	if (!asking && !options_changed()) {
+		menu_close(start);
+		return;
+	}
+	asking = !asking;
+	asking_start = start;
+	menu_message = NULL;
+	menu_draw();
+}
+
+// Save the settings and leave; the menu stays if they could not be.
+static void menu_save(void (*start)(void)) {
+	asking = false;
+	if (cfg->options->save()) {
+		memcpy(options_saved, cfg->options->values, cfg->options->n);
+		menu_close(start);
+		return;
+	}
+	menu_message = " Saving to flash failed";
+	menu_draw();
+}
+
+// The settings as saved, in use again.
+static void options_put_back(void) {
+	const optionpanel_program_t *o = cfg->options;
+	const bool display = o->display < o->n && o->values[o->display] != options_saved[o->display];
+	memcpy(o->values, options_saved, o->n);
+	if (o->changed) {
+		o->changed();
+	}
+	if (display) {
+		o->set_display();
+	}
+}
+
+static void menu_answer(panel_answer_t a) {
+	if (a == PANEL_ANSWER_YES) {
+		menu_save(asking_start);
+	} else if (a == PANEL_ANSWER_NO) {
+		asking = false;
+		options_put_back();
+		menu_close(asking_start);
+	} else if (a == PANEL_ANSWER_BACK) {
+		menu_leave(NULL);
 	}
 }
 
@@ -491,7 +545,6 @@ static void options_open(void) {
 
 static void options_action(optionpanel_action_t a) {
 	if (a == OPTIONPANEL_CLOSE) {
-		menu_message = options.result;
 		clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
 		menu_open();
 		return;
@@ -540,8 +593,8 @@ static void rom_panel_draw(void) {
 
 static void rom_panel_open(void) {
 	panel_open(SHELL_ROM_PANEL);
-	if (!diskcard_mounted() && panel_from == SHELL_ROMS) {
-		diskcard_mount(); // put in since
+	if (!drives_count() || (!diskcard_mounted() && panel_from == SHELL_ROMS)) {
+		diskcard_mount(); // put in since, or another one; with drives C in their panel looks
 	}
 	rompanel_open(&rom_panel, diskcard_problem());
 	rom_panel_draw();
@@ -597,15 +650,23 @@ static void roms_service(panel_key_t key, uint8_t c) {
 		restart();
 	} else if (c == 'm' || c == 'M') {
 		rom_panel_open();
-	} else if (c == 's' || c == 'S' || panel_is_enter(c)) {
+	} else if (c == 'c' || c == 'C' || panel_is_enter(c)) {
 		guest_open(true);
 	}
 }
 
 static void menu_service(panel_key_t key, uint8_t c) {
 	const shell_machine_t *m = cfg->machine;
+	if (asking) {
+		menu_answer(panel_answer(key, c));
+		return;
+	}
 	if (key == PANEL_KEY_ESCAPE || (key == PANEL_KEY_BYTE && panel_is_enter(c))) {
-		menu_close(NULL);
+		menu_leave(NULL);
+		return;
+	}
+	if (cfg->options && panel_is_save(key, c)) {
+		menu_save(NULL);
 		return;
 	}
 	if (key != PANEL_KEY_BYTE) {
@@ -639,19 +700,14 @@ static void menu_service(panel_key_t key, uint8_t c) {
 		break;
 	case 'w':
 		if (m) {
-			menu_close(m->reset);
+			menu_leave(m->reset);
 			return;
 		}
 		break;
 	case 'c':
 		if (m && m->cold_boot) {
-			menu_close(m->cold_boot);
+			menu_leave(m->cold_boot);
 			return;
-		}
-		break;
-	case 's':
-		if (m) {
-			card_check();
 		}
 		break;
 	default:
@@ -784,7 +840,11 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 	fw_platform.check = plat->check;
 	fw_platform.stage = plat->stage;
 	fw_platform.commit = plat->commit;
-	started = roms_due = false;
+	started = roms_due = asking = false;
+	if (cfg->options) {
+		assert(cfg->options->n <= OPTIONPANEL_MAX);
+		memcpy(options_saved, cfg->options->values, cfg->options->n);
+	}
 	if (cfg->machine) {
 		disks_init();
 		romslots_init(cfg->machine->roms);
@@ -806,7 +866,7 @@ shell_mode_t shell_poll(void) {
 		menu_message = NULL;
 		menu_open();
 	} else if (menu_dismissed && mode == SHELL_MENU) {
-		menu_close(NULL);
+		menu_leave(NULL);
 	} else if (menu_dismissed && mode == SHELL_OPTIONS) {
 		options_action(optionpanel_other_key(&options)); // any key for its question
 	}

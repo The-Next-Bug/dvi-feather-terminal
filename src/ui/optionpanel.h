@@ -1,17 +1,17 @@
 #ifndef OPTIONPANEL_H
 #define OPTIONPANEL_H
 
-// A program's own settings over its screen (bd k3o.13), as SET-UP has the
-// terminal's: rows of choices from a table the program gives, opened from the
-// shell's menu with V (shell.h). Portable C, host-tested.
+// A program's own settings over its screen (bd k3o.13), as SET-UP's panels
+// have the terminal's: rows of choices from a table the program gives, opened
+// from the shell's menu with V (shell.h). Portable C, host-tested.
 //
 // Up/Down select a row, Left/Right or Space step its choice, which takes
-// effect at once; Return saves them all, Escape puts back what was there.
+// effect at once; Return goes back with them, Escape puts back what the panel
+// changed. Nothing is saved here: the menu does that.
 // One row may be the video mode: it changes only with Return, and is kept
 // only if a key is pressed in time, as the monitor may not show it
 // (displayask.h, alone over the program's picture). Without one it goes back,
-// and the panel stays open. Nothing is saved before that key, so a board
-// switched off meanwhile starts in the old mode.
+// and the panel stays open.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,10 +26,20 @@
 // bottom line.
 #define OPTIONPANEL_ROWS(n) ((n) + 2 + PANEL_FOOT_ROWS)
 
+// One row: a setting the terminal has too is its own (settings_fields), so
+// that names and choices are the same, here without some, if need be.
+typedef struct {
+	const settings_field_t *field; // its page is not used
+	uint32_t without; // bit v: the value v (below 32) is not offered
+} optionpanel_field_t;
+
+// Whether value is one of the field's choices offered.
+bool optionpanel_offered(const optionpanel_field_t *f, uint8_t value);
+
 typedef struct {
 	const char *title; // the box's, e.g. "TRS-80 settings"
 	const char *menu;  // the menu's line after the key: "the settings: display, colors"
-	const settings_field_t *fields; // page not used
+	const optionpanel_field_t *fields;
 	unsigned n;
 	uint8_t *values; // in use, one a field; each is one of its choices
 	unsigned display; // the field that is the video mode, or n: none
@@ -38,14 +48,14 @@ typedef struct {
 	void (*changed)(void);
 	// Show the video mode of values[display].
 	void (*set_display)(void);
-	bool (*save)(void); // false: it failed
+	bool (*save)(void); // the menu's: keep values in flash; false: it failed
 } optionpanel_program_t;
 
 typedef enum {
 	OPTIONPANEL_NONE,
 	OPTIONPANEL_REDRAW,
 	OPTIONPANEL_MODE,  // the video mode changed: other rows are the panel's now (asking), to be drawn
-	OPTIONPANEL_CLOSE, // saved, or put back
+	OPTIONPANEL_CLOSE, // kept, or put back
 } optionpanel_action_t;
 
 typedef struct {
@@ -54,7 +64,6 @@ typedef struct {
 	panel_rows_t rows;
 	bool asking;          // whether to keep the video mode: ask has the rows then
 	displayask_t ask;
-	const char *result;   // after OPTIONPANEL_CLOSE: " Settings saved.", or NULL
 } optionpanel_t;
 
 void optionpanel_open(optionpanel_t *p, const optionpanel_program_t *program);

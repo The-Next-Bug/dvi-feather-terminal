@@ -39,7 +39,8 @@ picks the mode. Return changes to it at once, without a restart, and asks whethe
 ![The prompt after changing the display mode](../images/generated/display-prompt.png)
 
 - Any key keeps the new mode (the key goes nowhere else) and goes back to
-  SET-UP's own page, whose Return saves it. Leaving SET-UP without saving changes back.
+  SET-UP's own page, whose [F10 or S saves it](../terminal/setup.md#saving).
+  Leaving SET-UP without saving changes back.
 - Without a key within 20 seconds (say the monitor shows nothing in the new
   mode), the old mode is back, and SET-UP as it was.
 - The picture goes away once more for a moment, about 3 seconds in: the signal
