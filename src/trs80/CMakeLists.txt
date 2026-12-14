@@ -41,3 +41,24 @@ target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
 target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input PRIVATE dvt_runner dvt_screen dvt_trs80_z80pack dvt_disks)
 dvt_compile_options(dvt_trs80)
+
+# The built-in disks, compressed (src/disks/diskimg.h): LDOS and LS-DOS, as
+# DMK images, and the notice they come with, which has to stay with them
+# (lib/misosys/UPSTREAM.md).
+set(MISOSYS "${CMAKE_CURRENT_LIST_DIR}/../../lib/misosys")
+set(TRS80_DISKS "${CMAKE_CURRENT_BINARY_DIR}/disks")
+set(TRS80DISK "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80disk.py")
+set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/../disks/diskimg_gen.py")
+file(MAKE_DIRECTORY ${TRS80_DISKS})
+add_custom_command(
+  OUTPUT ${TRS80_DISKS}/trs80_disks.c
+  COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
+  COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
+  COMMAND Python3::Interpreter ${DISKIMG_GEN} ${TRS80_DISKS}/trs80_disks.c --list trs80_disks
+    LSDOS=${TRS80_DISKS}/lsdos.dmk LDOS=${TRS80_DISKS}/ldos.dmk MISOSYS.TXT=${MISOSYS}/NOTICE.txt
+  DEPENDS ${TRS80DISK} ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
+  VERBATIM)
+add_library(dvt_trs80_disks STATIC ${TRS80_DISKS}/trs80_disks.c)
+target_include_directories(dvt_trs80_disks PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(dvt_trs80_disks PUBLIC dvt_disks)
+dvt_compile_options(dvt_trs80_disks)

@@ -44,7 +44,11 @@ shot trs80-menu
 
 # Its disks: a blank one made, put in drive 1, write protected
 key d
-expect "No DMK disks in /TRS80 yet"
+expect "No disks in /TRS80 yet: I installs LDOS and LS-DOS"
+key i
+run 2000
+expect "Installed: 2 disks written, 0 already there"
+expect "< LSDOS    > 40 tracks, 1 side, DD mounted on 0:"
 key n
 type "work"
 key return
@@ -54,11 +58,12 @@ run 2000
 expect "Made WORK, a blank disk of 40 tracks, 2 sides"
 key tab
 key down
-key right
+key left
 key return
 run 200
 expect "1: < WORK     > 40 tracks, 2 sides, blank"
 key tab
+key end
 key w
 run 200
 expect "WORK is write protected"

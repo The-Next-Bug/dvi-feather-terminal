@@ -1,5 +1,6 @@
 #include "diskimg.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "crc32.h"
@@ -30,11 +31,18 @@ static bool write_chunk(void *ctx, const uint8_t *data, size_t len) {
 	return true;
 }
 
+static bool is_disk(const diskimg_t *img) {
+	return !strchr(img->name, '.');
+}
 
 diskimg_result_t diskimg_install(const diskimg_t *img, bool overwrite, uint8_t *window,
 	diskimg_progress_t progress, void *ctx) {
 	char path[DRIVES_PATH_MAX];
-	drives_image_path(path, img->name);
+	if (is_disk(img)) {
+		drives_image_path(path, img->name);
+	} else {
+		snprintf(path, sizeof path, "%s/%s", drives_dir(), img->name);
+	}
 	if (!drives_make_dir()) {
 		return DISKIMG_FAILED;
 	}
@@ -56,4 +64,53 @@ diskimg_result_t diskimg_install(const diskimg_t *img, bool overwrite, uint8_t *
 		return DISKIMG_FAILED;
 	}
 	return DISKIMG_WRITTEN;
+}
+
+bool diskimg_has(const diskimg_t *list, unsigned n, const char *name) {
+	for (unsigned i = 0; i < n; ++i) {
+		if (is_disk(&list[i]) && strcmp(list[i].name, name) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+typedef struct {
+	drives_step_t step;
+	void *ctx;
+	const char *name; // the disk being written
+} steps_t;
+
+static void step_of(void *ctx, uint32_t done, uint32_t total) {
+	const steps_t *s = ctx;
+	if (s->step) {
+		s->step(s->ctx, s->name, done, total);
+	}
+}
+
+drives_installed_t diskimg_install_all(const diskimg_t *list, unsigned n, bool replace, uint8_t *buf,
+	drives_step_t step, void *ctx) {
+	drives_installed_t done = {0};
+	drives_flush();
+	for (const diskimg_t *img = list; img < list + n; ++img) {
+		// A mounted image is closed while it is replaced.
+		int mounted_on = -1;
+		for (unsigned d = 0; d < DRIVES; ++d) {
+			if (replace && drives_name(d) && strcmp(drives_name(d), img->name) == 0) {
+				mounted_on = (int)d;
+			}
+		}
+		if (mounted_on >= 0) {
+			drives_unmount((unsigned)mounted_on);
+		}
+		steps_t steps = {step, ctx, img->name};
+		const diskimg_result_t r = diskimg_install(img, replace, buf, step_of, &steps);
+		done.written += r == DISKIMG_WRITTEN && is_disk(img);
+		done.kept += r == DISKIMG_EXISTS && is_disk(img);
+		done.failed += r == DISKIMG_FAILED;
+		if (mounted_on >= 0) {
+			drives_mount((unsigned)mounted_on, img->name);
+		}
+	}
+	return done;
 }

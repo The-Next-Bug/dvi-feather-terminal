@@ -162,7 +162,7 @@ target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=addre
 target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
 # dvt_trs80 before dvt_ui, which brings dvt_machine: both have z80pack's CPU,
 # and only one of them may be used here (as in apps/trs80).
-target_link_libraries(harness_lib PUBLIC dvt_trs80 dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound dvt_term dvt_clock m)
+target_link_libraries(harness_lib PUBLIC dvt_trs80 dvt_trs80_disks dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound dvt_term dvt_clock m)
 # For the TRS-80 a ROM of the tests' own.
 add_custom_target(trs80_roms
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/trs80_rom.py ${CMAKE_BINARY_DIR}/trs80-roms
@@ -175,25 +175,14 @@ file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
-# With the user's own ROM and system disks, where there are any.
+# With the user's own ROM, where there is one.
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../roms/trs80")
 foreach(_t basic ldos lsdos lsdos-64k)
-  set(_needs model4.rom)
-  if(NOT _t STREQUAL basic)
-    string(REPLACE -64k "" _disk ${_t})
-    list(APPEND _needs ${_disk}.dmk)
-  endif()
-  set(_missing ${_needs})
-  foreach(_f ${_needs})
-    if(EXISTS ${_roms}/${_f})
-      list(REMOVE_ITEM _missing ${_f})
-    endif()
-  endforeach()
-  if(_missing)
-    message(STATUS "harness_trs80_${_t}: skipped, not in roms/trs80: ${_missing}")
-  else()
+  if(EXISTS ${_roms}/model4.rom)
     add_test(NAME harness_trs80_${_t}
       COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
+  else()
+    message(STATUS "harness_trs80_${_t}: skipped, no roms/trs80/model4.rom")
   endif()
 endforeach()
 unit_test(romfile dvt_disks)

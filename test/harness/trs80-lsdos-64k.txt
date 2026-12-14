@@ -2,9 +2,17 @@
 # one at 8000, is all there is.
 machine trs80-64k
 mode 640x480
-card model4.rom=MODEL4.ROM lsdos.dmk=LSDOS.DMK
-disk 0 LSDOS
+card model4.rom=MODEL4.ROM
+# The built-in disks: installing them puts LS-DOS in drive 0
 key return
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+key d
+key i
+run 2000
+expect "Installed: 2 disks written, 0 already there"
+key esc
+key w
 wait "Date MM/DD/YY ?" 6000
 run 200
 type "12/13/91"

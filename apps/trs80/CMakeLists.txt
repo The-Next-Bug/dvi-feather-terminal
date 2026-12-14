@@ -11,6 +11,7 @@ target_compile_definitions(trs80 PRIVATE
 # the same names; nothing here may take an object of it.
 target_link_libraries(trs80
   dvt_trs80
+  dvt_trs80_disks
   dvt_board
   dvt_disks
   dvt_gfx

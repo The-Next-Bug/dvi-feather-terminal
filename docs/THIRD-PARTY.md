@@ -85,6 +85,21 @@ build from blank images (bd y6u.13; `src/machine/cpm/README.md`):
   abandonware: MicroPro is long gone, and the CP/M versions have not
   been sold or supported for decades.
 
+The TRS-80's (`apps/trs80`, in no released program yet), made from
+`lib/misosys` (its `UPSTREAM.md` has the details):
+
+- `LDOS`, `LSDOS`: Misosys's LDOS 5.3.1 and LS-DOS 6.3.1. "Roy Soltoff and
+  William Schroeder each individually grant free permission to everyone to
+  download and use this software and documentation and to redistribute it
+  to others, provided this notice is retained. All other rights are
+  reserved" (`licenses/Misosys.txt`, the notice in full; the program also
+  writes it to the card beside the disks). Taken off LS-DOS's disk:
+  MODELA/III, an image of the Model III's ROM.
+- BASIC on `LSDOS` is Microsoft's Model 4 BASIC 01.01.02 (© 1984 Microsoft,
+  licensed to Tandy) as enhanced by Logical Systems and Misosys. The notice
+  above covers the enhancements, not Microsoft's BASIC, for which there is
+  no license; it has been distributed with the system for decades.
+
 ## Build tools
 
 Used on the build host only; nothing of them is in the firmware.

@@ -18,6 +18,8 @@ picosim.
 | TinyUSB | MIT |
 | z80pack (the Z80 core, picosim, z80asm) | MIT; its CPU core's `log.h` Apache-2.0 |
 | xtrs (followed by `src/trs80/`, in no released program yet) | Clarendon Hill Software's, permissive; Timothy P. Mann's, MIT |
+| LDOS 5.3.1 and LS-DOS 6.3.1 (the TRS-80's built-in disks, in no released program yet) | Misosys's: free to use and redistribute with its notice (`lib/misosys/NOTICE.txt`, in the ZIP `licenses/Misosys.txt`) |
+| BASIC on LS-DOS's disk | Microsoft's Model 4 BASIC, licensed to Tandy; Misosys's permission covers only its enhancements, and no license from Microsoft comes with it (`docs/THIRD-PARTY.md`) |
 | FatFs | ChaN's 1-clause BSD license |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |

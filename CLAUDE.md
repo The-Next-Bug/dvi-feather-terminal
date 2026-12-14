@@ -184,7 +184,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the SDK's: our RP2350 host fixes went in as #4458), zimodem (the user's
   fork, branch frankless-build) and c-ports are submodules; z80pack (MIT,
   `UPSTREAM.md` lists our local changes), dri-cpm, intel80tools, f83,
-  wordstar, fatfs are vendored.
+  wordstar, misosys, fatfs are vendored.
 
 ### Cores and timing
 
@@ -331,8 +331,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   (`trs80_internal.h`), never `int_int` itself, which is a level here. The
   real ROM is the user's own: `roms/trs80/model4.rom`, ignored by git,
   never in the repository, releases, tickets or CI; tests needing it skip
-  without it and say so, as those needing `ldos.dmk` and `lsdos.dmk` there
-  (the systems' disks, converted by `tools/trs80disk.py`). The disk
+  without it and say so. LDOS and LS-DOS are its built-in disks
+  (`lib/misosys`, the Model III ROM's image MODELA/III taken off: keep it
+  so). The disk
   controller is `wd1793.c`: portable, driven by one timer the machine gives
   it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
   a transfer: keep that cheap too. No test uses free running for now: it is
@@ -437,11 +438,14 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-14) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007b9e4 | ~15.5 KB |
-| feather-rp2350-hstx | 0x2007ba04 | ~15.5 KB |
-| feather-rp2350-hstx-adalogger | 0x2007c398 | ~13.1 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x20063fa4 | ~110 KB |
-| frankless | 0x20068910 | ~92 KB |
+| pico2-dvi-sock | 0x2007bbc0 | ~15 KB |
+| feather-rp2350-hstx | 0x2007bbe8 | ~15 KB |
+| feather-rp2350-hstx-adalogger | 0x2007c578 | ~12.6 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x2006418c | ~109 KB |
+| frankless | 0x200689b8 | ~91 KB |
+
+That is the terminal; `trs80` ends at 0x20074b7c (Sock) to 0x20075d48
+(frankless), 39-43 KB below the limit with its 128 KB of RAM.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

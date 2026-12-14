@@ -432,8 +432,9 @@ Split into bd k3o's tickets:
    (k3o.10): `test/harness/trs80-lsdos.txt`.
 9. The guide, the release (k3o.11).
 
-Later, if wanted, each a deferred ticket: LDOS and LS-DOS as built-in disks
-(k3o.14), JV1 and JV3 turned into DMK on the board (k3o.15), the clock for
+LDOS and LS-DOS are built-in disks too (k3o.14, `lib/misosys`).
+
+Later, if wanted, each a deferred ticket: JV1 and JV3 turned into DMK on the board (k3o.15), the clock for
 the DOSes' date (k3o.16), the serial port (k3o.17), the printer (k3o.18),
 cassette files (k3o.19), a hard disk (k3o.20), the hi-res board (k3o.21),
 the generator's ROM from the card (k3o.22), katakana (k3o.12).

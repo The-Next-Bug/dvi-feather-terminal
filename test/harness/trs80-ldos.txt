@@ -1,14 +1,29 @@
 # LDOS 5.3.1, the Model III's system, on the TRS-80 with the real ROM: booted
 # from its disk, a blank one formatted, the system copied to it and booted
-# from there. Run by ctest where the user's own roms/trs80/model4.rom is, and
-# ldos.dmk, the system's disk as tools/trs80disk.py converts it.
+# from there. Run by ctest where the user's own roms/trs80/model4.rom is.
 machine trs80
 mode 640x480
-card model4.rom=MODEL4.ROM ldos.dmk=LDOS.DMK
-disk 0 LDOS
+card model4.rom=MODEL4.ROM
 disk 1 COPY 40x1
 
+# The built-in disks: installing them puts LS-DOS in drive 0
 key return
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+key d
+key tab
+key i
+run 2000
+expect "Installed: 2 disks written, 0 already there"
+key esc
+# Now LDOS
+key d
+key left
+key return
+run 200
+expect "0: < LDOS "
+key esc
+key w
 wait "Date ?" 6000
 run 200
 type "12/13/91"

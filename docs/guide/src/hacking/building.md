@@ -144,6 +144,11 @@ has a deleted-data mark), never a place in the file. Writing a sector
 with attributes a flat image cannot keep is refused, and the caller
 decides what to do.
 
+Disks can be built in, compressed in flash: `src/disks/diskimg_gen.py --list`
+makes the table, `diskimg_install_all` (`src/disks/diskimg.h`) writes them to
+the card, and two hooks of the mount panel (`builtin`, `install`) give it
+its **I**.
+
 Or the description says that the images are DMKs (`.dmk`), which keep each
 track as a floppy controller writes it. Then the header tells an image's
 tracks and sides, the geometries are the blank disks the panel can make,
@@ -481,8 +486,9 @@ saved Display mode, and is not in CI or the release ZIP.
 
 `trs80` is a TRS-80 Model 4 in the shell, being built: it boots LDOS and
 LS-DOS from disk images, or without a disk starts in its Model III mode with
-the ROM's BASIC; it has no cassette and no sound yet. `src/trs80` is the machine, `apps/trs80/model4.c` its ROM and
-directory for the shell, `main.c` the board around it.
+the ROM's BASIC; it has no cassette and no sound yet. `src/trs80` is the
+machine, `apps/trs80/model4.c` its ROM, disks and settings for the shell,
+`main.c` the board around it.
 
 ```bash
 PROGRAMS=trs80 scripts/build.sh
@@ -494,11 +500,22 @@ directory `/TRS80` on the SD card. Without it the program says what is
 missing, and **M** there copies it from a USB stick.
 
 Its four drives take DMK images from the same directory, which **D** in the
-menu puts in. Disks in the other formats, JV1 and JV3 (`.DSK`), are converted
-on a PC first:
+menu puts in. **I** there installs the two systems that are built in:
+
+| Disk | |
+|---|---|
+| `LSDOS` | LS-DOS 6.3.1, the Model 4's own system, 80 columns at 4 MHz, with its BASIC. Put into drive 0 if that is empty |
+| `LDOS` | LDOS 5.3.1, for the Model III mode |
+
+and beside them `MISOSYS.TXT`, the [permission](licenses.md) they come with.
+Then **W** starts the machine from drive 0. Both ask for the date, as
+`12/13/91`, and take years up to 2011 (`11`); Return passes over the time.
+
+Disks in the other formats, JV1 and JV3 (`.DSK`), are converted on a PC
+first:
 
 ```bash
-tools/trs80disk.py convert ld4-631.dsk LSDOS.DMK
+tools/trs80disk.py convert GAMES.DSK GAMES.DMK
 ```
 
 and blank ones are made in the panel (**Tab**, then **N**), to be formatted
@@ -506,8 +523,8 @@ by the system. The machine starts from drive 0, when it is switched on or with
 **F11**. With drive 0 empty at that moment it has no disk controller, and goes
 on to BASIC, until the next reset.
 
-In BASIC, at `Cass ?` and `Memory Size?` press Return. Keys go by what they type on a
-US keyboard; the others are
+In the ROM's BASIC, at `Cass ?` and `Memory Size?` press Return. Keys go by
+what they type on a US keyboard; the others are
 
 | PC | TRS-80 |
 |---|---|

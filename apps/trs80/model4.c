@@ -5,6 +5,7 @@
 #include "palette.h"
 #include "romslots.h"
 #include "trs80.h"
+#include "trs80_disks.h"
 #include "trs80_picture.h"
 
 static uint8_t rom[TRS80_ROM_SIZE];
@@ -32,11 +33,24 @@ static const drives_geometry_t blanks[] = {
 	DRIVES_DMK_GEOMETRY("80 tracks, 2 sides", "80x2", 80, 2),
 };
 static const drives_slot_t drive_slots[] = { // the controller's numbers
-	{"0", DRIVES_TAKES_ANY, .unit = 0},
+	{"0", DRIVES_TAKES_ANY, .unit = 0, .image = "LSDOS"},
 	{"1", DRIVES_TAKES_ANY, .unit = 1},
 	{"2", DRIVES_TAKES_ANY, .unit = 2},
 	{"3", DRIVES_TAKES_ANY, .unit = 3},
 };
+
+static bool is_builtin(const char *name) {
+	return diskimg_has(trs80_disks_list, trs80_disks_count, name);
+}
+
+static drives_installed_t install(bool replace, uint8_t *buf, drives_step_t step, void *ctx) {
+	const drives_installed_t done = diskimg_install_all(trs80_disks_list, trs80_disks_count, replace, buf, step, ctx);
+	if (drives_mount_defaults()) {
+		drives_save_config();
+	}
+	return done;
+}
+
 const drives_config_t model4_disks = {
 	.dir = "/TRS80",
 	.ext = "DMK",
@@ -120,7 +134,10 @@ const shell_machine_t model4_machine = {
 	.disks = {
 		.drives_title = "The TRS-80's drives",
 		.disks_title = "The TRS-80's disks",
-		.no_disks = "No DMK disks in /TRS80 yet: N makes a blank one",
+		.no_disks = "No disks in /TRS80 yet: I installs LDOS and LS-DOS",
+		.applied = "Done: W in the menu starts the machine from drive 0",
+		.builtin = is_builtin,
+		.install = install,
 	},
 	.reset = trs80_reset,
 	.cold_boot = trs80_cold_boot,
