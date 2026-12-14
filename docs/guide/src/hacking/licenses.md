@@ -31,6 +31,14 @@ picosim.
 `THIRD-PARTY.md` in the release ZIP lists every third-party component in
 the firmware with its license, and `licenses/` holds the texts.
 
+## Vintage software, and how to have something removed
+
+Most of the vintage software included (on the
+[built-in disks](../cpm/drives.md#the-built-in-disks-i)) is considered
+abandonware at this time. If there is something in the archive that you own
+and wish to see removed, please reach out to us to get it removed:
+[open an issue](https://github.com/The-Next-Bug/dvi-feather-terminal/issues).
+
 ## The WiFi modem's firmware
 
 The release ZIP's `modem/` holds a second program, the

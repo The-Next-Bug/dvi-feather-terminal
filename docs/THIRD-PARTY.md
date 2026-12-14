@@ -5,6 +5,16 @@ from the projects below. Their license texts are in `licenses/` in the
 release package (`scripts/package.sh` copies them from the sources the build
 used). The project's own code is under the MIT license, in `LICENSE`.
 
+## Vintage software, and how to have something removed
+
+Most of the vintage software included here (on the built-in disk images) is
+considered abandonware at this time. If there is something in this archive
+that you own and wish to see removed, please reach out to us to get it
+removed: open an issue at
+<https://github.com/The-Next-Bug/dvi-feather-terminal/issues>.
+
+## Components in the firmware
+
 | Component | Used for | License | Text |
 |---|---|---|---|
 | [Raspberry Pi pico-sdk](https://github.com/raspberrypi/pico-sdk) 2.3.1 | Runtime, hardware drivers; `src/video/hstx_dvi.c` follows its pico-examples HSTX DVI example (same license) | BSD-3-Clause | `licenses/pico-sdk-BSD-3-Clause.txt` |
