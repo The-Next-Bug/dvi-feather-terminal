@@ -1,6 +1,7 @@
 #include "setupflow.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -579,18 +580,45 @@ static void fw_run(int action) {
 
 // ---- the hardware found
 
-#define HARDWARE_OVER 2 // its only action
+#define HARDWARE_OVER 2 // its only action but SETUPFLOW_REDRAW
+#define HARDWARE_SHOWN (SETUP_ROWS - 3)
 
 static void hardware_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
 	screen_frame(s, top, SETUP_ROWS, "SET-UP  Hardware", fg, bg, border);
-	hwlist_draw(s, setupflow.config->hardware, top + 1, SETUP_ROWS - 3, fg, bg);
-	screen_puts(s, PANEL_LEFT + 1, top + SETUP_ROWS - 2, "Any key: back to SET-UP", fg, bg);
+	hwlist_draw_page(s, setupflow.config->hardware, &setupflow.hardware_first, top + 1, HARDWARE_SHOWN, fg, bg);
+	screen_puts(s, PANEL_LEFT + 1, top + SETUP_ROWS - 2, "Up/Down, Page Up/Page Down, Home/End scroll   Esc back", fg, bg);
 	setupflow.hardware_next = setupflow.config->now() + HWLIST_REFRESH_MS;
 }
 
-// Any key, once it is whole.
+// The end is found when it is drawn (hwlist_draw_page).
 static int hardware_input(uint8_t c, uint32_t now_ms) {
-	return panel_keys_input(&setupflow.ui.rows.keys, c, now_ms) == PANEL_KEY_NONE ? 0 : HARDWARE_OVER;
+	unsigned *first = &setupflow.hardware_first;
+	const unsigned page = HARDWARE_SHOWN - 1;
+	switch (panel_keys_input(&setupflow.ui.rows.keys, c, now_ms)) {
+	case PANEL_KEY_ESCAPE:
+		return HARDWARE_OVER;
+	case PANEL_KEY_UP:
+		*first -= *first > 0;
+		break;
+	case PANEL_KEY_DOWN:
+		++*first;
+		break;
+	case PANEL_KEY_PAGE_UP:
+		*first -= *first < page ? *first : page;
+		break;
+	case PANEL_KEY_PAGE_DOWN:
+		*first += page;
+		break;
+	case PANEL_KEY_HOME:
+		*first = 0;
+		break;
+	case PANEL_KEY_END:
+		*first = UINT_MAX;
+		break;
+	default:
+		return 0;
+	}
+	return SETUPFLOW_REDRAW;
 }
 
 static int hardware_tick(uint32_t now_ms) {
@@ -725,6 +753,7 @@ static void main_run(int action) {
 		if (setupflow.config->hardware_look) {
 			setupflow.config->hardware_look();
 		}
+		setupflow.hardware_first = 0;
 		show_panel(SETUPFLOW_HARDWARE);
 		break;
 	case SETUP_FIRMWARE:

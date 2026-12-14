@@ -61,3 +61,48 @@ unsigned hwlist_draw(screen_t *s, hwlist_fn row, unsigned top, unsigned rows, ui
 	}
 	return used;
 }
+
+// The list's rows first .. first + rows - 1 drawn from top; rows 0: none.
+// Returns how many there are.
+static unsigned page(screen_t *s, hwlist_fn row, unsigned first, unsigned top, unsigned rows, uint8_t fg, uint8_t bg) {
+	char name[HWLIST_NAME_MAX + 1], text[HWLIST_TEXT_MAX];
+	unsigned line = 0;
+	for (unsigned i = 0; name[0] = text[0] = '\0', row(i, name, text); ++i) {
+		if (!name[0]) {
+			continue;
+		}
+		const char *rest = text;
+		do {
+			const unsigned n = first_part(rest);
+			if (line >= first && line - first < rows) {
+				const unsigned at = top + line - first;
+				clear(s, at, fg, bg);
+				put(s, NAME_COL, at, rest == text ? name : "", HWLIST_NAME_MAX, fg, bg);
+				put(s, TEXT_COL, at, rest, n, fg, bg);
+			}
+			++line;
+			rest += n;
+			rest += *rest == ' ';
+		} while (*rest);
+	}
+	return line;
+}
+
+void hwlist_draw_page(screen_t *s, hwlist_fn row, unsigned *first, unsigned top, unsigned rows, uint8_t fg,
+	uint8_t bg) {
+	const unsigned n = page(s, row, 0, top, 0, fg, bg);
+	const unsigned last = n > rows ? n - rows : 0;
+	if (*first > last) {
+		*first = last;
+	}
+	page(s, row, *first, top, rows, fg, bg);
+	for (unsigned r = n; r < rows; ++r) {
+		clear(s, top + r, fg, bg);
+	}
+	if (*first > 0) {
+		screen_put(s, PANEL_LEFT, top, '^', fg, bg);
+	}
+	if (*first < last) {
+		screen_put(s, PANEL_LEFT, top + rows - 1, 'v', fg, bg);
+	}
+}

@@ -1,6 +1,7 @@
 // The rows of a set-up screen and their keys (src/ui/panelrows.c, bd
 // c0e.12.2), on a made-up screen with a row of every kind. The screens that
 // use them have their own tests (test_setup, test_optionpanel).
+#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -286,6 +287,29 @@ static void test_hardware(void) {
 	CHECK_EQ(hwlist_draw(&screen, hardware, 2, 2, 7, 0), 2);
 }
 
+// A page of it: every text whole, the rest by scrolling.
+static void test_hardware_page(void) {
+	screen_init(&screen, 80, 7, 0);
+	long_rows = 4; // 6 rows
+	unsigned first = 0;
+	hwlist_draw_page(&screen, hardware, &first, 2, 3, 7, 0);
+	CHECK(row_has(2, "Row 0") && row_has(3, "last") && row_has(4, "Row 2") && !row_has(5, "last"));
+	CHECK(screen_glyph(&screen, 1, 2) != '^' && screen_glyph(&screen, 1, 4) == 'v');
+	first = 1;
+	hwlist_draw_page(&screen, hardware, &first, 2, 3, 7, 0);
+	CHECK(row_has(2, "last") && !row_has(2, "Row") && row_has(3, "Row 2"));
+	CHECK(screen_glyph(&screen, 1, 2) == '^' && screen_glyph(&screen, 1, 4) == 'v');
+	first = UINT_MAX;
+	hwlist_draw_page(&screen, hardware, &first, 2, 3, 7, 0);
+	CHECK_EQ(first, 3);
+	CHECK(row_has(3, "Row 3") && row_has(4, "last") && screen_glyph(&screen, 1, 4) != 'v');
+	// With room for all the rest is clear, and it does not scroll.
+	long_rows = 0;
+	hwlist_draw_page(&screen, hardware, &first, 2, 5, 7, 0);
+	CHECK_EQ(first, 0);
+	CHECK(row_has(2, "Row 0") && row_has(4, "Row 3") && !row_has(5, "Row") && !row_has(6, "last"));
+}
+
 int main(void) {
 	RUN(test_selection);
 	RUN(test_choices);
@@ -295,5 +319,6 @@ int main(void) {
 	RUN(test_foot);
 	RUN(test_setting);
 	RUN(test_hardware);
+	RUN(test_hardware_page);
 	return tests_done();
 }

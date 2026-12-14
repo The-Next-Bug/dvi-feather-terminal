@@ -33,7 +33,7 @@ setting's current choice is shown in reverse video.
 | **C** | the [Clock and sound panel](#the-clock-and-sound-panel) |
 | **P** | the Printer panel: the Z80 machine's printer through a WiFi modem; see [Printing](../cpm/printing.md#the-printer-panel) |
 | **N** | terminal mode: the Telnet panel, for a host reached through a WiFi modem; see [Telnet](telnet.md#the-telnet-panel) |
-| **H** | the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives; any key goes back |
+| **H** | the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives. Up, Down, Page Up, Page Down, Home and End scroll it (`^` and `v` show there is more), Esc goes back |
 | **D** | CP/M mode: the [Drives panel](../cpm/drives.md#the-drives-panel) |
 | **W** | CP/M mode: leave and [reset the machine](../cpm/start.md#starting-again), as F11 does; it asks as Esc does |
 

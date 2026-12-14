@@ -107,9 +107,13 @@ static void hardware_look(void) {
 	++looks;
 }
 static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
-	strcpy(name, "CPU");
-	snprintf(text, HWLIST_TEXT_MAX, "looked at %u, %u MHz", looks, now < 5000 ? 1 : 2);
-	return i == 0;
+	if (i == 0) {
+		strcpy(name, "CPU");
+		snprintf(text, HWLIST_TEXT_MAX, "looked at %u, %u MHz", looks, now < 5000 ? 1 : 2);
+	} else {
+		snprintf(name, HWLIST_NAME_MAX + 1, "Part %u", i);
+	}
+	return i <= 30;
 }
 
 static const setupflow_config_t config = {
@@ -528,7 +532,25 @@ static void test_hardware_page(void) {
 	CHECK(setupflow_due());
 	setupflow_poll();
 	CHECK(shows("looked at 1, 2 MHz"));
-	keys("x");
+	// More than the box has rows: it scrolls, and only Escape leaves.
+	keys("x\r");
+	setupflow_poll();
+	CHECK_EQ(setupflow.panel, SETUPFLOW_HARDWARE);
+	CHECK(shows("2 MHz") && !shows("Part 30"));
+	keys("\x1b[B");
+	CHECK(!shows("2 MHz") && shows("Part 1 "));
+	keys("\x1b[A\x1b[A");
+	CHECK(shows("2 MHz"));
+	keys("\x1b[4~");
+	CHECK(shows("Part 30"));
+	keys("\x1b[5~");
+	CHECK(!shows("Part 30"));
+	keys("\x1b[6~\x1b[B");
+	CHECK(shows("Part 30"));
+	keys("\x1b[1~");
+	CHECK(shows("2 MHz"));
+	keys("\x1b");
+	now += PANEL_ESC_TIMEOUT_MS;
 	setupflow_poll();
 	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
 	CHECK(setupflow.active && !shows("2 MHz"));

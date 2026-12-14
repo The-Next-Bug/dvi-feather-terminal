@@ -64,7 +64,7 @@ typedef enum {
 	SETUPFLOW_MODEM,
 	SETUPFLOW_DRIVES,
 	SETUPFLOW_FIRMWARE,
-	SETUPFLOW_HARDWARE, // the hardware found, until a key
+	SETUPFLOW_HARDWARE, // the hardware found, until Escape
 	SETUPFLOW_DEMO, // the whole screen, until a key
 	SETUPFLOW_ASK,  // the Video panel's: whether to keep the display mode
 	SETUPFLOW_PANELS
@@ -167,6 +167,7 @@ typedef struct {
 	unsigned demo_cols;
 	uint32_t demo_switch; // ms: when the demo changes its width
 	uint32_t hardware_next; // ms: when the hardware is listed again
+	unsigned hardware_first; // the row of the list on top
 	// The open panel's.
 	union {
 		videopanel_t video;
