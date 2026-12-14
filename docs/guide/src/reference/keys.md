@@ -1,7 +1,7 @@
 # Keys sent
 
 What the USB keyboard's keys send (`src/term/vtkeys.c`), by terminal
-type and mode. SET-UP and the CP/M monitor always get the VT100 ANSI-mode
+type and mode. SET-UP always gets the VT100 ANSI-mode
 keys.
 
 ## Characters

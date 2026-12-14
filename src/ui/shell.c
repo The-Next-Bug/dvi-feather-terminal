@@ -125,25 +125,14 @@ static void card_closing(void) {
 	}
 }
 
-static const diskcard_config_t card_config = {.info = card_info, .closing = card_closing,
+static diskcard_config_t card_config = {.info = card_info, .closing = card_closing,
 	.no_card = "No SD card found"};
 
 // What was found at the last look at the card.
-static void card_text(char *text, size_t n) {
-	const char *info = plat->card_info();
-	if (diskcard_mounted()) {
-		snprintf(text, n, "%s", info ? info : "mounted");
-	} else if (info) {
-		snprintf(text, n, "no FAT file system on it");
-	} else {
-		snprintf(text, n, "none found (%s)", plat->card_pins);
-	}
-}
-
 static void card_say(char *text, size_t n) {
 	static const char head[] = "SD card: ";
 	snprintf(text, n, "%s", head);
-	card_text(text + sizeof head - 1, n - (sizeof head - 1));
+	diskcard_found(text + sizeof head - 1, n - (sizeof head - 1));
 }
 
 static void card_check(char *text, size_t n) {
@@ -152,6 +141,7 @@ static void card_check(char *text, size_t n) {
 }
 
 static void disks_init(void) {
+	card_config.card_pins = plat->card_pins;
 	diskcard_init(&card_config);
 	disks_program = cfg->machine->disks;
 	if (!disks_program.card_problem) {
@@ -254,7 +244,7 @@ static bool machine_row(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HW
 	if (i == 0) {
 		strcpy(name, "SD card");
 		if (start_looked) {
-			card_text(text, HWLIST_TEXT_MAX);
+			diskcard_found(text, HWLIST_TEXT_MAX);
 		} else {
 			strcpy(text, "...");
 		}

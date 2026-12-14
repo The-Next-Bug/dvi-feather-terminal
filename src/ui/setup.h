@@ -16,8 +16,8 @@
 // firmware update (fwpanel.h), V the Video panel (videopanel.h), C the Clock
 // panel (clockpanel.h), P the Printer panel (printpanel.h), H the
 // hardware found (hwlist.h), Return on the Port row, with the WiFi modem saved and chosen, the Modem panel
-// (WIFI_MODEM builds), and with machine_menu D opens the Drives panel and M
-// leaves for the Z80 machine's menu. A lone ESC is only known to be the
+// (WIFI_MODEM builds), and with_machine D opens the Drives panel and W leaves
+// and starts the machine again. A lone ESC is only known to be the
 // Escape key once SETUP_ESC_TIMEOUT_MS pass without the rest of a sequence
 // (setup_tick).
 
@@ -42,8 +42,8 @@ typedef enum {
 	SETUP_REDRAW, // the panel changed
 	SETUP_SAVE,   // F10, S, or the question's Y: save values and leave, for what leaving says
 	SETUP_CANCEL, // leave without saving: Escape without changes, or the question's N
-	SETUP_MACHINE, // M (with machine_menu): leave for the Z80 machine's menu
-	SETUP_DRIVES,  // D (with machine_menu): the Drives panel (drivepanel.h)
+	SETUP_RESET, // W (with_machine): leave, and the machine starts again
+	SETUP_DRIVES,  // D (with_machine): the Drives panel (drivepanel.h)
 	SETUP_DEMO,    // T: show the demo screen (demo.h) until a key
 	SETUP_REBOOT,  // R: restart the board (unsaved changes are dropped)
 	SETUP_FIRMWARE, // U: the firmware update panel (fwpanel.h)
@@ -61,10 +61,10 @@ typedef struct {
 	settings_t values;   // as edited
 	settings_t opened;   // as it was opened: what differs is not saved
 	panel_rows_t rows;   // its message too
-	bool machine_menu;   // CP/M mode: offer M for the Z80 machine's menu (set after setup_open)
+	bool with_machine;   // CP/M mode: D and W, the Z80 machine's (set after setup_open)
 	bool no_rtscts;      // the board has no CTS/RTS pins: Flow control offers no RTS/CTS
 	bool asking;         // whether to save, on the way out
-	setup_action_t leaving; // what for: SETUP_CANCEL, SETUP_MACHINE or SETUP_DIAL
+	setup_action_t leaving; // what for: SETUP_CANCEL, SETUP_RESET or SETUP_DIAL
 } setup_t;
 
 // With the settings in use. u must stay where it is.

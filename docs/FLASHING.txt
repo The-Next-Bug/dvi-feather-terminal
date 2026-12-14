@@ -46,7 +46,7 @@ longer supported.
 5. Optional Z80 CP/M machine: in SET-UP (F12) set Mode to "CP/M machine"
    and save; the board restarts as a CP/M computer. Wire an SPI microSD
    adapter (on the Pico 2: GP4 MISO, GP5 CS, GP6 SCK, GP7 MOSI, 3V3 and
-   GND) with a FAT32 card; I in the monitor installs the built-in disks.
+   GND) with a FAT32 card; F12, D, I installs the built-in disks.
    See the guide, "The Z80 CP/M machine".
 
 6. Later updates without a PC connection: copy the UF2 to the root of the

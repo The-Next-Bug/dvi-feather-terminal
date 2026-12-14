@@ -20,7 +20,7 @@ tracks on every warm boot.
 ## Mounting
 
 Disks are mounted in SET-UP's Drives panel (below), while CP/M runs or from
-the [monitor](monitor.md).
+the [start screen](start.md).
 
 The assignments are kept in `/DISKS80/DRIVES.CFG`. CP/M 2.2 sees a changed
 drive after a warm boot, so type **^C** at the prompt afterwards (as after
@@ -62,6 +62,7 @@ Tab again goes back to the drives.
 | **D**, Delete | delete the disk and everything on it (after **Y**). A mounted disk is unmounted first; drive sets naming it leave it out from then on |
 | **I** | install the [built-in disks](#the-built-in-disks-i) on the card |
 | **F** | [format the card](#formatting-the-card-f) |
+| **C** | look at the card again, put in or changed since; also on the drives' page. It may be another card, with other disks under the running CP/M, so the machine stops when SET-UP closes: **F11** starts it again |
 | Esc | back to SET-UP |
 
 The RAM disk can be neither renamed nor deleted. Deleting a disk CP/M is
@@ -75,8 +76,8 @@ blank card with. **I** on the [Disks page](#the-disks-page) writes them to
 the card and mounts `CPM22` and `Z80TESTS` if drives A and B are empty. If
 some are on the card already it asks first: **Y** replaces them, losing
 changes to them, **N** only adds those missing, Esc cancels. After
-replacing them a running CP/M is stopped when SET-UP closes; boot it again
-from the monitor.
+replacing them a running CP/M is stopped when SET-UP closes; **F11** boots it
+again.
 
 | Image | Format | Contents |
 |---|---|---|
@@ -100,7 +101,7 @@ missing, for [WordStar's temporary files](wordstar.md#temporary-files-on-h)).
 ## Formatting the card (F)
 
 **F** on the [Disks page](#the-disks-page), for a new card or one the
-monitor cannot read ("no FAT file system"). Everything on the card is lost,
+firmware cannot read ("no FAT file system"). Everything on the card is lost,
 so it asks you to type `FORMAT` and Return first (Esc or anything else
 leaves the card alone). A running CP/M is stopped when SET-UP closes.
 
@@ -136,10 +137,10 @@ they are yours to change or remove. At most 16 sets.
 
 On boards with PSRAM (`frankless`, `feather-rp2350-hstx-psram` and its
 Adalogger variant) the PSRAM left over after the Z80's banks is a drive
-image named `RAMDISK`, in the panel's list and the monitor's **L** (also
+image named `RAMDISK`, in the panel's list (also
 without a card), beside the card's images. It is the largest format that
 fits: a 4 MB hard disk with an 8 MB PSRAM (an 8 MB one with
-16 MB); the start-up lines say which.
+16 MB); the start screen says which.
 
 It is fast and wears nothing, but it starts blank at power-on and every
 restart (a Mode change, SET-UP's R, a firmware update) and is lost at

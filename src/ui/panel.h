@@ -2,8 +2,7 @@
 #define PANEL_H
 
 // What the panels drawn over the screen share (bd 3fc.3): SET-UP and its
-// Clock, Printer, Telnet, Modem and Drives panels, the CP/M machine's
-// monitor, and a program's own menu (keyview's). Portable C, host-tested
+// Clock, Printer, Telnet, Modem and Drives panels, and a program's own menu (keyview's). Portable C, host-tested
 // through the panels (test_setup, test_machine) and test_panel.
 //
 // The key decoder: panels take keys as the bytes a VT100 keyboard sends
@@ -11,9 +10,7 @@
 // out of their escape sequences. A lone ESC is the Escape key only once
 // PANEL_ESC_TIMEOUT_MS pass without the rest of a sequence (panel_keys_tick),
 // or when the next byte starts none (that byte is then dropped: ESC x is
-// Alt+x, not x). With escape_at_once (the monitor, which has no tick) ESC
-// is the Escape key at once, a sequence after it is still swallowed, and
-// any other byte after it counts as itself.
+// Alt+x, not x).
 //
 // The rows of settings, texts and actions, with their keys: panelrows.h. Here
 // is what the other panels (drives, ROMs) use too: a row's name with the
@@ -83,14 +80,13 @@ typedef enum {
 } panel_key_t;
 
 typedef struct {
-	uint8_t state;       // 0, 1 after ESC, 2 inside ESC [ / ESC O
-	uint8_t param;       // the first parameter, up to 255
-	bool more;           // past the first parameter (after a ';')
-	bool escape_at_once; // the owner's: ESC is the Escape key at once (above)
-	uint32_t esc_ms;     // when the ESC came
+	uint8_t state;   // 0, 1 after ESC, 2 inside ESC [ / ESC O
+	uint8_t param;   // the first parameter, up to 255
+	bool more;       // past the first parameter (after a ';')
+	uint32_t esc_ms; // when the ESC came
 } panel_keys_t;
 
-// Forget a sequence begun (escape_at_once is kept).
+// Forget a sequence begun.
 void panel_keys_reset(panel_keys_t *k);
 
 // One byte at now_ms.

@@ -116,22 +116,12 @@ void draw_demo(unsigned cols, const char *what) {
 	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
 }
 
-// CP/M mode: M goes to the monitor's menu, with the program to be resumed.
-// The machine stops if the Drives panel took its disks away; the monitor
-// shows the drives as they are now.
-static void closed(bool menu, bool changed, bool disks_gone) {
-	if (changed && disks_gone) {
-		cpm.running = false;
-	}
-	if (!cpm.running && (menu || changed)) {
-		monitor_drives_changed(disks_gone);
-	} else if (menu) {
-		cpm.running = false;
-		monitor_enter(NULL, true);
-	}
+static void closed(bool reset, bool changed, bool restart) {
+	(void)changed; // CP/M's own business: cpm_drivepanel's applied
+	cpm_setup_closed(reset, restart);
 }
 
-static const setupflow_machine_t machine = {.drives = &monitor_drivepanel, .closed = closed};
+static const setupflow_machine_t machine = {.drives = &cpm_drivepanel, .closed = closed};
 
 static const setupflow_config_t config = {
 	.screen = &screen,

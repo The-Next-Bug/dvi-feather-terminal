@@ -13,10 +13,10 @@ Changing Mode saves and restarts the board.
    with a FAT file system (cards up to 32 GB usually come that way;
    otherwise the next step can [format it](drives.md#formatting-the-card-f)).
 2. Set Mode to *CP/M machine* in SET-UP and save. The board restarts into
-   the [monitor](monitor.md).
+   its [start screen](start.md).
 3. Press **F12**, then **D** for the [Drives panel](drives.md#the-drives-panel)
    and **I** to install the built-in disks onto the card. Esc twice goes
-   back to the monitor; Return boots CP/M 2.2 from drive A.
+   back to the start screen, which boots CP/M 2.2 from drive A.
 
 [Setting up an SD card](new-card.md) goes through this step by step, with
 pictures, and on to starting the other systems.
@@ -50,7 +50,7 @@ SET-UP's **Z80 speed** sets how fast the Z80 runs:
 
 - **free running** (the default): in 10 ms slices between the keyboard,
   disk and screen work, at roughly 40-50 MHz of Z80 time on a Pico 2. The
-  monitor's **S** measures it, whatever the setting.
+  status line shows what it is just now.
 - **2, 4, 6, 8, 10, 12 or 15 MHz**: at the speed of a real machine, for
   games and other programs that time themselves by counting instructions. The
   Z80 gets through that many clock cycles a second (the emulation counts
@@ -71,12 +71,12 @@ real time.
 
 | Key | Action |
 |---|---|
-| **F11** | the reset button: reboots from drive A at once (keys typed ahead are dropped; with drive A empty it goes to the monitor). It also resets the terminal, as RIS does, clears the screen and returns to the SET-UP width |
-| **F12** | SET-UP; the CPU waits while it is open. **D** opens the [Drives panel](drives.md#the-drives-panel), **M** returns to the monitor |
+| **F11** | the reset button: reboots from drive A at once (keys typed ahead are dropped; with drive A empty the [start screen](start.md) comes back). It also resets the terminal, as RIS does, clears the screen and returns to the SET-UP width |
+| **F12** | SET-UP; the CPU waits while it is open. **D** opens the [Drives panel](drives.md#the-drives-panel), **W** resets the machine as F11 does |
 | **Return** | sends CR alone, as CP/M expects, whatever the New line setting says |
 
 `BYE.COM` and `RESET.COM` on `CPM22` use the hardware control port:
-`BYE` stops the machine (back to the monitor), `RESET` reboots it.
+`BYE` stops the machine ([F11 starts it again](start.md#when-the-machine-stops)), `RESET` reboots it.
 
 ## Sources
 

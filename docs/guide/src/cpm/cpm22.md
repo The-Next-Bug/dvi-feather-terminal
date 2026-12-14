@@ -11,8 +11,8 @@ source](../hacking/building.md#the-cpm-disks)).
 
 ## Booting
 
-Mount `CPM22` on A: ([installing the built-in disks](drives.md#the-built-in-disks-i) does) and press Return in the
-monitor, or reset with **F11**. Drive B: is usually `Z80TESTS`.
+Mount `CPM22` on A: ([installing the built-in disks](drives.md#the-built-in-disks-i) does) and reset with
+**F11**, or switch the board on: it [boots by itself](start.md). Drive B: is usually `Z80TESTS`.
 
 ## Everyday use
 

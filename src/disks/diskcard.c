@@ -54,6 +54,30 @@ const char *diskcard_problem(void) {
 		: NULL;
 }
 
+static const char *fs_name(void) {
+	switch (fs.fs_type) {
+	case FS_FAT12:
+		return "FAT12";
+	case FS_FAT16:
+		return "FAT16";
+	case FS_FAT32:
+		return "FAT32";
+	default:
+		return "FAT";
+	}
+}
+
+void diskcard_found(char *text, size_t n) {
+	const char *info = config->info();
+	if (info) {
+		snprintf(text, n, "%s, %s", info, diskcard_mounted() ? fs_name() : "no FAT file system on it");
+	} else if (config->card_pins) {
+		snprintf(text, n, "none found (%s)", config->card_pins);
+	} else {
+		snprintf(text, n, "none found");
+	}
+}
+
 static bool card_sectors(uint32_t *sectors) {
 	LBA_t n = 0;
 	if (disk_ioctl(0, GET_SECTOR_COUNT, &n) != RES_OK) {

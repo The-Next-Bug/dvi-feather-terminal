@@ -93,10 +93,10 @@ typedef struct {
 // CP/M mode: the machine stands still while SET-UP is open.
 typedef struct {
 	const drivepanel_program_t *drives;
-	// SET-UP is closed. menu: by M, for the machine's menu. changed: the
+	// SET-UP is closed. reset: by W, the machine starts again. changed: the
 	// Drives panel changed the drives or the disks; restart: so that the
 	// machine cannot go on.
-	void (*closed)(bool menu, bool changed, bool restart);
+	void (*closed)(bool reset, bool changed, bool restart);
 } setupflow_machine_t;
 
 typedef struct {

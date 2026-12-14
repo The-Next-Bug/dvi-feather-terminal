@@ -142,18 +142,18 @@ static void test_leaving_asks(void) {
 	CHECK_EQ(send("Y", 4000), SETUP_SAVE);
 	CHECK_EQ(u.leaving, SETUP_CANCEL);
 
-	// M leaves too.
+	// W leaves too.
 	open_with(80);
-	u.machine_menu = true;
+	u.with_machine = true;
 	u.opened.mode = u.values.mode = SETTINGS_MODE_CPM;
 	send(" ", 0);
-	CHECK_EQ(send("m", 0), SETUP_REDRAW);
+	CHECK_EQ(send("w", 0), SETUP_REDRAW);
 	CHECK(u.asking);
-	CHECK_EQ(send("n", 0), SETUP_MACHINE);
-	send("m", 0);
+	CHECK_EQ(send("n", 0), SETUP_RESET);
+	send("w", 0);
 	CHECK_EQ(send("y", 0), SETUP_SAVE);
-	CHECK_EQ(u.leaving, SETUP_MACHINE);
-	send("m", 0);
+	CHECK_EQ(u.leaving, SETUP_RESET);
+	send("w", 0);
 	setup_leave(&u);
 	CHECK_EQ(u.leaving, SETUP_CANCEL);
 	setup_leave(&u);
@@ -337,7 +337,7 @@ static void video_select(unsigned f) {
 static void test_video_key(void) {
 	for (int machine = 0; machine <= 1; ++machine) {
 		open_with(80);
-		u.machine_menu = machine;
+		u.with_machine = machine;
 		CHECK_EQ(send("v", 0), SETUP_VIDEO);
 		CHECK_EQ(send("V", 0), SETUP_VIDEO);
 		static screen_t s;
@@ -459,12 +459,12 @@ static void test_colors_preview(void) {
 	CHECK(fg == PALETTE_BACKGROUND && bg == PALETTE_TEXT);
 }
 
-static void test_machine_menu_key(void) {
+static void test_reset_key(void) {
 	open_with(80);
-	CHECK_EQ(send("m", 0), SETUP_NONE); // terminal mode: not offered
-	u.machine_menu = true;
-	CHECK_EQ(send("M", 0), SETUP_MACHINE);
-	CHECK_EQ(send("m", 0), SETUP_MACHINE);
+	CHECK_EQ(send("w", 0), SETUP_NONE); // terminal mode: not offered
+	u.with_machine = true;
+	CHECK_EQ(send("W", 0), SETUP_RESET);
+	CHECK_EQ(send("w", 0), SETUP_RESET);
 	CHECK_EQ(send("D", 0), SETUP_DRIVES);
 
 	screen_t s;
@@ -474,7 +474,7 @@ static void test_machine_menu_key(void) {
 	for (unsigned c = 0; c < 80; ++c) {
 		help[c] = (char)screen_glyph(&s, c, SCREEN_ROWS - 3);
 	}
-	CHECK(strstr(help, "R reboot  V video  C clock  P printer  D drives  M monitor") != NULL);
+	CHECK(strstr(help, "R reboot  V video  C clock  P printer  D drives  W reset") != NULL);
 }
 
 // T shows the demo screen, in either mode.
@@ -493,7 +493,7 @@ static void test_demo_key(void) {
 static void test_reboot_key(void) {
 	for (int machine = 0; machine <= 1; ++machine) {
 		open_with(80);
-		u.machine_menu = machine;
+		u.with_machine = machine;
 		CHECK_EQ(send("r", 0), SETUP_REBOOT);
 		CHECK_EQ(send("R", 0), SETUP_REBOOT);
 		screen_t s;
@@ -514,7 +514,7 @@ static void test_reboot_key(void) {
 static void test_firmware_key(void) {
 	for (int machine = 0; machine <= 1; ++machine) {
 		open_with(80);
-		u.machine_menu = machine;
+		u.with_machine = machine;
 		CHECK_EQ(send("u", 0), SETUP_FIRMWARE);
 		CHECK_EQ(send("U", 0), SETUP_FIRMWARE);
 		static screen_t s;
@@ -528,7 +528,7 @@ static void test_firmware_key(void) {
 static void test_clock_key(void) {
 	for (int machine = 0; machine <= 1; ++machine) {
 		open_with(80);
-		u.machine_menu = machine;
+		u.with_machine = machine;
 		CHECK_EQ(send("c", 0), SETUP_CLOCK);
 		CHECK_EQ(send("C", 0), SETUP_CLOCK);
 		static screen_t s;
@@ -560,7 +560,7 @@ static printpanel_action_t print_send(const char *keys) {
 static void test_printer_panel(void) {
 	for (int machine = 0; machine <= 1; ++machine) {
 		open_with(80);
-		u.machine_menu = machine;
+		u.with_machine = machine;
 		CHECK_EQ(send("p", 0), SETUP_PRINTER);
 		CHECK_EQ(send("P", 0), SETUP_PRINTER);
 		static screen_t s;
@@ -632,7 +632,7 @@ static void test_telnet_panel(void) {
 	static screen_t s;
 	for (int machine = 0; machine <= 1; ++machine) {
 		open_with(80);
-		u.machine_menu = machine;
+		u.with_machine = machine;
 		CHECK_EQ(send("n", 0), machine ? SETUP_NONE : SETUP_TELNET);
 		CHECK_EQ(send("N", 0), machine ? SETUP_NONE : SETUP_TELNET);
 		screen_init(&s, 80, FG, BG);
@@ -1428,7 +1428,7 @@ int main(void) {
 	RUN(test_video_key);
 	RUN(test_video_panel);
 	RUN(test_colors_preview);
-	RUN(test_machine_menu_key);
+	RUN(test_reset_key);
 	RUN(test_demo_key);
 	RUN(test_reboot_key);
 	RUN(test_firmware_key);

@@ -201,7 +201,7 @@ void setupflow_open(bool from_host) {
 	setup_open(&setupflow.ui, &current);
 	setupflow.display = current.display;
 	setupflow.cols = c->screen->cols;
-	setupflow.ui.machine_menu = setupflow.machine != NULL;
+	setupflow.ui.with_machine = setupflow.machine != NULL;
 	setupflow.ui.no_rtscts = c->no_rtscts;
 	setupflow.bell_heard = current.bell;
 	setupflow.sound_heard = current.sound_level;
@@ -222,8 +222,9 @@ static void close_firmware(void) {
 
 // Close it: the rows put back; with apply, the edited settings in use from
 // now, and the width if it differs (which clears the screen, as DECCOLM
-// does); without, the saved display mode. menu: for the machine's menu.
-static void leave(bool apply, bool menu) {
+// does); without, the saved display mode. reset: the machine starts
+// again.
+static void leave(bool apply, bool reset) {
 	const setupflow_config_t *c = setupflow.config;
 	screen_t *s = c->screen;
 	if (!apply && setupflow.display != c->settings->display) {
@@ -254,7 +255,7 @@ static void leave(bool apply, bool menu) {
 		c->sound_stereo(c->settings->sound_stereo);
 	}
 	if (setupflow.machine) {
-		setupflow.machine->closed(menu, setupflow.drives_changed, setupflow.drives_restart);
+		setupflow.machine->closed(reset, setupflow.drives_changed, setupflow.drives_restart);
 	}
 }
 
@@ -298,7 +299,7 @@ static bool save_and_leave(void) {
 	const setupflow_config_t *c = setupflow.config;
 	settings_t *v = &setupflow.ui.values;
 	const bool restarts = setup_restarts(&setupflow.ui); // from a clean power-on (the WiFi modem: bd xir.17.3)
-	const bool menu = setupflow.ui.leaving == SETUP_MACHINE;
+	const bool reset = setupflow.ui.leaving == SETUP_RESET;
 	setupflow.ui.leaving = SETUP_CANCEL;
 	// The erase holds core 0 for tens of ms: say so first.
 	setupflow_main("Saving...");
@@ -312,7 +313,7 @@ static bool save_and_leave(void) {
 		restart();
 		return false;
 	}
-	leave(true, menu);
+	leave(true, reset);
 	return true;
 }
 
@@ -686,7 +687,7 @@ static void main_run(int action) {
 	case SETUP_CANCEL:
 		leave(false, false);
 		break;
-	case SETUP_MACHINE:
+	case SETUP_RESET:
 		leave(false, true);
 		break;
 	case SETUP_REBOOT:

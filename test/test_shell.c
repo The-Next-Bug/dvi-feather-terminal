@@ -912,7 +912,7 @@ static void test_machine_roms(void) {
 	card_in = true;
 	start(&rom_machine);
 	key(RETURN);
-	CHECK(shown("SD card: no FAT file system on it"));
+	CHECK(shown("no FAT file system on it"));
 	type("r");
 	CHECK_EQ(restarts, 1);
 	CHECK(!mounted_at_restart);

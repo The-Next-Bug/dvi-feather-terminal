@@ -1,0 +1,58 @@
+#ifndef CPMBOOT_H
+#define CPMBOOT_H
+
+// How the CP/M machine starts and stops (bd c0e.12.7, c0e.12.8): the start
+// screen, which mounts the SD card and the drives as saved
+// (/DISKS80/DRIVES.CFG), lists the hardware found as a PC BIOS does
+// (hwlist.h) and boots from drive A after CPMBOOT_WAIT_MS or at any key; with
+// nothing to boot it says what to do and waits until there is a disk. And
+// the notice on the console when the CPU stopped. There is no menu: the disks
+// and the card are the Drives panel's, with the hooks here, the reset F11 or
+// SET-UP's W.
+// Portable C (FatFs, machine.h), host-tested; the terminal
+// (apps/terminal/cpm_glue.c) runs the CPU.
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "drivepanel.h"
+#include "hwlist.h"
+#include "screen.h"
+
+#define CPMBOOT_WAIT_MS 3000
+#define CPMBOOT_ROWS (SCREEN_ROWS - 1) // all but the status line
+
+typedef struct {
+	screen_t *screen;
+	const char *title; // the first line
+	const char *crash; // what the last run ended with, or NULL
+	hwlist_fn hardware; // with the card and the drives
+	const char *(*card_info)(void); // the card the last mount found, "SDHC, 7.4 GB"; NULL: none
+	const char *card_pins;          // said when there is none
+	void (*write)(const char *text); // to the console (\r\n line ends)
+} cpmboot_config_t;
+
+// Mount the card and the drives, and show the start screen. config stays in
+// use; now_ms: a millisecond clock.
+void cpmboot_init(const cpmboot_config_t *config, uint32_t now_ms);
+
+// The start screen, its time from the top: at start, after a reset with
+// nothing in drive A, and when SET-UP closes over it.
+void cpmboot_show(uint32_t now_ms);
+
+// Whether it is up; it ends when the caller boots (cpmboot_boots, or a reset).
+bool cpmboot_shown(void);
+void cpmboot_end(void);
+
+// Each main-loop pass while it is up and SET-UP is not; key: one came. True:
+// boot now.
+bool cpmboot_poll(bool key, uint32_t now_ms);
+
+// The CPU stopped: why, and what can be done now, on the console.
+void cpmboot_stopped(const char *reason);
+
+// The Drives panel for the CP/M machine (drivepanel_open), once cpmboot_init
+// ran.
+extern const drivepanel_program_t cpm_drivepanel;
+
+#endif

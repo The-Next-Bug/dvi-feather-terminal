@@ -102,6 +102,7 @@ typedef struct {
 	// Looking at the card again, put in or changed since (NULL: no C): mount
 	// it, and the drives as saved on it, what was found into text.
 	void (*look_again)(char *text, size_t n);
+	bool look_restarts; // the machine cannot go on after that, whatever its drives are then
 } drivepanel_program_t;
 
 typedef struct {

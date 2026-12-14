@@ -686,7 +686,7 @@ static bool fixed_mounted(void) {
 void drivepanel_look_again(drivepanel_t *p) {
 	char found[sizeof p->message_buf];
 	const bool disks_page = p->disks_page;
-	p->restart |= fixed_mounted();
+	p->restart |= p->program->look_restarts || fixed_mounted();
 	p->program->look_again(found, sizeof found);
 	p->restart |= fixed_mounted();
 	reopen(p);

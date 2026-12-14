@@ -61,7 +61,7 @@ called between two instructions: the run before one is cut to end there.
 The firmware runs entirely from SRAM: the boot-time flash setup is for
 clocks up to 150 MHz, far below 384. Some code that is used rarely stays
 in flash and runs from there through the flash cache, at 50 MHz (the
-monitor, SET-UP's panels, FatFs, parts of TinyUSB). Nothing may run from
+CP/M start screen, SET-UP's panels, FatFs, parts of TinyUSB). Nothing may run from
 flash on core 1, during the clock change, while the flash is written, or in
 the firmware update's final copy; `scripts/check_sram_only.py` checks that
 at every build.

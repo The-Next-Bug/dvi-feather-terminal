@@ -224,7 +224,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   setup assumes clk_sys <= 150 MHz.
 - Cold code is the exception: `ld/section_copy_to_ram_rodata.incl` keeps
   whole objects' .text/.rodata in flash, run through XIP at 50 MHz after
-  `nvflash_retime()` (FatFs, parts of TinyUSB, the UI panels, monitor,
+  `nvflash_retime()` (FatFs, parts of TinyUSB, the UI panels,
   settings, status.c, telnet, the modem code, ...). A program's own cold
   objects go in `apps/<name>/ld/program_cold.incl`. Patterns name
   `*libdvt_<name>.a:<file>.c.o`; one that places nothing (a renamed file)
@@ -281,7 +281,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Terminal** (`src/term/`): term.c is the cell-level core and API;
   each personality's byte meanings live in its own file (vt100.c with its
   VT52 mode in vt52.c, adm3a.c). Changing personality resets the
-  terminal. SET-UP and the CP/M monitor always get VT100 ANSI keys. UTF-8
+  terminal. SET-UP always gets VT100 ANSI keys. UTF-8
   maps code points onto existing glyphs (`unicode_table.c` is generated
   by `unicode_gen.py`, checked in, rerun by hand). The host opens SET-UP
   with `CSI ? 999 ~`.
@@ -336,10 +336,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
   8's format numbers), with its drives as slots: label (the key in
   DRIVES.CFG and the sets), formats taken, the machine's unit number,
-  fixed or not; `diskcard` is the card they are on (one FATFS; the monitor's
+  fixed or not; `diskcard` is the card they are on (one FATFS; the CP/M machine's
   and the shell's); `drivepanel` is every program's mount panel,
   with hooks (`drivepanel_program_t`) for its built-in disks and formatting
-  the card; the CP/M monitor only boots. Callers ask for sectors by track, side, number and
+  the card. Callers ask for sectors by track, side, number and
   attributes, never file offsets (a richer image may come behind them).
   drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
   Mounted files use FatFs's fast seek (a 16-word cluster map each): they
@@ -372,6 +372,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `apps/terminal/modem_glue.c` has the Modem panel. Keys arrive inside the
   USB stack: an action that is slow or touches the card, flash or RTC goes
   in the panel's `later`.
+- **CP/M's start and stops** (`src/ui/cpmboot.c`, bd c0e.12.7, .8; portable, cold):
+  the start screen boots from A, or says what is missing; there is no monitor
+  or menu: the disks are the Drives panel's (`cpm_drivepanel`), the reset F11's
+  and SET-UP's W, a stop only a notice on the console. The hardware's rows
+  (`hwlist.h`) are the program's: `hardware_row` (HWINFO's records;
+  SET-UP's H too), `shell_board.c`'s and the shell's machine rows.
 - **Host harness** (`test/harness`, bd c0e.10.4): runs a machine in the
   real shell from a script (keys, card, stick, simulated time), checks
   text and sound (tones, silence, WAVs) and writes the picture the output
@@ -426,11 +432,11 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 
 | Build (2026-12-14) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007bd6c | ~14.6 KB |
-| feather-rp2350-hstx | 0x2007bd8c | ~14.6 KB |
-| feather-rp2350-hstx-adalogger | 0x2007c720 | ~12.2 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x20064464 | ~109 KB |
-| frankless | 0x20068b18 | ~91 KB |
+| pico2-dvi-sock | 0x2007b9e4 | ~15.5 KB |
+| feather-rp2350-hstx | 0x2007ba04 | ~15.5 KB |
+| feather-rp2350-hstx-adalogger | 0x2007c398 | ~13.1 KB (the tightest) |
+| feather-rp2350-hstx-psram | 0x20063fa4 | ~110 KB |
+| frankless | 0x20068910 | ~92 KB |
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

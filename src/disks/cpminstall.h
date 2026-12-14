@@ -3,7 +3,7 @@
 
 // Installing the CP/M machine's built-in disks (diskimg.h) and starter
 // drive sets on the card: the Drives panel's I (src/ui/drivepanel.h, its
-// hooks in monitor.c). Portable C (FatFs), host-tested. Cold code.
+// hooks in cpmboot.c). Portable C (FatFs), host-tested. Cold code.
 
 #include <stdbool.h>
 #include <stdint.h>

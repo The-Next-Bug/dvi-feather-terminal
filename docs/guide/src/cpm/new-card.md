@@ -8,20 +8,20 @@ own](storage.md#the-sd-card).
 Everything here is in SET-UP's
 [Drives panel](drives.md#the-drives-panel), which is there in CP/M mode:
 set **Mode** to *CP/M machine* in SET-UP and press F10, and the board
-restarts into the [monitor](monitor.md).
+restarts into the [start screen](start.md).
 
 ## 1. Look at the card
 
-Put the card in before switching on, or press **C** in the monitor
-afterwards. The `SD card:` line says what was found:
+Put the card in before switching on, or afterwards press **F12**, **D** and
+**C**. The start screen's `SD card` line says what was found:
 
-| The monitor says | Then |
+| The start screen says | Then |
 |---|---|
-| the card's size and `FAT16` or `FAT32`, and `No boot disk` | the card is fine: go on to [step 3](#3-install-the-built-in-disks) |
+| the card's size and `FAT16` or `FAT32`, and `No disks on the card` | the card is fine: go on to [step 3](#3-install-the-built-in-disks) |
 | `no FAT file system` | [format it](#2-format-it-if-needed). New cards over 32 GB come as exFAT, which the firmware does not read |
-| `none found` | check that the card is all the way in, and the wiring against the pins shown; then **C** |
+| `none found` | check that the card is all the way in, and the wiring against the pins shown; then **C** again |
 
-![The monitor with a card it cannot read](../images/generated/card-new.png)
+![The start screen with a card it cannot read](../images/generated/card-new.png)
 
 ## 2. Format it, if needed
 
@@ -49,13 +49,13 @@ their tools as [disk images](drives.md#the-built-in-disks-i).
 1. On the Disks page (**F12**, **D**) press **I**. The panel shows the disk
    it is writing and how far it is; leave the card in and the power on
    until it says `Installed`.
-2. Press Esc twice, to leave the panel and SET-UP. The monitor now shows
-   `CPM22` on A: and `Z80TESTS` on B:.
-3. Press Return to boot CP/M 2.2.
+2. Press Esc twice, to leave the panel and SET-UP. The start screen
+   now shows `CPM22` on A: and `Z80TESTS` on B:.
+3. CP/M 2.2 boots after 3 seconds, or at any key.
 
 ![Writing the built-in disks](../images/generated/card-install.png)
 
-![The monitor, ready to boot](../images/generated/card-ready.png)
+![The start screen, ready to boot](../images/generated/card-ready.png)
 
 From now on the board boots from drive A by itself when it is switched on.
 [CP/M 2.2](cpm22.md) goes on from there.
@@ -99,7 +99,7 @@ Disks page again. As there are built-in disks on the card, it asks:
 - **Y** replaces all of them. Changes to them, and files you saved on them,
   are lost; disks with other names are left alone. Copy anything you want
   to keep to a disk of your own first. A running CP/M stops when you leave
-  SET-UP: boot it again with Return.
+  SET-UP: **F11** boots it again.
 - **N** writes only those that are missing, such as one you deleted. CP/M
   carries on.
 - **Esc** does nothing.
@@ -113,7 +113,7 @@ Drive sets that are already there are never replaced.
 
 | The panel says | Meaning |
 |---|---|
-| `No SD card found` | none was there at power-on or at the last **C** in the monitor |
+| `No SD card found` | none was there at power-on or at the last **C** |
 | `No FAT file system on the card` | the card must be [formatted](#2-format-it-if-needed) first |
 | `... could not be (card full?)` | the card is full or failing. Delete what you do not need, then **I** and **N** for the rest |
 | `The card could not be formatted` | the card did not take the writes: try it in a PC, or another card |

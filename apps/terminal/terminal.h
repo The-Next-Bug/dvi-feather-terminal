@@ -6,7 +6,7 @@
 //   and the main loop;
 // - setup_glue.c: the board for SET-UP and its panels, whose flow is
 //   portable (setupflow.h), and the demo screen;
-// - cpm_glue.c: CP/M mode, the Z80 machine's and the monitor's platforms;
+// - cpm_glue.c: CP/M mode, the Z80 machine's platform, its start and stops;
 // - hwinfo_glue.c: the machine's hardware information (port 12);
 // - status.c: the status line (terminal, CP/M, debug);
 // - input_glue.c: keys from the USB keyboard;
@@ -20,11 +20,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "cpmboot.h"
 #include "cpmdisks.h"
 #include "crash.h"
 #include "hwlist.h"
 #include "machine.h"
-#include "monitor.h"
 #include "screen.h"
 #include "settings.h"
 #include "setupflow.h"
@@ -70,11 +70,11 @@ void draw_demo(unsigned cols, const char *what);
 // ---- cpm_glue.c ----
 
 // The Z80 machine (CP/M mode). Keys are queued here and handed to the CPU
-// or the monitor from the main loop, never from inside the USB stack.
+// or the start screen from the main loop, never from inside the USB stack.
 typedef struct {
 	bool on;      // Mode was CP/M at power-on
-	bool running; // the CPU runs; otherwise the monitor has the console
-	bool reset_requested; // F11, from inside the USB stack
+	bool running; // the CPU runs; otherwise it stopped, or the start screen is up (cpmboot.h)
+	bool reset_requested; // F11, from inside the USB stack, or SET-UP's W
 	uint8_t keys[CPM_KEY_QUEUE];
 	unsigned key_head, key_tail;
 	uint32_t khz; // last measured emulated clock
@@ -85,9 +85,10 @@ typedef struct {
 
 extern cpm_state_t cpm;
 extern const machine_platform_t cpm_platform;
-extern const monitor_platform_t cpm_monitor;
+extern cpmboot_config_t cpm_start; // main.c gives the texts
 
 void cpm_step(void);
+void cpm_setup_closed(bool reset, bool restart);
 
 // ---- hwinfo_glue.c ----
 

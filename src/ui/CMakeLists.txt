@@ -2,7 +2,7 @@
 # SET-UP panel (setup.c), how it runs with its panels over the terminal (setupflow.c, bd c0e.12.6),
 # and its Video (videopanel.c), Drives (drivepanel.c), Clock
 # (clockpanel.c), Printer (printpanel.c), Telnet (telnetpanel.c) and firmware update (fwpanel.c) panels, the CP/M machine's
-# monitor (monitor.c) and the startup demo (demo.c), the list of the
+# start screen (cpmboot.c) and the startup demo (demo.c), the list of the
 # hardware found (hwlist.c, bd c0e.12.7), the shell around a guest program (shell.c: start screen, menu, update, disks, ROMs, with rompanel.c
 # and optionpanel.c, the program's own settings), and what they share:
 # the key decoder and the row drawing (panel.c, bd 3fc.3) and lists of rows
@@ -10,12 +10,12 @@
 # firmware keeps them in flash.
 add_library(dvt_ui STATIC
   clockpanel.c
+  cpmboot.c
   demo.c
   displayask.c
   drivepanel.c
   fwpanel.c
   hwlist.c
-  monitor.c
   optionpanel.c
   panel.c
   panelrows.c

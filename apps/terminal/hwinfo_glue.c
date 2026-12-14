@@ -48,7 +48,7 @@ static size_t memory_record(uint8_t *buf) {
 	// The PSRAM is mapped at 0x11000000, above the flash; SRAM at 0x20000000.
 	bool psram = bank1 && (uintptr_t)bank1 < 0x20000000u;
 	snprintf(text, sizeof text, "64 KB + %u x 48 KB banks%s", banks,
-		banks ? (psram ? " in PSRAM" : " in SRAM") : "");
+		!banks ? " (CP/M 3 needs one)" : psram ? " in PSRAM" : " in SRAM");
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "Z80 memory", text);
 }
 
@@ -139,17 +139,18 @@ static size_t flow_record(uint8_t *buf) {
 }
 
 static size_t sd_record(uint8_t *buf) {
-	char text[96];
-	sdcard_type_t type = sdcard_type();
-	if (type == SDCARD_NONE) {
+	char text[HWINFO_MAX];
+	const char *info = sdcard_info();
+	if (!info) {
 		return hwinfo_record(buf, HWINFO_ST_ABSENT, "SD card", "no card; " BOARD_SD_PINS_TEXT);
 	}
-	uint32_t mb = sdcard_blocks() / 2048;
-	snprintf(text, sizeof text, "%s, %lu.%lu GB; " BOARD_SD_PINS_TEXT, type == SDCARD_SDHC ? "SDHC/SDXC" : "SDSC",
-		(unsigned long)(mb / 1024), (unsigned long)(mb % 1024 * 10 / 1024));
-	if (cpm.on && !diskcard_mounted()) {
-		return hwinfo_record(buf, HWINFO_ST_PRESENT, "SD card", "no FAT file system on it: F12, D, F formats it");
+	if (cpm.on) {
+		diskcard_found(text, sizeof text); // with its file system
+	} else {
+		snprintf(text, sizeof text, "%s", info);
 	}
+	const size_t n = strlen(text);
+	snprintf(text + n, sizeof text - n, "; " BOARD_SD_PINS_TEXT);
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "SD card", text);
 }
 
@@ -165,11 +166,12 @@ static size_t usb_record(uint8_t *buf) {
 }
 
 static size_t stick_record(uint8_t *buf) {
-	usbmsc_status_t u = usbmsc_status();
-	if (u.mounted) {
-		return hwinfo_record(buf, HWINFO_ST_PRESENT, "USB stick", cpm.on ? "mounted (USB: to XLS, XPIP, XERA)" : "mounted");
-	}
-	return hwinfo_record(buf, HWINFO_ST_ABSENT, "USB stick", u.unusable ? "none usable (FAT only)" : "none");
+	char text[HWINFO_MAX];
+	usbmsc_stick(text, sizeof text);
+	const bool mounted = usbmsc_status().mounted;
+	const size_t n = strlen(text);
+	snprintf(text + n, sizeof text - n, "%s", mounted && cpm.on ? " (USB: to XLS, XPIP, XERA)" : "");
+	return hwinfo_record(buf, mounted ? HWINFO_ST_PRESENT : HWINFO_ST_ABSENT, "USB stick", text);
 }
 
 static size_t led_record(uint8_t *buf) {
@@ -282,7 +284,7 @@ size_t cpm_hwinfo(uint8_t item, uint8_t *buf) {
 // without it.
 bool hardware_row(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
 	static const uint8_t items[] = {HWINFO_CPU, HWINFO_PSRAM, HWINFO_VIDEO, HWINFO_RTC, HWINFO_SERIAL,
-		HWINFO_FLOW_CONTROL, HWINFO_MODEM, HWINFO_USB_HOST, HWINFO_USB_STICK, HWINFO_BELL, HWINFO_SD_CARD,
+		HWINFO_FLOW_CONTROL, HWINFO_MODEM, HWINFO_USB_HOST /* as devices */, HWINFO_USB_STICK, HWINFO_BELL, HWINFO_SD_CARD,
 		// the machine's
 		HWINFO_MEMORY, HWINFO_SOUND, HWINFO_PRINTER, HWINFO_DRIVES};
 	if (i == 0) {
@@ -292,6 +294,11 @@ bool hardware_row(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_T
 	}
 	if (i > sizeof items || (!cpm.on && items[i - 1] == HWINFO_MEMORY)) {
 		return false;
+	}
+	if (items[i - 1] == HWINFO_USB_HOST) {
+		strcpy(name, "USB devices");
+		usbmsc_devices(text, HWLIST_TEXT_MAX);
+		return true;
 	}
 	static uint8_t buf[HWINFO_MAX]; // status, name, text
 	if (cpm_hwinfo(items[i - 1], buf)) {

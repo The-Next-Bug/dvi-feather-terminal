@@ -78,19 +78,6 @@ static void test_escape(void) {
 	EXPECT(keys(&k, "A"), "b");
 }
 
-static void test_escape_at_once(void) {
-	panel_keys_t k = {.escape_at_once = true};
-	// The monitor's: ESC is Escape at once, its sequence still swallowed,
-	// and another byte after it is itself.
-	EXPECT(keys(&k, "\x1b"), "e");
-	EXPECT(keys(&k, "[A"), "u");
-	EXPECT(keys(&k, "\x1bx"), "eb");
-	EXPECT(keys(&k, "\x1b\x1b"), "ee");
-	CHECK(!panel_keys_tick(&k, 10000)); // no timeout
-	panel_keys_reset(&k);
-	CHECK(k.escape_at_once);
-}
-
 static void test_text_key(void) {
 	char t[5] = "";
 	CHECK_EQ(panel_text_key(t, 4, 0x7f, true), PANEL_TEXT_IGNORED); // nothing to take off
@@ -124,7 +111,6 @@ int main(void) {
 	RUN(test_cursor_keys);
 	RUN(test_editing_keys);
 	RUN(test_escape);
-	RUN(test_escape_at_once);
 	RUN(test_text_key);
 	RUN(test_step_choice);
 	return tests_done();

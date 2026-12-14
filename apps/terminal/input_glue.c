@@ -110,7 +110,7 @@ void keys_set_reset_key(void (*reset)(void *ctx)) {
 }
 
 // The terminal modes that change what keys send (none before it starts).
-// SET-UP and the CP/M monitor read keys as a VT100 in ANSI mode sends them
+// SET-UP and the CP/M start screen read keys as a VT100 in ANSI mode sends them
 // (ESC [ A ...), whatever the host has set: only the host's program gets
 // its own modes.
 void keyboard_poll(void) {
@@ -120,7 +120,7 @@ void keyboard_poll(void) {
 		modes.newline_mode = term.newline_mode;
 		modes.backspace_bs = term.backspace_bs;
 		if (setupflow.active || (cpm.on && !cpm.running)) {
-			// VT100 keys for SET-UP or the monitor
+			// VT100 keys for SET-UP or the start screen
 		} else if (term.personality == TERM_ADM3A) {
 			modes.adm3a = true;
 		} else {

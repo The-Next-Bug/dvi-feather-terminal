@@ -59,12 +59,9 @@ panel_key_t panel_keys_input(panel_keys_t *k, uint8_t c, uint32_t now_ms) {
 			return PANEL_KEY_NONE;
 		}
 		k->state = 0;
-		// ESC and something else: the Escape key (or Alt+key), unless the
-		// ESC already counted as one.
-		if (!k->escape_at_once) {
-			return PANEL_KEY_ESCAPE;
-		}
-	} else if (k->state == 2) {
+		return PANEL_KEY_ESCAPE; // ESC and something else: the Escape key, or Alt+key
+	}
+	if (k->state == 2) {
 		// Parameters (ESC [ 2 ~, ESC [ 1 ; 5 A) up to the final byte.
 		if (c >= 0x40 && c <= 0x7e) {
 			k->state = 0;
@@ -81,13 +78,13 @@ panel_key_t panel_keys_input(panel_keys_t *k, uint8_t c, uint32_t now_ms) {
 	if (c == 0x1b) {
 		k->state = 1;
 		k->esc_ms = now_ms;
-		return k->escape_at_once ? PANEL_KEY_ESCAPE : PANEL_KEY_NONE;
+		return PANEL_KEY_NONE;
 	}
 	return PANEL_KEY_BYTE;
 }
 
 bool panel_keys_tick(panel_keys_t *k, uint32_t now_ms) {
-	if (k->state == 1 && !k->escape_at_once && now_ms - k->esc_ms >= PANEL_ESC_TIMEOUT_MS) {
+	if (k->state == 1 && now_ms - k->esc_ms >= PANEL_ESC_TIMEOUT_MS) {
 		k->state = 0;
 		return true;
 	}

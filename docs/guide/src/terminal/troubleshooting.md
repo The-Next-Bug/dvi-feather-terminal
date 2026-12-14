@@ -27,9 +27,9 @@
   on the hub.
 - Up to three hubs are supported (the Frankless's own counts; a third is
   experimental, not yet tried on hardware). A fourth
-  shows on the monitor's `USB:` line as `0 (hub n port p) setting up`
+  shows in SET-UP's **H**, in the `USB devices` row, as `0 (hub n port p) setting up`
   for about 20 s, while devices plugged in meanwhile wait; then its port
-  is turned off and the line says `1 refused (too many hubs or devices)`.
+  is turned off and the row says `1 refused (too many)`.
   Unplugging it and plugging it in again tries it again.
 - The screen is blanked: the first key only wakes it.
 - `key ...` on the **debug serial** status line changes but the host
@@ -65,7 +65,7 @@ and any restart (with the devices it saw) are added, each line with the
 seconds since power-on; each power-on starts with a line giving the
 firmware and the time. Set it back to `off` to stop (the file stays). In
 terminal mode the card is mounted for the log; in CP/M mode it is written
-only while the monitor has the card mounted.
+only while the card is mounted.
 
 ## Crash reports
 

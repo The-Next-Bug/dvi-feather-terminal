@@ -11,7 +11,7 @@ static bool port_changed(const setup_t *u) {
 }
 
 static bool mode_changed(const setup_t *u) {
-	return u->values.mode != (u->machine_menu ? SETTINGS_MODE_CPM : SETTINGS_MODE_TERMINAL);
+	return u->values.mode != (u->with_machine ? SETTINGS_MODE_CPM : SETTINGS_MODE_TERMINAL);
 }
 
 static void row_of(void *ctx, unsigned line, panel_row_t *row) {
@@ -105,10 +105,10 @@ static setup_action_t enter(setup_t *u) {
 // SETUP_NONE: no key of the page's.
 static setup_action_t letter(setup_t *u, uint8_t c) {
 	switch (c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c) {
-	case 'm':
-		return u->machine_menu ? leave(u, SETUP_MACHINE) : SETUP_NONE;
+	case 'w':
+		return u->with_machine ? leave(u, SETUP_RESET) : SETUP_NONE;
 	case 'd':
-		return u->machine_menu ? SETUP_DRIVES : SETUP_NONE;
+		return u->with_machine ? SETUP_DRIVES : SETUP_NONE;
 	case 't':
 		return SETUP_DEMO;
 	case 'r':
@@ -124,7 +124,7 @@ static setup_action_t letter(setup_t *u, uint8_t c) {
 	case 'h':
 		return SETUP_HARDWARE;
 	case 'n':
-		return u->machine_menu ? SETUP_NONE : SETUP_TELNET; // for terminal mode's host
+		return u->with_machine ? SETUP_NONE : SETUP_TELNET; // for terminal mode's host
 	default:
 		return SETUP_NONE;
 	}
@@ -175,6 +175,6 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 		: u->leaving == SETUP_DIAL ? "Save the changes before dialing? Y / N, Esc: back"
 		: PANEL_ASK_SAVE;
 	panel_foot_draw(s, top, SETUP_ROWS, message, "Up/Down select  Left/Right change  F10 or S save  Esc leave  H hardware",
-		u->machine_menu ? "T demo  U update  R reboot  V video  C clock  P printer  D drives  M monitor"
+		u->with_machine ? "T demo  U update  R reboot  V video  C clock  P printer  D drives  W reset"
 		: "T demo  U update  R reboot  V video  C clock & sound  P printer  N telnet", fg, bg);
 }

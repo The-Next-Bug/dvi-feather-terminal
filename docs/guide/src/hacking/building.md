@@ -135,7 +135,7 @@ SET-UP's [Drives panel](../cpm/drives.md#the-drives-panel) is the CP/M
 machine's. It offers each drive the images it takes, and after a change
 to a fixed drive tells the program to restart the machine. A program with
 built-in disks gives the panel hooks to install them and to format the card
-(`drivepanel_program_t`; the CP/M machine's are in `src/ui/monitor.c`,
+(`drivepanel_program_t`; the CP/M machine's are in `src/ui/cpmboot.c`,
 those for the card in `src/disks/diskcard.c`).
 
 The machine's disk controller asks for a sector by track, side and
@@ -232,7 +232,7 @@ no longer needs the ROM files: a card changed later may lack them.
 
 The machine stands still while the menu or a panel is open: the program
 runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
-`src/disks/diskcard.c`, which the CP/M monitor uses too;
+`src/disks/diskcard.c`, which the CP/M machine uses too;
 `diskcard_problem` says why there is none. The shell knows the board only
 through `shell_platform_t`, so `test/test_shell.c` runs all of it on the
 host. No program uses the machine side yet.

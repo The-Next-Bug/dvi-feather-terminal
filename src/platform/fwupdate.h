@@ -1,7 +1,7 @@
 #ifndef FWUPDATE_H
 #define FWUPDATE_H
 
-// Firmware update from a UF2 file on the SD card (the monitor's U), in two
+// Firmware update from a UF2 file on the SD card (SET-UP's U), in two
 // phases, as the running program's const data (strings, fonts, tables) is
 // read from the very flash being replaced:
 //

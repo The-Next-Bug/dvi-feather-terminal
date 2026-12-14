@@ -360,18 +360,11 @@ int main(void) {
 		draw_status(&shown);
 	}
 
-	char banner[SCREEN_MAX_COLS + 1];
-	snprintf(banner, sizeof banner, "DVI Feather Terminal build %s (%s, %s)\r\n",
+	static char banner[SCREEN_MAX_COLS + 1];
+	snprintf(banner, sizeof banner, "DVI Feather Terminal build %s (%s, %s)",
 		TERM_BUILD_ID, TERM_BUILD_COMMIT, TERM_BUILD_DATE);
-	term_puts(&term, banner);
-	if (previous_crash) {
-		snprintf(banner, sizeof banner, "The last run ended with: %s\r\n", previous_crash);
-		term_puts(&term, banner);
-	}
 	if (cpm.on) {
 		// UART input before now was for the terminal, not the Z80.
-		term_puts(&term, "Z80 CP/M machine: " BOARD_UART_NAME " (GP" BOARD_STR(BOARD_UART_TX_PIN) "/GP" BOARD_STR(
-			BOARD_UART_RX_PIN) ") is its second serial port\r\n");
 #if PSRAM_BANKS
 		// The banks in the PSRAM: as many as fit, at most 15.
 		unsigned banks = (unsigned)(psram / MACHINE_BANK_SIZE);
@@ -379,33 +372,29 @@ int main(void) {
 			banks = MACHINE_MAX_BANKS;
 		}
 		machine_set_banks(extram_take(banks * MACHINE_BANK_SIZE), banks);
-		if (psram) {
-			snprintf(banner, sizeof banner, "Z80 banks: %u x 48K in PSRAM (%u KB found)\r\n", machine_banks(),
-				(unsigned)(psram / 1024));
-			term_puts(&term, banner);
-		}
 		// The RAM disk last (extram.h): the largest format in what is left.
 		// Blanking it takes a moment, so the new screen is drawn first: till
 		// then core 1 shows the raster as the logo left it (color blocks).
 		video_update(&screen);
 		drives_format_t ramdisk = drives_format_fit(extram_left());
 		drives_set_ramdisk(ramdisk ? extram_take(drives_geometry(ramdisk)->size) : NULL, ramdisk);
-		if (drives_ramdisk_format()) {
-			snprintf(banner, sizeof banner, "RAM disk: " DRIVES_RAMDISK ", %s in PSRAM, blank (lost at power-off)\r\n",
-				drives_geometry(drives_ramdisk_format())->name);
-			term_puts(&term, banner);
-		}
-		if (!psram) {
-			term_puts(&term, "No PSRAM found: the Z80 has no banks (CP/M 3 needs one)\r\n");
-		}
 #else
 		(void)psram;
 #endif
 		machine_init(&cpm_platform);
 		audio_attach_ay(true);
 		keys_set_reset_key(reset_key);
-		monitor_start(&cpm_monitor, true, to_ms_since_boot(get_absolute_time()));
+		cpm_start.title = banner;
+		cpm_start.crash = previous_crash;
+		cpmboot_init(&cpm_start, to_ms_since_boot(get_absolute_time()));
 	} else {
+		term_puts(&term, banner);
+		term_puts(&term, "\r\n");
+		if (previous_crash) {
+			term_puts(&term, "The last run ended with: ");
+			term_puts(&term, previous_crash);
+			term_puts(&term, "\r\n");
+		}
 		keys_set_reset_key(dial_key); // F11: the Telnet panel's Host row (bd xir.10)
 		term_puts(&term, BOARD_UART_PINS_TEXT);
 #if BOARD_HAS_RTSCTS

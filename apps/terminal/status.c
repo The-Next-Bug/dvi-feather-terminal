@@ -445,7 +445,7 @@ void draw_cpm_status(void) {
 		snprintf(text + n, sizeof text - n, " | %lu.%02lu MHz", (unsigned long)(cpm.khz / 1000),
 			(unsigned long)(cpm.khz % 1000 / 10));
 	} else {
-		snprintf(text + n, sizeof text - n, " | monitor");
+		snprintf(text + n, sizeof text - n, " | %s", cpmboot_shown() ? "start" : "stopped");
 	}
 	n = strlen(text);
 	// The WiFi modem, then the flow control on its line: "wifi RTS/CTS".

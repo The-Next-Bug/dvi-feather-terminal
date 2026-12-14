@@ -48,7 +48,7 @@ HDMI connector into one of two machines, chosen in [SET-UP](terminal/setup.md):
 
 - **Getting started**: the boards, flashing, wiring a host, displays.
 - **Using the terminal**: every feature of the terminal, one page each.
-- **The Z80 CP/M machine**: the monitor, disks, CP/M, and a help page for
+- **The Z80 CP/M machine**: how it starts, disks, CP/M, and a help page for
   each tool on the built-in disks.
 - **Programming interfaces**: escape sequences, the keys sent, the Z80's
   I/O ports and the protocols of the devices this firmware adds.

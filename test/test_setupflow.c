@@ -23,7 +23,7 @@ static uint32_t now;
 static uint8_t registers[32];
 static bool chip_attached, store_fails;
 static unsigned restarts, stores, applies, closes, modem_runs;
-static bool closed_menu, closed_changed, closed_restart;
+static bool closed_reset, closed_changed, closed_restart;
 
 static uint32_t clock_ms(void) {
 	return now;
@@ -123,9 +123,9 @@ static const setupflow_config_t config = {
 	.modem_open = modem_open,
 };
 
-static void closed(bool menu, bool changed, bool disks_gone) {
+static void closed(bool reset, bool changed, bool disks_gone) {
 	++closes;
-	closed_menu = menu;
+	closed_reset = reset;
 	closed_changed = changed;
 	closed_restart = disks_gone;
 }
@@ -256,29 +256,29 @@ static void test_leaving(void) {
 	CHECK(!setupflow.active);
 	CHECK_EQ(settings.newline, 1);
 
-	// M, in CP/M mode.
+	// W, in CP/M mode.
 	for (unsigned yes = 0; yes < 2; ++yes) {
 		start(&machine);
 		key(" ");
-		key("m");
+		key("w");
 		CHECK(setupflow.active && shows("Save the changes?"));
 		key(yes ? "y" : "n");
 		CHECK(!setupflow.active);
 		CHECK_EQ(stores, yes);
 		CHECK_EQ(closes, 1);
-		CHECK(closed_menu);
+		CHECK(closed_reset);
 	}
 	// Not after a save that failed on the way there.
 	start(&machine);
 	key(" ");
-	key("m");
+	key("w");
 	store_fails = true;
 	key("y");
 	CHECK(shows("Saving to flash failed") && shows("Not saved yet"));
 	store_fails = false;
 	key("s");
 	CHECK_EQ(closes, 1);
-	CHECK(!closed_menu);
+	CHECK(!closed_reset);
 }
 
 static void test_save_fails(void) {
@@ -399,7 +399,7 @@ static void test_display(void) {
 		CHECK(display != SETTINGS_DISPLAY_DEFAULT);
 		CHECK_EQ(display, setupflow.ui.values.display);
 		if (k < 2) {
-			key(k ? "m" : "\x1b");
+			key(k ? "w" : "\x1b");
 		} else {
 			setup_key();
 		}
@@ -540,11 +540,11 @@ static void test_machine(void) {
 	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
 	key("\x1b");
 	CHECK_EQ(closes, 1);
-	CHECK(!closed_menu && !closed_changed && !closed_restart);
+	CHECK(!closed_reset && !closed_changed && !closed_restart);
 	start(&machine);
-	key("m");
+	key("w");
 	CHECK_EQ(closes, 1);
-	CHECK(closed_menu && !closed_changed && !closed_restart);
+	CHECK(closed_reset && !closed_changed && !closed_restart);
 
 	static const drives_geometry_t geometry[] = {DRIVES_GEOMETRY("360 KB floppy", "360", 40, 2, 9, 512, 1, true)};
 	static const drives_slot_t slots[] = {{"A", DRIVES_TAKES(1), .unit = 0}};
@@ -572,7 +572,7 @@ static void test_machine(void) {
 	setupflow_setup_key();
 	setupflow_poll();
 	CHECK_EQ(closes, 1);
-	CHECK(!closed_menu && closed_changed && !closed_restart);
+	CHECK(!closed_reset && closed_changed && !closed_restart);
 	// Forgotten by the next time.
 	setupflow_open(false);
 	key("\x1b");

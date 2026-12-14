@@ -234,7 +234,7 @@ bool drives_load_config(void);
 // Named drive sets (bd f8w.6): SETS/<SET>.SET in the directory, a set of
 // images for the drives in DRIVES.CFG's form (A=CPM22, a line a drive, A= for
 // none), so they can be written on a PC too. SET-UP's Drives panel picks,
-// saves and removes them; the monitor only knows the current mounts.
+// saves and removes them; the machine only knows the current mounts.
 #define DRIVES_SETS_MAX 16 // sets drives_sets returns at most
 
 // A set name: 1-8 upper-case letters and digits.

@@ -44,7 +44,7 @@ static bool card_mounted(uint32_t now) {
 	if (fs->fs_type) {
 		return true;
 	}
-	// Mounted by the program (the CP/M monitor, which says why it could
+	// Mounted by the program (CP/M mode, whose start screen says why it could
 	// not), or by the log, at most every MOUNT_EVERY_MS.
 	if (!log_to.mount || (tried && (int32_t)(now - next_mount) < 0)) {
 		return false;
@@ -94,7 +94,7 @@ void usblog_poll(void) {
 		usbkbd_log_done(n);
 		return;
 	}
-	// The card not mounted yet (CP/M mode: until the monitor starts): the
+	// The card not mounted yet (CP/M mode: until the start screen is up): the
 	// text waits (what does not fit is noted as lost).
 	if (!card_mounted(now)) {
 		return;

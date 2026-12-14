@@ -1,5 +1,6 @@
 #include "usbmsc.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -25,7 +26,7 @@
 static usbvol_t vol;
 static FATFS fs;
 static bool activity;
-// For usbmsc_info: the last mount's FatFs result, or the sector size that
+// For usbmsc_stick: the last mount's FatFs result, or the sector size that
 // ruled it out.
 static FRESULT last_mount = FR_OK;
 static uint32_t last_sector;
@@ -84,99 +85,76 @@ bool usbmsc_activity(void) {
 	return a;
 }
 
-// usbmsc_info's text: entries added by add_entry, a line breaking before
-// one that would pass column 79 (the monitor at 80 columns, bd 9cj).
-#define INFO_WIDTH 79
-#define INFO_INDENT "\r\n         "
-
-static char info_text[384];
-static size_t info_n, info_line; // the length; where the current line starts
-
-static void add_entry(bool first, const char *entry) {
-	if (info_n >= sizeof info_text) {
-		return;
+// text with more at its end, after a comma if it is not the first; what does
+// not fit is cut.
+static void add(char *text, size_t n, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+static void add(char *text, size_t n, const char *fmt, ...) {
+	size_t len = strlen(text);
+	if (len) {
+		len += (size_t)snprintf(text + len, n - len, ", ");
 	}
-	if (!first) {
-		info_n += (size_t)snprintf(info_text + info_n, sizeof info_text - info_n, ",");
-	}
-	if (info_n - info_line + strlen(entry) > INFO_WIDTH && info_n < sizeof info_text) {
-		info_n += (size_t)snprintf(info_text + info_n, sizeof info_text - info_n, INFO_INDENT);
-		info_line = info_n - (sizeof INFO_INDENT - 3); // the indent counts, the CR LF not
-	}
-	if (info_n < sizeof info_text) {
-		info_n += (size_t)snprintf(info_text + info_n, sizeof info_text - info_n, "%s", entry);
+	if (len < n) {
+		va_list ap;
+		va_start(ap, fmt);
+		vsnprintf(text + len, n - len, fmt, ap);
+		va_end(ap);
 	}
 }
 
-const char *usbmsc_info(void) {
-	char *text = info_text;
-	const size_t size = sizeof info_text;
-	size_t n = (size_t)snprintf(text, size, "USB:     ");
-	info_n = n;
-	info_line = 0;
-	unsigned devices = 0;
-	char entry[48];
-	for (uint8_t a = 1; a <= CFG_TUH_DEVICE_MAX + CFG_TUH_HUB; ++a) {
-		uint16_t vid, pid;
-		if (!tuh_vid_pid_get(a, &vid, &pid)) {
-			continue;
-		}
-		const char *what = a > CFG_TUH_DEVICE_MAX ? (usbkbd_device_ready(a) ? "hub" : "hub setting up")
-			: tuh_msc_mounted(a) ? "stick" : !usbkbd_device_ready(a) ? "setting up" : "ready";
-		size_t e = (size_t)snprintf(entry, sizeof entry, " %u %04x:%04x %s", a, vid, pid, what);
-		// HID interfaces set up of those found: one stuck stops the device.
-		uint8_t hids = a <= CFG_TUH_DEVICE_MAX ? tuh_hid_instance_count(a) : 0, done = 0;
-		for (uint8_t i = 0; i < hids; ++i) {
-			done += tuh_hid_mounted(a, i);
-		}
-		if (hids && e < sizeof entry) {
-			snprintf(entry + e, sizeof entry - e, " HID %u/%u", done, hids);
-		}
-		add_entry(!devices, entry);
-		++devices;
-	}
+void usbmsc_devices(char *text, size_t n) {
+	text[0] = '\0';
+	// What is wrong first, as a long list is cut.
 	if (tuh_connected(0)) {
 		// Not given an address yet; one that stays so is past the limits
 		// (tusb_config.h) and holds up the rest until the watchdog
 		// refuses it (usbkbd.c refuse_dev0).
 		tuh_bus_info_t bus;
 		tuh_bus_info_get(0, &bus);
-		snprintf(entry, sizeof entry, " 0 (hub %u port %u) setting up", bus.hub_addr, bus.hub_port);
-		add_entry(!devices, entry);
-		++devices;
+		add(text, n, "0 (hub %u port %u) setting up", bus.hub_addr, bus.hub_port);
 	}
-	if (!devices) {
-		add_entry(true, " no devices");
-	}
-	n = info_n;
 	uint8_t hub, port;
-	unsigned refused = usbkbd_refused(&hub, &port);
-	if (refused && n < size) {
-		n += (size_t)snprintf(text + n, size - n,
-			"\r\n          %u refused (too many hubs or devices), last on hub %u port %u", refused, hub, port);
+	const unsigned refused = usbkbd_refused(&hub, &port);
+	if (refused) {
+		add(text, n, "%u refused (too many), last on hub %u port %u", refused, hub, port);
 	}
-	if (usbkbd_resets() && n < size) {
-		n += (size_t)snprintf(text + n, size - n, "\r\n          host restarted %u times (looked stuck)",
-			usbkbd_resets());
+	if (usbkbd_resets()) {
+		add(text, n, "host restarted %u times", usbkbd_resets());
 	}
-	if (n < size) {
-		usbmsc_status_t st = usbmsc_status();
-		if (st.mounted) {
-			n += (size_t)snprintf(text + n, size - n, "\r\n          USB: is the stick at %u, FAT%s, %lu MB",
-				vol.active, fs.fs_type == FS_FAT12 ? "12" : fs.fs_type == FS_FAT16 ? "16" : "32",
-				(unsigned long)(tuh_msc_get_block_count(vol.active, LUN) / 2048));
-		} else if (last_mount != FR_OK && last_sector != SECTOR) {
-			n += (size_t)snprintf(text + n, size - n,
-				"\r\n          last stick: %lu-byte sectors (512 needed)", (unsigned long)last_sector);
-		} else if (last_mount != FR_OK) {
-			n += (size_t)snprintf(text + n, size - n,
-				"\r\n          last stick: no FAT file system (FatFs error %d; exFAT?)", (int)last_mount);
+	for (uint8_t a = 1; a <= CFG_TUH_DEVICE_MAX + CFG_TUH_HUB; ++a) {
+		uint16_t vid, pid;
+		if (!tuh_vid_pid_get(a, &vid, &pid)) {
+			continue;
 		}
+		// HID interfaces set up of those found: one stuck stops the device.
+		const uint8_t hids = a <= CFG_TUH_DEVICE_MAX ? tuh_hid_instance_count(a) : 0;
+		uint8_t done = 0;
+		for (uint8_t i = 0; i < hids; ++i) {
+			done += tuh_hid_mounted(a, i);
+		}
+		char hid[16] = "";
+		if (done < hids) {
+			snprintf(hid, sizeof hid, " HID %u/%u", done, hids);
+		}
+		add(text, n, "%u %04x:%04x%s%s%s", a, vid, pid,
+			a > CFG_TUH_DEVICE_MAX ? " hub" : tuh_msc_mounted(a) ? " stick" : "",
+			usbkbd_device_ready(a) ? "" : " setting up", hid);
 	}
-	if (n < size) {
-		snprintf(text + n, size - n, "\r\n");
+	if (!text[0]) {
+		snprintf(text, n, "none");
 	}
-	return text;
+}
+
+void usbmsc_stick(char *text, size_t n) {
+	if (usbmsc_status().mounted) {
+		snprintf(text, n, "FAT%s, %lu MB", fs.fs_type == FS_FAT12 ? "12" : fs.fs_type == FS_FAT16 ? "16" : "32",
+			(unsigned long)(tuh_msc_get_block_count(vol.active, LUN) / 2048));
+	} else if (last_mount != FR_OK && last_sector != SECTOR) {
+		snprintf(text, n, "none usable: %lu-byte sectors (512 needed)", (unsigned long)last_sector);
+	} else if (last_mount != FR_OK) {
+		snprintf(text, n, "none usable: no FAT file system (error %d; exFAT?)", (int)last_mount);
+	} else {
+		snprintf(text, n, "none");
+	}
 }
 
 // ---- FatFs disk I/O for drive 1 (diskio.c) ----
