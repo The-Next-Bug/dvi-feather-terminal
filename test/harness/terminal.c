@@ -83,9 +83,10 @@ static const char *call_host(void) {
 	return call[0] ? call : NULL;
 }
 
-static const char *call_dial(const char *host) {
-	if (!host[0]) {
-		return "No host to dial";
+static const char *call_dial(const settings_t *s) {
+	const char *host = s->telnet_host;
+	if (strchr(host, '!')) {
+		return "Not that host";
 	}
 	char text[SETTINGS_HOST_MAX + 8];
 	int n = snprintf(text, sizeof text, "ATD\"%s\"\r", host);

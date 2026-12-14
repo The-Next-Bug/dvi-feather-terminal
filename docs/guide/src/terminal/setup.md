@@ -53,8 +53,8 @@ restart without saving.
 
 At once, and not undone by leaving: what is kept on the SD card (the
 [Drives panel](../cpm/drives.md#the-drives-panel)), and the clock's time.
-Exceptions until they follow: Return on the Modem panel's network, and Dial
-in the Telnet panel, save by themselves.
+An exception until it follows: Return on the Modem panel's network saves by
+itself.
 
 ## The settings
 

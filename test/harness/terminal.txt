@@ -171,18 +171,55 @@ key return
 expect "SET-UP  Telnet"
 type "bbs.example:23"
 key return
+expect "Save the changes before dialing? Y / N"
+absent "ATD"
+key esc
+expect "SET-UP  Telnet"
+expect "bbs.example:23"
+key return
+key n
 absent "SET-UP"
 wait "ATD" 100
 expect "bbs.example:23"
+key f11
+key return
+absent "SET-UP"
+# N saved nothing; Y does. Where it cannot be dialed the panel is back
+key f11
+expect "Host               "
+type "bbs!"
+key return
+key n
+expect "Not that host"
+expect "bbs!"
+key backspace 4
+type "bbs.example:24"
+key return
+key y
+absent "SET-UP"
+wait "example:24" 100
 key f12
 key n
 shot terminal-call
 key return
 expect "Hanging up"
 key n
-expect "bbs.example:23"
-key esc
-key esc
+expect "bbs.example:24"
+key down 2
+key return
+absent "SET-UP"
+key f11
+key return
+absent "SET-UP"
+# Kept only by Return: opened with F11 it leaves by way of the question
+key f11
+key down 4
+key up
+key space
+key return
+expect "Save the changes? Y / N, Esc: back"
+key n
+absent "SET-UP"
 
 # The firmware update: no card, no file
 key f12

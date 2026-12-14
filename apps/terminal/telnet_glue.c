@@ -49,6 +49,7 @@ static struct {
 	dialwatch_t watch;
 	uint32_t dialed_ms;
 	char host[SETTINGS_HOST_MAX + 1];
+	char type[SETTINGS_TYPE_MAX + 1];    // the Terminal type override it was dialed with
 	uint8_t hangup;                      // HANG_*
 	uint32_t at_ms;                      // the guard time's start
 } call;
@@ -163,7 +164,8 @@ void telnet_glue_poll(void) {
 		host_resets_seen = term.host_resets;
 		telnet_reset(&tn);
 	}
-	telnet_set_type(&tn, settings.telnet_type[0] ? settings.telnet_type : telnet_type_default());
+	const char *type = call.active ? call.type : settings.telnet_type;
+	telnet_set_type(&tn, type[0] ? type : telnet_type_default());
 	telnet_set_size(&tn, screen.cols, TERM_ROWS);
 	uint32_t now = to_ms_since_boot(get_absolute_time());
 #if WIFI_MODEM
@@ -179,20 +181,22 @@ void telnet_glue_poll(void) {
 	}
 }
 
-// ATD"host", telnet on for the call; or by settings.call_proto SSH,
-// ATDS"user:password@host" (telnet off). NULL: dialed, else why not.
-static const char *telnet_glue_dial(const char *host) {
+// ATD"host", telnet on for the call; or by call_proto SSH,
+// ATDS"user:password@host" (telnet off). NULL: dialed, else why not. s is
+// SET-UP's, which may not be saved.
+static const char *telnet_glue_dial(const settings_t *s) {
+	const char *host = s->telnet_host;
 	if (cpm.on || call.hangup != HANG_NONE || !host[0] || modem_glue_busy()) {
 		return "Not now: CP/M mode, a hang-up or the modem's start-up";
 	}
 	char cmd[SETTINGS_HOST_MAX + SETTINGS_SSH_USER_MAX + SETTINGS_SSH_PASSWORD_MAX + SETTINGS_TYPE_MAX + 32];
 	int n;
 #if TELNETPANEL_SSH
-	if (settings.call_proto == SETTINGS_PROTO_SSH) {
+	if (s->call_proto == SETTINGS_PROTO_SSH) {
 		if (!modem_glue_ssh_capable()) {
 			return "SSH needs the XH-C3F: the ESP-12F's Zimodem has none";
 		}
-		if (!telnetpanel_ssh_sendable(settings.ssh_user, settings.ssh_password, host)) {
+		if (!telnetpanel_ssh_sendable(s->ssh_user, s->ssh_password, host)) {
 			return "The SSH login cannot be sent (Telnet panel: User, Password)";
 		}
 		// The pty's terminal type (Zimodem's AT&S"41", also its telnet
@@ -200,11 +204,11 @@ static const char *telnet_glue_dial(const char *host) {
 		// asks for 80x24) first; then S: secure, with a user Zimodem's SSH
 		// client on port 22.
 		char type[SETTINGS_TYPE_MAX + 1];
-		if (!telnetpanel_ssh_term(settings.telnet_type, telnet_type_default(), type, sizeof type)) {
+		if (!telnetpanel_ssh_term(s->telnet_type, telnet_type_default(), type, sizeof type)) {
 			return "The Terminal type cannot be sent (a quote)";
 		}
 		n = snprintf(cmd, sizeof cmd, "AT&S\"41=%s\"\rAT&S\"43=%ux%u\"\rATDS\"%s:%s@%s\"\r", type,
-			(unsigned)screen.cols, (unsigned)TERM_ROWS, settings.ssh_user, settings.ssh_password, host);
+			(unsigned)screen.cols, (unsigned)TERM_ROWS, s->ssh_user, s->ssh_password, host);
 		call.ssh = true;
 		dialwatch_init(&call.watch, 2); // the two AT&S answers come first
 	} else
@@ -217,6 +221,7 @@ static const char *telnet_glue_dial(const char *host) {
 	call.dialing = true;
 	call.dialed_ms = to_ms_since_boot(get_absolute_time());
 	snprintf(call.host, sizeof call.host, "%s", host);
+	snprintf(call.type, sizeof call.type, "%s", s->telnet_type);
 	call.active = true;
 	telnet_glue_apply();
 	telnet_reset(&tn);

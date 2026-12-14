@@ -84,7 +84,7 @@ typedef struct {
 typedef struct {
 	const char *(*type)(void);             // the terminal type's name without an override
 	const char *(*call)(void);             // the host of the call that is up, NULL: none
-	const char *(*dial)(const char *host); // by the settings as saved; NULL: dialed, else why not
+	const char *(*dial)(const settings_t *s); // by s, saved or not; NULL: dialed, else why not
 	const char *(*hang_up)(void);
 } setupflow_telnet_t;
 
@@ -155,7 +155,7 @@ typedef struct {
 	bool saved_cursor;
 	uint8_t bell_heard, sound_heard, stereo_heard; // the levels and the layout last set
 	bool drives_changed, drives_restart; // since it was opened
-	bool telnet_direct;  // the Telnet panel opened by F11: its Escape leaves SET-UP too
+	bool telnet_direct;  // the Telnet panel opened by F11: leaving it leaves SET-UP too
 	uint8_t display; // the mode in use
 	displayask_t ask;
 	uint8_t ask_previous; // the mode before the question

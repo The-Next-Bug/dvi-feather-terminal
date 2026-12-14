@@ -32,6 +32,7 @@ static void row_of(void *ctx, unsigned line, panel_row_t *row) {
 void setup_open(setup_t *u, const settings_t *values) {
 	memset(u, 0, sizeof *u); // no second setup_t on the stack
 	u->values = u->opened = *values;
+	u->leaving = SETUP_CANCEL;
 	panel_rows_open(&u->rows, row_of, u, SETUP_ITEMS, 0);
 }
 
@@ -57,16 +58,22 @@ static setup_action_t leave(setup_t *u, setup_action_t action) {
 		return action;
 	}
 	u->asking = true;
-	u->to_machine = action == SETUP_MACHINE;
+	u->leaving = action;
 	return SETUP_REDRAW;
 }
 
 setup_action_t setup_leave(setup_t *u) {
 	if (u->asking) {
-		u->asking = u->to_machine = false;
-		return SETUP_REDRAW;
+		const bool dialing = u->leaving == SETUP_DIAL;
+		u->asking = false;
+		u->leaving = SETUP_CANCEL;
+		return dialing ? SETUP_HOST : SETUP_REDRAW;
 	}
 	return leave(u, SETUP_CANCEL);
+}
+
+setup_action_t setup_dial(setup_t *u) {
+	return leave(u, SETUP_DIAL);
 }
 
 static setup_action_t answer(setup_t *u, panel_answer_t a) {
@@ -76,7 +83,7 @@ static setup_action_t answer(setup_t *u, panel_answer_t a) {
 		return SETUP_SAVE;
 	case PANEL_ANSWER_NO:
 		u->asking = false;
-		return u->to_machine ? SETUP_MACHINE : SETUP_CANCEL;
+		return u->leaving;
 	case PANEL_ANSWER_BACK:
 		return setup_leave(u);
 	default:
@@ -163,6 +170,7 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 	}
 	const char *message = !u->asking ? u->rows.message
 		: restarts ? "Save the changes and restart the board? Y / N, Esc: back"
+		: u->leaving == SETUP_DIAL ? "Save the changes before dialing? Y / N, Esc: back"
 		: PANEL_ASK_SAVE;
 	panel_foot_draw(s, top, SETUP_ROWS, message, "Up/Down select  Left/Right change  F10 or S save  Esc leave",
 		u->machine_menu ? "T demo  U update  R reboot  V video  C clock  P printer  D drives  M monitor"

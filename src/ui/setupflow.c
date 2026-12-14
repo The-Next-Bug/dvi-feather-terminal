@@ -33,7 +33,7 @@ static_assert(DISPLAYASK_NONE == 0 && DISPLAYASK_REDRAW == SETUPFLOW_REDRAW, "se
 
 #define LATER(action) (1u << (action))
 #define ALL_LATER 0xffffu
-static_assert(SETUP_MODEM < 16 && DRIVEPANEL_LOOK_AGAIN < 16, "the actions fit setupflow_panel_t's later");
+static_assert(SETUP_HOST < 16 && DRIVEPANEL_LOOK_AGAIN < 16, "the actions fit setupflow_panel_t's later");
 
 static const setupflow_panel_t *panel_of(setupflow_id_t id);
 
@@ -269,19 +269,26 @@ static void restart(void) {
 	setupflow.config->restart();
 }
 
-// The SET-UP key: what the open panel changed is dropped, as with its Escape,
-// and then it is SET-UP's page's way out, which may ask.
+static void main_run(int action);
+
+// On SET-UP's page, from wherever this was: do what its way out (setup_leave,
+// setup_dial) came to, which may be to ask.
+static void way_out(setup_action_t action) {
+	setupflow.work = 0;
+	setupflow.panel = SETUPFLOW_MAIN;
+	if (action == SETUP_REDRAW) {
+		setupflow.ui.rows.message = NULL;
+		setupflow_draw();
+	} else {
+		main_run(action);
+	}
+}
+
+// The SET-UP key: what the open panel changed is dropped, as with its Escape.
 static void setup_key_leaves(void) {
 	close_firmware();
 	setupflow.leave = false;
-	setupflow.work = 0;
-	setupflow.panel = SETUPFLOW_MAIN;
-	if (setup_leave(&setupflow.ui) == SETUP_CANCEL) {
-		leave(false, false);
-	} else {
-		setupflow.ui.rows.message = NULL;
-		setupflow_draw();
-	}
+	way_out(setup_leave(&setupflow.ui));
 }
 
 // Save the edited settings and leave, using them; or restart, where they
@@ -291,8 +298,8 @@ static bool save_and_leave(void) {
 	const setupflow_config_t *c = setupflow.config;
 	settings_t *v = &setupflow.ui.values;
 	const bool restarts = setup_restarts(&setupflow.ui); // from a clean power-on (the WiFi modem: bd xir.17.3)
-	const bool menu = setupflow.ui.to_machine;
-	setupflow.ui.to_machine = false;
+	const bool menu = setupflow.ui.leaving == SETUP_MACHINE;
+	setupflow.ui.leaving = SETUP_CANCEL;
 	// The erase holds core 0 for tens of ms: say so first.
 	setupflow_main("Saving...");
 	c->show();
@@ -446,15 +453,11 @@ static int telnet_tick(uint32_t now_ms) {
 	return telnetpanel_tick(&setupflow.telnet, now_ms);
 }
 
-// direct: straight from the terminal, at the host (why: what went wrong
-// there), and back to it.
-static void open_telnet(bool direct, const char *why) {
-	if (!setupflow.active) {
-		setupflow_open(false);
-	}
+// At that row, or a call that is up. direct: straight from the terminal, and
+// back to it.
+static void open_telnet(bool direct, unsigned line) {
 	telnetpanel_open(&setupflow.telnet, &setupflow.ui.values,
-		setupflow.config->telnet->call() ? TELNETPANEL_CALL : direct ? TELNETPANEL_HOST : TELNETPANEL_MODE);
-	setupflow.telnet.message = why;
+		setupflow.config->telnet->call() ? TELNETPANEL_CALL : line);
 	setupflow.telnet_direct = direct;
 	show_panel(SETUPFLOW_TELNET);
 }
@@ -462,15 +465,26 @@ static void open_telnet(bool direct, const char *why) {
 // Back from it, to SET-UP's page or the terminal.
 static void leave_telnet(const char *message) {
 	if (setupflow.telnet_direct) {
-		leave(false, false);
+		way_out(setup_leave(&setupflow.ui));
 	} else {
 		setupflow_main(message);
 	}
 }
 
-// Its choices go into SET-UP's edited settings; Dial saves them (as SET-UP's
-// F10 does, with any other changes made there) and leaves SET-UP to show
-// the call. Opened directly, Return saves too (bd c0e.12.4: to ask instead).
+// SET-UP is left to show the call, which is made by the settings as edited,
+// saved or not. Where it cannot be: back at the host as typed.
+static void dial(void) {
+	const char *why = setupflow.config->telnet->dial(&setupflow.ui.values);
+	if (why) {
+		setupflow_open(false);
+		setupflow.telnet.rows.message = why; // still as it was left
+		setupflow.telnet_direct = true;
+		show_panel(SETUPFLOW_TELNET);
+	}
+}
+
+// Its choices go into SET-UP's edited settings; then, to dial or opened
+// directly, it is SET-UP's way out, which asks about what is not saved.
 static void telnet_run(int action) {
 	if (action == TELNETPANEL_CANCEL) {
 		leave_telnet(NULL);
@@ -489,15 +503,10 @@ static void telnet_run(int action) {
 	settings_set_ssh_user(u, v->ssh_user);
 	settings_set_ssh_password(u, v->ssh_password);
 #endif
-	if (action != TELNETPANEL_DIAL && !setupflow.telnet_direct) {
-		setupflow_main(NULL);
-		return;
-	}
-	if (save_and_leave() && action == TELNETPANEL_DIAL) {
-		const char *why = setupflow.config->telnet->dial(setupflow.config->settings->telnet_host);
-		if (why) {
-			open_telnet(true, why); // back at the host
-		}
+	if (action == TELNETPANEL_DIAL) {
+		way_out(setup_dial(&setupflow.ui));
+	} else {
+		leave_telnet(NULL);
 	}
 }
 
@@ -632,8 +641,19 @@ static void main_run(int action) {
 	const setupflow_config_t *c = setupflow.config;
 	const settings_t *v = &setupflow.ui.values;
 	switch (action) {
-	case SETUP_SAVE:
-		save_and_leave();
+	case SETUP_SAVE: {
+		const bool dialing = setupflow.ui.leaving == SETUP_DIAL;
+		if (save_and_leave() && dialing) {
+			dial();
+		}
+		break;
+	}
+	case SETUP_DIAL:
+		leave(false, false);
+		dial();
+		break;
+	case SETUP_HOST:
+		open_telnet(false, TELNETPANEL_HOST);
 		break;
 	case SETUP_CANCEL:
 		leave(false, false);
@@ -660,7 +680,7 @@ static void main_run(int action) {
 		show_panel(SETUPFLOW_PRINTER);
 		break;
 	case SETUP_TELNET:
-		open_telnet(false, NULL);
+		open_telnet(false, TELNETPANEL_MODE);
 		break;
 	case SETUP_MODEM:
 		if (c->modem) {
@@ -739,7 +759,8 @@ void setupflow_dial_key(void) {
 void setupflow_poll(void) {
 	if (setupflow.request != SETUPFLOW_NO_REQUEST && !setupflow.active) {
 		if (setupflow.request == SETUPFLOW_DIAL) {
-			open_telnet(true, NULL);
+			setupflow_open(false);
+			open_telnet(true, TELNETPANEL_HOST);
 		} else {
 			setupflow_open(false);
 		}

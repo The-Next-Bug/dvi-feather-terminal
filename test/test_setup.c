@@ -90,7 +90,7 @@ static void test_save_keys(void) {
 	CHECK_EQ(send("s", 0), SETUP_SAVE);
 	CHECK_EQ(send("S", 0), SETUP_SAVE);
 	CHECK_EQ(u.values.backspace, 0x7f);
-	CHECK(!u.to_machine);
+	CHECK_EQ(u.leaving, SETUP_CANCEL);
 	CHECK_EQ(send("\r", 0), SETUP_REDRAW);
 	CHECK(u.rows.message && strstr(u.rows.message, "F10 or S saves"));
 }
@@ -140,7 +140,7 @@ static void test_leaving_asks(void) {
 	CHECK_EQ(send("n", 4000), SETUP_CANCEL);
 	setup_leave(&u);
 	CHECK_EQ(send("Y", 4000), SETUP_SAVE);
-	CHECK(!u.to_machine);
+	CHECK_EQ(u.leaving, SETUP_CANCEL);
 
 	// M leaves too.
 	open_with(80);
@@ -152,12 +152,34 @@ static void test_leaving_asks(void) {
 	CHECK_EQ(send("n", 0), SETUP_MACHINE);
 	send("m", 0);
 	CHECK_EQ(send("y", 0), SETUP_SAVE);
-	CHECK(u.to_machine);
+	CHECK_EQ(u.leaving, SETUP_MACHINE);
 	send("m", 0);
 	setup_leave(&u);
-	CHECK(!u.to_machine);
+	CHECK_EQ(u.leaving, SETUP_CANCEL);
 	setup_leave(&u);
 	CHECK_EQ(send("n", 0), SETUP_CANCEL);
+}
+
+// To dial, for the Telnet panel: at once, or asked first; N dials too, and
+// Escape is back at the host.
+static void test_dialing_asks(void) {
+	open_with(80);
+	CHECK_EQ(setup_dial(&u), SETUP_DIAL);
+	send(" ", 0);
+	CHECK_EQ(setup_dial(&u), SETUP_REDRAW);
+	CHECK(u.asking);
+	static screen_t s;
+	screen_init(&s, 80, FG, BG);
+	setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
+	CHECK(row_contains(&s, SCREEN_ROWS - 5, "Save the changes before dialing? Y / N"));
+	CHECK_EQ(send("n", 0), SETUP_DIAL);
+	CHECK_EQ(setup_dial(&u), SETUP_REDRAW);
+	CHECK_EQ(send("y", 0), SETUP_SAVE);
+	CHECK_EQ(u.leaving, SETUP_DIAL);
+	CHECK_EQ(setup_dial(&u), SETUP_REDRAW);
+	CHECK_EQ(setup_leave(&u), SETUP_HOST);
+	CHECK(!u.asking);
+	CHECK_EQ(u.leaving, SETUP_CANCEL);
 }
 
 // A setting that restarts the board says so: its row, the page, the question.
@@ -629,25 +651,25 @@ static void test_telnet_panel(void) {
 	telnet_send("\x1b[D");
 	CHECK_EQ(tp.values.telnet, SETTINGS_TELNET_ON);
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_TYPE);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_TYPE);
 	telnet_send("vt102x \x7f");
 	CHECK(strcmp(tp.values.telnet_type, "vt102") == 0);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_APPLY);
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_HOST);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_HOST);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_REDRAW); // no host yet
-	CHECK(tp.message != NULL);
+	CHECK(tp.rows.message != NULL);
 	telnet_send("bbs.example.org:2323");
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_DIAL);
 	telnet_send("\x1b[B"); // User and Password skipped under telnet
-	CHECK_EQ(tp.line, TELNETPANEL_CALL);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_CALL);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_REDRAW); // no call
 	tp.call = "bbs.example.org:2323";
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_HANGUP);
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_PROTO); // round
+	CHECK_EQ(tp.rows.line, TELNETPANEL_PROTO); // round
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_MODE);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_MODE);
 	screen_init(&s, 80, FG, BG);
 	const unsigned top = SCREEN_ROWS - 1 - TELNETPANEL_ROWS;
 	tp.type_default = "VT52";
@@ -663,7 +685,7 @@ static void test_telnet_panel(void) {
 	CHECK(row_contains(&s, top + 3, "VT52 (Terminal type's)"));
 	// F11 opens at Host; Escape goes back.
 	telnetpanel_open(&tp, &v, TELNETPANEL_HOST);
-	CHECK_EQ(tp.line, TELNETPANEL_HOST);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_HOST);
 	CHECK_EQ(telnet_send("\x1b"), TELNETPANEL_NONE);
 	CHECK_EQ(telnetpanel_tick(&tp, TELNETPANEL_ESC_TIMEOUT_MS), TELNETPANEL_CANCEL);
 }
@@ -677,26 +699,26 @@ static void test_ssh_panel(void) {
 	settings_defaults(&v);
 	settings_set_telnet_host(&v, "shell.example.org");
 	telnetpanel_open(&tp, &v, TELNETPANEL_PROTO);
-	CHECK_EQ(tp.line, TELNETPANEL_PROTO);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_PROTO);
 	CHECK_EQ(telnet_send(" "), TELNETPANEL_REDRAW);
 	CHECK_EQ(tp.values.call_proto, SETTINGS_PROTO_SSH);
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_TYPE); // Telnet skipped
+	CHECK_EQ(tp.rows.line, TELNETPANEL_TYPE); // Telnet skipped
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_HOST);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_HOST);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_REDRAW); // no user yet
-	CHECK(strstr(tp.message, "user name") != NULL);
+	CHECK(strstr(tp.rows.message, "user name") != NULL);
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_USER);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_USER);
 	telnet_send("jo e"); // no spaces in a user
 	CHECK(strcmp(tp.values.ssh_user, "joe") == 0);
 	telnet_send("\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_PASSWORD);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_PASSWORD);
 	telnet_send("se cret\"x\x7f\x7f");
 	CHECK(strcmp(tp.values.ssh_password, "se cret") == 0);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_APPLY);
 	telnet_send("\x1b[A\x1b[A");
-	CHECK_EQ(tp.line, TELNETPANEL_HOST);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_HOST);
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_DIAL);
 	tp.type_default = "VT52";
 	screen_init(&s, 80, FG, BG);
@@ -712,11 +734,11 @@ static void test_ssh_panel(void) {
 	CHECK(row_contains(&s, top + 9, "AT&S"));
 	// A password with an @ cannot be sent; the user's : neither.
 	telnet_send("\x1b[B\x1b[B");
-	CHECK_EQ(tp.line, TELNETPANEL_PASSWORD);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_PASSWORD);
 	telnet_send("@");
 	telnet_send("\x1b[A\x1b[A");
 	CHECK_EQ(telnet_send("\r"), TELNETPANEL_REDRAW);
-	CHECK(strstr(tp.message, "cannot take") != NULL);
+	CHECK(strstr(tp.rows.message, "cannot take") != NULL);
 	CHECK(telnetpanel_ssh_sendable("joe", "a b:c", "host:2222"));
 	CHECK(!telnetpanel_ssh_sendable("", "pw", "host"));
 	CHECK(!telnetpanel_ssh_sendable("jo:e", "pw", "host"));
@@ -732,7 +754,7 @@ static void test_ssh_panel(void) {
 	// Opened at Telnet under SSH: the next row it uses.
 	v = tp.values; // open clears tp first
 	telnetpanel_open(&tp, &v, TELNETPANEL_MODE);
-	CHECK_EQ(tp.line, TELNETPANEL_TYPE);
+	CHECK_EQ(tp.rows.line, TELNETPANEL_TYPE);
 }
 
 // USB log is SET-UP's last row: off unless saved, or the SD card.
@@ -1389,6 +1411,7 @@ int main(void) {
 	RUN(test_down_selects_next_setting);
 	RUN(test_save_keys);
 	RUN(test_leaving_asks);
+	RUN(test_dialing_asks);
 	RUN(test_restart_said);
 	RUN(test_lone_escape_cancels_after_timeout);
 	RUN(test_escape_then_other_key_cancels);

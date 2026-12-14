@@ -4,14 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-// The text starts inside the box (screen_frame).
-#define LEFT PANEL_LEFT
-#define NAME_WIDTH 16
-#define VALUE_COL (LEFT + 3 + NAME_WIDTH)
-
-#define MODE_FIELD offsetof(settings_t, telnet)
-#define PROTO_FIELD offsetof(settings_t, call_proto)
-
 bool telnetpanel_ssh_sendable(const char *user, const char *password, const char *host) {
 	return user[0] && host[0] && !strpbrk(user, "@:\",") && !strpbrk(password, "@\",") && !strchr(host, '"');
 }
@@ -37,126 +29,109 @@ static bool ssh(const telnetpanel_t *p) {
 	return TELNETPANEL_SSH && p->values.call_proto == SETTINGS_PROTO_SSH;
 }
 
-// Whether a row is there (built in) and used by the protocol chosen.
-static bool usable(const telnetpanel_t *p, unsigned line) {
-	switch (line) {
-	case TELNETPANEL_PROTO:
-		return TELNETPANEL_SSH;
-	case TELNETPANEL_MODE:
-		return !ssh(p);
-	case TELNETPANEL_USER:
-	case TELNETPANEL_PASSWORD:
-		return ssh(p);
-	default:
-		return true;
+// The personality's name, without an override; SSH's pty takes it in lower
+// case (terminfo's names).
+static const char *by_type(telnetpanel_t *p) {
+	const char *type = p->type_default ? p->type_default : "VT100";
+	char shown[SETTINGS_TYPE_MAX + 1];
+	if (!ssh(p) || !telnetpanel_ssh_term("", type, shown, sizeof shown)) {
+		snprintf(shown, sizeof shown, "%s", type);
 	}
+	snprintf(p->by_type, sizeof p->by_type, "%s (Terminal type's)", shown);
+	return p->by_type;
 }
 
-static void select_line(telnetpanel_t *p, int dir) {
-	do {
-		p->line = (p->line + TELNETPANEL_LINES + (unsigned)dir) % TELNETPANEL_LINES;
-	} while (!usable(p, p->line));
+static const char *call_text(telnetpanel_t *p) {
+	if (!p->call) {
+		return "none";
+	}
+	snprintf(p->call_text, sizeof p->call_text, "%.24s (Return hangs up)", p->call);
+	return p->call_text;
+}
+
+#if TELNETPANEL_SSH
+static bool spaces_too(uint8_t c) {
+	return c >= 0x20 && c < 0x7f;
+}
+
+static void login_row(telnetpanel_t *p, bool user, panel_row_t *row) {
+	if (!ssh(p)) {
+		*row = (panel_row_t){.kind = PANEL_ROW_OWN, .fixed = "(SSH only)"};
+	} else if (user) {
+		*row = (panel_row_t){.kind = PANEL_ROW_TEXT, .text = p->values.ssh_user, .max = SETTINGS_SSH_USER_MAX,
+			.full = "The user name is at its longest"};
+	} else {
+		*row = (panel_row_t){.kind = PANEL_ROW_SECRET, .text = p->values.ssh_password,
+			.max = SETTINGS_SSH_PASSWORD_MAX, .accept = spaces_too, .full = "The password is at its longest"};
+	}
+	row->name = user ? "User" : "Password";
+	row->none = "(none)";
+}
+#endif
+
+static void row_of(void *ctx, unsigned line, panel_row_t *row) {
+	telnetpanel_t *p = ctx;
+	switch (line) {
+	case TELNETPANEL_PROTO:
+		if (TELNETPANEL_SSH) {
+			panel_row_setting(row, &p->values, offsetof(settings_t, call_proto));
+		}
+		break;
+	case TELNETPANEL_MODE:
+		panel_row_setting(row, &p->values, offsetof(settings_t, telnet));
+		if (ssh(p)) {
+			row->kind = PANEL_ROW_OWN;
+			row->fixed = "off (SSH)";
+		}
+		break;
+	case TELNETPANEL_TYPE:
+		*row = (panel_row_t){.kind = PANEL_ROW_TEXT, .name = "Terminal type", .text = p->values.telnet_type,
+			.max = SETTINGS_TYPE_MAX, .none = by_type(p), .full = "The terminal type is at its longest"};
+		break;
+	case TELNETPANEL_HOST:
+		*row = (panel_row_t){.kind = PANEL_ROW_TEXT, .name = "Host", .text = p->values.telnet_host,
+			.max = SETTINGS_HOST_MAX, .none = "(none)", .full = "The host is at its longest"};
+		break;
+#if TELNETPANEL_SSH
+	case TELNETPANEL_USER:
+	case TELNETPANEL_PASSWORD:
+		login_row(p, line == TELNETPANEL_USER, row);
+		break;
+#endif
+	case TELNETPANEL_CALL:
+		*row = (panel_row_t){.kind = PANEL_ROW_ACTION, .name = "Call", .note = call_text(p)};
+		break;
+	default:
+		break;
+	}
 }
 
 void telnetpanel_open(telnetpanel_t *p, const settings_t *values, unsigned line) {
 	memset(p, 0, sizeof *p);
 	p->values = *values;
-	p->line = line < TELNETPANEL_LINES ? line : TELNETPANEL_PROTO;
-	if (!usable(p, p->line)) {
-		select_line(p, 1);
-	}
-}
-
-static void change(telnetpanel_t *p, int step) {
-	if (p->line != TELNETPANEL_MODE && p->line != TELNETPANEL_PROTO) {
-		return;
-	}
-	panel_step_choice(&p->values, p->line == TELNETPANEL_PROTO ? PROTO_FIELD : MODE_FIELD, step);
-}
-
-static telnetpanel_action_t cursor_key(telnetpanel_t *p, panel_key_t key) {
-	switch (key) {
-	case PANEL_KEY_UP:
-		select_line(p, -1);
-		return TELNETPANEL_REDRAW;
-	case PANEL_KEY_DOWN:
-		select_line(p, 1);
-		return TELNETPANEL_REDRAW;
-	case PANEL_KEY_RIGHT:
-	case PANEL_KEY_LEFT:
-		change(p, key == PANEL_KEY_RIGHT ? 1 : -1);
-		return TELNETPANEL_REDRAW;
-	default:
-		return TELNETPANEL_NONE;
-	}
-}
-
-// A row's text and its longest, NULL for a row without one.
-static char *text_of(telnetpanel_t *p, size_t *max, const char **full) {
-	switch (p->line) {
-	case TELNETPANEL_TYPE:
-		*max = SETTINGS_TYPE_MAX;
-		*full = "The terminal type is at its longest";
-		return p->values.telnet_type;
-	case TELNETPANEL_HOST:
-		*max = SETTINGS_HOST_MAX;
-		*full = "The host is at its longest";
-		return p->values.telnet_host;
-#if TELNETPANEL_SSH
-	case TELNETPANEL_USER:
-		*max = SETTINGS_SSH_USER_MAX;
-		*full = "The user name is at its longest";
-		return p->values.ssh_user;
-	case TELNETPANEL_PASSWORD:
-		*max = SETTINGS_SSH_PASSWORD_MAX;
-		*full = "The password is at its longest";
-		return p->values.ssh_password;
-#endif
-	default:
-		return NULL;
-	}
-}
-
-// A key on a text row: printable characters added at the end (spaces only
-// in the password), Backspace takes the last off.
-static telnetpanel_action_t text_key(telnetpanel_t *p, uint8_t c) {
-	size_t max;
-	const char *full;
-	char *t = text_of(p, &max, &full);
-	if (!t) {
-		return TELNETPANEL_NONE;
-	}
-	switch (panel_text_key(t, max, c, c > (p->line == TELNETPANEL_PASSWORD ? 0x1f : 0x20) && c < 0x7f)) {
-	case PANEL_TEXT_CHANGED:
-		return TELNETPANEL_REDRAW;
-	case PANEL_TEXT_FULL:
-		p->message = full;
-		return TELNETPANEL_REDRAW;
-	default:
-		return TELNETPANEL_NONE;
-	}
+	panel_rows_open(&p->rows, row_of, p, TELNETPANEL_LINES, line);
 }
 
 static telnetpanel_action_t enter(telnetpanel_t *p) {
-	if (p->line == TELNETPANEL_HOST) {
+	if (p->rows.line == TELNETPANEL_HOST) {
 		if (!p->values.telnet_host[0]) {
-			p->message = ssh(p) ? "Type the host to dial: name or address, :port if not 22"
+			p->rows.message = ssh(p) ? "Type the host to dial: name or address, :port if not 22"
 				: "Type the host to dial: name or address, :port if not 23";
 			return TELNETPANEL_REDRAW;
 		}
 #if TELNETPANEL_SSH
 		if (ssh(p) && !telnetpanel_ssh_sendable(p->values.ssh_user, p->values.ssh_password,
 			p->values.telnet_host)) {
-			p->message = !p->values.ssh_user[0] ? "Type the user name first (the User row)"
+			p->rows.message = !p->values.ssh_user[0] ? "Type the user name first (the User row)"
 				: "Zimodem cannot take @ : \" , in the user, @ \" , in the password, \" in the host";
 			return TELNETPANEL_REDRAW;
 		}
 #endif
 		return TELNETPANEL_DIAL;
 	}
-	if (p->line == TELNETPANEL_CALL) {
+	if (p->rows.line == TELNETPANEL_CALL) {
 		if (!p->call) {
-			p->message = "No call: dial from the Host row";
+			p->rows.message = "No call: dial from the Host row";
 			return TELNETPANEL_REDRAW;
 		}
 		return TELNETPANEL_HANGUP;
@@ -165,126 +140,49 @@ static telnetpanel_action_t enter(telnetpanel_t *p) {
 }
 
 telnetpanel_action_t telnetpanel_input(telnetpanel_t *p, uint8_t c, uint32_t now_ms) {
-	bool had_message = p->message != NULL;
-	p->message = NULL;
-	telnetpanel_action_t action = TELNETPANEL_NONE;
-	panel_key_t key = panel_keys_input(&p->keys, c, now_ms);
-	if (key == PANEL_KEY_ESCAPE) {
+	const panel_rows_event_t event = panel_rows_input(&p->rows, c, now_ms);
+	if (event == PANEL_ROWS_ESCAPE) {
 		return TELNETPANEL_CANCEL;
 	}
-	if (key != PANEL_KEY_BYTE) {
-		action = cursor_key(p, key);
-	} else if (panel_is_enter(c)) {
+	if (event == PANEL_ROWS_ENTER) {
 		return enter(p);
-	} else if (p->line == TELNETPANEL_TYPE || p->line == TELNETPANEL_HOST || p->line == TELNETPANEL_USER ||
-		p->line == TELNETPANEL_PASSWORD) {
-		action = text_key(p, c);
-	} else if (c == ' ') {
-		change(p, 1);
-		action = TELNETPANEL_REDRAW;
 	}
-	return action == TELNETPANEL_NONE && had_message ? TELNETPANEL_REDRAW : action;
+	return panel_rows_redraw(&p->rows, event) ? TELNETPANEL_REDRAW : TELNETPANEL_NONE;
 }
 
 telnetpanel_action_t telnetpanel_tick(telnetpanel_t *p, uint32_t now_ms) {
-	return panel_keys_tick(&p->keys, now_ms) ? TELNETPANEL_CANCEL : TELNETPANEL_NONE;
-}
-
-// A text row: the text, or what stands for none, a block cursor while
-// selected.
-static void draw_text(const telnetpanel_t *p, screen_t *s, unsigned row, unsigned line, const char *name,
-	const char *text, const char *none, uint8_t fg, uint8_t bg) {
-	bool on = p->line == line;
-	panel_draw_name(s, row, name, on, fg, bg);
-	panel_draw_text(s, VALUE_COL + 1, row, text, none, on, fg, bg);
-}
-
-// A choice row: the field's choices, the one set in reverse.
-static void draw_choices(const telnetpanel_t *p, screen_t *s, unsigned row, size_t field, unsigned line, uint8_t fg,
-	uint8_t bg) {
-	const settings_field_t *it = &settings_fields[field];
-	panel_draw_name(s, row, it->name, p->line == line, fg, bg);
-	unsigned col = VALUE_COL;
-	uint8_t set = ((const uint8_t *)&p->values)[field]; // one byte per field (settings_field)
-	for (unsigned c = 0; c < it->n_choices; ++c) {
-		col = panel_draw_choice(s, col, row, it->labels[c], it->values[c] == set, fg, bg);
-	}
-}
-
-// A row the protocol does not use: its name and why.
-static void draw_unused(screen_t *s, unsigned row, const char *name, const char *why, uint8_t fg, uint8_t bg) {
-	panel_draw_name(s, row, name, false, fg, bg);
-	screen_puts(s, VALUE_COL + 1, row, why, fg, bg);
+	return panel_rows_tick(&p->rows, now_ms) == PANEL_ROWS_ESCAPE ? TELNETPANEL_CANCEL : TELNETPANEL_NONE;
 }
 
 void telnetpanel_draw(const telnetpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
 	screen_frame(s, top, TELNETPANEL_ROWS,
 		TELNETPANEL_SSH ? "SET-UP  Telnet and SSH (through a Zimodem)" : "SET-UP  Telnet (through a Zimodem)", fg, bg,
 		border);
-	char text[SCREEN_MAX_COLS + 1];
-	bool is_ssh = ssh(p);
 	unsigned row = top + 1;
-
-	if (TELNETPANEL_SSH) {
-		draw_choices(p, s, row++, PROTO_FIELD, TELNETPANEL_PROTO, fg, bg);
+	for (unsigned line = 0; line < TELNETPANEL_LINES; ++line) {
+		const bool login = line == TELNETPANEL_PROTO || line == TELNETPANEL_USER || line == TELNETPANEL_PASSWORD;
+		if (TELNETPANEL_SSH || !login) {
+			panel_rows_draw(&p->rows, s, line, row++, fg, bg);
+		}
 	}
-	// The personality's name when there is no override; SSH's pty takes
-	// it in lower case (terminfo's names).
-	const char *type_default = p->type_default ? p->type_default : "VT100";
-	char shown[SETTINGS_TYPE_MAX + 1];
-	if (!is_ssh || !telnetpanel_ssh_term("", type_default, shown, sizeof shown)) {
-		snprintf(shown, sizeof shown, "%s", type_default);
-	}
-	char by_type[SETTINGS_TYPE_MAX + 24];
-	snprintf(by_type, sizeof by_type, "%s (Terminal type's)", shown);
-	if (is_ssh) {
-		draw_unused(s, row++, settings_fields[MODE_FIELD].name, "off (SSH)", fg, bg);
-	} else {
-		draw_choices(p, s, row++, MODE_FIELD, TELNETPANEL_MODE, fg, bg);
-	}
-	draw_text(p, s, row++, TELNETPANEL_TYPE, "Terminal type", p->values.telnet_type, by_type, fg, bg);
-	draw_text(p, s, row++, TELNETPANEL_HOST, "Host", p->values.telnet_host, "(none)", fg, bg);
-#if TELNETPANEL_SSH
-	if (is_ssh) {
-		draw_text(p, s, row++, TELNETPANEL_USER, "User", p->values.ssh_user, "(none)", fg, bg);
-		char stars[SETTINGS_SSH_PASSWORD_MAX + 1];
-		size_t n = strlen(p->values.ssh_password);
-		memset(stars, '*', n);
-		stars[n] = '\0';
-		draw_text(p, s, row++, TELNETPANEL_PASSWORD, "Password", stars, "(none)", fg, bg);
-	} else {
-		draw_unused(s, row++, "User", "(SSH only)", fg, bg);
-		draw_unused(s, row++, "Password", "(SSH only)", fg, bg);
-	}
-#endif
-	panel_draw_name(s, row, "Call", p->line == TELNETPANEL_CALL, fg, bg);
-	if (p->call) {
-		snprintf(text, sizeof text, "%.24s (Return hangs up)", p->call);
-	} else {
-		snprintf(text, sizeof text, "none");
-	}
-	screen_puts(s, VALUE_COL + 1, row, text, fg, bg);
-
-	row += 2;
-	if (is_ssh) {
-		screen_puts(s, LEFT, row++, "   Return on Host: AT&S\"41=type\", AT&S\"43=COLSx24\", ATDS\"user:pass@host\":", fg,
+	++row;
+	if (ssh(p)) {
+		screen_puts(s, PANEL_LEFT + 3, row++, "Return on Host: AT&S\"41=type\", AT&S\"43=COLSx24\", ATDS\"user:pass@host\":",
+			fg, bg);
+		screen_puts(s, PANEL_LEFT + 3, row++, "SSH to port 22 unless host:port, a pty of the Terminal type (lower", fg,
 			bg);
-		screen_puts(s, LEFT, row++, "   SSH to port 22 unless host:port, a pty of the Terminal type (lower", fg, bg);
-		screen_puts(s, LEFT, row++, "   case) and size. XH-C3F only (the ESP-12F's has none). F11 comes here.", fg, bg);
-	} else {
-		screen_puts(s, LEFT, row++, "   Return on Host: ATD\"host\" from the modem's AT prompt, raw TCP,", fg, bg);
-		screen_puts(s, LEFT, row++, "   telnet on for the call (window size, terminal type). F11 comes here.", fg,
+		screen_puts(s, PANEL_LEFT + 3, row++, "case) and size. XH-C3F only (the ESP-12F's has none). F11 comes here.", fg,
 			bg);
-		screen_puts(s, LEFT, row++,
-			p->values.telnet == SETTINGS_TELNET_AUTO ? "   Auto: telnet once the host negotiates; a plain host is unchanged"
-			: p->values.telnet == SETTINGS_TELNET_ON ? "   On: every 0xFF from the host starts a telnet command"
-			: "   Off: the host's bytes as they come, except during a call dialed here", fg, bg);
+	} else {
+		screen_puts(s, PANEL_LEFT + 3, row++, "Return on Host: ATD\"host\" from the modem's AT prompt, raw TCP,", fg, bg);
+		screen_puts(s, PANEL_LEFT + 3, row++, "telnet on for the call (window size, terminal type). F11 comes here.", fg,
+			bg);
+		screen_puts(s, PANEL_LEFT + 3, row++,
+			p->values.telnet == SETTINGS_TELNET_AUTO ? "Auto: telnet once the host negotiates; a plain host is unchanged"
+			: p->values.telnet == SETTINGS_TELNET_ON ? "On: every 0xFF from the host starts a telnet command"
+			: "Off: the host's bytes as they come, except during a call dialed here", fg, bg);
 	}
-	if (p->message) {
-		screen_puts(s, LEFT + 3, top + TELNETPANEL_ROWS - 4, p->message, fg, bg);
-	}
-	screen_puts(s, LEFT, top + TELNETPANEL_ROWS - 3,
-		" Up/Down row   Left/Right/Space choice   Text rows: type, Backspace", fg, bg);
-	screen_puts(s, LEFT, top + TELNETPANEL_ROWS - 2,
-		" Return keep (Host: save and dial; Call: hang up)   Esc back", fg, bg);
+	panel_foot_draw(s, top, TELNETPANEL_ROWS, p->rows.message,
+		"Up/Down row   Left/Right/Space choice   Text rows: type, Backspace",
+		"Return keep the choices (Host: and dial; Call: hang up)   Esc back", fg, bg);
 }

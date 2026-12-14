@@ -40,7 +40,7 @@
 typedef enum {
 	SETUP_NONE,   // nothing changed
 	SETUP_REDRAW, // the panel changed
-	SETUP_SAVE,   // F10, S, or the question's Y: save values and leave, with to_machine for the machine's menu
+	SETUP_SAVE,   // F10, S, or the question's Y: save values and leave, for what leaving says
 	SETUP_CANCEL, // leave without saving: Escape without changes, or the question's N
 	SETUP_MACHINE, // M (with machine_menu): leave for the Z80 machine's menu
 	SETUP_DRIVES,  // D (with machine_menu): the Drives panel (drivepanel.h)
@@ -52,6 +52,8 @@ typedef enum {
 	SETUP_PRINTER,  // P: the Printer panel (printpanel.h)
 	SETUP_TELNET,   // N, terminal mode only: the Telnet panel (telnetpanel.h)
 	SETUP_MODEM,    // Return on the Port row while the WiFi modem is in use: the Modem panel
+	SETUP_DIAL,     // leave without saving, for the Telnet panel's call by values (setup_dial)
+	SETUP_HOST,     // back from that question: the Telnet panel at its host
 } setup_action_t;
 
 typedef struct {
@@ -61,7 +63,7 @@ typedef struct {
 	bool machine_menu;   // CP/M mode: offer M for the Z80 machine's menu (set after setup_open)
 	bool no_rtscts;      // the board has no CTS/RTS pins: Flow control offers no RTS/CTS
 	bool asking;         // whether to save, on the way out
-	bool to_machine;     // that way was M
+	setup_action_t leaving; // what for: SETUP_CANCEL, SETUP_MACHINE or SETUP_DIAL
 } setup_t;
 
 // With the settings in use. u must stay where it is.
@@ -73,8 +75,10 @@ bool setup_changed(const setup_t *u);
 bool setup_restarts(const setup_t *u);
 
 // The way out, as Escape: SETUP_CANCEL, or SETUP_REDRAW where it asks, or
-// was asking and is the page again.
+// was asking and is the page again (SETUP_HOST: the Telnet panel).
 setup_action_t setup_leave(setup_t *u);
+// The same to dial: SETUP_DIAL at once, or asks; N dials too.
+setup_action_t setup_dial(setup_t *u);
 
 // Select field f's row (one of SET-UP's own).
 void setup_select(setup_t *u, unsigned f);

@@ -9,21 +9,17 @@
 // terminal (src/ui/setupflow.c) opens it over
 // SET-UP's rows.
 //
-// Up/Down select a row, skipping those the protocol does not use (telnet's
-// under SSH, the login under telnet). Protocol and Telnet step through
-// their choices with Left/Right or Space. On Terminal type, Host and User
-// printable characters (no spaces) are added at the end, on Password any
-// printable (shown as stars), and Backspace (BS or DEL) takes the last one
-// off.
-// Return on Host dials it (TELNETPANEL_DIAL: the panel's choices are saved
-// first), on Call hangs up (TELNETPANEL_HANGUP), elsewhere keeps the
-// choices in SET-UP's edited settings (TELNETPANEL_APPLY); Escape goes back
-// without changes.
+// The rows and their keys are panelrows.h's; those the protocol does not use
+// (Telnet under SSH, the login under telnet) say so and are skipped. No text
+// but the password takes spaces.
+// Return on Host dials it (TELNETPANEL_DIAL), on Call hangs up
+// (TELNETPANEL_HANGUP), elsewhere keeps the choices in SET-UP's edited
+// settings (TELNETPANEL_APPLY); Escape goes back without changes.
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "panel.h"
+#include "panelrows.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -40,7 +36,7 @@ typedef enum {
 	TELNETPANEL_NONE,
 	TELNETPANEL_REDRAW,
 	TELNETPANEL_APPLY,  // Return: the choices into SET-UP's, then close
-	TELNETPANEL_DIAL,   // Return on Host: save the choices, dial values.telnet_host (by values.call_proto)
+	TELNETPANEL_DIAL,   // Return on Host: the same, then dial values.telnet_host (by values.call_proto)
 	TELNETPANEL_HANGUP, // Return on Call while one is up
 	TELNETPANEL_CANCEL, // Escape
 } telnetpanel_action_t;
@@ -67,11 +63,11 @@ bool telnetpanel_ssh_term(const char *type, const char *fallback, char *out, siz
 
 typedef struct {
 	settings_t values;  // SET-UP's edited settings, telnet's changed here
-	unsigned line;      // TELNETPANEL_*
-	panel_keys_t keys;  // the key decoder
-	const char *message;
+	panel_rows_t rows;  // TELNETPANEL_*
 	const char *type_default; // the Terminal type's name (shown when no override); the owner's
 	const char *call;   // the host of the call dialed from here, NULL: none; the owner's
+	char by_type[SETTINGS_TYPE_MAX + 24]; // what Terminal type shows without an override
+	char call_text[48];
 } telnetpanel_t;
 
 // Opened at line (TELNETPANEL_HOST from F11, TELNETPANEL_CALL in a call),
