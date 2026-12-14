@@ -51,6 +51,7 @@ it) or RP2350-only.
 | `docs/guide/` | this guide: `src/` (pages), `gen/` (its generators) |
 | `scripts/` | build, test, lint, package, docs, toolchain |
 | `tools/hostbridge.py` | run a PC program with the terminal as its display |
+| `tools/trs80disk.py` | TRS-80 disk images: JV1 and JV3 to DMK and back, blank ones: [Building: trs80](building.md#trs80) |
 | `lib/` | pico-sdk and TinyUSB (submodules), Zimodem (submodule, the WiFi modem's firmware, built by `scripts/build-zimodem.sh`), c-ports (submodule, the PL/M-80 tools), z80pack, DRI's CP/M sources (`dri-cpm`), `intel80tools` (`plm80.lib`'s source), FatFs, F83, WordStar 4 (vendored) |
 | `assets/` | the fonts and the logo |
 | `ld/` | the linker script override: the code that stays in flash |

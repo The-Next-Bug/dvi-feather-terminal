@@ -179,10 +179,12 @@ own beside `drives_read_sector`. A blank image as other emulators make it
 is 16 bytes long and grows: such a file is refused, or made whole, when
 mounted. Ours have tracks of 1900h bytes (double density).
 
-The converter (bd k3o.1) is then JV1 and JV3 to DMK and back, on the
-host; most images on the net are JV3 under the name `.DSK`, as are the
-two below. Whether the firmware should also convert them itself, when
-they are copied to the card, can wait.
+The converter (bd k3o.1) is `tools/trs80disk.py`: JV1 and JV3 to DMK and
+back, on the host, told apart by their contents: most images on the net are
+JV3 under the name `.DSK`, as are the two below. Both, converted, boot on
+the reference machine, and converted back are the same bytes as before.
+Whether the firmware should also convert them itself, when they are copied
+to the card, can wait (k3o.15).
 
 ## 3. The keyboard
 

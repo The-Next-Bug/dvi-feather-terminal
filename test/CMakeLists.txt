@@ -175,6 +175,8 @@ target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)
 # Its own sparse disk (any card size) as drive 0.
 unit_test(sdformat dvt_disks)
+# The converter of TRS-80 disk images (tools/trs80disk.py).
+add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
 # The CPU exercisers (minutes): test_cpu is always built, optimized and
 # without the sanitizers (they make it ten times slower), and run only with
 # -DCPU_TESTS=ON (scripts/test.sh: CPU_TESTS=1). Its own copies of the
