@@ -29,7 +29,7 @@ firmware's versions of the built-in ones,
 ## Changing to another firmware
 
 The same panel installs any firmware for the board, not only a newer
-terminal: the [TRS-80](../hacking/building.md#trs80), released beside it in
+terminal: the [TRS-80](../trs80/overview.md), released beside it in
 `dvi-trs80-<version>.zip`, and the project's own
 [test programs](../hacking/building.md#gfxtest). When the file holds
 another program than the one running it says `Another firmware` before it

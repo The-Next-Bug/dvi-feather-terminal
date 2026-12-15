@@ -18,6 +18,9 @@ HDMI connector into one of two machines, chosen in [SET-UP](terminal/setup.md):
   from disk images on a microSD card, with the same screen and keyboard as
   its console.
 
+A second firmware, released beside it, makes the same boards a
+[TRS-80 Model 4](trs80/overview.md) booting LDOS and LS-DOS.
+
 ![The terminal on a 1024x600 display](images/generated/terminal.png)
 
 ## What it does
@@ -50,6 +53,8 @@ HDMI connector into one of two machines, chosen in [SET-UP](terminal/setup.md):
 - **Using the terminal**: every feature of the terminal, one page each.
 - **The Z80 CP/M machine**: how it starts, disks, CP/M, and a help page for
   each tool on the built-in disks.
+- **The TRS-80 Model 4**: the TRS-80 firmware, its disks, settings and
+  keyboard.
 - **Programming interfaces**: escape sequences, the keys sent, the Z80's
   I/O ports and the protocols of the devices this firmware adds.
 - **Building and hacking**: building the firmware, adding a board, how it

@@ -1,0 +1,98 @@
+# Disks
+
+The machine has four floppy drives, 0 to 3. Their disks are DMK image
+files in `/TRS80` on the SD card, which the drives' panel puts in and takes
+out: **D** in the menu, or on the start screen.
+
+Sources: `apps/trs80/model4.c` (the drives and the built-in disks),
+`src/trs80/wd1793.c` (the disk controller), `src/disks/` (the images, the
+panel: `drivepanel.c`), `tools/trs80disk.py` (images on a PC).
+
+## The built-in disks
+
+**I** in the drives' panel installs them, and beside them `MISOSYS.TXT`,
+the [permission](../hacking/licenses.md) they come with, and the ROMs. A
+disk already on the card is left as it is.
+
+| Disk | |
+|---|---|
+| `LSDOS` | LS-DOS 6.3.1, the Model 4's own system, 80 columns at 4 MHz, with its BASIC. Put into drive 0 if that is empty |
+| `LDOS` | LDOS 5.3.1, for the Model III mode |
+| `GAMES` | Model I/III games from the Misosys collection, an LDOS data disk of 80 tracks and two sides ([below](#the-games)) |
+
+## Changing disks
+
+**F12**, **D**: the panel shows the drives. Up and Down pick a drive, Left
+and Right (or Space) a disk for it, **Return** puts it in; `none` takes the
+disk out. **Esc**, and **Esc** again in the menu, goes on where the machine
+was.
+
+![LDOS in drive 0, GAMES in drive 1](../images/generated/trs80-mounted.png)
+
+Nothing is reset: the system finds the new disk the next time it looks, as
+on the real machine. To start another system, put its disk in drive 0 and
+press **W** in the menu (or **F11** later).
+
+**S** saves the drives' disks as a set, under a name, and Left and Right on
+the `Set` row put a saved set in again. **Tab** goes to the list of the
+disks on the card: **R** renames one, **D** or **Delete** deletes it, **W**
+write-protects it (as the notch of a real disk: the system cannot write to
+it), **N** makes a new one. **C** checks the card again after it was taken
+out.
+
+## The games
+
+`GAMES` holds Cornsoft's Frogger, Scarfman, Bounce, Painter and Castle; Leo
+Christopherson's Dancing Demon, Android Nim, Bee Wary, Snake Eggs and more;
+Lance Micklus's Dog Star, Star Flite, Treasure and more, with their manuals
+(`/DOC`); and Galactic Software's Ultra-Trek (`ULTREK/BAS`, its manual
+`ULTRATRK/TXT`). They are Model I and III programs: they run under LDOS.
+
+![GAMES's directory under LDOS](../images/generated/trs80-games.png)
+
+With `LDOS` in drive 0 and `GAMES` in drive 1:
+
+- a `/CMD` program by its name: `FROGGER`;
+- a `/BAS` program from BASIC: `BASIC`, Return at its two questions, then
+  `RUN "DEMON/BAS:1"`; `CMD"S"` goes back to LDOS;
+- a manual: `LIST ULTRATRK/TXT:1` (BREAK, Esc, ends it).
+
+`DIR :1` lists them, a page at a time (Return for the next).
+
+## New disks
+
+**N** in the list of disks makes a blank one: a name, then its size (40
+or 80 tracks, one side or two). A blank disk is not formatted: put it in a
+drive and format it with the system, as a new floppy: `FORMAT :1`.
+`BACKUP :0 :1` copies a whole disk onto it.
+
+## Other disks
+
+The drives take DMK images, which keep everything that was on a real
+floppy. Most TRS-80 disks on the net are JV1 or JV3 images, often called
+`.DSK`: `tools/trs80disk.py` (in the source, Python 3) converts them on a
+PC.
+
+```bash
+tools/trs80disk.py convert GAMES.DSK GAMES.DMK
+tools/trs80disk.py info GAMES.DMK
+```
+
+Then copy the DMK into `/TRS80` on the card (8.3 names), or **C** in the
+panel after putting the card back. It also:
+
+- makes blank DMKs: `tools/trs80disk.py blank NEW.DMK --tracks 80 --sides 2`;
+- converts back, DMK to JV1 or JV3 (`--to jv3`), for other emulators,
+  where those formats can keep what is on the disk;
+- makes an LDOS data disk with files from the PC on it, as `GAMES` is made:
+
+```bash
+tools/trs80disk.py ldos --boot lib/misosys/ldos-531.dsk --name WORK \
+    --date 12/15/91 --tracks 80 --sides 2 WORK.DMK MYPROG.BAS text:NOTES.TXT=NOTES/TXT
+```
+
+  A file's TRS-80 name is its own (`MYPROG.BAS` is `MYPROG/BAS`), or the one
+  after `=`; a ZIP puts every file in it on the disk; `text:` turns a PC
+  text file into the TRS-80's (CR line ends).
+
+`tools/trs80disk.py --help` has the rest.

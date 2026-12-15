@@ -484,99 +484,25 @@ saved Display mode, and is not in CI or the release ZIP.
 
 ### trs80
 
-`trs80` is a TRS-80 Model 4 in the shell, being built: it boots LDOS and
-LS-DOS from disk images, or without a disk starts in its Model III mode with
-the ROM's BASIC; it has no cassette and no sound yet. `src/trs80` is the
-machine, `apps/trs80/model4.c` its ROM, disks and settings for the shell,
-`main.c` the board around it.
+`trs80` is the [TRS-80 Model 4](../trs80/overview.md), released in a ZIP of
+its own ([CI and releases](ci.md#the-release-zips)); its user's side is in
+that part of this guide. `src/trs80` is the machine, `apps/trs80/model4.c`
+its ROM, disks and settings for the shell, `main.c` the board around it;
+`docs/ideas/trs80.md` is its design.
 
 Every `scripts/build.sh` writes `trs80.uf2` beside the terminal's (or
-`PROGRAMS=trs80` alone), and `scripts/package.sh` puts it in a release ZIP of
-its own ([CI and releases](ci.md#the-release-zips)). It loads its ROM from the SD card: the 14,336 bytes of a
-Model 4 (CRC-32 1a92d54d) or a Model III (bddbf843), as `MODEL4.ROM` in a
-directory `/TRS80`. Without it the program says what is missing: **D** there
-installs the built-in disks with both ROMs (`MODEL4.ROM`, `MODEL3.ROM`), and
-**M** copies another from a USB stick.
+`PROGRAMS=trs80` alone). The build packs its built-in disks into it
+(`src/trs80/CMakeLists.txt`): LDOS and LS-DOS converted to DMK from
+`lib/misosys` by `tools/trs80disk.py convert`, `GAMES` made by
+`tools/trs80disk.py ldos` from the games there, Misosys's notice, and the
+ROMs from `lib/trs80-roms`, all compressed by `src/disks/diskimg_gen.py`.
+The RAM is the board's `BOARD_TRS80_RAM_KB` ([Adding a
+board](boards.md)), 128 KB unless the board says 64.
 
-Its four drives take DMK images from the same directory, which **D** in the
-menu puts in. **I** there installs the two systems that are built in, and a
-disk of games:
-
-| Disk | |
-|---|---|
-| `LSDOS` | LS-DOS 6.3.1, the Model 4's own system, 80 columns at 4 MHz, with its BASIC. Put into drive 0 if that is empty |
-| `LDOS` | LDOS 5.3.1, for the Model III mode |
-| `GAMES` | Model I/III games from the Misosys collection, an LDOS data disk of 80 tracks and two sides: Cornsoft's Frogger, Scarfman, Bounce, Painter and Castle; Leo Christopherson's Dancing Demon, Android Nim, Bee Wary, Snake Eggs and more; Lance Micklus's Dog Star, Star Flite, Treasure and more, with their manuals (`/DOC`); and Ultra-Trek (`ULTREK/BAS`, its manual `ULTRATRK/TXT`) |
-
-and beside them `MISOSYS.TXT`, the [permission](licenses.md) they come with.
-Then **W** starts the machine from drive 0. Both ask for the date, as
-`12/13/91`, and take years up to 2011 (`11`); Return passes over the time.
-
-Disks can be changed while the machine runs, as on the real one: **F12**,
-**D**, pick them with Left and Right, **Return**; **Esc**, and again, goes on
-where it was. Nothing is reset; the system finds the new disk the next time
-it looks. Leave the system's own disk in drive 0: the systems load parts of
-themselves from it all the time.
-
-The games run under LDOS, with `GAMES` in drive 1: a `/CMD` by its name
-(`FROGGER`), a `/BAS` from LDOS's BASIC (`BASIC`, Return twice, then
-`RUN "ULTREK/BAS:1"`), and a manual with `LIST ULTRATRK/TXT:1`.
-
-`DIR` shows only the ordinary files. `DIR :0 (I)` adds the invisible ones,
-BASIC and FORMAT among them, and `DIR :0 (S,I)` the system's too.
-trs-80.com's [LS-DOS page](https://www.trs-80.com/sub-reference-dos-lsdos-main.htm)
-has the manuals, the history and the known bugs.
-
-Disks in the other formats, JV1 and JV3 (`.DSK`), are converted on a PC
-first:
-
-```bash
-tools/trs80disk.py convert GAMES.DSK GAMES.DMK
-```
-
-and blank ones are made in the panel (**Tab**, then **N**), to be formatted
-by the system. The machine starts from drive 0, when it is switched on or with
-**F11**. With drive 0 empty at that moment it has no disk controller, and goes
-on to BASIC, until the next reset.
-
-In the ROM's BASIC, at `Cass ?` and `Memory Size?` press Return. Keys go by
-what they type on a US keyboard; Esc is BREAK, Home, Num Lock and Alt are
-CLEAR, F11 the reset button and F12 the menu. [The TRS-80's
-keyboard](../trs80/keyboard.md) has them all, and **K** in the menu shows the
-Model 4's keyboard with the keys the machine sees lit.
-
-**V** in the menu opens the settings, kept in flash apart from the
-terminal's. Left, Right or Space change a row, at once in the picture above;
-Return goes back to the menu with them, Esc puts them back. In the menu F10 or
-S saves them; left with changes that are not saved, it asks.
-
-| Setting | |
-|---|---|
-| Display | 1024x600, 800x600, 640x480, 720x480 or 720x576. Return changes to it, and it is kept only if a key is pressed within 20 s, as [the terminal's](../start/displays.md#changing-the-display-mode): without a picture, just wait |
-| Picture | stretched or as on its tube, below |
-| Colors | white, green, amber or blue, the menu's too |
-| Status line | shown, hidden, or debug. It has the ROM, the text mode and the Z80's speed; as debug also core 1's longest line and the lines it was late for, and how much of core 0's stack was used |
-| Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or free running, as fast as it goes. The clock keeps its time, but programs that time with loops, games above all, run fast. **Free running, things may not work correctly**: the ROM counts loops to tell when to repeat a key, so one key press types several characters. 12 MHz is the fastest without that |
-| Blank after | minutes without a key before the signal goes off; the next key only wakes it |
-
-Until they are saved, Display (720x480 for 720x400, which is too low),
-Colors and Blank after are the terminal's.
-
-Every pixel of a character is as large as the next, so the sizes go in
-steps. As on its tube, 80x24 is the machine's 640x240 with its lines doubled,
-and twice as wide would be more than any mode has. Stretched, the cells
-around the letters are narrower or wider than the machine's 8 pixels, so
-that they fill more:
-
-| Display | 80x24 | stretched | 64x16 | stretched |
-|---|---|---|---|---|
-| 1024x600 | 640x480 | 960x576 | 1024x576 | 1024x576 |
-| 800x600 | 640x480 | 800x576 | 512x384 | 768x576 |
-| 720x480, 720x576 | 640x480 | 720x480 | 512x384 | 640x384 |
-| 640x480 | 640x480 | 640x480 | 512x384 | 640x384 |
-
-At 640x480 and 720x480 the picture has all the lines, and the status line
-shows only with the menu.
+Its tests are `test_trs80`, `test_trs80_picture`, `test_trs80_keyboard`,
+`test_wd1793`, `trs80disk` and the harness's `trs80*.txt` scripts, with the
+real ROMs ([Tests and lint](tests.md)); `trs80-guide.txt` makes this guide's
+pictures of it. They run the machine at set speeds, never free running.
 
 ## Build options
 

@@ -4,7 +4,7 @@
 #
 # Steps: build docgen and the machine harness with the host tests' build
 # (test/CMakeLists.txt) and run them (screenshots from the firmware's own
-# portable code, of the demo machine and the TRS-80's keyboard page, the
+# portable code, of the demo machine and the TRS-80 (its keyboard page, trs80-guide.txt), the
 # settings tables), turn its PPMs into PNGs, write the tables from headers
 # (gen_tables.py: HWINFO items, board pins) and the version, stage them
 # with docs/guide/src, run mdBook, then check every internal link.
@@ -48,6 +48,7 @@ mkdir -p "$generated" "$book/src/images/generated"
 "$TEST_BUILD_DIR/docgen" "$gen"
 "$TEST_BUILD_DIR/harness" test/harness/demobox.txt "$gen"
 "$TEST_BUILD_DIR/harness" test/harness/trs80-keyboard.txt "$gen" lib/trs80-roms
+"$TEST_BUILD_DIR/harness" test/harness/trs80-guide.txt "$gen" lib/trs80-roms
 python3 -I docs/guide/gen/ppm2png.py "$gen"/*.ppm "$book/src/images/generated"
 cp "$gen"/*.md "$generated/"
 python3 -I docs/guide/gen/gen_tables.py "$ROOT" "$generated" "${CC:-cc}"

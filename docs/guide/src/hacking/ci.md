@@ -25,7 +25,7 @@ since the previous tag), this guide as `guide/`, `SHA256SUMS`, and the
 source of the built commit; this guide also on its own as
 `dvi-terminal-<version>-guide.zip`.
 
-The [TRS-80](building.md#trs80) is a ZIP of its own,
+The [TRS-80](../trs80/overview.md) is a ZIP of its own,
 `dvi-trs80-<version>.zip`: the same board folders with `trs80.uf2` as
 `FIRMWARE.UF2`, `trs80.bin` and `build-info.txt`, `README.txt`
 (`docs/TRS80.txt`), `THIRD-PARTY.md`, the license texts of what it holds,
