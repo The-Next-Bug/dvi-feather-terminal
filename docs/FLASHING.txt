@@ -61,6 +61,9 @@ longer supported.
 The BIN files (<target>/dvi_terminal.bin) are the same images as raw flash contents, for SWD programmers
 (load at 0x10000000). SHA256SUMS covers the UF2 and BIN files.
 
+The TRS-80 Model 4 firmware for the same boards is in the release's
+dvi-trs80-<version>.zip (its README.txt; the guide's "The TRS-80 Model 4").
+
 THIRD-PARTY.md lists the open-source components and data built into the
 firmware (pico-sdk, TinyUSB, z80pack, FatFs, Terminus Font, the CP/M disk
 images) and their licenses; the license texts are in licenses/.

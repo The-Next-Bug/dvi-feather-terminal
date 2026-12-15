@@ -69,7 +69,7 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest), [demobox](#demobox) and [trs80](#trs80)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest) and [demobox](#demobox)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
@@ -490,11 +490,9 @@ the ROM's BASIC; it has no cassette and no sound yet. `src/trs80` is the
 machine, `apps/trs80/model4.c` its ROM, disks and settings for the shell,
 `main.c` the board around it.
 
-```bash
-PROGRAMS=trs80 scripts/build.sh
-```
-
-writes `trs80.uf2`. It loads its ROM from the SD card: the 14,336 bytes of a
+Every `scripts/build.sh` writes `trs80.uf2` beside the terminal's (or
+`PROGRAMS=trs80` alone), and `scripts/package.sh` puts it in a release ZIP of
+its own ([CI and releases](ci.md#the-release-zips)). It loads its ROM from the SD card: the 14,336 bytes of a
 Model 4 (CRC-32 1a92d54d) or a Model III (bddbf843), as `MODEL4.ROM` in a
 directory `/TRS80`. Without it the program says what is missing: **D** there
 installs the built-in disks with both ROMs (`MODEL4.ROM`, `MODEL3.ROM`), and

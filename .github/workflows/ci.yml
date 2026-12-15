@@ -1,5 +1,5 @@
-# Build the firmware programs (apps/: the terminal, hstx_test; extras such
-# as keyview only when named, so not here), and the WiFi modem's (Zimodem),
+# Build the firmware programs (apps/: the terminal, the TRS-80, hstx_test;
+# extras such as keyview only when named, so not here), and the WiFi modem's (Zimodem),
 # on GitHub Actions (bd c8q) from the same scripts as a local build. The toolchain comes from
 # scripts/setup-toolchain.sh at toolchain.env's pinned versions and is
 # cached in .toolchain/ (keyed on toolchain.env and pico-sdk's commit,
@@ -267,9 +267,9 @@ jobs:
           path: build/docs/html
           retention-days: 30
 
-  # The release ZIP from every board's build, the modem's firmware and the
-  # guide. Only the terminal is packaged (bd c0e.1.7, user 2026-12-08): the
-  # other programs are in the build-<target> artifacts only.
+  # The release ZIPs from every board's build, the modem's firmware and the
+  # guide: the terminal's (with the guide and the source) and the TRS-80's
+  # (bd k3o.11.2); the other programs are in the build-<target> artifacts only.
   package:
     runs-on: ubuntu-24.04
     needs: [test, build, zimodem, zimodem-xhc3f, docs]
@@ -306,7 +306,7 @@ jobs:
             dist/CHANGES.md
           retention-days: 90
 
-  # v* tags: a GitHub Release with the ZIP and the guide's ZIP, CHANGES.md
+  # v* tags: a GitHub Release with the ZIPs and the guide's ZIP, CHANGES.md
   # as its notes. One tag for every firmware (user, 2026-12-07): a program
   # packaged later gets its own ZIP in the same release, at the same version.
   release:
@@ -330,7 +330,7 @@ jobs:
           pre=()
           [[ "$TAG" == *-* ]] && pre=(--prerelease)
           gh release create "$TAG" --title "$TAG" --notes-file dist/CHANGES.md --verify-tag "${pre[@]}" \
-            "dist/dvi-terminal-$TAG.zip" "dist/dvi-terminal-$TAG-guide.zip"
+            "dist/dvi-terminal-$TAG.zip" "dist/dvi-trs80-$TAG.zip" "dist/dvi-terminal-$TAG-guide.zip"
 
   # Releases only (v* tags without a hyphen, after the release): the guide
   # on GitHub Pages, https://the-next-bug.github.io/dvi-feather-terminal/.

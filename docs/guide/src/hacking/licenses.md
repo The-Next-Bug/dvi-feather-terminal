@@ -17,8 +17,8 @@ picosim.
 | pico-sdk | BSD-3-Clause; its CMSIS headers Apache-2.0 |
 | TinyUSB | MIT |
 | z80pack (the Z80 core, picosim, z80asm) | MIT; its CPU core's `log.h` Apache-2.0 |
-| xtrs (followed by `src/trs80/`, in no released program yet) | Clarendon Hill Software's, permissive; Timothy P. Mann's, MIT |
-| LDOS 5.3.1, LS-DOS 6.3.1 and the games disk (the TRS-80's built-in disks, in no released program yet) | Misosys's: free to use and redistribute with its notice (`lib/misosys/NOTICE.txt`, in the ZIP `licenses/Misosys.txt`) |
+| xtrs (followed by `src/trs80/`) | Clarendon Hill Software's, permissive; Timothy P. Mann's, MIT |
+| LDOS 5.3.1, LS-DOS 6.3.1 and the games disk (the TRS-80's built-in disks) | Misosys's: free to use and redistribute with its notice (`lib/misosys/NOTICE.txt`, in the ZIP `licenses/Misosys.txt`) |
 | BASIC on LS-DOS's disk | Microsoft's Model 4 BASIC, licensed to Tandy; Misosys's permission covers only its enhancements, and no license from Microsoft comes with it (`docs/THIRD-PARTY.md`) |
 | LS-DOS 6.3.1's source (`lib/lsdos-src`, in the repository only) | Misosys's notice as above; Pete Cervasio's changes free with his notice kept |
 | The TRS-80's ROMs (`lib/trs80-roms`, installed with its disks) and MODELA/III on LS-DOS's disk | Tandy's and Microsoft's; no license comes with them: abandoned and widely distributed, removed on request (below) |
@@ -32,8 +32,10 @@ picosim.
 | MLOAD, WordMaster (on `CPM22`, `CPM32`) | NightOwl Software's MLOAD, freely distributed; MicroPro's WordMaster 1.07A, no license comes with it (`docs/THIRD-PARTY.md`) |
 | the Z80 exercisers | Frank D. Cringle's, GPL-2.0 or later (their sources are on the same disk image) |
 
-`THIRD-PARTY.md` in the release ZIP lists every third-party component in
-the firmware with its license, and `licenses/` holds the texts.
+`THIRD-PARTY.md` in the release ZIPs lists every third-party component in
+the firmware with its license, and `licenses/` holds the texts: the
+terminal's ZIP all of them, the TRS-80's those of what `trs80.uf2` holds,
+with the ROMs' note as `licenses/TRS-80-ROMs.txt`.
 
 ## Vintage software, and how to have something removed
 

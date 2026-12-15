@@ -10,23 +10,32 @@ local build. Its runners install the pinned toolchain with
 | `test` | the host tests (JUnit report) and lint over them |
 | `build` | the firmware programs for each target (a matrix of the six boards), lint; keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. The extras (keyview, gfxtest, demobox) are not built: `PROGRAMS=keyview` locally |
 | `docs` | this guide (`scripts/docs.sh`) |
-| `package` | the release ZIP (the terminal only) |
-| `release` | `v*` tags only: a GitHub Release with the ZIP, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |
+| `package` | the release ZIPs: the terminal's and the TRS-80's |
+| `release` | `v*` tags only: a GitHub Release with both ZIPs, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |
 | `pages` | release tags without a hyphen only: publishes this guide to GitHub Pages |
 
-## The release ZIP
+## The release ZIPs
 
-`scripts/package.sh` collects every built target, one folder per board
+`scripts/package.sh` collects every built target into
+`dvi-terminal-<version>.zip`, one folder per board
 (`<target>/`: the terminal's UF2 once, as `FIRMWARE.UF2`, its BIN,
 `build-info.txt`),
 `FLASHING.txt`, `THIRD-PARTY.md` and `licenses/`, `CHANGES.md` (the commits
 since the previous tag), this guide as `guide/`, `SHA256SUMS`, and the
-source of the built commit.
+source of the built commit; this guide also on its own as
+`dvi-terminal-<version>-guide.zip`.
+
+The [TRS-80](building.md#trs80) is a ZIP of its own,
+`dvi-trs80-<version>.zip`: the same board folders with `trs80.uf2` as
+`FIRMWARE.UF2`, `trs80.bin` and `build-info.txt`, `README.txt`
+(`docs/TRS80.txt`), `THIRD-PARTY.md`, the license texts of what it holds,
+`CHANGES.md` and `SHA256SUMS`. Its guide and source are the terminal ZIP's.
+`package.sh` fails when a board's build lacks either program.
 
 ## Releasing
 
-One tag releases every packaged firmware at the same version (for now the
-terminal alone). Push an annotated tag:
+One tag releases every packaged firmware at the same version: the terminal
+and the TRS-80. Push an annotated tag:
 
 ```sh
 git tag -a vX.Y.Z -m "dvi-feather-terminal X.Y.Z"

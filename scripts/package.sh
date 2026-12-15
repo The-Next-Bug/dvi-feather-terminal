@@ -15,8 +15,14 @@
 # ESP32 core's LGPL part, about 7 MB). Without them the ZIP has no modem/
 # or modem/xhc3f/ (an error with REQUIRE_ZIMODEM=1, as in CI).
 #
-# Tagged builds (tags like v0.1.0) are named dvi-terminal-<tag>; anything
-# else dvi-terminal-<git describe>.
+# The TRS-80 (apps/trs80, bd k3o.11.2) is a ZIP of its own,
+# dvi-trs80-<version>.zip: the same folders with its trs80.uf2 as
+# FIRMWARE.UF2, trs80.bin and build-info.txt, docs/TRS80.txt as README.txt,
+# its license texts, CHANGES.md and SHA256SUMS. Its guide and source are the
+# terminal ZIP's (one guide, one source tree for every program).
+#
+# Tagged builds (tags like v0.1.0) are named dvi-terminal-<tag> and
+# dvi-trs80-<tag>; anything else dvi-terminal-<git describe>.
 #
 # Environment overrides:
 #   BUILD_DIR   build output root from build.sh (default: build)
@@ -59,12 +65,14 @@ rev="$(info "${infos[0]}" git_describe)"
 sha="$(info "${infos[0]}" git_sha)"
 for f in "${infos[@]}"; do
   [[ "$(info "$f" git_sha)" == "$sha" ]] || { echo "error: $f is from another commit" >&2; exit 1; }
-  # Only the terminal is packaged (bd c0e.1.7, user 2026-12-08); a build of
-  # other programs alone (PROGRAMS=...) would leave an older one there.
-  [[ " $(info "$f" programs) " == *" dvi_terminal "* ]] || {
-    echo "error: $f: the terminal (dvi_terminal) was not built there; build it without PROGRAMS" >&2
-    exit 1
-  }
+  # The terminal and the TRS-80 are packaged (bd c0e.1.7, k3o.11.2); a
+  # build of other programs alone (PROGRAMS=...) would leave older ones there.
+  for program in dvi_terminal trs80; do
+    [[ " $(info "$f" programs) " == *" $program "* ]] || {
+      echo "error: $f: $program was not built there; build it without PROGRAMS" >&2
+      exit 1
+    }
+  done
 done
 
 release="dvi-terminal-$rev"
@@ -152,5 +160,32 @@ cp -r "$DOCS_DIR" "$DIST_DIR/$guide"
 
 (cd "$DIST_DIR" && rm -f "$release.zip" "$guide.zip" && python3 -m zipfile -c "$release.zip" "$release" \
   && python3 -m zipfile -c "$guide.zip" "$guide" && rm -rf "$guide")
+
+# The TRS-80's ZIP (bd k3o.11.2): its firmware for every board and what has
+# to go with it; the guide and the source are in the terminal's.
+trs80="dvi-trs80-$rev"
+tstage="$DIST_DIR/$trs80"
+rm -rf "$tstage"
+mkdir -p "$tstage/licenses"
+for f in "${infos[@]}"; do
+  dir="$(dirname "$f")"
+  target="$(info "$f" target)"
+  mkdir -p "$tstage/$target"
+  cp "$dir/trs80.uf2" "$tstage/$target/FIRMWARE.UF2"
+  cp "$dir/trs80.bin" "$tstage/$target/trs80.bin"
+  cp "$f" "$tstage/$target/build-info.txt"
+done
+cp LICENSE docs/THIRD-PARTY.md "$stage/CHANGES.md" "$tstage/"
+cp docs/TRS80.txt "$tstage/README.txt"
+# What trs80.uf2 holds (docs/THIRD-PARTY.md): no CP/M disks, no AY-3-8910.
+for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt z80pack-MIT.txt FatFs-BSD-1-Clause.txt \
+    Terminus-OFL-1.1.txt xtrs.txt Misosys.txt; do
+  cp "$stage/licenses/$l" "$tstage/licenses/"
+done
+cp lib/trs80-roms/UPSTREAM.md "$tstage/licenses/TRS-80-ROMs.txt"
+(cd "$tstage" && sha256sum -- */FIRMWARE.UF2 */trs80.bin > SHA256SUMS)
+(cd "$DIST_DIR" && rm -f "$trs80.zip" && python3 -m zipfile -c "$trs80.zip" "$trs80")
+
 echo "$DIST_DIR/$release.zip"
+echo "$DIST_DIR/$trs80.zip"
 echo "$DIST_DIR/$guide.zip"

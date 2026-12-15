@@ -1,9 +1,10 @@
 # trs80 (bd k3o.6): a TRS-80 Model 4 in the platform's shell; model4.c and
 # model4_keys.c (its keyboard page) are the portable part, the harness has them
-# too. Until it is released (k3o.11) not in the default build (EXTRA):
-# PROGRAMS=trs80 scripts/build.sh. Its ROMs are loaded from the card
-# (/TRS80/MODEL4.ROM), where they are installed with the built-in disks.
-dvt_program(trs80 SOURCES main.c model4.c model4_keys.c COLD_CODE EXTRA)
+# too. Built by default and released in a ZIP of its own (k3o.11.2,
+# scripts/package.sh); no CARD_NAME, as FIRMWARE.UF2 in the build folder is
+# the terminal's. Its ROMs are loaded from the card (/TRS80/MODEL4.ROM),
+# where they are installed with the built-in disks.
+dvt_program(trs80 SOURCES main.c model4.c model4_keys.c COLD_CODE)
 target_compile_definitions(trs80 PRIVATE
   PICO_PRINTF_SUPPORT_FLOAT=0
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
