@@ -1,5 +1,15 @@
 # Displays
 
+Every firmware drives the DVI/HDMI output in the same modes, chosen by its
+Display setting: SET-UP's [Video panel](../terminal/setup.md#the-video-panel)
+in the Z80 CP/M machine, **V** in the [TRS-80's menu](../trs80/settings.md#settings).
+The text layouts below are the Z80 CP/M machine's console; a machine with a
+picture of its own, as the TRS-80, fits it into the same modes
+([Graphics for machines](#graphics-for-machines)).
+
+Sources: `src/video/` (the output, the modes, core 1's scanlines),
+`src/render/` (text into pixels), `src/gfx/` (a machine's picture).
+
 ## The modes
 
 | Display | Timing | Pixel clock | Text |
@@ -15,6 +25,12 @@ Every mode has 24 text rows and the status line; at 1024x600 and 800x600
 a row is 24 scanlines. 1024x600 is the native size of the common 7" HDMI panels, so every pixel
 is shown as it is, unscaled; desktop monitors take it as well. 800x600
 suits monitors that do not take 1024x600.
+
+**1024x600 can disturb 2.4 GHz WiFi.** Its signal is known to interfere
+with 2.4 GHz WiFi near the board and the cable, and there is little the
+firmware can do about it. The [WiFi modem](wifi-modem.md)'s modules are
+2.4 GHz ones: on a board with a modem, or near other 2.4 GHz WiFi, choose
+800x600.
 
 The four smaller ones are what PCs sent, and what video capture devices
 take: many of those refuse 1024x600, or show it only sometimes, as it is
@@ -52,9 +68,36 @@ picks the mode. Return changes to it at once, without a restart, and asks whethe
   afterwards. At 132 columns a mode with room for 80 shows the first 80 while
   it is tried; saving it clears the screen, as any change of the width does.
 
-A release build starts in 1024x600 until a mode is saved; a build made
+A release build starts in 1024x600 until a mode is saved (800x600, the
+safer one with WiFi, is to become the default); a build made
 with `-DDVI_MODE=800x600` starts in 800x600 (see
 [Building from source](../hacking/building.md)).
+
+## Graphics for machines
+
+A machine is not limited to the text screen: the video core composes its
+picture line by line from the machine's own video memory, as the real
+hardware's video circuits did, scaled into the output mode, with the
+platform's text rows (the status line, the menu) over it where the
+machine asks. The composers (`src/gfx`) do:
+
+- **character cells**: a character per cell through the machine's own
+  character generator, alone (the TRS-80's 64x16 and 80x24, with its block
+  graphics, inverse video and double width) or with an attribute (a PC's
+  text modes: colors, blink, a cursor), in 8- or 9-pixel cells;
+- **packed pixels**, 1, 2, 4 or 8 bits each, with memory in banks taken by
+  line: CGA's 320x200 in 4 colors and 640x200 in 2, the Tandy's and PCjr's
+  16-color modes, VGA's 320x200 in 256 colors; a start address and a split
+  screen, as a CRT controller has;
+- **lines** drawn into a picture of the mode's own size.
+
+The [TRS-80](../trs80/overview.md) is the first machine to use them; the
+packed pixels are there for machines still to come. Each pixel is the same
+size as the next, so a picture is scaled by whole steps; the
+[TRS-80's picture sizes](../trs80/settings.md#the-pictures-size) show how
+that works out in each mode. `gfxtest`
+([Building from source](../hacking/building.md#gfxtest)) shows every one of
+them in every mode.
 
 ## Screen blanking
 

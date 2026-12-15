@@ -26,7 +26,7 @@ setting's current choice is shown in reverse video.
 | **F10**, **S** | save to flash, apply and leave (a new width clears the screen, as the host's DECCOLM does) |
 | **Esc**, F12, Pause | leave; with changes that are not saved it [asks first](#saving) |
 | **Return** | on the Port row, with the WiFi modem: the [Modem panel](#the-modem-panel) |
-| **T** | show the [demo screen](../start/displays.md) in the edited colors until a key |
+| **T** | show the [demo screen](../platform/displays.md) in the edited colors until a key |
 | **R** | restart the board, as at power-on (unsaved changes are dropped; CP/M drives are written back first): the last resort when the terminal is stuck |
 | **U** | [update the firmware](../platform/firmware-update.md) from `FIRMWARE.UF2` on the SD card or a USB stick |
 | **V** | the [Video panel](#the-video-panel): the display mode, the width, the colors, blanking. |
@@ -93,9 +93,9 @@ so SET-UP comes back over a cleared screen, as after a width change.
 
 {{#include ../generated/settings-video.md}}
 
-- **Display**: the [display mode](../start/displays.md). Return changes to a
+- **Display**: the [display mode](../platform/displays.md). Return changes to a
   new one, without a restart, and
-  [asks whether to keep it](../start/displays.md#changing-the-display-mode);
+  [asks whether to keep it](../platform/displays.md#changing-the-display-mode);
   without a key the panel is back, in the old mode.
 - **Columns**: the width at power-on, and after F11 in CP/M mode. With
   Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A
@@ -104,7 +104,7 @@ so SET-UP comes back over a cleared screen, as after a width change.
 - **Colors**, **Palette**: see [Colors and palettes](colors.md). Two
   preview rows under Palette show the default text, bold, the status line
   and the 16 ANSI colors as text and as backgrounds.
-- **Blank after**: the [screen blanking](../start/displays.md#screen-blanking)
+- **Blank after**: the [screen blanking](../platform/displays.md#screen-blanking)
   time.
 - Return takes the choices back to SET-UP, whose F10 or S [saves them](#saving)
   with the other settings; Esc goes back without them.

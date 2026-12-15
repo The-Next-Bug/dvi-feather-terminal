@@ -37,7 +37,7 @@ powered adapter) and the keyboard first, then use the port as usual (see
 
 USB sticks can share the port through the hub, for
 [moving files](../cpm/moving-files.md) and
-[firmware updates](../platform/firmware-update.md).
+[firmware updates](firmware-update.md).
 
 ## Keys every firmware shares
 
@@ -45,7 +45,7 @@ USB sticks can share the port through the hub, for
 |---|---|
 | **F12**, **Pause** | the firmware's menu: [SET-UP](../terminal/setup.md) in the terminal, the [TRS-80's menu](../trs80/settings.md) |
 | **F11** | in a machine, its reset button; in the terminal the [Telnet](../terminal/telnet.md) panel |
-| any key while the screen is blanked | wakes it ([Screen blanking](../start/displays.md#screen-blanking)); the key goes no further |
+| any key while the screen is blanked | wakes it ([Screen blanking](displays.md#screen-blanking)); the key goes no further |
 
 Keys repeat after 0.5 s at about 30 a second, and Caps Lock and Num Lock
 light the keyboard's LEDs. The layout is a US keyboard's.

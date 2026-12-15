@@ -74,15 +74,15 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
-pins: the first program to try on a new board); `keyview`, `gfxtest`
-`demobox` and `trs80` (below) only when asked for.
+pins: the first program to try on a new board) and the [TRS-80](#trs80),
+`trs80`; `keyview`, `gfxtest` and `demobox` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
 which fails the build if code that must never read the flash could reach
 code or data left there (the firmware update's final copy, the video core,
-the clock change, the flash writes). The release ZIP has only the
-terminal.
+the clock change, the flash writes). The release has the terminal in its ZIP and the TRS-80 in one of its own
+([CI and releases](ci.md#the-release-zips)).
 
 ### A program's start-up
 
@@ -248,7 +248,8 @@ runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
 `src/disks/diskcard.c`, which the CP/M machine uses too;
 `diskcard_problem` says why there is none. The shell knows the board only
 through `shell_platform_t`, so `test/test_shell.c` runs all of it on the
-host. No program uses the machine side yet.
+host. The TRS-80 and `demobox` are machines in the shell; the CP/M machine
+has a start screen of its own (`src/ui/cpmboot.c`) and SET-UP instead.
 
 ### A machine's speaker
 

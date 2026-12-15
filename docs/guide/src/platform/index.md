@@ -16,6 +16,8 @@ keeps its settings in its own part of the flash.
 
 What the platform gives every firmware:
 
+- [Displays](displays.md): the DVI output's modes, blanking, and the
+  graphics a machine's picture is made with;
 - [USB keyboards and hubs](keyboard.md): connecting a keyboard and its
   power, and the keys every firmware shares;
 - [SD card and USB sticks](storage.md): what the card must be, and what
@@ -32,5 +34,4 @@ What the platform gives every firmware:
 - [File formats](file-formats.md) of the files on the card that are not a
   machine's.
 
-The display modes are in [Displays](../start/displays.md), the boards in
-[Boards](../start/boards.md).
+The boards are in [Boards](../start/boards.md).

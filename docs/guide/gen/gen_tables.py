@@ -63,45 +63,50 @@ def gp(m, key):
 
 
 def board_rows(m):
-    rows = []
-    dvi = ", ".join(f"{lane} {gp(m, f'BOARD_DVI_{lane}_P_PIN')}/{gp(m, f'BOARD_DVI_{lane}_N_PIN')}"
-                    for lane in ("CLK", "D0", "D1", "D2"))
-    rows.append(("DVI (HSTX, + / -)", dvi))
-    uart = f"UART{m.get('BOARD_UART')}: TX {gp(m, 'BOARD_UART_TX_PIN')}, RX {gp(m, 'BOARD_UART_RX_PIN')}"
+    """The board's features, each with its signals and pins, and notes for
+    under the table."""
+    rows, notes = [], []
+    rows.append(("DVI (HSTX)", [(f"{lane} {sign}", gp(m, f"BOARD_DVI_{lane}_{pn}_PIN"))
+                                for lane in ("CLK", "D0", "D1", "D2")
+                                for sign, pn in (("+", "P"), ("-", "N"))]))
+    uart = [("TX (out)", gp(m, "BOARD_UART_TX_PIN")), ("RX (in)", gp(m, "BOARD_UART_RX_PIN"))]
     if "BOARD_UART_CTS_PIN" in m:
-        uart += f", CTS {gp(m, 'BOARD_UART_CTS_PIN')}, RTS {gp(m, 'BOARD_UART_RTS_PIN')}"
+        uart += [("CTS (in)", gp(m, "BOARD_UART_CTS_PIN")), ("RTS (out)", gp(m, "BOARD_UART_RTS_PIN"))]
     else:
-        uart += " (no CTS/RTS: Flow control offers XON/XOFF only)"
-    rows.append(("Serial port", uart))
-    rows.append(("SD card", f"SPI{m.get('BOARD_SD_SPI')}: MISO {gp(m, 'BOARD_SD_MISO_PIN')}, CS "
-                 f"{gp(m, 'BOARD_SD_CS_PIN')}, SCK {gp(m, 'BOARD_SD_SCK_PIN')}, MOSI {gp(m, 'BOARD_SD_MOSI_PIN')}"))
+        notes.append("No CTS/RTS: Flow control offers XON/XOFF only.")
+    rows.append((f"Serial port (UART{m.get('BOARD_UART')})", uart))
+    rows.append((f"SD card (SPI{m.get('BOARD_SD_SPI')})", [
+        ("MISO", gp(m, "BOARD_SD_MISO_PIN")), ("CS", gp(m, "BOARD_SD_CS_PIN")),
+        ("SCK", gp(m, "BOARD_SD_SCK_PIN")), ("MOSI", gp(m, "BOARD_SD_MOSI_PIN"))]))
     if "PICO_DEFAULT_LED_PIN" in m:
-        rows.append(("Status LED", gp(m, "PICO_DEFAULT_LED_PIN")))
+        rows.append(("Status LED", [("LED", gp(m, "PICO_DEFAULT_LED_PIN"))]))
     if "BOARD_PSRAM_CS_PIN" in m:
-        rows.append(("PSRAM", f"chip select {gp(m, 'BOARD_PSRAM_CS_PIN')}"))
+        rows.append(("PSRAM", [("chip select", gp(m, "BOARD_PSRAM_CS_PIN"))]))
     for chip in ("DS3231", "PCF8523"):
         if f"BOARD_RTC_{chip}" in m:
-            rtc = f"{chip} on I2C{m.get('BOARD_RTC_I2C')}: SDA {gp(m, 'BOARD_RTC_SDA_PIN')}, SCL {gp(m, 'BOARD_RTC_SCL_PIN')}"
+            rtc = [("SDA", gp(m, "BOARD_RTC_SDA_PIN")), ("SCL", gp(m, "BOARD_RTC_SCL_PIN"))]
             if "BOARD_RTC_SQW_PIN" in m:
-                rtc += f", 1 Hz on {gp(m, 'BOARD_RTC_SQW_PIN')}"
-            rows.append(("Real-time clock", rtc))
+                rtc.append(("1 Hz (in)", gp(m, "BOARD_RTC_SQW_PIN")))
+            rows.append((f"Real-time clock ({chip}, I2C{m.get('BOARD_RTC_I2C')})", rtc))
     if "BOARD_AUDIO_I2S_BCK_PIN" in m:
-        rows.append(("Audio DAC (I2S)", f"BCK {gp(m, 'BOARD_AUDIO_I2S_BCK_PIN')}, WS "
-                     f"{gp(m, 'BOARD_AUDIO_I2S_WS_PIN')}, DATA {gp(m, 'BOARD_AUDIO_I2S_DATA_PIN')}"))
+        rows.append(("Audio DAC (I2S)", [("BCK", gp(m, "BOARD_AUDIO_I2S_BCK_PIN")),
+                                         ("WS", gp(m, "BOARD_AUDIO_I2S_WS_PIN")),
+                                         ("DATA", gp(m, "BOARD_AUDIO_I2S_DATA_PIN"))]))
     chips = [(chip, label) for chip, label in (("ESP8266", "ESP8266"), ("ESP32C3", "ESP32-C3"))
              if f"BOARD_MODEM_{chip}" in m]
     if chips:
+        rows.append((f"WiFi modem ({' or '.join(label for _, label in chips)})", [
+            ("DCD (in)", gp(m, "BOARD_MODEM_DCD_PIN")), ("DTR (out)", gp(m, "BOARD_MODEM_DTR_PIN")),
+            ("RST", gp(m, "BOARD_MODEM_RST_PIN")), ("BOOT", gp(m, "BOARD_MODEM_BOOT_PIN"))]))
         modules = " or ".join(f"{m.get(f'BOARD_MODEM_{c}_NAME', '?').strip(chr(34))} ({label}, "
                               f"{m.get(f'BOARD_MODEM_{c}_FLASH_KB')} KB of flash)" for c, label in chips)
-        rows.append((f"WiFi modem ({' or '.join(label for _, label in chips)})", f"DCD {gp(m, 'BOARD_MODEM_DCD_PIN')}, DTR "
-                     f"{gp(m, 'BOARD_MODEM_DTR_PIN')}, RST {gp(m, 'BOARD_MODEM_RST_PIN')}, BOOT "
-                     f"{gp(m, 'BOARD_MODEM_BOOT_PIN')}; the serial port at {m.get('BOARD_MODEM_BAUD')} baud; "
-                     f"module {modules}"))
+        notes.append(f"The WiFi modem is on the serial port at {m.get('BOARD_MODEM_BAUD')} baud; "
+                     f"its module is {modules}.")
     if "BOARD_USB_VBUS_EN_PIN" in m:
-        rows.append(("USB 5 V switch", gp(m, "BOARD_USB_VBUS_EN_PIN")))
+        rows.append(("USB 5 V switch", [("enable", gp(m, "BOARD_USB_VBUS_EN_PIN"))]))
     sys_khz = int(m.get("BOARD_SYS_KHZ", "384000"))
-    rows.append(("CPU clock (clk_sys)", f"{sys_khz // 1000} MHz"))
-    return rows
+    notes.append(f"CPU clock (clk_sys): {sys_khz // 1000} MHz.")
+    return rows, notes
 
 
 def boards(repo, out, cc):
@@ -111,10 +116,13 @@ def boards(repo, out, cc):
             continue
         target = name[:-2]
         m = board_macros(repo, name, cc)
+        rows, notes = board_rows(m)
         with open(os.path.join(out, "boards", target + ".md"), "w") as f:
-            f.write("| | |\n|---|---|\n")
-            for key, value in board_rows(m):
-                f.write(f"| {key} | {value} |\n")
+            f.write("| Feature | Signal | Pin |\n|---|---|---|\n")
+            for feature, pins in rows:
+                for n, (signal, pin) in enumerate(pins):
+                    f.write(f"| {feature if n == 0 else ''} | {signal} | {pin} |\n")
+            f.write("\n" + " ".join(notes) + "\n")
 
 
 def main():

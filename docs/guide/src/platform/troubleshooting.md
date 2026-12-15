@@ -4,6 +4,13 @@ What follows holds for every firmware: the display, the keyboard, USB
 sticks and crashes. The [TRS-80](../trs80/troubleshooting.md) has a page of
 its own for the machine itself.
 
+The tools for finding out more are the Z80 CP/M machine's for now: its
+status line's `debug usb` and `debug serial` lines and the USB log are
+SET-UP settings. The TRS-80's status line has only its `debug` line, and it
+has no USB log. The two firmwares set up quite differently today; bringing
+them together, these tools included, is planned
+([Adding a machine](../hacking/machines.md#what-is-not-shared-yet)).
+
 ## No picture
 
 - **At power-on**: monitors take a few seconds to show a new signal; the
@@ -11,7 +18,7 @@ its own for the machine itself.
   takes 1024x600 at 60 Hz; if not, use 800x600 (below).
 - **After changing the Display mode**: wait 20 seconds, or switch the board
   off and on; it goes back to the old mode (see
-  [Displays](../start/displays.md#changing-the-display-mode)).
+  [Displays](displays.md#changing-the-display-mode)).
 - **A capture device shows nothing**: try Display 720x480 or 640x480;
   many take neither 1024x600 nor 800x600.
 - **The monitor shows no mode it starts in**: flash a firmware built with

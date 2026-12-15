@@ -6,11 +6,11 @@
 
 - [Boards](start/boards.md)
 - [Flashing](start/flashing.md)
-- [Displays](start/displays.md)
 
 # The platform
 
 - [Overview](platform/index.md)
+- [Displays](platform/displays.md)
 - [USB keyboards and hubs](platform/keyboard.md)
 - [SD card and USB sticks](platform/storage.md)
 - [The serial port](platform/serial.md)
@@ -79,6 +79,7 @@
 - [Building from source](hacking/building.md)
 - [Tests and lint](hacking/tests.md)
 - [Adding a board](hacking/boards.md)
+- [Adding a machine](hacking/machines.md)
 - [How it works](hacking/how-it-works.md)
 - [The RP2350's memory](hacking/memory.md)
 - [Source map](hacking/source-map.md)
