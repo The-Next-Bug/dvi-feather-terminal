@@ -1,0 +1,99 @@
+# The built-in disk GAMES (lib/misosys: Cornsoft's, Leo Christopherson's and
+# Lance Micklus's games and Ultra-Trek), an LDOS data disk of 80 tracks and
+# two sides that tools/trs80disk.py makes: LDOS reads it in drive 1, runs a
+# load module and BASIC programs from it (DEMON/BAS has two extents, around
+# the directory) and lists its text. The ROM is lib/trs80-roms'.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+
+key return
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+key d
+key i
+run 3000
+expect "Installed: 3 disks written, 0 already there"
+expect "< GAMES    > 80 tracks, 2 sides, DD"
+key esc
+# LDOS in drive 0 instead of LS-DOS, GAMES in drive 1
+key d
+key left
+key return
+run 200
+key down
+key left
+key left
+key return
+run 200
+expect "0: < LDOS "
+expect "1: < GAMES    > 80 tracks, 2 sides, DD"
+key esc
+key w
+wait "Date ?" 6000
+run 200
+type "07/27/97"
+key return
+wait "Time ?" 1000
+key return
+wait "LDOS Ready" 3000
+run 3000
+
+type "free"
+key return
+wait "Drive :1 GAMES    07/27/97  80D2 Free=  309.0/  720.0 Fi=218/256" 4000
+run 3000
+type "dir :1"
+key return
+wait "ANDROID/BAS  ----- AL 256    60  46  1 s=   15.0 27-Jul-97 00:00" 4000
+run 1000
+key return
+wait "DEMON/BAS    ----- AL 256    59 109  2" 4000
+run 1000
+key return
+wait "ULTREK/BAS   ----- AL 256    55  47  1 s=   15.0 27-Jul-97 00:00" 4000
+wait "LDOS Ready" 4000
+expect "ZIPHOYD/DOC"
+run 3000
+
+# Ultra-Trek's manual, as the TRS-80's text
+type "list ultratrk/txt:1"
+key return
+wait "WELCOME TO THE WORLD OF ULTRA-TREK" 3000
+key esc
+run 3000
+
+# A load module: Cornsoft's Frogger
+type "frogger"
+key return
+wait "The Official FROGGER" 6000
+
+# BASIC: the Dancing Demon, around the directory, and Ultra-Trek
+key f11
+wait "Time ?" 8000
+run 200
+key return
+wait "LDOS Ready" 4000
+run 3000
+type "basic"
+key return
+run 2000
+key return
+run 500
+key return
+wait "READY" 2000
+type "run "
+key shift+'
+type "demon/bas:1"
+key shift+'
+key return
+wait "PROGRAM BY LEO CHRISTOPHERSON" 10000
+expect "DANCING"
+key esc
+run 1000
+type "run "
+key shift+'
+type "ultrek/bas:1"
+key shift+'
+key return
+wait "ENTER READ SPEED AS (.5-5) ?" 8000

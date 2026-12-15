@@ -501,12 +501,14 @@ installs the built-in disks with both ROMs (`MODEL4.ROM`, `MODEL3.ROM`), and
 **M** copies another from a USB stick.
 
 Its four drives take DMK images from the same directory, which **D** in the
-menu puts in. **I** there installs the two systems that are built in:
+menu puts in. **I** there installs the two systems that are built in, and a
+disk of games:
 
 | Disk | |
 |---|---|
 | `LSDOS` | LS-DOS 6.3.1, the Model 4's own system, 80 columns at 4 MHz, with its BASIC. Put into drive 0 if that is empty |
 | `LDOS` | LDOS 5.3.1, for the Model III mode |
+| `GAMES` | Model I/III games from the Misosys collection, an LDOS data disk of 80 tracks and two sides: Cornsoft's Frogger, Scarfman, Bounce, Painter and Castle; Leo Christopherson's Dancing Demon, Android Nim, Bee Wary, Snake Eggs and more; Lance Micklus's Dog Star, Star Flite, Treasure and more, with their manuals (`/DOC`); and Ultra-Trek (`ULTREK/BAS`, its manual `ULTRATRK/TXT`) |
 
 and beside them `MISOSYS.TXT`, the [permission](licenses.md) they come with.
 Then **W** starts the machine from drive 0. Both ask for the date, as
@@ -517,6 +519,10 @@ Disks can be changed while the machine runs, as on the real one: **F12**,
 where it was. Nothing is reset; the system finds the new disk the next time
 it looks. Leave the system's own disk in drive 0: the systems load parts of
 themselves from it all the time.
+
+The games run under LDOS, with `GAMES` in drive 1: a `/CMD` by its name
+(`FROGGER`), a `/BAS` from LDOS's BASIC (`BASIC`, Return twice, then
+`RUN "ULTREK/BAS:1"`), and a manual with `LIST ULTRATRK/TXT:1`.
 
 `DIR` shows only the ordinary files. `DIR :0 (I)` adds the invisible ones,
 BASIC and FORMAT among them, and `DIR :0 (S,I)` the system's too.
