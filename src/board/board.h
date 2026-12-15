@@ -41,6 +41,14 @@
 #ifndef BOARD_FLASH_QUAD
 #define BOARD_FLASH_QUAD 1
 #endif
+// The TRS-80's RAM (apps/trs80), in KB: the Model 4's 128, or 64, without
+// its two banks, for a board whose SRAM has other uses.
+#ifndef BOARD_TRS80_RAM_KB
+#define BOARD_TRS80_RAM_KB 128
+#endif
+#if BOARD_TRS80_RAM_KB != 128 && BOARD_TRS80_RAM_KB != 64
+#error "BOARD_TRS80_RAM_KB must be 128 or 64"
+#endif
 // PADS_BANK0 DRIVE field: 0 2 mA, 1 4 mA, 2 8 mA, 3 12 mA.
 #if BOARD_DVI_DRIVE_MA == 2
 #define BOARD_DVI_DRIVE 0u

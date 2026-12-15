@@ -2,12 +2,14 @@
 # keyboard's interface; src/term/vtkeys.c makes the terminal's bytes of
 # them), key bytes to names for the status line (keyname.c), the idle
 # timer that blanks the screen (blank.c), key events between a guest and
-# its menu with the escape chord (keyroute.c, bd c0e.6.4).
+# its menu with the escape chord (keyroute.c, bd c0e.6.4), USB keys' names
+# (usbname.c).
 add_library(dvt_input STATIC
   blank.c
   hidkeys.c
   keyname.c
   keyroute.c
+  usbname.c
 )
 target_include_directories(dvt_input PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 dvt_compile_options(dvt_input)

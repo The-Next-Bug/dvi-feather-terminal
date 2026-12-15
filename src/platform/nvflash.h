@@ -22,7 +22,8 @@
 // keeps its hands off all of them (NVFLASH_BOTTOM).
 #define NVFLASH_PAIR_TERMINAL 0
 #define NVFLASH_PAIR_GFXTEST 1
-#define NVFLASH_PAIRS 4 // two more for the guests to come
+#define NVFLASH_PAIR_TRS80 2
+#define NVFLASH_PAIRS 4 // one more for a guest to come
 // What nvflash_write programs: the settings record, two flash pages with
 // the WiFi modem mode (its network in the second), else one.
 #if WIFI_MODEM

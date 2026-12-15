@@ -69,13 +69,13 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest) and [demobox](#demobox)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest), [demobox](#demobox) and [trs80](#trs80)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
 pins: the first program to try on a new board); `keyview`, `gfxtest`
-and `demobox` (below) only when asked for.
+`demobox` and `trs80` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -135,7 +135,7 @@ SET-UP's [Drives panel](../cpm/drives.md#the-drives-panel) is the CP/M
 machine's. It offers each drive the images it takes, and after a change
 to a fixed drive tells the program to restart the machine. A program with
 built-in disks gives the panel hooks to install them and to format the card
-(`drivepanel_program_t`; the CP/M machine's are in `src/ui/monitor.c`,
+(`drivepanel_program_t`; the CP/M machine's are in `src/ui/cpmboot.c`,
 those for the card in `src/disks/diskcard.c`).
 
 The machine's disk controller asks for a sector by track, side and
@@ -143,6 +143,20 @@ number and gets its data and its attributes (size, density, whether it
 has a deleted-data mark), never a place in the file. Writing a sector
 with attributes a flat image cannot keep is refused, and the caller
 decides what to do.
+
+Disks can be built in, compressed in flash: `src/disks/diskimg_gen.py --list`
+makes the table, `diskimg_install_all` (`src/disks/diskimg.h`) writes them to
+the card, and two hooks of the mount panel (`builtin`, `install`) give it
+its **I**.
+
+Or the description says that the images are DMKs (`.dmk`), which keep each
+track as a floppy controller writes it. Then the header tells an image's
+tracks and sides, the geometries are the blank disks the panel can make,
+the panel's **W** sets and takes off the image's write protection, and the
+machine's controller reads and writes pieces of a track itself
+(`drives_dmk_read`). An image whose file ends before its last track, as
+some emulators make them, is not mounted: `tools/trs80disk.py convert`
+makes it whole.
 
 ROMs that cannot be shipped with a program are the user's to put on the
 card, in the program's directory. The machine describes its ROM slots
@@ -182,14 +196,38 @@ the machine wrote. The escape's menu has more entries:
 | Key | Does |
 |---|---|
 | **D** | the mount panel: the disks on the drives, new, renamed and deleted ones, formatting the card |
+| **V** | the program's settings (only where it has any: `options`, an `optionpanel_program_t`) |
 | **M** | the [ROM panel](#the-rom-panel) (only where the program has ROM slots) |
 | **W** | resets the machine |
 | **C** | a cold boot (only where the program has one) |
-| **S** | looks at the SD card again, after it was put in or changed: the boards have no card detect |
+| **F10**, **S** | saves the settings and goes back to the guest (with **V**) |
 | **U** | the firmware update |
 | **R** | restarts the board |
 
-A new disk in a fixed drive (a hard disk), **S** with one mounted,
+The boards have no card detect: after a card was put in or changed, **C** in
+the mount panel looks at it again. For a machine without drives the ROM panel
+and the firmware update do when they are opened.
+
+For a machine whose keyboard has no such keys (`hot_keys`; the TRS-80)
+F11 is the reset and F12 or Pause the menu, without the escape.
+
+A program's settings (`src/ui/optionpanel.h`, for a guest without disks too)
+are a table of choices and a byte for each, which it keeps in a record of its
+own (`system_record_t`). A choice is in effect at once; the one that is the
+video mode changes with Return and is kept only by a key. A row the terminal
+has too points at its entry in `settings_fields`, without the choices the
+program does not take, so that names and choices cannot differ. The menu
+saves, as SET-UP's own page does: after changes it says `not saved yet`, and
+leaving it, also by **W** or **C**, asks `Save the changes?`. **N** puts them
+back.
+
+Such a screen is a list of rows (`src/ui/panelrows.h`): the program says what
+each row is (a choice, a text, a secret, an action, or one of its own), and
+the list moves the selection, steps and types the values, and draws them.
+SET-UP's own page and its Video panel are made of the same rows. The rules every
+set-up screen keeps, whatever the firmware, are at the top of `src/ui/panel.h`.
+
+A new disk in a fixed drive (a hard disk), **C** in the mount panel with one mounted,
 replaced built-in disks and a formatted card all need the machine to start
 again: the menu says so, and resets it when it closes. Before an update is
 installed or the board restarts, everything written is flushed, the disks
@@ -201,14 +239,14 @@ as `roms`. The shell loads the ROMs once the card is mounted, before the
 guest starts. While the file of a needed one, or one the user picked, is
 not on the card, the machine does not start: a screen says what is
 missing, and which versions of it are known, with their sizes and CRC-32s.
-(A slot that may be empty is, if only its default file is missing.) **S** or **Return**
+(A slot that may be empty is, if only its default file is missing.) **C** or **Return**
 there looks at the card again, **M** opens the ROM panel, **U** is the
 firmware update and **R** restarts the board. Once started, the machine
 no longer needs the ROM files: a card changed later may lack them.
 
 The machine stands still while the menu or a panel is open: the program
 runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
-`src/disks/diskcard.c`, which the CP/M monitor uses too;
+`src/disks/diskcard.c`, which the CP/M machine uses too;
 `diskcard_problem` says why there is none. The shell knows the board only
 through `shell_platform_t`, so `test/test_shell.c` runs all of it on the
 host. No program uses the machine side yet.
@@ -309,7 +347,9 @@ without a BOOTSEL button: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
 restart and press U. The bottom line says how many keyboards it sees and
 whether a stick is mounted, so U is seen before the time runs out; N or
 Esc in the update goes back to the start screen, its countdown restarted.
-If the last run ended in a crash, its report is shown there too.
+If the last run ended in a crash, its report is shown there too. Under
+that is the hardware found: the board, the chip, the PSRAM, the display mode
+and, around a machine with disks, its card and drives.
 
 While the events run, hold **Ctrl+Alt+Del** for 2 seconds for keyview's
 menu: **U** the firmware update as above, **R** restarts the board, **Esc**
@@ -441,6 +481,98 @@ DAC), and how many bytes of core 0's stack have been used so far: 2048 are
 set aside for it, and the 2048 below them are free. It
 starts, updates and has its menu as gfxtest does, uses the terminal's
 saved Display mode, and is not in CI or the release ZIP.
+
+### trs80
+
+`trs80` is a TRS-80 Model 4 in the shell, being built: it boots LDOS and
+LS-DOS from disk images, or without a disk starts in its Model III mode with
+the ROM's BASIC; it has no cassette and no sound yet. `src/trs80` is the
+machine, `apps/trs80/model4.c` its ROM, disks and settings for the shell,
+`main.c` the board around it.
+
+```bash
+PROGRAMS=trs80 scripts/build.sh
+```
+
+writes `trs80.uf2`. It loads its ROM from the SD card: the 14,336 bytes of a
+Model 4 (CRC-32 1a92d54d) or a Model III (bddbf843), as `MODEL4.ROM` in a
+directory `/TRS80`. Without it the program says what is missing: **D** there
+installs the built-in disks with both ROMs (`MODEL4.ROM`, `MODEL3.ROM`), and
+**M** copies another from a USB stick.
+
+Its four drives take DMK images from the same directory, which **D** in the
+menu puts in. **I** there installs the two systems that are built in:
+
+| Disk | |
+|---|---|
+| `LSDOS` | LS-DOS 6.3.1, the Model 4's own system, 80 columns at 4 MHz, with its BASIC. Put into drive 0 if that is empty |
+| `LDOS` | LDOS 5.3.1, for the Model III mode |
+
+and beside them `MISOSYS.TXT`, the [permission](licenses.md) they come with.
+Then **W** starts the machine from drive 0. Both ask for the date, as
+`12/13/91`, and take years up to 2011 (`11`); Return passes over the time.
+
+Disks can be changed while the machine runs, as on the real one: **F12**,
+**D**, pick them with Left and Right, **Return**; **Esc**, and again, goes on
+where it was. Nothing is reset; the system finds the new disk the next time
+it looks. Leave the system's own disk in drive 0: the systems load parts of
+themselves from it all the time.
+
+`DIR` shows only the ordinary files. `DIR :0 (I)` adds the invisible ones,
+BASIC and FORMAT among them, and `DIR :0 (S,I)` the system's too.
+trs-80.com's [LS-DOS page](https://www.trs-80.com/sub-reference-dos-lsdos-main.htm)
+has the manuals, the history and the known bugs.
+
+Disks in the other formats, JV1 and JV3 (`.DSK`), are converted on a PC
+first:
+
+```bash
+tools/trs80disk.py convert GAMES.DSK GAMES.DMK
+```
+
+and blank ones are made in the panel (**Tab**, then **N**), to be formatted
+by the system. The machine starts from drive 0, when it is switched on or with
+**F11**. With drive 0 empty at that moment it has no disk controller, and goes
+on to BASIC, until the next reset.
+
+In the ROM's BASIC, at `Cass ?` and `Memory Size?` press Return. Keys go by
+what they type on a US keyboard; Esc is BREAK, Home, Num Lock and Alt are
+CLEAR, F11 the reset button and F12 the menu. [The TRS-80's
+keyboard](../trs80/keyboard.md) has them all, and **K** in the menu shows the
+Model 4's keyboard with the keys the machine sees lit.
+
+**V** in the menu opens the settings, kept in flash apart from the
+terminal's. Left, Right or Space change a row, at once in the picture above;
+Return goes back to the menu with them, Esc puts them back. In the menu F10 or
+S saves them; left with changes that are not saved, it asks.
+
+| Setting | |
+|---|---|
+| Display | 1024x600, 800x600, 640x480, 720x480 or 720x576. Return changes to it, and it is kept only if a key is pressed within 20 s, as [the terminal's](../start/displays.md#changing-the-display-mode): without a picture, just wait |
+| Picture | stretched or as on its tube, below |
+| Colors | white, green, amber or blue, the menu's too |
+| Status line | shown, hidden, or debug. It has the ROM, the text mode and the Z80's speed; as debug also core 1's longest line and the lines it was late for, and how much of core 0's stack was used |
+| Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or free running, as fast as it goes. The clock keeps its time, but programs that time with loops, games above all, run fast. **Free running, things may not work correctly**: the ROM counts loops to tell when to repeat a key, so one key press types several characters. 12 MHz is the fastest without that |
+| Blank after | minutes without a key before the signal goes off; the next key only wakes it |
+
+Until they are saved, Display (720x480 for 720x400, which is too low),
+Colors and Blank after are the terminal's.
+
+Every pixel of a character is as large as the next, so the sizes go in
+steps. As on its tube, 80x24 is the machine's 640x240 with its lines doubled,
+and twice as wide would be more than any mode has. Stretched, the cells
+around the letters are narrower or wider than the machine's 8 pixels, so
+that they fill more:
+
+| Display | 80x24 | stretched | 64x16 | stretched |
+|---|---|---|---|---|
+| 1024x600 | 640x480 | 960x576 | 1024x576 | 1024x576 |
+| 800x600 | 640x480 | 800x576 | 512x384 | 768x576 |
+| 720x480, 720x576 | 640x480 | 720x480 | 512x384 | 640x384 |
+| 640x480 | 640x480 | 640x480 | 512x384 | 640x384 |
+
+At 640x480 and 720x480 the picture has all the lines, and the status line
+shows only with the menu.
 
 ## Build options
 

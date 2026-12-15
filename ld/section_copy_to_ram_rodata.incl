@@ -3,7 +3,7 @@
    In a copy_to_ram binary everything runs from SRAM and only .flashdata*
    stays in flash. Cold code (and its constants) runs from flash through
    XIP here instead, to save SRAM: code core 0 needs only now and then
-   (panels, the monitor, FatFs, the USB host's enumeration). printf stays
+   (panels, FatFs, the USB host's enumeration). printf stays
    in SRAM: panic() uses it, also during the firmware update's commit.
    This section comes before .text and .data, so these objects' code and
    constants land here and not in SRAM.
@@ -47,6 +47,7 @@ SECTIONS
         *libdvt_disks.a:xfer.c.o(.text* .rodata*)
         *libdvt_storage.a:sdinfo.c.o(.text* .rodata*)
         *libdvt_storage.a:usbmsc.c.o(.text* .rodata*)
+        *libdvt_system.a:boardinfo.c.o(.text* .rodata*)
         *libdvt_system.a:usblog.c.o(.text* .rodata*)
         *libdvt_system.a:shell_board.c.o(.text* .rodata*)
         *libdvt_platform.a:fwupdate.c.o(.text* .rodata*)
@@ -56,6 +57,7 @@ SECTIONS
         *libdvt_input.a:keyname.c.o(.text* .rodata*)
         *libdvt_input.a:hidkeys.c.o(.text* .rodata*)
         *libdvt_input.a:keyroute.c.o(.text* .rodata*)
+        *libdvt_input.a:usbname.c.o(.text* .rodata*)
         *libdvt_term.a:vtkeys.c.o(.text* .rodata*)
         *libdvt_settings.a:settings.c.o(.text* .rodata*)
         *libdvt_settings.a:record.c.o(.text* .rodata*)

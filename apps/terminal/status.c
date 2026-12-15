@@ -23,6 +23,11 @@
 #include "usbmsc.h"
 #include "video.h"
 
+// SET-UP's demo has the whole screen, the status line too.
+static bool demo_shown(void) {
+	return setupflow.panel == SETUPFLOW_DEMO;
+}
+
 #define DRIVE_LIGHT_MS 150 // a drive letter stays lit this long after an access
 
 // With the Status line setting hidden, row 24 is left blank (the text area
@@ -52,7 +57,7 @@ static datetime_clock_t clock_format(void) {
 
 static bool clock_on(void) {
 	return rtc_valid() && settings.clock != SETTINGS_CLOCK_OFF && settings.status_line && !debug_status_on() &&
-		!setup.demo;
+		!demo_shown();
 }
 
 // The columns the clock takes, its spaces included (0 when it is off).
@@ -123,7 +128,7 @@ static void draw_flow(bool force) {
 	flow_light.held_count = s.held_count;
 	unsigned lit = ((int32_t)(flow_light.left_until - now) > 0 ? 1u : 0u) |
 		((int32_t)(flow_light.right_until - now) > 0 ? 2u : 0u);
-	bool shown = settings.status_line && !debug_status_on() && !setup.demo; // the field is on the line
+	bool shown = settings.status_line && !debug_status_on() && !demo_shown(); // the field is on the line
 	if (!shown || !flow_light.col || !label[0] || (lit == flow_light.lit && !force)) {
 		return;
 	}
@@ -399,7 +404,7 @@ void draw_cpm_status(void) {
 		cpm.khz = machine_speed_khz();
 	}
 	cpm.lit = drive_lights(now);
-	if (setup.demo || !status_shown()) {
+	if (demo_shown() || !status_shown()) {
 		return; // the demo has the status line
 	}
 	if (debug_status_on()) {
@@ -440,7 +445,7 @@ void draw_cpm_status(void) {
 		snprintf(text + n, sizeof text - n, " | %lu.%02lu MHz", (unsigned long)(cpm.khz / 1000),
 			(unsigned long)(cpm.khz % 1000 / 10));
 	} else {
-		snprintf(text + n, sizeof text - n, " | monitor");
+		snprintf(text + n, sizeof text - n, " | %s", cpmboot_shown() ? "start" : "stopped");
 	}
 	n = strlen(text);
 	// The WiFi modem, then the flow control on its line: "wifi RTS/CTS".
@@ -507,7 +512,7 @@ bool status_equal(const status_t *a, const status_t *b) {
 }
 
 void draw_status(const status_t *st) {
-	if (setup.demo || !status_shown()) {
+	if (demo_shown() || !status_shown()) {
 		return; // the demo has the status line; DECCOLM after it redraws
 	}
 	if (debug_status_on()) {

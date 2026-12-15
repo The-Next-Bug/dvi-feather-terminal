@@ -398,6 +398,33 @@ static void test_cells_char_only(void) {
 	CHECK_EQ(px[x0 + 20], 0x100);
 }
 
+// A table of what each code shows: another glyph, other colors; every other
+// byte a cell.
+static void test_cells_codes(void) {
+	lut_init();
+	memset(mem, 0, sizeof mem);
+	gfx_cells_t g = text_mode();
+	static uint32_t codes[256];
+	codes[0x05] = gfx_cell_word(0x81, 2, 0x0a);
+	codes[0xfe] = gfx_cell_word(0x01, 2, 0xa0); // inverse
+	g.codes = codes;
+	g.cell_w = 8;
+	g.stride = 80;
+	g.cols = 40;
+	g.line_dup = false;
+	mem[0] = 0x05;
+	mem[1] = 0xfe; // skipped
+	mem[2] = 0xfe;
+	sentinel();
+	cells_line(&g, g.place.y0);
+	unsigned x0 = g.place.x0;
+	CHECK_EQ(px[x0], 0x10a);
+	CHECK_EQ(px[x0 + 1], 0x100);
+	CHECK_EQ(px[x0 + 7], 0x10a);
+	CHECK_EQ(px[x0 + 8], 0x100);
+	CHECK_EQ(px[x0 + 9], 0x10a);
+}
+
 static void test_cells_paths(void) {
 	lut_init();
 	memset(mem, 0, sizeof mem);
@@ -406,7 +433,7 @@ static void test_cells_paths(void) {
 		mem[c * 2 + 1] = (uint8_t)(c * 13);
 	}
 	for (unsigned cw = 8; cw <= 9; ++cw) {
-		for (unsigned xs = 1; xs <= 3; ++xs) {
+		for (unsigned xs = 1; xs <= 4; ++xs) {
 			gfx_cells_t g = text_mode();
 			g.cell_w = (uint8_t)cw;
 			g.line_dup = false;
@@ -441,6 +468,7 @@ int main(void) {
 	RUN(test_packed_scales);
 	RUN(test_packed_no_table);
 	RUN(test_packed_wrap);
+	RUN(test_cells_codes);
 	RUN(test_cells_paths);
 	RUN(test_cells_attributes);
 	RUN(test_cells_blink_and_cursor);

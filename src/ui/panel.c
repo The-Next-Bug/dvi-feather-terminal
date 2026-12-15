@@ -40,6 +40,8 @@ static panel_key_t final_key(uint8_t final, uint8_t param) {
 			return PANEL_KEY_PAGE_UP;
 		case 6:
 			return PANEL_KEY_PAGE_DOWN;
+		case 21:
+			return PANEL_KEY_F10;
 		default:
 			return PANEL_KEY_OTHER;
 		}
@@ -57,12 +59,9 @@ panel_key_t panel_keys_input(panel_keys_t *k, uint8_t c, uint32_t now_ms) {
 			return PANEL_KEY_NONE;
 		}
 		k->state = 0;
-		// ESC and something else: the Escape key (or Alt+key), unless the
-		// ESC already counted as one.
-		if (!k->escape_at_once) {
-			return PANEL_KEY_ESCAPE;
-		}
-	} else if (k->state == 2) {
+		return PANEL_KEY_ESCAPE; // ESC and something else: the Escape key, or Alt+key
+	}
+	if (k->state == 2) {
 		// Parameters (ESC [ 2 ~, ESC [ 1 ; 5 A) up to the final byte.
 		if (c >= 0x40 && c <= 0x7e) {
 			k->state = 0;
@@ -79,17 +78,31 @@ panel_key_t panel_keys_input(panel_keys_t *k, uint8_t c, uint32_t now_ms) {
 	if (c == 0x1b) {
 		k->state = 1;
 		k->esc_ms = now_ms;
-		return k->escape_at_once ? PANEL_KEY_ESCAPE : PANEL_KEY_NONE;
+		return PANEL_KEY_NONE;
 	}
 	return PANEL_KEY_BYTE;
 }
 
 bool panel_keys_tick(panel_keys_t *k, uint32_t now_ms) {
-	if (k->state == 1 && !k->escape_at_once && now_ms - k->esc_ms >= PANEL_ESC_TIMEOUT_MS) {
+	if (k->state == 1 && now_ms - k->esc_ms >= PANEL_ESC_TIMEOUT_MS) {
 		k->state = 0;
 		return true;
 	}
 	return false;
+}
+
+bool panel_is_save(panel_key_t key, uint8_t c) {
+	return key == PANEL_KEY_F10 || (key == PANEL_KEY_BYTE && (c == 's' || c == 'S'));
+}
+
+panel_answer_t panel_answer(panel_key_t key, uint8_t c) {
+	if (key == PANEL_KEY_ESCAPE) {
+		return PANEL_ANSWER_BACK;
+	}
+	return key != PANEL_KEY_BYTE ? PANEL_ANSWER_NONE
+		: c == 'y' || c == 'Y' ? PANEL_ANSWER_YES
+		: c == 'n' || c == 'N' ? PANEL_ANSWER_NO
+		: PANEL_ANSWER_NONE;
 }
 
 panel_text_t panel_text_key(char *text, size_t max, uint8_t c, bool accept) {
@@ -112,9 +125,7 @@ panel_text_t panel_text_key(char *text, size_t max, uint8_t c, bool accept) {
 	return PANEL_TEXT_CHANGED;
 }
 
-void panel_step_choice(settings_t *v, unsigned f, int step) {
-	const settings_field_t *it = &settings_fields[f];
-	uint8_t *value = settings_field(v, f);
+void panel_step_value(const settings_field_t *it, uint8_t *value, int step) {
 	unsigned i = 0;
 	while (i < it->n_choices && it->values[i] != *value) {
 		++i;
@@ -131,72 +142,12 @@ void panel_draw_name(screen_t *s, unsigned row, const char *name, bool selected,
 	}
 }
 
-void panel_draw_text(screen_t *s, unsigned col, unsigned row, const char *text, const char *none, bool selected,
-	uint8_t fg, uint8_t bg) {
-	screen_puts(s, col, row, text[0] || selected ? text : none, fg, bg);
-	if (selected) {
-		screen_put(s, col + (unsigned)strlen(text), row, ' ', bg, fg);
+void panel_foot_draw(screen_t *s, unsigned top, unsigned rows, const char *message, const char *keys1,
+	const char *keys2, uint8_t fg, uint8_t bg) {
+	const unsigned at = top + rows - PANEL_FOOT_ROWS;
+	if (message) {
+		screen_puts(s, PANEL_LEFT + 3, at, message, fg, bg);
 	}
-}
-
-unsigned panel_draw_choice(screen_t *s, unsigned col, unsigned row, const char *label, bool on, uint8_t fg,
-	uint8_t bg) {
-	char text[SCREEN_MAX_COLS + 1];
-	snprintf(text, sizeof text, " %s ", label);
-	screen_puts(s, col, row, text, on ? bg : fg, on ? fg : bg);
-	return col + (unsigned)strlen(text);
-}
-
-void panel_draw_fixed(screen_t *s, unsigned col, unsigned row, const char *label, const char *why, uint8_t fg,
-	uint8_t bg) {
-	char text[SCREEN_MAX_COLS + 1];
-	snprintf(text, sizeof text, " %s ", label);
-	screen_puts(s, col, row, text, bg, fg);
-	snprintf(text, sizeof text, "(%s)", why);
-	screen_puts(s, col + (unsigned)strlen(label) + 3, row, text, fg, bg);
-}
-
-// Index of field f's value in v (the first choice if it is none).
-static unsigned choice_index(const settings_t *v, unsigned f) {
-	const settings_field_t *it = &settings_fields[f];
-	uint8_t value = settings_value(v, f);
-	for (unsigned i = 0; i < it->n_choices; ++i) {
-		if (it->values[i] == value) {
-			return i;
-		}
-	}
-	return 0;
-}
-
-// The label of the value in use where other settings decide field f. Apart,
-// for the stack: the copies are gone before anything is drawn.
-static const char *__attribute__((noinline)) used_label(const settings_t *values, unsigned f) {
-	settings_t used = settings_in_use(values);
-	return settings_fields[f].labels[choice_index(&used, f)];
-}
-
-unsigned panel_draw_setting(screen_t *s, unsigned row, const settings_t *values, unsigned f, bool selected,
-	unsigned skip, uint8_t fg, uint8_t bg) {
-	const settings_field_t *it = &settings_fields[f];
-	panel_draw_name(s, row, it->name, selected, fg, bg);
-	unsigned col = PANEL_VALUE_COL;
-	const char *fixed = settings_field_fixed(values, f);
-	if (fixed) {
-		const char *label = used_label(values, f);
-		panel_draw_fixed(s, col, row, label, fixed, fg, bg);
-		return col + (unsigned)(strlen(label) + strlen(fixed)) + 5;
-	}
-	unsigned current = choice_index(values, f);
-	if (it->n_choices > PANEL_INLINE_CHOICES) {
-		char text[SCREEN_MAX_COLS + 1];
-		snprintf(text, sizeof text, "< %s >", it->labels[current]);
-		screen_puts(s, col + 1, row, text, bg, fg);
-		return col + 1 + (unsigned)strlen(text);
-	}
-	for (unsigned c = 0; c < it->n_choices; ++c) {
-		if (!(skip & 1u << c)) {
-			col = panel_draw_choice(s, col, row, it->labels[c], c == current, fg, bg) + 1; // a gap between
-		}
-	}
-	return col;
+	screen_puts(s, PANEL_LEFT + 1, at + 1, keys1, fg, bg);
+	screen_puts(s, PANEL_LEFT + 1, at + 2, keys2, fg, bg);
 }

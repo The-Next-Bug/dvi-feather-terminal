@@ -165,8 +165,7 @@ static uint32_t read_capacity(void) {
 	return n;
 }
 
-static sdcard_type_t card_init(void) {
-	pins_init();
+static sdcard_type_t try_init(void) {
 	spi_set_baudrate(SD_SPI, INIT_HZ);
 	// At least 74 clocks with CS high put the card in its native mode,
 	// ready for CMD0 with CS low to switch it to SPI mode.
@@ -184,8 +183,11 @@ static sdcard_type_t card_init(void) {
 		return SDCARD_NONE;
 	}
 
+	// A v1 card does not know CMD8. Any other answer is a fault, not a v1
+	// card: taken for one, an SDHC card would be read at wrong addresses.
 	bool v2 = false;
-	if (command(CMD8, 0x1aa) == R1_IDLE) {
+	r = command(CMD8, 0x1aa);
+	if (r == R1_IDLE) {
 		uint8_t r7[4];
 		spi_read_blocking(SD_SPI, 0xff, r7, sizeof r7);
 		if (r7[2] != 0x01 || r7[3] != 0xaa) { // 2.7-3.6 V, check pattern
@@ -193,6 +195,9 @@ static sdcard_type_t card_init(void) {
 			return SDCARD_NONE;
 		}
 		v2 = true;
+	} else if (r & 0x80 || !(r & R1_ILLEGAL)) {
+		deselect();
+		return SDCARD_NONE;
 	}
 
 	absolute_time_t until = make_timeout_time_ms(1000);
@@ -204,7 +209,11 @@ static sdcard_type_t card_init(void) {
 	}
 
 	sdcard_type_t t = SDCARD_SDSC;
-	if (v2 && command(CMD58, 0) == 0) {
+	if (v2) {
+		if (command(CMD58, 0) != 0) { // the addressing is not known
+			deselect();
+			return SDCARD_NONE;
+		}
 		uint8_t ocr[4];
 		spi_read_blocking(SD_SPI, 0xff, ocr, sizeof ocr);
 		if (ocr[0] & 0x40) { // CCS
@@ -217,6 +226,20 @@ static sdcard_type_t card_init(void) {
 	}
 	deselect();
 	spi_set_baudrate(SD_SPI, RUN_HZ);
+	return t;
+}
+
+// A card just put in may miss the first try, which leaves it as after
+// power-on: once more, unless the first took long (DO held low, or ACMD41
+// timed out), as the main loop waits.
+static sdcard_type_t card_init(void) {
+	pins_init();
+	const absolute_time_t until = make_timeout_time_ms(300);
+	sdcard_type_t t = try_init();
+	if (t == SDCARD_NONE && !time_reached(until)) {
+		busy_wait_ms(20);
+		t = try_init();
+	}
 	return t;
 }
 

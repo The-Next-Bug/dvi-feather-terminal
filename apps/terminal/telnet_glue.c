@@ -49,6 +49,7 @@ static struct {
 	dialwatch_t watch;
 	uint32_t dialed_ms;
 	char host[SETTINGS_HOST_MAX + 1];
+	char type[SETTINGS_TYPE_MAX + 1];    // the Terminal type override it was dialed with
 	uint8_t hangup;                      // HANG_*
 	uint32_t at_ms;                      // the guard time's start
 } call;
@@ -163,7 +164,8 @@ void telnet_glue_poll(void) {
 		host_resets_seen = term.host_resets;
 		telnet_reset(&tn);
 	}
-	telnet_set_type(&tn, settings.telnet_type[0] ? settings.telnet_type : telnet_type_default());
+	const char *type = call.active ? call.type : settings.telnet_type;
+	telnet_set_type(&tn, type[0] ? type : telnet_type_default());
 	telnet_set_size(&tn, screen.cols, TERM_ROWS);
 	uint32_t now = to_ms_since_boot(get_absolute_time());
 #if WIFI_MODEM
@@ -179,20 +181,22 @@ void telnet_glue_poll(void) {
 	}
 }
 
-// ATD"host", telnet on for the call; or by settings.call_proto SSH,
-// ATDS"user:password@host" (telnet off). NULL: dialed, else why not.
-static const char *telnet_glue_dial(const char *host) {
+// ATD"host", telnet on for the call; or by call_proto SSH,
+// ATDS"user:password@host" (telnet off). NULL: dialed, else why not. s is
+// SET-UP's, which may not be saved.
+static const char *telnet_glue_dial(const settings_t *s) {
+	const char *host = s->telnet_host;
 	if (cpm.on || call.hangup != HANG_NONE || !host[0] || modem_glue_busy()) {
 		return "Not now: CP/M mode, a hang-up or the modem's start-up";
 	}
 	char cmd[SETTINGS_HOST_MAX + SETTINGS_SSH_USER_MAX + SETTINGS_SSH_PASSWORD_MAX + SETTINGS_TYPE_MAX + 32];
 	int n;
 #if TELNETPANEL_SSH
-	if (settings.call_proto == SETTINGS_PROTO_SSH) {
+	if (s->call_proto == SETTINGS_PROTO_SSH) {
 		if (!modem_glue_ssh_capable()) {
 			return "SSH needs the XH-C3F: the ESP-12F's Zimodem has none";
 		}
-		if (!telnetpanel_ssh_sendable(settings.ssh_user, settings.ssh_password, host)) {
+		if (!telnetpanel_ssh_sendable(s->ssh_user, s->ssh_password, host)) {
 			return "The SSH login cannot be sent (Telnet panel: User, Password)";
 		}
 		// The pty's terminal type (Zimodem's AT&S"41", also its telnet
@@ -200,11 +204,11 @@ static const char *telnet_glue_dial(const char *host) {
 		// asks for 80x24) first; then S: secure, with a user Zimodem's SSH
 		// client on port 22.
 		char type[SETTINGS_TYPE_MAX + 1];
-		if (!telnetpanel_ssh_term(settings.telnet_type, telnet_type_default(), type, sizeof type)) {
+		if (!telnetpanel_ssh_term(s->telnet_type, telnet_type_default(), type, sizeof type)) {
 			return "The Terminal type cannot be sent (a quote)";
 		}
 		n = snprintf(cmd, sizeof cmd, "AT&S\"41=%s\"\rAT&S\"43=%ux%u\"\rATDS\"%s:%s@%s\"\r", type,
-			(unsigned)screen.cols, (unsigned)TERM_ROWS, settings.ssh_user, settings.ssh_password, host);
+			(unsigned)screen.cols, (unsigned)TERM_ROWS, s->ssh_user, s->ssh_password, host);
 		call.ssh = true;
 		dialwatch_init(&call.watch, 2); // the two AT&S answers come first
 	} else
@@ -217,6 +221,7 @@ static const char *telnet_glue_dial(const char *host) {
 	call.dialing = true;
 	call.dialed_ms = to_ms_since_boot(get_absolute_time());
 	snprintf(call.host, sizeof call.host, "%s", host);
+	snprintf(call.type, sizeof call.type, "%s", s->telnet_type);
 	call.active = true;
 	telnet_glue_apply();
 	telnet_reset(&tn);
@@ -224,7 +229,7 @@ static const char *telnet_glue_dial(const char *host) {
 	return NULL;
 }
 
-static void telnet_glue_hangup(void) {
+static const char *telnet_glue_hangup(void) {
 	if (call.active && call.hangup == HANG_NONE) {
 		call.at_ms = to_ms_since_boot(get_absolute_time());
 #if WIFI_MODEM
@@ -232,11 +237,12 @@ static void telnet_glue_hangup(void) {
 			call.hangup = HANG_DTR;
 			carrier_hangup(&carrier, call.at_ms);
 			modem_set_dtr(carrier.dtr);
-			return;
+			return "Hanging up (DTR)";
 		}
 #endif
 		call.hangup = HANG_GUARD_BEFORE;
 	}
+	return modem_lines() ? "Hanging up (DTR)" : "Hanging up: +++ and ATH";
 }
 
 bool telnet_glue_connected(void) {
@@ -272,103 +278,9 @@ telnet_status_t telnet_glue_status(void) {
 	return tn.seen ? TELNET_STATUS_ACTIVE : TELNET_STATUS_WAITING;
 }
 
-// ---- the Telnet panel in SET-UP (N, or F11: direct) ----
-
-// The Telnet panel, at the bottom of SET-UP's rows like the Drives panel.
-static void telnet_draw_panel(void) {
-	settings_colors_t c = settings_colors(&setup.ui.values);
-	for (unsigned r = 0; r < SETUP_ROWS - TELNETPANEL_ROWS; ++r) {
-		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-	setup.telnet.call = telnet_glue_call();
-	setup.telnet.type_default = telnet_type_default();
-	telnetpanel_draw(&setup.telnet, &screen, SETUP_TOP + SETUP_ROWS - TELNETPANEL_ROWS, PALETTE_TEXT,
-		PALETTE_BACKGROUND, c.status_bg);
-}
-
-// A key for the Telnet panel; its Return is taken in the main loop.
-void telnet_feed(uint8_t c, uint32_t now) {
-	telnetpanel_action_t a = telnetpanel_input(&setup.telnet, c, now);
-	if (a == TELNETPANEL_REDRAW) {
-		telnet_draw_panel();
-	} else if (a != TELNETPANEL_NONE) {
-		setup.telnet_work = a;
-	}
-}
-
-void setup_open_telnet(bool direct) {
-	if (!setup.active) {
-		setup_enter(false);
-	}
-	telnetpanel_open(&setup.telnet, &setup.ui.values,
-		telnet_glue_call() ? TELNETPANEL_CALL : direct ? TELNETPANEL_HOST : TELNETPANEL_MODE);
-	setup.telnet_open = true;
-	setup.telnet_direct = direct;
-	setup.telnet_work = TELNETPANEL_NONE;
-	telnet_draw_panel();
-}
-
-// The Telnet panel's Return or Escape. Its choices go into SET-UP's edited
-// settings; Dial saves them (as SET-UP's Return does, with any other
-// changes made in SET-UP) and leaves SET-UP to show the call. Opened by
-// F11 (direct), Escape leaves SET-UP too and Return saves.
-void telnet_service(void) {
-	telnetpanel_action_t work = setup.telnet_work;
-	setup.telnet_work = TELNETPANEL_NONE;
-	if (work == TELNETPANEL_NONE) {
-		work = telnetpanel_tick(&setup.telnet, to_ms_since_boot(get_absolute_time()));
-		if (work == TELNETPANEL_NONE) {
-			return;
-		}
-	}
-	if (work == TELNETPANEL_CANCEL) {
-		if (setup.telnet_direct) {
-			setup_leave(false);
-		} else {
-			setup.telnet_open = false;
-			setup_draw_panel();
-		}
-		return;
-	}
-	if (work == TELNETPANEL_HANGUP) {
-		telnet_glue_hangup();
-		if (setup.telnet_direct) {
-			setup_leave(false);
-		} else {
-			setup.telnet_open = false;
-			setup.ui.message = modem_lines() ? "Hanging up (DTR)" : "Hanging up: +++ and ATH";
-			setup_draw_panel();
-		}
-		return;
-	}
-	const settings_t *v = &setup.telnet.values;
-	settings_t *u = &setup.ui.values;
-	bool changed = v->telnet != u->telnet || v->call_proto != u->call_proto ||
-		strcmp(v->telnet_type, u->telnet_type) != 0 || strcmp(v->telnet_host, u->telnet_host) != 0;
-	u->telnet = v->telnet;
-	u->call_proto = v->call_proto;
-	settings_set_telnet_type(u, v->telnet_type);
-	settings_set_telnet_host(u, v->telnet_host);
-#if TELNETPANEL_SSH
-	changed = changed || strcmp(v->ssh_user, u->ssh_user) != 0 || strcmp(v->ssh_password, u->ssh_password) != 0;
-	settings_set_ssh_user(u, v->ssh_user);
-	settings_set_ssh_password(u, v->ssh_password);
-#endif
-	setup.telnet_open = false;
-	if (work == TELNETPANEL_DIAL || setup.telnet_direct) {
-		char host[SETTINGS_HOST_MAX + 1];
-		snprintf(host, sizeof host, "%s", u->telnet_host);
-		if (save_and_leave() && work == TELNETPANEL_DIAL) {
-			const char *why = telnet_glue_dial(host);
-			if (why) {
-				setup_open_telnet(true); // back at Host, saying why
-				setup.telnet.message = why;
-				telnet_draw_panel();
-			}
-		}
-		return;
-	}
-	setup.ui.message = changed ? "Return here saves the telnet settings" : NULL;
-	setup_draw_panel();
-}
-
+const setupflow_telnet_t telnet_calls = {
+	.type = telnet_type_default,
+	.call = telnet_glue_call,
+	.dial = telnet_glue_dial,
+	.hang_up = telnet_glue_hangup,
+};

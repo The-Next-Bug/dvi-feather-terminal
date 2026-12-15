@@ -454,6 +454,13 @@ void term_set_max_columns(term_t *t, unsigned cols) {
 	t->max_cols = cols;
 }
 
+void term_show_columns(term_t *t, unsigned cols) {
+	if (cols != t->screen->cols) {
+		screen_set_cols(t->screen, cols);
+		++t->screen_resets;
+	}
+}
+
 void term_puts(term_t *t, const char *text) {
 	term_write(t, (const uint8_t *)text, strlen(text));
 }

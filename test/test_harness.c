@@ -44,7 +44,7 @@ static void test_script(void) {
 	CHECK(run(""));
 	CHECK(run("# nothing\n\n   \t# here\r\n"));
 	CHECK(fails("card\n", "s:1: the script starts with machine NAME"));
-	CHECK(fails("\nmachine trs80\n", "s:2: there is no machine trs80"));
+	CHECK(fails("\nmachine pdp11\n", "s:2: there is no machine pdp11"));
 	CHECK(fails("machine demobox\nmachine demobox", "s:2: the machine is demobox already"));
 	CHECK(fails("machine demobox\nfly\n", "s:2: there is no command fly"));
 	CHECK(fails("machine demobox\nrun\n", "s:2: run: the wrong number of words after it"));
@@ -71,7 +71,7 @@ static void test_card(void) {
 	CHECK(fails(ON "nocard\n", "s:4: the card in is in use"));
 	// Nothing of the last machine's is left.
 	CHECK(run("machine demobox\nkey return\nexpect \"SD card: none found\"\n"
-		"card BOX10.ROM=BOX11.ROM\nkey s\nexpect \"version 1.0.\"\n"));
+		"card BOX10.ROM=BOX11.ROM\nkey c\nexpect \"version 1.0.\"\n"));
 	CHECK(run("machine demobox\ncard BOX10.ROM=BOX11.ROM\ndisk A ONE 160\ndisk HD0 TWO 5MB\nkey return\n"
 		"expect \"A: ONE\"\nexpect \"HD0: TWO\"\n"));
 }
@@ -87,6 +87,25 @@ static void test_keys(void) {
 	// Too short a hold is the machine's; the menu's Escape at once.
 	CHECK(run(ON "hold ctrl+alt+del 1900\nabsent \"demobox menu\"\nhold ctrl+alt+del 2100\n"
 		"expect \"demobox menu\"\nkey esc\nabsent \"demobox menu\"\n"));
+}
+
+// The terminal, its host, and what it has not.
+static void test_terminal(void) {
+	CHECK(fails("machine terminal\nsend \"a\\x\"\n", "s:2: send: \\ is followed by one of erna\\"));
+	CHECK(fails(ON "send x\n", "s:4: send: demobox has no host"));
+	CHECK(fails("machine terminal\ncard\ndisk A ONE 160\n", "s:3: disk: terminal has no drives"));
+	CHECK(run("machine terminal\nmode 800x600\nsend \"a\\\\b\\e[2Cc\"\nexpect \"a\\b  c\"\nexpect \"800x600\"\n"));
+	// Firmware before bd c0e.12.1 saved the mode before and restarted: asked
+	// at the start, once, and without a key back to it.
+#define WAS "machine terminal\nmode 800x600 1024x600\nexpect \"Back to 1024x600 in 20 s\"\nabsent \"on the host\"\n"
+	CHECK(run(WAS "key a\nrun 100\nexpect \"on the host  800x600\"\nkey f12\nkey r\nrun 100\n"
+		"expect \"on the host  800x600\"\n"));
+	CHECK(run(WAS "run 20500\nexpect \"on the host  1024x600\"\nkey f12\nkey r\nrun 100\n"
+		"expect \"on the host  1024x600\"\n"));
+	CHECK(run("machine terminal\nexpect \"on the host\"\n"));
+	// A new board each time.
+	CHECK(run("machine terminal\nkey f12\nkey down\nkey right\nkey f10\ntype \"x\"\nexpect \"xx\"\n"));
+	CHECK(run("machine terminal\ntype \"x\"\nabsent \"xx\"\n"));
 }
 
 // The demo machine's speaker: tones, silence, and the file.
@@ -192,6 +211,7 @@ int main(void) {
 	RUN(test_script);
 	RUN(test_card);
 	RUN(test_keys);
+	RUN(test_terminal);
 	RUN(test_sound);
 	RUN(test_time);
 	RUN(test_picture);

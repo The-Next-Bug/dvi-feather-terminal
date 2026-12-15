@@ -4,9 +4,8 @@
 #include <string.h>
 
 #include "ff.h"
+#include "panel.h"
 
-// The text starts inside the box (screen_frame).
-#define LEFT 1
 #define BAR_WIDTH 50
 
 static const char *const paths[FWPANEL_SOURCES] = {"0:" FWPANEL_FILE, "1:" FWPANEL_FILE};
@@ -177,30 +176,30 @@ static void draw_ids(const fwpanel_t *p, screen_t *s, unsigned top, uint8_t fg, 
 	} else {
 		snprintf(text, sizeof text, "The file: an older build, without its name and version in it");
 	}
-	screen_puts(s, LEFT + 2, top, text, fg, bg);
+	screen_puts(s, PANEL_LEFT + 2, top, text, fg, bg);
 	snprintf(text, sizeof text, "Running:  %s %s", p->running->name, p->running->version);
-	screen_puts(s, LEFT + 2, top + 1, text, fg, bg);
+	screen_puts(s, PANEL_LEFT + 2, top + 1, text, fg, bg);
 	text[0] = '\0';
 	if (id->name[0] && strcmp(id->board, p->running->board) != 0) {
 		snprintf(text, sizeof text, "Made for another board: %s", id->board);
 	} else if (id->name[0] && !(id->flags & FIRMWARE_ID_UPDATES)) {
 		snprintf(text, sizeof text, "It cannot update itself: only BOOTSEL and USB get you back.");
 	}
-	screen_puts(s, LEFT + 2, top + 2, text, fg, bg);
+	screen_puts(s, PANEL_LEFT + 2, top + 2, text, fg, bg);
 }
 
 void fwpanel_draw(const fwpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
 	screen_frame(s, top, FWPANEL_ROWS, "SET-UP  Firmware update", fg, bg, border);
 	if (p->step) {
-		screen_puts(s, LEFT + 2, top + 2, p->step, fg, bg);
+		screen_puts(s, PANEL_LEFT + 2, top + 2, p->step, fg, bg);
 	}
 	if (p->state != FWPANEL_SEARCH && p->state != FWPANEL_CHECK) {
-		screen_puts(s, LEFT + 2, top + 3, p->info, fg, bg);
+		screen_puts(s, PANEL_LEFT + 2, top + 3, p->info, fg, bg);
 	}
 	if (p->state == FWPANEL_ASK) {
 		draw_ids(p, s, top + 4, fg, bg);
 	} else if (p->state == FWPANEL_STAGE && p->note) {
-		screen_puts(s, LEFT + 2, top + 4, p->note, fg, bg);
+		screen_puts(s, PANEL_LEFT + 2, top + 4, p->note, fg, bg);
 	} else if (p->state == FWPANEL_STAGE && p->total) {
 		char bar[BAR_WIDTH + 16];
 		unsigned n = (unsigned)((uint64_t)p->done * BAR_WIDTH / p->total);
@@ -210,11 +209,11 @@ void fwpanel_draw(const fwpanel_t *p, screen_t *s, unsigned top, uint8_t fg, uin
 		}
 		snprintf(bar + 1 + BAR_WIDTH, sizeof bar - 1 - BAR_WIDTH, "] %3u%%",
 			(unsigned)((uint64_t)p->done * 100 / p->total));
-		screen_puts(s, LEFT + 2, top + 4, bar, fg, bg);
+		screen_puts(s, PANEL_LEFT + 2, top + 4, bar, fg, bg);
 	}
 	const char *help = p->state == FWPANEL_ASK ? " Y install and restart   N or Esc back to SET-UP"
 		: p->state == FWPANEL_PICK ? " S SD card   U USB stick   N or Esc back to SET-UP"
 		: p->state == FWPANEL_FAILED ? " Any key: back to SET-UP"
 		: " Please wait";
-	screen_puts(s, LEFT, top + FWPANEL_ROWS - 2, help, fg, bg);
+	screen_puts(s, PANEL_LEFT, top + FWPANEL_ROWS - 2, help, fg, bg);
 }

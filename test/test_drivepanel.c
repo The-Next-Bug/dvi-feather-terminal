@@ -224,9 +224,43 @@ static void test_new_disk(void) {
 	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_NONE);
 }
 
+// DMK images: what their headers say, W, and the disks N makes.
+static void test_dmk(void) {
+	static const drives_geometry_t geometry[] = {
+		DRIVES_DMK_GEOMETRY("40 tracks, 1 side", "40x1", 40, 1),
+		DRIVES_DMK_GEOMETRY("80 tracks, 2 sides", "80x2", 80, 2),
+	};
+	static const drives_config_t dmks = {.dir = "/TRS80", .ext = "DMK", .drives = 3, .formats = 2, .dmk = true,
+		.geometry = geometry, .slots = slots};
+	static const drivepanel_progress_t quiet = {NULL, NULL};
+	card(false);
+	CHECK_EQ(keys("w"), DRIVEPANEL_NONE); // flat images have none
+	drives_init(&dmks);
+	drivepanel_open(&p, &text);
+	CHECK_EQ(keys("w"), DRIVEPANEL_NONE); // no disk
+	CHECK_EQ(keys("nwork\r" RIGHT "\r"), DRIVEPANEL_CREATE_DISK);
+	CHECK(drivepanel_run(&p, DRIVEPANEL_CREATE_DISK, &quiet));
+	CHECK(row_has(DRIVEPANEL_ROWS - 4, "Made WORK, a blank disk of 80 tracks, 2 sides"));
+	CHECK_EQ(drives_mount(0, "WORK"), DRIVES_OK);
+	drivepanel_open(&p, &text);
+	keys("\t");
+	CHECK(row_has(2, "< WORK     > 80 tracks, 2 sides, blank mounted on A:"));
+	CHECK(row_has(DRIVEPANEL_ROWS - 2, "N new disk   W protect"));
+	CHECK_EQ(keys("w"), DRIVEPANEL_PROTECT_DISK);
+	CHECK(drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet));
+	CHECK(row_has(DRIVEPANEL_ROWS - 4, "WORK is write protected"));
+	CHECK(row_has(2, "80 tracks, 2 sides, blank, protected mounted on A:"));
+	keys("\t");
+	CHECK(row_has(2, "A:   < WORK     > 80 tracks, 2 sides, blank, protected"));
+	keys("\tw");
+	CHECK(drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet));
+	CHECK(row_has(DRIVEPANEL_ROWS - 4, "WORK can be written to"));
+}
+
 int main(void) {
 	RUN(test_kinds);
 	RUN(test_new_disk);
+	RUN(test_dmk);
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_free();

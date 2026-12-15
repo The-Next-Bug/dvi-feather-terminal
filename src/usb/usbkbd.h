@@ -32,7 +32,7 @@ void usbkbd_poll(void);
 unsigned usbkbd_count(void);
 
 // Whether TinyUSB has finished setting up the device at dev_addr (for
-// usbmsc_info).
+// usbmsc_devices).
 bool usbkbd_device_ready(uint8_t dev_addr);
 
 // A short log of USB host events for the debug status line (the keyboard

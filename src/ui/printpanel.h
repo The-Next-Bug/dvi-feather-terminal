@@ -3,19 +3,17 @@
 
 // SET-UP's Printer panel (P, bd wt6.5): TTY2 as a printer through a
 // Zimodem WiFi modem (printjob.h). Portable C, host-tested; the terminal
-// (apps/terminal/setup_glue.c) opens it over SET-UP's rows.
+// (src/ui/setupflow.c) opens it over SET-UP's rows.
 //
-// Up/Down select a row. The settings' rows (settings.h's
-// SETTINGS_PAGE_PRINTER fields) step through their choices with
-// Left/Right or Space. On the Target row printable characters are added at
-// the end and Backspace (BS or DEL) takes the last one off. Return keeps
-// them in SET-UP's edited settings, which SET-UP's Return saves; Escape
-// goes back without changes.
+// The rows and their keys are panelrows.h's: settings.h's
+// SETTINGS_PAGE_PRINTER fields, then the Target, a text. Return keeps them in
+// SET-UP's edited settings, which SET-UP's F10 saves; Escape goes back
+// without changes.
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "panel.h"
+#include "panelrows.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -37,9 +35,7 @@ typedef enum {
 
 typedef struct {
 	settings_t values;  // SET-UP's edited settings, the printer's changed here
-	unsigned line;      // 0-2 the settings, PRINTPANEL_TARGET
-	panel_keys_t keys;  // the key decoder
-	const char *message;
+	panel_rows_t rows;  // 0-2 the settings, PRINTPANEL_TARGET
 	const char *last_job; // what the last job did (the owner's; NULL: none yet)
 } printpanel_t;
 

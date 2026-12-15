@@ -77,6 +77,13 @@ static bool stick(void) {
 static const char *card_info(void) {
 	return card_in ? "RAM, 64 MB" : NULL;
 }
+static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	if (i == 1) { // 0: one this board does not have
+		strcpy(name, "CPU");
+		strcpy(text, "8088 at 4 MHz");
+	}
+	return i < 2;
+}
 static void show(screen_t *s) {
 	(void)s;
 	++shows;
@@ -111,7 +118,7 @@ static void commit(void) {
 }
 static const shell_platform_t host = {
 	.now = now, .keyboards = count_keyboards, .stick = stick, .card_info = card_info, .card_pins = "GP4-7",
-	.show = show, .busy = busy, .restart = restart, .firmware = &running, .check = check, .stage = stage,
+	.hardware = hardware, .show = show, .busy = busy, .restart = restart, .firmware = &running, .check = check, .stage = stage,
 	.commit = commit,
 };
 
@@ -197,13 +204,37 @@ static void put(const char *path, const uint8_t *data, unsigned n) {
 	CHECK_EQ(f_unmount(""), FR_OK);
 }
 
+// The guest's settings (test_optionpanel has the panel's own tests).
+static uint8_t setting[2];
+static unsigned saves, modes_shown;
+static void set_display(void) {
+	++modes_shown;
+}
+static bool save_fails;
+static bool save(void) {
+	if (save_fails) {
+		return false;
+	}
+	++saves;
+	return true;
+}
+static const settings_field_t display_field = {"Display", 2, {1, 2}, {"low", "high"}, SETTINGS_PAGE_NONE};
+static const settings_field_t color_field = {"Color", 2, {1, 2}, {"red", "blue"}, SETTINGS_PAGE_NONE};
+static const optionpanel_field_t fields[] = {{&display_field, 0}, {&color_field, 0}};
+static const optionpanel_program_t program = {
+	.title = "The guest's settings", .menu = "the settings: color", .fields = fields, .n = 2, .values = setting,
+	.display = 0, .set_display = set_display, .save = save,
+};
+static const optionpanel_program_t *options; // start's
+static const shell_page_t *page;              // start's too
+
 static void start(const shell_machine_t *m) {
 	static shell_config_t config;
 	config = (shell_config_t){
 		.screen = &screen, .title = "the test", .menu_title = "test menu", .menu_note = " The note.",
 		.starts_now = "Any other key starts it now.", .countdown = "It starts in %u s.", .box_bg = 4,
 		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
-		.machine = m,
+		.machine = m, .options = options, .page = page,
 	};
 	clock_ms = 1000;
 	keyboards = 1;
@@ -221,6 +252,7 @@ static void start(const shell_machine_t *m) {
 #define TAB 0x2b
 #define RIGHT 0x4f
 #define DOWN 0x51
+#define F10 0x43
 
 static void event(uint8_t usage, bool down) {
 	static uint8_t modifiers;
@@ -289,6 +321,7 @@ static void test_plain_guest(void) {
 	keyboards = 2;
 	mode = shell_poll();
 	CHECK(shown("It starts in 1 s.") && shown("keyboards 2"));
+	CHECK(shown("8088 at 4 MHz") && !shown("SD card  ") && !shown("Disk drives"));
 	clock_ms += 1000;
 	mode = shell_poll();
 	CHECK_EQ(mode, SHELL_GUEST);
@@ -324,6 +357,200 @@ static void test_plain_guest(void) {
 	CHECK(!shown("test menu"));
 }
 
+// F11, F12 and Pause for a machine that has them not.
+static void test_hot_keys(void) {
+	static shell_machine_t hot;
+	hot = machine;
+	make_card(true);
+	card_in = true;
+	start(&hot); // another machine's: its own keys
+	key(RETURN);
+	key(KEYROUTE_USAGE_F11);
+	key(KEYROUTE_USAGE_F12);
+	key(KEYROUTE_USAGE_PAUSE);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(guest_keys, 3);
+	CHECK_EQ(resets, 0);
+
+	hot.hot_keys = true;
+	start(&hot);
+	key(KEYROUTE_USAGE_F12); // nothing on the start screen
+	CHECK_EQ(mode, SHELL_START);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 0);
+	key(KEYROUTE_USAGE_F11);
+	CHECK_EQ(resets, 1);
+	CHECK_EQ(mode, SHELL_GUEST);
+	key(KEYROUTE_USAGE_F12);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(shown("test menu") && shown("(F11 "));
+	key(KEYROUTE_USAGE_F11); // not over the menu
+	CHECK_EQ(resets, 1);
+	key(KEYROUTE_USAGE_F12);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK(!shown("test menu"));
+	key(KEYROUTE_USAGE_PAUSE);
+	CHECK_EQ(mode, SHELL_MENU);
+	type("d");
+	CHECK_EQ(mode, SHELL_DISKS);
+	key(KEYROUTE_USAGE_F12); // nor out of a panel
+	CHECK_EQ(mode, SHELL_DISKS);
+	key(ESC);
+	key(KEYROUTE_USAGE_PAUSE);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 1);
+	CHECK_EQ(guest_keys, 0);
+	// Both within a pass: the reset, then the menu, which has the next key.
+	event(KEYROUTE_USAGE_F11, true);
+	event(KEYROUTE_USAGE_F12, true);
+	event(RETURN, true);
+	mode = shell_poll();
+	CHECK_EQ(resets, 2);
+	CHECK_EQ(guest_keys, 0);
+	CHECK_EQ(mode, SHELL_GUEST); // Return closed it
+	event(KEYROUTE_USAGE_F11, false);
+	event(KEYROUTE_USAGE_F12, false);
+	event(RETURN, false);
+	hold_escape();
+	CHECK_EQ(mode, SHELL_MENU);
+}
+
+// ---- a program's page: every key event but F12's and Pause's downs
+
+static unsigned page_opens, page_closes, page_downs, page_draws;
+static uint8_t page_last; // the last usage it had
+
+static void page_open(void) {
+	++page_opens;
+}
+
+static void page_key(const key_event_t *ev) {
+	page_last = ev->usage;
+	page_downs += ev->down;
+}
+
+static void page_draw(screen_t *s, unsigned rows) {
+	++page_draws;
+	CHECK_EQ(rows, SHELL_STATUS_ROW);
+	screen_puts(s, 0, 0, "The page.", 7, 0);
+}
+
+static void page_close(void) {
+	++page_closes;
+}
+
+static const shell_page_t a_page = {.letter = 'k', .line = " K  the page", .open = page_open,
+	.key = page_key, .draw = page_draw, .close = page_close};
+
+// K opens it over the whole guest; Esc is the page's, F12 goes back to the
+// menu, without a key held or left over there.
+static void test_page(void) {
+	static shell_machine_t hot;
+	hot = machine;
+	hot.hot_keys = true;
+	make_card(true);
+	card_in = true;
+	page = &a_page;
+	page_opens = page_closes = page_downs = page_draws = 0;
+	start(&hot);
+	key(RETURN);
+	hold_escape();
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 3); // all but M and V
+	CHECK(shown(" K  the page"));
+	guest_keys = 0; // the escape's chord was the guest's
+	type("k");
+	CHECK_EQ(mode, SHELL_PAGE);
+	CHECK_EQ(page_opens, 1);
+	CHECK_EQ(covered_top, 0);
+	CHECK_EQ(covered_rows, SHELL_STATUS_ROW);
+	CHECK(shown("The page.") && !shown("test menu"));
+	CHECK(page_draws > 0);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_PAGE);
+	type("aw"); // not the menu's W
+	CHECK_EQ(mode, SHELL_PAGE);
+	CHECK_EQ(page_downs, 3);
+	CHECK_EQ(page_last, 0x1a);
+	CHECK_EQ(resets, 0);
+	CHECK_EQ(guest_keys, 0);
+	key(KEYROUTE_USAGE_F12);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(page_closes, 1);
+	CHECK_EQ(page_downs, 3);
+	CHECK(shown("test menu") && !shown("The page."));
+	CHECK_EQ(covered_top, SHELL_MENU_TOP);
+	CHECK(uncovers > 0);
+	type("k"); // again, and Pause leaves it too
+	CHECK_EQ(page_opens, 2);
+	key(KEYROUTE_USAGE_PAUSE);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(page_closes, 2);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
+	page = NULL;
+}
+
+// V: the program's settings, with a machine or without.
+static void test_options(void) {
+	make_card(true);
+	card_in = true;
+	for (unsigned with = 0; with < 2; ++with) {
+		options = &program;
+		setting[0] = setting[1] = 1;
+		start(with ? &machine : NULL);
+		saves = modes_shown = 0;
+		key(RETURN);
+		hold_escape();
+		CHECK(shown(" V  the settings: color"));
+		type("v");
+		CHECK_EQ(mode, SHELL_OPTIONS);
+		CHECK(shown("The guest's settings") && !shown("test menu"));
+		CHECK_EQ(covered_top, SHELL_STATUS_ROW - OPTIONPANEL_ROWS(2));
+		CHECK_EQ(covered_rows, OPTIONPANEL_ROWS(2));
+		key(DOWN);
+		key(RIGHT);
+		CHECK_EQ(setting[1], 2);
+		key(ESC);
+		CHECK_EQ(mode, SHELL_MENU);
+		CHECK_EQ(setting[1], 1);
+		CHECK(shown("test menu") && !shown("The guest's settings") && !shown("saved"));
+		type("v");
+		key(RIGHT);
+		covered_rows = 0;
+		key(RETURN);
+		CHECK_EQ(modes_shown, 1);
+		CHECK_EQ(covered_top, DISPLAYASK_TOP); // the question's box only
+		CHECK_EQ(covered_rows, DISPLAYASK_ROWS);
+		CHECK(shown("Press any key to keep it.") && !shown("The guest's settings"));
+		clock_ms += DISPLAYASK_MS;
+		mode = shell_poll();
+		CHECK_EQ(modes_shown, 2); // no key: the old one
+		CHECK_EQ(covered_rows, OPTIONPANEL_ROWS(2));
+		CHECK(shown("The guest's settings") && shown("No key came") && !shown("Press any key"));
+		key(RIGHT);
+		key(RETURN);
+		CHECK_EQ(modes_shown, 3);
+		key(RIGHT); // an arrow's bytes are no menu keys: C is the cold boot
+		CHECK_EQ(mode, SHELL_MENU);
+		CHECK(shown(" F10 or S  save the settings: not saved yet"));
+		CHECK_EQ(saves, 0); // the menu's
+		CHECK_EQ(cold_boots, 0);
+		CHECK_EQ(setting[0], 2);
+		type("s");
+		CHECK_EQ(saves, 1);
+		CHECK_EQ(mode, SHELL_GUEST);
+		CHECK_EQ(guest_keys, 3); // the escape's
+	}
+	options = NULL;
+	start(NULL);
+	key(RETURN);
+	hold_escape();
+	CHECK(!shown(" V  "));
+	type("v");
+	CHECK_EQ(mode, SHELL_MENU);
+}
+
 // A key on the start screen starts the machine with its card mounted and
 // its drives as saved; what it writes reaches the card by itself.
 static void test_machine_card(void) {
@@ -347,10 +574,10 @@ static void test_machine_card(void) {
 
 	// The menu, with the machine's entries.
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 1);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 4); // no M, V or page
 	CHECK(!shown(" M  "));
 	CHECK(shown(" D  the disks") && shown(" W  reset the machine") && shown(" C  cold boot") &&
-		shown(" S  check the SD card") && shown(" U  update") && shown("The note."));
+		!shown(" S  ") && shown(" U  update") && shown("The note."));
 	CHECK(mounted(0, "DOS")); // under the menu too
 	type("w");
 	CHECK_EQ(mode, SHELL_GUEST);
@@ -366,7 +593,7 @@ static void test_machine_card(void) {
 	start(&plain_machine);
 	key(RETURN);
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 2);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 5);
 	CHECK(!shown(" C  cold boot"));
 	type("c");
 	CHECK_EQ(mode, SHELL_MENU);
@@ -446,7 +673,91 @@ static void test_machine_disks(void) {
 	CHECK_EQ(resets, 2);
 }
 
-// S: no card detect, so the menu looks again.
+// The menu left with settings not saved: it asks, whichever way.
+static void test_options_asked(void) {
+	make_card(true);
+	card_in = true;
+	options = &program;
+	setting[0] = setting[1] = 1;
+	saves = modes_shown = 0;
+	start(&machine);
+	key(RETURN);
+	hold_escape();
+	CHECK(shown(" F10 or S  save the settings") && !shown("not saved yet"));
+	key(ESC); // nothing changed
+	CHECK_EQ(mode, SHELL_GUEST);
+
+	// Back, then N: as before, the display mode too.
+	hold_escape();
+	type("v");
+	key(DOWN);
+	key(RIGHT);
+	key(RETURN);
+	type("v");
+	key(RIGHT);
+	key(RETURN);
+	key(RETURN); // keeps the display mode
+	CHECK_EQ(modes_shown, 1);
+	CHECK(setting[0] == 2 && setting[1] == 2);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(shown("Save the changes? Y / N, Esc: back"));
+	type("wcu"); // no answers
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(resets + cold_boots, 0);
+	key(ESC);
+	CHECK(mode == SHELL_MENU && !shown("Save the changes?") && shown("not saved yet"));
+	key(RETURN);
+	CHECK(shown("Save the changes?"));
+	type("n");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK(setting[0] == 1 && setting[1] == 1);
+	CHECK_EQ(modes_shown, 2);
+	CHECK_EQ(saves, 0);
+
+	// A reset and a cold boot ask first, and are done after either answer.
+	hold_escape();
+	type("v");
+	key(DOWN);
+	key(RIGHT);
+	key(RETURN);
+	type("w");
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(resets, 0);
+	type("y");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 1);
+	CHECK_EQ(saves, 1);
+	hold_escape();
+	CHECK(!shown("not saved yet"));
+	type("v");
+	key(DOWN);
+	key(RIGHT);
+	key(RETURN);
+	type("cn");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(cold_boots, 1);
+	CHECK_EQ(setting[1], 2); // as saved
+	CHECK_EQ(saves, 1);
+
+	// F10; and one that fails leaves the menu up.
+	hold_escape();
+	type("v");
+	key(DOWN);
+	key(RIGHT);
+	key(RETURN);
+	save_fails = true;
+	key(F10);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(shown("Saving to flash failed") && shown("not saved yet"));
+	save_fails = false;
+	key(F10);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(saves, 2);
+	options = NULL;
+}
+
+// No card detect, so the disks' panel looks again: C.
 static void test_machine_check_card(void) {
 	diskio_ram_free();
 	drives_init(&pc);
@@ -457,27 +768,33 @@ static void test_machine_check_card(void) {
 	CHECK_EQ(a_at_start[0], 0);
 	CHECK(diskcard_problem() != NULL);
 	hold_escape();
-	type("s");
-	CHECK(shown("SD card: none found (GP4-7)"));
 	type("d");
-	CHECK(shown("S in the menu looks again"));
-	key(ESC);
+	CHECK(shown("No SD card found") && shown("C check the card"));
+	type("c");
+	CHECK_EQ(mode, SHELL_DISKS);
+	CHECK(shown("SD card: none found (GP4-7)"));
+	key(TAB);
+	CHECK(shown("The PC's drives") && shown("C check the card"));
+	key(TAB);
 
 	make_card(true);
 	card_in = true;
-	type("s");
-	CHECK(shown("SD card: RAM, 64 MB"));
+	type("c");
+	CHECK(shown("SD card: RAM, 64 MB") && shown("The PC's disks")); // the same page
 	CHECK(mounted(0, "DOS"));
+	key(TAB);
+	CHECK(shown("DOS") && !shown("SD card: RAM"));
+	key(ESC);
 	key(ESC);
 	CHECK_EQ(resets, 0); // only a floppy
 	hold_escape();
-	CHECK(!shown("SD card: RAM")); // what the last key did, not the last menu's
 
 	// With the hard disk it may be another card's: a reset.
 	CHECK_EQ(drives_mount(2, "C"), DRIVES_OK);
 	drives_save_config();
-	type("s");
+	type("dc");
 	CHECK(mounted(2, "C"));
+	key(ESC);
 	CHECK(shown("The machine resets when the menu closes"));
 	key(ESC);
 	CHECK_EQ(resets, 1);
@@ -486,8 +803,9 @@ static void test_machine_check_card(void) {
 	hold_escape();
 	diskio_ram_free();
 	card_in = false;
-	type("s");
+	type("dc");
 	CHECK(!drives_name(0) && !drives_name(2));
+	key(ESC);
 	key(ESC);
 	CHECK_EQ(resets, 2);
 
@@ -495,9 +813,8 @@ static void test_machine_check_card(void) {
 	diskio_ram_init(VOLUME_SECTORS);
 	card_in = true;
 	hold_escape();
-	type("s");
+	type("dc");
 	CHECK(shown("no FAT file system on it"));
-	type("d");
 	CHECK(shown("No FAT file system on the card: F formats it"));
 	type("fformat");
 	key(RETURN);
@@ -548,7 +865,7 @@ static void test_start_update(void) {
 	CHECK(shown("pc v1"));
 	type("n");
 	CHECK_EQ(mode, SHELL_START);
-	CHECK(!diskcard_mounted());
+	CHECK(diskcard_mounted());
 	key(RETURN);
 	CHECK(strcmp(a_at_start, "DOS") == 0);
 
@@ -569,6 +886,34 @@ static void test_start_update(void) {
 	CHECK(shown("pc v1"));
 	type("n");
 	CHECK(!drives_name(0) && !diskcard_mounted());
+}
+
+// What was found, on the start screen: a machine's card is looked at once
+// that has been seen, and again for the update and the start.
+static void test_start_hardware(void) {
+	make_card(true);
+	card_in = true;
+	start(&machine);
+	CHECK(shown("8088 at 4 MHz") && shown("SD card") && !shown("DOS") && !diskcard_mounted());
+	mode = shell_poll();
+	CHECK_EQ(mode, SHELL_START);
+	CHECK(diskcard_mounted() && shown("A: DOS"));
+
+	diskio_ram_free();
+	drives_init(&pc);
+	card_in = false;
+	start(&machine);
+	shell_poll();
+	CHECK(shown("none found (GP4-7)") && shown("none mounted"));
+	make_card(true); // put in now
+	card_in = true;
+	type("u");
+	CHECK_EQ(mode, SHELL_UPDATE);
+	CHECK(shown("pc v1"));
+	type("n");
+	CHECK(shown("A: DOS"));
+	key(RETURN);
+	CHECK(strcmp(a_at_start, "DOS") == 0);
 }
 
 // A machine that needs ROMs: it does not start until they are on the card.
@@ -593,7 +938,7 @@ static void test_machine_roms(void) {
 	// A card without them; then one that is not a ROM, and one that is.
 	make_card(true);
 	card_in = true;
-	type("s");
+	type("c");
 	CHECK_EQ(mode, SHELL_ROMS);
 	CHECK(shown("SD card: RAM, 64 MB") && shown("The BIOS: /PC/BIOS.ROM is not on the card"));
 	diskcard_unmount(); // pulled out
@@ -618,7 +963,7 @@ static void test_machine_roms(void) {
 	// The card put right.
 	diskcard_unmount();
 	put("/PC/BIOS.ROM", bios[1], sizeof bios[1]);
-	type("s");
+	type("c");
 	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK_EQ(starts, 1);
 	CHECK(strcmp(a_at_start, "DOS") == 0);
@@ -631,7 +976,10 @@ static void test_machine_roms(void) {
 	// Running, it needs them no more.
 	diskio_ram_free();
 	card_in = false;
-	type("sw");
+	type("dc");
+	CHECK(!diskcard_mounted());
+	key(ESC);
+	type("w");
 	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK_EQ(resets, 1);
 
@@ -640,7 +988,7 @@ static void test_machine_roms(void) {
 	card_in = true;
 	start(&rom_machine);
 	key(RETURN);
-	CHECK(shown("SD card: no FAT file system on it"));
+	CHECK(shown("no FAT file system on it"));
 	type("r");
 	CHECK_EQ(restarts, 1);
 	CHECK(!mounted_at_restart);
@@ -676,7 +1024,7 @@ static void start_with_roms(void) {
 static void test_rom_panel(void) {
 	start_with_roms();
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 3); // no V or page
 	CHECK(shown(" M  the ROMs"));
 	type("m");
 	CHECK_EQ(mode, SHELL_ROM_PANEL);
@@ -1029,11 +1377,16 @@ static void test_rom_copy_no_card(void) {
 
 int main(void) {
 	RUN(test_plain_guest);
+	RUN(test_hot_keys);
+	RUN(test_page);
+	RUN(test_options);
+	RUN(test_options_asked);
 	RUN(test_machine_card);
 	RUN(test_machine_disks);
 	RUN(test_machine_check_card);
 	RUN(test_machine_update);
 	RUN(test_start_update);
+	RUN(test_start_hardware);
 	RUN(test_machine_roms);
 	RUN(test_rom_panel);
 	RUN(test_rom_panel_missing);

@@ -37,6 +37,9 @@ static uint8_t seek(unsigned d, unsigned track, unsigned side, unsigned sector, 
 		return DRIVES_ST_NO_DISK;
 	}
 	const drives_geometry_t *g = drives_table[d].geometry;
+	if (!g) {
+		return DRIVES_ST_SECTOR; // a DMK's: drives_dmk_read
+	}
 	if (track >= g->tracks || side >= g->sides) {
 		return DRIVES_ST_TRACK;
 	}
@@ -109,6 +112,56 @@ uint8_t drives_write_sector(unsigned d, unsigned track, unsigned side, unsigned 
 	}
 	v->dirty = true;
 	return DRIVES_ST_OK;
+}
+
+bool drives_dmk(unsigned d, drives_dmk_t *dmk) {
+	if (!(drives_format(d) & DRIVES_DMK)) {
+		return false;
+	}
+	*dmk = drives_table[d].dmk;
+	return true;
+}
+
+static uint32_t dmk_pos(const drives_dmk_t *k, unsigned track, unsigned side, unsigned at) {
+	return DRIVES_DMK_HEADER + ((uint32_t)track * k->sides + side) * k->track_len + at;
+}
+
+// Position drive d's file for n bytes of the track.
+static uint8_t dmk_start(unsigned d, unsigned track, unsigned side, unsigned at, size_t n) {
+	if (!(drives_format(d) & DRIVES_DMK)) {
+		return DRIVES_ST_NO_DISK;
+	}
+	const drives_dmk_t *k = &drives_table[d].dmk;
+	if (track >= k->tracks || side >= k->sides) {
+		return DRIVES_ST_TRACK;
+	}
+	if (at + n > k->track_len) {
+		return DRIVES_ST_SECTOR;
+	}
+	return start(d, dmk_pos(k, track, side, at));
+}
+
+uint8_t drives_dmk_read(unsigned d, unsigned track, unsigned side, unsigned at, uint8_t *buf, size_t n) {
+	uint8_t st = dmk_start(d, track, side, at, n);
+	UINT got;
+	if (st != DRIVES_ST_OK) {
+		return st;
+	}
+	return f_read(&drives_table[d].file, buf, (UINT)n, &got) == FR_OK && got == n ? DRIVES_ST_OK : DRIVES_ST_READ;
+}
+
+uint8_t drives_dmk_write(unsigned d, unsigned track, unsigned side, unsigned at, const uint8_t *buf, size_t n) {
+	uint8_t st = dmk_start(d, track, side, at, n);
+	UINT put;
+	if (st != DRIVES_ST_OK) {
+		return st;
+	}
+	drives_table[d].dirty = true;
+	return f_write(&drives_table[d].file, buf, (UINT)n, &put) == FR_OK && put == n ? DRIVES_ST_OK : DRIVES_ST_WRITE;
+}
+
+unsigned drives_dmk_piece(unsigned d, unsigned track, unsigned side, unsigned at) {
+	return FF_MAX_SS - dmk_pos(&drives_table[d].dmk, track, side, at) % FF_MAX_SS;
 }
 
 void drives_poll(uint32_t now_ms) {

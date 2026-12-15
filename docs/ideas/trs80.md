@@ -1,6 +1,8 @@
 # TRS-80 Model 4: the prior art, and what we take from it
 
-Status: study (2026-12-13, bd k3o.2), no firmware code. The target is a
+Status: study (2026-12-13, bd k3o.2); the machine, its picture and keyboard
+are built (`src/trs80`), and the program to ROM BASIC (`apps/trs80`,
+k3o.6), not yet seen on a board; no disks or sound. The target is a
 Model 4 that starts in its Model III mode (user, 2026-12-13); where this
 fits is in [multi-firmware.md](multi-firmware.md). Sizes are estimates
 unless it says measured; measure again before relying on them.
@@ -27,7 +29,13 @@ What it settled:
 | [lkesteloot/trs80](https://github.com/lkesteloot/trs80) (Lawrence Kesteloot), TypeScript | 88ff0bef | MIT | A second opinion that does not descend from xtrs in all parts; its Model 4 cites Tandy's hardware manual, and its tests say what is expected. JV1/JV3 to DMK in `trs80-base` |
 | [kiwisincebirth/TRS-80-ROMS](https://github.com/kiwisincebirth/TRS-80-ROMS) | 2627767a | none given | To read only |
 | [trs-80.com's ROM pages](https://www.trs-80.com/main-internal-rom-related.htm) | | | To read only: sums, disassemblies, bugs, entry points |
+| [trs-80.com's LS-DOS page](https://www.trs-80.com/sub-reference-dos-lsdos-main.htm) | | | To read only: LS-DOS 6.3 and 6.3.1, its levels, manuals, a disassembly file by file, known bugs, and which sources there are |
 | [Tim Mann's Misosys page](http://www.tim-mann.org/misosys.html) | | see Systems below | LDOS, LS-DOS, their manuals and source |
+| [trs-80.com's CP/M page](https://www.trs-80.com/sub-reference-dos-cpm.htm) | | | To read only: the CP/Ms for the TRS-80 (Lifeboat 1.4, Omikron 2.21 and TPM on the Model I; Radio Shack's CP/M Plus and Montezuma Micro's on the Model 4), the Montezuma disk formats for 22DISK, DPBs |
+| [TRS-80 Archives' CP/M disks](https://electrickery.hosting.philpem.me.uk/comp/trs80-4p/trs80Archives_cpm/index.html) (Frits Kraan's mirror) | | none given | To test with: about 70 zips of CP/M programs, many as DMK; Montezuma Micro's Model 4 BIOS and utilities, WordStar, MultiPlan, Zork |
+| [David Keil's images](https://electrickery.hosting.philpem.me.uk/comp/trs80-4p/dmkeilImages/index.html) (mirror) | | none given | To test with: cassettes, DOSes (LDOS 5.3.1 and LS-DOS 6.3.1 hard disk drivers, NewDOS, TRSDOS, DOSPLUS), utilities, games; WinAce archives; his DMK/JV1/JV3 notes (`trstech.htm`) |
+| [manmrk.net's TRS-80 CP/M](http://www.manmrk.net/tutorials/TRS80/Software/cpm/index.htm) | | | CP/M for the TRS-80; not read yet (the site refused the dev host, 2026-12-15) |
+| [cpmarchives' TRS-80 CP/M](http://cpmarchives.classiccmp.org/trs80/Software/cpm/2006/trs80-cp.htm) | | | CP/M for the TRS-80; not read yet (the site refused the dev host, 2026-12-15) |
 
 Whatever becomes code of ours gets CLAUDE.md's treatment: the file's
 header, `docs/THIRD-PARTY.md`, the guide's license page, the license's
@@ -62,7 +70,7 @@ the ROM, keyboard and video is there and appears in the other maps.
 | 90 (-93) | bit 0: the speaker | |
 | E0 | interrupts let through: 0-1 cassette edges, 2 timer, 3 I/O bus, 4-6 serial port | the latch, active low: 0 is pending |
 | E4 (-E7) | NMIs let through: 7 controller's INTRQ, 6 motor off | the same, active low; bit 5 the reset button |
-| EC (-EF) | 1 cassette motor, 2 wide characters, 3 alternate characters, 4 I/O bus, 5 video waits, 6 4 MHz | any read takes back the timer's interrupt |
+| EC (-EF) | 1 cassette motor, 2 wide characters, 3 the special characters at C0-FF (0: the alternate ones), 4 I/O bus, 5 video waits, 6 4 MHz | any read takes back the timer's interrupt |
 | F0-F3 | the controller: command, track, sector, data | status, track, sector, data |
 | F4 (-F7) | 0-3 drive, 4 side, 5 precompensation, 6 wait, 7 double density | |
 | F8 (-FB) | the printer's data | its status (30h: ready) |
@@ -81,10 +89,12 @@ What matters, and what does not:
   says which half) stand in for the RAM at 0000-7FFF (bit 6 set) or
   8000-FFFF. The ROM, keyboard and video stay on top.
 - The video page (bit 7) chooses what is at 3C00 in maps 0 and 1. In map
-  2 xtrs and sdltrs have the pages in order whatever bit 7 says;
-  Kesteloot has it swap them, the straight order being that with bit 7
-  set. LS-DOS always sets it (86h, 87h), so both work for it. Not settled:
-  to be looked up in Tandy's hardware manual.
+  2 it swaps the two pages: the straight order is that with bit 7 set, as
+  LS-DOS always does (86h, 87h). Kesteloot has it so; xtrs and sdltrs have
+  the pages in order whatever the bit says. Settled by the [schematic](https://electrickery.hosting.philpem.me.uk/comp/trs80-4p/doc/Model_4_Technical_Reference_Manual_1985_Tandy.pdf)
+  in Tandy's *Model 4 and 4P Technical Reference Manual* (1985), figure
+  2-16: the video RAM's A10 is the CPU's XORed (U21, an LS86) with the
+  page bit inverted.
 - The timer interrupts at 30 Hz at 2 MHz and 60 Hz at 4 MHz (60 Hz
   machines; the European and Australian ones 25 and 50). The clocks are
   2.02752 and 4.05504 MHz: `runner_set_speed` 2028 and 4055. The interrupt
@@ -118,7 +128,7 @@ booted, listed a disk, formatted one and (LS-DOS) backed one up:
 Read address, read track and multiple sectors were not used; copy and
 repair programs (Super Utility) want the first two. xtrs has no multiple
 sectors, and neither has sdltrs ("not implemented"), so few can have
-missed them; Kesteloot has.
+missed them; Kesteloot has, and ours, as they cost little.
 
 **Timing**: xtrs and Kesteloot both make a seek take 2000 cycles whatever
 the distance, the first byte come 64 after the command, and each next one
@@ -175,10 +185,12 @@ own beside `drives_read_sector`. A blank image as other emulators make it
 is 16 bytes long and grows: such a file is refused, or made whole, when
 mounted. Ours have tracks of 1900h bytes (double density).
 
-The converter (bd k3o.1) is then JV1 and JV3 to DMK and back, on the
-host; most images on the net are JV3 under the name `.DSK`, as are the
-two below. Whether the firmware should also convert them itself, when
-they are copied to the card, can wait.
+The converter (bd k3o.1) is `tools/trs80disk.py`: JV1 and JV3 to DMK and
+back, on the host, told apart by their contents: most images on the net are
+JV3 under the name `.DSK`, as are the two below. Both, converted, boot on
+the reference machine, and converted back are the same bytes as before.
+Whether the firmware should also convert them itself, when they are copied
+to the card, can wait (k3o.15).
 
 ## 3. The keyboard
 
@@ -207,9 +219,15 @@ them, and their keys are ORed together:
   as Kesteloot's, in the machine's time (free running it would be
   shorter: in cycles).
 - A change nobody looks at must not wait forever (games that never read a
-  row): xtrs gives up after 3 timer interrupts.
+  row): xtrs gives up after 3 timer interrupts, and so do we. Shift and
+  Ctrl, which the ROM looks at only with another key down, are not waited
+  for: they come 20,000 cycles (10 ms at 2 MHz) before the key.
 - Chosen here: Esc is Break, Home (and the keypad's Num Lock/Clear) is
-  Clear, Backspace is left. The menu stays Ctrl+Alt+Del held.
+  Clear, Backspace is left, Tab right. F11 is the reset button and F12 or Pause the menu, as in the
+  terminal (user, 2026-12-13): no TRS-80 has those keys. The menu is on
+  Ctrl+Alt+Del held as well. The
+  Model 4's ROM passes over the characters the keyboard has no key for
+  ([ \ ] ^ _ and their shifted ones); LS-DOS is said to take them.
 
 ## 4. The picture
 
@@ -217,12 +235,14 @@ them, and their keys are ORed together:
   doubled. In both the wide mode (EC bit 2) shows every other cell at
   twice the width.
 - Codes 80-BF are the 2x3 blocks, bit 0 the top left. C0-FF are special
-  characters, or with EC bit 3 the alternate set (Japanese on older
+  characters, or with EC bit 3 at 0 the alternate set (Japanese on older
   generators, accents on newer). With inverse video on (84h bit 3), 80-FF
   are 00-7F inverted instead.
-- `gfx_cells` does this but for two things its refresh lacks: a table of
-  256 glyphs and attributes in place of `attr` alone (for inverse video
-  and the sets), and a step of two cells with doubled pixels. Video memory
+  (Tandy's manual says it the other way round; both emulators have it so,
+  and the ROM, which starts with the special characters, sets the bit.)
+- `gfx_cells` does this (k3o.4), with a table of what each code shows
+  (glyph and attribute, for inverse video and the sets); wide characters
+  are a step of two bytes and twice the scale. Video memory
   is plain RAM to the CPU; the refresh reads it, as the CP/M machine's.
   Core 1 sees no difference.
 - The machine's own picture is 640x240 at 80x24 and 512x192 at 64x16, both
@@ -244,12 +264,16 @@ them, and their keys are ORed together:
   cells, which we draw. The katakana set of the Model III and the
   first Model 4s is not counted: the international one is ours, katakana
   an option for later (user, 2026-12-13; k3o.12).
-- Later, if wanted: a 12x24 font (Terminus, which lacks 31 of the signs) to
-  fill 960x576 at 1024x600. It is a quarter too wide, its letters are not
-  the machine's 8x10, and the hi-res board's picture would not match it.
+- Stretched (user, 2026-12-13: 80x24 in a letterbox at 1024x600, with 64x16
+  filling it, is odd; integer scaling only; k3o.13): twice 640 fits no
+  output, but the letters are 6 pixels wide, so 80 cells of 6x12 at x2 x2
+  are 960x576. 9x10 and 10x12 cells fill the smaller modes; the blocks are
+  computed for each width, the 12 drawn characters drawn twice. The hi-res
+  board's picture cannot be stretched so: with it on, the machine's cells.
 - At 80x24 the cell has 10 lines: the 8x12 font's top two are left out.
   Text loses nothing; 27 characters (accented capitals, fractions, a
-  few signs) need a lower drawing for it. A trial picture of both sizes is in
+  few signs) are pressed into it: an empty line or a repeated one goes
+  (`src/trs80/font_gen.py`). A trial picture of both sizes is in
   `~/fz80/trs80-ref/font` (`sheet.png`, `sheet.py`).
 - What we do not take: xtrs's
   `trs_chars.c` is partly dumps of the generator ROMs ("exact dumps of two
@@ -299,11 +323,11 @@ must do 4.
 What the core does differently from what is needed:
 
 - It drops `int_int` when it takes an interrupt; the machine's line stays
-  until EC is read. The machine sets it again from its latch, at the
-  ports and between runs.
+  until EC is read. Built as an option of the core (`INT_LEVEL`), so that
+  the interrupt is there again right after the next EI.
 - HALT with interrupts off stops it (`OPHALT`); here an NMI can end that.
-  In `cpu_run`, as `machine_halt_wait` is for the other case, and waiting
-  for `int_nmi` as well.
+  An option too (`HALT_WAITS`): HALT always ends the run, and `cpu_run`
+  goes on once there is an NMI, or an interrupt that is let through.
 - `int_nmi` is taken once and cleared: the edge, as wanted.
 
 ## 6. The ROMs
@@ -334,11 +358,15 @@ ROM and MODELA/III from disk are another machine's.
 disassembly that assembles to the same bytes, and the repository gives no
 license even for its own part.
 
-Where they are (user, 2026-12-13: not in the repository, the releases,
-the tickets or CI): `~/fz80/trs80-roms` on the dev host. The tests find
-them by the environment variable `TRS80_ROMS`, that directory's path, and
-by that path by default; without `apuder/model4.rom` there, those that
-need it are skipped, and say so. What they cover must not be only that:
+Where they are: `lib/trs80-roms/` (`model4.rom`, `model3.rom`, its
+`UPSTREAM.md`), in the repository since 2026-12-15 (the user: abandoned and
+widely distributed, taken down on request as the vintage disks); before
+that they were kept out of the repository, the releases, the tickets and
+CI. The tests use them, CI too; the program installs them with its disks
+(the Drives panel's I, also from the screen that says a ROM is missing)
+and loads them from the card. MODELA/III is back on LS-DOS's disk. A 4P's
+boot ROM perhaps later.
+What they cover must not be only that:
 the machine's own tests run small programs of ours in place of the ROM,
 and those CI runs. Pictures of its screen for the guide are then made by
 hand, or with a ROM of ours.
@@ -377,6 +405,10 @@ video 2 KB, font 8 KB, the lost writes' page 1 KB, the machine's own code
 | feather-rp2350-hstx-psram (and -adalogger) | 0x2004571c | ~38 KB | ~102 KB |
 | frankless | 0x2004780c | ~30 KB | ~94 KB |
 
+Built (k3o.6, 2026-12-13, 128 KB), `__end__` is 0x20071d04 on the Sock,
+0x2007221c at most on the Feathers and 0x20072d08 on the frankless: 51-55 KB
+left, more than estimated.
+
 So 128 KB everywhere, in SRAM, the PSRAM boards too, and 64 KB is the way
 out if something does not fit. The setting (user, 2026-12-13: in the
 board's header): `BOARD_TRS80_RAM_KB`, 128 or 64, anything else an
@@ -388,7 +420,9 @@ board's header): `BOARD_TRS80_RAM_KB`, 128 or 64, anything else an
 Port 90h, bit 0: `speaker_level` at `runner_time`. The Model III has no
 speaker of its own: its games play through the cassette output (FF, bits
 0-1: 0 the middle, 1 high, 2 low) into an amplifier, so that goes to the
-same speaker while the cassette's motor is off.
+same speaker while the cassette's motor is off. Not wanted for now (user,
+2026-12-15): nothing on any board could read a cassette written that way
+back, and the speaker port is the sound.
 
 ## The work, in order
 
@@ -402,14 +436,17 @@ Split into bd k3o's tickets:
 4. The program, `apps/trs80`, from demobox: ROM slot, menu, the RAM
    setting, the harness. **It boots to ROM BASIC**: the first one to try
    on hardware (k3o.6).
-5. Sound (k3o.7), and the machine's settings (k3o.13).
+5. The machine's settings (k3o.13), then sound (k3o.7).
 6. DMK images in `src/disks`; the converter beside it (k3o.8, k3o.1).
-7. The controller. LDOS boots, formats and copies (k3o.9).
-8. LS-DOS: 80x24, 4 MHz, the banks, all of it under a real system (k3o.10).
+7. The controller, `src/trs80/wd1793.c`. LDOS boots, formats and copies
+   (k3o.9).
+8. LS-DOS: 80x24, 4 MHz, the banks, all of it under a real system
+   (k3o.10): `test/harness/trs80-lsdos.txt`.
 9. The guide, the release (k3o.11).
 
-Later, if wanted, each a deferred ticket: LDOS and LS-DOS as built-in disks
-(k3o.14), JV1 and JV3 turned into DMK on the board (k3o.15), the clock for
+LDOS and LS-DOS are built-in disks too (k3o.14, `lib/misosys`).
+
+Later, if wanted, each a deferred ticket: JV1 and JV3 turned into DMK on the board (k3o.15), the clock for
 the DOSes' date (k3o.16), the serial port (k3o.17), the printer (k3o.18),
 cassette files (k3o.19), a hard disk (k3o.20), the hi-res board (k3o.21),
 the generator's ROM from the card (k3o.22), katakana (k3o.12).

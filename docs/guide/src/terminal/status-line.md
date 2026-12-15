@@ -43,7 +43,7 @@ Row 24, below the 24 text rows, shows the terminal's state.
 - `PRN` while the [printer](../cpm/printing.md) is on: lit while a job
   runs, `PRN!` after one failed.
 - the emulated clock rate in MHz (with a [speed](../cpm/overview.md#the-speed)
-  set, what the Z80 gets through), or `monitor` while the monitor runs,
+  set, what the Z80 gets through), `start` on the [start screen](../cpm/start.md), or `stopped`,
 - `RTS/CTS` or `XON/XOFF` with flow control, lit as in terminal mode (the
   Z80's second serial port and the printer use the line), after the
   [WiFi modem](wifi-modem.md#on-the-status-line)'s state with Port on it,

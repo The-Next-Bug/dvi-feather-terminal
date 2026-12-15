@@ -9,18 +9,23 @@
 //
 // A script is lines of words; "..." is one word, # starts a comment:
 //
-//   machine NAME           which one: the first line
-//   mode WxH               the video mode (1024x600 if not given)
+//   machine NAME           which one: the first line ("terminal": the
+//                          terminal itself, with a made-up host)
+//   mode WxH [WxH]         the video mode (1024x600 if not given); the
+//                          terminal: the one before, if firmware before bd
+//                          c0e.12.1 saved it and has not asked yet
 //   card [FILE...]         an SD card with FILEs in the machine's directory
 //   nocard                 no SD card, as at first
-//   disk DRIVE NAME FORMAT a new disk NAME.<ext> on the card, in DRIVE;
-//                          FORMAT is its short name
+//   disk DRIVE NAME [FORMAT]  the disk NAME.<ext> on the card in DRIVE; with
+//                          FORMAT, its short name, a new one
 //   stick [FILE...]        plug in a USB stick with FILEs
 //   unplug                 pull it out
 //   key CHORD [N]          press and let go a key, N times: a, return, f1,
 //                          ctrl+alt+del, shift+1
 //   hold CHORD MS          the same, held for MS
 //   type "text"            the keys for text (a US keyboard)
+//   send "text"            the terminal's host sends text; in it \e is
+//                          Escape, and \r, \n, \a and \\ as in C
 //   run MS                 let MS pass
 //   wait "text" MS         ... until text shows, MS at most
 //   expect "text"          text shows, or the script fails
@@ -47,21 +52,44 @@
 
 #include "drives.h"
 #include "hidkeys.h"
+#include "mixer.h"
+#include "optionpanel.h"
+#include "picture.h"
 #include "shell.h"
 #include "speaker.h"
 #include "video.h"
 
+// A program without the shell, whose screen is all text: the terminal.
+typedef struct {
+	// Start it, again after harness_restart. new_board: nothing is saved.
+	void (*power_on)(screen_t *screen, mixer_t *mix, bool new_board);
+	void (*pass)(void); // of its main loop
+	key_event_fn key;
+	void (*host)(const uint8_t *data, size_t len); // its host sends this
+	void (*look)(picture_t *picture); // set how its screen is shown: hue, mono
+} harness_program_t;
+
 // A machine, as its program on a board has it.
 typedef struct {
 	const char *name; // "demobox"
+	const harness_program_t *program; // NULL: a machine in the shell. Else only files counts below
 	const shell_machine_t *machine;
 	const drives_config_t *disks;
 	const char *files; // where its FILEs are, unless harness_run is told
 	// Once its ROMs are loaded: switch it on, clock_us the platform's clock.
 	void (*start)(uint64_t (*clock_us)(void));
+	// Its settings, or NULL: save and set_display are machines.c's (the
+	// latter's harness_mode). power_on: read what was saved, nothing on a new
+	// board; before start.
+	const optionpanel_program_t *options;
+	const shell_page_t *page; // its page in the menu (NULL: none)
+	void (*power_on)(bool new_board);
 	// Its picture for an output of w x h pixels, bottom lines left free for
 	// the status line; after start.
 	void (*video)(video_guest_t *guest, unsigned w, unsigned h, unsigned bottom);
+	// Whether there is a status line in an output of h lines, its rows row_h
+	// high; NULL: always. Without one it shows only with the menu.
+	bool (*status)(unsigned h, unsigned row_h);
 	// Run what is due, for max_us at most.
 	void (*run)(uint32_t max_us);
 	key_event_fn key;
@@ -70,6 +98,24 @@ typedef struct {
 	unsigned cols, rows;
 	speaker_t *(*speaker)(void); // its speaker, after start; NULL if it has none
 } harness_machine_t;
+
+// Have the output in this mode, the machine's picture placed for it.
+void harness_mode(unsigned w, unsigned h);
+
+// The same as a Display setting (SETTINGS_DISPLAY_*), and the one it is in.
+void harness_set_display(uint8_t display);
+uint8_t harness_display(void);
+uint8_t harness_display_was(void); // mode's second, or SETTINGS_DISPLAY_NONE
+
+// For a program: a millisecond clock, whether a card and a stick are in, and
+// its restart, once its pass is over.
+uint32_t harness_ms(void);
+bool harness_card_in(void);
+bool harness_stick_in(void);
+bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]); // hwlist_fn
+void harness_restart(void);
+
+extern const harness_program_t terminal_program; // terminal.c
 
 // The machines there are (machines.c), ended by NULL.
 extern const harness_machine_t *const harness_machines[];

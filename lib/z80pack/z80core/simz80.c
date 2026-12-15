@@ -588,8 +588,10 @@ void cpu_z80(void)
 				T += 19;
 				break;
 			}
+#ifndef INT_LEVEL	/* local: else the line stays until the device drops it */
 			int_int = false;
 			int_data = -1;
+#endif
 #ifdef FRONTPANEL
 			if (F_flag)
 				m1_step = true;
@@ -707,6 +709,9 @@ static int op_halt(void)		/* HALT */
 #ifdef FRONTPANEL
 	if (!F_flag) {
 #endif
+#ifdef HALT_WAITS	/* local: the machine waits, for an NMI too */
+		sleep_for_ms(1);
+#else
 		if (IFF == 0) {
 			/* without a frontpanel DI + HALT stops the machine */
 			cpu_error = OPHALT;
@@ -719,6 +724,7 @@ static int op_halt(void)		/* HALT */
 				R += 99;
 			}
 		}
+#endif
 #ifdef BUS_8080
 		if (int_int)
 			cpu_bus = CPU_INTA | CPU_WO | CPU_HLTA | CPU_M1;

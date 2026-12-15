@@ -18,6 +18,15 @@ static struct {
 	size_t sectors;
 } drive[DRIVES];
 static unsigned max_write, reads;
+static bool fail_reads, pulled;
+
+void diskio_ram_pull(bool out) {
+	pulled = out;
+}
+
+void diskio_ram_fail_reads(bool on) {
+	fail_reads = on;
+}
 
 void diskio_ram_init_drive(unsigned pdrv, size_t sectors) {
 	if (pdrv >= DRIVES) {
@@ -90,7 +99,7 @@ unsigned diskio_ram_max_write(void) {
 }
 
 static bool present(BYTE pdrv) {
-	return pdrv < DRIVES && drive[pdrv].ram;
+	return pdrv < DRIVES && drive[pdrv].ram && !(pdrv == 0 && pulled);
 }
 
 DSTATUS disk_status(BYTE pdrv) {
@@ -104,6 +113,9 @@ DSTATUS disk_initialize(BYTE pdrv) {
 DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count) {
 	if (!present(pdrv)) {
 		return RES_NOTRDY;
+	}
+	if (fail_reads) {
+		return RES_ERROR;
 	}
 	if (sector + count > drive[pdrv].sectors) {
 		return RES_PARERR;

@@ -206,6 +206,12 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 // #define BOARD_AUDIO_I2S_DATA_PIN 11
 // #define BOARD_AUDIO_I2S_NAME "TDA1387"
 
+// --- The TRS-80 (optional) ---
+//
+// Its RAM in the trs80 program, in KB: 128 (the default), or 64, without
+// the Model 4's two banks.
+// #define BOARD_TRS80_RAM_KB 128
+
 // --- LED ---
 //
 // Flashes on SD card, USB stick and serial activity, and once a second

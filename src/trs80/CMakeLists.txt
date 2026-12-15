@@ -1,0 +1,68 @@
+# The TRS-80 Model 4 (bd k3o; docs/ideas/trs80.md): trs80.c, the machine
+# around z80pack's Z80 core (lib/z80pack, vendored, MIT), trs80_memory.c, its
+# memory, wd1793.c, the disk controller, on src/disks' drives,
+# trs80_keyboard.c, and trs80_picture.c, its screen, with the character generator
+# font_gen.py makes. Portable, host-tested (test/test_trs80.c).
+
+# The core in a second configuration, our sim*.h in z80pack/: src/machine's
+# is the CP/M machine's. Its CPU state is globals (A, B, PC, ...), so a
+# program links only one of the two machines, and only trs80.c and
+# trs80_memory.c see its headers.
+set(Z80PACK_DIR "${CMAKE_CURRENT_LIST_DIR}/../../lib/z80pack")
+add_library(dvt_trs80_z80pack STATIC
+  ${Z80PACK_DIR}/z80core/simglb.c
+  ${Z80PACK_DIR}/z80core/simcore.c
+  ${Z80PACK_DIR}/z80core/simz80.c
+  ${Z80PACK_DIR}/z80core/simz80-cb.c
+  ${Z80PACK_DIR}/z80core/simz80-dd.c
+  ${Z80PACK_DIR}/z80core/simz80-ddcb.c
+  ${Z80PACK_DIR}/z80core/simz80-ed.c
+  ${Z80PACK_DIR}/z80core/simz80-fd.c
+  ${Z80PACK_DIR}/z80core/simz80-fdcb.c
+)
+target_include_directories(dvt_trs80_z80pack PUBLIC
+  ${CMAKE_CURRENT_LIST_DIR}/z80pack
+  ${Z80PACK_DIR}/z80core)
+dvt_compile_options(dvt_trs80_z80pack THIRD_PARTY)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(FONTS "${CMAKE_CURRENT_LIST_DIR}/../../assets/fonts")
+set(TRS80_FONT "${CMAKE_CURRENT_BINARY_DIR}/trs80_font.c")
+add_custom_command(
+  OUTPUT ${TRS80_FONT}
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/font_gen.py
+          ${FONTS}/misc-fixed-6x12.bdf ${FONTS}/trs80-glyphs.txt ${TRS80_FONT}
+  DEPENDS font_gen.py ../render/font_gen.py ${FONTS}/misc-fixed-6x12.bdf ${FONTS}/trs80-glyphs.txt
+  COMMENT "Generating the TRS-80's character generator"
+  VERBATIM)
+
+add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c wd1793.c ${TRS80_FONT})
+target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+# dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
+target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input PRIVATE dvt_runner dvt_screen dvt_trs80_z80pack dvt_disks)
+dvt_compile_options(dvt_trs80)
+
+# The built-in disks, compressed (src/disks/diskimg.h): LDOS and LS-DOS, as
+# DMK images, and the notice they come with, which has to stay with them
+# (lib/misosys/UPSTREAM.md); beside them the ROMs (lib/trs80-roms), installed
+# with them and loaded from the card as any other (romslots).
+set(MISOSYS "${CMAKE_CURRENT_LIST_DIR}/../../lib/misosys")
+set(TRS80_ROMS "${CMAKE_CURRENT_LIST_DIR}/../../lib/trs80-roms")
+set(TRS80_DISKS "${CMAKE_CURRENT_BINARY_DIR}/disks")
+set(TRS80DISK "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80disk.py")
+set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/../disks/diskimg_gen.py")
+file(MAKE_DIRECTORY ${TRS80_DISKS})
+add_custom_command(
+  OUTPUT ${TRS80_DISKS}/trs80_disks.c
+  COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
+  COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
+  COMMAND Python3::Interpreter ${DISKIMG_GEN} ${TRS80_DISKS}/trs80_disks.c --list trs80_disks
+    LSDOS=${TRS80_DISKS}/lsdos.dmk LDOS=${TRS80_DISKS}/ldos.dmk MISOSYS.TXT=${MISOSYS}/NOTICE.txt
+    MODEL4.ROM=${TRS80_ROMS}/model4.rom MODEL3.ROM=${TRS80_ROMS}/model3.rom
+  DEPENDS ${TRS80DISK} ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
+    ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom
+  VERBATIM)
+add_library(dvt_trs80_disks STATIC ${TRS80_DISKS}/trs80_disks.c)
+target_include_directories(dvt_trs80_disks PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(dvt_trs80_disks PUBLIC dvt_disks)
+dvt_compile_options(dvt_trs80_disks)

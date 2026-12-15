@@ -104,7 +104,7 @@ typedef struct {
 	uint8_t sound_dac;     // 1: the board's DAC is fitted; 0: no sound at all, no AY on the ports
 	uint8_t sound_stereo;  // SETTINGS_STEREO_*: the AY's channels left and right (bd 1ls.18.9)
 	uint8_t flow;          // SETTINGS_FLOW_*: flow control on the serial line (bd dmt.27)
-	uint8_t display;       // SETTINGS_DISPLAY_*: the DVI mode, used from the next boot (bd cpx.6)
+	uint8_t display;       // SETTINGS_DISPLAY_*: the DVI mode (bd cpx.6)
 	uint8_t display_was;   // not in SET-UP: the mode before an unconfirmed change, or SETTINGS_DISPLAY_NONE
 	// The printer on TTY2 (SET-UP's Printer panel, bd wt6.4; printjob.h):
 	uint8_t printer;       // SETTINGS_PRINTER_*: off (TTY2 a serial port) or IPP
@@ -218,11 +218,11 @@ typedef struct {
 #define SETTINGS_FLOW_RTSCTS 1
 #define SETTINGS_FLOW_XONXOFF 2
 
-// The DVI mode (video.c, hstx_dvi.c). Changing it reboots, and the new mode
-// is kept only if a key is pressed on its first screen: until then
-// display_was holds the old one, in flash, so a power cycle meanwhile asks
-// again (and falls back) rather than keeping a mode the monitor may not show. The default is the
-// build's DVI_MODE (SETTINGS_DISPLAY_DEFAULT).
+// The DVI mode (video.c, hstx_dvi.c). SET-UP changes it at once and saves it
+// only after a key was pressed in it (setupflow.h). Firmware before bd
+// c0e.12.1 restarted into it and asked then, the old mode in display_was: a
+// start still asks for such a record, else it is SETTINGS_DISPLAY_NONE. The
+// default is the build's DVI_MODE (SETTINGS_DISPLAY_DEFAULT).
 #define SETTINGS_DISPLAY_800 0  // 800x600
 #define SETTINGS_DISPLAY_1024 1 // 1024x600
 #define SETTINGS_DISPLAY_NONE 2 // display_was: no change waiting to be kept
@@ -251,7 +251,7 @@ static inline bool settings_display_only_80(uint8_t display) {
 // they are on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
 // settings_main_field's order) or its Clock panel (clockpanel.h).
 #define SETTINGS_FIELDS 31
-#define SETTINGS_MAIN_FIELDS (13 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
+#define SETTINGS_MAIN_FIELDS (12 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
 
 #define SETTINGS_PAGE_MAIN 0
@@ -259,7 +259,7 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_PAGE_NONE 2  // kept, not shown (display_was)
 #define SETTINGS_PAGE_PRINTER 3 // the Printer panel (printpanel.h)
 #define SETTINGS_PAGE_TELNET 4  // the Telnet panel (telnetpanel.h)
-#define SETTINGS_PAGE_VIDEO 5   // the Video panel (videopanel.h), which shows Display too
+#define SETTINGS_PAGE_VIDEO 5   // the Video panel (videopanel.h)
 
 typedef struct {
 	const char *name;
@@ -269,11 +269,14 @@ typedef struct {
 	uint8_t page; // SETTINGS_PAGE_*
 } settings_field_t;
 
+// What a field shows for value: "" for none of its choices.
+const char *settings_field_label(const settings_field_t *f, uint8_t value);
+
 extern const settings_field_t settings_fields[SETTINGS_FIELDS];
 
 // The field shown on SET-UP's row (< SETTINGS_MAIN_FIELDS): the main
-// page's fields in their order, but Flow control under Data/parity/stop,
-// Display above Mode and the Z80's speed under it.
+// page's fields in their order, but Flow control under Data/parity/stop
+// and the Z80's speed under Mode.
 unsigned settings_main_field(unsigned row);
 
 // A field's value in s (i < SETTINGS_FIELDS).

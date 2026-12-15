@@ -1,0 +1,24 @@
+# The TRS-80 (apps/trs80) with the real ROM (lib/trs80-roms): BASIC in the
+# Model III mode.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+key return
+wait "Cass ?" 2000
+key return
+wait "Memory Size?" 2000
+key return
+wait "READY" 2000
+type "10 for i=1 to 3: ? i;: ? chr$(191): next"
+key return
+type "run"
+key return
+wait " 3 " 3000
+run 500
+type "list"
+key return
+wait "PRINT CHR$(191)" 1000
+shot trs80-basic
+hold ctrl+alt+del 2100
+expect "The machine stands still"
+shot trs80-basic-menu

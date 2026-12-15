@@ -174,7 +174,9 @@ and Flow control show that, marked `(WiFi modem)`, and are skipped, and
 CP/M programs cannot change the rate. Return on the Port row opens the
 [Modem panel](setup.md#the-modem-panel): the network, the password,
 the address (DHCP or static), Reset modem, Defaults and what the start-up
-found.
+found. It opens also when WiFi modem is chosen but not saved yet: the
+network can be set then, before the save that restarts the board, and the
+modem joins it when it starts; its other actions wait for that start.
 
 The network, password and addressing are kept in the terminal's flash,
 the password in plain text, like the module's own copy.

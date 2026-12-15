@@ -93,7 +93,7 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 		{"none", "RTS/CTS", "XON/XOFF"}, SETTINGS_PAGE_MAIN},
 	{"Display", 6, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400,
 		SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
-		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_MAIN},
+		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_VIDEO},
 	{"Display before", 7, {SETTINGS_DISPLAY_NONE, SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800,
 		SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400, SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
 		{"none", "1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_NONE},
@@ -122,7 +122,7 @@ static const uint8_t main_rows[SETTINGS_MAIN_FIELDS] = {
 	offsetof(settings_t, port),
 #endif
 	offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
-	offsetof(settings_t, newline), offsetof(settings_t, display), offsetof(settings_t, mode),
+	offsetof(settings_t, newline), offsetof(settings_t, mode),
 	offsetof(settings_t, cpu_speed), offsetof(settings_t, status_line), offsetof(settings_t, term_type),
 	offsetof(settings_t, charset), offsetof(settings_t, usb_log),
 };
@@ -155,14 +155,17 @@ unsigned settings_columns(const settings_t *s) {
 	return s->term_type == SETTINGS_TERM_ADM3A || settings_display_only_80(s->display) ? 80 : s->columns;
 }
 
-const char *settings_display_name(uint8_t display) {
-	const settings_field_t *f = &settings_fields[offsetof(settings_t, display)];
+const char *settings_field_label(const settings_field_t *f, uint8_t value) {
 	for (unsigned i = 0; i < f->n_choices; ++i) {
-		if (f->values[i] == display) {
+		if (f->values[i] == value) {
 			return f->labels[i];
 		}
 	}
 	return "";
+}
+
+const char *settings_display_name(uint8_t display) {
+	return settings_field_label(&settings_fields[offsetof(settings_t, display)], display);
 }
 
 const char *settings_field_fixed(const settings_t *s, unsigned i) {

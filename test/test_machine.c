@@ -5,8 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "cpmboot.h"
 #include "cpmdisks.h"
 #include "datetime.h"
+#include "diskcard.h"
 #include "diskimg.h"
 #include "diskio_ram.h"
 #include "drivepanel.h"
@@ -16,7 +18,6 @@
 #include "lz.h"
 #include "machine.h"
 #include "machine_host.h"
-#include "monitor.h"
 #include "palette.h"
 #include "xfer.h"
 #include "scratch.h"
@@ -291,7 +292,7 @@ static void test_drive_panel(void) {
 	CHECK_EQ(drives_mount(5, "HD4"), DRIVES_OK);
 	write_file("/DISKS80/SHORT.DSK", "x");
 	static drivepanel_t p;
-	drivepanel_open(&p, &monitor_drivepanel);
+	drivepanel_open(&p, &cpm_drivepanel);
 	// On the card: CPM22 CPM31 CPM32 CPM3GEN EMPTY F83 HD4 HD8 MPM1 MPM2
 	// SHORT WS4 Z80TESTS (sorted).
 	CHECK_EQ(p.n_images, 13);
@@ -342,7 +343,7 @@ static void test_drive_panel(void) {
 	CHECK(strcmp(drives_name(4), "HD8") == 0);
 
 	// A bad image fails to mount.
-	drivepanel_open(&p, &monitor_drivepanel);
+	drivepanel_open(&p, &cpm_drivepanel);
 	p.drive = 7;
 	p.choice[7] = 10; // SHORT
 	CHECK_EQ(drivepanel_apply(&p, &failed), 1);
@@ -350,7 +351,7 @@ static void test_drive_panel(void) {
 	CHECK(drives_name(7) == NULL);
 
 	// Escape goes back.
-	drivepanel_open(&p, &monitor_drivepanel);
+	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK_EQ(panel_keys(&p, "\x1b"), DRIVEPANEL_NONE);
 	CHECK_EQ(drivepanel_tick(&p, DRIVEPANEL_ESC_TIMEOUT_MS), DRIVEPANEL_CANCEL);
 }
@@ -381,7 +382,7 @@ static void test_drive_sets(void) {
 	for (unsigned d = 0; d < DRIVES; ++d) {
 		strcpy(before[d], drives_name(d) ? drives_name(d) : "");
 	}
-	drivepanel_open(&p, &monitor_drivepanel);
+	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK_EQ(p.n_sets, 0);
 	CHECK(panel_row_has(&p, 1, "no sets on the card yet"));
 	CHECK_EQ(panel_keys(&p, "\x1b[A"), DRIVEPANEL_REDRAW); // up from A: to the Set row
@@ -410,7 +411,7 @@ static void test_drive_sets(void) {
 	// One written on a PC: any order, lower case, blanks, an image that is
 	// not on the card.
 	write_file("/DISKS80/SETS/OTHER.SET", "b = cpm32\nA=CPM31\r\nC=NOSUCH\r\nH=\r\n");
-	drivepanel_open(&p, &monitor_drivepanel);
+	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK_EQ(p.n_sets, 2);
 	CHECK(strcmp(p.sets[1], "OTHER") == 0);
 	CHECK_EQ(p.set, 0); // the drives are MY22
@@ -434,7 +435,7 @@ static void test_drive_sets(void) {
 	CHECK(!failed);
 	CHECK(strcmp(drives_name(0), "CPM31") == 0);
 	CHECK(drives_name(2) == NULL);
-	drivepanel_open(&p, &monitor_drivepanel);
+	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK_EQ(p.set, 1); // as mounted
 
 	// R asks first; only Y removes. Delete (ESC [ 3 ~) asks too.
@@ -719,19 +720,55 @@ static void firmware_commit(void) {
 	++commits;
 }
 
-static const monitor_platform_t monitor_platform = {.write = console_text, .card_info = card_info};
+// The start screen's own screen.
+static screen_t boot_screen;
 
-// The whole menu was shown, up to its prompt (lpt.8: it was cut short).
-static bool menu_shown(void) {
-	return strstr(screen, "C       check the card again\r\n") && strstr(screen, "F11     reset the machine\r\n> ") &&
-		screen_len >= 2 && strcmp(screen + screen_len - 2, "> ") == 0;
+static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	switch (i) {
+	case 0:
+		strcpy(name, "Board");
+		strcpy(text, "the host");
+		return true;
+	case 1:
+		strcpy(name, "SD card");
+		diskcard_found(text, HWLIST_TEXT_MAX);
+		return true;
+	case 2:
+		strcpy(name, "Disk drives");
+		drivepanel_drives_text(text, HWLIST_TEXT_MAX);
+		return true;
+	default:
+		return false;
+	}
+}
+
+static cpmboot_config_t boot_config = {.screen = &boot_screen, .title = "The terminal", .hardware = hardware,
+	.card_info = card_info, .card_pins = "GP4-7", .write = console_text};
+
+static void start_screen(uint32_t now_ms) {
+	screen_init(&boot_screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
+	cpmboot_init(&boot_config, now_ms);
+}
+
+// want in a row of it.
+static bool boot_has(const char *want) {
+	for (unsigned r = 0; r < SCREEN_ROWS; ++r) {
+		char text[81] = "";
+		for (unsigned c = 0; c < 80; ++c) {
+			const uint8_t g = screen_glyph(&boot_screen, c, r);
+			text[c] = (char)(g ? g : ' ');
+		}
+		if (strstr(text, want)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 static void put_fat_file(const char *path, const void *data, unsigned size);
 
-// Every line the console got since clear_screen fits 79 columns (the
-// monitor at 80 columns, also under the ADM-3A, which wraps in column 80;
-// bd 9cj). Backspaces (line editing) count back.
+// Every line the console got since clear_screen fits 79 columns (the ADM-3A
+// wraps in column 80; bd 9cj). Backspaces (line editing) count back.
 static bool lines_fit(void) {
 	int col = 0, widest = 0;
 	for (size_t i = 0; i < screen_len; ++i) {
@@ -748,14 +785,6 @@ static bool lines_fit(void) {
 		fprintf(stderr, "a line of %d columns in:\n%s\n", widest, screen);
 	}
 	return widest <= 79;
-}
-
-static monitor_action_t keys(const char *s) {
-	monitor_action_t a = MONITOR_NONE;
-	while (*s) {
-		a = monitor_key((uint8_t)*s++, 0);
-	}
-	return a;
 }
 
 // The Drives panel's jobs on the card, as SET-UP runs them.
@@ -776,21 +805,23 @@ static void panel_install(bool replace) {
 
 #define CARD_MESSAGE (DRIVEPANEL_ROWS - 4)
 
-// A card with no file system: the monitor points at the Drives panel's F,
+// A card with no file system: the start screen points at the Drives panel's F,
 // which asks for FORMAT typed out, formats it to suit its size and mounts
 // it; anything else typed, or Esc, leaves the card alone (bd c0e.10.5).
-static void test_monitor_format(void) {
+static void test_start_format(void) {
 	let_go();
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_init(VOLUME_SECTORS); // all zeros
 	clear_screen();
 	machine_init(&host_platform);
-	monitor_start(&monitor_platform, false, 0);
-	CHECK(strstr(screen, "RAM, 64 MB, no FAT file system (error 13)\r\n          F12, D, F formats it\r\n") != NULL);
-	CHECK(menu_shown());
+	start_screen(0);
+	CHECK(boot_has("RAM, 64 MB, no FAT file system on it"));
+	CHECK(boot_has("No FAT file system on the card: F12, D, F formats it"));
+	CHECK(!cpmboot_poll('\r', 0) && !cpmboot_poll(CPMBOOT_NO_KEY, CPMBOOT_WAIT_MS)); // nothing to boot
+	CHECK_EQ(screen_len, 0);
 	drivepanel_t *p = &card_panel;
-	drivepanel_open(p, &monitor_drivepanel);
+	drivepanel_open(p, &cpm_drivepanel);
 	CHECK(p->disks_page); // nothing to mount
 	CHECK(panel_row_has(p, 1, "No FAT file system on the card: F formats it"));
 	CHECK_EQ(panel_keys(p, "i"), DRIVEPANEL_REDRAW); // nothing to write on
@@ -823,10 +854,9 @@ static void test_monitor_format(void) {
 	CHECK(shows >= 1); // says so before the wait
 	CHECK(panel_row_has(p, CARD_MESSAGE, "Formatted: I installs the built-in disks"));
 	CHECK(panel_row_has(p, 1, "No disks on the card: I installs the built-in ones"));
-	clear_screen();
-	monitor_drives_changed(p->restart);
-	CHECK(strstr(screen, "SD card:  RAM, 64 MB, FAT16") != NULL);
-	CHECK(menu_shown());
+	cpmboot_show(5000); // SET-UP closes
+	CHECK(boot_has("RAM, 64 MB, FAT16"));
+	CHECK(boot_has("No disks on the card: F12, D, I installs the built-in ones"));
 
 	// Formatted again with disks on it: they are gone, and so is drive A
 	// and what ran from it.
@@ -834,21 +864,69 @@ static void test_monitor_format(void) {
 	CHECK(!p->replace);
 	panel_install(false);
 	CHECK(drives_name(0) != NULL);
-	monitor_enter(NULL, true); // M in SET-UP
+	cpmboot_show(6000);
+	CHECK(boot_has("A: CPM22, B: Z80TESTS") && boot_has("Booting from A: CPM22 in 3 s"));
+	cpmboot_end();
 	CHECK_EQ(panel_keys(p, "FFORMAT\r"), DRIVEPANEL_FORMAT);
 	drivepanel_format(p, &card_progress);
 	CHECK(p->restart);
 	CHECK(drives_name(0) == NULL);
 	CHECK(!fat_file_exists("/DISKS80/CPM22.DSK"));
 	clear_screen();
-	monitor_drives_changed(true);
-	CHECK(strstr(screen, "R       resume") == NULL);
-	CHECK_EQ(keys("r"), MONITOR_NONE);
+	cpmboot_stopped("The card or its disks changed");
+	CHECK(strstr(screen, "*** The card or its disks changed\r\n    No disks on the card: F12, D, I") != NULL);
+	CHECK(strstr(screen, "F11 resets the machine, F12 is SET-UP\r\n") != NULL);
+	CHECK(lines_fit());
 }
 
-// A blank card: the monitor points at the panel's I, which mounts the new
+// No card at the start, and one put in later: it is not there until C looks,
+// whatever lists the disks meanwhile (FatFs would mount it by itself, and the
+// screen said it had no file system; bd 09z). With a RAM disk too.
+static void test_start_late_card(void) {
+	let_go();
+	drives_unmount_all();
+	f_unmount("");
+	diskio_ram_init(VOLUME_SECTORS);
+	static uint8_t work[4096];
+	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
+	CHECK_EQ(f_mkfs("", &opt, work, sizeof work), FR_OK);
+	diskio_ram_pull(true);
+	uint8_t *memory = malloc(drives_geometry(DRIVES_FLOPPY)->size);
+	drives_set_ramdisk(memory, DRIVES_FLOPPY);
+
+	machine_init(&host_platform);
+	start_screen(0);
+	CHECK(boot_has("none found (GP4-7)") && boot_has("No SD card: best put in with the power off"));
+	diskio_ram_pull(false);
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, HWLIST_REFRESH_MS));
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 2 * HWLIST_REFRESH_MS));
+	CHECK(boot_has("none found (GP4-7)") && !boot_has("No FAT file system"));
+	drivepanel_open(&card_panel, &cpm_drivepanel);
+	CHECK_EQ(diskcard_state(), DISKCARD_NONE);
+	CHECK_EQ(diskcard_fs()->fs_type, 0);
+	CHECK_EQ(panel_keys(&card_panel, "c"), DRIVEPANEL_LOOK_AGAIN);
+	drivepanel_look_again(&card_panel);
+	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "SD card: RAM, 64 MB, FAT32"));
+	cpmboot_show(5000);
+	CHECK(boot_has("RAM, 64 MB, FAT32") && boot_has("No disks on the card: F12, D, I"));
+
+	// One that answers but cannot be read is not to be formatted.
+	drives_unmount_all();
+	diskio_ram_fail_reads(true);
+	CHECK(!diskcard_mount());
+	CHECK_EQ(diskcard_state(), DISKCARD_UNREADABLE);
+	cpmboot_show(6000);
+	CHECK(boot_has("cannot be read (error 1)") && boot_has("The SD card cannot be read: put it in again"));
+	CHECK(!boot_has("formats"));
+	diskio_ram_fail_reads(false);
+	drives_set_ramdisk(NULL, DRIVES_NONE);
+	free(memory);
+	cpmboot_end();
+}
+
+// A blank card: the start screen points at the panel's I, which mounts the new
 // disks; then it boots.
-static void test_monitor_fresh_card(void) {
+static void test_start_fresh_card(void) {
 	let_go();
 	drives_unmount_all();
 	f_unmount("");
@@ -859,16 +937,15 @@ static void test_monitor_fresh_card(void) {
 
 	clear_screen();
 	machine_init(&host_platform);
-	monitor_start(&monitor_platform, true, 0);
-	CHECK(strstr(screen, "RAM, 64 MB, FAT32") != NULL);
-	CHECK(strstr(screen, "No boot disk: F12, D, I installs CP/M 2.2 on the card.") != NULL);
-	CHECK_EQ(monitor_tick(MONITOR_AUTOBOOT_MS), MONITOR_NONE); // nothing to boot
+	start_screen(0);
+	CHECK(boot_has("RAM, 64 MB, FAT32"));
+	CHECK(boot_has("No disks on the card: F12, D, I installs the built-in ones (CP/M and more)"));
 
 	clear_screen();
 	busies = 0;
-	drivepanel_open(&card_panel, &monitor_drivepanel);
+	drivepanel_open(&card_panel, &cpm_drivepanel);
 	CHECK(card_panel.disks_page);
-	CHECK(panel_row_has(&card_panel, DRIVEPANEL_ROWS - 2, "I install the built-in disks   F format the card"));
+	CHECK(panel_row_has(&card_panel, DRIVEPANEL_ROWS - 2, "I install the built-in disks   F format card"));
 	shows = 0;
 	CHECK_EQ(panel_keys(&card_panel, "i"), DRIVEPANEL_INSTALL);
 	panel_install(false);
@@ -878,9 +955,9 @@ static void test_monitor_fresh_card(void) {
 	CHECK(shows > 100);
 	CHECK(busies >= 2 * (8160 * 1024 / 4096)); // CPM32 and F83 alone, 4 KB chunks at most
 	CHECK(fat_file_exists("/DISKS80/CPM22.DSK"));
-	// SET-UP closes: the menu again, with the drives as they are now.
-	monitor_drives_changed(false);
-	CHECK(menu_shown());
+	// SET-UP closes: the drives as they are now.
+	cpmboot_show(0);
+	CHECK(boot_has("A: CPM22, B: Z80TESTS"));
 	char images[DRIVES][DRIVES_NAME_MAX + 1];
 	CHECK(drives_set_read("CPM3", images));
 	CHECK(strcmp(images[0], "CPM31") == 0 && strcmp(images[1], "CPM32") == 0 && images[2][0] == '\0');
@@ -894,57 +971,17 @@ static void test_monitor_fresh_card(void) {
 	CHECK(strcmp(images[0], "CPM31") == 0 && strcmp(images[1], "CPM32") == 0 && strcmp(images[2], "WS4") == 0);
 	CHECK(strcmp(images[7], "WSTEMP") == 0 && images[3][0] == '\0');
 	CHECK_EQ(drives_image_format("WSTEMP"), DRIVES_HD4);
-	CHECK(strstr(screen, "A: CPM22") != NULL);
-	CHECK(strstr(screen, "B: Z80TESTS") != NULL);
-	CHECK(lines_fit());
-
-	// The keys that moved to the panel do nothing here.
-	clear_screen();
-	CHECK_EQ(keys("mnif"), MONITOR_NONE);
-	CHECK_EQ(screen_len, 0);
 	CHECK_EQ(drives_mount(2, "EMPTY"), DRIVES_OK);
 	drives_save_config();
-	// L: the list, not the menu after it (bd 20w: that scrolled it off);
-	// Space (or ?) shows the menu. A full list (64 images) fits on the
-	// screen with its notes and the prompt.
-	clear_screen();
-	CHECK_EQ(keys("l"), MONITOR_NONE);
-	CHECK(strstr(screen, "Z80TESTS") != NULL);
-	CHECK(!menu_shown());
-	CHECK(screen_len >= 2 && strcmp(screen + screen_len - 2, "> ") == 0);
-	CHECK_EQ(keys(" "), MONITOR_NONE);
-	CHECK(menu_shown());
-	char path[32];
-	for (unsigned i = 0; i < DRIVES_LIST_MAX; ++i) {
-		snprintf(path, sizeof path, "/DISKS80/T%02u.DSK", i);
-		put_fat_file(path, work, 512);
-	}
-	clear_screen();
-	CHECK_EQ(keys("l"), MONITOR_NONE);
-	unsigned rows = 1;
-	for (size_t i = 0; i < screen_len; ++i) {
-		rows += screen[i] == '\n';
-	}
-	CHECK(rows <= 24);
-	CHECK(strstr(screen, "CPM22    FD") != NULL); // the first, still there
-	CHECK(lines_fit());
-	for (unsigned i = 0; i < DRIVES_LIST_MAX; ++i) {
-		snprintf(path, sizeof path, "/DISKS80/T%02u.DSK", i);
-		CHECK_EQ(f_unlink(path), FR_OK);
-	}
-	CHECK_EQ(keys("?"), MONITOR_NONE);
-	CHECK(menu_shown());
-	// Eight drives with the longest names and formats still fit.
+	// Eight drives with the longest names still fit, in two rows.
 	static const char *const longest[DRIVES] = {"Z80TESTS", "CPM3GEN", "CPM32", "WSTEMP", "MPM2", "F83", "WS4", "EMPTY"};
 	drives_unmount_all();
 	for (unsigned d = 0; d < DRIVES; ++d) {
 		CHECK_EQ(drives_mount(d, longest[d]), DRIVES_OK);
 	}
 	drives_save_config();
-	clear_screen();
-	CHECK_EQ(keys("c"), MONITOR_NONE); // the card again: DRIVES.CFG
-	CHECK(lines_fit());
-	CHECK(strstr(screen, "Drives:  A: Z80TESTS FD  B: CPM3GEN FD") != NULL);
+	start_screen(0); // from DRIVES.CFG
+	CHECK(boot_has("A: Z80TESTS, B: CPM3GEN") && boot_has("H: EMPTY"));
 	drives_unmount_all();
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
 	CHECK_EQ(drives_mount(1, "Z80TESTS"), DRIVES_OK);
@@ -978,7 +1015,7 @@ static void test_monitor_fresh_card(void) {
 	CHECK_EQ(drives_mount(3, "BIG"), DRIVES_OK);
 	drives_save_config();
 	static drivepanel_t p;
-	drivepanel_open(&p, &monitor_drivepanel);
+	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK(panel_row_has(&p, 0, "Tab: the disks"));
 	CHECK_EQ(panel_keys(&p, "\x1b[B\x1b[B\x1b[B\x1b[B \t"), DRIVEPANEL_REDRAW); // E: a choice, not applied
 	CHECK(p.disks_page);
@@ -1058,12 +1095,15 @@ static void test_monitor_fresh_card(void) {
 	CHECK(drives_set_remove("BIGSET"));
 
 	// The assignments survive checking the card again (DRIVES.CFG).
-	clear_screen();
-	CHECK_EQ(keys("c"), MONITOR_NONE);
-	CHECK(strstr(screen, "C: EMPTY") != NULL);
+	drivepanel_open(&card_panel, &cpm_drivepanel);
+	CHECK_EQ(panel_keys(&card_panel, "c"), DRIVEPANEL_LOOK_AGAIN);
+	drivepanel_look_again(&card_panel);
+	CHECK(card_panel.restart); // the machine cannot go on: it may be another card
+	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "SD card: RAM, 64 MB, FAT32"));
+	CHECK(drives_name(2) && strcmp(drives_name(2), "EMPTY") == 0);
 
 	// Install again: asks before replacing; N adds only what is missing.
-	drivepanel_open(&card_panel, &monitor_drivepanel);
+	drivepanel_open(&card_panel, &cpm_drivepanel);
 	CHECK(!card_panel.disks_page);
 	CHECK_EQ(panel_keys(&card_panel, "i"), DRIVEPANEL_NONE); // the Disks page's
 	CHECK_EQ(panel_keys(&card_panel, "\ti"), DRIVEPANEL_REDRAW);
@@ -1092,42 +1132,62 @@ static void test_monitor_fresh_card(void) {
 	CHECK(strcmp(images[2], "EMPTY") == 0);
 
 	clear_screen();
-	CHECK_EQ(keys("\r"), MONITOR_RUN);
+	machine_reset();
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
 	CHECK(type("DIR C:\r"));
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
 	CHECK(strstr(screen, "NO FILE") != NULL);
 
-	// Stopped from SET-UP: resume carries on.
-	clear_screen();
-	monitor_enter(NULL, true);
-	CHECK(strstr(screen, "R       resume") != NULL);
-	CHECK(menu_shown());
-	CHECK_EQ(keys("r"), MONITOR_RUN);
 	CHECK(type("DIR B:\r"));
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
 	CHECK(strstr(screen, "CPUTEST") != NULL);
 }
 
-static void test_monitor_autoboot(void) {
-	// As test_monitor_fresh_card leaves it: the drives saved, a machine.
+// The start screen's countdown, and a key that ends it.
+static void test_start_boot(void) {
+	// As test_start_fresh_card leaves it: the drives saved, a machine.
 	cpm22_mounted();
 	CHECK_EQ(drives_mount(2, "EMPTY"), DRIVES_OK);
 	drives_save_config();
 	machine_init(&host_platform);
+	start_screen(1000);
+	CHECK(cpmboot_shown() && boot_has("The terminal") && !boot_has("last run"));
+	CHECK(boot_has("Booting from A: CPM22 in 3 s") && !boot_screen.cursor_visible);
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 1000 + CPMBOOT_WAIT_MS - 1));
+	CHECK(boot_has("in 1 s"));
+	CHECK(cpmboot_poll(CPMBOOT_NO_KEY, 1000 + CPMBOOT_WAIT_MS));
+	cpmboot_show(9000); // the time from the top
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 9010) && cpmboot_poll('\r', 9020));
+	// Space holds it, under SET-UP too, and lets it go on from the top.
+	cpmboot_show(9000);
+	CHECK(!cpmboot_poll('p', 9100) && boot_has("Paused: A: is CPM22") && boot_has("P goes on"));
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 9100 + 10 * CPMBOOT_WAIT_MS));
+	cpmboot_show(50000);
+	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 50000 + CPMBOOT_WAIT_MS) && boot_has("Paused"));
+	CHECK(!cpmboot_poll('P', 60000) && boot_has("Booting from A: CPM22 in 3 s"));
+	CHECK(!cpmboot_poll('p', 60100) && cpmboot_poll(' ', 60200)); // another key boots, Space and paused too
+	cpmboot_end();
+	CHECK(!cpmboot_shown());
+	cpmboot_show(70000);
+	CHECK(boot_has("Booting from A:")); // not paused from the last time
+	cpmboot_end();
 	clear_screen();
-	monitor_start(&monitor_platform, true, 1000);
-	CHECK(strstr(screen, "Booting from A: in 3 s") != NULL);
-	CHECK_EQ(monitor_tick(1000 + MONITOR_AUTOBOOT_MS - 1), MONITOR_NONE);
-	CHECK_EQ(monitor_tick(1000 + MONITOR_AUTOBOOT_MS), MONITOR_RUN);
+	machine_reset();
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
 
-	// A key during the countdown shows the menu instead.
+	// Disks on the card, none in A; and what ended the last run.
+	drives_unmount(0);
+	boot_config.crash = "PANIC test";
+	cpmboot_show(0);
+	boot_config.crash = NULL;
+	CHECK(boot_has("No disk in drive A: F12, D mounts one") && boot_has("The last run ended with: PANIC test"));
 	clear_screen();
-	monitor_start(&monitor_platform, true, 0);
-	CHECK_EQ(monitor_key('x', 10), MONITOR_NONE);
-	CHECK(menu_shown());
-	CHECK_EQ(monitor_tick(MONITOR_AUTOBOOT_MS), MONITOR_NONE);
+	cpmboot_stopped("System halted");
+	CHECK(strstr(screen, "*** System halted\r\n    No disk in drive A: F12, D mounts one\r\n    F11 resets") != NULL);
+	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
+	clear_screen();
+	cpmboot_stopped("System halted");
+	CHECK(strstr(screen, "*** System halted\r\n    F11 resets the machine, F12 is SET-UP\r\n") != NULL);
 }
 
 static void write_file(const char *path, const char *text) {
@@ -1136,23 +1196,6 @@ static void write_file(const char *path, const char *text) {
 	CHECK_EQ(f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
 	CHECK_EQ(f_write(&f, text, (UINT)strlen(text), &n), FR_OK);
 	CHECK_EQ(f_close(&f), FR_OK);
-}
-
-// The firmware update is SET-UP's (U) only: the monitor neither offers nor
-// takes U, even with FIRMWARE.UF2 on the card, and points at SET-UP.
-static void test_monitor_no_firmware_update(void) {
-	cpm22_mounted();
-	machine_init(&host_platform);
-	monitor_start(&monitor_platform, false, 0);
-	write_file(FWPANEL_FILE, "STAGES");
-	clear_screen();
-	monitor_enter(NULL, false);
-	CHECK(strstr(screen, "U  ") == NULL);
-	CHECK(strstr(screen, "F12     SET-UP") != NULL);
-	clear_screen();
-	CHECK_EQ(keys("u"), MONITOR_NONE);
-	CHECK_EQ(screen_len, 0);
-	f_unlink(FWPANEL_FILE);
 }
 
 // SET-UP's firmware update panel, with the same stubs.
@@ -3257,7 +3300,7 @@ static void test_mpm_psram(void) {
 // blank at first, kept over unmounts; CP/M 2.2 writes a file to it.
 static void test_ramdisk(void) {
 	card();
-	monitor_start(&monitor_platform, false, 0); // the Drives panel asks it about the card
+	start_screen(0); // the Drives panel asks about the card
 	CHECK_EQ(drives_format_fit(0), DRIVES_NONE);
 	CHECK_EQ(drives_format_fit(drives_geometry(DRIVES_FLOPPY)->size - 1), DRIVES_NONE);
 	CHECK_EQ(drives_format_fit(drives_geometry(DRIVES_FLOPPY)->size), DRIVES_FLOPPY);
@@ -3315,7 +3358,7 @@ static void test_ramdisk(void) {
 
 	// The Drives panel: in the list, said to be in PSRAM.
 	static drivepanel_t p;
-	drivepanel_open(&p, &monitor_drivepanel);
+	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK(p.choice[2] >= 0 && strcmp(p.images[p.choice[2]], "RAMDISK") == 0);
 	CHECK(panel_row_has(&p, 4, "4 MB disk in PSRAM, lost at power-off"));
 	// Its Disks page: listed, neither renamed nor deleted (bd 5rq).
@@ -3337,7 +3380,7 @@ static void test_ramdisk(void) {
 	CHECK(cpm("DIR C:", "NO FILE"));
 	CHECK(cpm("SAVE 3 C:RAM.COM", ""));
 	CHECK(cpm("STAT C:RAM.COM", "RAM.COM"));
-	// Unmounted and mounted again (as the monitor's card check does): kept.
+	// Unmounted and mounted again (as looking at the card again does): kept.
 	drives_unmount(2);
 	CHECK(drives_name(2) == NULL);
 	CHECK_EQ(drives_mount(2, "RAMDISK"), DRIVES_OK);
@@ -3352,10 +3395,8 @@ static void test_ramdisk(void) {
 	f_unlink("/DISKS80/WSTEMP.DSK");
 	static char before[DRIVES_LIST_MAX][DRIVES_NAME_MAX + 1];
 	unsigned n_before = drives_list(before, DRIVES_LIST_MAX);
-	clear_screen();
-	monitor_start(&monitor_platform, true, 0);
-	CHECK_EQ(keys(" "), MONITOR_NONE); // a key stops the autoboot
-	drivepanel_open(&card_panel, &monitor_drivepanel);
+	start_screen(0);
+	drivepanel_open(&card_panel, &cpm_drivepanel);
 	panel_install(false);
 	char images[DRIVES][DRIVES_NAME_MAX + 1];
 	CHECK(drives_set_read("WS4", images));
@@ -4193,10 +4234,10 @@ int main(void) {
 	RUN(test_worms);
 	RUN(test_bye_halts);
 	RUN(test_no_disk_boot_rom);
-	RUN(test_monitor_format);
-	RUN(test_monitor_fresh_card);
-	RUN(test_monitor_autoboot);
-	RUN(test_monitor_no_firmware_update);
+	RUN(test_start_format);
+	RUN(test_start_late_card);
+	RUN(test_start_fresh_card);
+	RUN(test_start_boot);
 	RUN(test_firmware_panel);
 	RUN(test_firmware_panel_ids);
 	RUN(test_firmware_panel_stick);

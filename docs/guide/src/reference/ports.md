@@ -691,7 +691,7 @@ port locks again:
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | | HALT | RESET | – | – | – | – | – | – |
 
-- **HALT** (bit 7): stop the machine (`BYE.COM`): the monitor shows
+- **HALT** (bit 7): stop the machine (`BYE.COM`): the screen shows
   `System halted`.
 - **RESET** (bit 6): reset it (`RESET.COM`), as the reset key F11 does.
   HALT wins when both are set.

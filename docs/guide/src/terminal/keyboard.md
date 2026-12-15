@@ -62,7 +62,7 @@ Keys with a special meaning:
 | any key while the screen is blanked | wakes it (not sent) |
 
 In VT52 mode and on the ADM-3A the keys send what those terminals send
-(see [Terminal types](terminal-types.md)). SET-UP and the CP/M monitor
+(see [Terminal types](terminal-types.md)). SET-UP
 always get the VT100's keys.
 
 ## Checking a keyboard

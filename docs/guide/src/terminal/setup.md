@@ -14,7 +14,7 @@ setting's current choice is shown in reverse video.
 - **`CSI ? 999 ~`** (`ESC [ ? 9 9 9 ~`) from the host, a sequence private
   to this terminal. The bytes the host sends next are taken as keys, so it
   can be driven from a PC: `tools/hostbridge.py` sends it on Ctrl-\ and
-  passes your keys to the terminal until Return or Esc. (Not on the
+  passes your keys to the terminal until F10, or Ctrl-\ again. (Not on the
   ADM-3A, which has no such sequence; F12 still works.)
 
 ## Keys
@@ -23,17 +23,40 @@ setting's current choice is shown in reverse video.
 |---|---|
 | Up, Down | select a setting |
 | Left, Right, Space | change it |
-| **Return** | save to flash and apply (a new width clears the screen, as the host's DECCOLM does) |
-| **Esc**, F12 | leave without saving |
+| **F10**, **S** | save to flash, apply and leave (a new width clears the screen, as the host's DECCOLM does) |
+| **Esc**, F12, Pause | leave; with changes that are not saved it [asks first](#saving) |
+| **Return** | on the Port row, with the WiFi modem: the [Modem panel](#the-modem-panel) |
 | **T** | show the [demo screen](../start/displays.md) in the edited colors until a key |
 | **R** | restart the board, as at power-on (unsaved changes are dropped; CP/M drives are written back first): the last resort when the terminal is stuck |
 | **U** | [update the firmware](firmware-update.md) from `FIRMWARE.UF2` on the SD card or a USB stick |
-| **V** | the [Video panel](#the-video-panel): the display mode, the width, the colors, blanking. So does Return on the Display row |
+| **V** | the [Video panel](#the-video-panel): the display mode, the width, the colors, blanking. |
 | **C** | the [Clock and sound panel](#the-clock-and-sound-panel) |
 | **P** | the Printer panel: the Z80 machine's printer through a WiFi modem; see [Printing](../cpm/printing.md#the-printer-panel) |
 | **N** | terminal mode: the Telnet panel, for a host reached through a WiFi modem; see [Telnet](telnet.md#the-telnet-panel) |
+| **H** | the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives. Up, Down, Page Up, Page Down, Home and End scroll it (`^` and `v` show there is more), Esc goes back |
 | **D** | CP/M mode: the [Drives panel](../cpm/drives.md#the-drives-panel) |
-| **M** | CP/M mode: back to the [monitor](../cpm/monitor.md) |
+| **W** | CP/M mode: leave and [reset the machine](../cpm/start.md#starting-again), as F11 does; it asks as Esc does |
+
+## Saving
+
+Nothing is written to flash before **F10** or **S** on this page. The panels
+opened from it (V, C, P, N) hand their choices back with Return, and Esc
+drops what was changed in them. While something is not saved, the page says
+`Not saved yet`, and leaving it asks:
+
+![SET-UP asks before it is left with changes](../images/generated/setup-ask.png)
+
+**Y** saves and leaves, **N** leaves with everything as it was, and Esc (or
+F12 again) goes back to the page. F12 in one of the panels drops that
+panel's changes first. A new Mode or Port restarts the board when it is
+saved; its row, the page and the question say so. **R** and a firmware update
+restart without saving.
+
+At once, and not undone by leaving: what is kept on the SD card (the
+[Drives panel](../cpm/drives.md#the-drives-panel)), and the clock's time.
+Likewise the WiFi module is on a network as soon as the Modem panel joins it;
+leaving SET-UP without saving (Esc, N, W) resets the module and it joins the
+saved network again (unless none is saved: the module then keeps its own).
 
 ## The settings
 
@@ -47,7 +70,6 @@ setting's current choice is shown in reverse video.
 | Baud rate, Data/parity/stop | the serial line; applied as soon as SET-UP saves |
 | Flow control | see [Connecting a host](../start/host.md#flow-control); RTS/CTS only on boards with the pins |
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
-| Display | 1024x600, 800x600, 640x480, 720x400, 720x480 or 720x576; saving a new one restarts the board and asks to keep it (see [Displays](../start/displays.md)). Return on this row, unless it was just changed, opens the [Video panel](#the-video-panel) |
 | Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
 | Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz; applied as soon as SET-UP saves. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M machine only)` and is skipped |
 | Status line | shown, hidden (row 24 stays blank), or the [debug lines](status-line.md#debug-lines) |
@@ -56,8 +78,8 @@ setting's current choice is shown in reverse video.
 | USB log | keep a log of the USB host in `USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log) |
 
 The panel opens with the width, Backspace mode and LNM currently in use,
-so Return alone makes a switch the host made (DECCOLM, DECBKM, LNM) the
-power-on default. While SET-UP is open the whole screen shows the edited
+so F10 alone makes a switch the host made (DECCOLM, DECBKM, LNM) the
+power-on default; without it, leaving asks nothing about them. While SET-UP is open the whole screen shows the edited
 Colors and Palette; leaving without saving puts the old ones back.
 
 **T** does not keep the terminal's screen (there is no memory for a copy),
@@ -65,13 +87,16 @@ so SET-UP comes back over a cleared screen, as after a width change.
 
 ## The Video panel
 
-**V**, or **Return** on the Display row, opens the video settings:
+**V** opens the video settings:
 
 ![The Video panel](../images/generated/videopanel.png)
 
 {{#include ../generated/settings-video.md}}
 
-- **Display** is the same setting as on SET-UP's own row.
+- **Display**: the [display mode](../start/displays.md). Return changes to a
+  new one, without a restart, and
+  [asks whether to keep it](../start/displays.md#changing-the-display-mode);
+  without a key the panel is back, in the old mode.
 - **Columns**: the width at power-on, and after F11 in CP/M mode. With
   Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A
   has 80 columns only. So have the Display modes smaller than 800x600,
@@ -81,8 +106,8 @@ so SET-UP comes back over a cleared screen, as after a width change.
   and the 16 ANSI colors as text and as backgrounds.
 - **Blank after**: the [screen blanking](../start/displays.md#screen-blanking)
   time.
-- Return takes the choices back to SET-UP, whose Return saves them with the
-  other settings; Esc goes back without them.
+- Return takes the choices back to SET-UP, whose F10 or S [saves them](#saving)
+  with the other settings; Esc goes back without them.
 
 ## The Clock and sound panel
 
@@ -100,20 +125,24 @@ so SET-UP comes back over a cleared screen, as after a width change.
 - **Bell**, **Sound chip**, **Stereo** and **Sound DAC**: see
   [Bell and sound](sound.md). A new Bell level beeps, a new Sound chip
   level or Stereo layout plays a chime.
-- Return takes the choices back to SET-UP, whose Return saves them with the
-  other settings; Esc goes back without them.
+- Return takes the choices back to SET-UP, whose F10 or S [saves them](#saving)
+  with the other settings; Esc goes back without them.
 
 ## The Modem panel
 
 With Port on the WiFi modem (boards wired for one: the Frankless),
-**Return** on the Port row opens the Modem panel:
+**Return** on the Port row opens the Modem panel, also before a new Port
+is saved: the network can be set first, and the save that restarts the
+board keeps it (the modem itself starts only then, so its other actions
+wait):
 
 - **Network** and **Password**: the WiFi network the modem joins, kept in
   the terminal's flash (the password in plain text) and given to the
   modem at every start, so a reflashed or replaced module joins by itself.
   Type them (Backspace takes the last character off; the password shows as
-  stars); **Return** on either saves them and has the modem join. Left
-  empty, the modem keeps the network it was given some other way.
+  stars); **Return** on either has the modem join, and keeps them for
+  SET-UP's F10 or S to [save](#saving): leaving SET-UP without saving
+  resets the module, which goes back to the saved network. Left empty, the modem keeps the network it was given some other way.
   Zimodem cannot take a comma or a quote in the name, or a quote in the
   password.
 - **Address**: `DHCP` (the network gives the modem its address) or
@@ -121,7 +150,7 @@ With Port on the WiFi modem (boards wired for one: the Frankless),
   **Subnet mask**, **Gateway** and **DNS server** (digits and dots, e.g.
   `192.168.1.20`, `255.255.255.0`); under DHCP they show `-` and are
   skipped, but kept for the next time. **Return** on Address or any of
-  them saves the network and has the modem join with that addressing,
+  them keeps the network and has the modem join with that addressing,
   once the addresses make sense together: a mask like `255.255.255.0`,
   the address and the gateway two different hosts on that subnet, a DNS
   server set, and a network name. Going back to DHCP restarts the module

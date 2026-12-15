@@ -8,12 +8,18 @@
 //     installs FIRMWARE.UF2 from the SD card or a USB stick (the firmware
 //     panel, fwpanel.c), the way back to the terminal on boards without a
 //     BOOTSEL button; any other key, or the time running out, starts the
-//     guest. The status line counts keyboards and says whether a stick is
+//     guest. Under that the hardware found, with a machine's card and
+//     drives. The status line counts keyboards and says whether a stick is
 //     mounted, so U is seen in time; a crash report the last run ended
 //     with is shown.
 //   - While the guest runs, its escape (Ctrl+Alt+Del held for 2 s,
-//     KEYROUTE_ESCAPE_DEFAULT) opens the menu: U the update, R a restart,
+//     KEYROUTE_ESCAPE_DEFAULT) opens the menu: V the program's settings if
+//     it has any (optionpanel.h), U the update, R a restart,
 //     Esc or Return back to the guest.
+// The menu is the program's main page, by panel.h's rules: what V changed is
+// in use at once, F10 or S there saves it and goes back to the guest, and the
+// menu left otherwise, also by a reset, asks whether to save. A restart does
+// not save.
 // The keys go to the guest or to the shell (keyroute.c): the shell's
 // through the VT100 encoder (vtkeys.c, ANSI) and the panels' decoder
 // (panel.c), as SET-UP's do. Everything is drawn into the program's
@@ -22,20 +28,27 @@
 // stash) or show them as text rows over its picture.
 //
 // Around a machine with disks (shell_machine_t, bd c0e.10.2) the SD card is
-// the shell's (diskcard.h): mounted, and the drives with it, before the
-// guest starts, then kept mounted, and only written back and let go before
-// an update is installed or the board restarts. The menu then also has D
-// the disks (the mount panel, drivepanel.c), W a reset, C a cold boot and S
-// to look at the card again, which the boards cannot notice by themselves.
+// the shell's (diskcard.h): mounted, and the drives with it, for the start
+// screen and again before the guest starts, then kept mounted, and only
+// written back and let go before an update is installed or the board restarts. The menu then also has D
+// the disks (the mount panel, drivepanel.c; not for a machine without
+// drives), W a reset and C a cold boot. The boards cannot notice another
+// card by themselves: C in the mount panel looks at it again, and without
+// drives the ROM panel and the update do when they are opened.
 // When a disk was changed that the machine cannot have changed under it (a
 // fixed drive's, drives.h), closing the menu resets it.
 //
 // A machine whose ROMs the user has to supply (romslots.h, bd c0e.10.3,
 // c0e.10.6) starts only once the files of those it needs are on the card, in
-// the drives' directory. Until then a screen says what is missing; S or Return there looks at the card again, M picks ROM files
+// the drives' directory. Until then a screen says what is missing; C or Return there looks at the card again, M picks ROM files
 // (rompanel.h), U is the update and R the restart. M is in the menu too:
 // other ROMs are loaded, and the machine booted cold, when it closes. ROMs
 // once loaded stay otherwise: a card changed later needs none.
+//
+// A program may have a page of its own in the menu (shell_page_t), such as
+// the TRS-80's keyboard: it covers the rows above the status line and has
+// every key event as it comes, Esc too, until F12 or Pause goes back to the
+// menu. The guest stands still meanwhile, as under the menu.
 //
 // Portable C, host-tested (test_shell): the board is a shell_platform_t,
 // shell_board.h's on the boards. Core 0's, from the main loop; cold code
@@ -46,7 +59,9 @@
 
 #include "drivepanel.h"
 #include "firmware_id.h"
+#include "hwlist.h"
 #include "keyroute.h"
+#include "optionpanel.h"
 #include "romslots.h"
 #include "screen.h"
 
@@ -55,10 +70,11 @@
 #define SHELL_START_HINT_ROW 2
 #define SHELL_START_COUNT_ROW 6
 #define SHELL_START_CRASH_ROW 7 // and the row below it
+#define SHELL_START_HARDWARE_ROW 10 // what was found, to above the status line
 #define SHELL_FW_TOP 9 // the firmware and disk panels' boxes, to above the status line
-#define SHELL_MENU_TOP 12 // the menu's box
+#define SHELL_MENU_TOP 9 // the menu's box
 #define SHELL_MENU_ROWS 7
-#define SHELL_MENU_MACHINE_ROWS 12 // at most, with a machine's entries
+#define SHELL_MENU_MACHINE_ROWS 14 // at most, with a machine's entries and a page
 
 // The board, as the shell sees it.
 typedef struct {
@@ -67,6 +83,7 @@ typedef struct {
 	bool (*stick)(void); // a USB stick is mounted as volume 1
 	const char *(*card_info)(void); // the card the last mount found, NULL: none
 	const char *card_pins;          // said when there is none
+	hwlist_fn hardware; // the board's rows on the start screen (NULL: none)
 	void (*show)(screen_t *s); // show the screen now, during long work
 	void (*busy)(void);        // called during long work (the hang check)
 	void (*restart)(void);     // restart the board; does not return there
@@ -95,7 +112,25 @@ typedef struct {
 	// Its ROMs from the card (NULL: none): in their memory before guest_start,
 	// and before the cold boot (reset without one) after others were picked.
 	const romslots_config_t *roms;
+	// For a machine whose own keyboard has no F11, F12 or Pause: while it
+	// runs, F11 resets it and F12 or Pause opens the menu (and closes it), at
+	// once, as in the terminal. The machine never sees them; the escape works
+	// too.
+	bool hot_keys;
 } shell_machine_t;
+
+// A program's page, from its menu (above). Each is called from shell_poll
+// but key, which is called inside usbkbd_poll.
+typedef struct {
+	char letter;      // its key in the menu, lower case
+	const char *line; // its menu line: " K  ..."
+	void (*open)(void);
+	void (*key)(const key_event_t *ev); // every one but F12's and Pause's downs
+	// Each pass: draw rows 0 .. rows - 1 where they changed (all of them
+	// after open).
+	void (*draw)(screen_t *s, unsigned rows);
+	void (*close)(void);
+} shell_page_t;
 
 typedef struct {
 	screen_t *screen;   // 80 columns at least
@@ -120,6 +155,8 @@ typedef struct {
 	void (*cover)(unsigned top, unsigned rows);
 	void (*uncover)(void);
 	const shell_machine_t *machine; // NULL: no disks, the card left alone
+	const optionpanel_program_t *options; // its settings, V in the menu; NULL: none
+	const shell_page_t *page; // its page in the menu; NULL: none
 } shell_config_t;
 
 typedef enum {
@@ -129,6 +166,8 @@ typedef enum {
 	SHELL_UPDATE, // the firmware panel
 	SHELL_MENU,   // the menu over the guest
 	SHELL_DISKS,  // the mount panel, from the menu
+	SHELL_OPTIONS, // the program's settings, likewise
+	SHELL_PAGE,    // the program's page, likewise
 	SHELL_GUEST,  // the guest has the keys
 } shell_mode_t;
 

@@ -98,6 +98,8 @@ license assets/fonts/Terminus-OFL.txt Terminus-OFL-1.1.txt
 license docs/licenses/GPL-2.0.txt GPL-2.0.txt
 license docs/licenses/MAME-ay8910-BSD-3-Clause.txt MAME-ay8910-BSD-3-Clause.txt
 license docs/licenses/Ayumi-MIT.txt Ayumi-MIT.txt
+license docs/licenses/xtrs.txt xtrs.txt
+license lib/misosys/NOTICE.txt Misosys.txt
 
 # The WiFi modem's firmware (bd xir.17.9), built from lib/zimodem.
 zim="$BUILD_DIR/zimodem"

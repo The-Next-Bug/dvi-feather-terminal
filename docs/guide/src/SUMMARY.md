@@ -27,7 +27,7 @@
 
 - [Overview](cpm/overview.md)
 - [Setting up an SD card](cpm/new-card.md)
-- [The monitor](cpm/monitor.md)
+- [Starting and stopping](cpm/start.md)
 - [SD card and USB sticks](cpm/storage.md)
 - [Drives and disk images](cpm/drives.md)
 - [CP/M 2.2](cpm/cpm22.md)
@@ -47,6 +47,10 @@
     - [AYTRACK](cpm/tools/aytrack.md)
 - [F83 Forth](cpm/f83.md)
 - [WordStar 4](cpm/wordstar.md)
+
+# The TRS-80 Model 4
+
+- [Keyboard](trs80/keyboard.md)
 
 # Programming interfaces
 

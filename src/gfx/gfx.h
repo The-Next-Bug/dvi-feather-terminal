@@ -95,6 +95,11 @@ typedef struct {
 	uint16_t stride;     // bytes from a text row to the next
 	uint8_t cell_bytes;  // 2: character, attribute (PC); 1: character only
 	uint8_t attr;        // cell_bytes 1: every cell's attribute
+	// 256 words (SRAM) of gfx_cell_word, or NULL: what each character code
+	// shows, its glyph of any number and its attribute, blink not (a
+	// TRS-80's second character set and inverse video). cell_bytes is then
+	// only the step from a cell to the next.
+	const uint32_t *codes;
 	// The character generator (SRAM): glyph g's row r at font[g * font_rows
 	// + r], bit 0 the leftmost pixel (src/screen/font.h's order).
 	const uint16_t *font;
@@ -115,6 +120,12 @@ typedef struct {
 	uint32_t *decoded;
 	uint32_t colors[16]; // lut's colors in both halves of a word (refresh's)
 } gfx_cells_t;
+
+// A cell in gfx_cells_t's decoded and codes: this glyph of a font of
+// font_rows rows, in this attribute.
+static inline uint32_t gfx_cell_word(unsigned glyph, unsigned font_rows, unsigned attr) {
+	return glyph * font_rows | (attr & 15) << 16 | (attr >> 4 & 15) << 20;
+}
 
 // Core 0: decode the text memory (and lut) for core 1; see above.
 void gfx_cells_refresh(gfx_cells_t *g);

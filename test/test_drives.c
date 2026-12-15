@@ -344,12 +344,191 @@ static void test_seeks(void) {
 	}
 }
 
+// ---- DMK images (bd k3o.8)
+
+enum { D_40_1 = 1, D_40_2, D_80_2 };
+static const drives_geometry_t dmk_geometry[] = {
+	[D_40_1 - 1] = DRIVES_DMK_GEOMETRY("40 tracks, 1 side", "40x1", 40, 1),
+	[D_40_2 - 1] = DRIVES_DMK_GEOMETRY("40 tracks, 2 sides", "40x2", 40, 2),
+	[D_80_2 - 1] = DRIVES_DMK_GEOMETRY("80 tracks, 2 sides", "80x2", 80, 2),
+};
+static const drives_config_t dmks = {
+	.dir = "/TRS80",
+	.ext = "DMK",
+	.drives = 4,
+	.formats = 3,
+	.dmk = true,
+	.geometry = dmk_geometry,
+	.slots = trs_slots,
+};
+
+static bool put_file(const char *path, const uint8_t *header, size_t len, uint32_t size) {
+	FIL f;
+	UINT n = 0;
+	bool ok = f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK && f_write(&f, header, (UINT)len, &n) == FR_OK;
+	if (size > len) {
+		static const uint8_t zero;
+		ok = ok && f_lseek(&f, size - 1) == FR_OK && f_write(&f, &zero, 1, &n) == FR_OK;
+	}
+	return f_close(&f) == FR_OK && ok;
+}
+
+static bool text_is(drives_format_t f, const char *want) {
+	char text[DRIVES_TEXT_MAX];
+	drives_format_text(f, text);
+	if (strcmp(text, want) != 0) {
+		fprintf(stderr, "\"%s\", not \"%s\"\n", text, want);
+		return false;
+	}
+	return true;
+}
+
+static void test_dmk_blank(void) {
+	card();
+	drives_init(&dmks);
+	// 40 tracks of two sides and 80 of one are the same size: the header tells.
+	static const uint8_t one_side[18] = {0, 80, 0x00, 0x19, 0x10};
+	CHECK_EQ(drives_create("TWO", D_40_2, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK(put_file("/TRS80/ONE.DMK", one_side, sizeof one_side, dmk_geometry[D_40_2 - 1].size));
+	CHECK(text_is(drives_image_format("TWO"), "40 tracks, 2 sides, blank"));
+	CHECK(text_is(drives_image_format("ONE"), "80 tracks, 1 side, blank"));
+	CHECK_EQ(drives_mount(0, "TWO"), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, "one"), DRIVES_OK);
+	CHECK_EQ(drives_format(0), DRIVES_DMK | DRIVES_DMK_TWO_SIDES | DRIVES_DMK_BLANK | 40);
+	drives_dmk_t k;
+	CHECK(drives_dmk(0, &k));
+	CHECK(k.tracks == 40 && k.sides == 2 && k.track_len == 0x1900 && !k.once && !k.write_protected);
+	CHECK(drives_dmk(1, &k) && k.tracks == 80 && k.sides == 1);
+	CHECK(!drives_dmk(2, &k) && !drives_dmk(DRIVES, &k));
+
+	// Pieces at their place: 16 + (track * sides + side) * 1900h + at.
+	uint8_t piece[700], back[700];
+	fill(piece, sizeof piece, 3);
+	drives_activity();
+	CHECK_EQ(drives_dmk_write(0, 39, 1, 0x1900 - 700, piece, 700), DRIVES_ST_OK);
+	CHECK_EQ(drives_dmk_write(0, 1, 0, 100, piece, 5), DRIVES_ST_OK);
+	CHECK_EQ(drives_dmk_piece(0, 1, 0, 100), 512 - (16 + 2 * 0x1900 + 100) % 512);
+	CHECK_EQ(drives_activity(), 1);
+	CHECK(drives_flush());
+	FIL f;
+	UINT n;
+	CHECK_EQ(f_open(&f, "/TRS80/TWO.DMK", FA_READ), FR_OK);
+	CHECK_EQ(f_size(&f), 16 + 80 * 0x1900);
+	CHECK_EQ(f_lseek(&f, 16 + 80 * 0x1900 - 700), FR_OK);
+	CHECK(f_read(&f, back, 700, &n) == FR_OK && n == 700 && memcmp(back, piece, 700) == 0);
+	CHECK_EQ(f_lseek(&f, 16 + 2 * 0x1900 + 99), FR_OK);
+	CHECK(f_read(&f, back, 7, &n) == FR_OK && back[0] == 0 && memcmp(back + 1, piece, 5) == 0 && back[6] == 0);
+	f_close(&f);
+	CHECK_EQ(drives_dmk_read(0, 1, 0, 101, back, 2), DRIVES_ST_OK);
+	CHECK(back[0] == piece[1] && back[1] == piece[2]);
+
+	// What is not there.
+	CHECK_EQ(drives_dmk_read(0, 40, 0, 0, back, 1), DRIVES_ST_TRACK);
+	CHECK_EQ(drives_dmk_read(1, 0, 1, 0, back, 1), DRIVES_ST_TRACK);
+	CHECK_EQ(drives_dmk_write(0, 0, 0, 0x1900 - 699, piece, 700), DRIVES_ST_SECTOR);
+	CHECK_EQ(drives_dmk_read(2, 0, 0, 0, back, 1), DRIVES_ST_NO_DISK);
+	CHECK_EQ(drives_read_sector(0, 0, 0, 1, back, sizeof back, NULL), DRIVES_ST_SECTOR); // not flat
+	// No RAM disk of this kind.
+	drives_set_ramdisk(scratch, D_40_1);
+	CHECK_EQ(drives_ramdisk_format(), DRIVES_NONE);
+}
+
+static void test_dmk_headers(void) {
+	card();
+	drives_init(&dmks);
+	CHECK(drives_make_dir());
+	static const struct {
+		uint8_t header[16];
+		uint32_t size;
+		bool good;
+	} files[] = {
+		{{0, 40, 0x00, 0x19, 0x10}, 16 + 40 * 0x1900, true},
+		{{0, 40, 0x00, 0x19, 0x10}, 16 + 41 * 0x1900, true},      // longer than it says
+		{{0, 40, 0x00, 0x19, 0x10}, 16 + 40 * 0x1900 - 1, false}, // cut short
+		{{0, 0, 0x00, 0x19, 0x10}, 16 + 40 * 0x1900, false},      // no tracks
+		{{0, 0, 0x00, 0x19, 0x10}, 16, false},                    // as others make a blank
+		{{0, 40, 0, 0, 0x10}, 16 + 40 * 0x1900, false},
+		{{0, 10, 0x00, 0x40, 0x10}, 16 + 10 * 0x4000, true}, // the longest track
+		{{0, 10, 0x01, 0x40, 0x10}, 16 + 10 * 0x4001, false},
+		{{0, 200, 0x00, 0x19, 0x10}, 16 + 200 * 0x1900, false},
+		{{0x12, 40, 0x00, 0x19, 0x10}, 16 + 40 * 0x1900, false}, // a JV1's or JV3's first byte
+		{{0, 40, 0x00, 0x19, 0x10, [12] = 0x78, 0x56, 0x34, 0x12}, 16 + 40 * 0x1900, false}, // a PC's drive
+	};
+	for (unsigned i = 0; i < sizeof files / sizeof files[0]; ++i) {
+		CHECK(put_file("/TRS80/X.DMK", files[i].header, 16, files[i].size));
+		CHECK_EQ(drives_image_format("X") != DRIVES_NONE, files[i].good);
+		CHECK_EQ(drives_mount(0, "X"), files[i].good ? DRIVES_OK : DRIVES_BAD_IMAGE);
+		drives_unmount(0);
+	}
+	CHECK(text_is(drives_image_format("X"), "not a whole DMK image"));
+}
+
+// Write protection: the image's own, and the file's.
+static void test_dmk_protect(void) {
+	card();
+	drives_init(&dmks);
+	CHECK(drives_can_protect());
+	CHECK_EQ(drives_create("A", D_40_1, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, "A"), DRIVES_OK);
+	drives_dmk_t k;
+	const uint8_t mounts = drives_mounts(1);
+	CHECK_EQ(drives_protect("a", true), DRIVES_OK);
+	CHECK(drives_dmk(1, &k) && k.write_protected);
+	CHECK(drives_mounts(1) != mounts); // as taken out
+	CHECK(text_is(drives_image_format("A"), "40 tracks, 1 side, blank, protected"));
+	CHECK_EQ(drives_protect("A", false), DRIVES_OK);
+	CHECK(drives_dmk(1, &k) && !k.write_protected);
+	CHECK_EQ(drives_protect("B", true), DRIVES_NOT_FOUND);
+	drives_unmount(1);
+	CHECK_EQ(drives_protect("A", true), DRIVES_OK);
+	CHECK(drives_name(1) == NULL);
+	drives_init(&trs);
+	CHECK(!drives_can_protect());
+	CHECK_EQ(drives_protect("A", true), DRIVES_NOT_FOUND);
+}
+
+// An image of tools/trs80disk.py's: its first sector's ID where the table says.
+static void test_dmk_converted(void) {
+	card();
+	drives_init(&dmks);
+	CHECK(drives_make_dir());
+	FILE *in = fopen(TRS80_DISKS "/mixed.dmk", "rb");
+	CHECK(in != NULL);
+	FIL f;
+	CHECK_EQ(f_open(&f, "/TRS80/MIXED.DMK", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	for (size_t got; in && (got = fread(scratch, 1, sizeof scratch, in)) > 0;) {
+		UINT n;
+		CHECK_EQ(f_write(&f, scratch, (UINT)got, &n), FR_OK);
+	}
+	if (in) {
+		fclose(in);
+	}
+	f_close(&f);
+	CHECK(text_is(drives_image_format("MIXED"), "40 tracks, 1 side, DD"));
+	CHECK_EQ(drives_mount(0, "MIXED"), DRIVES_OK);
+	uint8_t table[DRIVES_DMK_TABLE], id[14];
+	CHECK_EQ(drives_dmk_read(0, 39, 0, 0, table, sizeof table), DRIVES_ST_OK);
+	unsigned at = table[4] | table[5] << 8; // the third one
+	CHECK(at & 0x8000);
+	CHECK_EQ(drives_dmk_read(0, 39, 0, at & 0x3fff, id, 7), DRIVES_ST_OK);
+	CHECK(id[0] == 0xfe && id[1] == 39 && id[2] == 0 && id[3] == 2 && id[4] == 1);
+	CHECK_EQ(drives_dmk_read(0, 2, 0, 0, table, sizeof table), DRIVES_ST_OK); // single density: all twice
+	at = table[0] | table[1] << 8;
+	CHECK(!(at & 0x8000));
+	CHECK_EQ(drives_dmk_read(0, 2, 0, at, id, 14), DRIVES_ST_OK);
+	CHECK(id[0] == 0xfe && id[1] == 0xfe && id[2] == 2 && id[3] == 2);
+}
+
 int main(void) {
 	RUN(test_no_description);
 	RUN(test_trs80);
 	RUN(test_trs80_config);
 	RUN(test_pc);
 	RUN(test_seeks);
+	RUN(test_dmk_blank);
+	RUN(test_dmk_headers);
+	RUN(test_dmk_protect);
+	RUN(test_dmk_converted);
 	drives_unmount_all();
 	diskio_ram_free();
 	return tests_done();

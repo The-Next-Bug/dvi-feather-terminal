@@ -1,0 +1,403 @@
+// The TRS-80 around its Z80: z80pack's core (lib/z80pack, Copyright (C)
+// 1987-2025 by Udo Munk and others, MIT license) run by the runner, its
+// ports and its interrupts. The ports are in docs/ideas/trs80.md, section 1.
+//
+// What the interrupt and NMI latches and their masks do follows xtrs's
+// trs_interrupt.c (Copyright (c) 1996-2020, Timothy P. Mann, MIT-style) and
+// trs_io.c (Copyright (C) 1992 Clarendon Hill Software, permissive; portions
+// copyright (c) 1996-2018, Timothy P. Mann). The licenses:
+// docs/licenses/xtrs.txt.
+
+#include "trs80_internal.h"
+
+#include <string.h>
+
+#include "runner.h"
+#include "sim.h"
+#include "simdefs.h"
+#include "simglb.h"
+#include "simcore.h"
+#include "simio.h"
+#include "simport.h"
+#include "wd1793.h"
+
+static uint32_t set_khz; // the user's, TRS80_SPEED_OWN: the program's
+
+#define FRAME_NS 16666667u // 60 Hz, as the American machines
+
+static uint32_t own_khz(void);
+
+static struct {
+	runner_t runner;
+	// The run from the runner under way (cpu_run): the T-states it began
+	// and is to end at.
+	Tstates_t run_T, end_T;
+	bool running;
+	bool halted;            // in HALT (PC past it)
+	runner_event_t frame;   // the picture's, the timer's source
+	runner_event_t speed;   // a new speed, as it cannot change within a run
+	runner_event_t disk;    // the disk controller's next step
+	// The disk controller's clock (disk_ns): the machine's time, at the
+	// user's speed faster or slower by as much as the CPU, from the base on.
+	uint64_t disk_base, disk_base_ns;
+	uint32_t disk_num, disk_den;
+	bool odd_frame;
+	uint8_t int_latch, int_mask; // port E0h
+	uint8_t nmi_latch, nmi_mask; // port E4h
+	bool nmi_line;
+	uint8_t options; // port 84h's last write
+	uint8_t mode;    // port ECh's
+	uint8_t crtc_reg, crtc[32]; // ports 88h, 89h
+} m;
+
+// ---- running: the runner (runner.h) and z80pack's hooks (simport.h)
+
+// The CPU stops after the instruction it is in.
+static void end_run(void) {
+	if (m.running && cpu_state == ST_CONTIN_RUN) {
+		cpu_state = ST_STOPPED;
+	}
+}
+
+void trs80_check_end(void) {
+	if (T >= m.end_T) {
+		end_run();
+	}
+}
+
+void trs80_halt_wait(void) {
+	m.halted = true;
+	cpu_state = ST_STOPPED;
+}
+
+// What ends a HALT. With interrupts off only an NMI does.
+static bool wakes(void) {
+	return int_nmi || (int_int && IFF == 3);
+}
+
+// The runner's CPU. It never stops for good.
+static runner_cpu_state_t cpu_run(uint32_t cycles, uint32_t *done) {
+	if (m.halted) {
+		if (!wakes()) {
+			return RUNNER_CPU_WAITING;
+		}
+		m.halted = false;
+	}
+	m.run_T = T;
+	m.end_T = T + cycles;
+	tmax = (int)cycles;
+	m.running = true;
+	run_cpu();
+	m.running = false;
+	if (cpu_error != NONE) {
+		T += 8; // an opcode there is none of, which a Z80 passes over
+	}
+	*done = (uint32_t)(T - m.run_T);
+	return m.halted && !wakes() ? RUNNER_CPU_WAITING : RUNNER_CPU_RAN;
+}
+
+static runner_cpu_t runner_cpu = {.run = cpu_run};
+
+// ---- interrupts
+
+static void update_int(void) {
+	int_int = (m.int_latch & m.int_mask) != 0;
+}
+
+void trs80_int(uint8_t bit, bool up) {
+	m.int_latch = up ? m.int_latch | bit : m.int_latch & (uint8_t)~bit;
+	update_int();
+}
+
+static void update_nmi(void) {
+	bool line = (m.nmi_latch & m.nmi_mask) != 0;
+	if (line && !m.nmi_line) {
+		int_nmi = true;
+	}
+	m.nmi_line = line;
+}
+
+void trs80_nmi(uint8_t bit, bool up) {
+	m.nmi_latch = up ? m.nmi_latch | bit : m.nmi_latch & (uint8_t)~bit;
+	update_nmi();
+}
+
+#define MODE_FAST 0x40      // port ECh: 4 MHz
+#define MODE_SPECIAL 0x08   // C0-FF: the special characters, else the alternate ones
+#define MODE_WIDE 0x04
+#define MODE_READ 0x7e      // its bits read back at port FFh
+
+// The timer is the picture's vertical sync, halved at 2 MHz.
+static void on_frame(void) {
+	wd1793_tick();
+	m.odd_frame = !m.odd_frame;
+	if (m.odd_frame || (m.mode & MODE_FAST)) {
+		trs80_int(TRS80_INT_TIMER, true);
+		trs80_keyboard_tick();
+	}
+}
+
+static BYTE int_in(void) {
+	return (BYTE)~m.int_latch; // all of it, let through or not
+}
+
+static void int_out(BYTE data) {
+	m.int_mask = data;
+	update_int();
+}
+
+// Only bits 5 to 7 are there, and 0, which is always 0 (xtrs: the Model
+// III's schematic).
+static BYTE nmi_in(void) {
+	return (BYTE)~(m.nmi_latch | 0x01);
+}
+
+static void nmi_out(BYTE data) {
+	m.nmi_mask = data & (TRS80_NMI_INTRQ | TRS80_NMI_MOTOR_OFF);
+	update_nmi();
+}
+
+static BYTE timer_in(void) {
+	trs80_int(TRS80_INT_TIMER, false);
+	return IO_DATA_UNUSED;
+}
+
+// ---- ports
+
+uint32_t trs80_khz(void) {
+	if (set_khz == TRS80_SPEED_FREE) {
+		return 0;
+	}
+	return set_khz != TRS80_SPEED_OWN ? set_khz : own_khz();
+}
+
+uint64_t trs80_time_ns(void) {
+	return runner_time(&m.runner, m.running ? (uint32_t)(T - m.run_T) : 0);
+}
+
+uint64_t trs80_cycles(void) {
+	return m.runner.cycles + (m.running ? (uint32_t)(T - m.run_T) : 0);
+}
+
+// The disk's time. At a speed of the user's, the drives turn faster or slower
+// by as much as the CPU: the systems count Z80 cycles for what a disk takes
+// (LS-DOS's @CKDRV waits 0900h passes for an index hole: a turn at 4 MHz,
+// and says "Illegal drive number" at 8), so a disk turns, steps and transfers
+// in the cycles it would at the program's own speed. The CPU's speed is not
+// touched, nor the 60 Hz timer.
+static uint64_t disk_ns(void) {
+	const uint64_t ns = trs80_time_ns() - m.disk_base;
+	return m.disk_base_ns + (m.disk_den ? ns * m.disk_num / m.disk_den : ns);
+}
+
+// The program's own speed (port ECh's), which its timing loops count on.
+static uint32_t own_khz(void) {
+	return m.mode & MODE_FAST ? TRS80_FAST_KHZ : TRS80_SLOW_KHZ;
+}
+
+static void on_speed(void) {
+	m.disk_base_ns = disk_ns();
+	m.disk_base = trs80_time_ns();
+	const uint32_t khz = trs80_khz();
+	const bool scaled = set_khz != TRS80_SPEED_OWN && set_khz != TRS80_SPEED_FREE;
+	m.disk_num = scaled ? khz : 1;
+	m.disk_den = scaled ? own_khz() : 1;
+	runner_set_speed(&m.runner, khz);
+}
+
+void trs80_set_speed(uint32_t khz) {
+	set_khz = khz;
+	if (m.runner.cpu) { // else the start's reset takes it
+		on_speed();
+	}
+}
+
+static void mode_out(BYTE data) {
+	uint8_t changed = data ^ m.mode;
+	m.mode = data;
+	if (changed & MODE_FAST) {
+		// What ran so far ran at the old speed: the run ends here.
+		runner_at(&m.runner, &m.speed, runner_time(&m.runner, (uint32_t)(T - m.run_T)), 0);
+		end_run();
+	}
+}
+
+static void crtc_address_out(BYTE data) {
+	m.crtc_reg = data % sizeof m.crtc;
+}
+
+static void crtc_data_out(BYTE data) {
+	m.crtc[m.crtc_reg] = data;
+}
+
+// ---- the disk controller (wd1793.h)
+
+_Static_assert(WD1793_TICK_HZ == 60, "on_frame is its tick");
+
+static void disk_after(uint32_t ns) {
+	const uint64_t machine_ns = m.disk_num ? ((uint64_t)ns * m.disk_den + m.disk_num - 1) / m.disk_num : ns;
+	runner_at(&m.runner, &m.disk, trs80_time_ns() + machine_ns, 0);
+	end_run(); // it may come before the run's end
+}
+
+static void disk_cancel(void) {
+	runner_cancel(&m.runner, &m.disk);
+}
+
+static void disk_intrq(bool up) {
+	trs80_nmi(TRS80_NMI_INTRQ, up);
+}
+
+static void disk_motor(bool on) {
+	trs80_nmi(TRS80_NMI_MOTOR_OFF, !on);
+}
+
+static const wd1793_board_t disk_board = {.now_ns = disk_ns, .after = disk_after, .cancel = disk_cancel,
+	.intrq = disk_intrq, .motor = disk_motor};
+
+static BYTE disk_status_in(void) {
+	return wd1793_read(0);
+}
+
+static BYTE disk_track_in(void) {
+	return wd1793_read(1);
+}
+
+static BYTE disk_sector_in(void) {
+	return wd1793_read(2);
+}
+
+static BYTE disk_data_in(void) {
+	return wd1793_read(3);
+}
+
+static void disk_command_out(BYTE data) {
+	wd1793_write(0, data);
+}
+
+static void disk_track_out(BYTE data) {
+	wd1793_write(1, data);
+}
+
+static void disk_sector_out(BYTE data) {
+	wd1793_write(2, data);
+}
+
+static void disk_data_out(BYTE data) {
+	wd1793_write(3, data);
+}
+
+// The systems write it before every byte of a transfer, with the wait: what
+// the controller does next happens now then, and the CPU has waited for it.
+// Free running, where the time is not the cycles', nothing is waited for.
+static void disk_select_out(BYTE data) {
+	wd1793_select(data);
+	while (wd1793_waits()) {
+		const uint64_t now = trs80_time_ns();
+		if (m.runner.khz && m.disk.at > now) {
+			T += (m.disk.at - now) * m.runner.khz / 1000000u + 1;
+		}
+		disk_cancel();
+		wd1793_due();
+	}
+}
+
+static BYTE printer_in(void) {
+	return TRS80_PRINTER_READY;
+}
+
+// The cassette's bits, 7 and 0: nothing on it.
+static BYTE cassette_in(void) {
+	return m.mode & MODE_READ;
+}
+
+#define OPT_80 0x04      // port 84h: 80x24
+#define OPT_INVERSE 0x08 // codes 80-FF are 00-7F inverted
+
+static void options_out(BYTE data) {
+	if (data != m.options) {
+		m.options = data;
+		trs80_memory_map(data);
+	}
+}
+
+// A port's address is not decoded in full: most are there four times.
+#define X4(port, fn) [port] = (fn), [(port) + 1] = (fn), [(port) + 2] = (fn), [(port) + 3] = (fn)
+
+// A port that is not here reads FFh: the serial port.
+in_func_t *const port_in[256] = {
+	X4(0xe0, int_in),
+	X4(0xe4, nmi_in),
+	X4(0xec, timer_in),
+	[0xf0] = disk_status_in,
+	[0xf1] = disk_track_in,
+	[0xf2] = disk_sector_in,
+	[0xf3] = disk_data_in,
+	X4(0xf8, printer_in),
+	X4(0xfc, cassette_in),
+};
+out_func_t *const port_out[256] = {
+	X4(0x84, options_out),
+	[0x88] = crtc_address_out,
+	[0x89] = crtc_data_out,
+	[0x8a] = crtc_address_out,
+	[0x8b] = crtc_data_out,
+	X4(0xe0, int_out),
+	X4(0xe4, nmi_out),
+	X4(0xec, mode_out),
+	[0xf0] = disk_command_out,
+	[0xf1] = disk_track_out,
+	[0xf2] = disk_sector_out,
+	[0xf3] = disk_data_out,
+	X4(0xf4, disk_select_out),
+};
+
+trs80_video_t trs80_video(void) {
+	return (trs80_video_t){
+		.mem = trs80_video_ram,
+		.cols80 = m.options & OPT_80,
+		.start = (uint16_t)((m.crtc[12] << 8 | m.crtc[13]) % TRS80_VIDEO_SIZE),
+		.inverse = m.options & OPT_INVERSE,
+		.wide = m.mode & MODE_WIDE,
+		.alternate = !(m.mode & MODE_SPECIAL),
+	};
+}
+
+// ---- starting it
+
+void trs80_reset(void) {
+	reset_cpu();
+	m.halted = false;
+	m.int_latch = m.int_mask = m.nmi_latch = m.nmi_mask = 0;
+	m.nmi_line = false;
+	m.options = m.mode = 0;
+	memset(m.crtc, 0, sizeof m.crtc);
+	runner_cancel(&m.runner, &m.speed);
+	on_speed();
+	trs80_memory_reset();
+	wd1793_reset(&disk_board);
+}
+
+void trs80_cold_boot(void) {
+	trs80_memory_clear();
+	trs80_reset();
+}
+
+void trs80_start(const trs80_config_t *config) {
+	memset(&m, 0, sizeof m);
+	runner_cpu.clock_us = config->clock_us;
+	runner_init(&m.runner, &runner_cpu);
+	m.speed.fn = on_speed;
+	m.frame.fn = on_frame;
+	m.disk.fn = wd1793_due;
+	runner_at(&m.runner, &m.frame, FRAME_NS, FRAME_NS);
+	f_value = 0; // z80pack's own speed limit: the runner's is used
+	trs80_memory_init(config);
+	trs80_keyboard_init();
+	init_cpu();
+	trs80_cold_boot();
+}
+
+void trs80_run(uint32_t max_us) {
+	(void)runner_run(&m.runner, max_us);
+}

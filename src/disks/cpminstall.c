@@ -45,40 +45,7 @@ static void progress(void *ctx, uint32_t done, uint32_t total) {
 }
 
 bool cpm_is_builtin(const char *name) {
-	for (unsigned i = 0; i < diskimg_count; ++i) {
-		if (strcmp(diskimg_list[i].name, name) == 0) {
-			return true;
-		}
-	}
-	return false;
-}
-
-static void install_disk(install_t *in, const diskimg_t *img, bool replace) {
-	// A mounted image is closed while it is replaced.
-	int mounted_on = -1;
-	for (unsigned d = 0; d < DRIVES; ++d) {
-		if (replace && drives_name(d) && strcmp(drives_name(d), img->name) == 0) {
-			mounted_on = (int)d;
-		}
-	}
-	if (mounted_on >= 0) {
-		drives_unmount((unsigned)mounted_on);
-	}
-	in->name = img->name;
-	switch (diskimg_install(img, replace, in->buf, progress, in)) {
-	case DISKIMG_WRITTEN:
-		++in->done.written;
-		break;
-	case DISKIMG_EXISTS:
-		++in->done.kept;
-		break;
-	default:
-		++in->done.failed;
-		break;
-	}
-	if (mounted_on >= 0) {
-		drives_mount((unsigned)mounted_on, img->name);
-	}
+	return diskimg_has(diskimg_list, diskimg_count, name);
 }
 
 // WS4_TEMP made blank if it is not there; false if it could not be.
@@ -118,10 +85,7 @@ static void install_sets(install_t *in) {
 
 drives_installed_t cpm_install(bool replace, uint8_t *buf, drives_step_t step, void *ctx) {
 	install_t in = {.buf = buf, .step = step, .ctx = ctx};
-	drives_flush();
-	for (unsigned i = 0; i < diskimg_count; ++i) {
-		install_disk(&in, &diskimg_list[i], replace);
-	}
+	in.done = diskimg_install_all(diskimg_list, diskimg_count, replace, buf, step, ctx);
 	install_sets(&in);
 	// Empty drives get the boot and test disks.
 	if (drives_mount_defaults()) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Compress CP/M disk images into a C source for the firmware (diskimg.h).
+"""Compress disk images into a C source for the firmware (diskimg.h).
 
-Usage: diskimg_gen.py OUTPUT.c [--system NAME FILE ...]
+Usage: diskimg_gen.py OUTPUT.c [--list SYMBOL] [--system NAME FILE ...]
                         [--delete NAME CPMNAME ...]
                         [--file NAME CPMNAME HOSTFILE ...]
                         NAME=IMAGE [NAME=IMAGE ...]
@@ -9,6 +9,9 @@ Usage: diskimg_gen.py OUTPUT.c [--system NAME FILE ...]
                         | --extract CPMNAME HOSTFILE] ...
        diskimg_gen.py --convert IMAGE LAYOUT OUTPUT
        diskimg_gen.py --blank LAYOUT OUTPUT
+
+The table is diskimg_list, the CP/M disks', or with --list SYMBOL_list. A
+NAME with a dot in it is a file to be written beside the disks as it is.
 
 Each IMAGE is compressed as raw deflate with a 2 KB window (LZ_DICT in
 src/common/lz.h), which src/common/lz.c decodes a window at a time while
@@ -356,6 +359,10 @@ def main():
         sys.exit(__doc__)
     output = sys.argv[1]
     args = sys.argv[2:]
+    symbol = "diskimg"
+    if args and args[0] == "--list":
+        symbol = args[1]
+        args = args[2:]
     systems = {}
     while args and args[0] == "--system":
         if len(args) < 3:
@@ -373,8 +380,10 @@ def main():
     images = []
     for arg in args:
         name, path = arg.split("=", 1)
-        if not (1 <= len(name) <= 8 and name.isalnum() and name.isupper()):
-            sys.exit(f"{name}: image names are 1-8 upper-case letters and digits")
+        base, dot, ext = name.partition(".")
+        if not (1 <= len(base) <= 8 and base.isalnum() and name.isupper() and
+                (not dot or (1 <= len(ext) <= 3 and ext.isalnum()))):
+            sys.exit(f"{name}: image names are 1-8 upper-case letters and digits, files' 8.3")
         if path.startswith("@"):
             data = blank(path[1:])
         else:
@@ -403,18 +412,18 @@ def main():
                 "#define DISKIMG_DATA __attribute__((section(\".flashdata.diskimg\")))\n"
                 "#else\n#define DISKIMG_DATA\n#endif\n\n")
         for index, (name, data, packed) in enumerate(images):
-            f.write(f"// {name}.DSK: {len(data)} bytes, {len(packed)} compressed\n")
+            f.write(f"// {name}: {len(data)} bytes, {len(packed)} compressed\n")
             f.write(f"static const uint8_t data{index}[{len(packed)}] DISKIMG_DATA = {{\n")
             for start in range(0, len(packed), 16):
                 row = packed[start:start + 16]
                 f.write("\t" + ", ".join(f"0x{b:02x}" for b in row) + ",\n")
             f.write("};\n\n")
-        f.write(f"const diskimg_t diskimg_list[{len(images)}] = {{\n")
+        f.write(f"const diskimg_t {symbol}_list[{len(images)}] = {{\n")
         for index, (name, data, packed) in enumerate(images):
             crc = zlib.crc32(data) & 0xffffffff
             f.write(f'\t{{"{name}", {len(data)}u, 0x{crc:08x}u, data{index}, sizeof data{index}}},\n')
         f.write("};\n\n")
-        f.write(f"const unsigned diskimg_count = {len(images)};\n")
+        f.write(f"const unsigned {symbol}_count = {len(images)};\n")
 
 
 if __name__ == "__main__":

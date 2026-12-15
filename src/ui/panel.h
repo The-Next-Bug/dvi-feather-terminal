@@ -2,8 +2,7 @@
 #define PANEL_H
 
 // What the panels drawn over the screen share (bd 3fc.3): SET-UP and its
-// Clock, Printer, Telnet, Modem and Drives panels, the CP/M machine's
-// monitor, and a program's own menu (keyview's). Portable C, host-tested
+// Clock, Printer, Telnet, Modem and Drives panels, and a program's own menu (keyview's). Portable C, host-tested
 // through the panels (test_setup, test_machine) and test_panel.
 //
 // The key decoder: panels take keys as the bytes a VT100 keyboard sends
@@ -11,13 +10,38 @@
 // out of their escape sequences. A lone ESC is the Escape key only once
 // PANEL_ESC_TIMEOUT_MS pass without the rest of a sequence (panel_keys_tick),
 // or when the next byte starts none (that byte is then dropped: ESC x is
-// Alt+x, not x). With escape_at_once (the monitor, which has no tick) ESC
-// is the Escape key at once, a sequence after it is still swallowed, and
-// any other byte after it counts as itself.
+// Alt+x, not x).
 //
-// The rows: a name with the selection mark, a text field with its block
-// cursor, a choice in reverse when it is the current one, a value fixed
-// by something else, as SET-UP has drawn them since the start.
+// The rows of settings, texts and actions, with their keys: panelrows.h. Here
+// is what the other panels (drives, ROMs) use too: a row's name with the
+// selection mark, a typed text's keys, and the lines at the bottom.
+//
+// The rules every set-up screen keeps, in any firmware (bd c0e.12.5; as a PC
+// BIOS). The main page is SET-UP's own (setup.h), or the shell's menu
+// (shell.h):
+//   - Up/Down select a row, round, past those that cannot be changed;
+//     Left/Right and Space step a choice; texts are typed.
+//   - Flash is written only by the main page's save, F10 or S. The main page
+//     has a working copy of the settings: a panel's Return keeps its choices
+//     there and goes back, its Escape puts back what the panel changed.
+//   - While something was changed and not saved the main page says so, and
+//     Escape, F12 or Pause there ask whether to save (panel_answer); without
+//     changes they leave. F12 and Pause in a panel are its Escape first.
+//     What the host set (the width, say) is shown and saved, but is no change.
+//   - Return on the main page opens the row's panel, where it has one.
+//   - What can be shown at once is (colors, the picture, levels).
+//   - What is kept on the SD card (disks, drive sets, ROMs) its own panel
+//     writes, at once, and says so; abandoning does not undo it. So with the
+//     clock's time.
+//   - The display mode changes at once and stays only if a key is pressed;
+//     it too is written only by the main page's save.
+//   - A setting that restarts the board says so on its row, and what resets
+//     a machine on its panel.
+//   - A row fixed by something else shows the value in use and why.
+//   - V is the video and other settings, D the disks, U the update, R the
+//     restart (without saving), everywhere; M is the machine's own page. C in
+//     the disks' panel looks at the card again.
+//   - A message stands above the two lines of keys until the next key.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -51,18 +75,18 @@ typedef enum {
 	PANEL_KEY_DELETE,    // ESC [ 3 ~
 	PANEL_KEY_PAGE_UP,   // ESC [ 5 ~
 	PANEL_KEY_PAGE_DOWN, // ESC [ 6 ~
-	PANEL_KEY_OTHER,     // any other sequence (function keys, ...): ignored
+	PANEL_KEY_F10,       // ESC [ 21 ~
+	PANEL_KEY_OTHER,     // any other sequence (the other function keys, ...): ignored
 } panel_key_t;
 
 typedef struct {
-	uint8_t state;       // 0, 1 after ESC, 2 inside ESC [ / ESC O
-	uint8_t param;       // the first parameter, up to 255
-	bool more;           // past the first parameter (after a ';')
-	bool escape_at_once; // the owner's: ESC is the Escape key at once (above)
-	uint32_t esc_ms;     // when the ESC came
+	uint8_t state;   // 0, 1 after ESC, 2 inside ESC [ / ESC O
+	uint8_t param;   // the first parameter, up to 255
+	bool more;       // past the first parameter (after a ';')
+	uint32_t esc_ms; // when the ESC came
 } panel_keys_t;
 
-// Forget a sequence begun (escape_at_once is kept).
+// Forget a sequence begun.
 void panel_keys_reset(panel_keys_t *k);
 
 // One byte at now_ms.
@@ -80,6 +104,19 @@ static inline bool panel_is_backspace(uint8_t c) {
 	return c == 0x08 || c == 0x7f;
 }
 
+// The main page's save: F10 or S.
+bool panel_is_save(panel_key_t key, uint8_t c);
+
+// Its question when it is left with changes, and what a key says to it.
+#define PANEL_ASK_SAVE "Save the changes? Y / N, Esc: back"
+typedef enum {
+	PANEL_ANSWER_NONE, // no answer: go on asking
+	PANEL_ANSWER_YES,
+	PANEL_ANSWER_NO,
+	PANEL_ANSWER_BACK, // neither: the page again
+} panel_answer_t;
+panel_answer_t panel_answer(panel_key_t key, uint8_t c);
+
 typedef enum {
 	PANEL_TEXT_IGNORED, // not a key for the text
 	PANEL_TEXT_CHANGED, // added or taken off
@@ -90,33 +127,20 @@ typedef enum {
 // Backspace takes the last one off, c is added at the end if accept.
 panel_text_t panel_text_key(char *text, size_t max, uint8_t c, bool accept);
 
-// The next (step 1) or previous (-1) choice of settings field f, round;
-// a value that is none of them becomes the first.
-void panel_step_choice(settings_t *v, unsigned f, int step);
+// The next (step 1) or previous (-1) choice of a field, round; a value that
+// is none of them becomes the first.
+void panel_step_value(const settings_field_t *it, uint8_t *value, int step);
 
 // A row's name from PANEL_LEFT, the selected one marked with '>' and in
 // bold.
 void panel_draw_name(screen_t *s, unsigned row, const char *name, bool selected, uint8_t fg, uint8_t bg);
 
-// A text at col, or none when it is empty and not selected; while
-// selected a block cursor after it.
-void panel_draw_text(screen_t *s, unsigned col, unsigned row, const char *text, const char *none, bool selected,
-	uint8_t fg, uint8_t bg);
-
-// A choice " label " at col, reversed when on; returns the column after it.
-unsigned panel_draw_choice(screen_t *s, unsigned col, unsigned row, const char *label, bool on, uint8_t fg,
-	uint8_t bg);
-
-// A value fixed by something else: " label " reversed, then "(why)".
-void panel_draw_fixed(screen_t *s, unsigned col, unsigned row, const char *label, const char *why, uint8_t fg,
-	uint8_t bg);
-
-// Settings field f's row: its name, then every choice but those in skip
-// (bit n: the field's choice n), the current one reversed; only the current
-// one of many, as "< value >"; or, where other settings decide it
-// (settings_field_fixed), the value in use and why. Returns the column after
-// it.
-unsigned panel_draw_setting(screen_t *s, unsigned row, const settings_t *values, unsigned f, bool selected,
-	unsigned skip, uint8_t fg, uint8_t bg);
+// The last lines in a box of rows rows from top: the message, if any, and
+// two lines of keys (an empty one: "").
+#define PANEL_FOOT_ROWS 4 // with the bottom line
+// The second, of a panel whose Return only keeps its choices.
+#define PANEL_KEYS_KEEP "Return keep the choices (SET-UP's F10 or S saves them)   Esc back"
+void panel_foot_draw(screen_t *s, unsigned top, unsigned rows, const char *message, const char *keys1,
+	const char *keys2, uint8_t fg, uint8_t bg);
 
 #endif

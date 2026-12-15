@@ -16,7 +16,7 @@ The directory layout is upstream's, so paths match the upstream tree.
 
 | Path | Used for |
 |------|----------|
-| `z80core/simglb.[ch]`, `simcore.[ch]`, `simz80.[ch]`, `simz80-{cb,dd,ddcb,ed,fd,fdcb}.[ch]`, `simdefs.h`, `log.h` | The Z80 core (`dvt_z80pack`, `src/machine/CMakeLists.txt`), configured by `src/machine/z80pack/*.h` in place of a machine's `sim.h` |
+| `z80core/simglb.[ch]`, `simcore.[ch]`, `simz80.[ch]`, `simz80-{cb,dd,ddcb,ed,fd,fdcb}.[ch]`, `simdefs.h`, `log.h` | The Z80 core (`dvt_z80pack`, `src/machine/CMakeLists.txt`), configured by `src/machine/z80pack/*.h` in place of a machine's `sim.h`; and a second time for the TRS-80 (`dvt_trs80_z80pack`, `src/trs80/`) |
 | `iodevices/sd-fdc.[ch]` | picosim's disk controller, port 4 |
 | `z80asm/` | The assembler, built for the host to assemble `src/machine/cpm` (`src/machine/cpm/build.sh`) |
 | `cpmsim/disks/library/z80tests.dsk` | The built-in Z80TESTS disk (`src/disks/diskimg.cmake`); changed, see below |
@@ -67,6 +67,13 @@ commit above against its new version and port the changes here.
   `SET_XY`/`SET_XY_BLOCK` macros (simdefs.h says where each comes from);
   upstream never set them (bd lpt.6; CPUTEST failed test 0025h). Not
   modelled: MEMPTR, so `BIT n,(HL)` leaves them as they were.
+- `z80core/simz80.c`, two options a machine's `sim.h` can set, for the
+  TRS-80 (`src/trs80/z80pack/sim.h`, bd k3o.3; without them the core is as
+  it was): `INT_LEVEL`, `int_int` is a line that stays up when the
+  interrupt is taken, until the device is served (upstream drops it, an
+  edge); `HALT_WAITS`, HALT only calls `sleep_for_ms` once, with interrupts
+  off too, and the machine decides what ends it (upstream stops the CPU
+  with OPHALT when interrupts are off, though an NMI could still come).
 - `cpmsim/disks/library/z80tests.dsk`: added `EXZ80ALL.COM` (EX.MAC built
   with `exkind equ 2`, all flags tested; z80asm reproduces the shipped
   EXZ80DOC.COM exactly from EXZ80DOC.MAC, bar `ds` fill bytes) and its

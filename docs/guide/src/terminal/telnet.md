@@ -27,8 +27,9 @@ sends nothing to the host in terminal mode):
 ![The Telnet panel](../images/generated/telnetpanel.png)
 
 Type the host, a name or an address, with `:port` if it is not 23, and
-press **Return**. The terminal saves the panel's choices (as SET-UP's
-Return does), leaves SET-UP and sends `ATD"host:port"` to the modem, which
+press **Return**. The terminal leaves SET-UP, which asks whether to
+[save](setup.md#saving) what you changed (**N** dials all the same, and
+forgets the host afterwards), and sends `ATD"host:port"` to the modem, which
 has to be at its AT prompt. The modem's answer (`CONNECT`, `NO ANSWER`, ...)
 shows on the screen as usual. Until the call is up the terminal reads
 that answer too: `NO ANSWER`, `NO CARRIER`, `BUSY`, `NO DIALTONE` or
@@ -71,20 +72,20 @@ connection: the call is over at once, and the telnet negotiation with it.
     serial host is not affected unless it sends `FFh` followed by `FBh` to
     `FEh` or `FAh`.
   - **on**: every `FFh` from the host starts a telnet command.
-- **Terminal type**: the name sent when the server asks (it becomes `TERM`
+- **Terminal type** (a call keeps the one it was dialed with): the name sent when the server asks (it becomes `TERM`
   there). Empty: the [Terminal type](terminal-types.md) in use, `VT100`,
   `VT52` or `ADM3A`. Type another (no spaces), for example `vt102`, which
   tells full-screen programs they may insert and delete lines. Under SSH
   it is the pty's type, in lower case (`vt100`), as terminfo names them.
-- **Host**: the last host dialed.
+- **Host**: the host to dial.
 - **User**, **Password** (SSH): the login sent with the dial. The password
   shows as stars, but it is kept in the settings' flash as plain text, as
   the WiFi password is.
 - **Call**: the call dialed with F11, if one is up.
 
 Return on Telnet or Terminal type takes the choices back to SET-UP, whose
-Return saves them (opened with F11, Return saves at once). Esc goes back
-without them.
+F10 or S saves them (opened with F11, Return leaves SET-UP, which asks). Esc
+goes back without them.
 
 ## SSH
 

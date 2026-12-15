@@ -6,15 +6,22 @@ This project's own code and documentation are under the MIT license
 `src/machine/machine.c`, `src/machine/z80pack/` and `src/machine/cpm/` from
 z80pack's picosim (MIT); `src/sound/ay8910.c`'s noise generator and
 envelope from MAME's `ay8910.cpp` (BSD-3-Clause, that file's own license),
-its output levels from Ayumi (MIT).
+its output levels from Ayumi (MIT); `src/trs80/`'s interrupts, keys, reset
+and disk controller follow xtrs (both its licenses: `docs/licenses/xtrs.txt`), its `z80pack/`
+picosim.
 
 | Component | License |
 |---|---|
 | Terminus Font (the 80-column fonts) | SIL Open Font License 1.1 (`assets/fonts/Terminus-OFL.txt`); the tables generated from it stay under it |
-| misc-fixed 6x12 (the 132-column font) | public domain |
+| misc-fixed 6x12 (the 132-column font, and the TRS-80's characters) | public domain |
 | pico-sdk | BSD-3-Clause; its CMSIS headers Apache-2.0 |
 | TinyUSB | MIT |
 | z80pack (the Z80 core, picosim, z80asm) | MIT; its CPU core's `log.h` Apache-2.0 |
+| xtrs (followed by `src/trs80/`, in no released program yet) | Clarendon Hill Software's, permissive; Timothy P. Mann's, MIT |
+| LDOS 5.3.1 and LS-DOS 6.3.1 (the TRS-80's built-in disks, in no released program yet) | Misosys's: free to use and redistribute with its notice (`lib/misosys/NOTICE.txt`, in the ZIP `licenses/Misosys.txt`) |
+| BASIC on LS-DOS's disk | Microsoft's Model 4 BASIC, licensed to Tandy; Misosys's permission covers only its enhancements, and no license from Microsoft comes with it (`docs/THIRD-PARTY.md`) |
+| LS-DOS 6.3.1's source (`lib/lsdos-src`, in the repository only) | Misosys's notice as above; Pete Cervasio's changes free with his notice kept |
+| The TRS-80's ROMs (`lib/trs80-roms`, installed with its disks) and MODELA/III on LS-DOS's disk | Tandy's and Microsoft's; no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |
@@ -27,6 +34,14 @@ its output levels from Ayumi (MIT).
 
 `THIRD-PARTY.md` in the release ZIP lists every third-party component in
 the firmware with its license, and `licenses/` holds the texts.
+
+## Vintage software, and how to have something removed
+
+Most of the vintage software included (on the
+[built-in disks](../cpm/drives.md#the-built-in-disks-i)) is considered
+abandonware at this time. If there is something in the archive that you own
+and wish to see removed, please reach out to us to get it removed:
+[open an issue](https://github.com/The-Next-Bug/dvi-feather-terminal/issues).
 
 ## The WiFi modem's firmware
 

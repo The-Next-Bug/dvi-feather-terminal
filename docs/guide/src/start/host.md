@@ -79,7 +79,8 @@ other off.
 terminal as its display: the program's output goes out over the serial
 adapter, and your keystrokes on the PC (and on a USB keyboard on the
 terminal) plus the terminal's replies come back as its input. Ctrl-]
-quits; Ctrl-\ opens SET-UP.
+quits; Ctrl-\ opens SET-UP, and your keys are SET-UP's until F10 (save and
+leave) or Ctrl-\ again, which is also what to press after leaving with Esc.
 
 ```sh
 tools/hostbridge.py /dev/ttyUSB0 vttest   # or: vim, top, $SHELL ...

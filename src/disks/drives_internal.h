@@ -18,7 +18,8 @@
 typedef struct {
 	FIL file; // unused for the RAM disk
 	DWORD map[DRIVE_MAP_WORDS]; // file.cltbl, where used
-	const drives_geometry_t *geometry; // of format
+	const drives_geometry_t *geometry; // of format; NULL for a DMK
+	drives_dmk_t dmk;       // a DMK's
 	uint8_t *ram;           // the RAM disk's memory, NULL for a file
 	drives_format_t format; // DRIVES_NONE: not mounted
 	bool dirty;

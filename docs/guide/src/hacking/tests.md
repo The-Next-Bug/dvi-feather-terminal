@@ -13,7 +13,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `vtparse`, `term` | the escape sequence parser and the terminal personalities |
 | `raster`, `splash` | lines to pixels at both widths (every pixel of the demo checked), the logo |
 | `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
-| `settings`, `setup` | the settings records, SET-UP and its panels |
+| `settings`, `setup`, `setupflow`, `displayask` | the settings records, SET-UP and its panels, how it runs over the terminal and the CP/M machine, the question after a new display mode |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |
 | `ay` | the AY-3-8910: tones, noise, envelopes, levels, stereo, tunes |
 | `speaker` | a machine's speaker: tones and pulse widths as samples, pauses, two clocks that differ |
@@ -22,8 +22,11 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
 | `record` | the settings record every firmware uses |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
-| `shell`, `drivepanel`, `romfile`, `demobox` | the shell around a guest program, its disks and ROMs, the demo machine |
-| `harness`, `harness_demobox` | the [harness](#a-machine-run-by-a-script), and the demo machine's script |
+| `shell`, `drivepanel`, `romfile`, `optionpanel`, `panelrows`, `demobox` | the shell around a guest program, its disks, ROMs and settings, the rows its panels and SET-UP's are made of, the demo machine |
+| `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's and the terminal's scripts; `harness_trs80_basic`, `_ldos`, `_lsdos`, `_lsdos-64k` and `_lsdos-12mhz` (a backup at the user's speed) (the systems booted from the built-in disks, disks formatted and copied) with the TRS-80's ROM from `lib/trs80-roms`, and `_install` (a new card: the ROMs installed with the disks) |
+| `trs80`, `trs80_picture`, `trs80_keyboard` | the TRS-80: its memory, ports and interrupts, its screen, its keys |
+| `wd1793` | its disk controller by itself, on DMK images: every command, both densities, formatting, write protection, a disk changed in the middle |
+| `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
 `CPU_TESTS=1 scripts/test.sh` also runs the Z80 exercisers (EXZ80DOC,
@@ -71,11 +74,13 @@ shot menu
 | `mode WxH` | the video mode, `1024x600` if not given; before the machine is on |
 | `card [FILE...]` | puts in an SD card with these files in the machine's directory; later on too, while none is mounted |
 | `nocard` | no SD card, as at the start |
-| `disk DRIVE NAME FORMAT` | makes a disk on the card and puts it in the drive; the format by its short name. Before the machine is on |
+| `disk DRIVE NAME [FORMAT]` | puts this disk of the card's in the drive; with a format, by its short name, makes it first. Before the machine is on |
 | `stick [FILE...]`, `unplug` | plugs in a USB stick with these files, pulls it out |
-| `key CHORD [N]` | presses a key, N times: `a`, `return`, `f1`, `shift+1`, `ctrl+alt+del` |
+| `key CHORD [N]` | presses a key, N times: `a`, `return`, `f1`, `kp7` (the keypad's), `shift+1`, `ctrl+alt+del` |
 | `hold CHORD MS` | holds it for MS milliseconds |
+| `down CHORD`, `up CHORD` | its keys go down and stay down, or go up |
 | `type "text"` | types the text |
+| `send "text"` | the terminal's host sends the text; `\e` in it is Escape, `\r`, `\n`, `\a` and `\\` as in C |
 | `run MS` | lets MS milliseconds pass |
 | `wait "text" MS` | the same until the text shows; fails if it does not in that time |
 | `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
@@ -92,6 +97,11 @@ directory. `expect` looks at the machine's whole screen, also under the
 menu, and at the shell's rows that show. `tone` wants a tone that makes up
 most of the sound for 48 ms, right to about 10 Hz. The sound is as loud as
 the machine makes it, whatever the board's settings.
+
+`machine terminal` is the terminal itself, in terminal mode, with its own
+SET-UP (`test/harness/terminal.c`) and a made-up host that sends back what
+is typed. It starts without the logo, and has no drives: files named by
+`card` go in the card's root.
 
 A machine is an entry in `test/harness/machines.c`: what its `main.c` on a
 board gives the shell. A script run by `scripts/test.sh` is an `add_test`

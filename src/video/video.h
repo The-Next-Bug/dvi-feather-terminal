@@ -24,7 +24,8 @@ void video_init(video_mode_t mode);
 // Change the mode (bd c0e.5.3), from core 0's main loop: the signal goes off
 // for half a second, as if the cable were pulled, and comes back in the new
 // mode, which the monitor may take seconds to show (or not show at all: ask
-// for a key, and go back without one). Returns as soon as the screen is
+// for a key, and go back without one, displayask.h); 3 s later it starts a
+// second time, as after a wake. Returns as soon as the screen is
 // rendered for the new mode, before the signal is back. A guest is taken
 // off (its picture was placed for the old size): set it again. Not while
 // the splash shows.

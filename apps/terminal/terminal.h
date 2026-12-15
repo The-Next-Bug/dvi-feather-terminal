@@ -4,9 +4,9 @@
 // The terminal program's own header (bd gr1.10): what its files share.
 // - main.c: the terminal's state and settings, the startup (logo, demo)
 //   and the main loop;
-// - setup_glue.c: SET-UP and the panels over its rows (Drives, firmware
-//   update) and its demo, run from the main loop;
-// - cpm_glue.c: CP/M mode, the Z80 machine's and the monitor's platforms;
+// - setup_glue.c: the board for SET-UP and its panels, whose flow is
+//   portable (setupflow.h), and the demo screen;
+// - cpm_glue.c: CP/M mode, the Z80 machine's platform, its start and stops;
 // - hwinfo_glue.c: the machine's hardware information (port 12);
 // - status.c: the status line (terminal, CP/M, debug);
 // - input_glue.c: keys from the USB keyboard;
@@ -20,30 +20,20 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "pico/time.h"
-
-#include "clockpanel.h"
+#include "cpmboot.h"
 #include "cpmdisks.h"
 #include "crash.h"
-#include "drivepanel.h"
-#include "fwpanel.h"
+#include "hwlist.h"
 #include "machine.h"
-#include "monitor.h"
-#include "printpanel.h"
-#include "telnetpanel.h"
-#include "videopanel.h"
-#include "modempanel.h"
 #include "screen.h"
 #include "settings.h"
-#include "setup.h"
+#include "setupflow.h"
 #include "term.h"
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
 #define STATUS_ROW (SCREEN_ROWS - 1)
 #define STATUS_INTERVAL_MS 250
-#define DEMO_INTERVAL_MS 5000
 #define CPM_KEY_QUEUE 64 // a power of two
-#define SETUP_TOP (TERM_ROWS - SETUP_ROWS)
 
 // ---- main.c ----
 
@@ -54,7 +44,7 @@ extern term_t term;
 extern screen_stash_t stash;
 extern bool term_started;
 extern bool key_pressed; // before the terminal started: ends the logo and demo
-extern bool keys_held;   // keys only set key_pressed, going nowhere (the Display prompt)
+extern bool keys_held;   // keys only set key_pressed, going nowhere (main.c's Display prompt)
 
 extern settings_t settings;          // as saved in flash
 extern settings_colors_t colors;   // in use: the status line's
@@ -70,87 +60,21 @@ bool line_rate(unsigned rate);
 // failed.
 bool settings_store(const settings_t *s);
 
-// The Display setting this boot runs with (SETTINGS_DISPLAY_*): saving
-// another reboots into it, with display_was = display_booted saved too, so
-// that boot (and any after it until a key) asks to keep it (bd cpx.6).
-extern uint8_t display_booted;
-
 // ---- setup_glue.c ----
 
-// SET-UP state; the panel's rows are saved (stash) while it covers them.
-typedef struct {
-	bool active, from_host;
-	bool open_requested;  // by the SET-UP key
-	bool dial_requested;  // by F11 in terminal mode: the Telnet panel's Host row
-	setup_action_t action; // a save or cancel waiting for the main loop
-	setup_t ui;
-	uint32_t saved_reverse;
-	bool saved_cursor;
-	uint8_t bell_heard; // the Bell setting last sounded while SET-UP is open
-	uint8_t sound_heard; // the Sound chip level last set while SET-UP is open
-	uint8_t stereo_heard; // the Stereo setting last set while SET-UP is open
-	// CP/M mode: the Drives panel (D), over the same rows; its card work
-	// (mount, save or remove a set) waits for the main loop.
-	bool drives_open;
-	bool drives_changed; // by the panel since SET-UP opened
-	bool drives_restart; // and the machine cannot go on with them
-	drivepanel_action_t drives_work;
-	drivepanel_t drives;
-	// The Clock panel (C), over the same rows; setting the clock (I2C)
-	// waits for the main loop.
-	bool clock_open, clock_apply;
-	clockpanel_t clock;
-	// The Video panel (V, or Return on the Display row), over the same rows.
-	bool video_open;
-	videopanel_t video;
-	// The Printer panel (P), over the same rows.
-	bool print_open, print_apply;
-	printpanel_t print;
-	// The Telnet panel (N, or F11 straight to it: direct, where Escape
-	// leaves SET-UP too); its Return waits for the main loop.
-	bool telnet_open, telnet_direct;
-	telnetpanel_action_t telnet_work;
-	telnetpanel_t telnet;
-	char print_last[64]; // what the last job did, as the panel shows it
-#if WIFI_MODEM
-	// The Modem panel (Return on the Port row, bd xir.17.4); its Return
-	// waits for the main loop (modem_glue.c).
-	bool modem_open;
-	modempanel_action_t modem_work;
-	modempanel_t modem;
-#endif
-	// The firmware update panel (U), over the same rows; its work and its
-	// cancel wait for the main loop.
-	bool fw_open, fw_work, fw_cancel;
-	fwpanel_t fw;
-	// The demo screen (T), over the whole screen until a key.
-	bool demo, demo_end;
-	unsigned demo_cols, term_cols;
-	absolute_time_t demo_switch;
-} setup_state_t;
-
-extern setup_state_t setup;
-
-void setup_feed(const uint8_t *data, size_t len);
-void setup_enter(bool from_host);
-void setup_open_telnet(bool direct); // the Telnet panel (SET-UP entered first if it is not open)
-// For the panels kept outside setup_glue.c (telnet_glue.c):
-void setup_draw_panel(void);
-void setup_leave(bool apply);       // rows back; apply: use the edited settings
-bool save_and_leave(void);          // SET-UP's Return; false if the flash write failed
-void telnet_feed(uint8_t c, uint32_t now); // a key for the Telnet panel
-void telnet_service(void);          // its Return or Escape, from the main loop
-void setup_service(void);
+// SET-UP's flow (setupflow.h) on this board, once cpm.on is known.
+void setup_glue_init(void);
+void setup_feed(const uint8_t *data, size_t len); // key bytes while it is open
 void draw_demo(unsigned cols, const char *what);
 
 // ---- cpm_glue.c ----
 
 // The Z80 machine (CP/M mode). Keys are queued here and handed to the CPU
-// or the monitor from the main loop, never from inside the USB stack.
+// or the start screen from the main loop, never from inside the USB stack.
 typedef struct {
 	bool on;      // Mode was CP/M at power-on
-	bool running; // the CPU runs; otherwise the monitor has the console
-	bool reset_requested; // F11, from inside the USB stack
+	bool running; // the CPU runs; otherwise it stopped, or the start screen is up (cpmboot.h)
+	bool reset_requested; // F11, from inside the USB stack, or SET-UP's W
 	uint8_t keys[CPM_KEY_QUEUE];
 	unsigned key_head, key_tail;
 	uint32_t khz; // last measured emulated clock
@@ -161,14 +85,18 @@ typedef struct {
 
 extern cpm_state_t cpm;
 extern const machine_platform_t cpm_platform;
-extern const monitor_platform_t cpm_monitor;
+extern cpmboot_config_t cpm_start; // main.c gives the texts
 
 void cpm_step(void);
+void cpm_setup_closed(bool reset, bool restart);
 
 // ---- hwinfo_glue.c ----
 
 // The machine's hardware information device (port 12, machine.h).
 size_t cpm_hwinfo(uint8_t item, uint8_t *buf);
+// The hardware found as rows (hwlist.h): SET-UP's H.
+bool hardware_row(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]);
+void hardware_look(void);
 
 // ---- status.c ----
 
@@ -239,6 +167,7 @@ void telnet_glue_poll(void);  // each main-loop pass: RIS, size, type, the hang-
 // echoes.
 bool telnet_glue_connected(void);
 telnet_status_t telnet_glue_status(void);
+extern const setupflow_telnet_t telnet_calls; // for the Telnet panel
 
 // ---- setup_glue.c: the card and the stick for SET-UP's panels ----
 
@@ -261,9 +190,9 @@ static inline bool modem_glue_busy(void) {
 }
 void modem_glue_poll(void);   // while busy: each main-loop pass, the logo's wait and the CPU's
 #if WIFI_MODEM
-void modem_panel_open(void);                  // SET-UP's Modem panel
-void modem_panel_feed(uint8_t c, uint32_t now); // a key for it
-void modem_panel_service(void);               // its work and its redraws, from the main loop
+extern const setupflow_panel_t modem_panel; // SET-UP's Modem panel
+void modem_panel_open(const settings_t *edited);
+void modem_panel_unsaved(void); // SET-UP left without saving
 #endif
 // While busy, "WiFi modem: <step>" for the status line (so a long start-up
 // does not look like a hang); else NULL.

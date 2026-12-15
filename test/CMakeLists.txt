@@ -62,6 +62,18 @@ target_include_directories(docgen PRIVATE ${SRC} ${SRC}/video ${CMAKE_CURRENT_LI
 target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(runner dvt_runner)
+# Never with dvt_machine: both have z80pack's CPU, whose state is globals.
+unit_test(trs80 dvt_trs80)
+unit_test(trs80_picture dvt_trs80 dvt_screen)
+unit_test(trs80_keyboard dvt_trs80)
+unit_test(wd1793 dvt_trs80 dvt_disks)
+foreach(_t trs80 trs80_picture trs80_keyboard wd1793)
+  target_sources(test_${_t} PRIVATE diskio_ram.c)
+  target_link_libraries(test_${_t} fatfs)
+endforeach()
+# The real ROM (lib/trs80-roms).
+target_compile_definitions(test_trs80 PRIVATE
+  MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms/model4.rom")
 unit_test(hidkeys dvt_input)
 unit_test(keyroute dvt_input)
 unit_test(vtkeys dvt_term)
@@ -69,7 +81,12 @@ unit_test(blank dvt_input)
 unit_test(keyname dvt_input)
 unit_test(settings dvt_settings)
 unit_test(setup dvt_ui)
+unit_test(displayask dvt_ui)
+unit_test(setupflow dvt_ui)
+target_sources(test_setupflow PRIVATE diskio_ram.c)
 unit_test(panel dvt_ui)
+unit_test(panelrows dvt_ui)
+unit_test(optionpanel dvt_ui)
 unit_test(splash dvt_render)
 unit_test(gfx dvt_gfx)
 unit_test(gfx_lines dvt_gfx)
@@ -111,12 +128,20 @@ unit_test(xfer dvt_disks)
 target_sources(test_xfer PRIVATE diskio_ram.c)
 unit_test(drives dvt_disks)
 target_sources(test_drives PRIVATE diskio_ram.c)
+# The TRS-80's disk images for the tests.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_target(trs80_disks
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/trs80_disks.py ${CMAKE_BINARY_DIR}/trs80-disks
+  VERBATIM)
+foreach(_t drives wd1793)
+  target_compile_definitions(test_${_t} PRIVATE TRS80_DISKS="${CMAKE_BINARY_DIR}/trs80-disks")
+  add_dependencies(test_${_t} trs80_disks)
+endforeach()
 unit_test(drivepanel dvt_ui)
 target_sources(test_drivepanel PRIVATE diskio_ram.c)
 unit_test(shell dvt_ui)
 target_sources(test_shell PRIVATE diskio_ram.c)
 # The demo machine (apps/demobox, portable), and its ROMs as rom_gen.py makes them.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 unit_test(demobox dvt_ui dvt_gfx dvt_runner dvt_render dvt_sound)
 target_sources(test_demobox PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c)
 target_include_directories(test_demobox PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox)
@@ -127,25 +152,43 @@ add_custom_target(demobox_roms
 add_dependencies(test_demobox demobox_roms)
 # The harness (test/harness, bd c0e.10.4): any machine in the shell run by a
 # script; its tests, and the command with the machines' own scripts.
-add_library(harness_lib STATIC harness/harness.c harness/machines.c picture.c diskio_ram.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c)
+add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox)
-target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms")
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
+target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
+  TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
-target_link_libraries(harness_lib PUBLIC dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound m)
-add_dependencies(harness_lib demobox_roms)
+# dvt_trs80 before dvt_ui, which brings dvt_machine: both have z80pack's CPU,
+# and only one of them may be used here (as in apps/trs80).
+target_link_libraries(harness_lib PUBLIC dvt_trs80 dvt_trs80_disks dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound dvt_term dvt_clock m)
+# For the TRS-80 a ROM of the tests' own.
+add_custom_target(trs80_roms
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/trs80_rom.py ${CMAKE_BINARY_DIR}/trs80-roms
+  VERBATIM)
+add_dependencies(harness_lib demobox_roms trs80_roms)
 unit_test(harness harness_lib)
 add_executable(harness harness/main.c)
 target_link_libraries(harness harness_lib)
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
+# With the real ROM (lib/trs80-roms).
+set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
+foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard)
+  add_test(NAME harness_trs80_${_t}
+    COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
+endforeach()
 unit_test(romfile dvt_disks)
 target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)
 # Its own sparse disk (any card size) as drive 0.
 unit_test(sdformat dvt_disks)
+# The converter of TRS-80 disk images (tools/trs80disk.py).
+add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
 # The CPU exercisers (minutes): test_cpu is always built, optimized and
 # without the sanitizers (they make it ten times slower), and run only with
 # -DCPU_TESTS=ON (scripts/test.sh: CPU_TESTS=1). Its own copies of the

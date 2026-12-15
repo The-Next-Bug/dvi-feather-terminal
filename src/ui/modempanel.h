@@ -8,25 +8,24 @@
 // (apps/terminal/modem_glue.c) opens it over SET-UP's rows and fills in
 // the modem's state.
 //
-// Up/Down select a row. On Network and Password printable characters are
-// added at the end and Backspace (BS or DEL) takes the last one off; the
-// password shows as stars. Address is DHCP or static (Space, Left or Right
-// change it, bd xir.17.8); static adds the IP address, Subnet mask,
-// Gateway and DNS server rows (digits and dots; skipped under DHCP).
-// Return on any of those saves the network and joins it (MODEMPANEL_JOIN),
-// a static set-up only once it is a sound one; on Reset modem resets and sets it up again
+// The rows and their keys are panelrows.h's. The password shows as stars;
+// Address is DHCP or static (bd xir.17.8), which needs the IP address, Subnet
+// mask, Gateway and DNS server rows (digits and dots; skipped under DHCP).
+// Return on any of those keeps the network in SET-UP's edited settings and
+// joins it, saved or not (MODEMPANEL_JOIN), a static set-up only once it is a
+// sound one; on Reset modem resets and sets it up again
 // (MODEMPANEL_RESET); on Defaults, pressed twice, gives the module its
 // factory settings and then ours (MODEMPANEL_DEFAULTS); on Update firmware
 // looks for ZIMODEM.ZMI and checks it (MODEMPANEL_UPDATE), then, once the
 // owner has set update_ready, again flashes it (MODEMPANEL_FLASH, bd
 // xir.17.10). While the owner has flashing set, keys do nothing. Escape
-// goes back to SET-UP without changes.
+// goes back to SET-UP without what was typed since.
 
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "ipv4.h"
-#include "panel.h"
+#include "panelrows.h"
 #include "screen.h"
 #include "settings.h"
 
@@ -41,7 +40,7 @@
 typedef enum {
 	MODEMPANEL_NONE,
 	MODEMPANEL_REDRAW,
-	MODEMPANEL_JOIN,     // Return on Network to DNS server: save the network, join it
+	MODEMPANEL_JOIN,     // Return on Network to DNS server: keep the network, join it
 	MODEMPANEL_RESET,    // Return on Reset modem
 	MODEMPANEL_DEFAULTS, // Return twice on Defaults
 	MODEMPANEL_UPDATE,   // Return on Update firmware: find and check the file
@@ -77,12 +76,10 @@ typedef struct {
 typedef struct {
 	settings_t values; // SET-UP's edited settings, the network changed here
 	char address[SETTINGS_ADDRESSES][IPV4_TEXT_MAX + 1]; // the static addresses as typed
-	unsigned line;     // MODEMPANEL_*
-	panel_keys_t keys; // the key decoder
+	panel_rows_t rows; // MODEMPANEL_*; its message the owner's too
 	bool confirm;      // Defaults pressed once
 	bool update_ready; // the owner's: a file was found and checked; moving off forgets it
 	bool flashing;     // the owner's: writing the module, keys ignored
-	const char *message;
 	modempanel_status_t status; // the owner's, before each draw
 } modempanel_t;
 

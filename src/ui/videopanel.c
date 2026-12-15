@@ -12,51 +12,38 @@ unsigned videopanel_field(unsigned line) {
 	return fields[line];
 }
 
-void videopanel_open(videopanel_t *p, const settings_t *values, uint8_t saved_display) {
-	*p = (videopanel_t){.values = *values, .saved_display = saved_display};
+// The Display row can always be changed.
+static void row_of(void *ctx, unsigned line, panel_row_t *row) {
+	videopanel_t *p = ctx;
+	const unsigned f = videopanel_field(line);
+	panel_row_setting(row, &p->values, f);
+	if (f == offsetof(settings_t, display) && p->values.display != p->display_used) {
+		row->hint = "Return changes to it";
+	}
 }
 
-// The next line in direction step (1 or -1) that can be changed (Display
-// always can).
-static void select_line(videopanel_t *p, int step) {
-	do {
-		p->line = (p->line + VIDEOPANEL_LINES + (unsigned)step) % VIDEOPANEL_LINES;
-	} while (settings_field_fixed(&p->values, videopanel_field(p->line)));
+void videopanel_open(videopanel_t *p, const settings_t *values, uint8_t display_used) {
+	*p = (videopanel_t){.values = *values, .display_used = display_used};
+	panel_rows_open(&p->rows, row_of, p, VIDEOPANEL_LINES, 0);
+}
+
+static videopanel_action_t action(const videopanel_t *p, panel_rows_event_t event) {
+	switch (event) {
+	case PANEL_ROWS_ENTER:
+		return VIDEOPANEL_APPLY;
+	case PANEL_ROWS_ESCAPE:
+		return VIDEOPANEL_CANCEL;
+	default:
+		return panel_rows_redraw(&p->rows, event) ? VIDEOPANEL_REDRAW : VIDEOPANEL_NONE;
+	}
 }
 
 videopanel_action_t videopanel_input(videopanel_t *p, uint8_t c, uint32_t now_ms) {
-	switch (panel_keys_input(&p->keys, c, now_ms)) {
-	case PANEL_KEY_ESCAPE:
-		return VIDEOPANEL_CANCEL;
-	case PANEL_KEY_UP:
-		select_line(p, -1);
-		return VIDEOPANEL_REDRAW;
-	case PANEL_KEY_DOWN:
-		select_line(p, 1);
-		return VIDEOPANEL_REDRAW;
-	case PANEL_KEY_RIGHT:
-		panel_step_choice(&p->values, videopanel_field(p->line), 1);
-		return VIDEOPANEL_REDRAW;
-	case PANEL_KEY_LEFT:
-		panel_step_choice(&p->values, videopanel_field(p->line), -1);
-		return VIDEOPANEL_REDRAW;
-	case PANEL_KEY_BYTE:
-		break;
-	default:
-		return VIDEOPANEL_NONE;
-	}
-	if (panel_is_enter(c)) {
-		return VIDEOPANEL_APPLY;
-	}
-	if (c == ' ') {
-		panel_step_choice(&p->values, videopanel_field(p->line), 1);
-		return VIDEOPANEL_REDRAW;
-	}
-	return VIDEOPANEL_NONE;
+	return action(p, panel_rows_input(&p->rows, c, now_ms));
 }
 
 videopanel_action_t videopanel_tick(videopanel_t *p, uint32_t now_ms) {
-	return panel_keys_tick(&p->keys, now_ms) ? VIDEOPANEL_CANCEL : VIDEOPANEL_NONE;
+	return panel_rows_tick(&p->rows, now_ms) == PANEL_ROWS_ESCAPE ? VIDEOPANEL_CANCEL : VIDEOPANEL_NONE;
 }
 
 bool videopanel_keep(const videopanel_t *p, settings_t *s) {
@@ -109,17 +96,12 @@ void videopanel_draw(const videopanel_t *p, screen_t *s, unsigned top, uint8_t f
 	screen_frame(s, top, VIDEOPANEL_ROWS, "SET-UP  Video", fg, bg, border);
 	unsigned row = top;
 	for (unsigned line = 0; line < VIDEOPANEL_LINES; ++line) {
-		unsigned f = videopanel_field(line);
-		unsigned col = panel_draw_setting(s, ++row, &p->values, f, line == p->line, 0, fg, bg);
-		if (f == offsetof(settings_t, display) && p->values.display != p->saved_display) {
-			screen_puts(s, col + 1, row, "saving it restarts the board", fg, bg);
-		}
-		if (f == offsetof(settings_t, palette)) {
+		panel_rows_draw(&p->rows, s, line, ++row, fg, bg);
+		if (videopanel_field(line) == offsetof(settings_t, palette)) {
 			draw_colors_preview(s, row + 1, &p->values);
 			row += 2;
 		}
 	}
-	screen_puts(s, PANEL_LEFT, top + VIDEOPANEL_ROWS - 3, " Up/Down row   Left/Right/Space choice", fg, bg);
-	screen_puts(s, PANEL_LEFT, top + VIDEOPANEL_ROWS - 2, " Return keep the choices (SET-UP's Return saves them)   Esc back",
-		fg, bg);
+	panel_foot_draw(s, top, VIDEOPANEL_ROWS, p->rows.message, "Up/Down row   Left/Right/Space choice",
+		PANEL_KEYS_KEEP, fg, bg);
 }

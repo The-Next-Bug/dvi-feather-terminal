@@ -11,6 +11,7 @@
 // what changed, and usbmsc_poll mounts and unmounts from the main loop.
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "ff.h"
@@ -31,10 +32,12 @@ usbmsc_status_t usbmsc_status(void);
 // Whether volume 1 was read or written since the last call (its light).
 bool usbmsc_activity(void);
 
-// What the USB host sees, for the monitor: every device by address with
-// its VID:PID and what took it, then the stick's state (or why it is not
-// in use). Lines end in \r\n.
-const char *usbmsc_info(void);
+// What the USB host sees, for the list of hardware: first what is wrong, then
+// every device by address with its VID:PID and what took it, "1 046d:c31c, 2
+// 0781:5567 stick". Cut at n.
+void usbmsc_devices(char *text, size_t n);
+// The stick, "FAT32, 7640 MB", or why none is in use.
+void usbmsc_stick(char *text, size_t n);
 
 // FatFs's disk_* for drive 1.
 DSTATUS usbmsc_disk_status(void);

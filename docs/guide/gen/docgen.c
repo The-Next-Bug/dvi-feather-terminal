@@ -18,14 +18,16 @@
 #include <string.h>
 
 #include "clockpanel.h"
+#include "cpmboot.h"
 #include "cpmdisks.h"
+#include "diskcard.h"
 #include "printpanel.h"
 #include "datetime.h"
 #include "demo.h"
 #include "diskio_ram.h"
+#include "displayask.h"
 #include "drivepanel.h"
 #include "ff.h"
-#include "monitor.h"
 #include "palette.h"
 #include "picture.h"
 #include "raster.h"
@@ -110,46 +112,50 @@ static void start_terminal(unsigned cols) {
 	terminal_status();
 }
 
+static FILE *open_table(const char *name) {
+	FILE *f = open_out(name);
+	fprintf(f, "| Setting | Choices (default in bold) |\n|---|---|\n");
+	return f;
+}
+
+static void settings_row(FILE *f, unsigned i) {
+	const settings_field_t *field = &settings_fields[i];
+	settings_t d;
+	settings_defaults(&d);
+	const uint8_t def = settings_value(&d, i);
+	fprintf(f, "| %s | ", field->name);
+	for (unsigned v = 0; v < field->n_choices; ++v) {
+		fprintf(f, v ? ", " : "");
+		fprintf(f, field->values[v] == def ? "**%s**" : "%s", field->labels[v]);
+	}
+	fprintf(f, " |\n");
+}
+
 // Each setting's row: name, choices (the default marked), notes from the
 // guide's page. page: SETTINGS_PAGE_*.
 static void settings_table(const char *name, unsigned page) {
-	settings_t d;
-	settings_defaults(&d);
-	FILE *f = open_out(name);
-	fprintf(f, "| Setting | Choices (default in bold) |\n|---|---|\n");
+	FILE *f = open_table(name);
 	for (unsigned i = 0; i < SETTINGS_FIELDS; ++i) {
-		const settings_field_t *field = &settings_fields[i];
-		if (field->page != page) {
-			continue;
+		if (settings_fields[i].page == page) {
+			settings_row(f, i);
 		}
-		fprintf(f, "| %s | ", field->name);
-		uint8_t def = *settings_field(&d, i);
-		for (unsigned v = 0; v < field->n_choices; ++v) {
-			const char *fmt = field->values[v] == def ? "**%s**" : "%s";
-			fprintf(f, v ? ", " : "");
-			fprintf(f, fmt, field->labels[v]);
-		}
-		fprintf(f, " |\n");
 	}
 	fclose(f);
 }
 
-// SET-UP's main rows in their order (the table in the order they appear).
+// SET-UP's main rows and the Video panel's, in the order they appear.
 static void setup_rows_table(void) {
-	settings_t d;
-	settings_defaults(&d);
-	FILE *f = open_out("settings-main.md");
-	fprintf(f, "| Setting | Choices (default in bold) |\n|---|---|\n");
+	FILE *f = open_table("settings-main.md");
 	for (unsigned row = 0; row < SETTINGS_MAIN_FIELDS; ++row) {
-		unsigned i = settings_main_field(row);
-		const settings_field_t *field = &settings_fields[i];
-		fprintf(f, "| %s | ", field->name);
-		uint8_t def = *settings_field(&d, i);
-		for (unsigned v = 0; v < field->n_choices; ++v) {
-			fprintf(f, v ? ", " : "");
-			fprintf(f, field->values[v] == def ? "**%s**" : "%s", field->labels[v]);
-		}
-		fprintf(f, " |\n");
+		settings_row(f, settings_main_field(row));
+	}
+	fclose(f);
+}
+
+static void video_rows_table(void) {
+	FILE *f = open_table("settings-video.md");
+	for (unsigned line = 0; line < VIDEOPANEL_LINES; ++line) {
+		settings_row(f, videopanel_field(line));
 	}
 	fclose(f);
 }
@@ -168,13 +174,19 @@ static void shot_setup(void) {
 	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	start_terminal(80);
 	setup_t u;
-	setup_open(&u, &settings);
-	u.machine_menu = true;
-	u.values.mode = SETTINGS_MODE_CPM;
+	settings_t saved = settings;
+	saved.mode = SETTINGS_MODE_CPM;
+	setup_open(&u, &saved);
+	u.with_machine = true;
 	setup_select(&u, offsetof(settings_t, cpu_speed));
 	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
 		colors.status_bg);
 	write_ppm("setup.ppm", false);
+	u.values.cpu_speed = 4; // left with a change
+	setup_leave(&u);
+	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
+		colors.status_bg);
+	write_ppm("setup-ask.ppm", false);
 }
 
 static void shot_videopanel(void) {
@@ -211,7 +223,7 @@ static void shot_printpanel(void) {
 	settings_set_target(&v, "192.168.1.10:631/ipp/print");
 	printpanel_t p;
 	printpanel_open(&p, &v);
-	p.line = PRINTPANEL_TARGET;
+	p.rows.line = PRINTPANEL_TARGET;
 	p.last_job = "OK (3 jobs, 0 failed, 18342 bytes sent)";
 	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
 		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
@@ -247,22 +259,22 @@ static void shot_terminal(const char *name, unsigned hue, bool mono) {
 	settings_defaults(&settings);
 }
 
-// main.c's display_prompt, as the first boot in a new Display mode shows it.
+// The question after a new Display mode, over SET-UP's rows (setupflow.c).
 static void shot_display_prompt(void) {
 	raster_set_size(RASTER_WIDTH_800, RASTER_MAX_HEIGHT);
-	colors = settings_colors(&settings);
-	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
-	const char *lines[] = {"Display: 800x600", "", "Press any key to keep it.", "Back to 1024x600 in 12 s"};
-	const unsigned row = TERM_ROWS / 2 - 2;
-	for (unsigned i = 0; i < 4; ++i) {
-		screen_puts(&screen, (80 - (unsigned)strlen(lines[i])) / 2, row + i, lines[i],
-			i ? PALETTE_TEXT : PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
+	start_terminal(80);
+	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
+		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
 	}
+	displayask_t ask;
+	displayask_open(&ask, "800x600", "1024x600", 0);
+	displayask_poll(&ask, false, 8000);
+	displayask_draw(&ask, &screen, PALETTE_TEXT, PALETTE_BACKGROUND, colors.status_bg);
 	write_ppm("display-prompt.ppm", false);
 }
 
 // ---- the CP/M machine's card (cpm/new-card.md, cpm/drives.md): the real
-// monitor and Drives panel on a blank card in RAM, set up as a user would ----
+// start screen and Drives panel on a blank card in RAM, set up as a user would ----
 
 #define CARD_SECTORS (64u * 1024 * 1024 / 512) // the built-in disks fit
 
@@ -276,11 +288,36 @@ static bool card_format_text(char *text, size_t n) {
 	return true;
 }
 
-static void monitor_write(const char *text) {
-	term_puts(&term, text);
+// The board's rows are a Pico 2's, made up; the card's and the drives' real.
+static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	static const char *const rows[][2] = {
+		{"Board", "pico2-dvi-sock"},
+		{"CPU", "RP2350A at 384 MHz, 4 MB flash, quad reads at 96 MHz"},
+		{"Video", "DVI 1024x600 at 60 Hz (reduced blanking), 80 x 24 text + status line"},
+		{"Serial port", "UART0 TX GP0 / RX GP1, 115200 8N1 (SIO2)"},
+		{"Flow control", "off (SET-UP: RTS/CTS or XON/XOFF)"},
+		{"USB devices", "1 046d:c31c"},
+		{"USB stick", "none"},
+		{"SD card"},
+		{"Z80 memory", "64 KB + 2 x 48 KB banks in SRAM"},
+		{"Disk drives"},
+	};
+	if (i >= sizeof rows / sizeof rows[0]) {
+		return false;
+	}
+	strcpy(name, rows[i][0]);
+	if (i == 7) {
+		diskcard_found(text, HWLIST_TEXT_MAX);
+	} else if (i == 9) {
+		drivepanel_drives_text(text, HWLIST_TEXT_MAX);
+	} else {
+		strcpy(text, rows[i][1]);
+	}
+	return true;
 }
 
-static const monitor_platform_t monitor_platform = {.write = monitor_write, .card_info = card_info};
+static const cpmboot_config_t boot_config = {.screen = &screen, .title = "DVI Feather Terminal build " BUILD,
+	.hardware = hardware, .card_info = card_info};
 
 // FAT32, as that card gets: the RAM card is too small for it by itself.
 static bool card_format(uint8_t *buf) {
@@ -288,11 +325,10 @@ static bool card_format(uint8_t *buf) {
 	drives_unmount_all();
 	f_unmount("");
 	bool ok = f_mkfs("", &opt, buf, SCRATCH_SIZE) == FR_OK;
-	monitor_start(&monitor_platform, false, 0); // mounts it
-	return ok;
+	return diskcard_mount() && ok;
 }
 
-static void start_monitor(void) {
+static void start_cpm(void) {
 	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	colors = settings_colors(&settings);
 	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
@@ -300,7 +336,7 @@ static void start_monitor(void) {
 }
 
 // status.c's line in CP/M mode.
-static void monitor_status(void) {
+static void cpm_status(void) {
 	char letters[2 * DRIVES + 1];
 	for (unsigned d = 0; d < DRIVES; ++d) {
 		letters[2 * d] = ' ';
@@ -308,7 +344,7 @@ static void monitor_status(void) {
 	}
 	letters[2 * DRIVES] = '\0';
 	char text[SCREEN_MAX_COLS + 1];
-	snprintf(text, sizeof text, " CP/M |%s | monitor | kbd | %s", letters, BUILD);
+	snprintf(text, sizeof text, " CP/M |%s | start | kbd | %s", letters, BUILD);
 	draw_status(text);
 }
 
@@ -318,7 +354,7 @@ static void shot_drivepanel(const drivepanel_t *p, const char *name) {
 	}
 	drivepanel_draw(p, &screen, SETUP_TOP + SETUP_ROWS - DRIVEPANEL_ROWS, PALETTE_TEXT, PALETTE_BACKGROUND,
 		colors.status_bg);
-	monitor_status();
+	cpm_status();
 	write_ppm(name, false);
 }
 
@@ -344,22 +380,22 @@ static void install_show(const drivepanel_t *p) {
 static void shot_card(void) {
 	static drivepanel_t p;
 	static const drivepanel_progress_t progress = {NULL, install_show};
-	drivepanel_program_t program = monitor_drivepanel;
+	drivepanel_program_t program = cpm_drivepanel;
 	program.card = card_format_text;
 	program.format = card_format;
 
 	diskio_ram_init(CARD_SECTORS);
 	drives_init(&cpm_disks);
-	start_monitor();
-	monitor_start(&monitor_platform, false, 0);
-	monitor_status();
+	start_cpm();
+	cpmboot_init(&boot_config, 0);
+	cpm_status();
 	write_ppm("card-new.ppm", true);
 
 	drivepanel_open(&p, &program);
 	panel_keys(&p, "fFORMAT", DRIVEPANEL_REDRAW);
 	shot_drivepanel(&p, "card-format.ppm");
 	panel_keys(&p, "\r", DRIVEPANEL_FORMAT);
-	start_monitor();
+	start_cpm();
 	drivepanel_format(&p, &progress);
 	panel_keys(&p, "i", DRIVEPANEL_INSTALL);
 	drivepanel_install(&p, &progress);
@@ -367,8 +403,8 @@ static void shot_card(void) {
 		fprintf(stderr, "docgen: the built-in disks: %s\n", p.message);
 		exit(1);
 	}
-	start_monitor();
-	monitor_start(&monitor_platform, false, 0);
+	start_cpm();
+	cpmboot_init(&boot_config, 0);
 	shot_drivepanel(&p, "diskspanel.ppm");
 
 	// The CP/M 3 set picked on the Set row.
@@ -376,9 +412,9 @@ static void shot_card(void) {
 	panel_keys(&p, "\x1b[A\x1b[C", DRIVEPANEL_REDRAW);
 	shot_drivepanel(&p, "drivepanel.ppm");
 
-	start_monitor();
-	monitor_start(&monitor_platform, false, 0);
-	monitor_status();
+	start_cpm();
+	cpmboot_init(&boot_config, 0);
+	cpm_status();
 	write_ppm("card-ready.ppm", true);
 	drives_unmount_all();
 	f_unmount("");
@@ -418,7 +454,7 @@ int main(int argc, char **argv) {
 	settings_defaults(&settings);
 	setup_rows_table();
 	settings_table("settings-panel.md", SETTINGS_PAGE_CLOCK);
-	settings_table("settings-video.md", SETTINGS_PAGE_VIDEO);
+	video_rows_table();
 	settings_table("settings-printer.md", SETTINGS_PAGE_PRINTER);
 	settings_table("settings-telnet.md", SETTINGS_PAGE_TELNET);
 	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 80, "demo-1024-80.ppm");

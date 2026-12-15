@@ -2,7 +2,7 @@
 
 **My monitor shows nothing.**
 Wait out the 10-second logo; check the monitor takes 1024x600 at 60 Hz, or
-switch to 800x600 in SET-UP (Display). See
+switch to 800x600 in SET-UP's Video panel (V, Display). See
 [Troubleshooting](../terminal/troubleshooting.md#no-picture).
 
 **Which TERM should the host use?**
@@ -32,8 +32,8 @@ Type ^C at the prompt. See [Drives](../cpm/drives.md#mounting).
 **How fast is the Z80?**
 Roughly 40-50 MHz of Z80 time on a Pico 2, unless SET-UP's **Z80 speed**
 holds it to a real machine's (2 to 15 MHz); see
-[The speed](../cpm/overview.md#the-speed). The monitor's **S** measures it;
-the status line shows it while CP/M runs.
+[The speed](../cpm/overview.md#the-speed). The status line shows
+it while CP/M runs.
 
 **Are my settings kept when I update the firmware?**
 Yes, both over USB and from the SD card.

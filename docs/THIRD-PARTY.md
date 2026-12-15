@@ -5,18 +5,29 @@ from the projects below. Their license texts are in `licenses/` in the
 release package (`scripts/package.sh` copies them from the sources the build
 used). The project's own code is under the MIT license, in `LICENSE`.
 
+## Vintage software, and how to have something removed
+
+Most of the vintage software included here (on the built-in disk images) is
+considered abandonware at this time. If there is something in this archive
+that you own and wish to see removed, please reach out to us to get it
+removed: open an issue at
+<https://github.com/The-Next-Bug/dvi-feather-terminal/issues>.
+
+## Components in the firmware
+
 | Component | Used for | License | Text |
 |---|---|---|---|
 | [Raspberry Pi pico-sdk](https://github.com/raspberrypi/pico-sdk) 2.3.1 | Runtime, hardware drivers; `src/video/hstx_dvi.c` follows its pico-examples HSTX DVI example (same license) | BSD-3-Clause | `licenses/pico-sdk-BSD-3-Clause.txt` |
 | CMSIS headers (in pico-sdk) | Cortex-M33 core definitions | Apache-2.0 | `licenses/Apache-2.0.txt` |
 | [TinyUSB](https://github.com/hathach/tinyusb) (`lib/tinyusb`) | USB host: keyboards, USB sticks | MIT | `licenses/tinyusb-MIT.txt` |
-| [z80pack](https://github.com/udo-munk/z80pack) | Z80 CPU core, disk controller, assembler, CP/M and disk images, vendored (`lib/z80pack`, see its `UPSTREAM.md`); `src/machine/machine.c` and `src/machine/z80pack/` follow its picosim | MIT | `licenses/z80pack-MIT.txt` |
+| [z80pack](https://github.com/udo-munk/z80pack) | Z80 CPU core, disk controller, assembler, CP/M and disk images, vendored (`lib/z80pack`, see its `UPSTREAM.md`); `src/machine/machine.c`, `src/machine/z80pack/` and `src/trs80/z80pack/` follow its picosim | MIT | `licenses/z80pack-MIT.txt` |
+| [xtrs](https://github.com/TimothyPMann/xtrs) (Clarendon Hill Software, Timothy P. Mann) | What `src/trs80/trs80.c` and `trs80_memory.c` (the TRS-80, in no released program yet) do with interrupts and at a reset, and which key `trs80_keyboard.c` has for a character, and what the disk controller (`wd1793.c`) does, follows it | Clarendon Hill Software's (permissive) and MIT | `licenses/xtrs.txt` |
 | z80pack `z80core/log.h` (David McNaughton, from ESP-IDF) | Logging macros compiled into the CPU core | Apache-2.0 | `licenses/Apache-2.0.txt` |
 | [MAME](https://github.com/mamedev/mame)'s AY-3-8910 emulation (`src/devices/sound/ay8910.cpp`, Couriersud) | `src/sound/ay8910.c`'s noise generator and envelope are derived from it | BSD-3-Clause (that file's; MAME as a whole is GPL, and no other MAME code is used) | `licenses/MAME-ay8910-BSD-3-Clause.txt` |
 | [Ayumi](https://github.com/true-grue/ayumi) (Peter Sovietov) | the AY-3-8910's measured output levels in `src/sound/ay8910.c` | MIT | `licenses/Ayumi-MIT.txt` |
 | [FatFs](http://elm-chan.org/fsw/ff/) R0.15a (ChaN) | FAT file system on the SD card (`lib/fatfs`) | 1-clause BSD | `licenses/FatFs-BSD-1-Clause.txt` |
 | [Terminus Font](https://terminus-font.sourceforge.net/) 8x16 (Dimitar Toshkov Zhekov) | 80-column glyphs (the generated table is a derivative) | SIL OFL 1.1 | `licenses/Terminus-OFL-1.1.txt` |
-| misc-fixed 6x12, 6x10 and 6x13 (X.Org) | 132-column glyphs | Public domain | - |
+| misc-fixed 6x12, 6x10 and 6x13 (X.Org) | 132-column glyphs; with the ones we drew (`assets/fonts/trs80-glyphs.txt`) the TRS-80's characters | Public domain | - |
 | newlib and libgcc (Arm GNU Toolchain) | C library and compiler runtime | newlib: BSD-style licenses; libgcc: GPL-3.0 with the GCC Runtime Library Exception | in the toolchain's `license.txt` |
 
 ## Built-in CP/M disk images
@@ -73,6 +84,37 @@ build from blank images (bd y6u.13; `src/machine/cpm/README.md`):
   no license comes with these files. WordStar for CP/M is effectively
   abandonware: MicroPro is long gone, and the CP/M versions have not
   been sold or supported for decades.
+
+The TRS-80's (`apps/trs80`, in no released program yet), made from
+`lib/misosys` (its `UPSTREAM.md` has the details):
+
+- `LDOS`, `LSDOS`: Misosys's LDOS 5.3.1 and LS-DOS 6.3.1. "Roy Soltoff and
+  William Schroeder each individually grant free permission to everyone to
+  download and use this software and documentation and to redistribute it
+  to others, provided this notice is retained. All other rights are
+  reserved" (`licenses/Misosys.txt`, the notice in full; the program also
+  writes it to the card beside the disks). LS-DOS's disk has MODELA/III, an
+  image of the Model III's ROM for the Model 4P (Microsoft's and Tandy's
+  code, with Frank Durda IV's drivers, kept with his permission): no
+  license comes with its Microsoft and Tandy parts, as with the ROMs below.
+- BASIC on `LSDOS` is Microsoft's Model 4 BASIC 01.01.02 (© 1984 Microsoft,
+  licensed to Tandy) as enhanced by Logical Systems and Misosys. The notice
+  above covers the enhancements, not Microsoft's BASIC, for which there is
+  no license; it has been distributed with the system for decades.
+
+- `MODEL4.ROM`, `MODEL3.ROM` (`lib/trs80-roms`), installed with the disks:
+  the Model 4's and the Model III's ROMs, Tandy's and Microsoft's code. No
+  license comes with them; they are included as abandoned and widely
+  distributed, and are removed on request (its `UPSTREAM.md`).
+
+In the repository only:
+
+- `lib/lsdos-src`: LS-DOS 6.3.1's source as Pete Cervasio typed it in and
+  brought to 6.3.1 (1997-1998), under Roy Soltoff's notice above
+  ("free permission to everyone to download and use this software and
+  documentation and to redistribute it to others, provided this notice is
+  retained") and Cervasio's ("Permission to do whatever you want with my
+  changes is granted, as long as my copyright notice is left intact").
 
 ## Build tools
 

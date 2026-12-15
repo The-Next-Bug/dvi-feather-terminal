@@ -1,0 +1,183 @@
+# The TRS-80 (apps/trs80) with a ROM of the tests' own (test/trs80_rom.py):
+# the missing ROM, the text modes, the menu, its disks, a reset and a cold
+# boot. Run by ctest.
+machine trs80
+card
+
+expect "The machine starts in 10 s."
+key return
+expect "The machine cannot start without its ROMs."
+expect "MODEL4.ROM"
+expect "Model III"
+shot trs80-no-rom
+key m
+key c
+stick TEST.ROM=ROMS/MODEL4.ROM
+wait "ROMS" 100
+key return
+key return
+expect "Copied MODEL4.ROM to /TRS80 on the card"
+unplug
+key esc
+key esc
+
+expect "TRS-80 TEST ROM"
+expect "STARTS: 1"
+run 100
+shot trs80-64x16
+key 8
+run 100
+shot trs80-80x24
+key i
+run 100
+shot trs80-inverse
+key w
+run 100
+shot trs80-wide
+key f
+run 100
+
+# The menu
+hold ctrl+alt+del 2100
+expect "The machine stands still"
+shot trs80-menu
+
+# Its disks: a blank one made, put in drive 1, write protected
+key d
+expect "No disks in /TRS80 yet: I installs LDOS, LS-DOS and the ROMs"
+key i
+run 2000
+expect "Installed: 2 disks written, 0 already there"
+expect "< LSDOS    > 40 tracks, 1 side, DD mounted on 0:"
+key n
+type "work"
+key return
+key right
+key return
+run 2000
+expect "Made WORK, a blank disk of 40 tracks, 2 sides"
+key tab
+key down
+key left
+key return
+run 200
+expect "1: < WORK     > 40 tracks, 2 sides, blank"
+key tab
+key end
+key w
+run 200
+expect "WORK is write protected"
+expect "40 tracks, 2 sides, blank, protected"
+shot trs80-disks
+key esc
+key w
+wait "STARTS: 2" 100
+hold ctrl+alt+del 2100
+key c
+wait "STARTS: 1" 100
+
+# The settings: at once in the picture, put back by Escape, kept by Return and
+# saved by the menu
+key 8
+run 100
+hold ctrl+alt+del 2100
+expect " V  the settings"
+key v
+expect "TRS-80 settings"
+expect "< 1024x600 >"
+expect "< the program's choice, 2 or 4 MHz >"
+expect "< never >"
+key down 4
+key right 2
+expect "< 4 MHz >"
+shot trs80-speed
+key esc
+run 200
+key v
+key down
+key right
+shot trs80-settings
+key down
+key right
+key esc
+run 200
+expect "The machine stands still"
+key v
+key down 2
+key right
+key return
+expect "F10 or S  save the settings: not saved yet"
+shot trs80-green
+key esc
+expect "Save the changes? Y / N, Esc: back"
+key n
+run 100
+absent "The machine stands still"
+shot trs80-white
+key f12
+absent "not saved yet"
+key v
+key down 2
+key right
+key return
+key s
+run 100
+absent "The machine stands still"
+key f12
+absent "not saved yet"
+
+# A display mode is kept only by a key
+key v
+key right
+expect "Return changes to it"
+key return
+expect "Display: 800x600"
+expect "Press any key to keep it."
+expect "Back to 1024x600 in 20 s"
+expect "TRS-80 TEST ROM"
+absent "TRS-80 settings"
+shot trs80-mode
+run 20000
+expect "No key came"
+absent "Press any key"
+expect "< 1024x600 >"
+key right
+key return
+run 100
+expect "Press any key to keep it."
+key f12
+run 100
+expect "not saved yet"
+key f12
+expect "Save the changes?"
+key y
+run 200
+shot trs80-800x600
+
+# And is there after a restart, the color too
+hold ctrl+alt+del 2100
+key r
+run 100
+expect "The machine starts in"
+key return
+wait "STARTS: 1" 1000
+shot trs80-restarted
+hold ctrl+alt+del 2100
+key v
+expect "< 800x600 >"
+key esc
+run 200
+key w
+wait "STARTS: 2" 100
+hold ctrl+alt+del 2100
+key c
+wait "STARTS: 1" 100
+
+# The same from the keys the Model 4 has not
+key f11
+wait "STARTS: 2" 100
+key f12
+expect "The machine stands still"
+key pause
+run 100
+absent "The machine stands still"

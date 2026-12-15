@@ -1,6 +1,6 @@
 // CP/M mode (terminal.h): the screen and keyboard are the console of the
 // Z80 machine (machine.c), run in slices from the main loop (cpm_step);
-// the machine's platform and the monitor's.
+// the machine's platform, its start and its stops (cpmboot.h).
 
 #include <stdio.h>
 
@@ -68,20 +68,34 @@ static uint8_t cpm_disk_write(unsigned drive, unsigned track, unsigned sector, c
 	return drives_write(drive, track, sector, buf);
 }
 
-// Queued keys to the CPU while it runs (as many as it has room for), else
-// to the monitor.
-static void cpm_feed_keys(uint32_t now_ms) {
-	while (cpm.key_tail != cpm.key_head) {
-		uint8_t c = cpm.keys[cpm.key_tail % CPM_KEY_QUEUE];
-		if (cpm.running) {
-			if (!machine_key(c)) {
-				return;
-			}
-		} else if (monitor_key(c, now_ms) == MONITOR_RUN) {
-			cpm.running = true;
-		}
-		++cpm.key_tail;
+// The machine from power-on, its screen cleared, the terminal reset and at
+// the SET-UP width. Keys typed before were not for this run.
+static void cpm_boot(const char *text) {
+	static bool crash_said;
+	cpmboot_end();
+	cpm.key_tail = cpm.key_head;
+	drives_flush();
+	term_reset(&term);
+	if (screen.cols != default_columns) {
+		term_set_columns(&term, default_columns); // the status line follows
 	}
+	if (text) {
+		term_puts(&term, text);
+	}
+	if (cpm_start.crash && !crash_said) { // the start screen is gone in 3 s
+		term_puts(&term, "The last run ended with: ");
+		term_puts(&term, cpm_start.crash);
+		term_puts(&term, "\r\n");
+	}
+	crash_said = true;
+	machine_reset();
+	cpm.running = true;
+}
+
+static void cpm_stop(const char *reason) {
+	cpm.running = false;
+	cpm.key_tail = cpm.key_head;
+	cpmboot_stopped(reason);
 }
 
 static uint8_t cpm_disk_format(unsigned drive) {
@@ -119,50 +133,63 @@ static void cpm_write(const char *text) {
 	term_puts(&term, text);
 }
 
-const monitor_platform_t cpm_monitor = {
-	.write = cpm_write,
+cpmboot_config_t cpm_start = {
+	.screen = &screen,
+	.hardware = hardware_row,
 	.card_info = sdcard_info,
 	.card_pins = BOARD_SD_PINS_TEXT,
-	.usb_info = usbmsc_info,
+	.write = cpm_write,
 };
 
-// F11: reset the machine and boot from drive A, as the reset button of a
-// real one would; with no disk in A, the monitor instead. The terminal is
-// reset too (colors, modes, margins, a stuck escape sequence) and goes back
-// to the SET-UP width, so a program that left it unreadable cannot keep it so.
-static void cpm_reset(void) {
+// F11, or SET-UP's W: reset the machine and boot from drive A, as the reset
+// button of a real one would; with no disk in A, the start screen instead.
+// The terminal is reset too (colors, modes, margins, a stuck escape
+// sequence) and goes back to the SET-UP width, so a program that left it
+// unreadable cannot keep it so.
+static void cpm_reset(uint32_t now) {
 	cpm.reset_requested = false;
-	cpm.key_tail = cpm.key_head; // typed-ahead keys were for the old run
-	drives_flush();
-	term_reset(&term);
-	if (screen.cols != default_columns) {
-		term_set_columns(&term, default_columns); // the status line follows
-	}
-	if (!drives_name(0)) {
-		cpm.running = false;
-		monitor_enter("Reset: no disk in drive A", false);
+	if (drives_name(0)) {
+		cpm_boot("*** Reset\r\n");
 		return;
 	}
-	term_puts(&term, "\r\n*** Reset\r\n");
-	machine_reset();
-	cpm.running = true;
+	cpm.running = false;
+	cpm.key_tail = cpm.key_head;
+	drives_flush();
+	term_reset(&term);
+	cpmboot_show(now);
 }
 
-// Run the CPU for a slice, or the monitor's countdown.
+// SET-UP closed: the drives may have changed, the machine's under it.
+void cpm_setup_closed(bool reset, bool restart) {
+	if (reset) {
+		cpm.reset_requested = true;
+	} else if (cpmboot_shown()) {
+		cpmboot_show(to_ms_since_boot(get_absolute_time()));
+	} else if (restart && cpm.running) {
+		cpm_stop("The card or its disks changed");
+	}
+}
+
+// Run the CPU for a slice, or the start screen.
 void cpm_step(void) {
 	uint32_t now = to_ms_since_boot(get_absolute_time());
 	if (cpm.reset_requested) {
-		cpm_reset();
+		cpm_reset(now);
 	}
-	cpm_feed_keys(now);
-	if (!setup.active) {
+	while (cpm.running && cpm.key_tail != cpm.key_head && machine_key(cpm.keys[cpm.key_tail % CPM_KEY_QUEUE])) {
+		++cpm.key_tail; // as many as it has room for
+	}
+	if (!setupflow.active) {
 		if (cpm.running) {
 			if (machine_run(CPU_SLICE_US) == MACHINE_STOPPED) {
-				cpm.running = false;
-				monitor_enter(machine_stop_reason(), false);
+				cpm_stop(machine_stop_reason());
 			}
-		} else if (monitor_tick(now) == MONITOR_RUN) {
-			cpm.running = true;
+		} else {
+			const int key = cpm.key_tail != cpm.key_head ? cpm.keys[cpm.key_tail % CPM_KEY_QUEUE] : CPMBOOT_NO_KEY;
+			cpm.key_tail = cpm.key_head;
+			if (cpmboot_shown() && cpmboot_poll(key, now)) {
+				cpm_boot(NULL);
+			}
 		}
 	}
 	drives_poll(now);
