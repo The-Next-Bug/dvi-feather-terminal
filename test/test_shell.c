@@ -228,6 +228,20 @@ static const optionpanel_program_t program = {
 static const optionpanel_program_t *options; // start's
 static const shell_page_t *page;              // start's too
 
+// The program's logo (bd k3o.23): whether the output has room for it.
+static bool logo_fits, logo_on;
+static unsigned logos;
+static bool logo_show(void) {
+	++logos;
+	logo_on = logo_fits;
+	return logo_fits;
+}
+static void logo_end(void) {
+	CHECK(logo_on);
+	logo_on = false;
+}
+static bool with_logo; // start's
+
 static void start(const shell_machine_t *m) {
 	static shell_config_t config;
 	config = (shell_config_t){
@@ -235,6 +249,7 @@ static void start(const shell_machine_t *m) {
 		.starts_now = "Any other key starts it now.", .countdown = "It starts in %u s.", .box_bg = 4,
 		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
 		.machine = m, .options = options, .page = page,
+		.logo = with_logo ? logo_show : NULL, .logo_end = with_logo ? logo_end : NULL,
 	};
 	clock_ms = 1000;
 	keyboards = 1;
@@ -916,6 +931,53 @@ static void test_start_hardware(void) {
 	CHECK(strcmp(a_at_start, "DOS") == 0);
 }
 
+// The logo first, over the start screen: its time, or a key; U under it is
+// the update. Where it does not fit, the start screen at once.
+static void test_logo(void) {
+	make_card(true);
+	card_in = true;
+	with_logo = logo_fits = true;
+	logos = 0;
+	start(&machine);
+	CHECK(logo_on && logos == 1);
+	CHECK(shown("U: update the firmware") && shown("It starts in 10 s."));
+	clock_ms += SHELL_LOGO_MS - 1;
+	mode = shell_poll();
+	CHECK(logo_on);
+	clock_ms += 1;
+	mode = shell_poll();
+	CHECK(!logo_on && !shown("U: update the firmware"));
+	CHECK_EQ(mode, SHELL_START);
+	clock_ms += SHELL_START_MS - SHELL_LOGO_MS;
+	mode = shell_poll();
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(logos, 1);
+
+	// A key only takes it off; the countdown goes on.
+	start(&machine);
+	clock_ms += 1000;
+	key(RETURN);
+	CHECK(!logo_on);
+	CHECK_EQ(mode, SHELL_START);
+	CHECK_EQ(starts, 0);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_GUEST);
+
+	// U is the update; back from it, the start screen.
+	start(&machine);
+	type("u");
+	CHECK(!logo_on);
+	CHECK_EQ(mode, SHELL_UPDATE);
+	type("n");
+	CHECK_EQ(mode, SHELL_START);
+	CHECK(logo_on == false && logos == 1 + 1 + 1);
+
+	logo_fits = false;
+	start(&machine);
+	CHECK(!logo_on && !shown("U: update the firmware") && shown("It starts in 10 s."));
+	with_logo = false;
+}
+
 // A machine that needs ROMs: it does not start until they are on the card.
 static void test_machine_roms(void) {
 	make_roms();
@@ -1387,6 +1449,7 @@ int main(void) {
 	RUN(test_machine_update);
 	RUN(test_start_update);
 	RUN(test_start_hardware);
+	RUN(test_logo);
 	RUN(test_machine_roms);
 	RUN(test_rom_panel);
 	RUN(test_rom_panel_missing);

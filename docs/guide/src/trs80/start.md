@@ -31,8 +31,12 @@ The terminal's settings are still there: each firmware keeps its own.
 
 ## The first start
 
-The start screen shows for 10 seconds (a key ends it). On a card without
-the ROMs it says what is missing:
+At power-on the terminal's logo shows first, in the Colors setting's hue,
+for up to 5 seconds (not in the 640x480 and 720x480 modes, which are too
+low for it); a key takes it off, and **U** under it is already the firmware
+update. Then the start screen, with the hardware found, shows for the rest
+of the 10 seconds (a key ends it). On a card without the ROMs it says what
+is missing:
 
 ![The start screen on a new card](../images/generated/trs80-no-roms.png)
 

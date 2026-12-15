@@ -4,7 +4,9 @@
 // The platform's shell around a guest program (bd c0e.3.4): what keyview
 // and gfxtest share, for any program whose guest (an event list, test
 // pages, an emulated machine) has the keyboard most of the time.
-//   - At start, a screen for SHELL_START_MS, the boot window: U there
+//   - At start, the program's logo if it has one (logo), for the first
+//     SHELL_LOGO_MS, then a screen for the rest of SHELL_START_MS, the boot
+//     window: U, under the logo too, or there
 //     installs FIRMWARE.UF2 from the SD card or a USB stick (the firmware
 //     panel, fwpanel.c), the way back to the terminal without a PC; any
 //     other key, or the time running out, starts the
@@ -66,6 +68,7 @@
 #include "screen.h"
 
 #define SHELL_START_MS 10000 // as the terminal's logo: monitors take seconds to show a new signal
+#define SHELL_LOGO_MS 5000   // the logo's share of it, at most
 #define SHELL_STATUS_ROW (SCREEN_ROWS - 1)
 #define SHELL_START_HINT_ROW 2
 #define SHELL_START_COUNT_ROW 6
@@ -157,6 +160,14 @@ typedef struct {
 	const shell_machine_t *machine; // NULL: no disks, the card left alone
 	const optionpanel_program_t *options; // its settings, V in the menu; NULL: none
 	const shell_page_t *page; // its page in the menu; NULL: none
+	// Its logo at the start (bd k3o.23; NULL: none), over every row above the
+	// status line while the start screen is drawn under it, until
+	// SHELL_LOGO_MS are over or a key: U is the update, as on that screen,
+	// another key only takes the logo off. Shown from the first shell_poll
+	// (the program's video has started); false: it cannot be (an output too
+	// low for it), and the start screen shows at once. logo_end takes it off.
+	bool (*logo)(void);
+	void (*logo_end)(void);
 } shell_config_t;
 
 typedef enum {

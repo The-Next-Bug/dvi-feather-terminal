@@ -2,6 +2,9 @@
 // shell. So far it starts its ROM's BASIC, in its Model III mode, and has no
 // disks, cassette or sound.
 //
+// At the start the terminal's logo (bd k3o.23), tinted by the Colors
+// setting, then the shell's start screen.
+//
 // The picture has the text rows above the status line, or, with that hidden
 // and in the modes of 480 lines, all of them: the status line then shows only
 // with the menu. It has the ROM, the text mode and the speed; as a debug line
@@ -24,6 +27,7 @@
 #include "screen.h"
 #include "settings.h"
 #include "shell_board.h"
+#include "splash.h"
 #include "stackwatch.h"
 #include "system.h"
 #include "trs80.h"
@@ -137,6 +141,14 @@ static const optionpanel_program_t options = {
 	.save = system_record_store,
 };
 
+// The logo, as the terminal's: the Colors setting's hue (white keeps its own,
+// the mono palette shows it gray). Not in the modes of 480 lines.
+static bool logo_show(void) {
+	const splash_tint_t tint = splash_tint(&splash_logo, settings_colors(&start.settings).logo_fg,
+		start.settings.palette);
+	return video_splash(&splash_logo, &tint);
+}
+
 static shell_config_t shell = {
 	.screen = &screen,
 	.title = "trs80: a TRS-80 Model 4 on " DVT_BOARD,
@@ -151,6 +163,8 @@ static shell_config_t shell = {
 	.machine = &model4_machine,
 	.options = &options,
 	.page = &model4_keys_page,
+	.logo = logo_show,
+	.logo_end = video_splash_end,
 };
 
 // Once both records are read.

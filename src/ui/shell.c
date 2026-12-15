@@ -20,6 +20,7 @@ static_assert(SHELL_FW_TOP + FWPANEL_ROWS <= SHELL_STATUS_ROW, "the firmware pan
 static_assert(DISPLAYASK_TOP >= SHELL_FW_TOP, "the display mode's question is where the panels are");
 static_assert(OPTIONPANEL_ROWS(OPTIONPANEL_MAX) <= SHELL_STATUS_ROW - SHELL_FW_TOP, "the settings fit where the panels are");
 static_assert(SHELL_MENU_TOP + SHELL_MENU_MACHINE_ROWS <= SHELL_STATUS_ROW, "the menu fits above the status line");
+static_assert(SHELL_LOGO_MS < SHELL_START_MS, "the logo is off before the guest starts");
 
 static const shell_config_t *cfg;
 static const shell_platform_t *plat;
@@ -246,10 +247,15 @@ static uint32_t start_deadline;
 static unsigned start_shown; // seconds left, as drawn
 static unsigned start_keyboards;
 static bool start_stick;
+// The program's logo over the start screen: still to be shown (in the first
+// pass), shown, or none (over, or the program has none).
+static enum { LOGO_NONE, LOGO_DUE, LOGO_ON } logo;
+static uint32_t logo_until;
 
 static void start_draw_status(void) {
 	char text[COLS + 1];
-	snprintf(text, sizeof text, " keyboards %u  USB stick %s", start_keyboards, start_stick ? "mounted" : "none");
+	snprintf(text, sizeof text, " keyboards %u  USB stick %s%s", start_keyboards, start_stick ? "mounted" : "none",
+		logo == LOGO_ON ? "   U: update the firmware   any other key: go on" : "");
 	screen_clear_line(cfg->screen, SHELL_STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	screen_puts(cfg->screen, 0, SHELL_STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
 }
@@ -692,8 +698,33 @@ static void fw_open(void) {
 // ---- the shell side's keys: PANEL_KEY_BYTE with its byte, or another
 // key (PANEL_KEY_NONE: none); on the start screen any key counts
 
+static bool is_update_key(panel_key_t key, uint8_t c) {
+	return key == PANEL_KEY_BYTE && (c == 'u' || c == 'U');
+}
+
+// The logo over the start screen (shown in the first pass, as the program's
+// video has started by then): taken off by a key or its time. True: the key
+// was only for that.
+static bool logo_service(panel_key_t key, uint8_t c) {
+	if (logo == LOGO_DUE) {
+		logo = cfg->logo() ? LOGO_ON : LOGO_NONE;
+		logo_until = plat->now() + SHELL_LOGO_MS;
+		start_draw_status();
+	}
+	if (logo != LOGO_ON || (key == PANEL_KEY_NONE && (int32_t)(plat->now() - logo_until) < 0)) {
+		return false;
+	}
+	logo = LOGO_NONE;
+	cfg->logo_end();
+	start_draw_status();
+	return key != PANEL_KEY_NONE && !is_update_key(key, c);
+}
+
 static void start_service(panel_key_t key, uint8_t c) {
-	if (key == PANEL_KEY_BYTE && (c == 'u' || c == 'U')) {
+	if (logo != LOGO_NONE && logo_service(key, c)) {
+		key = PANEL_KEY_NONE; // the screen, its countdown going on
+	}
+	if (is_update_key(key, c)) {
 		fw_open();
 		return;
 	}
@@ -939,6 +970,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 	fw_platform.stage = plat->stage;
 	fw_platform.commit = plat->commit;
 	started = roms_due = asking = start_looked = start_seen = false;
+	logo = cfg->logo ? LOGO_DUE : LOGO_NONE;
 	if (cfg->options) {
 		assert(cfg->options->n <= OPTIONPANEL_MAX);
 		memcpy(options_saved, cfg->options->values, cfg->options->n);
