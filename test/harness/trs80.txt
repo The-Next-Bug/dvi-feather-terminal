@@ -126,6 +126,37 @@ absent "The machine stands still"
 key f12
 absent "not saved yet"
 
+# P: the serial port and printer, not on V's panel; asked about as V's are
+key v
+absent "Serial port"
+key esc
+run 200
+key p
+expect "TRS-80  Serial port and printer"
+expect "Ports E8h-EBh; the rate and framing"
+expect "Last print job: none since power-on"
+key right
+expect "Port F8h prints through a Zimodem"
+key return
+expect "A printer needs a target: host:port/path"
+key down 7
+type "printer:631/ipp/print"
+key return
+absent "TRS-80  Serial port and printer"
+expect "F10 or S  save the settings: not saved yet"
+key esc
+expect "Save the changes? Y / N, Esc: back"
+key n
+run 100
+key f12
+absent "not saved yet"
+key p
+expect "Ports E8h-EBh; the rate and framing"
+expect "(none)"
+key esc
+run 200
+expect "The machine stands still"
+
 # A display mode is kept only by a key
 key v
 key right

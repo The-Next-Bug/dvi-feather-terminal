@@ -242,6 +242,42 @@ static void logo_end(void) {
 }
 static bool with_logo; // start's
 
+// A panel of the program's own (bd k3o.17): a byte 'x' changes something
+// the program keeps (extra), Return closes it, as Escape does.
+static unsigned panel_opens, panel_bytes, panel_ticks, put_backs;
+static bool extra, extra_saved;
+static void own_open(void) {
+	++panel_opens;
+}
+static shell_panel_action_t own_input(uint8_t c, uint32_t now_ms) {
+	(void)now_ms;
+	++panel_bytes;
+	if (c == 'x') {
+		extra = true;
+		return SHELL_PANEL_REDRAW;
+	}
+	return c == '\r' || c == 0x1b ? SHELL_PANEL_CLOSE : SHELL_PANEL_NONE;
+}
+static shell_panel_action_t own_tick(uint32_t now_ms) {
+	(void)now_ms;
+	++panel_ticks;
+	return SHELL_PANEL_NONE;
+}
+static void own_draw(screen_t *s, unsigned top) {
+	screen_puts(s, 0, top, extra ? "The own panel: x" : "The own panel", 7, 0);
+}
+static const shell_panel_t own_panel = {.letter = 'p', .line = " P  the own panel", .rows = 6, .open = own_open,
+	.input = own_input, .tick = own_tick, .draw = own_draw};
+static const shell_panel_t *const own_panels[] = {&own_panel};
+static bool with_panel; // start's
+static bool extra_changed(void) {
+	return extra != extra_saved;
+}
+static void extra_put_back(void) {
+	++put_backs;
+	extra = extra_saved;
+}
+
 static void start(const shell_machine_t *m) {
 	static shell_config_t config;
 	config = (shell_config_t){
@@ -250,6 +286,8 @@ static void start(const shell_machine_t *m) {
 		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
 		.machine = m, .options = options, .page = page,
 		.logo = with_logo ? logo_show : NULL, .logo_end = with_logo ? logo_end : NULL,
+		.panels = with_panel ? own_panels : NULL, .n_panels = with_panel, .changed = with_panel ? extra_changed : NULL,
+		.put_back = with_panel ? extra_put_back : NULL,
 	};
 	clock_ms = 1000;
 	keyboards = 1;
@@ -978,6 +1016,50 @@ static void test_logo(void) {
 	with_logo = false;
 }
 
+// The program's own panel: from the menu, over the rows it asks for, its
+// bytes its own; what it changed is asked about, put back or saved with the
+// settings.
+static void test_program_panel(void) {
+	make_card(true);
+	card_in = true;
+	options = &program;
+	with_panel = true;
+	extra = extra_saved = false;
+	panel_opens = panel_bytes = put_backs = saves = 0;
+	start(&machine);
+	key(RETURN);
+	hold_escape();
+	CHECK(shown(" P  the own panel"));
+	type("p");
+	CHECK_EQ(mode, SHELL_PANEL);
+	CHECK_EQ(panel_opens, 1);
+	CHECK_EQ(covered_top, SHELL_STATUS_ROW - 6);
+	CHECK_EQ(covered_rows, 6);
+	CHECK(shown("The own panel") && !shown("test menu"));
+	CHECK(panel_ticks > 0);
+	type("x");
+	CHECK(shown("The own panel: x"));
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK(shown("not saved yet") && !shown("The own panel"));
+	key(ESC);
+	CHECK(shown("Save the changes?"));
+	type("n");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(put_backs, 1);
+	CHECK(!extra);
+
+	hold_escape();
+	type("px");
+	key(ESC);
+	CHECK_EQ(mode, SHELL_MENU);
+	type("s");
+	CHECK_EQ(saves, 1);
+	CHECK_EQ(mode, SHELL_GUEST);
+	with_panel = false;
+	options = NULL;
+}
+
 // A machine that needs ROMs: it does not start until they are on the card.
 static void test_machine_roms(void) {
 	make_roms();
@@ -1450,6 +1532,7 @@ int main(void) {
 	RUN(test_start_update);
 	RUN(test_start_hardware);
 	RUN(test_logo);
+	RUN(test_program_panel);
 	RUN(test_machine_roms);
 	RUN(test_rom_panel);
 	RUN(test_rom_panel_missing);

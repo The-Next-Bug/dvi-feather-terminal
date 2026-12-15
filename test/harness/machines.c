@@ -65,11 +65,35 @@ static void trs80_pass(uint32_t max_us) {
 }
 
 static uint8_t trs80_flash[MODEL4_SETTINGS];
+// The platform's settings (the terminal's), which P's panel changes: in use,
+// and as saved; with the Serial port, which V's panel has not.
+static settings_t trs80_platform, trs80_platform_flash;
 
 static bool trs80_save(void) {
 	memcpy(trs80_flash, model4_settings, sizeof trs80_flash);
+	trs80_platform_flash = trs80_platform;
 	return true;
 }
+
+static bool trs80_platform_changed(void) {
+	return memcmp(&trs80_platform, &trs80_platform_flash, sizeof trs80_platform) != 0 ||
+		model4_settings[MODEL4_SERIAL] != trs80_flash[MODEL4_SERIAL];
+}
+
+static void trs80_platform_put_back(void) {
+	trs80_platform = trs80_platform_flash;
+	model4_settings[MODEL4_SERIAL] = trs80_flash[MODEL4_SERIAL];
+}
+
+static uint8_t trs80_box_bg(void) {
+	return settings_colors(&trs80_platform).status_bg;
+}
+
+static const model4_serial_program_t trs80_serial = {
+	.platform = &trs80_platform, .changed = trs80_changed, .box_bg = trs80_box_bg,
+};
+
+static const shell_panel_t *const trs80_panels[] = {&model4_serial_panel};
 
 static void trs80_display(void) {
 	harness_set_display(model4_settings[MODEL4_DISPLAY]);
@@ -85,6 +109,14 @@ static void trs80_power_on(bool new_board) {
 	}
 	memcpy(model4_settings, trs80_flash, sizeof trs80_flash);
 	model4_settings_check(&terminal);
+	memcpy(trs80_flash, model4_settings, sizeof trs80_flash); // checked: as a save would leave it
+	static bool platform_saved;
+	if (new_board || !platform_saved) {
+		trs80_platform_flash = terminal;
+		platform_saved = true;
+	}
+	trs80_platform = trs80_platform_flash;
+	model4_serial_init(&trs80_serial);
 	trs80_display();
 }
 
@@ -92,7 +124,7 @@ static const optionpanel_program_t trs80_options = {
 	.title = MODEL4_OPTIONS_TITLE,
 	.menu = MODEL4_OPTIONS_MENU,
 	.fields = model4_fields,
-	.n = MODEL4_SETTINGS,
+	.n = MODEL4_OPTIONS,
 	.values = model4_settings,
 	.display = MODEL4_DISPLAY,
 	.changed = trs80_changed,
@@ -111,6 +143,10 @@ static const optionpanel_program_t trs80_options = {
 	.status = model4_status_shown, \
 	.options = &trs80_options, \
 	.page = &model4_keys_page, \
+	.panels = trs80_panels, \
+	.n_panels = 1, \
+	.changed = trs80_platform_changed, \
+	.put_back = trs80_platform_put_back, \
 	.power_on = trs80_power_on, \
 	.run = trs80_pass, \
 	.key = trs80_key, \

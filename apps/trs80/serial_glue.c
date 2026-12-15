@@ -4,8 +4,10 @@
 // (src/printer's print jobs, as the terminal's printer_glue.c has them for
 // the CP/M machine's TTY2). The line starts as the terminal's settings have
 // it (its rate, flow control and Port); the printer's target, kind and idle
-// time are the terminal's too (its SET-UP's Printer panel). With the Port the
-// WiFi modem, the line stays at the modem's rate whatever the program sets.
+// time are the terminal's too (its SET-UP's Printer panel), and P's panel
+// (model4_serial.c) changes them. With the Port the WiFi modem, the line
+// stays at the modem's rate whatever the program sets, and while the modem
+// starts or is flashed (wifimodem.h) the line is its own.
 //
 // Cold (in flash, ld/): it runs from the main loop and the Z80's ports, at
 // the line's rate at most, never on core 1 or while the flash is written.
@@ -13,28 +15,36 @@
 #include "serial_glue.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "pico/stdlib.h"
 
 #include "printjob.h"
 #include "serial.h"
 #include "system.h"
-#if WIFI_MODEM
-#include "modem_lines.h"
-#endif
+#include "wifimodem.h"
 
 static const settings_t *terminal;
 static printjob_t job;
 static bool printing; // the line is the printer's
+static settings_t line_applied; // the line's settings last put on the UART
 
 // ---- the RS-232 port
 
+// While the WiFi modem starts (or is flashed) the line is its own: the
+// machine's port has nothing, and what it sends waits.
 static bool line_get(uint8_t *c) {
-	return serial_read(c, 1) == 1;
+	return !wifimodem_owns_line && serial_read(c, 1) == 1;
 }
 
 static bool line_put(uint8_t c) {
-	return serial_tx_room() > 0 && serial_write(&c, 1) == 1;
+	return !wifimodem_owns_line && serial_tx_room() > 0 && serial_write(&c, 1) == 1;
+}
+
+// The terminal's line on the UART.
+static void line_apply(void) {
+	system_serial_apply(terminal);
+	line_applied = *terminal;
 }
 
 static void line_set(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits) {
@@ -44,7 +54,7 @@ static void line_set(unsigned baud, unsigned data_bits, char parity, unsigned st
 	if (baud && serial_baud_possible(baud)) {
 		serial_configure(baud, data_bits, parity, stop_bits);
 	} else {
-		system_serial_apply(terminal);
+		line_apply();
 	}
 }
 
@@ -56,25 +66,23 @@ static void job_put(uint8_t c) {
 	serial_write(&c, 1);
 }
 
-#if WIFI_MODEM
 // The WiFi modem's DCD (bd xir.17.5): the job's connection is open.
 static bool job_carrier(void) {
-	return settings_wifi(terminal) && modem_dcd();
+	return wifimodem_carrier();
 }
-#endif
 
 static const printjob_io_t job_io = {
 	.room = serial_tx_room,
 	.put = job_put,
 	.get = line_get,
 	.drained = serial_tx_drained,
-#if WIFI_MODEM
-	.carrier = job_carrier,
-#endif
+	.carrier = WIFI_MODEM ? job_carrier : NULL,
 };
 
 static bool printer_ready(void) {
-	printjob_poll(&job, time_us_64()); // a program waiting on port F8h keeps the job going
+	if (!wifimodem_owns_line) {
+		printjob_poll(&job, time_us_64()); // a program waiting on port F8h keeps the job going
+	}
 	return printjob_ready(&job);
 }
 
@@ -90,7 +98,14 @@ const model4_io_t serial_glue_io = {.serial = &rs232, .printer = &printer};
 
 void serial_glue_init(const settings_t *s) {
 	terminal = s;
+	line_applied = *s; // system_serial's
 	printjob_init(&job, &job_io, NULL); // no spool: a failed job's bytes are dropped
+}
+
+// Whether the line's own settings differ from those on the UART.
+static bool line_changed(void) {
+	const settings_t *a = terminal, *b = &line_applied;
+	return a->baud != b->baud || a->framing != b->framing || a->flow != b->flow || a->port != b->port;
 }
 
 void serial_glue_apply(uint8_t use) {
@@ -100,22 +115,42 @@ void serial_glue_apply(uint8_t use) {
 		.idle_s = terminal->printer_idle,
 	};
 	snprintf(cfg.target, sizeof cfg.target, "%s", terminal->printer_target);
-	if (cfg.kind != job.cfg.kind) {
+	if (cfg.kind != job.cfg.kind || cfg.text != job.cfg.text || cfg.idle_s != job.cfg.idle_s ||
+		strcmp(cfg.target, job.cfg.target) != 0) {
 		printjob_configure(&job, &cfg); // a job under way ends
 	}
-	if (cfg.kind != PRINTJOB_OFF && !printing) {
-		system_serial_apply(terminal); // the rate the program set is not the printer's
+	if ((cfg.kind != PRINTJOB_OFF && !printing) || line_changed()) {
+		line_apply(); // the rate a program set is not the printer's; or the line's settings changed
 	}
 	printing = cfg.kind != PRINTJOB_OFF;
 }
 
 void serial_glue_poll(void) {
-	if (printing) {
+	if (wifimodem_owns_line) {
+		wifimodem_poll();
+	} else if (printing) {
 		printjob_poll(&job, time_us_64());
 	}
 }
 
+const char *serial_glue_last_job(void) {
+	static char text[64];
+	if (!job.jobs) {
+		return NULL;
+	}
+	const char *how = job.state == PRINTJOB_OPENING ? "opening"
+		: job.state == PRINTJOB_PRINTING || job.state == PRINTJOB_CLOSING ? "printing"
+		: job.state == PRINTJOB_FAILED || job.error != PRINTJOB_ERR_NONE ? printjob_error_name(job.error) : "OK";
+	snprintf(text, sizeof text, "%s (%lu jobs, %lu failed, %lu bytes)", how, (unsigned long)job.jobs,
+		(unsigned long)job.failed, (unsigned long)job.bytes);
+	return text;
+}
+
 const char *serial_glue_status(void) {
+	const char *modem = wifimodem_notice();
+	if (modem) {
+		return modem; // starting: the line is its own
+	}
 	if (!printing) {
 		return NULL;
 	}

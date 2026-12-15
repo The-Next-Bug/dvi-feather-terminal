@@ -154,7 +154,7 @@ add_dependencies(test_demobox demobox_roms)
 # script; its tests, and the command with the machines' own scripts.
 add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"

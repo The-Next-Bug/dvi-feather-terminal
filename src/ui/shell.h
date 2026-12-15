@@ -47,7 +47,8 @@
 // other ROMs are loaded, and the machine booted cold, when it closes. ROMs
 // once loaded stay otherwise: a card changed later needs none.
 //
-// A program may have a page of its own in the menu (shell_page_t), such as
+// A program may have panels of its own in the menu (shell_panel_t), such as
+// the TRS-80's serial port and WiFi modem, and a page of its own (shell_page_t), such as
 // the TRS-80's keyboard: it covers the rows above the status line and has
 // every key event as it comes, Esc too, until F12 or Pause goes back to the
 // menu. The guest stands still meanwhile, as under the menu.
@@ -74,10 +75,11 @@
 #define SHELL_START_COUNT_ROW 6
 #define SHELL_START_CRASH_ROW 7 // and the row below it
 #define SHELL_START_HARDWARE_ROW 10 // what was found, to above the status line
-#define SHELL_FW_TOP 9 // the firmware and disk panels' boxes, to above the status line
-#define SHELL_MENU_TOP 9 // the menu's box
+#define SHELL_FW_TOP 8 // the firmware and disk panels' boxes, to above the status line
+#define SHELL_MENU_TOP 8 // the menu's box
 #define SHELL_MENU_ROWS 7
 #define SHELL_MENU_MACHINE_ROWS 14 // at most, with a machine's entries and a page
+#define SHELL_PANELS_MAX 2         // the program's own panels (shell_panel_t), a menu line each
 
 // The board, as the shell sees it.
 typedef struct {
@@ -135,6 +137,30 @@ typedef struct {
 	void (*close)(void);
 } shell_page_t;
 
+// A panel of the program's own, from its menu (bd k3o.17), such as the
+// TRS-80's serial port and its WiFi modem: over the guest's rows, its box
+// as tall as rows and ending above the status line. It decodes its own key
+// bytes (panelrows.h); what it changes the program keeps in the settings that
+// shell_config_t's changed and put_back are about, so that the menu's save
+// and its question cover them.
+typedef enum {
+	SHELL_PANEL_NONE,
+	SHELL_PANEL_REDRAW,
+	SHELL_PANEL_CLOSE, // back to the menu
+} shell_panel_action_t;
+
+typedef struct {
+	char letter;      // its key in the menu, lower case
+	const char *line; // its menu line: " P  ..."
+	unsigned rows;    // its box's, at most SHELL_STATUS_ROW
+	void (*open)(void);
+	// A key's byte, and the time going by (a lone ESC, its work). From
+	// shell_poll, as all of these.
+	shell_panel_action_t (*input)(uint8_t c, uint32_t now_ms);
+	shell_panel_action_t (*tick)(uint32_t now_ms);
+	void (*draw)(screen_t *s, unsigned top);
+} shell_panel_t;
+
 typedef struct {
 	screen_t *screen;   // 80 columns at least
 	const char *title;  // the start screen's first line, e.g. "keyview: USB key events on <board>"
@@ -160,6 +186,15 @@ typedef struct {
 	const shell_machine_t *machine; // NULL: no disks, the card left alone
 	const optionpanel_program_t *options; // its settings, V in the menu; NULL: none
 	const shell_page_t *page; // its page in the menu; NULL: none
+	// Its own panels, a menu line each, after the page's (n_panels at most
+	// SHELL_PANELS_MAX). Settings they change besides options' values (the
+	// platform's, shared with the other firmwares, bd k3o.17): whether they
+	// differ from what is saved, and as saved again (an answer No); options'
+	// save keeps them too. NULL: none.
+	const shell_panel_t *const *panels;
+	unsigned n_panels;
+	bool (*changed)(void);
+	void (*put_back)(void);
 	// Its logo at the start (bd k3o.23; NULL: none), over every row above the
 	// status line while the start screen is drawn under it, until
 	// SHELL_LOGO_MS are over or a key: U is the update, as on that screen,
@@ -180,6 +215,7 @@ typedef enum {
 	SHELL_OPTIONS, // the program's settings, likewise
 	SHELL_PAGE,    // the program's page, likewise
 	SHELL_GUEST,  // the guest has the keys
+	SHELL_PANEL,  // one of the program's panels, from the menu
 } shell_mode_t;
 
 // Set up the key routes (the shell's side first) and show the start

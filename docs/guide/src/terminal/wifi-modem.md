@@ -15,11 +15,14 @@ commands on the second serial port (TTY2) in CP/M mode.
 
 The module, its wiring and its Zimodem build are on the platform's
 [WiFi modem](../platform/wifi-modem.md) page; this page is what the
-terminal does with it.
+terminal does with it. The TRS-80 has the same start-up and Modem panel
+(**N** in its menu: [its serial port](../trs80/serial.md#the-wifi-modem)).
 
 *Sources: `src/modem/modem.c` (the start-up), `src/modem/carrier.c` (DCD
 and DTR), `src/ui/modempanel.c` (the Modem panel),
-`apps/terminal/modem_glue.c` (their glue, the status and HWINFO),
+`src/system/wifimodem.c` (the board's modem: start-up, panel and
+firmware, which the TRS-80 shares), `apps/terminal/modem_glue.c` (SET-UP's
+panel and HWINFO),
 `src/platform/modem_lines.c` (the pins), `boards/frankless.h` (the
 wiring), `lib/zimodem` (the Zimodem build for it).*
 

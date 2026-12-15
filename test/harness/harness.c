@@ -314,7 +314,8 @@ static void power_on(void) {
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
 		.box_bg = settings_colors(&settings).status_bg, .guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
-		.options = machine->options, .page = machine->page,
+		.options = machine->options, .page = machine->page, .panels = machine->panels,
+		.n_panels = machine->n_panels, .changed = machine->changed, .put_back = machine->put_back,
 	};
 	if (machine->power_on) {
 		machine->power_on(new_board);

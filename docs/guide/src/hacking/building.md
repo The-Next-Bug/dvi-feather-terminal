@@ -330,7 +330,9 @@ key handler, what to draw when the guest starts, and what to do when the
 menu or a panel covers some of the guest's rows (keyview keeps them
 and puts them back; gfxtest shows them as text rows over its picture),
 and, if it has one, how to show its logo first (`logo` and `logo_end`;
-the TRS-80 shows the terminal's with `video_splash`).
+the TRS-80 shows the terminal's with `video_splash`), and panels of its
+own in the menu (`shell_panel_t`, with `changed` and `put_back` for what
+they change: the TRS-80's serial port and WiFi modem).
 For an emulated machine with disks it does more:
 [A machine in the shell](#a-machine-in-the-shell).
 

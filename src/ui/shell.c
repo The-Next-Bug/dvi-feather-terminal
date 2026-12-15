@@ -19,7 +19,8 @@ static_assert(SHELL_FW_TOP + ROMPANEL_ROWS <= SHELL_STATUS_ROW, "the ROM panel f
 static_assert(SHELL_FW_TOP + FWPANEL_ROWS <= SHELL_STATUS_ROW, "the firmware panel fits above the status line");
 static_assert(DISPLAYASK_TOP >= SHELL_FW_TOP, "the display mode's question is where the panels are");
 static_assert(OPTIONPANEL_ROWS(OPTIONPANEL_MAX) <= SHELL_STATUS_ROW - SHELL_FW_TOP, "the settings fit where the panels are");
-static_assert(SHELL_MENU_TOP + SHELL_MENU_MACHINE_ROWS <= SHELL_STATUS_ROW, "the menu fits above the status line");
+static_assert(SHELL_MENU_TOP + SHELL_MENU_MACHINE_ROWS + SHELL_PANELS_MAX <= SHELL_STATUS_ROW,
+	"the menu fits above the status line");
 static_assert(SHELL_LOGO_MS < SHELL_START_MS, "the logo is off before the guest starts");
 
 static const shell_config_t *cfg;
@@ -30,6 +31,7 @@ static bool started;            // the guest has started
 
 static void panel_open(shell_mode_t panel);
 static void menu_open(void);
+static bool menu_byte(uint8_t *c);
 
 // The keys: the guest's, or the shell's side (the start screen, the menu,
 // the panels), whose keys the VT100 encoder makes bytes of for
@@ -434,7 +436,7 @@ static void guest_open(bool look) {
 
 // ---- the menu over the running guest
 
-#define MENU_LINES (SHELL_MENU_MACHINE_ROWS - 2)
+#define MENU_LINES (SHELL_MENU_MACHINE_ROWS + SHELL_PANELS_MAX - 2)
 
 // The program's settings: options->values are the working copy, and in use;
 // these are as saved, or at the start as the program had them.
@@ -443,7 +445,8 @@ static bool asking;                // whether to save them, on the way out
 static void (*asking_start)(void); // what menu_close is given then
 
 static bool options_changed(void) {
-	return cfg->options && memcmp(cfg->options->values, options_saved, cfg->options->n) != 0;
+	return (cfg->options && memcmp(cfg->options->values, options_saved, cfg->options->n) != 0) ||
+		(cfg->changed && cfg->changed());
 }
 
 // The menu's lines, the last two what the last key did, or its question, and
@@ -469,6 +472,9 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	}
 	if (cfg->page) {
 		lines[n++] = cfg->page->line;
+	}
+	for (unsigned i = 0; i < cfg->n_panels; ++i) {
+		lines[n++] = cfg->panels[i]->line;
 	}
 	if (cfg->options) {
 		lines[n++] = options_changed() ? " F10 or S  save the settings: not saved yet" : " F10 or S  save the settings";
@@ -551,6 +557,9 @@ static void menu_save(void (*start)(void)) {
 static void options_put_back(void) {
 	const optionpanel_program_t *o = cfg->options;
 	const bool display = o->display < o->n && o->values[o->display] != options_saved[o->display];
+	if (cfg->put_back) {
+		cfg->put_back(); // before changed, which then has them in use
+	}
 	memcpy(o->values, options_saved, o->n);
 	if (o->changed) {
 		o->changed();
@@ -648,6 +657,50 @@ static void page_service(void) {
 		cfg->uncover(); // the guest's rows above the menu
 	}
 	menu_open();
+}
+
+// ---- the program's panels: as tall as each is, above the status line
+
+static const shell_panel_t *program_panel; // the one open
+
+static unsigned program_panel_top(void) {
+	return SHELL_STATUS_ROW - program_panel->rows;
+}
+
+static void program_panel_draw(void) {
+	program_panel->draw(cfg->screen, program_panel_top());
+}
+
+static void program_panel_open(const shell_panel_t *p) {
+	mode = SHELL_PANEL;
+	program_panel = p;
+	clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
+	cover(program_panel_top(), p->rows);
+	clear_rows(program_panel_top(), SHELL_STATUS_ROW - 1);
+	p->open();
+	program_panel_draw();
+}
+
+static void program_panel_action(shell_panel_action_t a) {
+	if (a == SHELL_PANEL_CLOSE) {
+		clear_rows(program_panel_top(), SHELL_STATUS_ROW - 1);
+		if (cfg->uncover) {
+			cfg->uncover(); // the guest's rows above the menu
+		}
+		menu_open();
+	} else if (a == SHELL_PANEL_REDRAW) {
+		program_panel_draw();
+	}
+}
+
+static void program_panel_service(uint32_t now) {
+	uint8_t c;
+	while (mode == SHELL_PANEL && menu_byte(&c)) {
+		program_panel_action(program_panel->input(c, now));
+	}
+	if (mode == SHELL_PANEL) {
+		program_panel_action(program_panel->tick(now));
+	}
 }
 
 // The firmware or the ROM panel, from the menu, the start screen or the
@@ -836,6 +889,12 @@ static void menu_service(panel_key_t key, uint8_t c) {
 			page_open();
 			return;
 		}
+		for (unsigned i = 0; i < cfg->n_panels; ++i) {
+			if (c == cfg->panels[i]->letter) {
+				program_panel_open(cfg->panels[i]);
+				return;
+			}
+		}
 		break;
 	}
 	menu_draw();
@@ -971,6 +1030,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 	fw_platform.commit = plat->commit;
 	started = roms_due = asking = start_looked = start_seen = false;
 	logo = cfg->logo ? LOGO_DUE : LOGO_NONE;
+	assert(cfg->n_panels <= SHELL_PANELS_MAX);
 	if (cfg->options) {
 		assert(cfg->options->n <= OPTIONPANEL_MAX);
 		memcpy(options_saved, cfg->options->values, cfg->options->n);
@@ -1005,7 +1065,8 @@ shell_mode_t shell_poll(void) {
 	panel_key_t key = PANEL_KEY_NONE;
 	if (keyroute_menu_open(&route)) {
 		vtkeys_tick(&menu_keys, &menu_modes, now); // a held key repeats
-		if (mode != SHELL_DISKS && mode != SHELL_OPTIONS && mode != SHELL_ROM_PANEL && mode != SHELL_PAGE) { // they decode their own
+		if (mode != SHELL_DISKS && mode != SHELL_OPTIONS && mode != SHELL_ROM_PANEL && mode != SHELL_PAGE &&
+			mode != SHELL_PANEL) { // they decode their own
 			key = menu_key(&c, now);
 		}
 	}
@@ -1025,6 +1086,8 @@ shell_mode_t shell_poll(void) {
 		rom_panel_service(now);
 	} else if (mode == SHELL_PAGE) {
 		page_service();
+	} else if (mode == SHELL_PANEL) {
+		program_panel_service(now);
 	}
 	if ((mode == SHELL_UPDATE || mode == SHELL_ROM_PANEL) && panel_from != SHELL_MENU) {
 		start_poll_status(); // the screen under the panel has that line

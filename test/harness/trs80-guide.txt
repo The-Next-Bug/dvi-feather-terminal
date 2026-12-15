@@ -40,6 +40,11 @@ shot trs80-settings
 key esc
 run 200
 expect "The machine stands still"
+key p
+expect "TRS-80  Serial port and printer"
+shot trs80-serial
+key esc
+run 200
 
 # LDOS in drive 0 instead of LS-DOS, GAMES in drive 1
 key d

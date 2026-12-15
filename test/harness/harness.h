@@ -83,6 +83,10 @@ typedef struct {
 	// board; before start.
 	const optionpanel_program_t *options;
 	const shell_page_t *page; // its page in the menu (NULL: none)
+	const shell_panel_t *const *panels; // its own panels, as shell_config_t's
+	unsigned n_panels;
+	bool (*changed)(void);
+	void (*put_back)(void);
 	void (*power_on)(bool new_board);
 	// Its picture for an output of w x h pixels, bottom lines left free for
 	// the status line; after start.

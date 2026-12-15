@@ -19,11 +19,14 @@ machine stands still while it is open, and goes on where it was after
 | **W** | reset the machine: it starts again from drive 0 (**F11** does without the menu) |
 | **C** | cold boot: the machine as from power-on |
 | **K** | the [keyboard page](keyboard.md#the-keyboard-page): which keys the machine sees |
+| **P** | the [serial port and printer](serial.md#the-panel): RS-232 or printer, the line's rate, the printer's target |
+| **N** | on a board with the WiFi modem: [its network, a reset, its firmware](serial.md#the-wifi-modem) |
 | **F10** or **S** | save the settings |
 | **U** | install another firmware, or the terminal again, from `FIRMWARE.UF2` on the SD card or a USB stick ([Getting started](start.md#back-to-the-terminal)) |
 | **R** | restart the board |
 
 Sources: `src/ui/shell.c` (the menu), `apps/trs80/model4.c` (the settings),
+`apps/trs80/model4_serial.c` (P's panel), `src/system/wifimodem.c` (N's),
 `src/ui/optionpanel.c` (their panel), `src/trs80/trs80_picture.c` (the
 picture's sizes).
 
@@ -32,7 +35,9 @@ picture's sizes).
 **V** opens them. Up and Down pick a row; Left, Right or Space change it,
 at once in the picture above. **Return** goes back to the menu with them,
 **Esc** puts them back. **F10** or **S** in the menu saves them in flash,
-apart from the terminal's; left with changes not saved, the menu asks.
+apart from the terminal's (with those of P's and N's panels, which are the
+platform's: see [Serial port and printer](serial.md#the-panel)); left with
+changes not saved, the menu asks.
 
 ![The settings](../images/generated/trs80-settings.png)
 
@@ -44,7 +49,6 @@ apart from the terminal's; left with changes not saved, the menu asks.
 | Status line | shown, hidden, or debug. It has the ROM, the text mode and the Z80's speed; as debug also core 1's longest line and the lines it was late for, and how much of core 0's stack was used |
 | Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or free running, as fast as it goes. The clock keeps its time, but programs that time with loops, games above all, run fast. **Free running, things may not work correctly**: the ROM counts loops to tell when to repeat a key, so one key press types several characters. 12 MHz is the fastest without that |
 | Blank after | minutes without a key before the signal goes off; the next key only wakes it |
-| Serial port | what the board's serial port is: the RS-232 port (ports E8-EB) or the printer, which prints through a Zimodem ([Serial port and printer](serial.md)) |
 
 Until they are saved, Display (720x480 for 720x400, which is too low),
 Colors and Blank after are the terminal's.

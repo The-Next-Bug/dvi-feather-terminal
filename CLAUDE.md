@@ -379,7 +379,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   looked at for `without`.
   A program's own page (`shell_page_t`, the TRS-80's keyboard on K) covers
   every row above the status line and has the raw key events, Esc too;
-  F12 or Pause goes back to the menu.
+  F12 or Pause goes back to the menu. Its own panels (`shell_panel_t`, the
+  TRS-80's P serial port and printer, N WiFi modem) decode their bytes;
+  what they change outside `options` the shell tracks through `changed`
+  and `put_back`. The line, printer and network settings are the
+  platform's (the terminal's `settings_t`): the TRS-80 edits them and its
+  save writes the terminal's record too (a new Port restarts the board).
 - **Saving settings** (rules at the top of `panel.h`, bd c0e.12.3): only the
   main page writes flash, SET-UP's (`setup.c`) or the shell's menu, by F10 or
   S; left with changes it asks (`setup_t.opened` is what it compares with). So
@@ -429,7 +434,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   PSRAM user goes between them. Core 1 never touches the PSRAM.
 - **WiFi modem** (`WIFI_MODEM`, frankless only; requires PSRAM_BANKS):
   `src/modem/` (start-up, carrier, firmware container and ESP flashing),
-  `apps/terminal/modem_glue.c`, the Modem panel; while it owns the line
+  `src/system/wifimodem.c` (the board's modem for every program: start-up,
+  the Modem panel's work, ZIMODEM.ZMI; the terminal and the TRS-80 share
+  it), `apps/terminal/modem_glue.c` (SET-UP's panel, HWINFO); while it owns the line
   (`modem_owns_line`) nothing else may use the UART. Guide:
   `terminal/wifi-modem.md`, its wiring `platform/wifi-modem.md`; design notes in `docs/ideas/`. Zimodem
   itself: `lib/zimodem` (BUILDING.md there).
@@ -463,9 +470,9 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 | feather-rp2350-hstx-psram | 0x2006418c | ~109 KB |
 | frankless | 0x200689b8 | ~91 KB |
 
-That is the terminal; `trs80` ends at 0x20077078 (Sock) to 0x200780bc
-(frankless), 30-34 KB below the limit with its 128 KB of RAM and the serial
-line's buffers (2026-12-15).
+That is the terminal; `trs80` ends at 0x20077620 (Sock) to 0x2007a108
+(frankless, with the WiFi modem), 22-33 KB below the limit with its 128 KB
+of RAM and the serial line's buffers (2026-12-15).
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48
