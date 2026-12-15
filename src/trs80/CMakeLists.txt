@@ -57,8 +57,8 @@ add_custom_command(
   OUTPUT ${TRS80_DISKS}/trs80_disks.c
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
-  COMMAND Python3::Interpreter ${TRS80DISK} ldos ${TRS80_DISKS}/games.dmk --boot ${MISOSYS}/ldos-531.dsk
-    --name GAMES --date 07/27/97 --tracks 80 --sides 2
+  COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
+    --name GAMES --date 07/27/97 --tracks 80 --sides 2 ${TRS80_DISKS}/games.dmk
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas
     text:${MISOSYS}/ultratrek.txt=ULTRATRK/TXT text:${MISOSYS}/NOTICE.txt=MISOSYS/TXT
   COMMAND Python3::Interpreter ${DISKIMG_GEN} ${TRS80_DISKS}/trs80_disks.c --list trs80_disks

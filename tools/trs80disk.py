@@ -4,8 +4,8 @@ reads, and back; blank DMK images (bd k3o.1); LDOS disks with files on them.
 
 Usage: trs80disk.py convert IN OUT [--to dmk|jv1|jv3] [--tracks N]
        trs80disk.py blank OUT.DMK [--tracks N] [--sides 1|2]
-       trs80disk.py ldos OUT.DMK --boot LDOS.DSK --name NAME --date MM/DD/YY
-                    [--tracks 40|80] [--sides 1|2] FILE ...
+       trs80disk.py ldos --boot LDOS.DSK --name NAME --date MM/DD/YY
+                    [--tracks 40|80] [--sides 1|2] OUT.DMK FILE ...
        trs80disk.py info IMAGE ...
 
 convert finds out what IN is from its contents, as most JV3 images (and some
@@ -656,7 +656,14 @@ def main():
     m.add_argument("--sides", type=int, default=1, choices=(1, 2))
     i = commands.add_parser("info", help="say what an image is")
     i.add_argument("images", nargs="+")
-    args = parser.parse_args()
+    # Python before 3.12.7 or so takes no more of FILE once an option came
+    # between them and OUT ("unrecognized arguments"): those left over are
+    # files all the same.
+    args, extra = parser.parse_known_args()
+    if extra and (args.command != "ldos" or any(e.startswith("-") for e in extra)):
+        parser.error("unrecognized arguments: %s" % " ".join(extra))
+    if extra:
+        args.files += extra
     if getattr(args, "tracks", None) is not None and not 1 <= args.tracks <= 96:
         sys.exit("trs80disk: 1 to 96 tracks")
 
