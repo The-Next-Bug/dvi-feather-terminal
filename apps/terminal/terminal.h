@@ -29,6 +29,7 @@
 #include "settings.h"
 #include "setupflow.h"
 #include "term.h"
+#include "wifimodem.h"
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
 #define STATUS_ROW (SCREEN_ROWS - 1)
@@ -180,38 +181,34 @@ bool fw_stick(void); // a USB stick is mounted as volume 1
 
 // ---- modem_glue.c ----
 
-// The WiFi modem's start-up (bd xir.17.2; WIFI_MODEM builds with the Port
+// The WiFi modem (wifimodem.h, the board's; WIFI_MODEM builds with the Port
 // on the modem, else no-ops). While busy the line is its own: nothing else
 // reads or writes the terminal UART.
 void modem_glue_start(void);  // at boot: reset the module and set it up
-extern bool modem_owns_line;  // in SRAM (main.c): read on every SIO2 byte
 static inline bool modem_glue_busy(void) {
-	return modem_owns_line;
+	return wifimodem_owns_line; // in SRAM: read on every SIO2 byte
 }
-void modem_glue_poll(void);   // while busy: each main-loop pass, the logo's wait and the CPU's
+static inline void modem_glue_poll(void) { // while busy: each main-loop pass, the logo's wait and the CPU's
+	wifimodem_poll();
+}
 #if WIFI_MODEM
 extern const setupflow_panel_t modem_panel; // SET-UP's Modem panel
 void modem_panel_open(const settings_t *edited);
 void modem_panel_unsaved(void); // SET-UP left without saving
 #endif
-// While busy, "WiFi modem: <step>" for the status line (so a long start-up
-// does not look like a hang); else NULL.
-const char *modem_glue_notice(void);
-
-// The modem as the status line and HWINFO see it (bd xir.17.6). What the
-// start-up found: the module is not asked again later, so a network lost
-// after it still reads WIFI until the next start-up (Reset modem, a reboot).
-typedef enum {
-	MODEM_STATUS_NONE,     // Port is the serial line (or no WIFI_MODEM)
-	MODEM_STATUS_STARTING, // the start-up has the line
-	MODEM_STATUS_WIFI,     // set up, on a network (it has an address)
-	MODEM_STATUS_NO_WIFI,  // set up, no network
-	MODEM_STATUS_FAILED,   // no answer at any rate
-} modem_status_t;
-
-modem_status_t modem_glue_status(void);
-bool modem_glue_carrier(void); // DCD active: the modem has a connection open
-bool modem_glue_ssh_capable(void); // the WiFi modem may have SSH: not a module known to be an ESP8266
+// While busy, "WiFi modem: <step>" for the status line; else NULL.
+static inline const char *modem_glue_notice(void) {
+	return wifimodem_notice();
+}
+static inline modem_status_t modem_glue_status(void) {
+	return wifimodem_status();
+}
+static inline bool modem_glue_carrier(void) { // DCD active: the modem has a connection open
+	return wifimodem_carrier();
+}
+static inline bool modem_glue_ssh_capable(void) { // the WiFi modem may have SSH: not a module known to be an ESP8266
+	return wifimodem_ssh_capable();
+}
 size_t modem_record(uint8_t *buf); // HWINFO_MODEM: none (0) without WIFI_MODEM
 
 // ---- printer_glue.c ----

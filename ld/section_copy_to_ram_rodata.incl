@@ -50,6 +50,7 @@ SECTIONS
         *libdvt_system.a:boardinfo.c.o(.text* .rodata*)
         *libdvt_system.a:usblog.c.o(.text* .rodata*)
         *libdvt_system.a:shell_board.c.o(.text* .rodata*)
+        *libdvt_system.a:wifimodem.c.o(.text* .rodata*)
         *libdvt_platform.a:fwupdate.c.o(.text* .rodata*)
         *libdvt_common.a:lz.c.o(.text* .rodata*)
         *libdvt_disks.a:diskimg.c.o(.text* .rodata*)

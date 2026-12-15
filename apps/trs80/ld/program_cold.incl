@@ -1,6 +1,11 @@
 /* trs80's own cold code, INCLUDEd by ld/section_copy_to_ram_rodata.incl:
-   the keyboard page (model4_keys.c), drawn from the main loop after
-   nvflash_retime and never on core 1. A pattern placing nothing fails
+   the keyboard page (model4_keys.c) and the serial port's
+   (model4_serial.c), drawn from the main loop after
+   nvflash_retime and never on core 1; the serial line's glue
+   (serial_glue.c), from the main loop and the Z80's ports at the line's
+   rate. A pattern placing nothing fails
    scripts/check_sram_only.py. */
 
 *trs80.dir/model4_keys.c.o(.text* .rodata*)
+*trs80.dir/serial_glue.c.o(.text* .rodata*)
+*trs80.dir/model4_serial.c.o(.text* .rodata*)

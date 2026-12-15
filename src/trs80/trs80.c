@@ -22,6 +22,7 @@
 #include "wd1793.h"
 
 static uint32_t set_khz; // the user's, TRS80_SPEED_OWN: the program's
+static const trs80_printer_t *printer; // NULL: none
 
 #define FRAME_NS 16666667u // 60 Hz, as the American machines
 
@@ -230,6 +231,15 @@ static void crtc_data_out(BYTE data) {
 	m.crtc[m.crtc_reg] = data;
 }
 
+void trs80_event_at(runner_event_t *e, uint64_t at, uint32_t period_ns) {
+	runner_at(&m.runner, e, at, period_ns);
+	end_run(); // it may come before the run's end
+}
+
+void trs80_event_cancel(runner_event_t *e) {
+	runner_cancel(&m.runner, e);
+}
+
 // ---- the disk controller (wd1793.h)
 
 _Static_assert(WD1793_TICK_HZ == 60, "on_frame is its tick");
@@ -302,8 +312,19 @@ static void disk_select_out(BYTE data) {
 	}
 }
 
+void trs80_set_printer(const trs80_printer_t *p) {
+	printer = p;
+}
+
 static BYTE printer_in(void) {
-	return TRS80_PRINTER_READY;
+	return !printer || printer->ready() ? TRS80_PRINTER_READY : TRS80_PRINTER_BUSY;
+}
+
+// A byte sent while it is busy is lost, as the programs wait for it.
+static void printer_out(BYTE data) {
+	if (printer && printer->ready()) {
+		printer->put(data);
+	}
 }
 
 // The cassette's bits, 7 and 0: nothing on it.
@@ -324,10 +345,14 @@ static void options_out(BYTE data) {
 // A port's address is not decoded in full: most are there four times.
 #define X4(port, fn) [port] = (fn), [(port) + 1] = (fn), [(port) + 2] = (fn), [(port) + 3] = (fn)
 
-// A port that is not here reads FFh: the serial port.
+// A port that is not here reads FFh.
 in_func_t *const port_in[256] = {
 	X4(0xe0, int_in),
 	X4(0xe4, nmi_in),
+	[0xe8] = trs80_uart_modem_in,
+	[0xe9] = trs80_uart_switches_in,
+	[0xea] = trs80_uart_status_in,
+	[0xeb] = trs80_uart_data_in,
 	X4(0xec, timer_in),
 	[0xf0] = disk_status_in,
 	[0xf1] = disk_track_in,
@@ -344,12 +369,17 @@ out_func_t *const port_out[256] = {
 	[0x8b] = crtc_data_out,
 	X4(0xe0, int_out),
 	X4(0xe4, nmi_out),
+	[0xe8] = trs80_uart_reset_out,
+	[0xe9] = trs80_uart_baud_out,
+	[0xea] = trs80_uart_control_out,
+	[0xeb] = trs80_uart_data_out,
 	X4(0xec, mode_out),
 	[0xf0] = disk_command_out,
 	[0xf1] = disk_track_out,
 	[0xf2] = disk_sector_out,
 	[0xf3] = disk_data_out,
 	X4(0xf4, disk_select_out),
+	X4(0xf8, printer_out),
 };
 
 trs80_video_t trs80_video(void) {
@@ -376,6 +406,7 @@ void trs80_reset(void) {
 	on_speed();
 	trs80_memory_reset();
 	wd1793_reset(&disk_board);
+	trs80_uart_reset();
 }
 
 void trs80_cold_boot(void) {
@@ -394,6 +425,7 @@ void trs80_start(const trs80_config_t *config) {
 	f_value = 0; // z80pack's own speed limit: the runner's is used
 	trs80_memory_init(config);
 	trs80_keyboard_init();
+	trs80_uart_init();
 	init_cpu();
 	trs80_cold_boot();
 }

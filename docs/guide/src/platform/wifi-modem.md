@@ -7,7 +7,7 @@ footprint, running [Zimodem](https://github.com/bozimmerman/Zimodem) on its
 DCD and DTR. This page is the module and its wiring; what the terminal and
 the Z80 CP/M machine do with it (the start-up, the Modem panel, writing its
 firmware, calls) is on the terminal's [WiFi modem](../terminal/wifi-modem.md)
-page.
+page; the TRS-80 does the same ([Serial port and printer](../trs80/serial.md#the-wifi-modem)).
 
 Sources: `boards/frankless.h` (the wiring), `src/platform/modem_lines.c`
 (the pins), `lib/zimodem` (the Zimodem build for it).

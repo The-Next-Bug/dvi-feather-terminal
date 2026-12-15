@@ -71,7 +71,6 @@ screen_stash_t stash;
 bool term_started;
 bool key_pressed;
 bool keys_held;
-bool modem_owns_line; // modem_glue.c's start-up has the terminal UART
 
 settings_t settings;
 settings_colors_t colors;
