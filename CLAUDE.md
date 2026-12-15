@@ -335,8 +335,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   tests use them, and the program installs them with its disks, but loads
   them from the card as any ROM (a 4P's boot ROM perhaps later). LDOS and
   LS-DOS are its built-in disks
-  (`lib/misosys`, as distributed, MODELA/III too); the ROMs are installed
-  beside them. The disk
+  (`lib/misosys`, as distributed, MODELA/III too), with GAMES, an LDOS data
+  disk `tools/trs80disk.py ldos` makes of Misosys's games (Model III mode);
+  the ROMs are installed beside them. The disk
   controller is `wd1793.c`: portable, driven by one timer the machine gives
   it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
   a transfer: keep that cheap too. No test uses free running for now: it is

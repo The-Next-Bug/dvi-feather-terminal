@@ -10,7 +10,7 @@ hold ctrl+alt+del 2100
 key d
 key i
 run 2000
-expect "Installed: 2 disks written, 0 already there"
+expect "Installed: 3 disks written, 0 already there"
 key esc
 key w
 wait "Date MM/DD/YY ?" 6000
