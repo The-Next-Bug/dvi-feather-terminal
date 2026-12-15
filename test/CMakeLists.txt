@@ -153,7 +153,8 @@ add_dependencies(test_demobox demobox_roms)
 # The harness (test/harness, bd c0e.10.4): any machine in the shell run by a
 # script; its tests, and the command with the machines' own scripts.
 add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
@@ -177,7 +178,7 @@ add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/tr
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
 # With the real ROM (lib/trs80-roms).
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
-foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install)
+foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard)
   add_test(NAME harness_trs80_${_t}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
 endforeach()

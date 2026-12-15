@@ -345,6 +345,14 @@ void trs80_key(void *ctx, const key_event_t *ev) {
 	}
 }
 
+void trs80_keyboard_keys(uint8_t rows[8]) {
+	memcpy(rows, k.wanted, sizeof k.wanted);
+}
+
+void trs80_keyboard_clear(void) {
+	trs80_keyboard_init();
+}
+
 void trs80_key_row(unsigned row, uint8_t down) {
 	k.rows[row] = k.wanted[row] = down;
 }

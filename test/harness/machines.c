@@ -110,6 +110,7 @@ static const optionpanel_program_t trs80_options = {
 	.video = trs80_guest, \
 	.status = model4_status_shown, \
 	.options = &trs80_options, \
+	.page = &model4_keys_page, \
 	.power_on = trs80_power_on, \
 	.run = trs80_pass, \
 	.key = trs80_key, \

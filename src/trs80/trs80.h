@@ -36,10 +36,18 @@ void trs80_cold_boot(void);
 void trs80_run(uint32_t max_us);
 
 // A USB key goes down or up (hidkeys.h's key_event_fn). Between runs. Keys go
-// by what they type on a US keyboard; Esc is Break, Home and Num Lock
-// Clear, Backspace left. The program sees the changes one after the other,
+// by what they type on a US keyboard; Esc is Break, Home, Num Lock and Alt
+// Clear, Backspace left (the guide's trs80/keyboard.md has them all). The program sees the changes one after the other,
 // each when it has had time to see the last (trs80_keyboard.c).
 void trs80_key(void *ctx, const key_event_t *ev);
+
+// The keys as they are, as the matrix's 8 rows (a bit set: down), which the
+// program sees once it has had time to: for a page showing them.
+void trs80_keyboard_keys(uint8_t rows[8]);
+
+// Every key let go and the changes the program has not seen forgotten: after
+// such a page, which had the keys while the machine stood still.
+void trs80_keyboard_clear(void);
 
 // The picture, as the program set it last.
 typedef struct {

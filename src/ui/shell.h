@@ -45,6 +45,11 @@
 // other ROMs are loaded, and the machine booted cold, when it closes. ROMs
 // once loaded stay otherwise: a card changed later needs none.
 //
+// A program may have a page of its own in the menu (shell_page_t), such as
+// the TRS-80's keyboard: it covers the rows above the status line and has
+// every key event as it comes, Esc too, until F12 or Pause goes back to the
+// menu. The guest stands still meanwhile, as under the menu.
+//
 // Portable C, host-tested (test_shell): the board is a shell_platform_t,
 // shell_board.h's on the boards. Core 0's, from the main loop; cold code
 // (ld/).
@@ -67,9 +72,9 @@
 #define SHELL_START_CRASH_ROW 7 // and the row below it
 #define SHELL_START_HARDWARE_ROW 10 // what was found, to above the status line
 #define SHELL_FW_TOP 9 // the firmware and disk panels' boxes, to above the status line
-#define SHELL_MENU_TOP 11 // the menu's box
+#define SHELL_MENU_TOP 9 // the menu's box
 #define SHELL_MENU_ROWS 7
-#define SHELL_MENU_MACHINE_ROWS 13 // at most, with a machine's entries
+#define SHELL_MENU_MACHINE_ROWS 14 // at most, with a machine's entries and a page
 
 // The board, as the shell sees it.
 typedef struct {
@@ -114,6 +119,19 @@ typedef struct {
 	bool hot_keys;
 } shell_machine_t;
 
+// A program's page, from its menu (above). Each is called from shell_poll
+// but key, which is called inside usbkbd_poll.
+typedef struct {
+	char letter;      // its key in the menu, lower case
+	const char *line; // its menu line: " K  ..."
+	void (*open)(void);
+	void (*key)(const key_event_t *ev); // every one but F12's and Pause's downs
+	// Each pass: draw rows 0 .. rows - 1 where they changed (all of them
+	// after open).
+	void (*draw)(screen_t *s, unsigned rows);
+	void (*close)(void);
+} shell_page_t;
+
 typedef struct {
 	screen_t *screen;   // 80 columns at least
 	const char *title;  // the start screen's first line, e.g. "keyview: USB key events on <board>"
@@ -138,6 +156,7 @@ typedef struct {
 	void (*uncover)(void);
 	const shell_machine_t *machine; // NULL: no disks, the card left alone
 	const optionpanel_program_t *options; // its settings, V in the menu; NULL: none
+	const shell_page_t *page; // its page in the menu; NULL: none
 } shell_config_t;
 
 typedef enum {
@@ -148,6 +167,7 @@ typedef enum {
 	SHELL_MENU,   // the menu over the guest
 	SHELL_DISKS,  // the mount panel, from the menu
 	SHELL_OPTIONS, // the program's settings, likewise
+	SHELL_PAGE,    // the program's page, likewise
 	SHELL_GUEST,  // the guest has the keys
 } shell_mode_t;
 

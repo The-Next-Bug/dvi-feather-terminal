@@ -82,6 +82,7 @@ typedef struct {
 	// latter's harness_mode). power_on: read what was saved, nothing on a new
 	// board; before start.
 	const optionpanel_program_t *options;
+	const shell_page_t *page; // its page in the menu (NULL: none)
 	void (*power_on)(bool new_board);
 	// Its picture for an output of w x h pixels, bottom lines left free for
 	// the status line; after start.

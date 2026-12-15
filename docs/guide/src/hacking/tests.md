@@ -76,8 +76,9 @@ shot menu
 | `nocard` | no SD card, as at the start |
 | `disk DRIVE NAME [FORMAT]` | puts this disk of the card's in the drive; with a format, by its short name, makes it first. Before the machine is on |
 | `stick [FILE...]`, `unplug` | plugs in a USB stick with these files, pulls it out |
-| `key CHORD [N]` | presses a key, N times: `a`, `return`, `f1`, `shift+1`, `ctrl+alt+del` |
+| `key CHORD [N]` | presses a key, N times: `a`, `return`, `f1`, `kp7` (the keypad's), `shift+1`, `ctrl+alt+del` |
 | `hold CHORD MS` | holds it for MS milliseconds |
+| `down CHORD`, `up CHORD` | its keys go down and stay down, or go up |
 | `type "text"` | types the text |
 | `send "text"` | the terminal's host sends the text; `\e` in it is Escape, `\r`, `\n`, `\a` and `\\` as in C |
 | `run MS` | lets MS milliseconds pass |

@@ -1,7 +1,7 @@
 #ifndef USBNAME_H
 #define USBNAME_H
-// Names of USB HID keyboard usages (page 07h) for keyview's event lines.
-// Cold code (apps/keyview/ld/program_cold.incl): call only after
+// Names of USB HID keyboard usages (page 07h): keyview's event lines, the
+// TRS-80's keyboard page. Portable C. Cold code (ld/): call only after
 // nvflash_retime, never on core 1.
 #include <stddef.h>
 #include <stdint.h>

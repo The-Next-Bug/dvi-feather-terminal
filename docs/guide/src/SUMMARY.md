@@ -48,6 +48,10 @@
 - [F83 Forth](cpm/f83.md)
 - [WordStar 4](cpm/wordstar.md)
 
+# The TRS-80 Model 4
+
+- [Keyboard](trs80/keyboard.md)
+
 # Programming interfaces
 
 - [VT100 escape sequences](reference/vt100.md)

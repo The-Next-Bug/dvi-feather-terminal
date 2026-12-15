@@ -28,6 +28,7 @@ static shell_mode_t panel_from; // where the firmware and ROM panels were opened
 static bool started;            // the guest has started
 
 static void panel_open(shell_mode_t panel);
+static void menu_open(void);
 
 // The keys: the guest's, or the shell's side (the start screen, the menu,
 // the panels), whose keys the VT100 encoder makes bytes of for
@@ -41,6 +42,7 @@ static panel_keys_t menu_decoder;
 static bool menu_requested; // the escape fired, or a hot key
 static bool menu_dismissed; // the hot key again
 static bool reset_requested; // a hot key's
+static bool page_left; // F12 or Pause on the program's page
 
 static void menu_output(void *ctx, const uint8_t *data, size_t len) {
 	(void)ctx;
@@ -56,7 +58,20 @@ static void menu_output(void *ctx, const uint8_t *data, size_t len) {
 
 static void on_menu_key(void *ctx, const key_event_t *ev) {
 	(void)ctx;
-	vtkeys_key(&menu_keys, ev, &menu_modes);
+	if (mode != SHELL_PAGE) {
+		vtkeys_key(&menu_keys, ev, &menu_modes);
+	} else if (ev->down && (ev->usage == KEYROUTE_USAGE_F12 || ev->usage == KEYROUTE_USAGE_PAUSE)) {
+		page_left = true;
+	} else {
+		cfg->page->key(ev);
+	}
+}
+
+// Between the menu and the page: no key held or repeating for either, no
+// byte left over.
+static void menu_keys_reset(void) {
+	vtkeys_init(&menu_keys, menu_output, NULL);
+	menu_head = menu_tail = 0;
 }
 
 static void on_escape(void *ctx) {
@@ -446,6 +461,9 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 			lines[n++] = " C  cold boot: the machine as from power-on";
 		}
 	}
+	if (cfg->page) {
+		lines[n++] = cfg->page->line;
+	}
 	if (cfg->options) {
 		lines[n++] = options_changed() ? " F10 or S  save the settings: not saved yet" : " F10 or S  save the settings";
 	}
@@ -599,6 +617,31 @@ static void options_action(optionpanel_action_t a) {
 	if (a != OPTIONPANEL_NONE) {
 		options_draw();
 	}
+}
+
+// ---- the program's page: every row above the status line
+
+static void page_open(void) {
+	mode = SHELL_PAGE;
+	page_left = false;
+	menu_keys_reset();
+	clear_rows(0, SHELL_STATUS_ROW - 1);
+	cover(0, SHELL_STATUS_ROW);
+	cfg->page->open();
+}
+
+static void page_service(void) {
+	if (!page_left) {
+		cfg->page->draw(cfg->screen, SHELL_STATUS_ROW);
+		return;
+	}
+	cfg->page->close();
+	menu_keys_reset();
+	clear_rows(0, SHELL_STATUS_ROW - 1);
+	if (cfg->uncover) {
+		cfg->uncover(); // the guest's rows above the menu
+	}
+	menu_open();
 }
 
 // The firmware or the ROM panel, from the menu, the start screen or the
@@ -758,6 +801,10 @@ static void menu_service(panel_key_t key, uint8_t c) {
 		}
 		break;
 	default:
+		if (cfg->page && c == cfg->page->letter) {
+			page_open();
+			return;
+		}
 		break;
 	}
 	menu_draw();
@@ -884,7 +931,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 	cfg = config;
 	plat = platform;
 	menu_head = menu_tail = 0;
-	menu_requested = menu_dismissed = reset_requested = reset_due = fw_work = false;
+	menu_requested = menu_dismissed = reset_requested = reset_due = fw_work = page_left = false;
 	menu_message = NULL;
 	fw_platform.stick = plat->stick;
 	fw_platform.running = plat->firmware;
@@ -926,7 +973,7 @@ shell_mode_t shell_poll(void) {
 	panel_key_t key = PANEL_KEY_NONE;
 	if (keyroute_menu_open(&route)) {
 		vtkeys_tick(&menu_keys, &menu_modes, now); // a held key repeats
-		if (mode != SHELL_DISKS && mode != SHELL_OPTIONS && mode != SHELL_ROM_PANEL) { // they decode their own
+		if (mode != SHELL_DISKS && mode != SHELL_OPTIONS && mode != SHELL_ROM_PANEL && mode != SHELL_PAGE) { // they decode their own
 			key = menu_key(&c, now);
 		}
 	}
@@ -944,6 +991,8 @@ shell_mode_t shell_poll(void) {
 		options_service(now);
 	} else if (mode == SHELL_ROM_PANEL) {
 		rom_panel_service(now);
+	} else if (mode == SHELL_PAGE) {
+		page_service();
 	}
 	if ((mode == SHELL_UPDATE || mode == SHELL_ROM_PANEL) && panel_from != SHELL_MENU) {
 		start_poll_status(); // the screen under the panel has that line

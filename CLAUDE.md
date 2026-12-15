@@ -364,6 +364,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `system_record_t` of its own (append-only as the terminal's); rows the
   terminal has too point at `settings_fields`, so a choice added there must be
   looked at for `without`.
+  A program's own page (`shell_page_t`, the TRS-80's keyboard on K) covers
+  every row above the status line and has the raw key events, Esc too;
+  F12 or Pause goes back to the menu.
 - **Saving settings** (rules at the top of `panel.h`, bd c0e.12.3): only the
   main page writes flash, SET-UP's (`setup.c`) or the shell's menu, by F10 or
   S; left with changes it asks (`setup_t.opened` is what it compares with). So

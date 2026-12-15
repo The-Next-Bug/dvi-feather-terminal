@@ -226,6 +226,7 @@ static const optionpanel_program_t program = {
 	.display = 0, .set_display = set_display, .save = save,
 };
 static const optionpanel_program_t *options; // start's
+static const shell_page_t *page;              // start's too
 
 static void start(const shell_machine_t *m) {
 	static shell_config_t config;
@@ -233,7 +234,7 @@ static void start(const shell_machine_t *m) {
 		.screen = &screen, .title = "the test", .menu_title = "test menu", .menu_note = " The note.",
 		.starts_now = "Any other key starts it now.", .countdown = "It starts in %u s.", .box_bg = 4,
 		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
-		.machine = m, .options = options,
+		.machine = m, .options = options, .page = page,
 	};
 	clock_ms = 1000;
 	keyboards = 1;
@@ -415,6 +416,81 @@ static void test_hot_keys(void) {
 	CHECK_EQ(mode, SHELL_MENU);
 }
 
+// ---- a program's page: every key event but F12's and Pause's downs
+
+static unsigned page_opens, page_closes, page_downs, page_draws;
+static uint8_t page_last; // the last usage it had
+
+static void page_open(void) {
+	++page_opens;
+}
+
+static void page_key(const key_event_t *ev) {
+	page_last = ev->usage;
+	page_downs += ev->down;
+}
+
+static void page_draw(screen_t *s, unsigned rows) {
+	++page_draws;
+	CHECK_EQ(rows, SHELL_STATUS_ROW);
+	screen_puts(s, 0, 0, "The page.", 7, 0);
+}
+
+static void page_close(void) {
+	++page_closes;
+}
+
+static const shell_page_t a_page = {.letter = 'k', .line = " K  the page", .open = page_open,
+	.key = page_key, .draw = page_draw, .close = page_close};
+
+// K opens it over the whole guest; Esc is the page's, F12 goes back to the
+// menu, without a key held or left over there.
+static void test_page(void) {
+	static shell_machine_t hot;
+	hot = machine;
+	hot.hot_keys = true;
+	make_card(true);
+	card_in = true;
+	page = &a_page;
+	page_opens = page_closes = page_downs = page_draws = 0;
+	start(&hot);
+	key(RETURN);
+	hold_escape();
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 3); // all but M and V
+	CHECK(shown(" K  the page"));
+	guest_keys = 0; // the escape's chord was the guest's
+	type("k");
+	CHECK_EQ(mode, SHELL_PAGE);
+	CHECK_EQ(page_opens, 1);
+	CHECK_EQ(covered_top, 0);
+	CHECK_EQ(covered_rows, SHELL_STATUS_ROW);
+	CHECK(shown("The page.") && !shown("test menu"));
+	CHECK(page_draws > 0);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_PAGE);
+	type("aw"); // not the menu's W
+	CHECK_EQ(mode, SHELL_PAGE);
+	CHECK_EQ(page_downs, 3);
+	CHECK_EQ(page_last, 0x1a);
+	CHECK_EQ(resets, 0);
+	CHECK_EQ(guest_keys, 0);
+	key(KEYROUTE_USAGE_F12);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(page_closes, 1);
+	CHECK_EQ(page_downs, 3);
+	CHECK(shown("test menu") && !shown("The page."));
+	CHECK_EQ(covered_top, SHELL_MENU_TOP);
+	CHECK(uncovers > 0);
+	type("k"); // again, and Pause leaves it too
+	CHECK_EQ(page_opens, 2);
+	key(KEYROUTE_USAGE_PAUSE);
+	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(page_closes, 2);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
+	page = NULL;
+}
+
 // V: the program's settings, with a machine or without.
 static void test_options(void) {
 	make_card(true);
@@ -498,7 +574,7 @@ static void test_machine_card(void) {
 
 	// The menu, with the machine's entries.
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 3);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 4); // no M, V or page
 	CHECK(!shown(" M  "));
 	CHECK(shown(" D  the disks") && shown(" W  reset the machine") && shown(" C  cold boot") &&
 		!shown(" S  ") && shown(" U  update") && shown("The note."));
@@ -517,7 +593,7 @@ static void test_machine_card(void) {
 	start(&plain_machine);
 	key(RETURN);
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 4);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 5);
 	CHECK(!shown(" C  cold boot"));
 	type("c");
 	CHECK_EQ(mode, SHELL_MENU);
@@ -948,7 +1024,7 @@ static void start_with_roms(void) {
 static void test_rom_panel(void) {
 	start_with_roms();
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 2);
+	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 3); // no V or page
 	CHECK(shown(" M  the ROMs"));
 	type("m");
 	CHECK_EQ(mode, SHELL_ROM_PANEL);
@@ -1302,6 +1378,7 @@ static void test_rom_copy_no_card(void) {
 int main(void) {
 	RUN(test_plain_guest);
 	RUN(test_hot_keys);
+	RUN(test_page);
 	RUN(test_options);
 	RUN(test_options_asked);
 	RUN(test_machine_card);

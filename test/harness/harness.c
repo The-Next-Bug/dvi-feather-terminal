@@ -314,7 +314,7 @@ static void power_on(void) {
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
 		.box_bg = settings_colors(&settings).status_bg, .guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
-		.options = machine->options,
+		.options = machine->options, .page = machine->page,
 	};
 	if (machine->power_on) {
 		machine->power_on(new_board);
@@ -589,6 +589,8 @@ static const struct {
 	{"capslock", 0x39}, {"printscreen", 0x46}, {"scrolllock", 0x47}, {"pause", 0x48}, {"insert", 0x49},
 	{"home", 0x4a}, {"pageup", 0x4b}, {"del", 0x4c}, {"delete", 0x4c}, {"end", 0x4d}, {"pagedown", 0x4e},
 	{"right", 0x4f}, {"left", 0x50}, {"down", 0x51}, {"up", 0x52}, {"numlock", 0x53},
+	{"kp1", 0x59}, {"kp2", 0x5a}, {"kp3", 0x5b}, {"kp4", 0x5c}, {"kp5", 0x5d}, {"kp6", 0x5e},
+	{"kp7", 0x5f}, {"kp8", 0x60}, {"kp9", 0x61}, {"kp0", 0x62},
 	{"ctrl", 0xe0}, {"shift", 0xe1}, {"alt", 0xe2}, {"gui", 0xe3},
 	{"rctrl", 0xe4}, {"rshift", 0xe5}, {"ralt", 0xe6}, {"rgui", 0xe7},
 };
@@ -694,6 +696,32 @@ static bool do_hold(char **words, unsigned n) {
 		return false;
 	}
 	press(keys, n, ms);
+	return true;
+}
+
+// The chord's keys go down and stay down (a picture of them held), or up, in
+// the other order.
+static bool do_down(char **words, unsigned n) {
+	uint8_t keys[CHORD_KEYS];
+	if (!chord(words[0], keys, &n)) {
+		return false;
+	}
+	for (unsigned i = 0; i < n; ++i) {
+		key_event(keys[i], true);
+	}
+	run_ms(PRESS_MS);
+	return true;
+}
+
+static bool do_up(char **words, unsigned n) {
+	uint8_t keys[CHORD_KEYS];
+	if (!chord(words[0], keys, &n)) {
+		return false;
+	}
+	while (n) {
+		key_event(keys[--n], false);
+	}
+	run_ms(PRESS_MS);
 	return true;
 }
 
@@ -899,6 +927,8 @@ static const struct {
 	{"unplug", 0, 0, false, do_unplug},
 	{"key", 1, 2, true, do_key},
 	{"hold", 2, 2, true, do_hold},
+	{"down", 1, 1, true, do_down},
+	{"up", 1, 1, true, do_up},
 	{"type", 1, 1, true, do_type},
 	{"send", 1, 1, true, do_send},
 	{"run", 1, 1, true, do_run},

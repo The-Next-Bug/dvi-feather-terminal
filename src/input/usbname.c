@@ -1,5 +1,6 @@
 // Names of USB HID keyboard usages (page 07h, HID Usage Tables 1.5,
-// section 10), for keyview's event lines. Cold code: in flash.
+// section 10), for keyview's event lines and the TRS-80's keyboard page.
+// Cold code: in flash.
 #include "usbname.h"
 
 #include <string.h>

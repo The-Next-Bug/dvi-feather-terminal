@@ -150,6 +150,7 @@ static shell_config_t shell = {
 	.uncover = machine_uncover,
 	.machine = &model4_machine,
 	.options = &options,
+	.page = &model4_keys_page,
 };
 
 // Once both records are read.

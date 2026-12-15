@@ -494,10 +494,11 @@ machine, `apps/trs80/model4.c` its ROM, disks and settings for the shell,
 PROGRAMS=trs80 scripts/build.sh
 ```
 
-writes `trs80.uf2`. The ROM is not ours to give: the 14,336 bytes of a
+writes `trs80.uf2`. It loads its ROM from the SD card: the 14,336 bytes of a
 Model 4 (CRC-32 1a92d54d) or a Model III (bddbf843), as `MODEL4.ROM` in a
-directory `/TRS80` on the SD card. Without it the program says what is
-missing, and **M** there copies it from a USB stick.
+directory `/TRS80`. Without it the program says what is missing: **D** there
+installs the built-in disks with both ROMs (`MODEL4.ROM`, `MODEL3.ROM`), and
+**M** copies another from a USB stick.
 
 Its four drives take DMK images from the same directory, which **D** in the
 menu puts in. **I** there installs the two systems that are built in:
@@ -535,18 +536,10 @@ by the system. The machine starts from drive 0, when it is switched on or with
 on to BASIC, until the next reset.
 
 In the ROM's BASIC, at `Cass ?` and `Memory Size?` press Return. Keys go by
-what they type on a US keyboard; the others are
-
-| PC | TRS-80 |
-|---|---|
-| Esc | Break |
-| Home, Num Lock | Clear |
-| Backspace, Tab | left and right arrow |
-| Caps Lock, Ctrl, F1-F3 | the Model 4's |
-| Shift + keypad 0 | Shift+0, the Model III's small letters |
-| F11 | the orange reset button: the ROM starts again, the RAM stays |
-| F12, Pause | the menu: settings, reset, cold boot, ROM, update; again closes it |
-| Ctrl+Alt+Del, held 2 s | the menu too |
+what they type on a US keyboard; Esc is BREAK, Home, Num Lock and Alt are
+CLEAR, F11 the reset button and F12 the menu. [The TRS-80's
+keyboard](../trs80/keyboard.md) has them all, and **K** in the menu shows the
+Model 4's keyboard with the keys the machine sees lit.
 
 **V** in the menu opens the settings, kept in flash apart from the
 terminal's. Left, Right or Space change a row, at once in the picture above;

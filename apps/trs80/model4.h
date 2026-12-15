@@ -18,6 +18,7 @@
 
 extern const drives_config_t model4_disks;   // for drives_init
 extern const shell_machine_t model4_machine; // for shell_config_t
+extern const shell_page_t model4_keys_page;  // its keyboard (model4_keys.c), for shell_config_t
 
 // The settings, a byte each, as kept in flash: append only, as the values,
 // none of which may be 0xff (nothing saved).
