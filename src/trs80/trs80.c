@@ -207,7 +207,9 @@ static void on_speed(void) {
 
 void trs80_set_speed(uint32_t khz) {
 	set_khz = khz;
-	on_speed();
+	if (m.runner.cpu) { // else the start's reset takes it
+		on_speed();
+	}
 }
 
 static void mode_out(BYTE data) {
