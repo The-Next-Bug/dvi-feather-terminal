@@ -98,26 +98,61 @@ void harness_restart(void) {
 	restarting = true; // once the pass is over
 }
 
-static const firmware_id_t identity = {.name = "harness", .version = "v0", .board = "host"};
+static const firmware_id_t identity = {.flags = FIRMWARE_ID_UPDATES, .name = "harness", .version = "v0", .board = "host"};
+
+// A firmware file, as the update sees it: on the host a text file standing
+// for a UF2 (test/harness/files/FW*.UF2), "harness-uf2 NAME VERSION BOARD",
+// then "noupdates" for a firmware that cannot update itself or "badstage"
+// for one whose writing fails. Staged in four steps; installed, the board
+// restarts.
+#define FAKE_UF2 "harness-uf2 "
 
 static bool check(const char *path, firmware_id_t *id, char *info, size_t n) {
-	(void)path;
-	(void)id;
-	snprintf(info, n, "The host cannot be updated");
-	return false;
+	FIL f;
+	char text[160] = "";
+	UINT got = 0;
+	if (f_open(&f, path, FA_READ) != FR_OK) {
+		snprintf(info, n, "cannot be read");
+		return false;
+	}
+	f_read(&f, text, sizeof text - 1, &got);
+	f_close(&f);
+	text[got] = '\0';
+	char name[sizeof id->name], version[sizeof id->version], board[sizeof id->board], flags[16] = "";
+	if (strncmp(text, FAKE_UF2, strlen(FAKE_UF2)) != 0 ||
+		sscanf(text + strlen(FAKE_UF2), "%23s %31s %39s %15s", name, version, board, flags) < 3) {
+		snprintf(info, n, "not a UF2 file");
+		return false;
+	}
+	*id = (firmware_id_t){.flags = strcmp(flags, "noupdates") == 0 ? 0 : FIRMWARE_ID_UPDATES};
+	snprintf(id->name, sizeof id->name, "%s", name);
+	snprintf(id->version, sizeof id->version, "%s", version);
+	snprintf(id->board, sizeof id->board, "%s", board);
+	return true;
 }
 
 static bool stage(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
 	char *info, size_t n) {
-	(void)path;
-	(void)progress;
-	(void)ctx;
-	(void)info;
-	(void)n;
-	return false;
+	FIL f;
+	char text[160] = "";
+	UINT got = 0;
+	if (f_open(&f, path, FA_READ) == FR_OK) {
+		f_read(&f, text, sizeof text - 1, &got);
+		f_close(&f);
+	}
+	text[got] = '\0';
+	for (uint32_t done = 0; done <= 4; ++done) {
+		if (done == 2 && strstr(text, "badstage")) {
+			snprintf(info, n, "the flash did not take it at 512 KB");
+			return false;
+		}
+		progress(ctx, done * 256 * 1024, 4 * 256 * 1024);
+	}
+	return true;
 }
 
 static void commit(void) {
+	harness_restart();
 }
 
 static const shell_platform_t host = {
@@ -526,7 +561,7 @@ static bool do_card(char **words, unsigned n) {
 	}
 	const char *dir = ""; // a program's files
 	bool ok = format_volume(0, "", CARD_SECTORS, FM_FAT32, &card_fs);
-	if (!machine->program) {
+	if (!machine->program && machine->disks) { // keyview has no drives
 		if (!on) {
 			drives_init(machine->disks);
 		}

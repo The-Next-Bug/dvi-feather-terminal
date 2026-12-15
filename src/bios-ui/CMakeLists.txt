@@ -1,13 +1,16 @@
 # bios-ui (bd o62.1; docs/ideas/bios-setup.md sections 3 and 4): the set-up
 # frame every firmware shares, as a PC BIOS has it: the tabs and panes
 # (bios.c), the key decoder every set-up screen uses (bios_keys.c), and the
-# platform's widgets (w_*.c). Portable and cold: the firmware keeps it in
+# platform's widgets (w_*.c) with the flows behind them (fwflow.c: the
+# firmware update). Portable and cold: the firmware keeps it in
 # flash.
 add_library(dvt_bios_ui STATIC
   bios.c
   bios_keys.c
+  fwflow.c
+  w_firmware.c
   w_main.c
 )
 target_include_directories(dvt_bios_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_bios_ui PUBLIC dvt_screen dvt_settings)
+target_link_libraries(dvt_bios_ui PUBLIC dvt_screen dvt_settings fatfs)
 dvt_compile_options(dvt_bios_ui)

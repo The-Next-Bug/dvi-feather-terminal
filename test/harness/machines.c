@@ -196,7 +196,7 @@ static void keyview_key(void *ctx, const key_event_t *ev) {
 
 static const harness_machine_t keyview = {
 	.name = "keyview",
-	.files = ".",
+	.files = HARNESS_FILES, // the firmware files (FW*.UF2)
 	.start = keyview_switch_on,
 	.run = keyview_run,
 	.key = keyview_key,

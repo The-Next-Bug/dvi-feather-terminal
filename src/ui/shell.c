@@ -755,11 +755,15 @@ static bios_board_t bios_board_info;
 
 static void restart(void);
 
+static void bios_show(void) {
+	plat->show(cfg->screen);
+}
+
 static void bios_start(void) {
 	mode = SHELL_BIOS;
 	keyroute_menu(&route, true, plat->now()); // the escape did already
 	cover(0, BIOS_ROWS);
-	bios_board_info = (bios_board_t){.firmware = plat->firmware};
+	bios_board_info = (bios_board_t){.firmware = plat->firmware, .update = &fw_platform, .show = bios_show};
 	bios_open(&bios, cfg->bios, &(bios_host_t){.screen = cfg->screen, .fg = PALETTE_TEXT, .bg = PALETTE_BACKGROUND,
 		.dim = PALETTE_DIM, .bar_fg = cfg->box_fg, .bar_bg = cfg->box_bg, .board = &bios_board_info});
 }
@@ -780,6 +784,9 @@ static void bios_service(uint32_t now) {
 	}
 	if (mode == SHELL_BIOS) {
 		bios_event(bios_tick(&bios, now));
+	}
+	if (mode == SHELL_BIOS) {
+		bios_event(bios_poll(&bios)); // the widgets' slow work: never inside the USB stack
 	}
 }
 

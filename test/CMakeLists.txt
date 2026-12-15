@@ -161,7 +161,7 @@ target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} 
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80
   ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
-  TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms")
+  TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms" HARNESS_FILES="${CMAKE_CURRENT_LIST_DIR}/harness/files")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
 # dvt_trs80 before dvt_ui, which brings dvt_machine: both have z80pack's CPU,

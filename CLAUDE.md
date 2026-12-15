@@ -284,7 +284,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   when the file is another firmware or for another board. Never change its
   layout or rename a program. A guest's own settings: `system_record_t`
   (system.h) over `record.c`.
-- Firmware update (SET-UP's U, `src/ui/fwpanel.c`, `src/platform/fwupdate.c`):
+- Firmware update (SET-UP's U, `src/ui/fwpanel.c` over `src/bios-ui/fwflow.c`,
+  bios-ui's `w_firmware.c`, `src/platform/fwupdate.c`):
   FIRMWARE.UF2 from the card or a stick is checked (`src/settings/uf2.c`),
   staged, CRC-verified, renamed FIRMWARE.OLD, then copied over the image
   with interrupts off for good, reading nothing from the old image.

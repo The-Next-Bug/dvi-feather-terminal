@@ -322,10 +322,11 @@ choice, **Return** runs an action or opens a sub-pane, **Esc** goes back
 (and leaves, asking first if something changed), **F9** loads the
 defaults and **F10** saves and leaves. It has the **Main** tab (the
 firmware, its version and board) and **Exit** (save, discard, defaults,
-restart the board); the platform's widgets are added to it one by one.
-Its saves keep the changes until it restarts: nothing is written to flash
-yet. The firmware update is on the start screen: restart from Exit and
-press U there.
+restart the board, clear all saved settings, which is only a restart until
+the settings store comes, and **Update the firmware**: the update as a
+sub-pane, the same as the start screen's U); the platform's widgets are
+added to it one by one. Its saves keep the changes until it restarts:
+nothing is written to flash yet.
 
 The keys are routed by `src/input/keyroute.c`, which a program that runs
 a guest (an emulated machine) shares: it gives the key events either to

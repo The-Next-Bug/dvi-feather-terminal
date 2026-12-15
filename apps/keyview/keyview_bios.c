@@ -8,6 +8,7 @@
 
 static const bios_widget_t *const widgets[] = {
 	&bios_main_widget,
+	&bios_firmware_widget,
 };
 
 static bool save(bios_t *b) {
@@ -21,4 +22,5 @@ const bios_config_t keyview_bios = {
 	.n = sizeof widgets / sizeof widgets[0],
 	.save = save,
 	.save_note = "keyview keeps the changes until it restarts: they are not stored yet.",
+	.clear_all = true, // only a restart until the settings store (bd o62.7)
 };

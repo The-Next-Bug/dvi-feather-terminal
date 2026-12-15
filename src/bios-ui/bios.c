@@ -85,7 +85,11 @@ static unsigned view(const bios_t *b, bios_line_t lines[BIOS_LINES_MAX]) {
 		add_pane(b, b->level[b->depth].widget, pane, lines, &n);
 		return n;
 	}
-	for (unsigned i = 0; i <= b->config->n; ++i) {
+	// The Exit tab has the frame's own rows first, the widgets put there
+	// (the firmware update) after them.
+	const bool exit_tab = b->tab == BIOS_TAB_EXIT;
+	for (unsigned k = 0; k <= b->config->n; ++k) {
+		const unsigned i = !exit_tab ? k : k ? k - 1 : b->config->n;
 		const bios_widget_t *w = widget(b, i);
 		if (w->tab != b->tab || !present(b, i)) {
 			continue;
@@ -194,6 +198,26 @@ const bios_board_t *bios_board(const bios_t *b) {
 
 void bios_message(bios_t *b, const char *text) {
 	b->message = text;
+}
+
+void bios_ask(bios_t *b, const bios_widget_t *w, const char *question, uint8_t id) {
+	b->asking = BIOS_ASK_WIDGET;
+	b->ask_widget = w;
+	b->ask_text = question;
+	b->ask_id = id;
+}
+
+// The sub-panes from the top down to depth to are left: their widgets are
+// told.
+static void levels_leave(bios_t *b, unsigned to) {
+	while (b->depth > to) {
+		const bios_widget_t *w = widget(b, b->level[b->depth].widget);
+		const bios_pane_t *pane = b->level[b->depth].pane;
+		--b->depth;
+		if (w->pane_open) {
+			w->pane_open(b, w, pane, false);
+		}
+	}
 }
 
 // ---- the working structs
@@ -317,7 +341,7 @@ static void tab_step(bios_t *b, int step) {
 		t = (t + BIOS_TABS + (unsigned)step) % BIOS_TABS;
 	} while (!bios_tab_shown(b, (bios_tab_t)t));
 	b->tab = (uint8_t)t;
-	b->depth = 0;
+	levels_leave(b, 0);
 	level_open(b);
 }
 
@@ -478,6 +502,10 @@ static bios_event_t enter(bios_t *b, const bios_line_t *l, const bios_field_t *f
 		b->level[b->depth].widget = l->widget;
 		b->level[b->depth].pane = f->pane;
 		level_open(b);
+		if (w->pane_open) {
+			w->pane_open(b, w, f->pane, true);
+			settle(b);
+		}
 	}
 	return BIOS_EVENT_NONE;
 }
@@ -486,6 +514,15 @@ static bios_event_t answer(bios_t *b, panel_key_t key, uint8_t c) {
 	const bool yes = key == PANEL_KEY_BYTE && (c == 'y' || c == 'Y');
 	const bool no = key == PANEL_KEY_BYTE && (c == 'n' || c == 'N');
 	const bios_ask_t asked = b->asking;
+	if (asked == BIOS_ASK_WIDGET && yes) {
+		b->asking = BIOS_ASK_NONE;
+		const bios_widget_t *w = b->ask_widget;
+		if (w->action) {
+			w->action(b, w, b->ask_id);
+		}
+		settle(b);
+		return BIOS_EVENT_NONE;
+	}
 	if (key == PANEL_KEY_ESCAPE || (no && asked != BIOS_ASK_SAVE)) {
 		b->asking = BIOS_ASK_NONE;
 		return BIOS_EVENT_NONE;
@@ -528,7 +565,7 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 		if (b->editing) {
 			b->editing = false;
 		} else if (b->depth) {
-			--b->depth;
+			levels_leave(b, b->depth - 1u);
 			settle(b);
 		} else {
 			return leave(b);
@@ -599,6 +636,8 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 static bios_event_t done(bios_t *b, bios_event_t event) {
 	if (event == BIOS_EVENT_NONE) {
 		draw_all(b);
+	} else {
+		levels_leave(b, 0); // set-up is over
 	}
 	return event;
 }
@@ -610,6 +649,21 @@ bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms) {
 
 bios_event_t bios_tick(bios_t *b, uint32_t now_ms) {
 	return panel_keys_tick(&b->keys, now_ms) ? done(b, key_event(b, PANEL_KEY_ESCAPE, 0x1b)) : BIOS_EVENT_NONE;
+}
+
+bios_event_t bios_poll(bios_t *b) {
+	bool worked = false;
+	for (unsigned i = 0; i < b->config->n; ++i) {
+		const bios_widget_t *w = widget(b, i);
+		if (w->poll && present(b, i) && w->poll(b, w)) {
+			worked = true;
+		}
+	}
+	if (worked) {
+		settle(b);
+		draw_all(b);
+	}
+	return BIOS_EVENT_NONE;
 }
 
 bios_event_t bios_escape(bios_t *b) {
@@ -743,6 +797,10 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 	const uint8_t fg = selected ? h->bar_fg : h->fg, bg = selected ? h->bar_bg : h->bg;
 	char value[SCREEN_MAX_COLS + 1];
 	const bool dim = value_text(b, l, f, selected, value, sizeof value);
+	if (f->kind == BIOS_FIELD_INFO && (f->flags & BIOS_WIDE)) {
+		put_text(b, 2, row, value, width, fg, bg, 0);
+		return;
+	}
 	const unsigned value_col = 3 + BIOS_NAME_WIDTH;
 	const unsigned value_width = split > value_col + 1 ? split - value_col - 1 : 0;
 	if (selected) {
@@ -799,7 +857,7 @@ static void draw_help(const bios_t *b, const bios_line_t *l) {
 	if (f && f->help) {
 		row = draw_wrapped(b, f->help, row, last_help, h->fg) + 1;
 	}
-	if (f && b->tab == BIOS_TAB_EXIT && f->id == EXIT_SAVE && b->config->save_note) {
+	if (f && widget(b, l->widget) == &exit_widget && f->id == EXIT_SAVE && b->config->save_note) {
 		row = draw_wrapped(b, b->config->save_note, row, last_help, h->fg) + 1;
 	}
 	if (f && (f->flags & BIOS_RESTARTS)) {
@@ -821,6 +879,7 @@ static void draw_message(const bios_t *b) {
 	const char *text = b->asking == BIOS_ASK_SAVE ? "Save the changes? Y / N, Esc: back"
 		: b->asking == BIOS_ASK_CLEAR ? "Clear every firmware's saved settings and restart? Y / N"
 		: b->asking == BIOS_ASK_CLEAR2 ? "Sure? Everything set up goes, on every firmware. Y / N"
+		: b->asking == BIOS_ASK_WIDGET ? b->ask_text
 		: b->message ? b->message
 		: bios_changed(b) ? "Changed: F10 saves, Esc asks."
 		: "";
@@ -856,5 +915,6 @@ static void draw_all(bios_t *b) {
 }
 
 void bios_draw(bios_t *b) {
+	settle(b);
 	draw_all(b);
 }

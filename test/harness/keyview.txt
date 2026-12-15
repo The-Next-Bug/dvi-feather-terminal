@@ -1,6 +1,8 @@
 # keyview (apps/keyview), the test bed of the set-up frame (bios-ui, bd
 # o62.1): its key events, then set-up over them by the escape, its tabs and
 # keys, and back to the events. Run by ctest; its pictures show the frame.
+# The firmware update (bd o62.2.6) takes the harness's stand-in UF2 files
+# (test/harness/files: "harness-uf2 NAME VERSION BOARD").
 machine keyview
 
 key return
@@ -19,11 +21,11 @@ absent " Display "
 shot keyview-setup-main
 key tab
 expect "Save changes and exit"
-absent "Clear all"
-absent "Firmware"
+expect "Clear all saved settings"
+expect "Update the firmware"
 shot keyview-setup-exit
 key shift+tab
-expect "Firmware"
+expect "System"
 key shift+tab
 expect "Save changes and exit"
 key down
@@ -32,16 +34,98 @@ expect "Every setting at its"
 key return
 expect "Defaults loaded"
 
-# Esc leaves: nothing changed, so no question; the events are back
-key esc
-absent "keyview set-up"
-expect "keyview: USB key events on the host"
-
-# Its restart
-hold ctrl+alt+del 2100
-key shift+tab
+# Clear all: asked twice; N, then Esc, keep everything
 key down
 key down
-key down
+expect "Erase the settings"
 key return
+expect "Clear every firmware's saved settings"
+key n
+absent "Clear every firmware's saved settings"
+key return
+key y
+expect "Sure? Everything set up goes"
+shot keyview-setup-clear
+key esc
+absent "Sure?"
+expect "keyview set-up"
+
+# The firmware update: nothing to update from
+key down
+expect "stick: this firmware's"
+key return
+expect "Firmware update"
+expect "harness v0"
+expect "No SD card or USB stick to update from"
+expect "Look again"
+shot keyview-update-none
+key esc
+expect "Update the firmware"
+
+# A stick without the file
+stick
+key return
+expect "No FIRMWARE.UF2 to install"
+expect "none in the root of the USB stick"
+key esc
+
+# One that is not a firmware
+stick FWBAD.UF2=FIRMWARE.UF2
+key return
+expect "FIRMWARE.UF2 on the USB stick cannot be installed"
+expect "not a UF2 file"
+key esc
+
+# Another firmware, for another board: said before the question; N keeps it
+stick FWOTHER.UF2=FIRMWARE.UF2
+key return
+expect "trs80 v2"
+expect "Made for                 frankless"
+expect "Not for this board (host)"
+expect "Another firmware: it takes"
+expect "Install it and restart"
+shot keyview-update-other
+key return
+expect "Install trs80 v2 in place of this firmware and restart? Y / N"
+key n
+absent "Y / N"
+expect "Install it and restart"
+
+# On both the card and the stick: the user picks
+card FWNOUPD.UF2=FIRMWARE.UF2
+key down
+expect "Look again"
+key return
+expect "FIRMWARE.UF2 is on both: install which one?"
+expect "Install the SD card's"
+expect "Install the USB stick's"
+shot keyview-update-pick
+key return
+expect "harness v1-old"
+expect "It cannot update itself"
+key esc
+expect "Update the firmware"
+
+# Writing it fails: said, nothing changed
+card FWFAIL.UF2=FIRMWARE.UF2
+unplug
+key return
+expect "harness v2"
+key return
+key y
+expect "Writing it failed (nothing was changed):"
+expect "the flash did not take it"
+shot keyview-update-failed
+key esc
+
+# This firmware's newer version, installed: the board restarts
+card FWSAME.UF2=FIRMWARE.UF2
+unplug
+key return
+expect "harness v1"
+expect "on the SD card"
+absent "another board"
+key return
+expect "Install harness v1 and restart? Y / N"
+key y
 expect "The machine starts in"

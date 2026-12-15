@@ -3,6 +3,7 @@
 #include "test.h"
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -103,7 +104,71 @@ static const bios_widget_t demo_widget = {
 	.action = demo_action,
 };
 
-static const bios_widget_t *const widgets[] = {&bios_main_widget, &demo_widget};
+// ---- a made-up widget on the Exit tab: a sub-pane with slow work, a
+// question and a wide row
+
+static unsigned tool_opened, tool_closed, tool_polls, tool_yes;
+static bool tool_busy;
+
+static const bios_field_t tool_sub_fields[] = {
+	{.kind = BIOS_FIELD_INFO, .flags = BIOS_WIDE, .id = 1},
+	{.kind = BIOS_FIELD_ACTION, .name = "Ask me", .id = 2},
+};
+static const bios_pane_t tool_sub = {.title = "Tool pane", .fields = tool_sub_fields, .n = COUNT(tool_sub_fields)};
+static const bios_field_t tool_fields[] = {
+	{.kind = BIOS_FIELD_PANE, .name = "Open the tool", .pane = &tool_sub},
+};
+
+static void tool_pane_open(bios_t *bb, const bios_widget_t *w, const bios_pane_t *pane, bool open) {
+	(void)bb;
+	(void)w;
+	CHECK(pane == &tool_sub);
+	if (open) {
+		++tool_opened;
+		tool_busy = true;
+	} else {
+		++tool_closed;
+		tool_busy = false;
+	}
+}
+
+static bool tool_poll(bios_t *bb, const bios_widget_t *w) {
+	(void)bb;
+	(void)w;
+	if (!tool_busy) {
+		return false;
+	}
+	tool_busy = false;
+	++tool_polls;
+	return true;
+}
+
+static void tool_action(bios_t *bb, const bios_widget_t *w, uint8_t id) {
+	if (id == 2) {
+		bios_ask(bb, w, "Really do it? Y / N", 3);
+	} else if (id == 3) {
+		++tool_yes;
+	}
+}
+
+static void tool_info(const bios_t *bb, const bios_widget_t *w, uint8_t id, char *text, size_t n) {
+	(void)bb;
+	(void)w;
+	(void)id;
+	snprintf(text, n, "%s", tool_polls ? "A long line of text across the whole pane, from its left" : "Working...");
+}
+
+static const bios_widget_t tool_widget = {
+	.title = "Tool",
+	.tab = BIOS_TAB_EXIT,
+	.pane = {.fields = tool_fields, .n = COUNT(tool_fields)},
+	.action = tool_action,
+	.info = tool_info,
+	.pane_open = tool_pane_open,
+	.poll = tool_poll,
+};
+
+static const bios_widget_t *const widgets[] = {&bios_main_widget, &demo_widget, &tool_widget};
 
 static bool save(bios_t *b) {
 	(void)b;
@@ -127,6 +192,8 @@ static void open_bios(unsigned cols, bool clear_all) {
 	screen_init(&screen, cols, 7, 0);
 	demo_defaults(&demo);
 	applied = actions = saves = 0;
+	tool_opened = tool_closed = tool_polls = tool_yes = 0;
+	tool_busy = false;
 	save_works = true;
 	config.clear_all = clear_all;
 	now = 1000;
@@ -429,6 +496,54 @@ static void test_bios_wide(void) {
 	CHECK(shows("Save changes and exit"));
 }
 
+// A widget's sub-pane: told when it opens and closes, its slow work from
+// bios_poll, its question, its wide row; the Exit tab's own rows first.
+static void test_bios_widget_hooks(void) {
+	open_bios(80, false);
+	keys(BACKTAB);
+	CHECK(row_of("Leaving set-up") >= 0 && row_of("Leaving set-up") < row_of("Open the tool"));
+	CHECK(selected("Save changes and exit"));
+	select_row("Open the tool");
+	keys("\r");
+	CHECK_EQ(tool_opened, 1u);
+	CHECK(shows("Tool pane"));
+	CHECK(shows("Working..."));
+	CHECK(selected("Ask me"));
+	CHECK_EQ(bios_poll(&b), BIOS_EVENT_NONE);
+	CHECK_EQ(tool_polls, 1u);
+	CHECK_EQ(row_of("A long line of text across the whole pane"), BIOS_PANE_TOP + 1);
+	char text[SCREEN_MAX_COLS + 1];
+	row_text(BIOS_PANE_TOP + 1, text);
+	CHECK(strncmp(text + 2, "A long line", 11) == 0); // no name before it
+	bios_poll(&b);
+	CHECK_EQ(tool_polls, 1u); // nothing more to do
+
+	keys("\r");
+	CHECK(shows("Really do it? Y / N"));
+	keys("n");
+	CHECK(!shows("Really do it?"));
+	CHECK_EQ(tool_yes, 0u);
+	keys("\r");
+	CHECK_EQ(escape(), BIOS_EVENT_NONE); // Esc answers no, and stays
+	CHECK_EQ(tool_yes, 0u);
+	CHECK(shows("Tool pane"));
+	keys("\ry");
+	CHECK_EQ(tool_yes, 1u);
+
+	CHECK_EQ(escape(), BIOS_EVENT_NONE);
+	CHECK_EQ(tool_closed, 1u);
+	CHECK(selected("Open the tool"));
+	keys("\r");
+	keys(TAB); // another tab leaves it too
+	CHECK_EQ(tool_closed, 2u);
+	keys(BACKTAB);
+	select_row("Open the tool");
+	keys("\r");
+	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE); // and set-up closing
+	CHECK_EQ(tool_closed, 3u);
+	CHECK_EQ(tool_opened, 3u);
+}
+
 int main(void) {
 	RUN(test_bios_tabs);
 	RUN(test_bios_choices);
@@ -440,5 +555,6 @@ int main(void) {
 	RUN(test_bios_panes);
 	RUN(test_bios_exit);
 	RUN(test_bios_wide);
+	RUN(test_bios_widget_hooks);
 	return tests_done();
 }

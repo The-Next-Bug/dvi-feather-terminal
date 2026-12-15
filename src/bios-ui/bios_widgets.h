@@ -11,4 +11,8 @@
 // firmware). Nothing to change.
 extern const bios_widget_t bios_main_widget;
 
+// Firmware, on the Exit tab: the update (fwflow.h) as a sub-pane. Shown
+// where the board has one (bios_board_t's update).
+extern const bios_widget_t bios_firmware_widget;
+
 #endif

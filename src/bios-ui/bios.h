@@ -54,6 +54,7 @@
 
 #include "bios_keys.h"
 #include "firmware_id.h"
+#include "fwflow.h"
 #include "screen.h"
 
 // The tabs, in the order they are shown.
@@ -105,6 +106,7 @@ typedef enum {
 #define BIOS_RESTARTS 0x01 // takes effect only after a restart: a save with it changed restarts the board
 #define BIOS_LIVE 0x02     // shown at once: the widget's apply after each change
 #define BIOS_SPACES 0x04   // a text that takes spaces
+#define BIOS_WIDE 0x08     // an info row without its name: its text across the pane
 
 typedef struct bios_pane bios_pane_t;
 
@@ -153,11 +155,25 @@ struct bios_widget {
 	// changed since set-up opened, and put back (leaving without saving).
 	bool (*changed)(const bios_t *b, const bios_widget_t *w);
 	void (*put_back)(bios_t *b, const bios_widget_t *w);
+	// One of its sub-panes opened (open) or left: by Esc, another tab, or
+	// set-up closing.
+	void (*pane_open)(bios_t *b, const bios_widget_t *w, const bios_pane_t *pane, bool open);
+	// Slow work (the card, flash), from the main loop through bios_poll;
+	// true: it did some, and the frame is drawn again.
+	bool (*poll)(bios_t *b, const bios_widget_t *w);
 };
 
-// The board, as the platform's widgets see it (more in bd o62.2).
+// The board, as the platform's widgets see it (bd o62.2: each widget adds
+// what it needs). Filled in by the driver (the shell); the RP2350's
+// hardware behind it is bd o62.9, the harness fakes it.
 typedef struct {
 	const firmware_id_t *firmware; // the one running (NULL: not known)
+	// The firmware update (w_firmware.c), NULL: none. Its show is the
+	// widget's own.
+	const fwpanel_platform_t *update;
+	// Put the screen on the display now, during long work in a poll (NULL:
+	// the main loop does).
+	void (*show)(void);
 } bios_board_t;
 
 // A firmware's set-up.
@@ -205,6 +221,7 @@ typedef enum {
 	BIOS_ASK_SAVE,   // leaving with changes
 	BIOS_ASK_CLEAR,  // Clear all, the first time
 	BIOS_ASK_CLEAR2, // and the second
+	BIOS_ASK_WIDGET, // a widget's question (bios_ask)
 } bios_ask_t;
 
 struct bios {
@@ -219,6 +236,9 @@ struct bios {
 	} level[BIOS_DEPTH];
 	const char *message; // until the next key
 	bios_ask_t asking;
+	const bios_widget_t *ask_widget; // BIOS_ASK_WIDGET: whose, its question and its action's id on Y
+	const char *ask_text;
+	uint8_t ask_id;
 	bool editing; // an address row being typed
 	char edit[16];
 	panel_keys_t keys;
@@ -232,10 +252,13 @@ void bios_open(bios_t *b, const bios_config_t *config, const bios_host_t *host);
 bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms);
 // Call regularly: a lone ESC is the Escape key once its time is over.
 bios_event_t bios_tick(bios_t *b, uint32_t now_ms);
+// Call from the main loop: the widgets' slow work (their poll).
+bios_event_t bios_poll(bios_t *b);
 // The Escape key from elsewhere (a firmware's set-up key pressed again).
 bios_event_t bios_escape(bios_t *b);
 
-// Draw everything again (after something else was over it).
+// Draw everything again (after something else was over it, or a widget's
+// rows changed by themselves).
 void bios_draw(bios_t *b);
 
 // Whether something changed since it opened.
@@ -243,6 +266,9 @@ bool bios_changed(const bios_t *b);
 
 // For a widget's action: a message until the next key, and the board.
 void bios_message(bios_t *b, const char *text);
+// For a widget's action: ask a question (Y / N) on the message line; Y is
+// w's action(id), N or Esc nothing.
+void bios_ask(bios_t *b, const bios_widget_t *w, const char *question, uint8_t id);
 const bios_board_t *bios_board(const bios_t *b);
 
 // The tab shown, and whether a tab has anything on it.
