@@ -44,6 +44,7 @@ apart from the terminal's; left with changes not saved, the menu asks.
 | Status line | shown, hidden, or debug. It has the ROM, the text mode and the Z80's speed; as debug also core 1's longest line and the lines it was late for, and how much of core 0's stack was used |
 | Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or free running, as fast as it goes. The clock keeps its time, but programs that time with loops, games above all, run fast. **Free running, things may not work correctly**: the ROM counts loops to tell when to repeat a key, so one key press types several characters. 12 MHz is the fastest without that |
 | Blank after | minutes without a key before the signal goes off; the next key only wakes it |
+| Serial port | what the board's serial port is: the RS-232 port (ports E8-EB) or the printer, which prints through a Zimodem ([Serial port and printer](serial.md)) |
 
 Until they are saved, Display (720x480 for 720x400, which is too low),
 Colors and Blank after are the terminal's.

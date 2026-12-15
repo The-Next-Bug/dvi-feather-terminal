@@ -568,6 +568,148 @@ static void test_ports(void) {
 	CHECK(v.start == 0 && !v.wide && v.alternate);
 }
 
+// ---- the RS-232 port and the printer (bd k3o.17, k3o.18)
+
+static char line_in[64], line_out[64];
+static unsigned in_at, in_len, out_len, line_baud, line_bits, line_stops, line_calls;
+static char line_parity;
+static bool line_full; // no room on the line
+
+static bool serial_get(uint8_t *c) {
+	if (in_at == in_len) {
+		return false;
+	}
+	*c = (uint8_t)line_in[in_at++];
+	return true;
+}
+static bool serial_put(uint8_t c) {
+	if (line_full || out_len == sizeof line_out - 1) {
+		return false;
+	}
+	line_out[out_len++] = (char)c;
+	return true;
+}
+static void serial_line(unsigned baud, unsigned bits, char parity, unsigned stops) {
+	++line_calls;
+	line_baud = baud;
+	line_bits = bits;
+	line_parity = parity;
+	line_stops = stops;
+}
+static const trs80_serial_t serial = {.get = serial_get, .put = serial_put, .line = serial_line};
+
+static void arrives(const char *text) {
+	snprintf(line_in, sizeof line_in, "%s", text);
+	in_at = 0;
+	in_len = (unsigned)strlen(text);
+}
+
+// What arrives is echoed, at the rate the program set: 4800 baud, 8N1, a
+// character in 2.08 ms.
+static void test_serial_echo(void) {
+	memset(line_out, 0, sizeof line_out);
+	out_len = line_calls = 0;
+	line_full = false;
+	arrives("");
+	trs80_set_serial(&serial);
+	BOOT(
+		0x3e, 0xcc, 0xd3, 0xe9, // LD A,CC; OUT (E9),A: 4800 each way
+		0x21, 0x00, 0x90,       // LD HL,9000
+		0xdb, 0xea, 0xe6, 0x80, // 0007: IN A,(EA); AND 80
+		0x28, 0xfa,             // JR Z,0007
+		0xdb, 0xeb, 0x77, 0x23, // IN A,(EB); LD (HL),A; INC HL
+		0x47,                   // LD B,A
+		0xdb, 0xea, 0xe6, 0x40, // 0012: IN A,(EA); AND 40
+		0x28, 0xfa,             // JR Z,0012
+		0x78, 0xd3, 0xeb,       // LD A,B; OUT (EB),A
+		0x18, 0xea);            // JR 0007
+	CHECK_EQ(line_baud, 0); // the reset: the board's own line
+	run_ms(1);
+	CHECK_EQ(line_baud, 4800);
+	CHECK(line_bits == 8 && line_parity == 'N' && line_stops == 1);
+	arrives("HELLO");
+	run_ms(5);
+	CHECK(in_at >= 2 && in_at <= 3); // not faster than the line
+	run_ms(20);
+	CHECK(memcmp(ram + 0x9000, "HELLO", 5) == 0);
+	CHECK(strcmp(line_out, "HELLO") == 0);
+
+	// No room on the line: the byte waits, and the program with it.
+	line_full = true;
+	arrives("AB");
+	run_ms(20);
+	CHECK(strcmp(line_out, "HELLO") == 0);
+	CHECK_EQ(in_at, 2); // B waits in the UART meanwhile
+	line_full = false;
+	run_ms(20);
+	CHECK(strcmp(line_out, "HELLOAB") == 0);
+
+	// 7 bits, even parity, 2 stop bits; the reset puts the board's back.
+	trs80_uart_control_out(0xb8 & ~0x08); // even, 7 bits, 2 stop bits
+	CHECK(line_bits == 7 && line_parity == 'E' && line_stops == 2);
+	trs80_reset();
+	CHECK_EQ(line_baud, 0);
+	trs80_set_serial(NULL);
+}
+
+// The latch has its bits: a byte to read (5), room to send (4).
+static void test_serial_interrupts(void) {
+	trs80_set_serial(&serial);
+	arrives("");
+	BOOT(
+		0xdb, 0xea,             // IN A,(EA): the port is used
+		0xdb, 0xe0, 0x32, 0x00, 0x91, // 0002: IN A,(E0); LD (9100),A
+		0x18, 0xf9);            // JR 0002
+	run_ms(5);
+	CHECK_EQ(ram[0x9100] & 0x30, 0x20); // sent: pending (0), nothing received
+	arrives("x");
+	run_ms(5);
+	CHECK_EQ(ram[0x9100] & 0x30, 0x00);
+	CHECK_EQ(trs80_uart_data_in(), 'x');
+	run_ms(1);
+	CHECK_EQ(ram[0x9100] & 0x30, 0x20);
+	trs80_set_serial(NULL);
+	run_ms(1);
+	CHECK_EQ(ram[0x9100] & 0x30, 0x30); // no board: no interrupts
+	CHECK_EQ(trs80_uart_status_in(), 0xff);
+}
+
+static char printed[16];
+static unsigned printed_n;
+static bool printer_busy;
+
+static bool printer_ready(void) {
+	return !printer_busy;
+}
+static void printer_put(uint8_t c) {
+	printed[printed_n++ % sizeof printed] = (char)c;
+}
+static const trs80_printer_t printer = {.ready = printer_ready, .put = printer_put};
+
+// Port F8: busy while the printer is; a byte sent then is lost.
+static void test_printer(void) {
+	trs80_set_printer(&printer);
+	printed_n = 0;
+	printer_busy = false;
+	BOOT(
+		0xdb, 0xf8, 0x32, 0x00, 0x91, // 0000: IN A,(F8); LD (9100),A
+		0x3a, 0x00, 0xa0, 0xd3, 0xf8, // LD A,(A000); OUT (F8),A
+		0x76);                        // HALT
+	ram[0xa000] = 'P';
+	run_ms(1);
+	CHECK_EQ(ram[0x9100], 0x30);
+	CHECK(printed_n == 1 && printed[0] == 'P');
+	printer_busy = true;
+	trs80_reset();
+	run_ms(1);
+	CHECK_EQ(ram[0x9100], 0xb0);
+	CHECK_EQ(printed_n, 1);
+	trs80_set_printer(NULL);
+	trs80_reset();
+	run_ms(1);
+	CHECK_EQ(ram[0x9100], 0x30);
+}
+
 // ---- the real ROM
 
 static bool load_rom(void) {
@@ -659,6 +801,9 @@ int main(void) {
 	RUN(test_speed);
 	RUN(test_set_speed);
 	RUN(test_ports);
+	RUN(test_serial_echo);
+	RUN(test_serial_interrupts);
+	RUN(test_printer);
 	RUN(test_rom_to_ready);
 	return tests_done();
 }

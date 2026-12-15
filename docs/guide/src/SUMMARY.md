@@ -72,6 +72,7 @@
     - [Disks](trs80/disks.md)
     - [Menu and settings](trs80/settings.md)
     - [Keyboard](trs80/keyboard.md)
+    - [Serial port and printer](trs80/serial.md)
     - [Troubleshooting](trs80/troubleshooting.md)
 
 # Building and hacking

@@ -63,12 +63,14 @@ const drives_config_t model4_disks = {
 
 // ---- the settings
 
-uint8_t model4_settings[MODEL4_SETTINGS] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+uint8_t model4_settings[MODEL4_SETTINGS] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
 static const settings_field_t picture_field = {"Picture", 2, {1, 0}, {"stretched", "as on its tube"}, SETTINGS_PAGE_NONE};
 static const settings_field_t speed_field = {"Z80 speed", 6, {MODEL4_SPEED_OWN, 2, 4, 8, 12, MODEL4_SPEED_FREE},
 	{"the program's choice, 2 or 4 MHz", "2 MHz", "4 MHz", "8 MHz", "12 MHz", "free running: may not work correctly"},
 	SETTINGS_PAGE_NONE};
+static const settings_field_t serial_field = {"Serial port", 2, {MODEL4_SERIAL_RS232, MODEL4_SERIAL_PRINTER},
+	{"RS-232 (ports E8-EB)", "printer: IPP via Zimodem"}, SETTINGS_PAGE_NONE};
 #define TERMINALS(member) &settings_fields[offsetof(settings_t, member)]
 
 const optionpanel_field_t model4_fields[MODEL4_SETTINGS] = {
@@ -79,6 +81,7 @@ const optionpanel_field_t model4_fields[MODEL4_SETTINGS] = {
 		.without = 1u << SETTINGS_STATUS_DEBUG_USB | 1u << SETTINGS_STATUS_DEBUG_SERIAL},
 	[MODEL4_SPEED] = {&speed_field, 0},
 	[MODEL4_BLANK] = {TERMINALS(blank_after), 0},
+	[MODEL4_SERIAL] = {&serial_field, 0},
 };
 
 static bool is_choice(unsigned field, uint8_t value) {
@@ -90,6 +93,7 @@ void model4_settings_check(const settings_t *terminal) {
 		[MODEL4_DISPLAY] = terminal->display == SETTINGS_DISPLAY_720X400 ? SETTINGS_DISPLAY_720X480 : terminal->display,
 		[MODEL4_STRETCH] = 1, [MODEL4_COLORS] = terminal->colors,
 		[MODEL4_STATUS] = 1, [MODEL4_SPEED] = MODEL4_SPEED_OWN, [MODEL4_BLANK] = terminal->blank_after,
+		[MODEL4_SERIAL] = MODEL4_SERIAL_RS232,
 	};
 	for (unsigned i = 0; i < MODEL4_SETTINGS; ++i) {
 		if (!is_choice(i, model4_settings[i])) {
@@ -102,7 +106,12 @@ bool model4_status_shown(unsigned h, unsigned row_h) {
 	return model4_settings[MODEL4_STATUS] && trs80_picture_status(h, row_h);
 }
 
+static const model4_io_t *io; // model4_start's
+
 void model4_apply(unsigned h, unsigned row_h) {
+	const bool printer = model4_settings[MODEL4_SERIAL] == MODEL4_SERIAL_PRINTER;
+	trs80_set_serial(io && !printer ? io->serial : NULL);
+	trs80_set_printer(io && printer ? io->printer : NULL);
 	const uint8_t mhz = model4_settings[MODEL4_SPEED];
 	trs80_set_speed(mhz == MODEL4_SPEED_OWN ? TRS80_SPEED_OWN : mhz == MODEL4_SPEED_FREE ? TRS80_SPEED_FREE
 		: mhz == 2 ? TRS80_SLOW_KHZ : mhz == 4 ? TRS80_FAST_KHZ : mhz * 1000u);
@@ -115,7 +124,8 @@ void model4_apply(unsigned h, unsigned row_h) {
 
 // ---- the machine
 
-void model4_start(uint64_t (*clock_us)(void), uint8_t *ram, unsigned ram_kb) {
+void model4_start(uint64_t (*clock_us)(void), uint8_t *ram, unsigned ram_kb, const model4_io_t *board) {
+	io = board;
 	trs80_start(&(trs80_config_t){.clock_us = clock_us, .rom = rom, .ram = ram, .ram_kb = ram_kb});
 }
 

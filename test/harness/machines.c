@@ -35,11 +35,11 @@ static const harness_machine_t demobox = {
 static uint8_t trs80_ram[128 * 1024];
 
 static void trs80_switch_on(uint64_t (*clock_us)(void)) {
-	model4_start(clock_us, trs80_ram, 128);
+	model4_start(clock_us, trs80_ram, 128, NULL);
 }
 
 static void trs80_64_switch_on(uint64_t (*clock_us)(void)) {
-	model4_start(clock_us, trs80_ram, 64);
+	model4_start(clock_us, trs80_ram, 64, NULL);
 }
 
 static void trs80_apply(void) {

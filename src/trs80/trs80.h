@@ -60,6 +60,30 @@ typedef struct {
 } trs80_video_t;
 trs80_video_t trs80_video(void);
 
+// The RS-232 port (ports E8h-EBh, bd k3o.17) on the board's serial line.
+// Without one its ports read FFh, as on a Model 4 without the board.
+typedef struct {
+	bool (*get)(uint8_t *c); // a byte that arrived, if one has
+	bool (*put)(uint8_t c);  // send one; false: no room now (asked again later)
+	// The line the program set: baud, data bits 5-8, parity 'N', 'E' or 'O',
+	// stop bits 1 or 2; baud 0: the board's own again (a reset). NULL: the
+	// line stays as it is.
+	void (*line)(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits);
+} trs80_serial_t;
+
+// The printer (port F8h, bd k3o.18). Without one it is always ready, and
+// what it is sent is lost.
+typedef struct {
+	bool (*ready)(void);    // it would take a byte now
+	void (*put)(uint8_t c); // only when ready
+} trs80_printer_t;
+
+// The serial port and the printer, or none (NULL). They stay through a reset
+// and trs80_start; another serial port is a new UART, as after a reset.
+// Between runs, at any time.
+void trs80_set_serial(const trs80_serial_t *serial);
+void trs80_set_printer(const trs80_printer_t *printer);
+
 // The CPU's speed: the program's choice, 2.03 or 4.06 MHz (0, the default), or
 // khz whatever it chooses, or as fast as it goes. The clock's interrupts and
 // the picture's keep their rate. It stays through a reset and trs80_start.

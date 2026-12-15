@@ -1,18 +1,20 @@
 // trs80 (bd k3o.6): a TRS-80 Model 4 (src/trs80, model4.h) in the platform's
-// shell. So far it starts its ROM's BASIC, in its Model III mode, and has no
-// disks, cassette or sound.
+// shell, with its disks, its ROMs from the card, and the board's serial line
+// as its RS-232 port or its printer (serial_glue.c).
 //
 // At the start the terminal's logo (bd k3o.23), tinted by the Colors
 // setting, then the shell's start screen.
 //
 // The picture has the text rows above the status line, or, with that hidden
 // and in the modes of 480 lines, all of them: the status line then shows only
-// with the menu. It has the ROM, the text mode and the speed; as a debug line
+// with the menu. It has the ROM, the text mode and the speed, and what the
+// printer is doing; as a debug line
 // core 1's longest line and the lines it was late for, and how much of core
 // 0's stack was ever used.
 //
 // Its settings (model4.h) are its own record in flash; until one is saved the
-// Display, Colors and Blank after are the terminal's.
+// Display, Colors and Blank after are the terminal's. The serial line and the
+// printer's target are the terminal's settings.
 #include <stdio.h>
 
 #include "pico/stdlib.h"
@@ -25,6 +27,7 @@
 #include "palette.h"
 #include "raster.h"
 #include "screen.h"
+#include "serial_glue.h"
 #include "settings.h"
 #include "shell_board.h"
 #include "splash.h"
@@ -59,7 +62,8 @@ static void draw_status(uint32_t now) {
 	unsigned pct = st.cycles_budget ? st.max_line_cycles * 100u / st.cycles_budget : 0;
 	char machine[48], text[COLS + 1];
 	model4_status(machine, sizeof machine);
-	int n = snprintf(text, sizeof text, " %s", machine);
+	const char *printer = serial_glue_status();
+	int n = snprintf(text, sizeof text, " %s%s%s", machine, printer ? "  " : "", printer ? printer : "");
 	if (model4_settings[MODEL4_STATUS] == SETTINGS_STATUS_DEBUG) {
 		snprintf(text + n, sizeof text - (unsigned)n, "  core 1 %u%%  late %lu  stack %u/%u", pct,
 			(unsigned long)st.late, stackwatch_used(), stackwatch_size());
@@ -99,7 +103,7 @@ static void show_machine(void) {
 static shell_config_t shell;
 
 static void machine_start(void) {
-	model4_start(clock_us, ram, BOARD_TRS80_RAM_KB);
+	model4_start(clock_us, ram, BOARD_TRS80_RAM_KB, &serial_glue_io);
 	machine_uncover();
 	show_machine();
 	running = true;
@@ -121,6 +125,7 @@ static void settings_show(void) {
 static void settings_changed(void) {
 	settings_show();
 	model4_apply(video_height(), raster_row_height());
+	serial_glue_apply(model4_settings[MODEL4_SERIAL]);
 	status_at = 0;
 }
 
@@ -182,8 +187,11 @@ static void on_usb_key(void *ctx, const key_event_t *ev) {
 
 int main(void) {
 	stackwatch_paint();
-	system_start(&(system_config_t){.name = "trs80", .record = &saved_record, .video_mode = video_mode_wanted}, &start);
+	system_start(&(system_config_t){.name = "trs80", .record = &saved_record, .video_mode = video_mode_wanted,
+		.serial = system_serial, .modem = system_modem}, &start);
 	settings_show();
+	serial_glue_init(&start.settings);
+	serial_glue_apply(model4_settings[MODEL4_SERIAL]);
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
@@ -199,6 +207,7 @@ int main(void) {
 		if (crash_redraw_status()) {
 			status_at = 0; // a hang report was over the status line
 		}
+		serial_glue_poll();
 		shell_mode_t mode = shell_poll();
 		if (mode == SHELL_GUEST) {
 			trs80_run(10000);

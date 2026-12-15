@@ -16,7 +16,8 @@ each keeps its settings in its own part of the flash.
 [Getting started](start.md) has the way there and back.
 
 Sources: `apps/trs80/` (the program: `model4.c` its ROM, disks and
-settings, `model4_keys.c` the keyboard page, `main.c` the board around it),
+settings, `model4_keys.c` the keyboard page, `serial_glue.c` the serial
+line, `main.c` the board around it),
 `src/trs80/` (the machine), `src/ui/shell.c` (the start screen and menu it
 shares with the other machines), `src/disks/` (the disk images).
 
@@ -39,11 +40,14 @@ shares with the other machines), `src/disks/` (the disk images).
   8 or 12 MHz, or free running ([not yet reliable](settings.md#settings)).
 - **ROMs**: the Model 4's and the Model III's, installed on the card with
   the built-in disks; others can be copied from a USB stick.
+- **RS-232 port or printer** on the board's serial port, one or the other:
+  the printer prints over WiFi through a Zimodem, as the CP/M machine's
+  ([Serial port and printer](serial.md)).
 
 ## What it does not have (yet)
 
 - sound (port 90h, the Model 4's one-bit speaker): to come;
-- the cassette port, the RS-232 port and the printer port;
+- the cassette port; the RS-232 port and the printer at the same time;
 - hard disks;
 - the high-resolution graphics board;
 - the Model 4P's boot ROM (only the Model 4's and the Model III's ROMs).
@@ -58,4 +62,6 @@ Programs that need one of these do not find it, as on a machine without it.
   making and converting images.
 - [Menu and settings](settings.md): the menu, the display, colors and speed.
 - [Keyboard](keyboard.md): which PC key is which of the Model 4's.
+- [Serial port and printer](serial.md): the RS-232 port, printing over
+  WiFi.
 - [Troubleshooting](troubleshooting.md).

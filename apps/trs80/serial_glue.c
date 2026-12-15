@@ -1,0 +1,128 @@
+// The board's serial line for the TRS-80 (bd k3o.17, k3o.18), as its Serial
+// port setting has it (model4.h): the RS-232 port on the terminal UART, at
+// the rates the program sets, or the printer, through a Zimodem on that line
+// (src/printer's print jobs, as the terminal's printer_glue.c has them for
+// the CP/M machine's TTY2). The line starts as the terminal's settings have
+// it (its rate, flow control and Port); the printer's target, kind and idle
+// time are the terminal's too (its SET-UP's Printer panel). With the Port the
+// WiFi modem, the line stays at the modem's rate whatever the program sets.
+//
+// Cold (in flash, ld/): it runs from the main loop and the Z80's ports, at
+// the line's rate at most, never on core 1 or while the flash is written.
+
+#include "serial_glue.h"
+
+#include <stdio.h>
+
+#include "pico/stdlib.h"
+
+#include "printjob.h"
+#include "serial.h"
+#include "system.h"
+#if WIFI_MODEM
+#include "modem_lines.h"
+#endif
+
+static const settings_t *terminal;
+static printjob_t job;
+static bool printing; // the line is the printer's
+
+// ---- the RS-232 port
+
+static bool line_get(uint8_t *c) {
+	return serial_read(c, 1) == 1;
+}
+
+static bool line_put(uint8_t c) {
+	return serial_tx_room() > 0 && serial_write(&c, 1) == 1;
+}
+
+static void line_set(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits) {
+	if (settings_wifi(terminal)) {
+		return; // the modem's own rate
+	}
+	if (baud && serial_baud_possible(baud)) {
+		serial_configure(baud, data_bits, parity, stop_bits);
+	} else {
+		system_serial_apply(terminal);
+	}
+}
+
+static const trs80_serial_t rs232 = {.get = line_get, .put = line_put, .line = line_set};
+
+// ---- the printer
+
+static void job_put(uint8_t c) {
+	serial_write(&c, 1);
+}
+
+#if WIFI_MODEM
+// The WiFi modem's DCD (bd xir.17.5): the job's connection is open.
+static bool job_carrier(void) {
+	return settings_wifi(terminal) && modem_dcd();
+}
+#endif
+
+static const printjob_io_t job_io = {
+	.room = serial_tx_room,
+	.put = job_put,
+	.get = line_get,
+	.drained = serial_tx_drained,
+#if WIFI_MODEM
+	.carrier = job_carrier,
+#endif
+};
+
+static bool printer_ready(void) {
+	printjob_poll(&job, time_us_64()); // a program waiting on port F8h keeps the job going
+	return printjob_ready(&job);
+}
+
+static void printer_put(uint8_t c) {
+	printjob_put(&job, c, time_us_64());
+}
+
+static const trs80_printer_t printer = {.ready = printer_ready, .put = printer_put};
+
+// ---- the program's side
+
+const model4_io_t serial_glue_io = {.serial = &rs232, .printer = &printer};
+
+void serial_glue_init(const settings_t *s) {
+	terminal = s;
+	printjob_init(&job, &job_io, NULL); // no spool: a failed job's bytes are dropped
+}
+
+void serial_glue_apply(uint8_t use) {
+	printjob_config_t cfg = {
+		.kind = use == MODEL4_SERIAL_PRINTER ? PRINTJOB_IPP : PRINTJOB_OFF,
+		.text = terminal->printer_text != 0,
+		.idle_s = terminal->printer_idle,
+	};
+	snprintf(cfg.target, sizeof cfg.target, "%s", terminal->printer_target);
+	if (cfg.kind != job.cfg.kind) {
+		printjob_configure(&job, &cfg); // a job under way ends
+	}
+	if (cfg.kind != PRINTJOB_OFF && !printing) {
+		system_serial_apply(terminal); // the rate the program set is not the printer's
+	}
+	printing = cfg.kind != PRINTJOB_OFF;
+}
+
+void serial_glue_poll(void) {
+	if (printing) {
+		printjob_poll(&job, time_us_64());
+	}
+}
+
+const char *serial_glue_status(void) {
+	if (!printing) {
+		return NULL;
+	}
+	if (job.state == PRINTJOB_FAILED || (job.state == PRINTJOB_IDLE && job.error != PRINTJOB_ERR_NONE)) {
+		static char text[32];
+		snprintf(text, sizeof text, "printer: %s", printjob_error_name(job.error));
+		return text;
+	}
+	return job.state == PRINTJOB_IDLE ? NULL : "printing";
+}
