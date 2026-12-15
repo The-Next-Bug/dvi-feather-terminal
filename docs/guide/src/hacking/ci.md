@@ -12,7 +12,7 @@ local build. Its runners install the pinned toolchain with
 | `docs` | this guide (`scripts/docs.sh`) |
 | `package` | the release ZIPs: the terminal's and the TRS-80's |
 | `release` | `v*` tags only: a GitHub Release with both ZIPs, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |
-| `pages` | release tags without a hyphen only: publishes this guide to GitHub Pages |
+| `pages-upload`, `pages` | release tags without a hyphen only: publish this guide to GitHub Pages, the upload and the deploy apart (a deploy right after its upload may not find it yet) |
 
 ## The release ZIPs
 
