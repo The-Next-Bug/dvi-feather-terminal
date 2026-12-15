@@ -11,7 +11,7 @@ Row 24, below the 24 text rows, shows the terminal's state.
 - the terminal type (`VT100`, `VT52`, `ADM-3A`) and the width,
 - the firmware build,
 - the baud rate and framing, then `RTS/CTS` or `XON/XOFF` with
-  [flow control](../start/host.md#flow-control). Its left name lights up
+  [flow control](host.md#flow-control). Its left name lights up
   in reverse video while the terminal holds the host off (its RTS down,
   or its XOFF sent: it cannot keep up), its right name while the host
   holds the terminal off (CTS down, or the host's XOFF). Each stays lit
@@ -84,7 +84,7 @@ the device's USB address (`xN` for repeats):
 | `fenced` | TinyUSB refuses the stick's commands after a lost one |
 | `rstwait` | a restart waiting because the last one was too recent |
 
-See [Troubleshooting](troubleshooting.md) for what the firmware does about
+See [Troubleshooting](../platform/troubleshooting.md) for what the firmware does about
 a stuck USB host.
 
 ## Hiding it

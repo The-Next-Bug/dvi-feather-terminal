@@ -3,10 +3,10 @@
 From a new card to a running CP/M, all on the board. The built-in disks
 take about 40 MB. What is on the card can stay if it is already FAT12,
 FAT16 or FAT32: the board only uses [files and directories of its
-own](storage.md#the-sd-card).
+own](../platform/storage.md#the-sd-card).
 
 Everything here is in SET-UP's
-[Drives panel](drives.md#the-drives-panel), which is there in CP/M mode:
+[Drives panel](../platform/drives.md#the-drives-panel), which is there in CP/M mode:
 set **Mode** to *CP/M machine* in SET-UP and press F10, and the board
 restarts into the [start screen](start.md).
 
@@ -28,7 +28,7 @@ Put the card in before switching on. Put in afterwards, it is only found by
 **Formatting erases everything on the card**, not only the CP/M disks.
 
 1. Press **F12** for SET-UP, then **D**. With no disks on the card the
-   panel opens on its [Disks page](drives.md#the-disks-page); otherwise
+   panel opens on its [Disks page](../platform/drives.md#the-disks-page); otherwise
    press Tab to get there.
 2. Press **F**. The panel shows the card's size and the format it will get:
    check that it is the card you mean.
@@ -39,7 +39,7 @@ Put the card in before switching on. Put in afterwards, it is only found by
 
 A large card takes some seconds. The panel then says `Formatted`, and the
 card is ready for the next step. [Formatting the
-card](drives.md#formatting-the-card-f) has the details of the format.
+card](../platform/drives.md#formatting-the-card-f) has the details of the format.
 
 ## 3. Install the built-in disks
 

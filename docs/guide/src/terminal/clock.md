@@ -38,7 +38,7 @@ The other rows are settings, saved by SET-UP's [F10 or S](setup.md#saving).
 
 Under CP/M 3, `DATE` shows the time and `DATE SET` sets it, the chip's
 too. Programs read it from the machine's clock ports (41h/42h; see
-[Z80 I/O ports](../reference/ports.md#clock-41h-42h)).
+[Z80 I/O ports](../cpm/reference/ports.md#clock-41h-42h)).
 
 Files written on the SD card and USB sticks (`XPIP SD:...`, `DRIVES.CFG`,
 new disk images, `USBLOG.TXT`) get their dates from it.

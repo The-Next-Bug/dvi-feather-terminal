@@ -134,7 +134,7 @@ SD card or a USB stick, open the [Modem panel](setup.md#the-modem-panel)
 
 1. The terminal looks for `ZIMODEM.ZMI` on the card, then the stick, and
    checks all of it before anything is erased: the
-   [container](../reference/file-formats.md#zimodemzmi) and its CRC, the
+   [container](../platform/file-formats.md#zimodemzmi) and its CRC, the
    ESP image in it, and that it is for a chip the board takes, its module
    (the board header's `BOARD_MODEM_ESP8266_NAME`, `esp12f`, or
    `BOARD_MODEM_ESP32C3_NAME`, `xhc3f`) and fits its flash (`_FLASH_KB`).

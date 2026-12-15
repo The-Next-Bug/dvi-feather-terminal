@@ -1,41 +1,12 @@
 # Keyboard
 
-## Connecting a USB keyboard
-
-The board is the USB host. Plug a USB keyboard into its USB port: on the
-Pico 2 and the Feathers through an OTG adapter or cable, on the Frankless
-into its hub (with the USB switch on the hub). Hubs work too, and
-keyboards with one built in: up to three hubs in all (the Frankless's own
-counts), so on the Frankless one more hub with a hub keyboard behind it.
-Two hubs have been tried; a third is experimental (not yet tried on
-hardware).
-A fourth hub is refused: after about 20 s its port is turned off, and
-devices plugged in meanwhile are set up then.
-
-On the Pico 2 and the Feathers the port is no longer the board's power
-input, and the board does not switch 5 V onto the connector by itself, so
-the keyboard needs 5 V from elsewhere. Either:
-
-- **A powered USB OTG adapter** (an OTG adapter or hub with its own power
-  input): its supply powers the keyboard, and the board too, through its
-  USB port. Nothing to wire.
-- **5 V fed into the board**: on the Pico 2 into **VBUS** (pin 40), on a
-  Feather into its **USB** pin; both are the USB connector's 5 V, so the
-  keyboard gets it through a plain OTG adapter.
-
-Never connect a PC or a charger to the USB port while 5 V is fed in either
-way: both would drive VBUS. To flash, disconnect the 5 V supply (or the
-powered adapter) and the keyboard first, then use the port as usual (see
-[Flashing](../start/flashing.md)).
-
-USB sticks can share the port through the hub, for
-[moving files](../cpm/moving-files.md) and
-[firmware updates](firmware-update.md).
+What the keys send to the host. Connecting the keyboard, hubs and its
+power are on [USB keyboards and hubs](../platform/keyboard.md).
 
 ## What the keys send
 
 The keys (US layout) send what a VT100 sends; the full tables are in
-[Keys sent](../reference/keys.md). In short:
+[Keys sent](keys.md). In short:
 
 - Letters honor Caps Lock; Ctrl makes control characters; Alt sends ESC
   first (meta).

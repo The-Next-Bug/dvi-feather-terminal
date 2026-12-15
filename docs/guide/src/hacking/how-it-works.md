@@ -79,7 +79,7 @@ at every build.
 SRAM is the tight resource: the Z80's memory (160 KB on boards without
 PSRAM), the raster (85 KB), the fonts in use (24 KB), the screen and the
 saved rows. The PSRAM boards keep the Z80's banks and a RAM disk in PSRAM
-(see the [memory maps](../reference/memory-map.md)).
+(see [the RP2350's memory](memory.md#psram)).
 
 ## Flash
 
@@ -87,7 +87,7 @@ The firmware (about 1.2 MB: code, fonts, the logo, the built-in disk
 images, compressed) from the start, the firmware update's staging area in
 the upper half, the settings in the sectors before the last (a pair for
 each firmware, `src/platform/nvflash.h`), and the last left blank (UF2 flashing erases it). The
-[memory maps](../reference/memory-map.md#the-rp2350s-memory) give the
+[RP2350's memory maps](memory.md) give the
 addresses for each flash size, and the SRAM's and PSRAM's layout.
 
 ## Settings
@@ -117,4 +117,4 @@ TinyUSB (upstream master, newer than pico-sdk's, with the fixes for the
 RP2350's host controller) with the boot keyboard and mass storage classes. Up to three
 hubs. A watchdog turns off the hub port of a device past the limits
 (which never gets an address), and restarts the USB host when a device
-stays half set up or the hub stops answering; see [Troubleshooting](../terminal/troubleshooting.md).
+stays half set up or the hub stops answering; see [Troubleshooting](../platform/troubleshooting.md).

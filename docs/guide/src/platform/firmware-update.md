@@ -1,16 +1,20 @@
 # Firmware updates
 
-New firmware can be installed from an SD card or a USB stick, in either
-mode, without a PC.
+Every firmware can install a new one from an SD card or a USB stick,
+without a PC: a newer version of itself, or another firmware for the board.
+
+Sources: `src/ui/fwpanel.c` (the panel), `src/settings/uf2.c` (checking the
+file), `src/platform/fwupdate.c` (installing it).
 
 1. Copy the new firmware for your board to the root of the SD card or a
    USB stick as `FIRMWARE.UF2` (8.3 names only). The release ZIP has it as
    `<target>/FIRMWARE.UF2`.
 2. Put the card or stick in. The stick is the one the status line shows as
    `USB`.
-3. Open SET-UP and press **U**. In terminal mode the card is mounted only
-   for the update. With `FIRMWARE.UF2` on both, **S** or **U** picks which
-   to install.
+3. Press **U** in the firmware's menu: SET-UP (**F12**) in the terminal,
+   in either mode (in terminal mode the card is mounted only for the
+   update); the menu (**F12**) or the start screen in the TRS-80. With
+   `FIRMWARE.UF2` on both, **S** or **U** picks which to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a
    bootable image that fits), shows its size, which firmware and version it
    is beside the one running, and how long reading took, and asks. **Y** then:
@@ -22,9 +26,10 @@ mode, without a PC.
    3. copies the image over the running firmware (a few seconds; the screen
       says not to power off) and restarts with it.
 
-The settings are kept. So are the CP/M disks on the card: to get the new
-firmware's versions of the built-in ones,
-[install them again](../cpm/new-card.md#after-a-firmware-update).
+The settings are kept. So are the disks on the card: to get the new
+firmware's versions of the built-in ones, install them again (**I** in the
+[drives panel](drives.md); for the Z80 CP/M machine see
+[After a firmware update](../cpm/new-card.md#after-a-firmware-update)).
 
 ## Changing to another firmware
 

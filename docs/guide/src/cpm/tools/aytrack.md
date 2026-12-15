@@ -4,7 +4,7 @@
 AYTRACK [NAME]
 ```
 
-A tracker to write tunes for the [sound chip](../../terminal/sound.md) with.
+A tracker to write tunes for the [sound chip](../sound.md) with.
 It edits `NAME.AYT` (default `SONG`): a song of up to 16 patterns of 32
 rows, each row a note and an instrument on channels A, B and C, played in
 the order list's order (up to 64 entries), with 8 instruments and a speed.
@@ -61,4 +61,4 @@ The instrument is heard on each change.
 | `^E` | write the song once through as `NAME.PSG`, for [AYPLAY](ayplay.md) |
 | `^Q` | quit (unsaved changes are lost) |
 
-The song file's format is in [File formats](../../reference/file-formats.md#ayt).
+The song file's format is in [File formats](../reference/file-formats.md#ayt).

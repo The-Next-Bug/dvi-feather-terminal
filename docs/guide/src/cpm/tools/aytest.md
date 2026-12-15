@@ -4,7 +4,7 @@
 AYTEST
 ```
 
-A menu of the [sound chip](../../terminal/sound.md)'s parts. It first looks
+A menu of the [sound chip](../sound.md)'s parts. It first looks
 for the chip on its ports (D8h, D0h) and says so if there is none (a board
 without a DAC, or Sound DAC set to not fitted).
 

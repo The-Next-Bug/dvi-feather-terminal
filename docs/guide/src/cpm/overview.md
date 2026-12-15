@@ -11,10 +11,10 @@ Changing Mode saves and restarts the board.
 
 1. Wire an SD card (see [Boards](../start/boards.md)) and put in a card
    with a FAT file system (cards up to 32 GB usually come that way;
-   otherwise the next step can [format it](drives.md#formatting-the-card-f)).
+   otherwise the next step can [format it](../platform/drives.md#formatting-the-card-f)).
 2. Set Mode to *CP/M machine* in SET-UP and save. The board restarts into
    its [start screen](start.md).
-3. Press **F12**, then **D** for the [Drives panel](drives.md#the-drives-panel)
+3. Press **F12**, then **D** for the [Drives panel](../platform/drives.md#the-drives-panel)
    and **I** to install the built-in disks onto the card. Esc twice goes
    back to the start screen, which boots CP/M 2.2 from drive A.
 
@@ -42,7 +42,7 @@ A>HWINFO
   MMU, clock and timer, plus this firmware's own: the drive format port,
   file transfer to the SD card and USB sticks, hardware information, a
   millisecond tick, and an AY-3-8910 sound chip. See
-  [Z80 I/O ports](../reference/ports.md).
+  [Z80 I/O ports](reference/ports.md).
 
 ## The speed
 
@@ -63,7 +63,7 @@ status line shows the speed while CP/M runs: at a set speed what the Z80
 really got through, so less than the setting where it cannot keep up (long
 disk transfers hold it up; time lost that way is not made up).
 
-At a set speed the 60 Hz timer interrupt ([port 43h](../reference/ports.md))
+At a set speed the 60 Hz timer interrupt ([port 43h](reference/ports.md))
 counts the Z80's cycles; the clock and the millisecond tick always show
 real time.
 
@@ -72,7 +72,7 @@ real time.
 | Key | Action |
 |---|---|
 | **F11** | the reset button: reboots from drive A at once (keys typed ahead are dropped; with drive A empty the [start screen](start.md) comes back). It also resets the terminal, as RIS does, clears the screen and returns to the SET-UP width |
-| **F12** | SET-UP; the CPU waits while it is open. **D** opens the [Drives panel](drives.md#the-drives-panel), **W** resets the machine as F11 does |
+| **F12** | SET-UP; the CPU waits while it is open. **D** opens the [Drives panel](../platform/drives.md#the-drives-panel), **W** resets the machine as F11 does |
 | **Return** | sends CR alone, as CP/M expects, whatever the New line setting says |
 
 `BYE.COM` and `RESET.COM` on `CPM22` use the hardware control port:

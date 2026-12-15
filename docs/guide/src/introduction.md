@@ -31,32 +31,39 @@ A second firmware, released beside it, makes the same boards a
 - **Emulation**: VT100/VT102 with colors (16, 256 and 24-bit), the
   alternate screen of xterm, line drawing; the VT100's VT52 mode; a Lear
   Siegler ADM-3A. See [Terminal types](terminal/terminal-types.md) and the
-  [escape sequence reference](reference/vt100.md).
+  [escape sequence reference](terminal/vt100.md).
 - **Keyboard**: a USB keyboard (through up to three hubs, with USB sticks beside it).
-  See [Keyboard](terminal/keyboard.md).
+  See [USB keyboards and hubs](platform/keyboard.md).
 - **Settings in flash**: line settings, colors, display mode, terminal
   type and more, edited in [SET-UP](terminal/setup.md).
 - **Clock**: a real-time clock chip where the board has one, shown on the
   status line and used by CP/M. See [Clock](terminal/clock.md).
 - **Sound**: on boards with an I2S DAC, the bell and an emulated
-  AY-3-8910 sound chip for the Z80. See [Bell and sound](terminal/sound.md).
+  AY-3-8910 sound chip for the Z80. See [Bell and sound](terminal/sound.md)
+  and [The sound chip](cpm/sound.md).
 - **The Z80 machine**: eight drives, built-in CP/M 2.2 and CP/M 3 disks,
   tools to move files to and from the SD card and USB sticks, F83 Forth,
   WordStar 4, a
   tracker and tune player. See [The Z80 CP/M machine](cpm/overview.md).
 - **Firmware updates** from the SD card or a USB stick. See
-  [Firmware updates](terminal/firmware-update.md).
+  [Firmware updates](platform/firmware-update.md).
 
 ## How this guide is organized
 
-- **Getting started**: the boards, flashing, wiring a host, displays.
-- **Using the terminal**: every feature of the terminal, one page each.
-- **The Z80 CP/M machine**: how it starts, disks, CP/M, and a help page for
-  each tool on the built-in disks.
-- **The TRS-80 Model 4**: the TRS-80 firmware, its disks, settings and
-  keyboard.
-- **Programming interfaces**: escape sequences, the keys sent, the Z80's
-  I/O ports and the protocols of the devices this firmware adds.
+- **Getting started**: the boards, flashing, displays.
+- **The platform**: what every firmware on the board shares: the USB
+  keyboard, the SD card and USB sticks, the drives panel, ROMs, firmware
+  updates, troubleshooting.
+- **The terminal**: every feature of the serial terminal, one page each,
+  and its programming interfaces: escape sequences, the keys sent, the
+  character set.
+- **Machines**: the emulated computers, each with its own pages:
+  - **The Z80 CP/M machine** (part of the terminal firmware): how it
+    starts, disks, CP/M, a help page for each tool on the built-in disks,
+    and its programming interfaces: memory maps, the Z80's I/O ports and the
+    protocols of the devices this firmware adds;
+  - **The TRS-80 Model 4** (a firmware of its own): its disks, settings and
+    keyboard.
 - **Building and hacking**: building the firmware, adding a board, how it
   works inside, and where everything is in the source.
 

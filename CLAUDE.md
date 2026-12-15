@@ -106,7 +106,14 @@ it, so lint both build/test and the board you changed.
 
 The user guide is `docs/guide/` (mdBook; one page per feature, each naming
 the sources it documents; `hacking/source-map.md` maps libraries to
-pages). **A user-visible change updates its page.** Generated parts
+pages). **A user-visible change updates its page.** Its parts keep the
+platform apart from the machines (user, 2026-12-15): `start/` and
+`platform/` are what every firmware shares (keyboard, card and sticks, the
+drives panel, ROMs, updates, troubleshooting), `terminal/` the terminal
+with its escape-sequence reference, and each machine its own directory
+under the Machines part (`cpm/` with `cpm/reference/` for its ports and
+protocols, `trs80/`); a machine's page links to the platform's rather
+than repeating it. Generated parts
 (screenshots and settings tables from `docs/guide/gen/docgen.c`, board
 pin tables from `gen_tables.py`) are made by scripts/docs.sh;
 `checklinks.py` fails the build on a broken link. The README stays as it
@@ -320,7 +327,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   globals, so only machine.c includes its headers. picosim's port map
   plus ours (drive formats 8, file transfer 10, HWINFO 12, serial rate
   14, millisecond tick 68/69, the AY on D8h/D0h); protocols are in
-  `machine.h` and the guide's `reference/ports.md`. FDC I/O to a hard disk
+  `machine.h` and the guide's `cpm/reference/ports.md`. FDC I/O to a hard disk
   image is refused until the BIOS asked port 8 about that drive, so
   picosim's BIOSes cannot write over an HD as a floppy.
 - **TRS-80** (`src/trs80`, bd k3o; design in `docs/ideas/trs80.md`; the

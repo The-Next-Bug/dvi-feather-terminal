@@ -10,7 +10,7 @@ machine stands still while it is open, and goes on where it was after
 |---|---|
 | **D** | the [disks](disks.md): put them in and take them out, make, rename and delete them, format the card |
 | **V** | the settings, below |
-| **M** | the ROMs: pick their files and addresses, copy files from a USB stick ([The ROM panel](../hacking/building.md#the-rom-panel)) |
+| **M** | the ROMs: pick their files and addresses, copy files from a USB stick ([The ROM panel](../platform/roms.md#the-rom-panel)) |
 | **W** | reset the machine: it starts again from drive 0 (**F11** does without the menu) |
 | **C** | cold boot: the machine as from power-on |
 | **K** | the [keyboard page](keyboard.md#the-keyboard-page): which keys the machine sees |

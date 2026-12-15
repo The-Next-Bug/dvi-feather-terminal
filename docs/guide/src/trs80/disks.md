@@ -1,8 +1,8 @@
 # Disks
 
 The machine has four floppy drives, 0 to 3. Their disks are DMK image
-files in `/TRS80` on the SD card, which the drives' panel puts in and takes
-out: **D** in the menu, or on the start screen.
+files in `/TRS80` on the SD card, which the [drives panel](../platform/drives.md)
+puts in and takes out: **D** in the menu, or on the start screen.
 
 Sources: `apps/trs80/model4.c` (the drives and the built-in disks),
 `src/trs80/wd1793.c` (the disk controller), `src/disks/` (the images, the
@@ -25,20 +25,14 @@ disk already on the card is left as it is.
 **F12**, **D**: the panel shows the drives. Up and Down pick a drive, Left
 and Right (or Space) a disk for it, **Return** puts it in; `none` takes the
 disk out. **Esc**, and **Esc** again in the menu, goes on where the machine
-was.
+was. [The drives panel](../platform/drives.md) has the rest of its keys:
+drive sets, and renaming, deleting, write-protecting and making disks.
 
 ![LDOS in drive 0, GAMES in drive 1](../images/generated/trs80-mounted.png)
 
 Nothing is reset: the system finds the new disk the next time it looks, as
 on the real machine. To start another system, put its disk in drive 0 and
 press **W** in the menu (or **F11** later).
-
-**S** saves the drives' disks as a set, under a name, and Left and Right on
-the `Set` row put a saved set in again. **Tab** goes to the list of the
-disks on the card: **R** renames one, **D** or **Delete** deletes it, **W**
-write-protects it (as the notch of a real disk: the system cannot write to
-it), **N** makes a new one. **C** checks the card again after it was taken
-out.
 
 ## The games
 

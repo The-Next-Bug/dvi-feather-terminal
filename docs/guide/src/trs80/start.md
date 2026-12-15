@@ -4,11 +4,9 @@
 
 - a board the terminal runs on ([Boards](../start/boards.md)): every one
   has the TRS-80 in the release;
-- an SD card, FAT32, wired as for the CP/M machine
-  ([Setting up an SD card](../cpm/new-card.md)): the disks and the ROMs live
-  there, in `/TRS80`;
-- a USB keyboard ([the terminal's Keyboard page](../terminal/keyboard.md)
-  has how to connect one);
+- an SD card, FAT32 ([SD card and USB sticks](../platform/storage.md)): the
+  disks and the ROMs live there, in `/TRS80`;
+- a USB keyboard ([USB keyboards and hubs](../platform/keyboard.md));
 - a USB stick only to copy other ROMs or disks onto the card.
 
 ## Installing it
@@ -21,7 +19,7 @@
 - from the running terminal: copy the board's `FIRMWARE.UF2` to the root of
   the SD card or a USB stick, open SET-UP (**F12**) and press **U**. The panel
   says `Another firmware` before it asks; **Y** installs it
-  ([Firmware updates](../terminal/firmware-update.md#changing-to-another-firmware)).
+  ([Firmware updates](../platform/firmware-update.md#changing-to-another-firmware)).
 
 ## Back to the terminal
 
@@ -37,7 +35,7 @@ the ROMs it says what is missing:
 
 ![The start screen on a new card](../images/generated/trs80-no-roms.png)
 
-**D** opens the drives' panel, and **I** there installs the built-in disks,
+**D** opens the [drives panel](../platform/drives.md), and **I** there installs the built-in disks,
 LS-DOS, LDOS and GAMES, with both ROMs, `MODEL4.ROM` and `MODEL3.ROM`, into
 `/TRS80`, and puts LS-DOS into drive 0:
 

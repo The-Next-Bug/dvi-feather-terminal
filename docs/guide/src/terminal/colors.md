@@ -37,7 +37,7 @@ logo's own colors).
 - 24-bit: `SGR 38;2;r;g;b` and `48;2;r;g;b`, shown as the nearest of the
   256.
 
-See [VT100 escape sequences](../reference/vt100.md#sgr-attributes-and-colors).
+See [VT100 escape sequences](vt100.md#sgr-attributes-and-colors).
 
 While SET-UP is open, the screen shows the edited Colors and Palette, and
 the Video panel's two preview rows show the 16 ANSI colors; leaving without saving puts

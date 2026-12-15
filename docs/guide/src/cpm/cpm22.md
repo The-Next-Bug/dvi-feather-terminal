@@ -3,7 +3,7 @@
 `CPM22` is a 62K CP/M 2.2: Digital Research's CCP and BDOS with this
 project's BIOS (`src/machine/cpm/bios.asm`), which knows eight drives, A-H,
 each any of the three image formats (it asks the machine which, through
-[port 08h](../reference/ports.md#drive-format-08h)). The firmware's build
+[port 08h](reference/ports.md#drive-format-08h)). The firmware's build
 makes the whole disk: the CCP, the BDOS and CP/M's utilities from Digital
 Research's sources, assembled and compiled for this system, on a blank
 disk with the files listed below ([Building from

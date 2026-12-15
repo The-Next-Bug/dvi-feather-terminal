@@ -44,7 +44,7 @@ opened or ended, or the line's queue is full).
 
 ## Console (00h, 01h)
 
-The console is the [terminal](vt100.md): programs send it escape sequences
+The console is the [terminal](../../terminal/vt100.md): programs send it escape sequences
 and read its replies (cursor position reports and the like) as keys.
 
 **`IN 00h`: status**
@@ -66,7 +66,7 @@ returns the last key again, so check RXEMPTY first.
 **`OUT 01h`: a character to the terminal.** Bit 7 is cleared, as picosim
 does (some CP/M software sets it), so the console carries 7-bit ASCII and
 escape sequences only: Latin-1 and the glyphs at 80h-FFh of the
-[character set](charset.md) cannot be printed from the Z80.
+[character set](../../terminal/charset.md) cannot be printed from the Z80.
 
 ```
 CONST:  IN   A,(00H)    ; A = 00h no key, FFh a key waiting
@@ -93,7 +93,7 @@ CONOUT: IN   A,(00H)    ; write C
 ## Second serial port (02h, 03h)
 
 The board's UART: the host connected to the serial port (see
-[Connecting a host](../start/host.md)), at SET-UP's line settings and flow
+[Connecting a host](../../terminal/host.md)), at SET-UP's line settings and flow
 control.
 
 **`IN 02h`: status**
@@ -135,7 +135,7 @@ Data bits, parity, stop bits and flow control stay SET-UP's.
 picosim's printer ports, with one addition of this firmware's: the end of
 a job. The printer is TTY2 when SET-UP's Printer panel turns it on: each
 job goes through a Zimodem WiFi modem to an IPP printer (see
-[Printing](../cpm/printing.md)). With the Printer off, bytes sent to it
+[Printing](../printing.md)). With the Printer off, bytes sent to it
 go nowhere, as fast as the Z80 sends them.
 
 | Port | Direction | What |
@@ -281,7 +281,7 @@ went.
 picosim's SD-FDC (`lib/z80pack/iodevices/sd-fdc.c`): a DMA controller on
 one port that reads or writes one 128-byte sector per command. The disks
 are the images mounted on drives A-H (see
-[Drives and disk images](../cpm/drives.md)).
+[Drives and disk images](../drives.md)).
 
 ### The command byte (`OUT 04h`)
 
@@ -561,7 +561,7 @@ the second zeroed; a write to 03h is kept for the next write to 04h, which
 sets the day number from both (the time of day kept). Values out of range,
 and registers 05h-07h, are ignored. CP/M 3's BIOS `TIME` (and so `DATE
 SET`) writes the day number, then hours, minutes, seconds. The time is the
-board's real-time clock where it has one; see [Clock](../terminal/clock.md).
+board's real-time clock where it has one; see [Clock](../../terminal/clock.md).
 
 The registers are read one at a time, so a second can tick over between
 them: read the seconds first and again last, and start over if they
@@ -619,7 +619,7 @@ clears the request. A tick raised while interrupts are disabled waits for
 `EI`, but ticks are not counted, so several missed ones arrive as one.
 `HALT` with interrupts enabled waits for the next tick (with interrupts
 disabled it stops the machine). With SET-UP's
-[Z80 speed](../cpm/overview.md#the-speed) set, the ticks are counted in the
+[Z80 speed](../overview.md#the-speed) set, the ticks are counted in the
 CPU's cycles (66,667 apart at 4 MHz); free running, in real time.
 
 ```
@@ -809,5 +809,5 @@ AYW:    LD   A,D            ; write E to register D
         CALL AYW
 ```
 
-[AYTEST](../cpm/tools/aytest.md), [AYPLAY](../cpm/tools/ayplay.md) and
-[F83's AY.BLK](../cpm/f83.md#the-sound-chip-ayblk) are fuller examples.
+[AYTEST](../tools/aytest.md), [AYPLAY](../tools/ayplay.md) and
+[F83's AY.BLK](../f83.md#the-sound-chip-ayblk) are fuller examples.

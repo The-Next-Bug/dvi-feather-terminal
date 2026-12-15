@@ -4,7 +4,7 @@
 AYPLAY [d:]NAME[.PSG] [MONO|ABC|ACB] [LOOP]
 ```
 
-Plays PSG files: the [sound chip](../../terminal/sound.md)'s register
+Plays PSG files: the [sound chip](../sound.md)'s register
 writes frame by frame, as emulators record them.
 
 ```
@@ -33,4 +33,4 @@ Three tunes come with it, arrangements of public-domain melodies:
 
 PSG files from elsewhere play too, copied in with
 [XPIP](../moving-files.md), and [AYTRACK](aytrack.md) exports its songs as
-PSG. The format is in [File formats](../../reference/file-formats.md#psg).
+PSG. The format is in [File formats](../reference/file-formats.md#psg).
