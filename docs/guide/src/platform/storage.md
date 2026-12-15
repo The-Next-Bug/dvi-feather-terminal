@@ -22,7 +22,7 @@ What the firmwares keep on the card:
 | `/DISKS80/` | the Z80 CP/M machine's disk images, `DRIVES.CFG` and its sets ([Drives and disk images](../cpm/drives.md)) |
 | `/XFER/` | files to move to and from CP/M ([Moving files](../cpm/moving-files.md)) |
 | `/TRS80/` | the TRS-80's disk images, ROMs, drives and sets ([Disks](../trs80/disks.md)) |
-| `/FIRMWARE.UF2` | a [firmware update](firmware-update.md) waiting to be installed (`FIRMWARE.OLD` once installed) |
+| `/FIRMWARE.UF2` | a [firmware update](firmware-update.md) to install; it stays after installing, for the next board |
 | `/USBLOG.TXT` | the [USB log](troubleshooting.md#the-usb-log), when it is on |
 
 **Change the card with the power off.** The board cannot tell that a card

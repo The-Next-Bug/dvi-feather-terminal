@@ -287,7 +287,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Firmware update (SET-UP's U, `src/ui/fwpanel.c` over `src/bios-ui/fwflow.c`,
   bios-ui's `w_firmware.c`, `src/platform/fwupdate.c`):
   FIRMWARE.UF2 from the card or a stick is checked (`src/settings/uf2.c`),
-  staged, CRC-verified, renamed FIRMWARE.OLD, then copied over the image
+  staged, CRC-verified, left on the card for the next board (user,
+  2026-12-15: no FIRMWARE.OLD rename), then copied over the image
   with interrupts off for good, reading nothing from the old image.
 
 ### Subsystems worth knowing before changing them

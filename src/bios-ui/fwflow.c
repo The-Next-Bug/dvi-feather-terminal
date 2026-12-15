@@ -7,7 +7,6 @@
 #include "ff.h"
 
 static const char *const paths[FWPANEL_SOURCES] = {"0:" FWPANEL_FILE, "1:" FWPANEL_FILE};
-static const char *const old_paths[FWPANEL_SOURCES] = {"0:" FWPANEL_FILE_OLD, "1:" FWPANEL_FILE_OLD};
 
 #if DVT_TESTING
 const char *fwpanel_path(fwpanel_source_t source) {
@@ -74,13 +73,6 @@ static void progress(void *ctx, uint32_t done, uint32_t total) {
 	if (!total || (unsigned)((uint64_t)done * FWPANEL_BAR_WIDTH / total) != before) {
 		c->plat->show(c->p);
 	}
-}
-
-// Rename the installed file to FIRMWARE.OLD on its volume (replacing an
-// older one). False if it could not be renamed.
-static bool retire_file(fwpanel_source_t source) {
-	f_unlink(old_paths[source]);
-	return f_rename(paths[source], old_paths[source]) == FR_OK;
 }
 
 static bool found(fwpanel_source_t source) {
@@ -150,12 +142,12 @@ fwpanel_action_t fwpanel_run(fwpanel_t *p, const fwpanel_platform_t *plat) {
 		fail(p, "Writing it failed (nothing was changed):");
 		return FWPANEL_REDRAW;
 	}
-	bool renamed = retire_file(p->source);
-	// Leave the card's file system clean: the board restarts from here.
+	// The file stays as it is, so that the same card or stick updates the
+	// next board too (user, 2026-12-15). Leave the card's file system
+	// clean: the board restarts from here.
 	plat->unmount(true);
 	p->mounted = false;
-	snprintf(p->info, sizeof p->info, "The board restarts with it in a few seconds.%s",
-		renamed ? "" : " (FIRMWARE.UF2 not renamed)");
+	snprintf(p->info, sizeof p->info, "The board restarts with it in a few seconds.");
 	p->step = "Installing the new firmware: do not power off.";
 	// The USB host has been seen not working after this restart until a
 	// power cycle (cause not known yet; the restart is a watchdog reboot,

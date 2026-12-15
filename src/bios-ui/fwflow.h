@@ -12,9 +12,9 @@
 // one: fwpanel_pick), checks it (the board's check, uf2.c), says which
 // firmware it is (firmware_id.h: it need not be the one running, this is
 // also the way to change to another) and waits; fwpanel_confirm writes it
-// to the staging area with progress shown, renames it to FIRMWARE.OLD,
-// closes everything on the card and installs it (the board's commit
-// restarts it).
+// to the staging area with progress shown, closes everything on the card
+// and installs it (the board's commit restarts it). The file is left as it
+// is, so one card or stick updates several boards.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -22,11 +22,9 @@
 
 #include "firmware_id.h"
 
-// In the root of the card or stick; renamed to FWPANEL_FILE_OLD once
-// staged, so it is not installed twice by mistake. 8.3 names: FatFs has no
-// long names here. Without a drive number: the SD card (volume 0).
+// In the root of the card or stick. 8.3 names: FatFs has no long names
+// here. Without a drive number: the SD card (volume 0).
 #define FWPANEL_FILE "/FIRMWARE.UF2"
-#define FWPANEL_FILE_OLD "/FIRMWARE.OLD"
 
 #define FWPANEL_INFO 96
 // The progress is shown again (the board's show) each time a bar this many

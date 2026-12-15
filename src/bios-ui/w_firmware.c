@@ -43,8 +43,8 @@ static const bios_field_t update_fields[] = {
 	{.kind = BIOS_FIELD_ACTION, .name = "Install the USB stick's", .id = FW_PICK_USB,
 		.help = "Check FIRMWARE.UF2 on the USB stick, then say which firmware it is before installing it."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Install it and restart", .id = FW_INSTALL,
-		.help = "Write it to flash beside the running firmware, rename the file FIRMWARE.OLD, then restart "
-			"with it. Do not power off meanwhile. Asks first."},
+		.help = "Write it to flash beside the running firmware, then restart with it. Do not power off "
+			"meanwhile. The file stays, for the next board. Asks first."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Look again", .id = FW_AGAIN,
 		.help = "Look for FIRMWARE.UF2 on the SD card and the USB stick again: after putting one in."},
 };

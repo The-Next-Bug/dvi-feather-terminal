@@ -13,7 +13,7 @@
 // one), checks it (fwupdate_check), shows which firmware it is (firmware_id.h:
 // it need not be the one running, this is also the way to change to another)
 // and asks; Y writes it to the
-// staging area with a progress bar, renames it to FIRMWARE.OLD, closes
+// staging area with a progress bar, closes
 // everything on the card and installs it (fwupdate_commit restarts the
 // board). N or Escape goes back to SET-UP, as does any key after a failure.
 
