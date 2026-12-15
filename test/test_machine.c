@@ -1160,12 +1160,12 @@ static void test_start_boot(void) {
 	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 9010) && cpmboot_poll('\r', 9020));
 	// Space holds it, under SET-UP too, and lets it go on from the top.
 	cpmboot_show(9000);
-	CHECK(!cpmboot_poll(' ', 9100) && boot_has("Paused: A: is CPM22") && boot_has("Space goes on"));
+	CHECK(!cpmboot_poll('p', 9100) && boot_has("Paused: A: is CPM22") && boot_has("P goes on"));
 	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 9100 + 10 * CPMBOOT_WAIT_MS));
 	cpmboot_show(50000);
 	CHECK(!cpmboot_poll(CPMBOOT_NO_KEY, 50000 + CPMBOOT_WAIT_MS) && boot_has("Paused"));
-	CHECK(!cpmboot_poll(' ', 60000) && boot_has("Booting from A: CPM22 in 3 s"));
-	CHECK(!cpmboot_poll(' ', 60100) && cpmboot_poll('\r', 60200)); // another key boots, paused too
+	CHECK(!cpmboot_poll('P', 60000) && boot_has("Booting from A: CPM22 in 3 s"));
+	CHECK(!cpmboot_poll('p', 60100) && cpmboot_poll(' ', 60200)); // another key boots, Space and paused too
 	cpmboot_end();
 	CHECK(!cpmboot_shown());
 	cpmboot_show(70000);

@@ -5,7 +5,7 @@
 // screen, which mounts the SD card and the drives as saved
 // (/DISKS80/DRIVES.CFG), lists the hardware found as a PC BIOS does
 // (hwlist.h) and boots from drive A after CPMBOOT_WAIT_MS or at any key but
-// Space, which holds the time for reading, and starts it again; with
+// P, which holds the time for reading, and starts it again; with
 // nothing to boot it says what to do and waits until there is a disk. And
 // the notice on the console when the CPU stopped. There is no menu: the disks
 // and the card are the Drives panel's, with the hooks here, the reset F11 or

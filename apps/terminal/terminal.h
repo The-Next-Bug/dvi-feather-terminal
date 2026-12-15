@@ -192,6 +192,7 @@ void modem_glue_poll(void);   // while busy: each main-loop pass, the logo's wai
 #if WIFI_MODEM
 extern const setupflow_panel_t modem_panel; // SET-UP's Modem panel
 void modem_panel_open(const settings_t *edited);
+void modem_panel_unsaved(void); // SET-UP left without saving
 #endif
 // While busy, "WiFi modem: <step>" for the status line (so a long start-up
 // does not look like a hang); else NULL.

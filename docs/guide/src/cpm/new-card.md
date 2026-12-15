@@ -51,7 +51,7 @@ their tools as [disk images](drives.md#the-built-in-disks-i).
    until it says `Installed`.
 2. Press Esc twice, to leave the panel and SET-UP. The start screen
    now shows `CPM22` on A: and `Z80TESTS` on B:.
-3. CP/M 2.2 boots after 3 seconds, or at a key; Space holds it.
+3. CP/M 2.2 boots after 3 seconds, or at a key; P holds it.
 
 ![Writing the built-in disks](../images/generated/card-install.png)
 

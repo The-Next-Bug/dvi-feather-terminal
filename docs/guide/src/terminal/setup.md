@@ -54,7 +54,9 @@ restart without saving.
 
 At once, and not undone by leaving: what is kept on the SD card (the
 [Drives panel](../cpm/drives.md#the-drives-panel)), and the clock's time.
-Likewise the WiFi module is on a network as soon as the Modem panel joins it.
+Likewise the WiFi module is on a network as soon as the Modem panel joins it;
+leaving SET-UP without saving (Esc, N, W) resets the module and it joins the
+saved network again (unless none is saved: the module then keeps its own).
 
 ## The settings
 
@@ -129,15 +131,18 @@ so SET-UP comes back over a cleared screen, as after a width change.
 ## The Modem panel
 
 With Port on the WiFi modem (boards wired for one: the Frankless),
-**Return** on the Port row opens the Modem panel:
+**Return** on the Port row opens the Modem panel, also before a new Port
+is saved: the network can be set first, and the save that restarts the
+board keeps it (the modem itself starts only then, so its other actions
+wait):
 
 - **Network** and **Password**: the WiFi network the modem joins, kept in
   the terminal's flash (the password in plain text) and given to the
   modem at every start, so a reflashed or replaced module joins by itself.
   Type them (Backspace takes the last character off; the password shows as
   stars); **Return** on either has the modem join, and keeps them for
-  SET-UP's F10 or S to [save](#saving): a network tried and not saved is
-  forgotten at the next start. Left empty, the modem keeps the network it was given some other way.
+  SET-UP's F10 or S to [save](#saving): leaving SET-UP without saving
+  resets the module, which goes back to the saved network. Left empty, the modem keeps the network it was given some other way.
   Zimodem cannot take a comma or a quote in the name, or a quote in the
   password.
 - **Address**: `DHCP` (the network gives the modem its address) or

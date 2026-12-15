@@ -164,6 +164,7 @@ static const setupflow_config_t config = {
 #if WIFI_MODEM
 	.modem = &modem_panel,
 	.modem_open = modem_panel_open,
+	.modem_unsaved = modem_panel_unsaved,
 #endif
 };
 

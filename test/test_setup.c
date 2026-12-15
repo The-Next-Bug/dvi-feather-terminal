@@ -1052,9 +1052,9 @@ static void test_port_row(void) {
 	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
 	CHECK(row_contains(&s, 1 + port, "> Port"));
 	CHECK(row_contains(&s, 1 + port, " serial   WiFi modem "));
-	CHECK(row_contains(&s, 1 + port, "restarts the board"));
+	CHECK(row_contains(&s, 1 + port, "restarts; Return: modem"));
 	CHECK(row_contains(&s, 1 + baud, "(WiFi modem)"));
-	CHECK_EQ(send("\r", 0), SETUP_REDRAW); // a new Port: not the panel yet
+	CHECK_EQ(send("\r", 0), SETUP_MODEM); // a new Port: its network can be set before the save
 
 	settings_t v;
 	settings_defaults(&v);

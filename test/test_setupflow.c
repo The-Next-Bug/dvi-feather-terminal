@@ -22,7 +22,7 @@ static unsigned modes;
 static uint32_t now;
 static uint8_t registers[32];
 static bool chip_attached, store_fails;
-static unsigned restarts, stores, applies, closes, modem_runs;
+static unsigned restarts, stores, applies, closes, modem_runs, modem_unsaved;
 static bool closed_reset, closed_changed, closed_restart;
 
 static uint32_t clock_ms(void) {
@@ -98,6 +98,9 @@ static void modem_run(int action) {
 static void modem_open(const settings_t *edited) {
 	CHECK(edited == &setupflow.ui.values);
 }
+static void modem_left_unsaved(void) {
+	++modem_unsaved;
+}
 static const setupflow_panel_t modem = {
 	.rows = 5, .later = 1u << 3, .draw = modem_draw, .input = modem_input, .tick = modem_tick, .run = modem_run,
 };
@@ -124,7 +127,7 @@ static const setupflow_config_t config = {
 	.demo = demo, .palette = palette, .bell_level = level, .bell = nothing, .sound_level = level,
 	.sound_stereo = level, .sound_present = present, .sound_attach = attach, .sound_write = chip_write,
 	.sound_read = chip_read, .time = secs, .set_time = set_secs, .time_kept = present, .modem = &modem,
-	.modem_open = modem_open,
+	.modem_open = modem_open, .modem_unsaved = modem_left_unsaved,
 };
 
 static void closed(bool reset, bool changed, bool disks_gone) {
@@ -146,7 +149,7 @@ static void start(const setupflow_machine_t *m) {
 	memset(registers, 0, sizeof registers);
 	chip_attached = m != NULL;
 	store_fails = false;
-	restarts = stores = applies = closes = modem_runs = modes = 0;
+	restarts = stores = applies = closes = modem_runs = modem_unsaved = modes = 0;
 	term = (term_t){0};
 	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
 	term_init(&term, &screen, 0, SCREEN_ROWS - 1);
@@ -494,6 +497,18 @@ static void test_modem(void) {
 	keys("x"); // at once
 	CHECK_EQ(modem_runs, 2);
 	CHECK(shows("SET-UP") && shows("Back"));
+
+	// Left without saving, the modem is told (to undo a network the panel
+	// joined); saved, it is not.
+	CHECK_EQ(modem_unsaved, 0);
+	key("\x1b");
+	CHECK(!setupflow.active);
+	CHECK_EQ(modem_unsaved, 1);
+	setupflow_open(false);
+	key("\x1b[21~"); // F10
+	CHECK(!setupflow.active);
+	CHECK_EQ(stores, 1);
+	CHECK_EQ(modem_unsaved, 1);
 }
 
 // The chip is the stopped program's: its registers are back after the chime

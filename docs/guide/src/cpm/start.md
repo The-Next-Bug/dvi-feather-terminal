@@ -3,7 +3,7 @@
 At power-on in CP/M mode, after the logo, the start screen shows what the
 board found, as a PC's BIOS does: the processor and its memory, the display
 mode, the serial port, what is on the USB port, the SD card and the disks on
-the drives. After 3 seconds CP/M boots from drive A. **Space** stops the
+the drives. After 3 seconds CP/M boots from drive A. **P** stops the
 countdown, to read it all, and starts it again; any other key boots at once.
 
 ![The start screen](../images/generated/card-ready.png)

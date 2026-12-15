@@ -142,6 +142,9 @@ typedef struct {
 	// it is drawn (NULL: none).
 	const setupflow_panel_t *modem;
 	void (*modem_open)(const settings_t *edited);
+	// SET-UP left without saving (not to dial): the modem goes back to the
+	// saved network if the panel gave it another (NULL: nothing).
+	void (*modem_unsaved)(void);
 } setupflow_config_t;
 
 typedef struct {

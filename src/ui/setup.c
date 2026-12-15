@@ -23,7 +23,9 @@ static void row_of(void *ctx, unsigned line, panel_row_t *row) {
 			row->skip |= row->field->values[i] == SETTINGS_FLOW_RTSCTS ? 1u << i : 0;
 		}
 	} else if (f == offsetof(settings_t, port)) {
-		row->hint = port_changed(u) ? "restarts the board" : settings_wifi(&u->values) ? "Return: modem settings" : NULL;
+		row->hint = !settings_wifi(&u->values) ? port_changed(u) ? "restarts the board" : NULL
+			: port_changed(u) ? "restarts; Return: modem"
+			: "Return: modem settings";
 	} else if (f == offsetof(settings_t, mode) && mode_changed(u)) {
 		row->hint = "restarts the board";
 	}
@@ -92,10 +94,9 @@ static setup_action_t answer(setup_t *u, panel_answer_t a) {
 }
 
 static setup_action_t enter(setup_t *u) {
-	// With the WiFi modem in use, not just chosen: a new Port starts with
-	// the board.
-	if (settings_main_field(u->rows.line) == offsetof(settings_t, port) && settings_wifi(&u->values) &&
-		!port_changed(u)) {
+	// With the WiFi modem chosen, saved or not: its network can be set before
+	// the save that restarts the board (a new Port starts with the board).
+	if (settings_main_field(u->rows.line) == offsetof(settings_t, port) && settings_wifi(&u->values)) {
 		return SETUP_MODEM;
 	}
 	u->rows.message = "F10 or S saves and leaves";

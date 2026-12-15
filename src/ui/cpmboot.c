@@ -100,8 +100,8 @@ static void draw(uint32_t now_ms) {
 				(unsigned)((deadline - now_ms + 999) / 1000));
 		}
 		put_row(SAY_ROW, text, PALETTE_BOLD_TEXT);
-		put_row(SAY_ROW + 1, paused ? "Space goes on   Another key boots now   F12 SET-UP   F12, D: disks and card"
-			: "Space waits   Another key boots now   F12 SET-UP   F12, D: disks and card", PALETTE_TEXT);
+		put_row(SAY_ROW + 1, paused ? "P goes on   Another key boots now   F12 SET-UP   F12, D: disks and card"
+			: "P waits   Another key boots now   F12 SET-UP   F12, D: disks and card", PALETTE_TEXT);
 	}
 	redraw = now_ms + HWLIST_REFRESH_MS;
 }
@@ -133,7 +133,7 @@ void cpmboot_end(void) {
 
 bool cpmboot_poll(int key, uint32_t now_ms) {
 	if (drives_name(0)) {
-		if (key == ' ') {
+		if (key == 'p' || key == 'P') { // not Space: a key pressed to hurry it boots
 			paused = !paused;
 			deadline = now_ms + CPMBOOT_WAIT_MS;
 			redraw = now_ms;

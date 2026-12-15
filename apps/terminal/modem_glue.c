@@ -537,6 +537,9 @@ static void panel_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_
 
 void modem_panel_open(const settings_t *edited) {
 	modempanel_open(&panel, edited);
+	if (!started) { // the Port changed to the modem, not saved yet
+		panel.rows.message = "The modem starts once the Port is saved; its network can be set now";
+	}
 }
 
 static int panel_input(uint8_t c, uint32_t now) {
@@ -557,12 +560,16 @@ static void panel_join(uint32_t now) {
 	settings_set_wifi_password(to, v->wifi_password);
 	to->wifi_addressing = v->wifi_addressing;
 	memcpy(to->wifi_address, v->wifi_address, sizeof to->wifi_address);
+	if (!started) { // the Port changed to the modem, not saved yet
+		panel.rows.message = "Kept; F10 or S saves it and restarts the board, then the modem joins it";
+		return;
+	}
 	use_network(&modem.cfg, to);
 	modem_join(&modem, now);
 	modem_owns_line = modem_busy(&modem);
 	const bool saved = !setup_changed(&setupflow.ui);
 	panel.rows.message = v->wifi_ssid[0] ? saved ? "Joining the network"
-		: "Joining the network; not saved yet: SET-UP's F10 or S saves it"
+		: "Joining the network; F10 or S saves it, leaving unsaved goes back"
 		: saved ? "The module keeps its own network"
 		: "The module keeps its own network; not saved yet: SET-UP's F10 or S saves";
 }
@@ -585,8 +592,35 @@ static int panel_tick(uint32_t now) {
 	return strcmp(now_shown, panel_shown) != 0 ? MODEMPANEL_REDRAW : MODEMPANEL_NONE;
 }
 
+// Whether the module was last given another network than the saved one.
+static bool network_unsaved(void) {
+	const modem_config_t *c = &modem.cfg;
+	return strcmp(c->ssid, settings.wifi_ssid) != 0 || strcmp(c->password, settings.wifi_password) != 0 ||
+		c->fixed != settings_static_ip(&settings) ||
+		(c->fixed && memcmp(c->address, settings.wifi_address, sizeof c->address) != 0);
+}
+
+// SET-UP left without saving (setupflow_config_t.modem_unsaved): the module
+// keeps what it joins (Zimodem's AT&W), so one given another network by the
+// panel is reset and joins the saved one again. With no network saved
+// ("the module keeps its own") the module's own stays as it is.
+void modem_panel_unsaved(void) {
+	if (!started || flashing || !network_unsaved()) {
+		return;
+	}
+	use_network(&modem.cfg, &settings);
+	modem.force_join = true; // the same name with another password too
+	modem_start(&modem, to_ms_since_boot(get_absolute_time()));
+	modem_owns_line = true;
+}
+
 static void panel_run(int action) {
 	uint32_t now = to_ms_since_boot(get_absolute_time());
+	if (!started && action != MODEMPANEL_CANCEL && action != MODEMPANEL_JOIN) {
+		panel.rows.message = "The modem starts once the Port is saved: F10 or S restarts the board";
+		setupflow_draw();
+		return;
+	}
 	switch (action) {
 	case MODEMPANEL_CANCEL:
 		setupflow_main(NULL);

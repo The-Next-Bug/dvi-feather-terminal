@@ -694,6 +694,13 @@ static int main_tick(uint32_t now_ms) {
 	return setup_tick(&setupflow.ui, now_ms);
 }
 
+// Left without saving: a network the Modem panel joined is not kept.
+static void modem_unsaved(void) {
+	if (setupflow.config->modem_unsaved) {
+		setupflow.config->modem_unsaved();
+	}
+}
+
 static void main_run(int action) {
 	const setupflow_config_t *c = setupflow.config;
 	const settings_t *v = &setupflow.ui.values;
@@ -714,9 +721,11 @@ static void main_run(int action) {
 		break;
 	case SETUP_CANCEL:
 		leave(false, false);
+		modem_unsaved();
 		break;
 	case SETUP_RESET:
 		leave(false, true);
+		modem_unsaved();
 		break;
 	case SETUP_REBOOT:
 		restart(); // the last resort when the terminal is stuck
