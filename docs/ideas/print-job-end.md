@@ -25,7 +25,7 @@ a byte. For WordStar that causes two problems:
 
 ### This firmware
 
-`OUT 05h,01h` already ends a job (`reference/ports.md`, `printjob_end()`
+`OUT 05h,01h` already ends a job (`cpm/reference/ports.md`, `printjob_end()`
 in `src/printer/printjob.c`, `apps/terminal/printer_glue.c`). It sets
 `end_asked`, takes no more data and goes to `CLOSE_WAIT`. With no job
 running it does nothing. None of the BIOSes (`bios.asm`,
@@ -145,7 +145,7 @@ Printer panel setting, "Modem: stock / framed (fork)", default stock
   no WordStar patch. ^C warm boots too, which also ends the job. MP/M has
   no warm boot per process.
 
-Docs: `reference/ports.md` (the new 05h commands, framed mode),
+Docs: `cpm/reference/ports.md` (the new 05h commands, framed mode),
 `cpm/printing.md` (job steps 3 and 5, `+++` in framed mode),
 `cpm/wordstar.md` (WordStar ends its own jobs; "Job ends after" does not
 apply to it; how to patch by hand with WSCHANGE).

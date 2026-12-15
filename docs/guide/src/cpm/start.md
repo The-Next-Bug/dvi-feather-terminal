@@ -9,7 +9,7 @@ countdown, to read it all, and starts it again; any other key boots at once.
 ![The start screen](../images/generated/card-ready.png)
 
 **F12** opens SET-UP there as everywhere: **D** is the
-[Drives panel](drives.md#the-drives-panel) for the disks and the card. When
+[Drives panel](../platform/drives.md#the-drives-panel) for the disks and the card. When
 SET-UP closes the start screen has the drives as they are now, and its 3
 seconds begin again.
 
@@ -19,7 +19,7 @@ With nothing to boot it waits, and says what to do:
 |---|---|
 | `No SD card` | best switch off and put one in. Put in with the power on, it is found by **F12**, **D** and **C** |
 | `The SD card cannot be read` | it answers, but with errors: switch off and put it in again |
-| `No FAT file system on the card` | **F12**, **D**, **F** [formats it](drives.md#formatting-the-card-f) |
+| `No FAT file system on the card` | **F12**, **D**, **F** [formats it](../platform/drives.md#formatting-the-card-f) |
 | `No disks on the card` | **F12**, **D**, **I** [installs the built-in ones](drives.md#the-built-in-disks-i) |
 | `No disk in drive A` | **F12**, **D** [mounts one](drives.md#mounting) |
 
@@ -32,7 +32,7 @@ and nothing being written, **C** in the Drives panel looks at the card again.
 For a new card see [Setting up an SD card](new-card.md). The same list, at
 any time, is SET-UP's [**H**](../terminal/setup.md#keys).
 
-If the last run ended in a [crash](../terminal/troubleshooting.md#crash-reports),
+If the last run ended in a [crash](../platform/troubleshooting.md#crash-reports),
 its report is shown too, and again above CP/M's sign-on.
 
 ## Starting again

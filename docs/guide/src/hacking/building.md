@@ -40,7 +40,7 @@ Builds the [WiFi modem](../terminal/wifi-modem.md)'s firmware from
 `scripts/build.sh` and the pinned arduino-cli and ESP8266 core
 (`lib/zimodem/toolchain.env`), into `build/zimodem/`: `zimodem.bin` (an
 ESP-12F's image, written at 0x0), `ZIMODEM.ZMI` (the same in the
-[container](../reference/file-formats.md#zimodemzmi) the terminal will flash
+[container](../platform/file-formats.md#zimodemzmi) the terminal will flash
 from), `build-info.txt`, the
 [license texts](licenses.md#the-wifi-modems-firmware) in `licenses/` and
 the sources in `sources/` (Zimodem's at the commit, and the ESP8266 core's
@@ -74,15 +74,15 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
-pins: the first program to try on a new board); `keyview`, `gfxtest`
-`demobox` and `trs80` (below) only when asked for.
+pins: the first program to try on a new board) and the [TRS-80](#trs80),
+`trs80`; `keyview`, `gfxtest` and `demobox` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
 which fails the build if code that must never read the flash could reach
 code or data left there (the firmware update's final copy, the video core,
-the clock change, the flash writes). The release ZIP has only the
-terminal.
+the clock change, the flash writes). The release has the terminal in its ZIP and the TRS-80 in one of its own
+([CI and releases](ci.md#the-release-zips)).
 
 ### A program's start-up
 
@@ -105,7 +105,7 @@ without it, the part stays as the reset left it. Then the program sets its palet
 crash reports go on (`crash_set_display`: its status line), starts the
 USB host with its own key handler and starts the video with its screen.
 Every program so gets the terminal's `PANIC`, `HARD FAULT` and `STUCK`
-reports ([Troubleshooting](../terminal/troubleshooting.md)). Its main
+reports ([Troubleshooting](../platform/troubleshooting.md)). Its main
 loop calls `system_poll` on every pass: the hang check's heartbeat, USB
 sticks coming and going, the USB log on the card (if the program turns
 it on: `system_set_usb_log`), the status LED and the screen blanking
@@ -131,8 +131,7 @@ the same size. Mounting, new and renamed images, `DRIVES.CFG` and the
 drive sets then work in that directory as they do in `/DISKS80`.
 
 The mount panel (`src/ui/drivepanel.h`) is the same for every program:
-SET-UP's [Drives panel](../cpm/drives.md#the-drives-panel) is the CP/M
-machine's. It offers each drive the images it takes, and after a change
+its keys are on [The drives panel](../platform/drives.md). It offers each drive the images it takes, and after a change
 to a fixed drive tells the program to restart the machine. A program with
 built-in disks gives the panel hooks to install them and to format the card
 (`drivepanel_program_t`; the CP/M machine's are in `src/ui/cpmboot.c`,
@@ -165,7 +164,7 @@ file it has by default (or none), whether the machine needs it, and
 whether it starts off. It gives the memory that stands for the address
 space ROMs can be in, and `romslots_load` fills it. The user may pick
 another file or none, another address, or turn a slot off, in the [ROM
-panel](#the-rom-panel). Only the file a slot names is loaded, none is ever
+panel](../platform/roms.md#the-rom-panel). Only the file a slot names is loaded, none is ever
 looked for; the ROMs a machine knows for a slot by size and CRC-32
 (`src/disks/romfile.h`) only tell the user what a file is.
 
@@ -197,7 +196,7 @@ the machine wrote. The escape's menu has more entries:
 |---|---|
 | **D** | the mount panel: the disks on the drives, new, renamed and deleted ones, formatting the card |
 | **V** | the program's settings (only where it has any: `options`, an `optionpanel_program_t`) |
-| **M** | the [ROM panel](#the-rom-panel) (only where the program has ROM slots) |
+| **M** | the [ROM panel](../platform/roms.md#the-rom-panel) (only where the program has ROM slots) |
 | **W** | resets the machine |
 | **C** | a cold boot (only where the program has one) |
 | **F10**, **S** | saves the settings and goes back to the guest (with **V**) |
@@ -249,7 +248,8 @@ runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
 `src/disks/diskcard.c`, which the CP/M machine uses too;
 `diskcard_problem` says why there is none. The shell knows the board only
 through `shell_platform_t`, so `test/test_shell.c` runs all of it on the
-host. No program uses the machine side yet.
+host. The TRS-80 and `demobox` are machines in the shell; the CP/M machine
+has a start screen of its own (`src/ui/cpmboot.c`) and SET-UP instead.
 
 ### A machine's speaker
 
@@ -273,51 +273,8 @@ nothing audible and need no `#if`. `demobox` is the example.
 
 ### The ROM panel
 
-**M** in the menu, or on the screen for a missing ROM, shows a machine's
-ROM slots, one a row: on or off, the file, the addresses it takes, and
-which known ROM it is.
-
-| Key | Does |
-|---|---|
-| **Up**, **Down** | select a slot |
-| **Left**, **Right** | step through `none`, the slot's default file, and the files in the machine's directory |
-| **Space** | turns the slot on or off (not one the machine needs) |
-| **A** | types another address, in hex; nothing typed is the slot's own. A `*` marks one that was changed |
-| **C** | [copies files from a USB stick](#copying-roms-from-a-usb-stick) |
-| **R** | puts every slot back as the machine comes |
-| **Return** | saves it all on the card |
-| **Esc** | back; without **Return** nothing changes |
-
-![The ROM panel over the demo machine](../images/generated/demobox-roms.png)
-
-Every file is offered except disk images and `.CFG` files, also one the
-machine does not know ("not one known"). A slot's default file that is
-not on the card is offered too, and shown as "missing". The lines under the slots say
-what the selected slot is for, then the file's size and CRC-32, or which
-slot it overlaps. After **Return** the machine boots cold with the new ROMs
-once the menu closes.
-
-#### Copying ROMs from a USB stick
-
-**C** in the ROM panel shows the files on a USB stick, to put ROMs on a new
-card or to update one without taking the card out. It works from the
-screen for a missing ROM too: **M**, then **C**. A stick may be plugged in
-while it is open.
-
-| Key | Does |
-|---|---|
-| **Up**, **Down**, **Page Up**, **Page Down** | select a file or directory |
-| **Return** | opens the directory, or copies the file to the machine's directory on the card (made if it is not there) |
-| **D** | deletes the file from the stick, after **Y**; not directories |
-| **Left**, **Backspace** | up a directory |
-| **Esc** | back to the ROM panel |
-
-A file of the same name on the card is replaced only after **Y**, and only
-once the new one is copied whole. Disk images, `.CFG` files and files too
-long to be a ROM of the machine are not shown. Copying does not choose a
-file for a slot; a slot that already has a file of that name gets the new
-one at the cold boot when the menu closes. Nothing is loaded from the
-stick itself.
+The user's side of the ROM slots, the panel and copying ROMs from a USB
+stick, is the platform's [ROMs](../platform/roms.md) page.
 
 ### keyview
 

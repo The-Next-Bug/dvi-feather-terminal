@@ -24,22 +24,26 @@ the default target.
 | GP0 (pin 1) | UART0 TX, data out | serial adapter RX | the terminal |
 | GP1 (pin 2) | UART0 RX, data in | serial adapter TX | the terminal |
 | GND | ground | serial adapter GND | the terminal |
-| GP3 (pin 5) | RTS out: the terminal is ready to receive | serial adapter CTS | [RTS/CTS flow control](host.md#flow-control) only |
+| GP3 (pin 5) | RTS out: the terminal is ready to receive | serial adapter CTS | [RTS/CTS flow control](../platform/serial.md#flow-control-wires) only |
 | GP2 (pin 4) | CTS in: the host is ready to receive | serial adapter RTS | RTS/CTS flow control only |
 | GP4 (pin 6) | SPI0 MISO | SD card DO | the [CP/M machine](../cpm/overview.md) |
 | GP5 (pin 7) | SD card CS | SD card CS | the CP/M machine |
 | GP6 (pin 9) | SPI0 SCK | SD card CLK | the CP/M machine |
 | GP7 (pin 10) | SPI0 MOSI | SD card DI | the CP/M machine |
 | 3V3 (pin 36), GND | power | SD card VCC, GND | the CP/M machine |
-| VBUS (pin 40) | 5 V in | a 5 V supply | a [USB keyboard](../terminal/keyboard.md), unless a powered USB OTG adapter powers it |
+| VBUS (pin 40) | 5 V in | a 5 V supply | a [USB keyboard](../platform/keyboard.md), unless a powered USB OTG adapter powers it |
 
 The SD card adapter must be an SPI one for 3.3 V.
 
 ## Frankless (`frankless`)
 
-A reworked MicroFRANK, a board of the [FRANK platform](https://frank.rh1.tech/);
-its design files are in
-[pi-pico-boards/reworked/frankless](https://github.com/arlaneenalra/pi-pico-boards/tree/main/reworked/frankless).
+A reworked MicroFRANK, a board of the [FRANK platform](https://frank.rh1.tech/)
+(the MicroFRANK itself has since been archived upstream); its design files
+are in
+[pi-pico-boards/reworked/frankless](https://github.com/arlaneenalra/pi-pico-boards/tree/main/reworked/frankless),
+and those of its WiFi modem's carrier board, which plugs onto J1 and J8, in
+[reworked/frankless-wifi](https://github.com/arlaneenalra/pi-pico-boards/tree/main/reworked/frankless-wifi)
+(see [WiFi modem](../platform/wifi-modem.md)).
 UART1 on header J8 with CTS/RTS, 8 MB of PSRAM
 (the Z80's memory banks and a RAM disk), a DS3231M real-time clock with
 its 1 Hz output, a TDA1387 DAC for sound, and a USB hub; a slide switch
@@ -61,7 +65,7 @@ an Adalogger FeatherWing for the SD card. Four targets:
 
 A USB keyboard plugs into the Feather's USB-C port through an OTG adapter,
 powered (an adapter with its own supply) or with 5 V fed into the
-Feather's USB pin; see [Keyboard](../terminal/keyboard.md).
+Feather's USB pin; see [Keyboard](../platform/keyboard.md).
 
 The Feathers run the CPU at 336 MHz instead of 384: two of them crashed at
 random at 400 MHz. The display is the same; the Z80 runs about 12% slower.

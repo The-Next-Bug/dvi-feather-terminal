@@ -6,7 +6,7 @@ Each release (`dvi-terminal-<version>.zip`) holds:
 
 | File | What it is |
 |---|---|
-| `<target>/FIRMWARE.UF2` | the firmware for one board (see [Boards](boards.md)), for BOOTSEL and, under this name, the [firmware update](../terminal/firmware-update.md) |
+| `<target>/FIRMWARE.UF2` | the firmware for one board (see [Boards](boards.md)), for BOOTSEL and, under this name, the [firmware update](../platform/firmware-update.md) |
 | `<target>/dvi_terminal.bin` | the same as a raw binary, for other flashing tools |
 | `<target>/build-info.txt` | how it was built: versions, options |
 | `guide/` | this guide (`guide/index.html`) |
@@ -27,7 +27,7 @@ alone is `dvi-terminal-<version>-guide.zip`.
 1. Unplug the board. On boards whose USB port is the keyboard's host
    port, disconnect any 5 V supply fed into VBUS (or a powered OTG adapter)
    and the keyboard first
-   (see [Keyboard](../terminal/keyboard.md)).
+   (see [Keyboard](../platform/keyboard.md)).
 2. Hold the **BOOTSEL** button and plug the board into a PC by USB (on the
    Frankless, set the USB switch to the USB-C socket). A drive named
    `RP2350` appears.
@@ -35,10 +35,10 @@ alone is `dvi-terminal-<version>-guide.zip`.
    board restarts with the new firmware.
 
 This always works, whatever state the firmware is in, so it is also the
-way back after a failed [firmware update](../terminal/firmware-update.md).
+way back after a failed [firmware update](../platform/firmware-update.md).
 
 Once the firmware runs, later versions can be installed from an SD card or
-a USB stick without a PC: see [Firmware updates](../terminal/firmware-update.md).
+a USB stick without a PC: see [Firmware updates](../platform/firmware-update.md).
 
 ## First start
 

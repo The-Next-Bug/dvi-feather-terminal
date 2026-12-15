@@ -9,7 +9,7 @@ the built-in Z80 too. The status line names the type in use.
 A DEC VT100 with the VT102's editing functions, plus what xterm-based
 software expects: 16, 256 and 24-bit colors, the alternate screen,
 repeat (REP), and the editing keys. Checked with `vttest` (menus 1-3, 6 and
-8). The sequences are listed in [VT100 escape sequences](../reference/vt100.md).
+8). The sequences are listed in [VT100 escape sequences](vt100.md).
 
 Limitations:
 
@@ -31,7 +31,7 @@ The VT100's own VT52 mode, which the host can also switch to with
 (`ESC Y`), erasing, reverse line feed, line graphics, and keypad modes.
 The cursor keys, PF keys and keypad send what a VT52 sends; keys a VT52
 does not have (Home, End, Insert, Delete, Page Up/Down, F5-F11) send
-nothing. See [VT52 and ADM-3A](../reference/vt52-adm3a.md).
+nothing. See [VT52 and ADM-3A](vt52-adm3a.md).
 
 ## ADM-3A
 
@@ -41,7 +41,7 @@ and clear the screen, `ESC =` addresses it, and printing wraps at once in
 the last column. No colors or attributes, no replies, 80 columns only; the
 8th bit of each byte is ignored. The cursor keys send ^K ^J ^L ^H and Home
 ^^; other editing and function keys send nothing. The host cannot open
-SET-UP in this mode; F12 still does. See [VT52 and ADM-3A](../reference/vt52-adm3a.md).
+SET-UP in this mode; F12 still does. See [VT52 and ADM-3A](vt52-adm3a.md).
 
 ## Checking them
 

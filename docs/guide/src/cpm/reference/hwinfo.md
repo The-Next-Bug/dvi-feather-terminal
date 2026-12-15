@@ -1,6 +1,6 @@
 # Hardware information (port 0Ch)
 
-What the machine runs on, for [HWINFO](../cpm/tools/hwinfo.md) and any
+What the machine runs on, for [HWINFO](../tools/hwinfo.md) and any
 other program (`src/machine/machine.h`; the records are built by
 `apps/terminal/hwinfo_glue.c`).
 
@@ -41,7 +41,7 @@ at once, which is status 00h.
 
 ## Items
 
-{{#include ../generated/hwinfo-items.md}}
+{{#include ../../generated/hwinfo-items.md}}
 
 Hardware the board does not have gives no record (status 00h). Status 04h,
 planned, is for hardware the board header names but this firmware does not
@@ -97,5 +97,5 @@ SKIP:   INC  B
         JR   NZ,ITEM      ; up to item FFh
 ```
 
-[HWINFO](../cpm/tools/hwinfo.md) (`src/machine/cpm/hwinfo.asm`) does this
+[HWINFO](../tools/hwinfo.md) (`src/machine/cpm/hwinfo.asm`) does this
 and wraps the descriptions to the screen.

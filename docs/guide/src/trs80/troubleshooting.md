@@ -39,5 +39,6 @@ to the program's choice.
 goes back to the mode before. A capture card may refuse 1024x600, which is
 not a standard mode; 800x600 is.
 
-The terminal's [Troubleshooting](../terminal/troubleshooting.md) page has
-more on the keyboard, the SD card and the display, which are the same.
+The platform's [Troubleshooting](../platform/troubleshooting.md) page has
+more on the keyboard, the SD card and the display, which every firmware
+shares.

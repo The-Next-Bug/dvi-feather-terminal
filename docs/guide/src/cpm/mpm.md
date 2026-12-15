@@ -2,7 +2,7 @@
 
 MP/M II, Digital Research's multi-user, multitasking CP/M, is built in:
 mount `MPM1` on A: and `MPM2` on B: in the
-[Drives panel](drives.md#the-drives-panel) (or pick the `MPM`
+[Drives panel](../platform/drives.md#the-drives-panel) (or pick the `MPM`
 [drive set](drives.md#drive-sets)) and boot. MP/M starts straight away:
 `MPM1` holds its loader on the system tracks. Its prompt has the user
 number in front of the drive (`0A>`). Mount `CPM22` on A: again to go

@@ -26,15 +26,15 @@ setting's current choice is shown in reverse video.
 | **F10**, **S** | save to flash, apply and leave (a new width clears the screen, as the host's DECCOLM does) |
 | **Esc**, F12, Pause | leave; with changes that are not saved it [asks first](#saving) |
 | **Return** | on the Port row, with the WiFi modem: the [Modem panel](#the-modem-panel) |
-| **T** | show the [demo screen](../start/displays.md) in the edited colors until a key |
+| **T** | show the [demo screen](../platform/displays.md) in the edited colors until a key |
 | **R** | restart the board, as at power-on (unsaved changes are dropped; CP/M drives are written back first): the last resort when the terminal is stuck |
-| **U** | [update the firmware](firmware-update.md) from `FIRMWARE.UF2` on the SD card or a USB stick |
+| **U** | [update the firmware](../platform/firmware-update.md) from `FIRMWARE.UF2` on the SD card or a USB stick |
 | **V** | the [Video panel](#the-video-panel): the display mode, the width, the colors, blanking. |
 | **C** | the [Clock and sound panel](#the-clock-and-sound-panel) |
 | **P** | the Printer panel: the Z80 machine's printer through a WiFi modem; see [Printing](../cpm/printing.md#the-printer-panel) |
 | **N** | terminal mode: the Telnet panel, for a host reached through a WiFi modem; see [Telnet](telnet.md#the-telnet-panel) |
 | **H** | the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives. Up, Down, Page Up, Page Down, Home and End scroll it (`^` and `v` show there is more), Esc goes back |
-| **D** | CP/M mode: the [Drives panel](../cpm/drives.md#the-drives-panel) |
+| **D** | CP/M mode: the [Drives panel](../platform/drives.md#the-drives-panel) |
 | **W** | CP/M mode: leave and [reset the machine](../cpm/start.md#starting-again), as F11 does; it asks as Esc does |
 
 ## Saving
@@ -53,7 +53,7 @@ saved; its row, the page and the question say so. **R** and a firmware update
 restart without saving.
 
 At once, and not undone by leaving: what is kept on the SD card (the
-[Drives panel](../cpm/drives.md#the-drives-panel)), and the clock's time.
+[Drives panel](../platform/drives.md#the-drives-panel)), and the clock's time.
 Likewise the WiFi module is on a network as soon as the Modem panel joins it;
 leaving SET-UP without saving (Esc, N, W) resets the module and it joins the
 saved network again (unless none is saved: the module then keeps its own).
@@ -68,14 +68,14 @@ saved network again (unless none is saved: the module then keeps its own).
 | Local echo | keys typed are shown on the terminal as well as sent |
 | Port | boards with a WiFi modem only (the Frankless): the serial port as a plain serial line, or the WiFi modem wired to it. Saving a new Port restarts the board. With the WiFi modem, Baud rate, Data/parity/stop and Flow control show its fixed line (`921600`, `8N1`, `RTS/CTS`, each marked `(WiFi modem)`) and are skipped, and Return on the Port row opens the modem's settings |
 | Baud rate, Data/parity/stop | the serial line; applied as soon as SET-UP saves |
-| Flow control | see [Connecting a host](../start/host.md#flow-control); RTS/CTS only on boards with the pins |
+| Flow control | see [Connecting a host](host.md#flow-control); RTS/CTS only on boards with the pins |
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
 | Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
 | Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz; applied as soon as SET-UP saves. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M machine only)` and is skipped |
 | Status line | shown, hidden (row 24 stays blank), or the [debug lines](status-line.md#debug-lines) |
 | Terminal type | VT100, VT52 or ADM-3A at power-on and after a reset; see [Terminal types](terminal-types.md). Changing to or from ADM-3A clears the screen |
-| Character set | UTF-8 or Latin-1: what the host's bytes from 80h mean, for the VT100 in terminal mode; see [Character set](../reference/charset.md#utf-8). With the VT52, the ADM-3A or in CP/M mode it shows `Latin-1` with the reason and is skipped |
-| USB log | keep a log of the USB host in `USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log) |
+| Character set | UTF-8 or Latin-1: what the host's bytes from 80h mean, for the VT100 in terminal mode; see [Character set](charset.md#utf-8). With the VT52, the ADM-3A or in CP/M mode it shows `Latin-1` with the reason and is skipped |
+| USB log | keep a log of the USB host in `USBLOG.TXT` on the SD card; see [Troubleshooting](../platform/troubleshooting.md#the-usb-log) |
 
 The panel opens with the width, Backspace mode and LNM currently in use,
 so F10 alone makes a switch the host made (DECCOLM, DECBKM, LNM) the
@@ -93,9 +93,9 @@ so SET-UP comes back over a cleared screen, as after a width change.
 
 {{#include ../generated/settings-video.md}}
 
-- **Display**: the [display mode](../start/displays.md). Return changes to a
+- **Display**: the [display mode](../platform/displays.md). Return changes to a
   new one, without a restart, and
-  [asks whether to keep it](../start/displays.md#changing-the-display-mode);
+  [asks whether to keep it](../platform/displays.md#changing-the-display-mode);
   without a key the panel is back, in the old mode.
 - **Columns**: the width at power-on, and after F11 in CP/M mode. With
   Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A
@@ -104,7 +104,7 @@ so SET-UP comes back over a cleared screen, as after a width change.
 - **Colors**, **Palette**: see [Colors and palettes](colors.md). Two
   preview rows under Palette show the default text, bold, the status line
   and the 16 ANSI colors as text and as backgrounds.
-- **Blank after**: the [screen blanking](../start/displays.md#screen-blanking)
+- **Blank after**: the [screen blanking](../platform/displays.md#screen-blanking)
   time.
 - Return takes the choices back to SET-UP, whose F10 or S [saves them](#saving)
   with the other settings; Esc goes back without them.

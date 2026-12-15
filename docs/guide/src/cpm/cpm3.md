@@ -1,7 +1,7 @@
 # CP/M 3
 
 Banked CP/M 3 (CP/M Plus) is built in: mount `CPM31` on A: and `CPM32` on
-B: in the [Drives panel](drives.md#the-drives-panel) (or pick the `CPM3`
+B: in the [Drives panel](../platform/drives.md#the-drives-panel) (or pick the `CPM3`
 [drive set](drives.md#drive-sets)) and boot. Mount `CPM22` on A: again to go back.
 
 ## The system
@@ -94,4 +94,4 @@ and copies system tracks only from and to an 8" floppy: a hard disk image
 has no system tracks, and writing them would overwrite its directory, so
 COPYSYS says `No system tracks there` and asks again (as CP/M 2.2's
 `SYSGEN` does). `CPM3.SYS` itself may come from and go to any drive. See
-[Writing a BIOS](../reference/bios.md).
+[Writing a BIOS](reference/bios.md).

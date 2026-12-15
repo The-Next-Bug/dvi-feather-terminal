@@ -12,72 +12,37 @@ apart by their size (all 128-byte sectors, stored track by track):
 
 cpmtools knows the first two; the 8 MB one is in `docs/cpmtools-diskdefs`
 in the source: add it to cpmtools' `diskdefs` file, then for example
-`cpmls -f dvi-hd8 DISK.DSK`. See [File formats](../reference/file-formats.md).
+`cpmls -f dvi-hd8 DISK.DSK`. See [File formats](reference/file-formats.md).
 
 Drive A must hold a bootable 8" floppy: CP/M reloads itself from its system
 tracks on every warm boot.
 
 ## Mounting
 
-Disks are mounted in SET-UP's Drives panel (below), while CP/M runs or from
-the [start screen](start.md).
+Disks are put into the drives with the [drives panel](../platform/drives.md),
+**F12** then **D** in SET-UP, while CP/M runs or from the
+[start screen](start.md). [Setting up an SD card](new-card.md) goes through
+the common jobs step by step.
 
 The assignments are kept in `/DISKS80/DRIVES.CFG`. CP/M 2.2 sees a changed
 drive after a warm boot, so type **^C** at the prompt afterwards (as after
 swapping floppies); CP/M 3 sees it at once; under MP/M II type `DSKRESET`.
 Don't change a drive a program is using.
 
-## The Drives panel
-
-F12 opens SET-UP; **D** opens the Drives panel: what is mounted on A-H, and
-a way to change it. With no disks on the card it opens on its Disks page.
-[Setting up an SD card](new-card.md) goes through the common jobs step by
-step.
-
-![The Drives panel](../images/generated/drivepanel.png)
-
-| Key | Action |
-|---|---|
-| Up, Down | select a drive (or the Set row) |
-| Left, Right, Space | pick a disk image from the card for it |
-| Return | mount the choices and save them |
-| **S** | save the drives as a named set (type a name of up to 8 letters and digits; an existing name is replaced) |
-| **R**, Delete | remove the set shown (after **Y**) |
-| Tab | the Disks page (below) |
-| Esc | back to SET-UP |
-
-## The Disks page
-
-Tab in the Drives panel switches to a list of every disk image on the
-card (and the RAM disk), with its format and the drive it is mounted on;
-Tab again goes back to the drives.
-
-![The Disks page](../images/generated/diskspanel.png)
-
-| Key | Action |
-|---|---|
-| Up, Down, Page Up, Page Down, Home, End | select a disk (the list scrolls; `^` and `v` show there are more above or below) |
-| **R** | rename the disk: type its new name (up to 8 letters and digits), Return. A mounted disk stays mounted under the new name, and the drive sets naming it are changed to match |
-| **N** | make a new blank disk: type its name, Return, pick the format with Left and Right, Return. An 8 MB disk takes a while; the panel shows how far it is |
-| **D**, Delete | delete the disk and everything on it (after **Y**). A mounted disk is unmounted first; drive sets naming it leave it out from then on |
-| **I** | install the [built-in disks](#the-built-in-disks-i) on the card |
-| **F** | [format the card](#formatting-the-card-f) |
-| **C** | look at the card again, put in or changed since; also on the drives' page. It may be another card, with other disks under the running CP/M, so the machine stops when SET-UP closes: **F11** starts it again. Cards are better changed [with the power off](start.md) |
-| Esc | back to SET-UP |
-
-The RAM disk can be neither renamed nor deleted. Deleting a disk CP/M is
-using is like pulling out a floppy: CP/M reports errors on that drive
-until another disk is mounted.
+Taking the machine's disks away stops it when SET-UP closes: replacing the
+built-in disks, formatting the card, or having the panel look at the card
+again (**C**), which may be another one. **F11** starts it again. The RAM
+disk is in the panel's list too; it can be neither renamed nor deleted.
 
 ## The built-in disks (I)
 
 The firmware carries these disk images, compressed in flash, to start a
-blank card with. **I** on the [Disks page](#the-disks-page) writes them to
-the card and mounts `CPM22` and `Z80TESTS` if drives A and B are empty. If
-some are on the card already it asks first: **Y** replaces them, losing
-changes to them, **N** only adds those missing, Esc cancels. After
-replacing them a running CP/M is stopped when SET-UP closes; **F11** boots it
-again.
+blank card with. **I** on the panel's [Disks page](../platform/drives.md#the-disks-page)
+writes them to the card and mounts `CPM22` and `Z80TESTS` if drives A and B
+are empty. If some are on the card already it asks first: **Y** replaces
+them, losing changes to them, **N** only adds those missing, Esc cancels.
+After replacing them a running CP/M is stopped when SET-UP closes; **F11**
+boots it again.
 
 | Image | Format | Contents |
 |---|---|---|
@@ -98,40 +63,13 @@ missing: `CPM22` (CPM22, Z80TESTS), `CPM3` (CPM31, CPM32), `MPM`
 or on boards without PSRAM `WSTEMP`, a blank 4 MB disk it makes when
 missing, for [WordStar's temporary files](wordstar.md#temporary-files-on-h)).
 
-## Formatting the card (F)
-
-**F** on the [Disks page](#the-disks-page), for a new card or one the
-firmware cannot read ("no FAT file system"). Everything on the card is lost,
-so it asks you to type `FORMAT` and Return first (Esc or anything else
-leaves the card alone). A running CP/M is stopped when SET-UP closes.
-
-The format follows the card's size: up to 2 GB FAT16 (FAT12 on the
-smallest), FAT32 above it (4 KB clusters below 4 GB, 32 KB up to 64 GB,
-64 KB beyond), in one partition with the clusters on 4 MB boundaries, as
-the SD Association lays cards out.
-Cards over 32 GB get FAT32 rather than exFAT, which the firmware does not
-read; PCs read FAT32 cards of any size. A large card takes some seconds.
-Then **I** puts the built-in disks on it.
-
 ## Drive sets
 
-The Set row above A: steps through named sets of disks, each filling in
-A-H; Return mounts them. It shows the set the drives match. To switch
-systems, pick a set, Return, then **F11** (reset).
-
-Sets are files in `/DISKS80/SETS`, `NAME.SET`, one line a drive as in
-`DRIVES.CFG`, so they can be written on a PC too:
-
-```
-A=CPM31
-B=CPM32
-E=HD8
-```
-
-Drives left out are empty; a disk not on the card is left out (the panel
-says how many). Installing the built-in disks (**I**) writes four to start
-with, `CPM22`, `CPM3`, `MPM` and `WS4`, if they are missing; after that
-they are yours to change or remove. At most 16 sets.
+The panel's Set row puts a [named set](../platform/drives.md#drive-sets) of
+disks into A-H at once. To switch systems, pick a set, Return, then **F11**
+(reset). The sets are in `/DISKS80/SETS`. Installing the built-in disks
+(**I**) writes four to start with, `CPM22`, `CPM3`, `MPM` and `WS4`, if they
+are missing.
 
 ## The RAM disk
 

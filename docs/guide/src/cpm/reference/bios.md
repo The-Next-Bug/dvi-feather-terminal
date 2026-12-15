@@ -125,4 +125,4 @@ The firmware's build assembles the CP/M 3 BIOS with DRI's RMAC and LINK and
 runs GENCPM, under CP/M 3 in a host-side copy of the machine, and links
 `CPMLDR.COM` the same way; the `CPM3GEN` disk carries the results and the
 sources (`SYSGEN.SUB` and `CPMLDR.SUB` list the steps), so the same steps
-run on the board ([CP/M 3](../cpm/cpm3.md#rebuilding-cpm3sys)).
+run on the board ([CP/M 3](../cpm3.md#rebuilding-cpm3sys)).

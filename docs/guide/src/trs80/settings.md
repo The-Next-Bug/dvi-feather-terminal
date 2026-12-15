@@ -1,5 +1,10 @@
 # Menu and settings
 
+The TRS-80's menu is not the Z80 CP/M machine's SET-UP: the two firmwares
+set up quite differently for now, and the TRS-80 has fewer settings (no
+USB log, no serial or USB debug lines). Bringing them together is planned
+([Adding a machine](../hacking/machines.md#what-is-not-shared-yet)).
+
 **F12** (or **Pause**) opens the menu over the machine's screen. The
 machine stands still while it is open, and goes on where it was after
 **Esc** or **Return**.
@@ -10,7 +15,7 @@ machine stands still while it is open, and goes on where it was after
 |---|---|
 | **D** | the [disks](disks.md): put them in and take them out, make, rename and delete them, format the card |
 | **V** | the settings, below |
-| **M** | the ROMs: pick their files and addresses, copy files from a USB stick ([The ROM panel](../hacking/building.md#the-rom-panel)) |
+| **M** | the ROMs: pick their files and addresses, copy files from a USB stick ([The ROM panel](../platform/roms.md#the-rom-panel)) |
 | **W** | reset the machine: it starts again from drive 0 (**F11** does without the menu) |
 | **C** | cold boot: the machine as from power-on |
 | **K** | the [keyboard page](keyboard.md#the-keyboard-page): which keys the machine sees |
@@ -33,7 +38,7 @@ apart from the terminal's; left with changes not saved, the menu asks.
 
 | Setting | |
 |---|---|
-| Display | 1024x600, 800x600, 640x480, 720x480 or 720x576. Return changes to it, and it is kept only if a key is pressed within 20 s, as [the terminal's](../start/displays.md#changing-the-display-mode): without a picture, just wait |
+| Display | 1024x600, 800x600, 640x480, 720x480 or 720x576. Return changes to it, and it is kept only if a key is pressed within 20 s, as [the terminal's](../platform/displays.md#changing-the-display-mode): without a picture, just wait |
 | Picture | stretched or as on its tube, below |
 | Colors | white, green, amber or blue, the menu's too |
 | Status line | shown, hidden, or debug. It has the ROM, the text mode and the Z80's speed; as debug also core 1's longest line and the lines it was late for, and how much of core 0's stack was used |

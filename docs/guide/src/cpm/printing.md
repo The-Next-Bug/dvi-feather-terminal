@@ -90,7 +90,7 @@ A job goes like this:
    Port setting on the modem).
 4. The data goes straight to the modem.
 5. The end, after the idle time without a byte, or after `OUT 05h,01h`
-   (see [the ports](../reference/ports.md#printer-05h-06h)): the firmware
+   (see [the ports](reference/ports.md#printer-05h-06h)): the firmware
    stops taking data, and Zimodem ends the job itself once it has had
    nothing for the idle time (that is what `ATS61` set), then answers
    `OK`. If no `OK` comes, the job counts as failed (`no end`), and the
