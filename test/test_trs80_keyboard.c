@@ -267,10 +267,46 @@ static void test_row_7(void) {
 	event(0x1f, false);
 	scans(300);
 	CHECK_EQ(trs80_keyboard_read(0x80), 0x02);
-	event(0xe6, true); // right Alt and F12: nothing
+	event(0xe7, true); // right GUI and F12: nothing
 	event(0x45, true);
 	scans(300);
 	CHECK_EQ(trs80_keyboard_read(0xff), 0x02);
+}
+
+// Either Alt is CLEAR, held as long as it is, with Home's as well: on a
+// keyboard whose Home is on another layer, CLEAR+= (TED's exit) is Alt
+// held and = typed, which is the machine's Shift and minus.
+static void test_alt_is_clear(void) {
+	start_typing();
+	for (unsigned alt = 0xe2; alt <= 0xe6; alt += 4) {
+		event((uint8_t)alt, true);
+		scans(100);
+		CHECK_EQ(trs80_keyboard_read(0x40), 0x02);
+		event(0x2e, true); // =
+		scans(300);
+		CHECK_EQ(trs80_keyboard_read(0x40), 0x02);
+		CHECK_EQ(trs80_keyboard_read(0x20), 0x20); // minus
+		CHECK_EQ(trs80_keyboard_read(0x80) & 3, 0x01); // with Shift
+		event(0x2e, false);
+		event((uint8_t)alt, false);
+		scans(300);
+		CHECK_EQ(trs80_keyboard_read(0x40), 0);
+		CHECK_EQ(trs80_keyboard_read(0x80), 0);
+	}
+	// Home and Alt together: CLEAR until both are up.
+	event(0x4a, true);
+	event(0xe2, true);
+	scans(100);
+	event(0x4a, false);
+	scans(100);
+	CHECK_EQ(trs80_keyboard_read(0x40), 0x02);
+	event(0x4a, true);
+	event(0xe2, false);
+	scans(100);
+	CHECK_EQ(trs80_keyboard_read(0x40), 0x02);
+	event(0x4a, false);
+	scans(100);
+	CHECK_EQ(trs80_keyboard_read(0x40), 0);
 }
 
 int main(void) {
@@ -282,5 +318,6 @@ int main(void) {
 	RUN(test_hold);
 	RUN(test_not_seen);
 	RUN(test_row_7);
+	RUN(test_alt_is_clear);
 	return tests_done();
 }

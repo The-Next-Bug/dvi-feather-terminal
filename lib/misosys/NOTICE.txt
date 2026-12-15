@@ -10,8 +10,6 @@ is retained.  All other rights are reserved.
 
 LS-DOS 6.3.1 (the disk LSDOS)
 
-MODELA/III, which the statement names, is not on this disk: it was removed.
-
 LS-DOS 6.3.1 copyright permission statement
 
 Except as noted below, Roy Soltoff and/or William Schroeder hold

@@ -31,6 +31,11 @@ What it settled:
 | [trs-80.com's ROM pages](https://www.trs-80.com/main-internal-rom-related.htm) | | | To read only: sums, disassemblies, bugs, entry points |
 | [trs-80.com's LS-DOS page](https://www.trs-80.com/sub-reference-dos-lsdos-main.htm) | | | To read only: LS-DOS 6.3 and 6.3.1, its levels, manuals, a disassembly file by file, known bugs, and which sources there are |
 | [Tim Mann's Misosys page](http://www.tim-mann.org/misosys.html) | | see Systems below | LDOS, LS-DOS, their manuals and source |
+| [trs-80.com's CP/M page](https://www.trs-80.com/sub-reference-dos-cpm.htm) | | | To read only: the CP/Ms for the TRS-80 (Lifeboat 1.4, Omikron 2.21 and TPM on the Model I; Radio Shack's CP/M Plus and Montezuma Micro's on the Model 4), the Montezuma disk formats for 22DISK, DPBs |
+| [TRS-80 Archives' CP/M disks](https://electrickery.hosting.philpem.me.uk/comp/trs80-4p/trs80Archives_cpm/index.html) (Frits Kraan's mirror) | | none given | To test with: about 70 zips of CP/M programs, many as DMK; Montezuma Micro's Model 4 BIOS and utilities, WordStar, MultiPlan, Zork |
+| [David Keil's images](https://electrickery.hosting.philpem.me.uk/comp/trs80-4p/dmkeilImages/index.html) (mirror) | | none given | To test with: cassettes, DOSes (LDOS 5.3.1 and LS-DOS 6.3.1 hard disk drivers, NewDOS, TRSDOS, DOSPLUS), utilities, games; WinAce archives; his DMK/JV1/JV3 notes (`trstech.htm`) |
+| [manmrk.net's TRS-80 CP/M](http://www.manmrk.net/tutorials/TRS80/Software/cpm/index.htm) | | | CP/M for the TRS-80; not read yet (the site refused the dev host, 2026-12-15) |
+| [cpmarchives' TRS-80 CP/M](http://cpmarchives.classiccmp.org/trs80/Software/cpm/2006/trs80-cp.htm) | | | CP/M for the TRS-80; not read yet (the site refused the dev host, 2026-12-15) |
 
 Whatever becomes code of ours gets CLAUDE.md's treatment: the file's
 header, `docs/THIRD-PARTY.md`, the guide's license page, the license's
@@ -353,11 +358,15 @@ ROM and MODELA/III from disk are another machine's.
 disassembly that assembles to the same bytes, and the repository gives no
 license even for its own part.
 
-Where they are (user, 2026-12-13: not in the repository, the releases,
-the tickets or CI): `roms/trs80/` in the project's directory, which git
-ignores: `model4.rom` and `model3.rom`. The tests look there;
-without `model4.rom`, those that
-need it are skipped, and say so. What they cover must not be only that:
+Where they are: `lib/trs80-roms/` (`model4.rom`, `model3.rom`, its
+`UPSTREAM.md`), in the repository since 2026-12-15 (the user: abandoned and
+widely distributed, taken down on request as the vintage disks); before
+that they were kept out of the repository, the releases, the tickets and
+CI. The tests use them, CI too; the program installs them with its disks
+(the Drives panel's I, also from the screen that says a ROM is missing)
+and loads them from the card. MODELA/III is back on LS-DOS's disk. A 4P's
+boot ROM perhaps later.
+What they cover must not be only that:
 the machine's own tests run small programs of ours in place of the ROM,
 and those CI runs. Pictures of its screen for the guide are then made by
 hand, or with a ROM of ours.
@@ -411,7 +420,9 @@ board's header): `BOARD_TRS80_RAM_KB`, 128 or 64, anything else an
 Port 90h, bit 0: `speaker_level` at `runner_time`. The Model III has no
 speaker of its own: its games play through the cassette output (FF, bits
 0-1: 0 the middle, 1 high, 2 low) into an amplifier, so that goes to the
-same speaker while the cassette's motor is off.
+same speaker while the cassette's motor is off. Not wanted for now (user,
+2026-12-15): nothing on any board could read a cassette written that way
+back, and the speaker port is the sound.
 
 ## The work, in order
 

@@ -12,6 +12,6 @@
 __pycache__/
 *.local.md
 
-# The user's own ROM images, for the tests that need one (roms/trs80/):
-# never published
+# Files that must not be published (the TRS-80's ROMs are in lib/trs80-roms
+# since 2026-12-15)
 /roms/

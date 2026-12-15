@@ -1,5 +1,5 @@
-# The TRS-80 (apps/trs80) with the real ROM, the user's own: BASIC in the
-# Model III mode. Run by ctest where roms/trs80/model4.rom is there.
+# The TRS-80 (apps/trs80) with the real ROM (lib/trs80-roms): BASIC in the
+# Model III mode.
 machine trs80
 mode 640x480
 card model4.rom=MODEL4.ROM

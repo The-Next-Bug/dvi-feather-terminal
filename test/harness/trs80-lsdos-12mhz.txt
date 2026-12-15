@@ -1,0 +1,46 @@
+# LS-DOS at 12 MHz, the user's speed: its timing loops count Z80 cycles (its
+# @CKDRV waits for an index hole a number of passes that is a turn at 4 MHz),
+# so the drives turn faster with the CPU. A backup of the system to a disk of
+# another shape, file by file, which said "Illegal drive number" at 8 and 12
+# MHz before.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+disk 1 BIG 80x2
+key return
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+key d
+key tab
+key i
+run 2000
+expect "Installed: 2 disks written, 0 already there"
+key esc
+key v
+key down 4
+key right 4
+expect "< 12 MHz >"
+key return
+run 200
+key s
+run 500
+key f11
+wait "Date MM/DD/YY ?" 6000
+run 200
+type "12/13/91"
+key return
+wait "Time HH:MM:SS ?" 1000
+type "10:11:12"
+key return
+wait "LS-DOS Ready" 3000
+type "format :1 (sides=2,cyl=80,q=n,abs)"
+key return
+wait "Formatting complete" 120000
+wait "LS-DOS Ready" 2000
+run 500
+type "backup :0 :1"
+key return
+wait "Backup-reconstruct invoked" 5000
+wait "Copying file: TAPE100/CMD" 30000
+wait "Backup complete" 120000
+absent "Illegal drive number"

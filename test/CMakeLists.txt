@@ -71,9 +71,9 @@ foreach(_t trs80 trs80_picture trs80_keyboard wd1793)
   target_sources(test_${_t} PRIVATE diskio_ram.c)
   target_link_libraries(test_${_t} fatfs)
 endforeach()
-# The user's own ROM, if it is there: roms/ is ignored by git.
+# The real ROM (lib/trs80-roms).
 target_compile_definitions(test_trs80 PRIVATE
-  MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../roms/trs80/model4.rom")
+  MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms/model4.rom")
 unit_test(hidkeys dvt_input)
 unit_test(keyroute dvt_input)
 unit_test(vtkeys dvt_term)
@@ -175,15 +175,11 @@ file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
-# With the user's own ROM, where there is one.
-set(_roms "${CMAKE_CURRENT_LIST_DIR}/../roms/trs80")
-foreach(_t basic ldos lsdos lsdos-64k)
-  if(EXISTS ${_roms}/model4.rom)
-    add_test(NAME harness_trs80_${_t}
-      COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
-  else()
-    message(STATUS "harness_trs80_${_t}: skipped, no roms/trs80/model4.rom")
-  endif()
+# With the real ROM (lib/trs80-roms).
+set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
+foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install)
+  add_test(NAME harness_trs80_${_t}
+    COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
 endforeach()
 unit_test(romfile dvt_disks)
 target_sources(test_romfile PRIVATE diskio_ram.c)

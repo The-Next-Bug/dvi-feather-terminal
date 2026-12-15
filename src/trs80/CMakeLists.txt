@@ -44,8 +44,10 @@ dvt_compile_options(dvt_trs80)
 
 # The built-in disks, compressed (src/disks/diskimg.h): LDOS and LS-DOS, as
 # DMK images, and the notice they come with, which has to stay with them
-# (lib/misosys/UPSTREAM.md).
+# (lib/misosys/UPSTREAM.md); beside them the ROMs (lib/trs80-roms), installed
+# with them and loaded from the card as any other (romslots).
 set(MISOSYS "${CMAKE_CURRENT_LIST_DIR}/../../lib/misosys")
+set(TRS80_ROMS "${CMAKE_CURRENT_LIST_DIR}/../../lib/trs80-roms")
 set(TRS80_DISKS "${CMAKE_CURRENT_BINARY_DIR}/disks")
 set(TRS80DISK "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80disk.py")
 set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/../disks/diskimg_gen.py")
@@ -56,7 +58,9 @@ add_custom_command(
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
   COMMAND Python3::Interpreter ${DISKIMG_GEN} ${TRS80_DISKS}/trs80_disks.c --list trs80_disks
     LSDOS=${TRS80_DISKS}/lsdos.dmk LDOS=${TRS80_DISKS}/ldos.dmk MISOSYS.TXT=${MISOSYS}/NOTICE.txt
+    MODEL4.ROM=${TRS80_ROMS}/model4.rom MODEL3.ROM=${TRS80_ROMS}/model3.rom
   DEPENDS ${TRS80DISK} ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
+    ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom
   VERBATIM)
 add_library(dvt_trs80_disks STATIC ${TRS80_DISKS}/trs80_disks.c)
 target_include_directories(dvt_trs80_disks PUBLIC ${CMAKE_CURRENT_LIST_DIR})

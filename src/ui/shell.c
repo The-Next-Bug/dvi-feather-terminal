@@ -27,6 +27,8 @@ static shell_mode_t mode = SHELL_START;
 static shell_mode_t panel_from; // where the firmware and ROM panels were opened: they go back there
 static bool started;            // the guest has started
 
+static void panel_open(shell_mode_t panel);
+
 // The keys: the guest's, or the shell's side (the start screen, the menu,
 // the panels), whose keys the VT100 encoder makes bytes of for
 // the main loop (events come from inside usbkbd_poll).
@@ -305,7 +307,7 @@ static void start_open(void) {
 // ---- a machine's ROMs (romslots.h), and the screen while one is missing
 
 #define ROMS_LIST_ROW 6   // after the card's line: what was found, then what would do
-#define ROMS_KEYS_ROW 19  // and the three rows below it
+#define ROMS_KEYS_ROW 18  // and the four rows below it
 
 static bool has_roms(void) {
 	return cfg->machine && cfg->machine->roms;
@@ -335,14 +337,23 @@ static void roms_draw_known(unsigned row) {
 	}
 }
 
+// Whether the program has built-in disks to install, which may bring its ROMs
+// along (the TRS-80's do): D on the ROMs' screen.
+static bool can_install(void) {
+	return cfg->machine && cfg->machine->disks.install && drives_count();
+}
+
 // Over the guest's whole screen, if other ROMs were picked while it ran.
 static void roms_open(void) {
-	static const char *const keys[] = {
-		" C or Return  look again, after changing the card",
-		" M  pick ROM files, or copy them from a USB stick",
-		" U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)",
-		" R  restart the board",
-	};
+	const char *keys[5];
+	unsigned n = 0;
+	keys[n++] = " C or Return  look again, after changing the card";
+	keys[n++] = " M  pick ROM files, or copy them from a USB stick";
+	if (can_install()) {
+		keys[n++] = " D  the drives: I installs the built-in disks, and ROMs where it has them";
+	}
+	keys[n++] = " U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)";
+	keys[n++] = " R  restart the board";
 	screen_t *s = cfg->screen;
 	char text[COLS + 1];
 	mode = SHELL_ROMS;
@@ -360,7 +371,7 @@ static void roms_open(void) {
 		screen_puts(s, 1, row++, text, romslots_failed(i) ? PALETTE_BOLD_TEXT : PALETTE_TEXT, PALETTE_BACKGROUND);
 	}
 	roms_draw_known(row + 1);
-	for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
+	for (unsigned i = 0; i < n; ++i) {
 		screen_puts(s, 0, ROMS_KEYS_ROW + i, keys[i], PALETTE_TEXT, PALETTE_BACKGROUND);
 	}
 	start_draw_status();
@@ -543,9 +554,9 @@ static void panel_rows(void) {
 	clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
 }
 
+// From the menu, or from the ROMs' screen (whose ROMs it may install).
 static void disks_open(void) {
-	mode = SHELL_DISKS;
-	panel_rows();
+	panel_open(SHELL_DISKS);
 	drivepanel_open(&disks, &disks_program);
 	disks_draw();
 }
@@ -684,6 +695,8 @@ static void roms_service(panel_key_t key, uint8_t c) {
 		restart();
 	} else if (c == 'm' || c == 'M') {
 		rom_panel_open();
+	} else if ((c == 'd' || c == 'D') && can_install()) {
+		disks_open();
 	} else if (c == 'c' || c == 'C' || panel_is_enter(c)) {
 		guest_open(true);
 	}
@@ -754,6 +767,10 @@ static void menu_service(panel_key_t key, uint8_t c) {
 // Escape key's timeout; the work at once, as this is the main loop.
 static void disks_action(drivepanel_action_t a) {
 	static drivepanel_progress_t progress = {.show = disks_show};
+	if (a == DRIVEPANEL_CANCEL && panel_from == SHELL_ROMS) {
+		guest_open(false); // the ROMs looked for again: the machine starts, or their screen
+		return;
+	}
 	if (a == DRIVEPANEL_CANCEL) {
 		clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
 		menu_open();

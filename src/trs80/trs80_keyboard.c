@@ -109,7 +109,7 @@ static const usb_key_t keys[LAST_USAGE - FIRST_USAGE + 1][2] = {
 	U(0x38) = {{SLASH, SHIFT_UP}, {SLASH, SHIFT_DOWN}},          // / ?
 	U(0x39) = SAME(CAPS),
 	U(0x3a) = SAME(F1), U(0x3b) = SAME(F2), U(0x3c) = SAME(F3),
-	U(0x4a) = SAME(CLEAR), // Home
+	U(0x4a) = SAME(CLEAR), // Home; Alt is CLEAR too (want_clear)
 	U(0x4f) = SAME(RIGHT), U(0x50) = SAME(LEFT), U(0x51) = SAME(DOWN), U(0x52) = SAME(UP),
 	// The keypad, whose digits have the Shift that is held: Shift+0 there is
 	// the machine's own.
@@ -289,6 +289,16 @@ static void want_modifiers(void) {
 	want(ROW_7, v);
 }
 
+// CLEAR while Home, Num Lock or an Alt is down. Alt holds it as Ctrl holds
+// CTRL: on keyboards with layers Home may be where no letter is, and
+// programs take CLEAR with a key (TED's CLEAR+= leaves it).
+static void want_clear(void) {
+	const unsigned row = CLEAR >> 4;
+	const uint8_t bit = (uint8_t)(1u << (CLEAR & 15));
+	const bool down = (k.modifier_keys & HIDKEYS_MOD_ALT) || memchr(k.held, CLEAR + 1, sizeof k.held);
+	want(row, down ? k.wanted[row] | bit : k.wanted[row] & (uint8_t)~bit);
+}
+
 static void press(uint8_t usage) {
 	const usb_key_t *key = &keys[usage - FIRST_USAGE][k.modifier_keys & HIDKEYS_MOD_SHIFT ? 1 : 0];
 	if (k.held[usage] || (key->at == 0 && key->shift == AS_IS)) {
@@ -308,7 +318,9 @@ static void release(uint8_t usage) {
 	}
 	const uint8_t held = k.held[usage], at = held - 1;
 	k.held[usage] = 0;
-	if (!memchr(k.held, held, sizeof k.held)) { // no other key is the same here
+	if (at == CLEAR) {
+		want_clear(); // an Alt may hold it still
+	} else if (!memchr(k.held, held, sizeof k.held)) { // no other key is the same here
 		want(at >> 4, k.wanted[at >> 4] & (uint8_t)~(1u << (at & 15)));
 	}
 	if (k.force_usage == usage) {
@@ -323,6 +335,7 @@ void trs80_key(void *ctx, const key_event_t *ev) {
 		const uint8_t bit = (uint8_t)(1u << (ev->usage - HIDKEYS_LEFT_CTRL));
 		k.modifier_keys = ev->down ? k.modifier_keys | bit : k.modifier_keys & (uint8_t)~bit;
 		want_modifiers();
+		want_clear();
 	} else if (ev->usage >= FIRST_USAGE && ev->usage <= LAST_USAGE) {
 		if (ev->down) {
 			press(ev->usage);

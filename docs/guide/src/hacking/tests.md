@@ -23,7 +23,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `record` | the settings record every firmware uses |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
 | `shell`, `drivepanel`, `romfile`, `optionpanel`, `panelrows`, `demobox` | the shell around a guest program, its disks, ROMs and settings, the rows its panels and SET-UP's are made of, the demo machine |
-| `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's and the terminal's scripts; `harness_trs80_basic`, `_ldos`, `_lsdos` and `_lsdos-64k` (the systems booted from the built-in disks, disks formatted and copied) only where there is the TRS-80's ROM, `roms/trs80/model4.rom` |
+| `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's and the terminal's scripts; `harness_trs80_basic`, `_ldos`, `_lsdos`, `_lsdos-64k` and `_lsdos-12mhz` (a backup at the user's speed) (the systems booted from the built-in disks, disks formatted and copied) with the TRS-80's ROM from `lib/trs80-roms`, and `_install` (a new card: the ROMs installed with the disks) |
 | `trs80`, `trs80_picture`, `trs80_keyboard` | the TRS-80: its memory, ports and interrupts, its screen, its keys |
 | `wd1793` | its disk controller by itself, on DMK images: every command, both densities, formatting, write protection, a disk changed in the middle |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep |

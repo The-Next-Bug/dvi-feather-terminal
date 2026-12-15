@@ -93,12 +93,28 @@ The TRS-80's (`apps/trs80`, in no released program yet), made from
   download and use this software and documentation and to redistribute it
   to others, provided this notice is retained. All other rights are
   reserved" (`licenses/Misosys.txt`, the notice in full; the program also
-  writes it to the card beside the disks). Taken off LS-DOS's disk:
-  MODELA/III, an image of the Model III's ROM.
+  writes it to the card beside the disks). LS-DOS's disk has MODELA/III, an
+  image of the Model III's ROM for the Model 4P (Microsoft's and Tandy's
+  code, with Frank Durda IV's drivers, kept with his permission): no
+  license comes with its Microsoft and Tandy parts, as with the ROMs below.
 - BASIC on `LSDOS` is Microsoft's Model 4 BASIC 01.01.02 (© 1984 Microsoft,
   licensed to Tandy) as enhanced by Logical Systems and Misosys. The notice
   above covers the enhancements, not Microsoft's BASIC, for which there is
   no license; it has been distributed with the system for decades.
+
+- `MODEL4.ROM`, `MODEL3.ROM` (`lib/trs80-roms`), installed with the disks:
+  the Model 4's and the Model III's ROMs, Tandy's and Microsoft's code. No
+  license comes with them; they are included as abandoned and widely
+  distributed, and are removed on request (its `UPSTREAM.md`).
+
+In the repository only:
+
+- `lib/lsdos-src`: LS-DOS 6.3.1's source as Pete Cervasio typed it in and
+  brought to 6.3.1 (1997-1998), under Roy Soltoff's notice above
+  ("free permission to everyone to download and use this software and
+  documentation and to redistribute it to others, provided this notice is
+  retained") and Cervasio's ("Permission to do whatever you want with my
+  changes is granted, as long as my copyright notice is left intact").
 
 ## Build tools
 

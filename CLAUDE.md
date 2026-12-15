@@ -184,7 +184,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the SDK's: our RP2350 host fixes went in as #4458), zimodem (the user's
   fork, branch frankless-build) and c-ports are submodules; z80pack (MIT,
   `UPSTREAM.md` lists our local changes), dri-cpm, intel80tools, f83,
-  wordstar, misosys, fatfs are vendored.
+  wordstar, misosys, lsdos-src (LS-DOS 6.3.1's source, bd 9cf), trs80-roms,
+  fatfs are vendored.
 
 ### Cores and timing
 
@@ -329,11 +330,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
   (`trs80_memory.c`; LS-DOS writes port 84h for every look at the screen:
   keep that cheap). Interrupt sources go through `trs80_int`/`trs80_nmi`
   (`trs80_internal.h`), never `int_int` itself, which is a level here. The
-  real ROM is the user's own: `roms/trs80/model4.rom`, ignored by git,
-  never in the repository, releases, tickets or CI; tests needing it skip
-  without it and say so. LDOS and LS-DOS are its built-in disks
-  (`lib/misosys`, the Model III ROM's image MODELA/III taken off: keep it
-  so). The disk
+  real ROMs are in `lib/trs80-roms` (user, 2026-12-15: abandoned and
+  widely distributed, taken down on request as the vintage disks): the
+  tests use them, and the program installs them with its disks, but loads
+  them from the card as any ROM (a 4P's boot ROM perhaps later). LDOS and
+  LS-DOS are its built-in disks
+  (`lib/misosys`, as distributed, MODELA/III too); the ROMs are installed
+  beside them. The disk
   controller is `wd1793.c`: portable, driven by one timer the machine gives
   it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
   a transfer: keep that cheap too. No test uses free running for now: it is

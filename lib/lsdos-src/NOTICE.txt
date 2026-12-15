@@ -1,0 +1,8 @@
+Roy Soltoff holds the copyright to the software and documentation in
+this ZIP archive; any copyright notices that name other owners are
+outdated.  Roy grants free permission to everyone to download and use
+this software and documentation and to redistribute it to others,
+provided this notice is retained.  All other rights are reserved.
+
+Exception: Additional scripts and building tools were written by Pete
+Cervasio and are supplied with his permission.

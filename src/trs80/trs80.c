@@ -25,6 +25,8 @@ static uint32_t set_khz; // the user's, TRS80_SPEED_OWN: the program's
 
 #define FRAME_NS 16666667u // 60 Hz, as the American machines
 
+static uint32_t own_khz(void);
+
 static struct {
 	runner_t runner;
 	// The run from the runner under way (cpu_run): the T-states it began
@@ -35,6 +37,10 @@ static struct {
 	runner_event_t frame;   // the picture's, the timer's source
 	runner_event_t speed;   // a new speed, as it cannot change within a run
 	runner_event_t disk;    // the disk controller's next step
+	// The disk controller's clock (disk_ns): the machine's time, at the
+	// user's speed faster or slower by as much as the CPU, from the base on.
+	uint64_t disk_base, disk_base_ns;
+	uint32_t disk_num, disk_den;
 	bool odd_frame;
 	uint8_t int_latch, int_mask; // port E0h
 	uint8_t nmi_latch, nmi_mask; // port E4h
@@ -162,7 +168,7 @@ uint32_t trs80_khz(void) {
 	if (set_khz == TRS80_SPEED_FREE) {
 		return 0;
 	}
-	return set_khz != TRS80_SPEED_OWN ? set_khz : m.mode & MODE_FAST ? TRS80_FAST_KHZ : TRS80_SLOW_KHZ;
+	return set_khz != TRS80_SPEED_OWN ? set_khz : own_khz();
 }
 
 uint64_t trs80_time_ns(void) {
@@ -173,8 +179,30 @@ uint64_t trs80_cycles(void) {
 	return m.runner.cycles + (m.running ? (uint32_t)(T - m.run_T) : 0);
 }
 
+// The disk's time. At a speed of the user's, the drives turn faster or slower
+// by as much as the CPU: the systems count Z80 cycles for what a disk takes
+// (LS-DOS's @CKDRV waits 0900h passes for an index hole: a turn at 4 MHz,
+// and says "Illegal drive number" at 8), so a disk turns, steps and transfers
+// in the cycles it would at the program's own speed. The CPU's speed is not
+// touched, nor the 60 Hz timer.
+static uint64_t disk_ns(void) {
+	const uint64_t ns = trs80_time_ns() - m.disk_base;
+	return m.disk_base_ns + (m.disk_den ? ns * m.disk_num / m.disk_den : ns);
+}
+
+// The program's own speed (port ECh's), which its timing loops count on.
+static uint32_t own_khz(void) {
+	return m.mode & MODE_FAST ? TRS80_FAST_KHZ : TRS80_SLOW_KHZ;
+}
+
 static void on_speed(void) {
-	runner_set_speed(&m.runner, trs80_khz());
+	m.disk_base_ns = disk_ns();
+	m.disk_base = trs80_time_ns();
+	const uint32_t khz = trs80_khz();
+	const bool scaled = set_khz != TRS80_SPEED_OWN && set_khz != TRS80_SPEED_FREE;
+	m.disk_num = scaled ? khz : 1;
+	m.disk_den = scaled ? own_khz() : 1;
+	runner_set_speed(&m.runner, khz);
 }
 
 void trs80_set_speed(uint32_t khz) {
@@ -205,7 +233,8 @@ static void crtc_data_out(BYTE data) {
 _Static_assert(WD1793_TICK_HZ == 60, "on_frame is its tick");
 
 static void disk_after(uint32_t ns) {
-	runner_at(&m.runner, &m.disk, trs80_time_ns() + ns, 0);
+	const uint64_t machine_ns = m.disk_num ? ((uint64_t)ns * m.disk_den + m.disk_num - 1) / m.disk_num : ns;
+	runner_at(&m.runner, &m.disk, trs80_time_ns() + machine_ns, 0);
 	end_run(); // it may come before the run's end
 }
 
@@ -221,7 +250,7 @@ static void disk_motor(bool on) {
 	trs80_nmi(TRS80_NMI_MOTOR_OFF, !on);
 }
 
-static const wd1793_board_t disk_board = {.now_ns = trs80_time_ns, .after = disk_after, .cancel = disk_cancel,
+static const wd1793_board_t disk_board = {.now_ns = disk_ns, .after = disk_after, .cancel = disk_cancel,
 	.intrq = disk_intrq, .motor = disk_motor};
 
 static BYTE disk_status_in(void) {

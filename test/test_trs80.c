@@ -1,7 +1,5 @@
 // The TRS-80 (src/trs80, bd k3o.3): small programs of ours in place of its
-// ROM; and, where there is one, the real ROM to BASIC's READY. That is the
-// user's own, never in the repository: roms/trs80/model4.rom, which git
-// ignores; without it the test says so.
+// ROM; and the real ROM (lib/trs80-roms/model4.rom) to BASIC's READY.
 
 #include <stdio.h>
 #include <string.h>
@@ -574,8 +572,8 @@ static void test_ports(void) {
 
 static bool load_rom(void) {
 	FILE *f = fopen(MODEL4_ROM, "rb");
+	CHECK(f != NULL);
 	if (!f) {
-		printf("skipped: no %s\n", MODEL4_ROM);
 		return false;
 	}
 	size_t n = fread(rom, 1, sizeof rom, f);

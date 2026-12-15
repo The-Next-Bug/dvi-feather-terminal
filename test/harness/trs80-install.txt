@@ -1,0 +1,44 @@
+# The TRS-80 on a new card, with no ROM: the ROMs' screen opens the Drives
+# panel, whose I installs LDOS, LS-DOS and the ROMs (lib/trs80-roms); leaving
+# it, the machine starts with that ROM and boots LS-DOS from drive 0, whose
+# disk has MODELA/III on it; TED left by Alt (CLEAR) and =.
+machine trs80
+mode 640x480
+card
+
+key return
+expect "The machine cannot start without its ROMs."
+expect "D  the drives"
+key d
+expect "No disks in /TRS80 yet: I installs LDOS, LS-DOS and the ROMs"
+key i
+run 3000
+expect "Installed: 2 disks written, 0 already there"
+key esc
+wait "Date MM/DD/YY ?" 6000
+run 200
+type "12/13/91"
+key return
+wait "Time HH:MM:SS ?" 1000
+type "10:11:12"
+key return
+wait "LS-DOS Ready" 3000
+type "dir modela/iii:0 (i,s)"
+key return
+wait "1 files of" 3000
+expect "MODELA/III      I      FULL"
+shot trs80-installed
+
+# TED, left by CLEAR+=, with Alt as CLEAR: = is the machine's Shift and minus
+type "cls"
+key return
+run 500
+type "ted"
+key return
+run 2000
+type "hello"
+run 500
+key alt+=
+wait "Press <ENTER> to EXIT" 2000
+key return
+wait "LS-DOS Ready" 3000
