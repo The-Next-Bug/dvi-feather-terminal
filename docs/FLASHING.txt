@@ -29,7 +29,7 @@ longer supported.
 
 3. Connect a DVI/HDMI monitor. The display runs at 1024x600 60 Hz; SET-UP
    (F12) switches it to 800x600 (Display), and asks to keep the new mode
-   (without a key in 15 s, or after a power cycle, it goes back).
+   (without a key in 20 s, or after a power cycle, it goes back).
    The logo shows for 10 seconds, with the build id on the bottom line,
    then the terminal starts (at once if data arrives on the serial port,
    115200 8N1, or a key is pressed).
@@ -40,7 +40,7 @@ longer supported.
    itself, so either use a powered OTG adapter (one with its own power
    input, which powers the keyboard and the board), or feed 5 V into VBUS
    (the Pico 2's pin 40, a Feather's USB pin). Never feed 5 V in while a PC
-   is plugged into the USB port. One USB hub at most. See the guide,
+   is plugged into the USB port. Up to three USB hubs. See the guide,
    "Keyboard".
 
 5. Optional Z80 CP/M machine: in SET-UP (F12) set Mode to "CP/M machine"

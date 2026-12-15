@@ -299,8 +299,7 @@ a USB stick as `FIRMWARE.UF2` and use SET-UP's U, or use BOOTSEL.
 
 It starts with a screen for 10 seconds: U there installs `FIRMWARE.UF2`
 from the SD card or a USB stick, as SET-UP's U does; any other key starts
-keyview at once. That is the way back to the terminal, also on a board
-without a BOOTSEL button: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
+keyview at once. That is the way back to the terminal without a PC: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
 restart and press U. The bottom line says how many keyboards it sees and
 whether a stick is mounted, so U is seen before the time runs out; N or
 Esc in the update goes back to the start screen, its countdown restarted.
@@ -372,8 +371,7 @@ The pages are scaled to fit each mode, and the text is 80 columns of
 Terminus 8x16 in the 640 and 720 wide ones.
 
 It starts, and has a menu, as keyview does: a start screen for 10 seconds
-whose U installs `FIRMWARE.UF2` (the way back to the terminal on a board
-without BOOTSEL), and **Ctrl+Alt+Del** held for 2 seconds on the pages
+whose U installs `FIRMWARE.UF2` (the way back to the terminal), and **Ctrl+Alt+Del** held for 2 seconds on the pages
 for the menu (U, R, Esc), drawn as text rows over the picture: the
 picture shows above and below its box. Build it
 with `PROGRAMS=gfxtest` (not in CI or the release ZIP).

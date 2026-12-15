@@ -21,7 +21,9 @@ Row 24, below the 24 text rows, shows the terminal's state.
   connection is open), `no wifi` or `modem?`; while it starts the line
   begins with `WiFi modem: ` and the step.
 - `telnet` while [Telnet](telnet.md) is on or auto, lit once the server
-  has negotiated; `hangup` while a hang-up's `+++` and `ATH` go out,
+  has negotiated; `ssh` in an [SSH](telnet.md#ssh) call, lit while the
+  modem's connection is open; `hangup` while a hang-up's `+++` and `ATH`
+  go out,
 - `kbd` while a keyboard is attached,
 - the USB stick, as in CP/M mode (below),
 - `echo` when local echo is on,
@@ -87,11 +89,6 @@ the device's USB address (`xN` for repeats):
 See [Troubleshooting](../platform/troubleshooting.md) for what the firmware does about
 a stuck USB host.
 
-## Hiding it
-
-**Status line** `hidden` leaves row 24 blank. The text area is still 24
-rows; the logo's build line and CP/M's drive lights are not shown.
-
 **debug serial**: `rx R/s tx T/s|buf N/P/M|hold H/O|ovr V err E drop D/X|key K`:
 the serial line, to tell whether this terminal is ever what slows a host
 down (a WiFi modem, say), and the last key sent. Counts start when the
@@ -100,7 +97,7 @@ line comes on.
 | Field | Meaning |
 |---|---|
 | `rx R/s tx T/s` | bytes a second received and sent, over the last second (at 115200 baud at most about 11520) |
-| `buf N/P/M` | bytes waiting in the 2048-byte receive buffer: now / the most since the last refresh / the most since the line came on; the terminal holds the host off at 1984 |
+| `buf N/P/M` | bytes waiting in the 2048-byte receive buffer: now / the most since the last refresh / the most since the line came on; the terminal holds the host off at 1984 with RTS/CTS, at 1024 with XON/XOFF |
 | `hold H/O` | times the terminal held the host off (RTS down or XOFF sent) / the host's holds (CTS changes, each way, or XOFFs) |
 | `ovr V` | UART overruns: bytes lost before the terminal read them |
 | `err E` | framing, parity or break errors (wrong speed or format) |
@@ -109,3 +106,8 @@ line comes on.
 
 A slow host with `buf` near 0 and no `hold` means the time is lost on the
 host's side, not here.
+
+## Hiding it
+
+**Status line** `hidden` leaves row 24 blank. The text area is still 24
+rows; the logo's build line and CP/M's drive lights are not shown.

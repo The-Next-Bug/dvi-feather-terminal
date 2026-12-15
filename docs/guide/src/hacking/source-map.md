@@ -52,6 +52,6 @@ it) or RP2350-only.
 | `scripts/` | build, test, lint, package, docs, toolchain |
 | `tools/hostbridge.py` | run a PC program with the terminal as its display |
 | `tools/trs80disk.py` | TRS-80 disk images: JV1 and JV3 to DMK and back, blank ones, LDOS data disks with files: [The TRS-80's disks](../trs80/disks.md#other-disks) |
-| `lib/` | pico-sdk and TinyUSB (submodules), Zimodem (submodule, the WiFi modem's firmware, built by `scripts/build-zimodem.sh`), c-ports (submodule, the PL/M-80 tools), z80pack, DRI's CP/M sources (`dri-cpm`), `intel80tools` (`plm80.lib`'s source), FatFs, F83, WordStar 4, LDOS and LS-DOS (`misosys`, the TRS-80's built-in disks) (vendored) |
+| `lib/` | pico-sdk and TinyUSB (submodules), Zimodem (submodule, the WiFi modem's firmware, built by `scripts/build-zimodem.sh`), c-ports (submodule, the PL/M-80 tools), z80pack, DRI's CP/M sources (`dri-cpm`), `intel80tools` (`plm80.lib`'s source), FatFs, F83, WordStar 4, LDOS and LS-DOS (`misosys`, the TRS-80's built-in disks), LS-DOS 6.3.1's source (`lsdos-src`), the TRS-80's ROMs (`trs80-roms`) (vendored) |
 | `assets/` | the fonts and the logo |
 | `ld/` | the linker script override: the code that stays in flash |

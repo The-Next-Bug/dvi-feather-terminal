@@ -10,6 +10,7 @@ Each release (`dvi-terminal-<version>.zip`) holds:
 | `<target>/dvi_terminal.bin` | the same as a raw binary, for other flashing tools |
 | `<target>/build-info.txt` | how it was built: versions, options |
 | `guide/` | this guide (`guide/index.html`) |
+| `modem/` | the [WiFi modem](../platform/wifi-modem.md#the-zimodem-build)'s firmware (`modem/xhc3f/` the XH-C3F's), with `README.txt`, its sources and licenses |
 | `FLASHING.txt` | these steps in short |
 | `CHANGES.md` | what changed since the previous release |
 | `LICENSE`, `THIRD-PARTY.md`, `licenses/` | the licenses |
@@ -37,8 +38,11 @@ alone is `dvi-terminal-<version>-guide.zip`.
 This always works, whatever state the firmware is in, so it is also the
 way back after a failed [firmware update](../platform/firmware-update.md).
 
-Once the firmware runs, later versions can be installed from an SD card or
-a USB stick without a PC: see [Firmware updates](../platform/firmware-update.md).
+BOOTSEL is for the first installation and for recovery. Once the firmware
+runs, install later versions, and change between firmwares, from an SD card
+or a USB stick instead: it needs no PC, no unplugging of the keyboard or
+its 5 V supply, and it checks the file before it writes anything. See
+[Firmware updates](../platform/firmware-update.md).
 
 ## First start
 

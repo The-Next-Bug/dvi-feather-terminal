@@ -11,14 +11,20 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `board` | `board.h`'s checks on every board header and on broken variants |
 | `screen`, `palette` | the cell buffer, saved rows, the palettes |
 | `vtparse`, `term` | the escape sequence parser and the terminal personalities |
+| `telnet` | telnet's negotiation and the dial's result |
 | `raster`, `splash` | lines to pixels at both widths (every pixel of the demo checked), the logo |
 | `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
+| `keyroute`, `panel` | keys split between a guest and its menu, the escape chord; the panels' key decoder and text editing |
+| `gfx`, `gfx_lines` | a machine's picture: the guest composers, lines drawn scanline by scanline |
 | `settings`, `setup`, `setupflow`, `displayask` | the settings records, SET-UP and its panels, how it runs over the terminal and the CP/M machine, the question after a new display mode |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |
 | `ay` | the AY-3-8910: tones, noise, envelopes, levels, stereo, tunes |
 | `speaker` | a machine's speaker: tones and pulse widths as samples, pauses, two clocks that differ |
 | `xonxoff` | XON/XOFF decisions |
+| `printjob` | print jobs through a fake Zimodem |
+| `modem`, `zmi`, `espflash` | the WiFi modem's start-up, its firmware container, flashing it through the ESP's boot loader, each against a fake |
 | `sdformat`, `xfer`, `usbvol` | card formats, port 0Ah's files, which stick is `USB:` |
+| `drives` | disk images described otherwise than CP/M's: other directories, sector sizes, two sides |
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
 | `record` | the settings record every firmware uses |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
@@ -31,6 +37,11 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 
 `CPU_TESTS=1 scripts/test.sh` also runs the Z80 exercisers (EXZ80DOC,
 EXZ80ALL, CPUTEST under CP/M; about 3 minutes, optimized, no sanitizers).
+`ALONE_TESTS=1` also runs every test on its own (`test/test_alone.sh`,
+some minutes; CI does): a test must not lean on what another left behind.
+Inside one test program, `TEST_ONLY=mpm ./build/test/test_machine` runs the
+tests whose names contain a word (a comma list), `TEST_ONLY==test_wordstar`
+exactly one, and `TEST_LIST=1` lists them.
 
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'

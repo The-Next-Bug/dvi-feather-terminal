@@ -14,12 +14,13 @@
 `dvi-trs80-<version>.zip` has a folder for each board with its
 `FIRMWARE.UF2`. Either:
 
+- from the running terminal (the better way): copy the board's
+  `FIRMWARE.UF2` to the root of the SD card or a USB stick, open SET-UP
+  (**F12**) and press **U**. The panel says `Another firmware` before it
+  asks; **Y** installs it
+  ([Firmware updates](../platform/firmware-update.md#changing-to-another-firmware)); or
 - flash it over USB with BOOTSEL, as the terminal
-  ([Flashing](../start/flashing.md#flashing-over-usb-bootsel)); or
-- from the running terminal: copy the board's `FIRMWARE.UF2` to the root of
-  the SD card or a USB stick, open SET-UP (**F12**) and press **U**. The panel
-  says `Another firmware` before it asks; **Y** installs it
-  ([Firmware updates](../platform/firmware-update.md#changing-to-another-firmware)).
+  ([Flashing](../start/flashing.md#flashing-over-usb-bootsel)).
 
 ## Back to the terminal
 

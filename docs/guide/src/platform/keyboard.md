@@ -47,7 +47,9 @@ USB sticks can share the port through the hub, for
 | **F11** | in a machine, its reset button; in the terminal the [Telnet](../terminal/telnet.md) panel |
 | any key while the screen is blanked | wakes it ([Screen blanking](displays.md#screen-blanking)); the key goes no further |
 
-Keys repeat after 0.5 s at about 30 a second, and Caps Lock and Num Lock
-light the keyboard's LEDs. The layout is a US keyboard's.
+Caps Lock and Num Lock light the keyboard's LEDs, and the layout is a US
+keyboard's. In the Z80 CP/M machine and the terminal, a held key repeats
+after 0.5 s at about 30 a second; the TRS-80 gets the keys as they are held,
+and its own system repeats them.
 
 If no key does anything, see [Troubleshooting](troubleshooting.md#the-keyboard-does-nothing).

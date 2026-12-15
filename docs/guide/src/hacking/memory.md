@@ -18,7 +18,7 @@ on the Frankless.
 | other firmwares' settings, two sectors each: gfxtest's the highest, then trs80's, one pair free | 3F7000h-3FCFFFh | 7F7000h-7FCFFFh | FF7000h-FFCFFFh |
 | the firmware update's staging area (used only during an update) | 200000h-3F6FFFh | 400000h-7F6FFFh | 800000h-FF6FFFh |
 | free: the firmware's room to grow | the firmware's end-1FFFFFh | the firmware's end-3FFFFFh | the firmware's end-7FFFFFh |
-| the firmware (about 1.2 MB: code, fonts, the logo, the built-in disk images) | from 000000h | from 000000h | from 000000h |
+| the firmware (about 1.6 MB, the TRS-80 about 0.9 MB: code, fonts, the logo, the built-in disk images) | from 000000h | from 000000h | from 000000h |
 
 The staging area is the upper half of the flash less the top 36 KB, and
 it caps the firmware's size: an image must fit in it to be updated.
@@ -32,12 +32,14 @@ banks.
 |---|---|
 | 20081000h-20081FFFh | scratch Y: core 0's stack (2 KB) |
 | 20080000h-20080FFFh | scratch X (core 1's stack is in .bss) |
-| `__end__`-2007FFFFh | free (nothing uses a heap) |
+| `__end__`-2007F7FFh | free |
+| 2007F800h-2007FFFFh | the 2 KB `.heap` the link sets aside (nothing calls malloc) |
 | 20000000h-`__end__` | the code (it runs from SRAM), data and .bss: the Z80's memory (bank 0 and the SRAM banks), the raster, the fonts in use, the screen |
 
-`__end__` is in the build's `.elf.map`. With two Z80 banks in SRAM about
-12 KB stays free (the Pico 2; 9 KB on the Feather with an Adalogger); the
-PSRAM boards, whose banks are in the PSRAM, keep about 100 KB free.
+`__end__` is in the build's `.elf.map`, and must stay at or below
+2007F800h. With two Z80 banks in SRAM about 15 KB stays free (the Pico 2;
+12.5 KB on the Feather with an Adalogger, the tightest); the PSRAM boards,
+whose banks are in the PSRAM, keep 90-110 KB free.
 
 ## PSRAM
 

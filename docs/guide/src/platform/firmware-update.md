@@ -49,8 +49,7 @@ It also warns, but leaves the choice to you:
 - `Made for another board`: the file was built for another board, whose
   pins may differ.
 - `It cannot update itself`: the program has no such panel (`hstx_test`).
-  Only BOOTSEL and USB bring another firmware back, so do not install it on
-  a board without a BOOTSEL button.
+  Only BOOTSEL and a PC bring another firmware back from it.
 
 Files from before this was added (v0.19 and older) do not say what they
 are; the panel shows them as `an older build`.

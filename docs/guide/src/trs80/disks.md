@@ -11,8 +11,9 @@ panel: `drivepanel.c`), `tools/trs80disk.py` (images on a PC).
 ## The built-in disks
 
 **I** in the drives' panel installs them, and beside them `MISOSYS.TXT`,
-the [permission](../hacking/licenses.md) they come with, and the ROMs. A
-disk already on the card is left as it is.
+the [permission](../hacking/licenses.md) they come with, and the ROMs. If
+some are on the card already it asks first: **Y** replaces them, losing
+changes to them, **N** only adds those missing, Esc cancels.
 
 | Disk | |
 |---|---|
@@ -56,7 +57,7 @@ With `LDOS` in drive 0 and `GAMES` in drive 1:
 ## New disks
 
 **N** in the list of disks makes a blank one: a name, then its size (40
-or 80 tracks, one side or two). A blank disk is not formatted: put it in a
+tracks with one side or two, or 80 tracks with two). A blank disk is not formatted: put it in a
 drive and format it with the system, as a new floppy: `FORMAT :1`.
 `BACKUP :0 :1` copies a whole disk onto it.
 

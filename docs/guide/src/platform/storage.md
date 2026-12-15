@@ -45,7 +45,8 @@ the Z80 CP/M machine's file transfer tools see one as `USB:`, and the
 - **One stick at a time is used**: the first one plugged in. Another
   plugged in meanwhile waits (`USB+1` on the status line) and takes over
   when the first is pulled. A stick that cannot be used (not FAT, or exFAT)
-  is passed over (`USB?`) until it is plugged in again.
+  is passed over (`usb?` on the status line, or a `?` after `USB` while
+  another is in use) until it is plugged in again.
 - **Pull a stick between copies**, when `USB` on the status line is not
   lit: every file is closed when a copy finishes with it. Pulled in the
   middle of a copy, the copy stops with an error and the file on the stick

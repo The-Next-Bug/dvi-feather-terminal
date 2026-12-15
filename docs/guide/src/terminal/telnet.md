@@ -143,20 +143,24 @@ shows only while it is in effect.
 ## The status line
 
 `telnet` on the [status line](status-line.md) while telnet is on or auto,
-lit once the server has negotiated; `hangup` while a hang-up is under way.
+lit once the server has negotiated; `ssh` in an SSH call, lit while the
+modem's carrier is up; `hangup` while a hang-up is under way.
 
 ## Zimodem notes
 
 - Dial with the terminal's F11 rather than `ATDT`: `ATDT` makes Zimodem
   do telnet itself, and it refuses the window size, so the server sees
   80x24.
+- With Port on the WiFi modem the terminal sets the line up itself
+  (921600 baud, RTS/CTS on both sides); the notes on flow control and
+  speed below are for a modem on a plain serial line.
 - Use the same flow control on both sides: the Frankless build of Zimodem
   defaults to RTS/CTS, as SET-UP's Flow control should be. `X` in a dial
   command (`ATDTX`) switches Zimodem to XON/XOFF for that call.
 - Throughput through an ESP8266 Zimodem is limited by the modem. Wired
   the earlier way (its CTS on GPIO5) it sends one byte per pass of its
   main loop; on GPIO13/GPIO15, the ESP's own RTS/CTS pins, the Frankless
-  build fills the UART instead ([wiring](../cpm/printing.md#wiring-and-the-modem)).
+  build fills the UART instead ([the Zimodem build](../platform/wifi-modem.md#the-zimodem-build)).
   The flow control field on the status line shows which side holds the
   other off, and the debug serial status line the bytes per second.
 - Faster than 115200: Zimodem's `ATB230400` (up to `ATB921600`) switches

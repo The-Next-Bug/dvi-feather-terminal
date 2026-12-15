@@ -22,6 +22,8 @@ crystal: include one of the SDK's, as the Pico DVI Sock's includes
 | `BOARD_RTC_SQW_PIN` | no | the DS3231's 1 Hz output |
 | `BOARD_AUDIO_I2S_{BCK,WS,DATA}_PIN`, `BOARD_AUDIO_I2S_NAME` | no | an I2S DAC for sound (WS = BCK + 1) |
 | `BOARD_SYS_KHZ` | no | the CPU clock, a multiple of 48 MHz (default 384000) |
+| `BOARD_FLASH_QUAD` | no | 0 keeps the flash in serial reads; by default quad reads once they read back the same |
+| `BOARD_MODEM_ESP8266`, `BOARD_MODEM_ESP32C3` (each with `_NAME`, `_FLASH_KB`), `BOARD_MODEM_{DCD,DTR,RST,BOOT}_PIN`, `BOARD_MODEM_BAUD` | no | a [WiFi modem](../platform/wifi-modem.md) on the UART: the modules it takes, its four control lines, its fixed rate; needs CTS/RTS and `WIFI_MODEM` |
 | `BOARD_TRS80_RAM_KB` | no | the RAM of the [TRS-80](../trs80/overview.md), 128 KB (the default) or 64 |
 
 And as CMake settings, in the header as `pico_board_cmake_set(...)`:
@@ -30,6 +32,7 @@ And as CMake settings, in the header as `pico_board_cmake_set(...)`:
 |---|---|
 | `PSRAM_BANKS` | 1: the Z80's banks in the PSRAM |
 | `BOARD_DVI_MODE` | the default display mode, `1024x600` or `800x600` |
+| `WIFI_MODEM` | 1: the WiFi modem's code and settings (needs `PSRAM_BANKS`) |
 
 `src/board/board.h` checks the header when it compiles: a missing setting,
 a pin that cannot carry its signal, or a pin used twice stops the build

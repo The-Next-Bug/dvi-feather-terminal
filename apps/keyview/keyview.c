@@ -9,8 +9,7 @@
 // The event list is keyview's guest in the platform's shell (shell.h, bd
 // c0e.3.4; keyroute.c gives the key events to one or the other, bd
 // c0e.6.4): a start screen for SHELL_START_MS whose U installs
-// FIRMWARE.UF2 (the way back to the terminal on boards without a BOOTSEL
-// button, the Frankless units), and while the event list runs, the
+// FIRMWARE.UF2 (the way back to the terminal without a PC), and while the event list runs, the
 // escape, Ctrl+Alt+Del held for 2 s (KEYROUTE_ESCAPE_DEFAULT; a short
 // press is an event like the rest), for the menu: the update, a restart,
 // the way back. The event list then shows what a guest gets: the escape's
