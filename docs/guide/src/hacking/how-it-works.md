@@ -56,6 +56,16 @@ The machine has a time of its own, counted in its cycles at a set speed.
 Events are due at such a time (the 60 Hz timer is one, periodic) and are
 called between two instructions: the run before one is cut to end there.
 
+The [TRS-80](../trs80/overview.md) is another firmware on the same parts
+(`apps/trs80`): the shell (`src/ui/shell.c`) has its start screen and menu,
+the runner runs a second build of z80pack's core (`src/trs80/z80pack`,
+apart from the CP/M machine's: a firmware has one or the other), and core
+1 composes its 64x16 or 80x24 screen as a guest from the machine's video
+memory (`src/trs80/trs80_picture.c` on `src/gfx`). Its memory is a table
+of 1 KB pages, which the Model 4's port 84h switches between its maps and
+banks (`trs80_memory.c`); its disk controller (`wd1793.c`) reads and writes
+DMK images through `src/disks`, timed by one of the runner's events.
+
 ## Memory
 
 The firmware runs entirely from SRAM: the boot-time flash setup is for

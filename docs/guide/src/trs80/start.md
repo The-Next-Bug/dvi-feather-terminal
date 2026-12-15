@@ -1,0 +1,81 @@
+# Getting started
+
+## What it needs
+
+- a board the terminal runs on ([Boards](../start/boards.md)): every one
+  has the TRS-80 in the release;
+- an SD card, FAT32, wired as for the CP/M machine
+  ([Setting up an SD card](../cpm/new-card.md)): the disks and the ROMs live
+  there, in `/TRS80`;
+- a USB keyboard ([the terminal's Keyboard page](../terminal/keyboard.md)
+  has how to connect one);
+- a USB stick only to copy other ROMs or disks onto the card.
+
+## Installing it
+
+`dvi-trs80-<version>.zip` has a folder for each board with its
+`FIRMWARE.UF2`. Either:
+
+- flash it over USB with BOOTSEL, as the terminal
+  ([Flashing](../start/flashing.md#flashing-over-usb-bootsel)); or
+- from the running terminal: copy the board's `FIRMWARE.UF2` to the root of
+  the SD card or a USB stick, open SET-UP (**F12**) and press **U**. The panel
+  says `Another firmware` before it asks; **Y** installs it
+  ([Firmware updates](../terminal/firmware-update.md#changing-to-another-firmware)).
+
+## Back to the terminal
+
+The same way back: the terminal's `FIRMWARE.UF2` (from
+`dvi-terminal-<version>.zip`) on the card or a stick, then **F12** for the
+TRS-80's menu and **U** there (or **U** on its start screen); or BOOTSEL.
+The terminal's settings are still there: each firmware keeps its own.
+
+## The first start
+
+The start screen shows for 10 seconds (a key ends it). On a card without
+the ROMs it says what is missing:
+
+![The start screen on a new card](../images/generated/trs80-no-roms.png)
+
+**D** opens the drives' panel, and **I** there installs the built-in disks,
+LS-DOS, LDOS and GAMES, with both ROMs, `MODEL4.ROM` and `MODEL3.ROM`, into
+`/TRS80`, and puts LS-DOS into drive 0:
+
+![The disks after I](../images/generated/trs80-drives.png)
+
+**Esc** leaves the panel, and the machine starts from drive 0. LS-DOS asks
+for the date, as `12/15/91` (years up to 2011, `11`), and the time, which
+Return passes over; then `LS-DOS Ready`. `DIR` lists the disk in drive 0.
+
+A card prepared on a PC works as well: the ROM as `/TRS80/MODEL4.ROM`
+(14,336 bytes; the Model 4's has CRC-32 1a92d54d, the Model III's
+bddbf843), the disks beside it. **M** picks another ROM file, or copies one
+from a USB stick.
+
+## Starting and stopping
+
+- The machine starts from drive 0 at power-on, after the start screen.
+  With drive 0 empty it has no disk controller, as a Model 4 without a
+  disk, and goes on to the ROM's BASIC: at `Cass ?` and `Memory Size?`
+  press Return.
+- **F11** is the reset button: the machine starts again from drive 0
+  (**W** in the menu does the same). **C** in the menu is a cold boot, as from power-on.
+- **F12** (or **Pause**) opens the [menu](settings.md); the machine stands
+  still while it is open.
+- Leave the system's disk in drive 0: LDOS and LS-DOS load parts of
+  themselves from it all the time.
+
+## The two systems
+
+| | LS-DOS 6.3.1 | LDOS 5.3.1 |
+|---|---|---|
+| Mode | the Model 4's: 80x24, 4 MHz, 128 KB | Model III: 64x16, 2 MHz, 48 KB |
+| Disk | `LSDOS`, put in drive 0 by **I** | `LDOS`: put it in drive 0 ([Disks](disks.md#changing-disks)), then **W** in the menu |
+| Its BASIC | `BASIC` | `BASIC`, then Return at its two questions |
+| Runs | Model 4 programs | Model III programs, many Model I ones; the [games](disks.md#the-games) |
+
+`DIR` shows the visible files; `DIR :0 (I)` adds the invisible ones, BASIC
+and FORMAT among them, and `DIR :0 (S,I)` the system's too. `LIB` lists the
+commands. trs-80.com's
+[LS-DOS page](https://www.trs-80.com/sub-reference-dos-lsdos-main.htm) has
+the manuals, the history and the known bugs.

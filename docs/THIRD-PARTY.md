@@ -1,7 +1,10 @@
 # Third-party components
 
-The firmware image (`<target>/FIRMWARE.UF2` / `dvi_terminal.bin` in the release ZIP) contains code and data
-from the projects below. Their license texts are in `licenses/` in the
+The firmware images (`<target>/FIRMWARE.UF2`, `dvi_terminal.bin` in the
+terminal's release ZIP, `trs80.bin` in the TRS-80's) contain code and data
+from the projects below; the TRS-80's only the pico-sdk, TinyUSB, z80pack's
+CPU core, xtrs, FatFs, the fonts, the C library and its built-in disks and
+ROMs. Their license texts are in `licenses/` in the
 release package (`scripts/package.sh` copies them from the sources the build
 used). The project's own code is under the MIT license, in `LICENSE`.
 
@@ -21,7 +24,7 @@ removed: open an issue at
 | CMSIS headers (in pico-sdk) | Cortex-M33 core definitions | Apache-2.0 | `licenses/Apache-2.0.txt` |
 | [TinyUSB](https://github.com/hathach/tinyusb) (`lib/tinyusb`) | USB host: keyboards, USB sticks | MIT | `licenses/tinyusb-MIT.txt` |
 | [z80pack](https://github.com/udo-munk/z80pack) | Z80 CPU core, disk controller, assembler, CP/M and disk images, vendored (`lib/z80pack`, see its `UPSTREAM.md`); `src/machine/machine.c`, `src/machine/z80pack/` and `src/trs80/z80pack/` follow its picosim | MIT | `licenses/z80pack-MIT.txt` |
-| [xtrs](https://github.com/TimothyPMann/xtrs) (Clarendon Hill Software, Timothy P. Mann) | What `src/trs80/trs80.c` and `trs80_memory.c` (the TRS-80, in no released program yet) do with interrupts and at a reset, and which key `trs80_keyboard.c` has for a character, and what the disk controller (`wd1793.c`) does, follows it | Clarendon Hill Software's (permissive) and MIT | `licenses/xtrs.txt` |
+| [xtrs](https://github.com/TimothyPMann/xtrs) (Clarendon Hill Software, Timothy P. Mann) | What `src/trs80/trs80.c` and `trs80_memory.c` (the TRS-80) do with interrupts and at a reset, and which key `trs80_keyboard.c` has for a character, and what the disk controller (`wd1793.c`) does, follows it | Clarendon Hill Software's (permissive) and MIT | `licenses/xtrs.txt` |
 | z80pack `z80core/log.h` (David McNaughton, from ESP-IDF) | Logging macros compiled into the CPU core | Apache-2.0 | `licenses/Apache-2.0.txt` |
 | [MAME](https://github.com/mamedev/mame)'s AY-3-8910 emulation (`src/devices/sound/ay8910.cpp`, Couriersud) | `src/sound/ay8910.c`'s noise generator and envelope are derived from it | BSD-3-Clause (that file's; MAME as a whole is GPL, and no other MAME code is used) | `licenses/MAME-ay8910-BSD-3-Clause.txt` |
 | [Ayumi](https://github.com/true-grue/ayumi) (Peter Sovietov) | the AY-3-8910's measured output levels in `src/sound/ay8910.c` | MIT | `licenses/Ayumi-MIT.txt` |
@@ -85,7 +88,7 @@ build from blank images (bd y6u.13; `src/machine/cpm/README.md`):
   abandonware: MicroPro is long gone, and the CP/M versions have not
   been sold or supported for decades.
 
-The TRS-80's (`apps/trs80`, in no released program yet), made from
+The TRS-80's (`apps/trs80`), made from
 `lib/misosys` (its `UPSTREAM.md` has the details):
 
 - `LDOS`, `LSDOS`: Misosys's LDOS 5.3.1 and LS-DOS 6.3.1. "Roy Soltoff and

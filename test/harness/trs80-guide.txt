@@ -1,0 +1,76 @@
+# The guide's pictures of the TRS-80 (docs/guide/src/trs80/, made by
+# scripts/docs.sh): a new card without ROMs, the Drives panel after I,
+# LS-DOS's start, the menu and the settings, then LDOS with GAMES in drive 1:
+# its directory. The ROM is lib/trs80-roms'.
+machine trs80
+card
+
+key return
+expect "The machine cannot start without its ROMs."
+shot trs80-no-roms
+key d
+expect "No disks in /TRS80 yet: I installs LDOS, LS-DOS, games and the ROMs"
+key i
+run 3000
+expect "Installed: 3 disks written, 0 already there"
+expect "< LSDOS    > 40 tracks, 1 side, DD  mounted on 0:"
+shot trs80-drives
+key esc
+wait "Date MM/DD/YY ?" 6000
+run 200
+type "12/15/91"
+key return
+wait "Time HH:MM:SS ?" 1000
+type "10:11:12"
+key return
+wait "LS-DOS Ready" 3000
+run 3000
+type "dir"
+key return
+run 3000
+expect "LSDOS"
+shot trs80-lsdos
+
+key f12
+expect " V  the settings"
+shot trs80-menu
+key v
+expect "TRS-80 settings"
+shot trs80-settings
+key esc
+run 200
+expect "The machine stands still"
+
+# LDOS in drive 0 instead of LS-DOS, GAMES in drive 1
+key d
+key left
+key return
+run 200
+key down
+key left
+key left
+key return
+run 200
+expect "0: < LDOS "
+expect "1: < GAMES    > 80 tracks, 2 sides, DD"
+shot trs80-mounted
+key esc
+key w
+wait "Date ?" 6000
+run 200
+type "12/15/91"
+key return
+wait "Time ?" 1000
+key return
+wait "LDOS Ready" 3000
+run 3000
+type "dir :1"
+key return
+wait "ANDROID/BAS" 4000
+run 1000
+shot trs80-games
+key return
+run 1000
+key return
+wait "ULTREK/BAS" 4000
+wait "LDOS Ready" 4000

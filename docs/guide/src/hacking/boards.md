@@ -22,7 +22,7 @@ crystal: include one of the SDK's, as the Pico DVI Sock's includes
 | `BOARD_RTC_SQW_PIN` | no | the DS3231's 1 Hz output |
 | `BOARD_AUDIO_I2S_{BCK,WS,DATA}_PIN`, `BOARD_AUDIO_I2S_NAME` | no | an I2S DAC for sound (WS = BCK + 1) |
 | `BOARD_SYS_KHZ` | no | the CPU clock, a multiple of 48 MHz (default 384000) |
-| `BOARD_TRS80_RAM_KB` | no | the RAM of the [TRS-80](building.md#trs80), 128 KB (the default) or 64 |
+| `BOARD_TRS80_RAM_KB` | no | the RAM of the [TRS-80](../trs80/overview.md), 128 KB (the default) or 64 |
 
 And as CMake settings, in the header as `pico_board_cmake_set(...)`:
 

@@ -72,7 +72,7 @@ scripts/build.sh              # TARGET=<boards/NAME.h> (default pico2-dvi-sock) 
 scripts/harness.sh SCRIPT     # a machine in the shell run by a script (test/harness), its pictures as PNG
 scripts/lint.sh               # clang-tidy over build/test and build/$TARGET (build both first)
 scripts/docs.sh               # the user guide (mdBook) -> build/docs/html
-scripts/package.sh            # every built target -> dist/dvi-terminal-<describe>.zip (needs docs.sh)
+scripts/package.sh            # every built target -> dist/dvi-terminal-<describe>.zip, dvi-trs80-<describe>.zip (needs docs.sh)
 scripts/all.sh                # everything CI does: disks, tests, every board, lint, docs, package
 scripts/disks.sh              # only the built-in CP/M disk images -> build/disks/generated
 scripts/build-zimodem.sh      # the WiFi modem's firmware (MODULE=xhc3f for the ESP32-C3 module)
@@ -90,8 +90,8 @@ Useful knobs:
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
-- `PROGRAMS="keyview"` builds only the named programs; keyview, gfxtest,
-  demobox and trs80 are extras, built only when named. `EXPERIMENTAL=1` is
+- `PROGRAMS="keyview"` builds only the named programs; keyview, gfxtest
+  and demobox are extras, built only when named. `EXPERIMENTAL=1` is
   needed for `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
 - `DISKIMG_DIR=build/disks/generated` lets test.sh/build.sh skip the
   whole CP/M chain. A stale directory makes test_machine hang (sysgen,
@@ -172,11 +172,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `apps/keyview/` (key events on screen; the way back to the terminal on
   boards without BOOTSEL; not packaged), `apps/gfxtest/` (guest video
   test pages, src/gfx's composers; also starts with U for an update; not
-  packaged), `apps/trs80/` (the TRS-80, EXTRA until its release: LDOS and
-  LS-DOS boot), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
+  packaged), `apps/trs80/` (the TRS-80: LDOS and LS-DOS boot; packaged on
+  its own, bd k3o.11.2), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
   reset; `demobox.c` is portable and tested; not packaged),
   `apps/hstx_test/`. package.sh
-  packages only the terminal.
+  packages the terminal (with the guide and the source) and, in a ZIP of
+  its own (binaries, licenses, `docs/TRS80.txt`), the TRS-80.
 - FatFs is the `fatfs` target (`lib/fatfs.cmake`, R0.15a vendored; its
   `ffconf.h` has CRLF line endings: edit it byte-wise). Host tests use
   `test/diskio_ram.c` for volumes 0 (SD) and 1 (USB stick).
@@ -532,4 +533,6 @@ That is the terminal; `trs80` ends at 0x20074b7c (Sock) to 0x20075d48
   longer compares them with picosim's binaries (`dri3.py --compare` does,
   by hand).
 - `WIFI_MODEM` needs PSRAM_BANKS: no SRAM to spare on the other boards.
-- keyview is not packaged; the release ZIP carries the terminal only.
+- keyview is not packaged; the release has the terminal's ZIP (with the
+  guide and the source of everything) and the TRS-80's (its UF2s only; its
+  ROMs and GAMES stay inside trs80.uf2: user, 2026-12-15, bd k3o.11.3).

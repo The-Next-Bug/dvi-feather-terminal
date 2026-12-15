@@ -29,11 +29,15 @@ firmware's versions of the built-in ones,
 ## Changing to another firmware
 
 The same panel installs any firmware for the board, not only a newer
-terminal (for now the others are the project's own
-[test programs](../hacking/building.md#gfxtest)). When the file holds
+terminal: the [TRS-80](../trs80/overview.md), released beside it in
+`dvi-trs80-<version>.zip`, and the project's own
+[test programs](../hacking/building.md#gfxtest). When the file holds
 another program than the one running it says `Another firmware` before it
 asks. Every firmware keeps its settings in its own part of the flash, so
-the terminal's are still there when it comes back.
+the terminal's are still there when it comes back. The other firmware's
+own update brings the terminal back the same way: in the TRS-80, **F12** for
+its menu, then **U**, with the terminal's `FIRMWARE.UF2` on the card or a
+stick.
 
 It also warns, but leaves the choice to you:
 

@@ -1,6 +1,6 @@
 # The TRS-80's keyboard
 
-The [trs80](../hacking/building.md#trs80) program is a TRS-80 Model 4, whose
+The [TRS-80](overview.md) firmware is a Model 4, whose
 keyboard is not a PC's. A key on the USB keyboard types what it says on a US
 keyboard: where the Model 4 has that character on another key, or under its
 Shift where the PC has none, the program presses that key and lets go of the

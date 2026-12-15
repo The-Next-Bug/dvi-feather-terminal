@@ -1,0 +1,58 @@
+The TRS-80 Model 4 firmware
+===========================
+
+A TRS-80 Model 4 (and its Model III mode) on the same boards as the DVI
+terminal: LDOS 5.3.1 and LS-DOS 6.3.1 boot from disk images on an SD card,
+with a disk of games. It is a firmware of its own: flashed, it replaces the
+terminal until the terminal is flashed back. The settings of each are kept
+apart in flash, so neither loses the other's.
+
+The user guide's part "The TRS-80 Model 4" has all of this in more detail.
+The guide is in the terminal's ZIP of the same release
+(dvi-terminal-<version>.zip, guide/index.html), on its own as
+dvi-terminal-<version>-guide.zip, and online at
+https://the-next-bug.github.io/dvi-feather-terminal/. The terminal's ZIP
+also holds the source of every program, this one included.
+
+Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
+(the firmware), trs80.bin and build-info.txt:
+
+  pico2-dvi-sock                      Raspberry Pi Pico 2 with the Pico DVI Sock
+  frankless                           Frankless (a reworked MicroFRANK)
+  feather-rp2350-hstx                 Adafruit Feather RP2350 with HSTX Port
+  feather-rp2350-hstx-psram           the same with its 8 MB PSRAM fitted
+  feather-rp2350-hstx-adalogger       the Feather with an Adalogger FeatherWing's RTC
+  feather-rp2350-hstx-psram-adalogger the PSRAM Feather with the Adalogger's RTC
+
+It needs an SD card (FAT32), wired as for the terminal's CP/M machine, and
+a USB keyboard.
+
+1. Flash it, either way:
+   - over USB: hold BOOTSEL, plug the board into a PC, and copy
+     <target>/FIRMWARE.UF2 onto the RP2350 drive;
+   - from the running terminal: copy <target>/FIRMWARE.UF2 from this ZIP to
+     the root of the SD card or a USB stick, open SET-UP (F12) and press U.
+     It says "Another firmware" before it asks: Y installs it.
+
+2. At the start screen press D, then I: it installs the built-in disks
+   (LSDOS, LDOS, GAMES) and the Model 4's and Model III's ROMs into /TRS80
+   on the card, LSDOS in drive 0. Esc leaves the panel and the machine
+   starts: LS-DOS asks for the date (as 12/13/91; years up to 2011).
+
+3. F12 opens the menu (D disks, K the keyboard, V settings), F11 is the
+   reset button, Esc is BREAK; Home, Num Lock or Alt is CLEAR.
+
+Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from
+dvi-terminal-<version>.zip) to the card or a stick, press F12 for the menu
+and U there; or flash it with BOOTSEL as above.
+
+The BIN files (<target>/trs80.bin) are the same images as raw flash
+contents, for SWD programmers (load at 0x10000000). SHA256SUMS covers the
+UF2 and BIN files.
+
+THIRD-PARTY.md lists the open-source components and data built into the
+firmware (pico-sdk, TinyUSB, z80pack's CPU core, FatFs, Terminus Font, what
+follows xtrs, Misosys's LDOS, LS-DOS and games) and their licenses; the
+license texts are in licenses/. The TRS-80's ROMs, installed with the
+disks, are Tandy's and Microsoft's, with no license: licenses/TRS-80-ROMs.txt
+says why they are here, and how to ask for their removal.

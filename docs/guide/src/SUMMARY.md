@@ -50,7 +50,12 @@
 
 # The TRS-80 Model 4
 
+- [Overview](trs80/overview.md)
+- [Getting started](trs80/start.md)
+- [Disks](trs80/disks.md)
+- [Menu and settings](trs80/settings.md)
 - [Keyboard](trs80/keyboard.md)
+- [Troubleshooting](trs80/troubleshooting.md)
 
 # Programming interfaces
 
