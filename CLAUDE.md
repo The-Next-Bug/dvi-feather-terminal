@@ -119,8 +119,9 @@ machine's page links to the platform's rather than repeating it, and
 wiring goes on the platform's pages. Generated parts
 (screenshots and settings tables from `docs/guide/gen/docgen.c`, board
 pin tables from `gen_tables.py`) are made by scripts/docs.sh;
-`checklinks.py` fails the build on a broken link. The README stays as it
-is for now (user, 2026-10-28).
+`checklinks.py` fails the build on a broken link. The README is a short
+overview that links into `docs/guide/src/` (user, 2026-12-15): details go
+in the guide, not the README; keep its links to guide pages valid.
 
 ## Boards
 
