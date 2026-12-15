@@ -115,6 +115,11 @@ static void test_basic_controls(void) {
 	CHECK(!strcmp(tap(LCTRL, 0x2a), "\x7f"));
 	modes.backspace_bs = false;
 	CHECK(!strcmp(tap(0, 0x2b), "\t"));
+	CHECK(!strcmp(tap(LSHIFT, 0x2b), "\t")); // as a VT100's
+	modes.backtab = true; // the set-up screens' (bd o62.1)
+	CHECK(!strcmp(tap(LSHIFT, 0x2b), "\x1b[Z"));
+	CHECK(!strcmp(tap(0, 0x2b), "\t"));
+	modes.backtab = false;
 	modes.newline_mode = true;
 	CHECK(!strcmp(tap(0, 0x28), "\r\n"));
 	CHECK(!strcmp(tap(0, 0x58), "\r\n"));

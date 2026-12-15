@@ -45,6 +45,7 @@ typedef struct {
 	bool vt52;            // VT52 mode: cursor keys ESC x, PF keys ESC P-S, keypad ESC ? x;
 	                      // Home, End, Insert, Delete, Page Up/Down, F5-F11 send nothing
 	bool adm3a;           // ADM-3A: cursor keys ^K ^J ^H ^L, Home ^^, no function keys
+	bool backtab;         // Shift+Tab sends ESC [ Z (xterm's CBT; the set-up screens', bd o62.1), else Tab
 } vtkeys_modes_t;
 
 typedef struct {

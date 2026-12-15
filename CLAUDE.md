@@ -167,7 +167,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `<name>_internal.h`.
 - **Portable** (host-tested, no pico-sdk includes): common, clock, rtc's
   `dvt_rtc_chips`, screen, term, render, gfx, input, settings, runner, machine (+
-  `dvt_z80pack`), trs80 (+ `dvt_trs80_z80pack`), disks, ui, sound, printer, modem. **RP2350 only**
+  `dvt_z80pack`), trs80 (+ `dvt_trs80_z80pack`), disks, bios-ui (`dvt_bios_ui`), ui, sound, printer, modem. **RP2350 only**
   (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, system
   (the start-up every program calls), rtc's
   `dvt_rtc`. RP2350 libraries link only the SDK's `*_headers` targets;
@@ -309,8 +309,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Keys**: `hidkeys` (boot report -> key events) -> `vtkeys` (bytes,
   repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
   mode); `keyroute` splits events between a guest and its menu (keyview's
-  Ctrl+Alt+Del held 2 s). Panels share `src/ui/panel.c`'s key decoder and
-  row drawing; `panelrows.c` is a whole list of rows with its keys (new
+  Ctrl+Alt+Del held 2 s). Panels share the key decoder (bios-ui's
+  `bios_keys.c`, still named `panel_keys_*`) and `src/ui/panel.c`'s row
+  drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
+  asks (the shell's keys), Tab to a host; `panelrows.c` is a whole list of rows with its keys (new
   panels use it). The rules for set-up screens (flash written only by the
   main page's save) are at the top of `panel.h`, bd c0e.12.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
@@ -366,6 +368,15 @@ and `hacking/source-map.md` first; this section is what they leave out.
   drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
   Mounted files use FatFs's fast seek (a 16-word cluster map each): they
   must not grow or be rewritten while mounted.
+- **bios-ui** (`src/bios-ui`, bd o62; plan `docs/ideas/bios-setup.md`,
+  built glass back: the frame first, the settings store, o62.7, last): the
+  BIOS-style set-up every firmware is to share. `bios.c` is the frame
+  (tabs, panes, help, keys, working structs compared with their copy at
+  opening, F9/F10, the Exit tab), `w_*.c` the platform's widgets; a
+  firmware gives a `bios_config_t` (its widgets) and the shell opens it in
+  place of its menu (`shell_config_t.bios`). keyview is its test bed
+  (`apps/keyview/keyview_bios.c`, also the harness's `keyview` machine);
+  its saves keep RAM only until o62.7.
 - **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3, .6; portable, the board in
   `src/system/shell_board.c`): start screen, menu and update around a
   guest program. With a `shell_machine_t` it owns the card: mounted before

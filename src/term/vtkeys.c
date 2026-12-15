@@ -226,6 +226,10 @@ static void translate(const vtkeys_t *k, uint8_t key, uint8_t modifiers, const v
 		c = shift ? '|' : '\\';
 	} else if (key == KEY_SPACE) {
 		c = ' ';
+	} else if (key == KEY_TAB && shift && modes->backtab) {
+		seq_add(s, 0x1b);
+		seq_add(s, '[');
+		seq_add(s, 'Z');
 	} else if (key == KEY_TAB) {
 		c = '\t';
 	} else if (key == KEY_ESCAPE) {

@@ -85,6 +85,7 @@ unit_test(displayask dvt_ui)
 unit_test(setupflow dvt_ui)
 target_sources(test_setupflow PRIVATE diskio_ram.c)
 unit_test(panel dvt_ui)
+unit_test(bios dvt_bios_ui)
 unit_test(panelrows dvt_ui)
 unit_test(optionpanel dvt_ui)
 unit_test(splash dvt_render)
@@ -154,9 +155,11 @@ add_dependencies(test_demobox demobox_roms)
 # script; its tests, and the command with the machines' own scripts.
 add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
   TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
@@ -176,6 +179,7 @@ file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_keyview COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview.txt ${CMAKE_BINARY_DIR}/harness-out)
 # With the real ROM (lib/trs80-roms).
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
 foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games guide)

@@ -38,7 +38,7 @@ static bool menu_byte(uint8_t *c);
 // the main loop (events come from inside usbkbd_poll).
 static keyroute_t route;
 static vtkeys_t menu_keys;
-static const vtkeys_modes_t menu_modes; // ANSI, cursor keys ESC [ x: what SET-UP takes
+static const vtkeys_modes_t menu_modes = {.backtab = true}; // ANSI, cursor keys ESC [ x: what SET-UP takes
 static uint8_t menu_bytes[64];
 static unsigned menu_head, menu_tail; // the next to read, the next to write
 static panel_keys_t menu_decoder;
@@ -89,7 +89,7 @@ static bool hot_key(const key_event_t *ev) {
 		return false;
 	}
 	const bool menu = ev->usage == KEYROUTE_USAGE_F12 || ev->usage == KEYROUTE_USAGE_PAUSE;
-	if ((mode == SHELL_MENU || mode == SHELL_OPTIONS) && menu) {
+	if ((mode == SHELL_MENU || mode == SHELL_OPTIONS || mode == SHELL_BIOS) && menu) {
 		menu_dismissed = true;
 		return true;
 	}
@@ -748,6 +748,41 @@ static void fw_open(void) {
 	fw_draw();
 }
 
+// ---- the set-up frame (bios.h), in place of the menu
+
+static bios_t bios;
+static bios_board_t bios_board_info;
+
+static void restart(void);
+
+static void bios_start(void) {
+	mode = SHELL_BIOS;
+	keyroute_menu(&route, true, plat->now()); // the escape did already
+	cover(0, BIOS_ROWS);
+	bios_board_info = (bios_board_t){.firmware = plat->firmware};
+	bios_open(&bios, cfg->bios, &(bios_host_t){.screen = cfg->screen, .fg = PALETTE_TEXT, .bg = PALETTE_BACKGROUND,
+		.dim = PALETTE_DIM, .bar_fg = cfg->box_fg, .bar_bg = cfg->box_bg, .board = &bios_board_info});
+}
+
+static void bios_event(bios_event_t e) {
+	if (e == BIOS_EVENT_CLOSE) {
+		clear_rows(0, SHELL_STATUS_ROW - 1);
+		guest_mode();
+	} else if (e == BIOS_EVENT_RESTART || e == BIOS_EVENT_CLEAR_ALL) {
+		restart(); // the settings store's erase comes with it (bd o62.7)
+	}
+}
+
+static void bios_service(uint32_t now) {
+	uint8_t c;
+	while (mode == SHELL_BIOS && menu_byte(&c)) {
+		bios_event(bios_input(&bios, c, now));
+	}
+	if (mode == SHELL_BIOS) {
+		bios_event(bios_tick(&bios, now));
+	}
+}
+
 // ---- the shell side's keys: PANEL_KEY_BYTE with its byte, or another
 // key (PANEL_KEY_NONE: none); on the start screen any key counts
 
@@ -1051,10 +1086,15 @@ shell_mode_t shell_poll(void) {
 		reset_requested = false;
 		cfg->machine->reset();
 	}
-	if (menu_requested) {
+	if (menu_requested && cfg->bios) {
+		menu_requested = false;
+		bios_start();
+	} else if (menu_requested) {
 		menu_requested = false;
 		menu_message = NULL;
 		menu_open();
+	} else if (menu_dismissed && mode == SHELL_BIOS) {
+		bios_event(bios_escape(&bios));
 	} else if (menu_dismissed && mode == SHELL_MENU) {
 		menu_leave(NULL);
 	} else if (menu_dismissed && mode == SHELL_OPTIONS) {
@@ -1066,7 +1106,7 @@ shell_mode_t shell_poll(void) {
 	if (keyroute_menu_open(&route)) {
 		vtkeys_tick(&menu_keys, &menu_modes, now); // a held key repeats
 		if (mode != SHELL_DISKS && mode != SHELL_OPTIONS && mode != SHELL_ROM_PANEL && mode != SHELL_PAGE &&
-			mode != SHELL_PANEL) { // they decode their own
+			mode != SHELL_PANEL && mode != SHELL_BIOS) { // they decode their own
 			key = menu_key(&c, now);
 		}
 	}
@@ -1088,6 +1128,8 @@ shell_mode_t shell_poll(void) {
 		page_service();
 	} else if (mode == SHELL_PANEL) {
 		program_panel_service(now);
+	} else if (mode == SHELL_BIOS) {
+		bios_service(now);
 	}
 	if ((mode == SHELL_UPDATE || mode == SHELL_ROM_PANEL) && panel_from != SHELL_MENU) {
 		start_poll_status(); // the screen under the panel has that line

@@ -1,0 +1,6 @@
+/* keyview's own cold code, INCLUDEd by ld/section_copy_to_ram_rodata.incl:
+   its set-up's config (keyview_bios.c), used from the main loop after
+   nvflash_retime and never on core 1. A pattern placing nothing fails
+   scripts/check_sram_only.py. */
+
+*keyview.dir/keyview_bios.c.o(.text* .rodata*)

@@ -1,0 +1,444 @@
+// bios-ui's frame (src/bios-ui/bios.h, bd o62.1): tabs, rows, keys, the
+// save model and the Exit tab, over widgets made up here.
+#include "test.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "bios.h"
+#include "bios_widgets.h"
+#include "screen.h"
+
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+
+static screen_t screen;
+static uint32_t now;
+
+// ---- a made-up widget on the Display tab
+
+typedef struct {
+	uint8_t mode;     // a choice, live
+	uint8_t speed;    // a choice that restarts the board
+	uint8_t locked;   // fixed while mode is 2
+	uint8_t extra;    // shown only while mode is 1
+	char name[9];     // a text of 8
+	char secret[9];
+	uint8_t ip[4];
+	uint8_t deep;     // in the sub-pane
+} demo_t;
+
+static demo_t demo, demo_opened;
+static unsigned applied, actions, saves;
+static bool save_works = true;
+
+static const bios_choice_t modes = {3, {0, 1, 2}, {"zero", "one", "two"}};
+static const bios_choice_t speeds = {2, {4, 8}, {"4 MHz", "8 MHz"}};
+
+static const bios_field_t sub_fields[] = {
+	{.kind = BIOS_FIELD_CHOICE, .name = "Deep", .offset = offsetof(demo_t, deep), .choice = &modes},
+};
+static const bios_pane_t sub = {.title = "Deeper", .fields = sub_fields, .n = COUNT(sub_fields)};
+
+static const bios_field_t demo_fields[] = {
+	{.kind = BIOS_FIELD_CHOICE, .name = "Mode", .offset = offsetof(demo_t, mode), .choice = &modes,
+		.flags = BIOS_LIVE, .help = "What the mode is."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Speed", .offset = offsetof(demo_t, speed), .choice = &speeds,
+		.flags = BIOS_RESTARTS},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Locked", .offset = offsetof(demo_t, locked), .choice = &modes},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Extra", .offset = offsetof(demo_t, extra), .choice = &modes},
+	{.kind = BIOS_FIELD_TEXT, .name = "Name", .offset = offsetof(demo_t, name), .max = 8},
+	{.kind = BIOS_FIELD_SECRET, .name = "Secret", .offset = offsetof(demo_t, secret), .max = 8,
+		.flags = BIOS_SPACES},
+	{.kind = BIOS_FIELD_ADDRESS, .name = "Address", .offset = offsetof(demo_t, ip)},
+	{.kind = BIOS_FIELD_PANE, .name = "More", .pane = &sub},
+	{.kind = BIOS_FIELD_ACTION, .name = "Do it", .id = 7},
+};
+enum { ROW_MODE, ROW_SPEED, ROW_LOCKED, ROW_EXTRA, ROW_NAME, ROW_SECRET, ROW_ADDRESS, ROW_MORE, ROW_DO };
+
+static void demo_defaults(void *work) {
+	*(demo_t *)work = (demo_t){.mode = 0, .speed = 4, .name = "board", .ip = {192, 168, 1, 10}};
+}
+
+static const char *demo_fixed(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, char *in_use,
+	size_t n) {
+	(void)b;
+	const demo_t *d = w->work;
+	if (f->offset == offsetof(demo_t, locked) && d->mode == 2) {
+		snprintf(in_use, n, "one");
+		return "mode two";
+	}
+	return NULL;
+}
+
+static bool demo_shown(const bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
+	(void)b;
+	return f->offset != offsetof(demo_t, extra) || f->kind != BIOS_FIELD_CHOICE || ((demo_t *)w->work)->mode == 1;
+}
+
+static void demo_apply(bios_t *b, const bios_widget_t *w) {
+	(void)b;
+	(void)w;
+	++applied;
+}
+
+static void demo_action(bios_t *b, const bios_widget_t *w, uint8_t id) {
+	(void)w;
+	CHECK_EQ(id, 7);
+	++actions;
+	bios_message(b, "Done it.");
+}
+
+static const bios_widget_t demo_widget = {
+	.title = "Demo",
+	.tab = BIOS_TAB_DISPLAY,
+	.pane = {.fields = demo_fields, .n = COUNT(demo_fields)},
+	.work = &demo,
+	.opened = &demo_opened,
+	.size = sizeof demo,
+	.defaults = demo_defaults,
+	.fixed = demo_fixed,
+	.shown = demo_shown,
+	.apply = demo_apply,
+	.action = demo_action,
+};
+
+static const bios_widget_t *const widgets[] = {&bios_main_widget, &demo_widget};
+
+static bool save(bios_t *b) {
+	(void)b;
+	++saves;
+	return save_works;
+}
+
+static bios_config_t config = {
+	.title = "test set-up",
+	.widgets = widgets,
+	.n = COUNT(widgets),
+	.save = save,
+};
+
+static const firmware_id_t test_firmware = {.name = "testfw", .version = "v9.8.7", .board = "testboard"};
+static const bios_board_t board = {.firmware = &test_firmware};
+
+static bios_t b;
+
+static void open_bios(unsigned cols, bool clear_all) {
+	screen_init(&screen, cols, 7, 0);
+	demo_defaults(&demo);
+	applied = actions = saves = 0;
+	save_works = true;
+	config.clear_all = clear_all;
+	now = 1000;
+	bios_open(&b, &config, &(bios_host_t){.screen = &screen, .fg = 7, .bg = 0, .dim = 8, .bar_fg = 15,
+		.bar_bg = 4, .board = &board});
+}
+
+// ---- keys and the screen
+
+static bios_event_t keys(const char *bytes) {
+	bios_event_t e = BIOS_EVENT_NONE;
+	for (const char *p = bytes; *p; ++p) {
+		bios_event_t got = bios_input(&b, (uint8_t)*p, now);
+		if (got != BIOS_EVENT_NONE) {
+			e = got;
+		}
+	}
+	return e;
+}
+
+static bios_event_t escape(void) {
+	keys("\x1b");
+	now += PANEL_ESC_TIMEOUT_MS;
+	return bios_tick(&b, now);
+}
+
+#define TAB "\t"
+#define BACKTAB "\x1b[Z"
+#define UP "\x1b[A"
+#define DOWN "\x1b[B"
+#define RIGHT "\x1b[C"
+#define LEFT "\x1b[D"
+#define F9 "\x1b[20~"
+#define F10 "\x1b[21~"
+
+static void row_text(unsigned row, char *text) {
+	for (unsigned c = 0; c < screen.cols; ++c) {
+		uint8_t g = screen_line(&screen, row)->glyph[c];
+		text[c] = (char)(g < 32 || g > 126 ? ' ' : g);
+	}
+	text[screen.cols] = '\0';
+}
+
+static bool shows(const char *want) {
+	char text[SCREEN_MAX_COLS + 1];
+	for (unsigned r = 0; r < SCREEN_ROWS; ++r) {
+		row_text(r, text);
+		if (strstr(text, want)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The row of the screen that has want, or -1.
+static int row_of(const char *want) {
+	char text[SCREEN_MAX_COLS + 1];
+	for (unsigned r = 0; r < SCREEN_ROWS; ++r) {
+		row_text(r, text);
+		if (strstr(text, want)) {
+			return (int)r;
+		}
+	}
+	return -1;
+}
+
+// Whether a row is drawn selected (the bar's colors at its name).
+static bool selected(const char *name) {
+	int r = row_of(name);
+	return r >= 0 && screen_line(&screen, (unsigned)r)->bg[2] == 4;
+}
+
+// Down to a row of the Display tab.
+static void select_row(const char *name) {
+	for (unsigned i = 0; i < 20 && !selected(name); ++i) {
+		keys(DOWN);
+	}
+	CHECK(selected(name));
+}
+
+// ---- the tests
+
+static void test_bios_tabs(void) {
+	open_bios(80, false);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_MAIN);
+	CHECK_EQ(row_of("test set-up"), BIOS_TITLE_ROW);
+	CHECK_EQ(row_of(" Main "), BIOS_TABS_ROW);
+	CHECK(shows(" Display "));
+	CHECK(shows(" Exit "));
+	CHECK(!shows(" Line ")); // nothing on it
+	CHECK(!bios_tab_shown(&b, BIOS_TAB_LINE));
+	CHECK(shows("testfw"));
+	CHECK(shows("v9.8.7"));
+	CHECK(shows("testboard"));
+	keys(TAB);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_DISPLAY);
+	CHECK(shows("Mode"));
+	CHECK(!shows("testfw"));
+	keys(TAB);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_EXIT);
+	keys(TAB);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_MAIN); // round
+	keys(BACKTAB);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_EXIT);
+	keys(BACKTAB BACKTAB);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_MAIN);
+	CHECK_EQ(escape(), BIOS_EVENT_CLOSE); // nothing changed: no question
+}
+
+static void test_bios_choices(void) {
+	open_bios(80, false);
+	keys(TAB);
+	CHECK(selected("Mode"));
+	CHECK(shows("[zero]"));
+	CHECK(shows("What the mode is."));
+	keys(RIGHT);
+	CHECK_EQ(demo.mode, 1);
+	CHECK_EQ(applied, 1u); // live
+	CHECK(shows("Extra")); // shown in mode one only
+	keys(" ");
+	CHECK_EQ(demo.mode, 2);
+	CHECK(!shows("Extra"));
+	CHECK(shows("one (mode two)")); // Locked, fixed: the value in use and why
+	keys(LEFT LEFT LEFT);
+	CHECK_EQ(demo.mode, 2); // round
+	keys(DOWN);
+	CHECK(selected("Speed"));
+	keys(DOWN);
+	CHECK(selected("Name")); // Locked skipped while fixed
+	keys(UP UP);
+	CHECK(selected("Mode"));
+	keys(UP);
+	CHECK(selected("Do it")); // round
+	CHECK(bios_changed(&b));
+	CHECK(shows("Changed: F10 saves"));
+}
+
+static void test_bios_leave(void) {
+	open_bios(80, false);
+	keys(TAB RIGHT);
+	CHECK_EQ(escape(), BIOS_EVENT_NONE);
+	CHECK(shows("Save the changes? Y / N"));
+	CHECK_EQ(escape(), BIOS_EVENT_NONE); // back
+	CHECK(!shows("Save the changes?"));
+	escape();
+	applied = 0;
+	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(demo.mode, 0); // put back
+	CHECK_EQ(applied, 1u);  // and in use
+	CHECK_EQ(saves, 0u);
+
+	open_bios(80, false);
+	keys(TAB RIGHT);
+	escape();
+	CHECK_EQ(keys("y"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(saves, 1u);
+	CHECK_EQ(demo.mode, 1);
+}
+
+static void test_bios_save(void) {
+	open_bios(80, false);
+	keys(TAB RIGHT);
+	save_works = false;
+	CHECK_EQ(keys(F10), BIOS_EVENT_NONE);
+	CHECK(shows("Saving failed"));
+	save_works = true;
+	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
+	CHECK_EQ(saves, 2u);
+
+	// A row that restarts the board.
+	open_bios(80, false);
+	keys(TAB DOWN);
+	CHECK(selected("Speed"));
+	CHECK(shows("restarts the board"));
+	keys(RIGHT);
+	CHECK_EQ(demo.speed, 8);
+	CHECK_EQ(keys(F10), BIOS_EVENT_RESTART);
+	// Saved: nothing changed now.
+	bios_open(&b, &config, &b.host);
+	CHECK(!bios_changed(&b));
+}
+
+static void test_bios_defaults(void) {
+	open_bios(80, false);
+	demo.mode = 2;
+	strcpy(demo.name, "other");
+	bios_open(&b, &config, &b.host);
+	CHECK(!bios_changed(&b));
+	keys(F9);
+	CHECK_EQ(demo.mode, 0);
+	CHECK(strcmp(demo.name, "board") == 0);
+	CHECK(shows("Defaults loaded"));
+	CHECK(bios_changed(&b));
+}
+
+static void test_bios_texts(void) {
+	open_bios(80, false);
+	keys(TAB);
+	select_row("Name");
+	CHECK(shows("[board_]"));
+	keys("\x7f\x7f\x7f");
+	CHECK(strcmp(demo.name, "bo") == 0);
+	keys("ard 1x");
+	CHECK(strcmp(demo.name, "board1x") == 0); // no spaces in this one
+	keys("yz");
+	CHECK(strcmp(demo.name, "board1xy") == 0);
+	CHECK(shows("as long as it can be"));
+	select_row("Secret");
+	keys("a b");
+	CHECK(strcmp(demo.secret, "a b") == 0);
+	CHECK(shows("[***_]"));
+	CHECK(!shows("a b"));
+}
+
+static void test_bios_address(void) {
+	open_bios(80, false);
+	keys(TAB);
+	select_row("Address");
+	CHECK(shows("[192.168.1.10]"));
+	keys("10.0.0.2");
+	CHECK(shows("[10.0.0.2_]"));
+	CHECK_EQ(demo.ip[0], 192); // not until it is kept
+	keys("\r");
+	CHECK_EQ(demo.ip[0], 10);
+	CHECK_EQ(demo.ip[3], 2);
+	keys("300.1.1.1" DOWN);
+	CHECK(shows("Not an address"));
+	CHECK(selected("Address")); // stays
+	keys("\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f" "1.2.3");
+	keys("\r");
+	CHECK(shows("Not an address"));
+	escape(); // as it was
+	CHECK(shows("[10.0.0.2]"));
+	keys("\x7f"); // Backspace edits what is there
+	CHECK(shows("[10.0.0._]"));
+	keys("9\r");
+	CHECK_EQ(demo.ip[3], 9);
+}
+
+static void test_bios_panes(void) {
+	open_bios(80, false);
+	keys(TAB);
+	select_row("More");
+	keys("\r");
+	CHECK(shows("Deeper"));
+	CHECK(!shows("Speed"));
+	CHECK(selected("Deep  ")); // the row, not the title
+	keys(RIGHT);
+	CHECK_EQ(demo.deep, 1);
+	CHECK_EQ(escape(), BIOS_EVENT_NONE);
+	CHECK(shows("Speed"));
+	CHECK(selected("More"));
+	select_row("Do it");
+	keys("\r");
+	CHECK_EQ(actions, 1u);
+	CHECK(shows("Done it."));
+}
+
+static void test_bios_exit(void) {
+	open_bios(80, false);
+	keys(BACKTAB);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_EXIT);
+	CHECK(shows("Save changes and exit"));
+	CHECK(!shows("Clear all saved settings"));
+	CHECK(selected("Save changes and exit"));
+	keys(DOWN DOWN);
+	CHECK(selected("Load defaults"));
+	demo.mode = 2;
+	keys("\r");
+	CHECK_EQ(demo.mode, 0);
+	keys(DOWN);
+	CHECK_EQ(keys("\r"), BIOS_EVENT_RESTART);
+	keys(UP UP);
+	CHECK(selected("Discard changes and exit"));
+	demo.mode = 1;
+	CHECK_EQ(keys("\r"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(demo.mode, 0);
+
+	open_bios(80, true);
+	keys(BACKTAB);
+	select_row("Clear all saved settings");
+	keys("\r");
+	CHECK(shows("Clear every firmware's saved settings"));
+	keys("n");
+	CHECK(!shows("Clear every firmware's"));
+	keys("\r");
+	CHECK_EQ(keys("y"), BIOS_EVENT_NONE);
+	CHECK(shows("Sure?"));
+	CHECK_EQ(keys("y"), BIOS_EVENT_CLEAR_ALL);
+}
+
+static void test_bios_wide(void) {
+	open_bios(132, false);
+	keys(TAB);
+	CHECK(shows("What the mode is."));
+	char text[SCREEN_MAX_COLS + 1];
+	row_text(BIOS_BOX_TOP, text);
+	CHECK_EQ(strlen(text), 132u);
+	keys(BACKTAB BACKTAB);
+	CHECK(shows("Save changes and exit"));
+}
+
+int main(void) {
+	RUN(test_bios_tabs);
+	RUN(test_bios_choices);
+	RUN(test_bios_leave);
+	RUN(test_bios_save);
+	RUN(test_bios_defaults);
+	RUN(test_bios_texts);
+	RUN(test_bios_address);
+	RUN(test_bios_panes);
+	RUN(test_bios_exit);
+	RUN(test_bios_wide);
+	return tests_done();
+}

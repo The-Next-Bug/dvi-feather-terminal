@@ -2,10 +2,13 @@
 // its program's main.c does on a board.
 #include "harness.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "demobox.h"
 #include "gfx.h"
+#include "keyview_bios.h"
+#include "palette.h"
 #include "model4.h"
 #include "raster.h"
 #include "trs80.h"
@@ -159,4 +162,47 @@ static const harness_machine_t trs80_64 = TRS80_MACHINE("trs80-64k", trs80_64_sw
 
 static const harness_machine_t terminal = {.name = "terminal", .program = &terminal_program, .files = "."};
 
-const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &trs80_64, &terminal, NULL};
+// keyview (apps/keyview), the set-up frame's test bed (bd o62.1): its key
+// events as lines in the screen's rows, as keyview.c draws them, and its
+// set-up (keyview_bios.c, the same as on a board).
+#define KEYVIEW_FIRST_ROW 3
+#define KEYVIEW_LAST_ROW (SCREEN_ROWS - 2)
+
+static void keyview_head(void) {
+	screen_t *s = harness_screen();
+	screen_puts(s, 0, 0, "keyview: USB key events on the host", PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
+	screen_puts(s, 0, 2, "   Hold Ctrl+Alt+Del for 2 s for set-up (a short press is an event).", PALETTE_DIM,
+		PALETTE_BACKGROUND);
+}
+
+static void keyview_switch_on(uint64_t (*clock_us)(void)) {
+	(void)clock_us;
+	keyview_head();
+}
+
+static void keyview_run(uint32_t max_us) {
+	(void)max_us;
+}
+
+static void keyview_key(void *ctx, const key_event_t *ev) {
+	(void)ctx;
+	screen_t *s = harness_screen();
+	char line[48];
+	snprintf(line, sizeof line, "%10lu  %-4s  %02Xh", (unsigned long)ev->time_ms, ev->down ? "down" : "up",
+		ev->usage);
+	screen_scroll_up(s, KEYVIEW_FIRST_ROW, KEYVIEW_LAST_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_puts(s, 0, KEYVIEW_LAST_ROW, line, PALETTE_TEXT, PALETTE_BACKGROUND);
+}
+
+static const harness_machine_t keyview = {
+	.name = "keyview",
+	.files = ".",
+	.start = keyview_switch_on,
+	.run = keyview_run,
+	.key = keyview_key,
+	.text = true,
+	.uncover = keyview_head,
+	.bios = &keyview_bios,
+};
+
+const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &trs80_64, &terminal, &keyview, NULL};

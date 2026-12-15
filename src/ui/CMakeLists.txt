@@ -30,5 +30,5 @@ add_library(dvt_ui STATIC
   videopanel.c
 )
 target_include_directories(dvt_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_ui PUBLIC dvt_clock dvt_common dvt_disks dvt_input dvt_machine dvt_modem dvt_screen dvt_settings dvt_sound dvt_term)
+target_link_libraries(dvt_ui PUBLIC dvt_bios_ui dvt_clock dvt_common dvt_disks dvt_input dvt_machine dvt_modem dvt_screen dvt_settings dvt_sound dvt_term)
 dvt_compile_options(dvt_ui)

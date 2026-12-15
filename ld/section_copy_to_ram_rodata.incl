@@ -34,6 +34,7 @@ SECTIONS
         *tinyusb/src/class/hid/hid_host.c.o(.text* .rodata*)
         *tinyusb/src/class/msc/msc_host.c.o(.text* .rodata*)
         *libdvt_ui.a:*(.text* .rodata*)
+        *libdvt_bios_ui.a:*(.text* .rodata*)
         *libdvt_printer.a:*(.text* .rodata*)
         *libdvt_modem.a:*(.text* .rodata*)
         *libdvt_disks.a:cpmdisks.c.o(.text* .rodata*)

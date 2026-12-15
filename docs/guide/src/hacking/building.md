@@ -308,11 +308,24 @@ that is the hardware found: the board, the chip, the PSRAM, the display mode
 and, around a machine with disks, its card and drives.
 
 While the events run, hold **Ctrl+Alt+Del** for 2 seconds for keyview's
-menu: **U** the firmware update as above, **R** restarts the board, **Esc**
-or **Return** goes back to the events where they were. A shorter press is
-an event like any other. The events show what a program behind a menu
-gets from the keyboard: Ctrl, Alt and Del going down, then their ups when
-the menu takes the keys, and nothing of the keys that close it.
+set-up. A shorter press is an event like any other. The events show what
+a program behind its set-up gets from the keyboard: Ctrl, Alt and Del
+going down, then their ups when set-up takes the keys, and nothing of the
+keys that close it.
+
+keyview's set-up is the test bed of the frame every firmware is to share
+(`src/bios-ui`, bd o62; the plan is `docs/ideas/bios-setup.md`): tabs
+across the top, a pane of rows under each, the help for the selected row
+and the keys on the right, as a PC BIOS has it. **Tab** and **Shift+Tab**
+change tabs, **Up** and **Down** rows, **Left**, **Right** and **Space** a
+choice, **Return** runs an action or opens a sub-pane, **Esc** goes back
+(and leaves, asking first if something changed), **F9** loads the
+defaults and **F10** saves and leaves. It has the **Main** tab (the
+firmware, its version and board) and **Exit** (save, discard, defaults,
+restart the board); the platform's widgets are added to it one by one.
+Its saves keep the changes until it restarts: nothing is written to flash
+yet. The firmware update is on the start screen: restart from Exit and
+press U there.
 
 The keys are routed by `src/input/keyroute.c`, which a program that runs
 a guest (an emulated machine) shares: it gives the key events either to

@@ -1,0 +1,258 @@
+#ifndef BIOS_H
+#define BIOS_H
+
+// bios-ui's frame (bd o62.1; docs/ideas/bios-setup.md sections 3 and 4): the
+// one set-up screen of every firmware on the platform, as a PC BIOS has it
+// (AMI, Phoenix). Portable C, host-tested (test_bios); cold code in the
+// firmware.
+//
+//   row 0       the title bar
+//   row 1       the tabs: Main, Display, Clock & Sound, Line, Storage,
+//               Machine, Diagnostics, Exit; a tab with nothing on it is
+//               not shown
+//   rows 2-22   a box: the pane (the rows of the tab, or of a sub-pane) on
+//               the left, the help for the selected row and the keys on
+//               the right
+//   row 23      the message line: what a key did, a question, or that
+//               there are changes
+//   row 24      the status line, left to the program
+//
+// What is on a tab are widgets (bios_widget_t): a pane of rows each, for one
+// piece of hardware or one function. The platform's are in
+// bios_widgets.h; a firmware lists the ones it takes, and its own, in its
+// bios_config_t. A widget's rows (bios_field_t) say where their values are
+// in the widget's working struct: set-up edits those structs, the values in
+// use (rows marked BIOS_LIVE are shown at once through the widget's apply),
+// and keeps a copy of each as it was when set-up opened, to tell what changed
+// and to put it back.
+//
+// The keys (bios_keys.h decodes them; the shell's key encoder sends Shift+Tab
+// as ESC [ Z):
+//   Tab, Shift+Tab   the next or previous tab, round
+//   Up, Down         the row, round, past those that cannot be changed
+//   Left, Right, Space  the row's choice
+//   printable keys, Backspace  a text or address row's text
+//   Return           an action, or a sub-pane opened
+//   Esc              back one level; on a tab, leave (asking first, if
+//                    something changed)
+//   F9               every widget's defaults (not saved until F10)
+//   F10              save and leave
+// The Exit tab is the frame's own: save and leave, leave without saving,
+// the defaults, a restart, and Clear all saved settings where the firmware
+// has it (asked twice).
+//
+// Saving calls the firmware's save, which keeps the working structs where
+// they last (flash). A row that restarts the board (BIOS_RESTARTS) says so,
+// and after a save with such a change the frame asks its driver for the
+// restart. The frame draws itself into the screen it was given; the driver
+// (the shell, SET-UP) feeds it the key bytes and the time, from the main
+// loop, and does what the events it returns say.
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "bios_keys.h"
+#include "firmware_id.h"
+#include "screen.h"
+
+// The tabs, in the order they are shown.
+typedef enum {
+	BIOS_TAB_MAIN,
+	BIOS_TAB_DISPLAY,
+	BIOS_TAB_CLOCK, // Clock & Sound
+	BIOS_TAB_LINE,
+	BIOS_TAB_STORAGE,
+	BIOS_TAB_MACHINE,
+	BIOS_TAB_DIAG,
+	BIOS_TAB_EXIT, // the frame's own
+	BIOS_TABS,
+} bios_tab_t;
+
+// The frame's rows (above).
+#define BIOS_TITLE_ROW 0
+#define BIOS_TABS_ROW 1
+#define BIOS_BOX_TOP 2
+#define BIOS_PANE_TOP (BIOS_BOX_TOP + 1)
+#define BIOS_PANE_ROWS 19
+#define BIOS_BOX_BOTTOM (BIOS_PANE_TOP + BIOS_PANE_ROWS)
+#define BIOS_MESSAGE_ROW (BIOS_BOX_BOTTOM + 1)
+#define BIOS_ROWS (BIOS_MESSAGE_ROW + 1) // covered: all but the status line
+// The help column's width, the box's lines not counted, at 80 columns.
+#define BIOS_HELP_WIDTH 24
+// A row's name takes this many columns, its value comes after.
+#define BIOS_NAME_WIDTH 24
+#define BIOS_TEXT_MAX 63 // the longest text row
+
+// A row's choices: the values stored, each with its label.
+#define BIOS_CHOICES_MAX 16
+typedef struct {
+	uint8_t n;
+	uint8_t values[BIOS_CHOICES_MAX];
+	const char *labels[BIOS_CHOICES_MAX];
+} bios_choice_t;
+
+typedef enum {
+	BIOS_FIELD_CHOICE,  // a byte, one of choice's values
+	BIOS_FIELD_TEXT,    // char[max + 1]: printable ASCII, NUL-padded
+	BIOS_FIELD_SECRET,  // the same, shown as stars
+	BIOS_FIELD_ADDRESS, // uint8_t[4]: an IPv4 address, typed as a.b.c.d
+	BIOS_FIELD_ACTION,  // Return: the widget's action(id)
+	BIOS_FIELD_PANE,    // Return: pane, a sub-pane over the same struct
+	BIOS_FIELD_INFO,    // read only: the widget's info(id)
+} bios_field_kind_t;
+
+#define BIOS_RESTARTS 0x01 // takes effect only after a restart: a save with it changed restarts the board
+#define BIOS_LIVE 0x02     // shown at once: the widget's apply after each change
+#define BIOS_SPACES 0x04   // a text that takes spaces
+
+typedef struct bios_pane bios_pane_t;
+
+// One row of a pane.
+typedef struct {
+	bios_field_kind_t kind;
+	const char *name;
+	const char *help;  // the help column's text while it is selected (NULL: none)
+	uint16_t offset;   // where its value is in the widget's working struct
+	uint8_t max;       // a text's longest (at most BIOS_TEXT_MAX)
+	uint8_t flags;     // BIOS_RESTARTS, BIOS_LIVE, BIOS_SPACES
+	uint8_t id;        // an action's or an info row's number, for the widget
+	uint16_t key;      // the settings store's key for it (bd o62.7); 0: not stored
+	const bios_choice_t *choice;
+	const bios_pane_t *pane;
+} bios_field_t;
+
+struct bios_pane {
+	const char *title;
+	const bios_field_t *fields;
+	uint8_t n;
+};
+
+typedef struct bios bios_t;
+typedef struct bios_widget bios_widget_t;
+
+// A widget: a pane of rows on a tab, over a working struct. All but title,
+// tab and pane may be NULL or 0 where they do not apply.
+struct bios_widget {
+	const char *title;
+	bios_tab_t tab;
+	bios_pane_t pane;
+	void *work;      // the values, in use
+	void *opened;    // as big: the values when set-up opened (the frame's)
+	uint16_t size;   // of each
+	bool (*present)(const bios_t *b); // the hardware is there (NULL: always)
+	void (*defaults)(void *work);
+	// Why a row cannot be changed as things are (NULL: it can), and the
+	// value in use then, in in_use (left empty: the stored value).
+	const char *(*fixed)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, char *in_use, size_t n);
+	bool (*shown)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f); // NULL: always
+	void (*apply)(bios_t *b, const bios_widget_t *w); // the work in use, for BIOS_LIVE rows
+	void (*action)(bios_t *b, const bios_widget_t *w, uint8_t id);
+	void (*info)(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text, size_t n);
+	// What it keeps besides work (the card's files, the clock's time):
+	// changed since set-up opened, and put back (leaving without saving).
+	bool (*changed)(const bios_t *b, const bios_widget_t *w);
+	void (*put_back)(bios_t *b, const bios_widget_t *w);
+};
+
+// The board, as the platform's widgets see it (more in bd o62.2).
+typedef struct {
+	const firmware_id_t *firmware; // the one running (NULL: not known)
+} bios_board_t;
+
+// A firmware's set-up.
+typedef struct {
+	const char *title; // the title bar's: "keyview set-up"
+	const bios_widget_t *const *widgets; // in the order of their tabs, then as listed
+	unsigned n;
+	// Keep the working structs (flash). False: it failed, and set-up stays
+	// open, saying so.
+	bool (*save)(bios_t *b);
+	const char *save_note; // the Exit tab's help on saving, or NULL
+	bool clear_all; // the Exit tab offers Clear all saved settings (BIOS_EVENT_CLEAR_ALL)
+} bios_config_t;
+
+// Where and how it draws, from its driver.
+typedef struct {
+	screen_t *screen;
+	uint8_t fg, bg;         // the text
+	uint8_t dim;            // a row that cannot be changed, the keys' names
+	uint8_t bar_fg, bar_bg; // the title bar, the tab and the row selected: the status line's colors
+	const bios_board_t *board;
+} bios_host_t;
+
+typedef enum {
+	BIOS_EVENT_NONE,
+	BIOS_EVENT_CLOSE,     // set-up is over: saved, or left without
+	BIOS_EVENT_RESTART,   // restart the board (saved first, if asked to)
+	BIOS_EVENT_CLEAR_ALL, // erase every saved setting, then restart
+} bios_event_t;
+
+// A view's line: a widget's title, a row, or a gap.
+typedef struct {
+	uint8_t kind;   // BIOS_LINE_*
+	uint8_t widget; // in the config's list; n: the Exit tab's
+	uint8_t field;  // in the pane
+} bios_line_t;
+#define BIOS_LINE_TITLE 0
+#define BIOS_LINE_FIELD 1
+#define BIOS_LINE_GAP 2
+#define BIOS_LINES_MAX 48 // in one view
+#define BIOS_DEPTH 4      // a tab and its sub-panes
+
+typedef enum {
+	BIOS_ASK_NONE,
+	BIOS_ASK_SAVE,   // leaving with changes
+	BIOS_ASK_CLEAR,  // Clear all, the first time
+	BIOS_ASK_CLEAR2, // and the second
+} bios_ask_t;
+
+struct bios {
+	const bios_config_t *config;
+	bios_host_t host;
+	uint8_t tab;
+	uint8_t depth; // 0: the tab; more: sub-panes
+	struct {
+		uint8_t widget;           // a sub-pane's
+		const bios_pane_t *pane;  // NULL: the tab
+		uint8_t line, top;        // the selected line, the first shown
+	} level[BIOS_DEPTH];
+	const char *message; // until the next key
+	bios_ask_t asking;
+	bool editing; // an address row being typed
+	char edit[16];
+	panel_keys_t keys;
+};
+
+// Open over the host's screen: the working structs as they are now are what
+// set-up compares with. Draws it all.
+void bios_open(bios_t *b, const bios_config_t *config, const bios_host_t *host);
+
+// A key's byte, from the main loop.
+bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms);
+// Call regularly: a lone ESC is the Escape key once its time is over.
+bios_event_t bios_tick(bios_t *b, uint32_t now_ms);
+// The Escape key from elsewhere (a firmware's set-up key pressed again).
+bios_event_t bios_escape(bios_t *b);
+
+// Draw everything again (after something else was over it).
+void bios_draw(bios_t *b);
+
+// Whether something changed since it opened.
+bool bios_changed(const bios_t *b);
+
+// For a widget's action: a message until the next key, and the board.
+void bios_message(bios_t *b, const char *text);
+const bios_board_t *bios_board(const bios_t *b);
+
+// The tab shown, and whether a tab has anything on it.
+bios_tab_t bios_tab(const bios_t *b);
+bool bios_tab_shown(const bios_t *b, bios_tab_t tab);
+// The tabs' names, as on the tab bar.
+const char *bios_tab_name(bios_tab_t tab);
+
+// The value of a choice row in w's working struct, and its label.
+uint8_t *bios_value(const bios_widget_t *w, const bios_field_t *f);
+const char *bios_choice_label(const bios_choice_t *c, uint8_t value);
+
+#endif

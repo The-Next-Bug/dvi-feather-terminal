@@ -1,0 +1,24 @@
+// keyview's set-up (keyview_bios.h): the platform's widgets, one at a time
+// as bios-ui gets them (bd o62.1, o62.2 ...). Until the settings store
+// (bd o62.7) a save keeps the changes in RAM only: nothing is written to
+// flash here yet.
+#include "keyview_bios.h"
+
+#include "bios_widgets.h"
+
+static const bios_widget_t *const widgets[] = {
+	&bios_main_widget,
+};
+
+static bool save(bios_t *b) {
+	(void)b;
+	return true; // in use until a restart, not stored yet
+}
+
+const bios_config_t keyview_bios = {
+	.title = "keyview set-up",
+	.widgets = widgets,
+	.n = sizeof widgets / sizeof widgets[0],
+	.save = save,
+	.save_note = "keyview keeps the changes until it restarts: they are not stored yet.",
+};

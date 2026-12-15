@@ -7,7 +7,7 @@
 # panel.c), the menu opened by Ctrl+Alt+Del held. Not in the default build (EXTRA,
 # bd c0e.1.9): PROGRAMS=keyview scripts/build.sh; not in the release ZIP
 # (user, 2026-12-08: only the terminal is packaged).
-dvt_program(keyview SOURCES keyview.c COLD_CODE EXTRA)
+dvt_program(keyview SOURCES keyview.c keyview_bios.c COLD_CODE EXTRA)
 target_compile_definitions(keyview PRIVATE
   KEYVIEW_BOARD="${PICO_BOARD}"
   # Nothing prints floating point.
@@ -15,6 +15,7 @@ target_compile_definitions(keyview PRIVATE
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
 )
 target_link_libraries(keyview
+  dvt_bios_ui
   dvt_board
   dvt_disks
   dvt_input

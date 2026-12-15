@@ -1,0 +1,47 @@
+# keyview (apps/keyview), the test bed of the set-up frame (bios-ui, bd
+# o62.1): its key events, then set-up over them by the escape, its tabs and
+# keys, and back to the events. Run by ctest; its pictures show the frame.
+machine keyview
+
+key return
+expect "keyview: USB key events on the host"
+key a
+expect "down  04h"
+
+# Set-up: the Main tab, then Exit, round
+hold ctrl+alt+del 2100
+expect "keyview set-up"
+expect " Main "
+expect "Firmware"
+expect "harness"
+expect "Board"
+absent " Display "
+shot keyview-setup-main
+key tab
+expect "Save changes and exit"
+absent "Clear all"
+absent "Firmware"
+shot keyview-setup-exit
+key shift+tab
+expect "Firmware"
+key shift+tab
+expect "Save changes and exit"
+key down
+key down
+expect "Every setting at its"
+key return
+expect "Defaults loaded"
+
+# Esc leaves: nothing changed, so no question; the events are back
+key esc
+absent "keyview set-up"
+expect "keyview: USB key events on the host"
+
+# Its restart
+hold ctrl+alt+del 2100
+key shift+tab
+key down
+key down
+key down
+key return
+expect "The machine starts in"

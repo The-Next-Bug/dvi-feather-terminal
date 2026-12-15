@@ -11,10 +11,10 @@
 // c0e.6.4): a start screen for SHELL_START_MS whose U installs
 // FIRMWARE.UF2 (the way back to the terminal without a PC), and while the event list runs, the
 // escape, Ctrl+Alt+Del held for 2 s (KEYROUTE_ESCAPE_DEFAULT; a short
-// press is an event like the rest), for the menu: the update, a restart,
-// the way back. The event list then shows what a guest gets: the escape's
-// keys going down, their ups when the menu takes over, and nothing of the
-// keys that close it.
+// press is an event like the rest), for set-up: bios-ui's frame (bd
+// o62.1, keyview_bios.c), the test bed of the platform's widgets. The
+// event list then shows what a guest gets: the escape's keys going down,
+// their ups when set-up takes over, and nothing of the keys that close it.
 //
 // A second program on the platform (bd c0e.1): what dvt_program's cold
 // code, SRAM check and build.sh are proven on, and a hardware check for
@@ -26,6 +26,7 @@
 
 #include "crash.h"
 #include "hidkeys.h"
+#include "keyview_bios.h"
 #include "palette.h"
 #include "screen.h"
 #include "settings.h"
@@ -42,9 +43,8 @@
 #define FIRST_ROW 3                // the event lines
 #define LAST_ROW (SCREEN_ROWS - 2) // the newest
 #define STATUS_ROW SHELL_STATUS_ROW
-// The rows the menu and the firmware panel opened from it cover, kept
-// while they are open.
-#define KEPT_TOP SHELL_FW_TOP
+// The rows set-up covers (all but the status line), kept while it is open.
+#define KEPT_TOP 0
 #define KEPT_ROWS (LAST_ROW + 1 - KEPT_TOP)
 
 #define USAGE_CAPS_LOCK 0x39
@@ -119,9 +119,8 @@ static void keys_start(void) {
 	status_changed = true;
 }
 
-// The menu over the event list: the rows under it (and under the firmware
-// panel opened from it) kept and put back when it closes, so the list goes
-// on where it was.
+// Set-up over the event list: the rows under it kept and put back when it
+// closes, so the list goes on where it was.
 static uint8_t menu_stash_buf[SCREEN_STASH_BYTES(KEPT_ROWS, COLS)];
 static screen_stash_t menu_stash;
 #define MENU_TAG 'M'
@@ -150,12 +149,13 @@ static shell_config_t shell = {
 	.guest_start = keys_start,
 	.cover = keys_cover,
 	.uncover = keys_uncover,
+	.bios = &keyview_bios,
 };
 
 int main(void) {
 	// The board up as the terminal brings it up (system.h), with the
 	// terminal's saved Display, Colors and Palette: the mode the monitor
-	// already takes. The settings are never written here.
+	// already takes. The settings are never written here (bd o62.7 will).
 	system_start_t start;
 	system_start(&(system_config_t){.name = "keyview"}, &start);
 	settings = start.settings;
@@ -166,6 +166,7 @@ int main(void) {
 	screen_stash_init(&menu_stash, menu_stash_buf, sizeof menu_stash_buf);
 	shell.previous_crash = start.previous_crash;
 	shell.box_bg = settings_colors(&settings).status_bg;
+	shell.box_fg = settings_colors(&settings).status_fg;
 	shell_init(&shell, &shell_board);
 	usbkbd_init(shell_usb_key, NULL);
 	video_start(&screen);

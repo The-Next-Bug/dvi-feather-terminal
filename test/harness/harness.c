@@ -235,6 +235,9 @@ static uint32_t status_rows(void) {
 }
 
 static void place_guest(void) {
+	if (!machine->video) {
+		return;
+	}
 	machine->video(&guest, raster_width(), raster_height(), status_rows() ? raster_row_height() : 0);
 }
 
@@ -273,16 +276,23 @@ static void machine_start(void) {
 	machine->start(clock_us);
 	place_guest();
 	mix.speaker = machine->speaker ? machine->speaker() : NULL;
-	text_rows = status_rows();
+	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : status_rows();
 	running = true;
 }
 
 static void machine_cover(unsigned top, unsigned rows) {
-	text_rows = ROWS_STATUS | ROWS(top, rows);
+	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : ROWS_STATUS | ROWS(top, rows);
 }
 
 static void machine_uncover(void) {
-	text_rows = status_rows();
+	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : status_rows();
+	if (machine->uncover) {
+		machine->uncover();
+	}
+}
+
+screen_t *harness_screen(void) {
+	return &screen;
 }
 
 static void draw_status(void) {
@@ -312,7 +322,8 @@ static void power_on(void) {
 		.screen = &screen, .title = title, .menu_title = menu_title,
 		.menu_note = " The machine stands still while this is open.",
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
-		.box_bg = settings_colors(&settings).status_bg, .guest_key = machine->key, .guest_start = machine_start,
+		.box_bg = settings_colors(&settings).status_bg, .box_fg = settings_colors(&settings).status_fg,
+		.bios = machine->bios, .guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
 		.options = machine->options, .page = machine->page, .panels = machine->panels,
 		.n_panels = machine->n_panels, .changed = machine->changed, .put_back = machine->put_back,
@@ -855,7 +866,7 @@ static bool do_shot(char **words, unsigned n) {
 		return fail("shot: a name, not a path: %s", words[0]);
 	}
 	snprintf(path, sizeof path, "%s/%s.ppm", options->out, words[0]);
-	picture_t picture = {.screen = &screen, .guest = running ? &guest : NULL, .text_rows = text_rows,
+	picture_t picture = {.screen = &screen, .guest = running && !machine->text ? &guest : NULL, .text_rows = text_rows,
 		.frame_no = frames, .cursor = true, .hue = PALETTE_HUE_WHITE};
 	if (machine->program) {
 		machine->program->look(&picture);

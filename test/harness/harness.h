@@ -50,6 +50,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "bios.h"
 #include "drives.h"
 #include "hidkeys.h"
 #include "mixer.h"
@@ -101,6 +102,12 @@ typedef struct {
 	char (*character)(unsigned col, unsigned row);
 	unsigned cols, rows;
 	speaker_t *(*speaker)(void); // its speaker, after start; NULL if it has none
+	// A program whose guest is text in the screen's rows (keyview): no
+	// picture (video NULL), every row the screen's; uncover: set-up closed,
+	// its rows cleared (NULL: nothing to draw again).
+	bool text;
+	void (*uncover)(void);
+	const bios_config_t *bios; // its set-up frame in place of the menu (shell_config_t's)
 } harness_machine_t;
 
 // Have the output in this mode, the machine's picture placed for it.
@@ -110,6 +117,9 @@ void harness_mode(unsigned w, unsigned h);
 void harness_set_display(uint8_t display);
 uint8_t harness_display(void);
 uint8_t harness_display_was(void); // mode's second, or SETTINGS_DISPLAY_NONE
+
+// The screen the shell draws in (a text machine's too).
+screen_t *harness_screen(void);
 
 // For a program: a millisecond clock, whether a card and a stick are in, and
 // its restart, once its pass is over.
