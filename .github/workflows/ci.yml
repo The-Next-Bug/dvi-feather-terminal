@@ -335,7 +335,9 @@ jobs:
   # Releases only (v* tags without a hyphen, after the release): the guide
   # on GitHub Pages, https://the-next-bug.github.io/dvi-feather-terminal/.
   # Needs Settings > Pages > Source "GitHub Actions", and the github-pages
-  # environment allowing v* tags to deploy.
+  # environment allowing v* tags to deploy. The artifact is named after the
+  # attempt: a re-run of this job sees the earlier attempts' too, and
+  # deploy-pages refuses more than one of the name it looks for.
   pages:
     runs-on: ubuntu-24.04
     needs: [release]
@@ -354,5 +356,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+          name: github-pages-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
