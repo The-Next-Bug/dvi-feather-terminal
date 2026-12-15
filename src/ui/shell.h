@@ -6,8 +6,8 @@
 // pages, an emulated machine) has the keyboard most of the time.
 //   - At start, a screen for SHELL_START_MS, the boot window: U there
 //     installs FIRMWARE.UF2 from the SD card or a USB stick (the firmware
-//     panel, fwpanel.c), the way back to the terminal on boards without a
-//     BOOTSEL button; any other key, or the time running out, starts the
+//     panel, fwpanel.c), the way back to the terminal without a PC; any
+//     other key, or the time running out, starts the
 //     guest. Under that the hardware found, with a machine's card and
 //     drives. The status line counts keyboards and says whether a stick is
 //     mounted, so U is seen in time; a crash report the last run ended

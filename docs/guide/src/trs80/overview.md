@@ -36,7 +36,7 @@ shares with the other machines), `src/disks/` (the disk images).
 - **Keyboard**: a PC key types what it says; the Model 4's own keys are on
   keys of their own ([Keyboard](keyboard.md)).
 - **Speed**: the machine's own (2 or 4 MHz, as the program asks), or 2, 4,
-  8 or 12 MHz.
+  8 or 12 MHz, or free running ([not yet reliable](settings.md#settings)).
 - **ROMs**: the Model 4's and the Model III's, installed on the card with
   the built-in disks; others can be copied from a USB stick.
 

@@ -17,22 +17,22 @@ RDR: and PUN:, and MP/M's console 1 then get no input, and anything they
 send is dropped. With the Printer off, TTY2 is the serial port as before.
 One modem cannot dial in to MP/M and print at the same time.
 
-## Wiring and the modem
+## The modem
 
-On the Frankless, the modem goes on header J8: GP20 TX to the ESP's RXD,
-GP21 RX from its TXD, GP23 RTS to its GPIO13 (the ESP's hardware CTS),
-GP22 CTS from its GPIO15 (its hardware RTS, with a 10 kΩ pull-down: the
-ESP does not boot with GPIO15 high), and 3V3 and GND. Put 100-470 µF
-across the module's supply for its transmit peaks. Zimodem's Frankless
-build uses those two pins from bd xir.7 on; the earlier wiring to GPIO5
-and GPIO4 needs a build with `FRANKLESS_HW_FLOW=0` (lib/zimodem's
-BUILDING.md). The modem and SET-UP must agree
-on the line: 115200 8N1 and RTS/CTS are what the Frankless build of
-Zimodem starts with.
+On a board wired for one (the Frankless), set SET-UP's **Port** to *WiFi
+modem*: the terminal then sets the module up at every start, with the
+network from the Modem panel, and the line is fixed at 921600 baud, 8N1,
+RTS/CTS (see [WiFi modem](../terminal/wifi-modem.md); the module and its
+wiring are on the platform's [WiFi modem](../platform/wifi-modem.md)
+page). Nothing needs setting on the module by hand.
 
-On the modem, join the WiFi once and save it (`ATW"ssid,password"`, then
-`AT&W`). The firmware sets everything else per job: it sends `ATE0Q0V1`,
-so echo and quiet settings saved on the modem do not matter.
+A Zimodem on the serial port of another board (or with Port on *Serial*)
+works too, set up by hand: SET-UP's line settings and the modem's must
+agree, and the modem joins the WiFi once and saves it
+(`ATW"ssid,password"`, then `AT&W`).
+
+Either way the firmware sets the rest per job: it sends `ATE0Q0V1`, so
+echo and quiet settings saved on the modem do not matter.
 
 ## The Printer panel
 

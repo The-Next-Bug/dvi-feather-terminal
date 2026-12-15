@@ -34,7 +34,7 @@ Keys with a special meaning:
 
 In VT52 mode and on the ADM-3A the keys send what those terminals send
 (see [Terminal types](terminal-types.md)). SET-UP
-always get the VT100's keys.
+always gets the VT100's keys.
 
 ## Checking a keyboard
 

@@ -82,7 +82,7 @@ nothing over a power cycle.
 ## The patches
 
 WordStar 4 has no setting for a temporary drive, so `ws4_patch.py` changes
-four places in `WS.OVR` and two in each `WS*.COM`, checking the original
+five places in `WS.OVR` and two in each `WS*.COM`, checking the original
 bytes first (addresses as WordStar runs them):
 
 | Where | Change |
@@ -90,7 +90,7 @@ bytes first (addresses as WordStar runs them):
 | `WS.OVR` 3B0Dh, making a temporary file | the drive is always H: |
 | `WS.OVR` 8A8Eh, saving | always copy `$B$` to the document, never rename it |
 | `WS.OVR` 8ABBh-8B01h, the copy | from record 0, a record at a time, up to the record with the ^Z |
-| `WS.OVR` 8A91h, after the copy | the document stays on its drive |
+| `WS.OVR` 8A91h, after the copy, and 8B14h, which jumps there | the document stays on its drive |
 | `WS*.COM` LGLDRV | `CAB...` for `ABC...`: WordStar's own files on C: |
 | `WS*.COM` 083Bh, INIHLP | help level 2 for 3 |
 

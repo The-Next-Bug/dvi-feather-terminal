@@ -2,8 +2,8 @@
 # test pages through the composers of src/gfx (packed pixels: CGA, Tandy,
 # VGA mode 13h; character cells: PC text; lines: Mystify), with the status
 # line, a menu and the firmware update as text rows over them. Its start screen and
-# menu install FIRMWARE.UF2 (fwpanel), the way back to the terminal on
-# boards without BOOTSEL. Not in the default build (EXTRA):
+# menu install FIRMWARE.UF2 (fwpanel), the way back to the terminal
+# without a PC. Not in the default build (EXTRA):
 # PROGRAMS=gfxtest scripts/build.sh; not in the release ZIP.
 dvt_program(gfxtest SOURCES gfxtest.c mystify.c COLD_CODE EXTRA)
 target_compile_definitions(gfxtest PRIVATE

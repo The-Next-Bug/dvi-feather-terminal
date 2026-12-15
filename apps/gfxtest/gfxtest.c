@@ -18,7 +18,7 @@
 // The pages are the guest in the platform's shell (shell.h, bd c0e.3.4),
 // as keyview's event list is: their keys (1-9, Left/Right, Space), a
 // start screen whose U installs FIRMWARE.UF2 (the way back to the
-// terminal on boards without a BOOTSEL button, the Frankless units), and
+// terminal without a PC), and
 // on the pages Ctrl+Alt+Del held for 2 s for the menu: the update, a
 // restart, back. The menu and the firmware panel are text rows over the
 // picture.

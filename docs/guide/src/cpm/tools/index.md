@@ -15,7 +15,8 @@ This project's own CP/M programs, on the built-in disks:
 | [AYTRACK](aytrack.md) | a tracker to write tunes with | `CPM22`, `CPM32` |
 
 Under CP/M 3 the programs on `CPM32` (drive B:) run from any drive through
-the search path. Programs that read keys stop with `Q`, `Esc` or `^C`
+the search path. MP/M II's `MPM2` has the same programs as `CPM32`; run
+them from B: ([MP/M II](../mpm.md)). Programs that read keys stop with `Q`, `Esc` or `^C`
 unless their page says otherwise.
 
 Their sources are in `src/machine/cpm/` (Z80 assembler, built with

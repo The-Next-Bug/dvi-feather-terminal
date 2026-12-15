@@ -141,7 +141,7 @@ including another restates them.
 | `feather-rp2350-hstx` | Adafruit Feather RP2350 HSTX; clk_sys 336 MHz |
 | `feather-rp2350-hstx-psram` | the same with an 8 MB PSRAM on GP8: `PSRAM_BANKS` |
 | `feather-rp2350-hstx[-psram]-adalogger` | plus the Adalogger FeatherWing's PCF8523 RTC on I2C1 GP2/3, so no RTS/CTS (`BOARD_HAS_RTSCTS` 0) |
-| `frankless` | the user's reworked MicroFRANK (github.com/arlaneenalra/pi-pico-boards, reworked/frankless): PSRAM banks, DS3231 RTC with 1 Hz tick, TDA1387 I2S DAC, the WiFi modem (`WIFI_MODEM`), all of GP0-23 taken; no BOOTSEL button fitted |
+| `frankless` | the user's reworked MicroFRANK (github.com/arlaneenalra/pi-pico-boards, reworked/frankless): PSRAM banks, DS3231 RTC with 1 Hz tick, TDA1387 I2S DAC, the WiFi modem (`WIFI_MODEM`), all of GP0-23 taken |
 | `experimental/microfrank`, `experimental/picotop-rev2` | from schematics only, never run; not in CI |
 
 The user is designing a custom board. Dropped hardware (buzzer, card
@@ -180,8 +180,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   for build.sh, which runs `scripts/check_sram_only.py` on each program.
 - Programs: `apps/terminal/` (the firmware: `main.c` start-up and main
   loop, `*_glue.c` connecting libraries to the platform, `terminal.h`),
-  `apps/keyview/` (key events on screen; the way back to the terminal on
-  boards without BOOTSEL; not packaged), `apps/gfxtest/` (guest video
+  `apps/keyview/` (key events on screen; its start screen's U is a way
+  back to the terminal; not packaged), `apps/gfxtest/` (guest video
   test pages, src/gfx's composers; also starts with U for an update; not
   packaged), `apps/trs80/` (the TRS-80: LDOS and LS-DOS boot; packaged on
   its own, bd k3o.11.2), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
