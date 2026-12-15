@@ -16,7 +16,7 @@ key d
 key tab
 key i
 run 2000
-expect "Installed: 2 disks written, 0 already there"
+expect "Installed: 3 disks written, 0 already there"
 key esc
 key w
 wait "Date MM/DD/YY ?" 6000
@@ -108,7 +108,7 @@ key left
 key return
 run 200
 expect "1: < none "
-key left 2
+key left 3
 key return
 run 200
 expect "0: < COPY "

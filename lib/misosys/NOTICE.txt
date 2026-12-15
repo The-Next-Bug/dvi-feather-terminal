@@ -40,3 +40,19 @@ available on TRSDOS 6 (and several other) disks from Tandy Software
 Replacement for $5, and was also bundled with every Model 4P.  A still
 newer version of MODELA/III with further improvements is available for
 sale from M.A.D. Software; contact Frank Durda IV for information.
+
+
+Games (the disk GAMES): Cornsoft's and Leo Christopherson's and Lance
+Micklus's for the Model I/III, as in Cornsoft.zip and Lance.zip
+
+Roy Soltoff holds the copyright to all the software in this ZIP
+archive.  (Any copyright notices that name other owners are outdated;
+Roy purchased the copyrights from them.)  Roy grants free permission
+to everyone to download and use this software and to redistribute it
+to others, provided this notice is retained.  All other rights are
+reserved.
+
+Ultra-Trek (ULTREK/BAS and its manual ULTRATRK/TXT on the disk GAMES),
+by William Schroeder, Copyright 1979 Galactic Software, Ltd., is part of
+the same Misosys collection on Tim Mann's pages (tim-mann.org/misosys.html),
+put there with Roy Soltoff's permission for free dissemination.

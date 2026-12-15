@@ -1,1 +1,4 @@
 *.dsk binary
+*.zip binary
+*.bas binary
+ultratrek.txt -text

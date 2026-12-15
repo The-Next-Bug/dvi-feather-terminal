@@ -85,6 +85,7 @@ shot menu
 | `wait "text" MS` | the same until the text shows; fails if it does not in that time |
 | `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
 | `shot NAME` | writes the picture |
+| `save PATH` | copies a file of the card's, e.g. `/TRS80/COPY.DMK`, to the output directory |
 | `text` | prints the screen as text |
 | `tone HZ MS` | lets time pass until a tone of HZ sounds; fails if none does in MS milliseconds |
 | `silence MS` | lets MS milliseconds pass; fails if anything sounds |

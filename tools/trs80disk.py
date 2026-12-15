@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """TRS-80 floppy disk images: JV1 and JV3 to DMK, which the TRS-80 firmware
-reads, and back; blank DMK images (bd k3o.1).
+reads, and back; blank DMK images (bd k3o.1); LDOS disks with files on them.
 
 Usage: trs80disk.py convert IN OUT [--to dmk|jv1|jv3] [--tracks N]
        trs80disk.py blank OUT.DMK [--tracks N] [--sides 1|2]
+       trs80disk.py ldos OUT.DMK --boot LDOS.DSK --name NAME --date MM/DD/YY
+                    [--tracks 40|80] [--sides 1|2] FILE ...
        trs80disk.py info IMAGE ...
 
 convert finds out what IN is from its contents, as most JV3 images (and some
@@ -18,6 +20,17 @@ or from --to. OUT is always a whole new file.
     track numbers in the sector headers, sectors without data or one over
     the other, as copy protections have) is refused, and no file written.
 
+ldos makes an LDOS 5.3.1 data disk, double density, as its FORMAT does (the
+master password PASSWORD), with the files on it: FILE is a file, whose name
+is the TRS-80's (BOUNCE.CMD is BOUNCE/CMD), PATH=NAME/EXT to give it another,
+or a ZIP, every file in it. text:FILE turns a PC text file into the TRS-80's:
+CR line ends, Windows-1252's quotes and dashes as ASCII. A file's date is its
+ZIP entry's, else the disk's. The boot sector is the LDOS system disk's (the
+one in lib/misosys, given as --boot), as FORMAT copies it. The layout (GAT,
+HIT, directory entries, the name hash) is LS-DOS 6.3.1's source's
+(lib/lsdos-src: Sys2.asm, lbdirc.asm, Filposn.asm), checked against disks
+LDOS 5.3.1 formatted and wrote.
+
 The formats: JV1 and JV3 are from Tim Mann's "Common File Formats for
 Emulated TRS-80 Floppy Disks" (dskspec.html in xtrs), DMK from David Keil's
 description; docs/ideas/trs80.md has what matters of them.
@@ -27,6 +40,7 @@ import argparse
 import binascii
 import os
 import sys
+import zipfile
 from collections import namedtuple
 
 
@@ -412,6 +426,214 @@ def describe(image):
     return lines + disk.notes + disk.unkept
 
 
+# ---- LDOS 5.3.1 data disks: 256-byte sectors numbered 0-17 on each side,
+# a granule of 6 sectors, a cylinder's sectors counted across its sides
+
+LDOS_SECTORS = 18
+LDOS_GRANULE = 6
+LDOS_ORDER = (0, 6, 12, 1, 7, 13, 2, 8, 14, 3, 9, 15, 4, 10, 16, 5, 11, 17)  # FORMAT's, 1:3
+LDOS_FILL = b"\x6d\xb6" * 128  # what FORMAT leaves in a sector
+LDOS_BOOT_STEP = 0x95  # the boot sector's seek command (step rate 0); 1Bh on the system disk
+LDOS_FIRST_SLOT = 0xa0  # where LDOS puts a new disk's first file
+LDOS_SYSTEM_HASH = 0x01ae  # BOOT/SYS's and DIR/SYS's owner password
+LDOS_MAX_EXTENT = 32  # granules
+
+
+def ldos_name_hash(name11):
+    """The HIT's byte for a name and extension, 8 + 3 bytes (Sys2.asm)."""
+    a = 0
+    for c in name11:
+        a ^= c
+        a = ((a << 1) | (a >> 7)) & 0xff
+    return a or 1
+
+
+def ldos_password_hash(password):
+    """A password, 8 bytes padded with spaces, hashed (Sys2.asm's HASHPSWD)."""
+    pw = password.upper().ljust(8)[:8].encode("ascii")
+    hl = 0xffff
+    for c in reversed(pw):
+        l, h = hl & 0xff, hl >> 8
+        a = (((l & 7) << 5) | ((l & 7) >> 3)) & 0xff  # RRCA three times
+        l = a ^ l
+        hl = (l << 4) & 0xffff
+        d = l ^ (hl >> 8) ^ c
+        a = hl & 0xff
+        hl2 = (hl << 1) & 0xffff
+        e = a ^ (hl2 >> 8) ^ h
+        hl = (d << 8 | e) & 0xffff
+    return hl
+
+
+def ldos_name(name):
+    """NAME/EXT as the directory's 11 bytes."""
+    base, _, ext = name.upper().partition("/")
+    if not 1 <= len(base) <= 8 or len(ext) > 3 or not (base + ext).isalnum() or not base[0].isalpha():
+        raise DiskError("%s is no TRS-80 file name" % name)
+    return (base.ljust(8) + ext.ljust(3)).encode("ascii")
+
+
+def ldos_date(year, month, day):
+    if not 1980 <= year <= 2011:
+        raise DiskError("LDOS takes years 1980 to 2011, not %d" % year)
+    return year, month, day
+
+
+def ldos_text(data):
+    """A PC text file as the TRS-80 has them."""
+    data = data.replace(b"\r\n", b"\r").replace(b"\n", b"\r")
+    return data.translate(bytes.maketrans(b"\x91\x92\x93\x94\x96\x97", b"''\"\"--"))
+
+
+class LdosDisk:
+    def __init__(self, boot, name, date, tracks, sides):
+        if tracks not in (40, 80) or sides not in (1, 2):
+            raise DiskError("LDOS disks here have 40 or 80 tracks, one side or two")
+        self.tracks, self.sides = tracks, sides
+        self.spc = LDOS_SECTORS * sides  # sectors on a cylinder
+        self.gpc = self.spc // LDOS_GRANULE
+        self.dir_cyl = tracks // 2
+        self.dir_sectors = min(self.spc - 2, 32)  # of entries: the HIT has 32 columns
+        self.sectors = {}  # (cylinder, logical sector): 256 bytes
+        self.free_mask = (0xff << self.gpc) & 0xff
+        self.used = [[False] * self.gpc for _ in range(tracks)]
+        self.hit = bytearray(256)
+        self.entries = {}  # HIT position: 32 bytes
+        self.name, self.date = name, date
+        for c in range(tracks):
+            for s in range(self.spc):
+                self.sectors[(c, s)] = LDOS_FILL
+        self.used[0][0] = True
+        self.used[self.dir_cyl] = [True] * self.gpc
+        sector = bytearray(boot)
+        sector[2] = self.dir_cyl
+        sector[LDOS_BOOT_STEP] = 0x18
+        self.sectors[(0, 0)] = self.sectors[(0, 1)] = bytes(sector)
+        self.sectors[(0, 2)] = b"\x53" + bytes(255)  # the system information sector
+        self.sectors[(0, 3)] = self.gat()  # FORMAT's copy, as made
+        system = (0x5e, b"BOOT    SYS", LDOS_SYSTEM_HASH, 0, 5, [(0, 0, 1)])
+        self.add_entry(0, *system)
+        self.add_entry(1, 0x5d, b"DIR     SYS", LDOS_SYSTEM_HASH, 0x4296, self.dir_sectors + 2,
+                       [(self.dir_cyl, 0, self.gpc)])
+
+    def gat(self):
+        g = bytearray(b"\xff" * 256)
+        for c in range(self.tracks):
+            g[c] = self.free_mask | sum(1 << i for i, u in enumerate(self.used[c]) if u)
+            g[0x60 + c] = self.free_mask  # nothing locked out
+        g[0xcb] = 0x53  # LDOS 5.3
+        g[0xcc] = self.tracks - 35
+        g[0xcd] = 0xca | (0x20 if self.sides == 2 else 0)  # double density, 3 granules a side
+        g[0xce:0xd0] = ldos_password_hash("PASSWORD").to_bytes(2, "little")
+        g[0xd0:0xd8] = self.name.upper().ljust(8)[:8].encode("ascii")
+        y, m, d = self.date
+        g[0xd8:0xe0] = b"%02d/%02d/%02d" % (m, d, y % 100)
+        g[0xe0] = 0x0d  # no AUTO command
+        g[0xe1:] = b" " * 31
+        return bytes(g)
+
+    def add_entry(self, at, attributes, name11, owner, user, records, extents, eof=0, date=None):
+        e = bytearray(32)
+        e[0] = attributes
+        if date:
+            y, m, d = date
+            e[1] = m
+            e[2] = d << 3 | ((y - 1980) & 7)
+            user = (y - 1980) << 8  # LDOS 5.3.1's dates: the year beside the time
+        e[3] = eof
+        e[5:16] = name11
+        e[16:18] = owner.to_bytes(2, "little")
+        e[18:20] = user.to_bytes(2, "little")
+        e[20:22] = records.to_bytes(2, "little")
+        e[22:32] = b"\xff" * 10
+        if len(extents) > 4:
+            raise DiskError("%s takes more than 4 extents" % name11.decode().strip())
+        for i, (cyl, gran, count) in enumerate(extents):
+            e[22 + 2 * i] = cyl
+            e[23 + 2 * i] = gran << 5 | (count - 1)
+        self.hit[at] = ldos_name_hash(name11)
+        self.entries[at] = bytes(e)
+
+    def slot(self):
+        """A free directory entry: where LDOS looks first, then in order."""
+        for at in (LDOS_FIRST_SLOT,) + tuple(range(2, 256)):
+            if (at & 0x1f) < self.dir_sectors and not self.hit[at]:
+                return at
+        raise DiskError("the directory is full")
+
+    def allocate(self, granules):
+        """Free granules from cylinder 1 on, as LDOS takes them, cylinder 0's
+        last; as extents (cylinder, first, count)."""
+        extents = []
+        for c in list(range(1, self.tracks)) + [0]:
+            for g in range(self.gpc):
+                if granules == 0:
+                    return extents
+                if self.used[c][g]:
+                    continue
+                self.used[c][g] = True
+                granules -= 1
+                last = extents[-1] if extents else None
+                if last and last[2] < LDOS_MAX_EXTENT and \
+                        (last[0] * self.gpc + last[1] + last[2]) == c * self.gpc + g:
+                    extents[-1] = (last[0], last[1], last[2] + 1)
+                else:
+                    extents.append((c, g, 1))
+        if granules:
+            raise DiskError("the disk is full")
+        return extents
+
+    def add(self, name, data, date):
+        name11 = ldos_name(name)
+        if any(e[5:16] == name11 for e in self.entries.values()):
+            raise DiskError("%s twice" % name)
+        records = (len(data) + 255) // 256
+        extents = self.allocate(max(1, (records + LDOS_GRANULE - 1) // LDOS_GRANULE))
+        sectors = [(c, (g + i) % self.gpc * LDOS_GRANULE + s)
+                   for cyl, first, count in extents for i in range(count)
+                   for c, g in [(cyl + (first + i) // self.gpc, first)] for s in range(LDOS_GRANULE)]
+        for n, at in enumerate(sectors[:records]):
+            self.sectors[at] = data[n * 256:(n + 1) * 256].ljust(256, b"\x00")
+        self.add_entry(self.slot(), 0x10, name11, 0x4296, 0x4296, records, extents,
+                       eof=len(data) % 256, date=ldos_date(*date))
+
+    def disk(self):
+        directory = {0: self.gat(), 1: bytes(self.hit)}
+        for n in range(self.dir_sectors):
+            directory[2 + n] = b"".join(self.entries.get(row * 32 + n, bytes(32)) for row in range(8))
+        d = Disk(self.tracks, self.sides)
+        for c in range(self.tracks):
+            for side in range(self.sides):
+                for number in LDOS_ORDER:
+                    s = side * LDOS_SECTORS + number
+                    data = directory.get(s, bytes(256)) if c == self.dir_cyl else self.sectors[(c, s)]
+                    d.tracks[c][side].append(Sector(c, side, number, 256, True,
+                                                    0xf8 if c == self.dir_cyl else 0xfb, False, data))
+        return d
+
+
+def ldos_files(spec, default_date):
+    """(name, data, date) of each file a FILE argument names."""
+    text = spec.startswith("text:")
+    path, _, name = spec[5 if text else 0:].partition("=")
+    if path.lower().endswith(".zip") and not name:
+        with zipfile.ZipFile(path) as z:
+            return [(i.filename.replace(".", "/"), z.read(i), i.date_time[:3])
+                    for i in z.infolist() if not i.is_dir()]
+    with open(path, "rb") as f:
+        data = f.read()
+    return [(name or os.path.basename(path).replace(".", "/"), ldos_text(data) if text else data, default_date)]
+
+
+def make_ldos(boot_image, name, date, tracks, sides, specs):
+    boot = next(s.data for s in read(boot_image).sectors() if (s.track, s.side, s.number) == (0, 0, 0))
+    disk = LdosDisk(boot, name, date, tracks, sides)
+    for spec in specs:
+        for file_name, data, file_date in ldos_files(spec, date):
+            disk.add(file_name, data, file_date)
+    return write_dmk(disk.disk(), tracks)
+
+
 def main():
     parser = argparse.ArgumentParser(description="TRS-80 floppy disk images: JV1, JV3 and DMK.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -424,6 +646,14 @@ def main():
     b.add_argument("output")
     b.add_argument("--tracks", type=int, default=40)
     b.add_argument("--sides", type=int, default=1, choices=(1, 2))
+    m = commands.add_parser("ldos", help="make an LDOS 5.3.1 data disk with files on it")
+    m.add_argument("output")
+    m.add_argument("files", nargs="*")
+    m.add_argument("--boot", required=True, help="the LDOS system disk, for its boot sector")
+    m.add_argument("--name", required=True)
+    m.add_argument("--date", required=True, help="MM/DD/YY, 1980 to 2011")
+    m.add_argument("--tracks", type=int, default=40, choices=(40, 80))
+    m.add_argument("--sides", type=int, default=1, choices=(1, 2))
     i = commands.add_parser("info", help="say what an image is")
     i.add_argument("images", nargs="+")
     args = parser.parse_args()
@@ -443,6 +673,15 @@ def main():
         sys.exit(failed)
     if args.command == "blank":
         made, notes = blank_dmk(args.tracks, args.sides), []
+    elif args.command == "ldos":
+        try:
+            m, d, y = (int(x) for x in args.date.split("/"))
+            with open(args.boot, "rb") as f:
+                boot = f.read()
+            made, notes = make_ldos(boot, args.name, (1900 + y if y >= 80 else 2000 + y, m, d),
+                                    args.tracks, args.sides, args.files), []
+        except (DiskError, ValueError, OSError) as e:
+            sys.exit("trs80disk: %s" % e)
     else:
         to = args.to or os.path.splitext(args.output)[1][1:].lower()
         if to not in ("dmk", "jv1", "jv3"):

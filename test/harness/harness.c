@@ -484,6 +484,30 @@ static bool copy_file(const char *word, const char *dir) {
 
 static FATFS card_fs, stick_fs; // the card's only while it is being made
 
+// A file of the card's (its path there, e.g. /TRS80/COPY.DMK) into the output
+// directory, under its own name: a disk the machine wrote, to look at.
+static bool do_save(char **words, unsigned n) {
+	(void)n;
+	const char *slash = strrchr(words[0], '/');
+	char from[128], to[512];
+	snprintf(from, sizeof from, "0:%s", words[0]);
+	snprintf(to, sizeof to, "%s/%s", options->out, slash ? slash + 1 : words[0]);
+	drives_flush();
+	FIL in;
+	if (f_open(&in, from, FA_READ) != FR_OK) {
+		return fail("there is no %s on the card", words[0]);
+	}
+	FILE *out = fopen(to, "wb");
+	bool ok = out != NULL;
+	UINT got;
+	while (ok && f_read(&in, buf, sizeof buf, &got) == FR_OK && got > 0) {
+		ok = fwrite(buf, 1, got, out) == got;
+	}
+	f_close(&in);
+	ok = out && fclose(out) == 0 && ok;
+	return ok || fail("cannot write %s", to);
+}
+
 static bool do_card(char **words, unsigned n) {
 	if (on && diskcard_mounted()) {
 		return fail("the card in is in use");
@@ -936,6 +960,7 @@ static const struct {
 	{"expect", 1, 1, true, do_expect},
 	{"absent", 1, 1, true, do_absent},
 	{"shot", 1, 1, true, do_shot},
+	{"save", 1, 1, true, do_save},
 	{"text", 0, 0, true, do_text},
 	{"tone", 2, 2, true, do_tone},
 	{"silence", 1, 1, true, do_silence},

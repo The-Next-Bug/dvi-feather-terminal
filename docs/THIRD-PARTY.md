@@ -97,6 +97,14 @@ The TRS-80's (`apps/trs80`, in no released program yet), made from
   image of the Model III's ROM for the Model 4P (Microsoft's and Tandy's
   code, with Frank Durda IV's drivers, kept with his permission): no
   license comes with its Microsoft and Tandy parts, as with the ROMs below.
+- `GAMES`: an LDOS data disk that `tools/trs80disk.py ldos` makes of the
+  Misosys collection's games: Cornsoft's (`cornsoft.zip`), Leo
+  Christopherson's and Lance Micklus's (`lance.zip`), whose ZIPs carry Roy
+  Soltoff's statement ("Roy grants free permission to everyone to download
+  and use this software and to redistribute it to others, provided this
+  notice is retained"), and Galactic Software's Ultra-Trek (1979), part of
+  the same collection on Tim Mann's pages. The disk has the notice as
+  `MISOSYS/TXT`; it is in `licenses/Misosys.txt` too.
 - BASIC on `LSDOS` is Microsoft's Model 4 BASIC 01.01.02 (© 1984 Microsoft,
   licensed to Tandy) as enhanced by Logical Systems and Misosys. The notice
   above covers the enhancements, not Microsoft's BASIC, for which there is

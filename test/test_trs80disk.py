@@ -207,5 +207,109 @@ class Command(unittest.TestCase):
             self.assertIn("80 tracks, 2 sides", self.run_tool("info", dmk).stdout)
 
 
+
+LDOS_DISK = os.path.join(os.path.dirname(TOOL), "..", "lib", "misosys", "ldos-531.dsk")
+
+
+class Ldos(unittest.TestCase):
+    """ldos: what LDOS 5.3.1's FORMAT and BASIC wrote on disks in the harness
+    (2026-12-15), byte for byte where it matters."""
+
+    def make(self, files=(), tracks=40, sides=1, name="GAMES"):
+        with open(LDOS_DISK, "rb") as f:
+            boot = f.read()
+        made = t.make_ldos(boot, name, (1991, 12, 13), tracks, sides, list(files))
+        return {(s.track, s.side, s.number): s for s in t.read(made).sectors()}
+
+    def test_hashes(self):
+        self.assertEqual(t.ldos_name_hash(b"BOOT    SYS"), 0xa2)
+        self.assertEqual(t.ldos_name_hash(b"DIR     SYS"), 0xc4)
+        self.assertEqual(t.ldos_name_hash(b"HELLO   BAS"), 0x9b)
+        self.assertEqual(t.ldos_password_hash("PASSWORD"), 0x42e0)
+        self.assertEqual(t.ldos_password_hash(""), 0x4296)
+
+    def test_empty(self):
+        for tracks, sides, gat_cd, free in ((40, 1, 0xca, 0xf8), (80, 2, 0xea, 0xc0)):
+            s = self.make(tracks=tracks, sides=sides)
+            dir_cyl = tracks // 2
+            self.assertEqual(len(s), tracks * sides * 18)
+            boot = s[(0, 0, 0)].data
+            self.assertEqual((boot[2], boot[0x95]), (dir_cyl, 0x18))
+            self.assertEqual(s[(0, 0, 1)].data, boot)
+            gat = s[(dir_cyl, 0, 0)].data
+            self.assertEqual(gat[0], free | 1)
+            self.assertEqual(gat[dir_cyl], 0xff)
+            self.assertEqual(gat[1], free)
+            self.assertEqual(gat[tracks], 0xff)
+            self.assertEqual(gat[0xcb:0xe1], bytes((0x53, tracks - 35, gat_cd, 0xe0, 0x42)) +
+                             b"GAMES   12/13/91\r")
+            self.assertEqual(s[(0, 0, 3)].data, gat)
+            self.assertEqual(s[(dir_cyl, 0, 1)].data[:2], b"\xa2\xc4")
+            entries = s[(dir_cyl, 0, 3)].data[:32]
+            self.assertEqual(entries.hex(), "5d00000000" + b"DIR     SYS".hex() + "ae019642" +
+                             "%02x00%02x%02x" % (min(18 * sides, 34), dir_cyl, 18 * sides // 6 - 1) + "ff" * 8)
+            self.assertTrue(all(x.dam == 0xf8 for k, x in s.items() if k[0] == dir_cyl))
+            self.assertEqual(s[(5, 0, 7)].data, b"\x6d\xb6" * 128)
+
+    def test_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            hello, big, doc = (os.path.join(d, n) for n in ("HELLO.BAS", "big.cmd", "doc.txt"))
+            with open(hello, "wb") as f:
+                f.write(bytes.fromhex("ffd76e0a00b22031000000"))
+            data = bytes(i * 7 & 0xff for i in range(100 * 256 + 3))  # 101 sectors: across the directory
+            with open(big, "wb") as f:
+                f.write(data)
+            with open(doc, "wb") as f:
+                f.write(b"one\r\ntwo\nit\x92s \x96 so\n")
+            s = self.make([hello, big + "=GAME/CMD", "text:" + doc + "=READ/ME"])
+        gat = s[(20, 0, 0)].data
+        hit = s[(20, 0, 1)].data
+        # HELLO/BAS where LDOS put it: cylinder 1's first granule, slot A0h
+        self.assertEqual(hit[0xa0], 0x9b)
+        self.assertEqual(s[(20, 0, 2)].data[0xa0:0xb8].hex(),
+                         "100c6b0b00" + b"HELLO   BAS".hex() + "9642000b0100" + "0100")
+        self.assertEqual(s[(1, 0, 0)].data[:11], bytes.fromhex("ffd76e0a00b22031000000"))
+        # GAME/CMD: 17 granules from cylinder 1's second on, around the directory
+        entry = s[(20, 0, 4)].data[:32]  # slot 2: row 0 of the third sector of entries
+        self.assertEqual(entry[5:16], b"GAME    CMD")
+        self.assertEqual((entry[3], int.from_bytes(entry[20:22], "little")), (3, 101))
+        extents, read = [], b""
+        for i in range(22, 30, 2):
+            if entry[i] == 0xff:
+                break
+            extents.append((entry[i], entry[i + 1] >> 5, (entry[i + 1] & 31) + 1))
+        self.assertEqual(sum(n for _, _, n in extents), 17)
+        self.assertNotIn(20, [c for c, _, _ in extents])
+        for cyl, first, count in extents:
+            for g in range(first, first + count):
+                c, g = cyl + g // 3, g % 3
+                for n in range(6):
+                    read += s[(c, 0, g * 6 + n)].data
+        self.assertEqual(read[:len(data)], data)
+        self.assertEqual(gat[1], 0xff)
+        self.assertEqual(gat[20], 0xff)
+        # READ/ME as the TRS-80's text
+        readme = s[(20, 0, 5)].data[:32]  # slot 3
+        self.assertEqual(readme[5:16], b"READ    ME ")
+        cyl, gran = readme[22], readme[23] >> 5
+        self.assertEqual(s[(cyl, 0, gran * 6)].data[:16], b"one\rtwo\rit's - so\r"[:16])
+
+    def test_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "x")
+            with open(path, "wb") as f:
+                f.write(bytes(200 * 1024))
+            with self.assertRaisesRegex(t.DiskError, "full"):
+                self.make([path + "=A/CMD"])
+            with self.assertRaisesRegex(t.DiskError, "no TRS-80 file name"):
+                self.make([path + "=1ABC/CMD"])
+            with self.assertRaisesRegex(t.DiskError, "more than 4 extents"):
+                self.make([path + "=A/CMD"], tracks=80, sides=2)  # 134 granules, 32 an extent
+            with open(path, "wb") as f:
+                f.write(b"10")
+            with self.assertRaisesRegex(t.DiskError, "twice"):
+                self.make([path + "=A", path + "=A"])
+
+
 if __name__ == "__main__":
     unittest.main()
