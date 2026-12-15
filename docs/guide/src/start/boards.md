@@ -24,7 +24,7 @@ the default target.
 | GP0 (pin 1) | UART0 TX, data out | serial adapter RX | the terminal |
 | GP1 (pin 2) | UART0 RX, data in | serial adapter TX | the terminal |
 | GND | ground | serial adapter GND | the terminal |
-| GP3 (pin 5) | RTS out: the terminal is ready to receive | serial adapter CTS | [RTS/CTS flow control](../terminal/host.md#flow-control) only |
+| GP3 (pin 5) | RTS out: the terminal is ready to receive | serial adapter CTS | [RTS/CTS flow control](../platform/serial.md#flow-control-wires) only |
 | GP2 (pin 4) | CTS in: the host is ready to receive | serial adapter RTS | RTS/CTS flow control only |
 | GP4 (pin 6) | SPI0 MISO | SD card DO | the [CP/M machine](../cpm/overview.md) |
 | GP5 (pin 7) | SD card CS | SD card CS | the CP/M machine |

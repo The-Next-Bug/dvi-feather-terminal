@@ -109,11 +109,14 @@ the sources it documents; `hacking/source-map.md` maps libraries to
 pages). **A user-visible change updates its page.** Its parts keep the
 platform apart from the machines (user, 2026-12-15): `start/` and
 `platform/` are what every firmware shares (keyboard, card and sticks, the
-drives panel, ROMs, updates, troubleshooting), `terminal/` the terminal
-with its escape-sequence reference, and each machine its own directory
-under the Machines part (`cpm/` with `cpm/reference/` for its ports and
-protocols, `trs80/`); a machine's page links to the platform's rather
-than repeating it. Generated parts
+serial port's and the WiFi modem's wiring, the drives panel, ROMs, updates,
+troubleshooting); the Machines part has a chapter per machine. The
+terminal is part of the Z80 CP/M machine's (its console; terminal mode is
+that console on its own): its pages stay in `terminal/` but are listed in
+that chapter, beside `cpm/` (with `cpm/reference/` for the programming
+interfaces, the escape sequences included); `trs80/` is the TRS-80's. A
+machine's page links to the platform's rather than repeating it, and
+wiring goes on the platform's pages. Generated parts
 (screenshots and settings tables from `docs/guide/gen/docgen.c`, board
 pin tables from `gen_tables.py`) are made by scripts/docs.sh;
 `checklinks.py` fails the build on a broken link. The README stays as it
@@ -427,7 +430,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `src/modem/` (start-up, carrier, firmware container and ESP flashing),
   `apps/terminal/modem_glue.c`, the Modem panel; while it owns the line
   (`modem_owns_line`) nothing else may use the UART. Guide:
-  `terminal/wifi-modem.md`; design notes in `docs/ideas/`. Zimodem
+  `terminal/wifi-modem.md`, its wiring `platform/wifi-modem.md`; design notes in `docs/ideas/`. Zimodem
   itself: `lib/zimodem` (BUILDING.md there).
 - **Telnet/SSH** dial-out (terminal mode) and the **printer** (CP/M
   ports 5/6 through Zimodem's AT+PRINT) are cold code with glue in

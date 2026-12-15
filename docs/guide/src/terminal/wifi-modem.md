@@ -13,119 +13,20 @@ Calls go out from the modem: [Telnet](telnet.md)'s F11 in terminal mode,
 the Z80's [printer](../cpm/printing.md), or a CP/M program talking Hayes
 commands on the second serial port (TTY2) in CP/M mode.
 
+The module, its wiring and its Zimodem build are on the platform's
+[WiFi modem](../platform/wifi-modem.md) page; this page is what the
+terminal does with it.
+
 *Sources: `src/modem/modem.c` (the start-up), `src/modem/carrier.c` (DCD
 and DTR), `src/ui/modempanel.c` (the Modem panel),
 `apps/terminal/modem_glue.c` (their glue, the status and HWINFO),
 `src/platform/modem_lines.c` (the pins), `boards/frankless.h` (the
 wiring), `lib/zimodem` (the Zimodem build for it).*
 
-## Wiring: an ESP-12F by hand
-
-The Frankless's serial port is on J8 (with RTS/CTS); the modem's four
-control lines go to J1. Top view, the USB-A end up and the board edge
-(audio jack side) on the right; `[ ]` marks the square pin-1 pad. J1's
-columns line up with J8's right-hand two.
-
-```
-             USB-A end
-  J1      odd   even  |
-          [1]    2    |   1 VBUS (5 V)   2 GND
-           3     4    |   3 GP29         4 GP28
-           5     6    |   5 GP27 DTR     6 GP26 DCD
-           7     8    |   7 GP25 BOOT    8 GP24 RST
-           9    10    |   9 GND         10 3V3
-                      |  board edge
-  J8   5     3   [1]  |   1 3V3   3 RTS (GP23, out)   5 RX (GP21, in)
-       6     4    2   |   2 GND   4 CTS (GP22, in)    6 TX (GP20, out)
-             HDMI end
-```
-
-ESP-12F pins, antenna up, shield toward you: left side RST, ADC, EN,
-GPIO16, GPIO14, GPIO12, GPIO13, VCC; right side TXD, RXD, GPIO5, GPIO4,
-GPIO0, GPIO2, GPIO15, GND (top to bottom).
-
-| From | To | Signal | Notes |
-|---|---|---|---|
-| J8.1 3V3 | VCC, EN (through its pull-up) | power | |
-| J8.2 GND | GND | | |
-| J8.3 RTS (GP23 out) | GPIO13 (U0CTS) | flow control | |
-| J8.4 CTS (GP22 in) | GPIO15 (U0RTS) | flow control | pull-down to GND (a boot strap) |
-| J8.5 RX (GP21 in) | TXD | data | |
-| J8.6 TX (GP20 out) | RXD | data | |
-| J1.6 GP26 (in) | GPIO14 | DCD | low while the modem has a connection open |
-| J1.5 GP27 (out) | GPIO12 | DTR | the terminal drops it to hang up |
-| J1.8 GP24 (open drain) | RST | reset | pull-up to 3V3 at the module |
-| J1.7 GP25 (open drain) | GPIO0 | boot loader | pull-up to 3V3 at the module |
-| J1.9 GND | GND | | a second ground, optional |
-
-Pull-ups: GPIO0, GPIO2, EN and RST up to 3V3, GPIO15 down to GND. 4.7k
-or 5.1k on RST and GPIO0, not 10k: until the firmware sets GP24-29 they
-keep the RP2350's reset pull-downs (about 50k, and erratum RP2350-E9's
-leakage), and against those a 10k pull-up gives only about 2.7 V, too close
-to the ESP8266's reset threshold; 4.7k or 5.1k gives about 3.0 V. Breakout
-boards often pull up EN and pull down GPIO15 already, but not RST or
-GPIO0: check. 5.1k for every resistor works (the author's module); what
-matters is the direction. A resistor in series on RXD (1k to 5.1k) lets a
-USB-serial adapter drive it for flashing and costs nothing at 921600 baud.
-
-Leave J1.1 (VBUS) unused unless the module has its own regulator, and never
-feed J8's 3V3 and a regulator together. J1.3 and J1.4 (GP29, GP28) stay
-free.
-
-DCD is on GPIO14, the pin the frankless-wifi carrier board uses
-(`reworked/frankless-wifi` in the Frankless's board repository: the module,
-its own regulator from J1.1 and these lines on one board that plugs onto J1
-and J8). Earlier builds used GPIO4: a module wired that way needs the wire
-moved to GPIO14 along with the firmware update (the pin is the firmware's
-now, below). The carrier uses 10k pull-ups on RST and GPIO0,
-which works because the start-up resets the module once the terminal's
-firmware has let go of GP24 and GP25.
-
-The pins are in the board header; the [board's table](../start/boards.md)
-lists them, and HWINFO shows them (below).
-
-## The Zimodem build
-
-The module runs our Zimodem build (`lib/zimodem`, its own `BUILDING.md`):
-hardware RTS/CTS on GPIO13/15 for J8, DCD on GPIO14 and DTR on GPIO12 for
-J1, as wired above. The build fixes those pins: whatever the module saved
-before is ignored, and `ATS47`, `ATS49`, `ATS51`, `ATS55` refuse other pins,
-so a module flashed with it is wired right without any setting. Every
-release ZIP has it in `modem/`: `zimodem.bin`, its `build-info.txt` (the
-version `ATI4` reports), its sources and its
-[licenses](../hacking/licenses.md#the-wifi-modems-firmware);
-`modem/README.txt` tells how to flash it with esptool. Zimodem's other
-settings (its rate, echo, the DCD and DTR levels, the network) are the
-terminal's to set: do not set those by hand, the next start sets them back.
-
-### The XH-C3F (ESP32-C3)
-
-**Not yet tested on hardware**: the build compiles and is packaged, and
-the terminal can write it, but no XH-C3F has run it yet.
-
-The frankless-wifi carrier also takes a Sparkleiot XH-C3F, an ESP32-C3 in
-the ESP-12F's footprint, and the release ZIP has a Zimodem build for it in
-`modem/xhc3f/` (`ZIMODEM.ZMI` for the terminal, `zimodem-xhc3f.bin` for
-esptool, its `build-info.txt`, sources and licenses). Its pins are on the
-same pads under the C3's names: CTS IO5, RTS IO10, DCD IO3, DTR IO4, boot
-loader IO9 (IO8 must be pulled up), RST on EN; fixed by the build in the
-same way. The terminal writes it as it writes the ESP-12F's
-([below](#updating-the-modules-firmware)): copy `modem/xhc3f/ZIMODEM.ZMI`
-to the card or a stick. Which module is fitted is found when it is
-flashed, so a board header names both (`BOARD_MODEM_ESP8266` and
-`BOARD_MODEM_ESP32C3`, each with its module's name and flash) and the
-file for the other one is refused before anything is erased. By hand,
-`zimodem-xhc3f.bin` goes at address 0 with esptool, through the C3's own
-USB (pads 19/20, not wired on the carrier) or a USB-serial adapter on
-RXD0/TXD0 (`modem/README.txt`). Its boot loader talks at 115200, so the
-start-up's first step (the ESP8266's boot text at 74880) reads nothing
-useful from it and the panel's ROM line stays empty; the rest of the
-start-up is the same.
-
 ## Updating the module's firmware
 
 The terminal writes the module's firmware itself, through the chip's own
-boot loader over the serial port, so a module wired as above never needs a
+boot loader over the serial port, so a module [wired as the board has it](../platform/wifi-modem.md#wiring-an-esp-12f-by-hand) never needs a
 USB-serial adapter (a fresh one, still on Espressif's AT firmware or the
 vendor's, included). Copy the release ZIP's `modem/ZIMODEM.ZMI` (the
 ESP-12F's) or `modem/xhc3f/ZIMODEM.ZMI` (the XH-C3F's) to the root of the
@@ -253,7 +154,7 @@ With Port on the serial line it shows `no`, and the pins.
 
 - Check the module's power and the four data wires (TXD to J8.5, RXD to
   J8.6, and the two flow control lines, which are crossed: our RTS to its
-  GPIO13, our CTS to its GPIO15).
+  GPIO13, our CTS to its GPIO15; [the wiring](../platform/wifi-modem.md#wiring-an-esp-12f-by-hand)).
 - The module may be stuck in its boot loader: GPIO0 low at reset (check
   its pull-up).
   The Firmware row shows the ROM's last reset cause and boot mode; boot

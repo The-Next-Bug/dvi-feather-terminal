@@ -52,15 +52,14 @@ A second firmware, released beside it, makes the same boards a
 
 - **Getting started**: the boards, flashing, displays.
 - **The platform**: what every firmware on the board shares: the USB
-  keyboard, the SD card and USB sticks, the drives panel, ROMs, firmware
-  updates, troubleshooting.
-- **The terminal**: every feature of the serial terminal, one page each,
-  and its programming interfaces: escape sequences, the keys sent, the
-  character set.
+  keyboard, the SD card and USB sticks, the serial port and WiFi modem
+  wiring, the drives panel, ROMs, firmware updates, troubleshooting.
 - **Machines**: the emulated computers, each with its own pages:
-  - **The Z80 CP/M machine** (part of the terminal firmware): how it
-    starts, disks, CP/M, a help page for each tool on the built-in disks,
-    and its programming interfaces: memory maps, the Z80's I/O ports and the
+  - **The Z80 CP/M machine** (the main firmware): how it starts, SET-UP,
+    its console (the terminal), disks, CP/M, a help page for each tool on
+    the built-in disks, the terminal mode (the console as a serial terminal
+    on its own: a host, telnet and SSH), and its programming interfaces:
+    escape sequences, keys sent, memory maps, the Z80's I/O ports and the
     protocols of the devices this firmware adds;
   - **The TRS-80 Model 4** (a firmware of its own): its disks, settings and
     keyboard.

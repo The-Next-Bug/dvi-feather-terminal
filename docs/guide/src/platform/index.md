@@ -5,9 +5,9 @@ platform: the DVI output, the USB host for the keyboard and sticks, the SD
 card, the start screen and menus, the flash that keeps the settings. The
 pages in this part are about that platform, whichever firmware runs:
 
-- **The terminal firmware** (`dvi-terminal-<version>.zip`): the
-  [serial terminal](../terminal/setup.md), and with SET-UP's **Mode** the
-  [Z80 CP/M machine](../cpm/overview.md) on the same screen and keyboard.
+- **The main firmware** (`dvi-terminal-<version>.zip`): the
+  [Z80 CP/M machine](../cpm/overview.md), whose VT100 console is also, in
+  its [terminal mode](../terminal/index.md), a serial terminal on its own.
 - **The TRS-80 firmware** (`dvi-trs80-<version>.zip`): the
   [TRS-80 Model 4](../trs80/overview.md).
 
@@ -20,6 +20,9 @@ What the platform gives every firmware:
   power, and the keys every firmware shares;
 - [SD card and USB sticks](storage.md): what the card must be, and what
   each firmware keeps on it;
+- [The serial port](serial.md): wiring a host or a USB-serial adapter;
+- [WiFi modem](wifi-modem.md): the ESP module on the serial port, its
+  wiring and its Zimodem build;
 - [The drives panel](drives.md): putting disk images into a machine's
   drives, making and deleting them, drive sets, formatting the card;
 - [ROMs](roms.md): a machine's ROM files and the panel that chooses them;

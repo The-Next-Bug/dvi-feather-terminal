@@ -1,11 +1,20 @@
 # The Z80 CP/M machine
 
-With SET-UP's **Mode** set to *CP/M machine*, the board is a small CP/M
+The board's main firmware (`dvi-terminal-<version>.zip`) is a small CP/M
 computer: a Z80 emulated by the RP2350 (z80pack's CPU core, as in its
-picosim for the Pico) with the screen as its console, the USB keyboard as
-its keyboard, disk images on a microSD card, and the serial port as its
-second serial port. Set Mode back to *terminal* for the plain terminal.
-Changing Mode saves and restarts the board.
+picosim for the Pico) with a VT100 terminal as its console, the USB keyboard
+as its keyboard, disk images on a microSD card, and the serial port as its
+second serial port.
+
+SET-UP's **Mode** chooses what the board is:
+
+- *CP/M machine*: the Z80, with the terminal as its console;
+- *terminal* (the default): the [terminal mode](../terminal/index.md),
+  the same terminal on its own, connected to a host over the serial port.
+
+Changing Mode saves and restarts the board. What both modes share, SET-UP,
+the keyboard, the status line, the console's terminal types and colors, the
+clock and the sound, is in this part too.
 
 ## Getting started
 
