@@ -391,7 +391,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   its store section's (`bios_display_t`, ...: a global in its `w_*.c`) and
   each stored row carries its key; the hardware only through
   `bios_board_t` (`shell_platform_t.bios`; the harness fakes it, the
-  RP2350's is o62.9). keyview is its test bed
+  RP2350's is `src/system/bios_board.c`, every firmware's, keeping the
+  program's `settings_t` in step). `system_config_t.bios` makes
+  `system_start` load the store; `bios_moved` says which platform sections a
+  firmware has moved (the rest stay in its old record). With nothing saved
+  the shell opens set-up before the guest (`bios_unsaved`); Clear all erases
+  every pair. keyview is its test bed
   (`apps/keyview/keyview_bios.c`, also the harness's `keyview` machine);
   it saves to the shared DVTB record (`system_settings_slots`). The
   store (`src/settings/settings_store.c`, `machine_tag.h`, bd o62.7.1) is

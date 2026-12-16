@@ -729,8 +729,8 @@ Updated as each ticket lands.
 | Display mode | V Display; TRS-80 V (no 720x400: `display_without`); gfxtest M (its own, below) | Display, Display; Apply now tries it | 01 | o62.2.1 | done |
 | Colors | V Colors; TRS-80 V | Display, Display | 02 | o62.2.1 | done |
 | Palette | V Palette (the TRS-80 has none) | Display, Display | 03 | o62.2.1 | done |
-| Blank after | V Blank after; TRS-80 V | Display, Display | 04 | o62.2.1 | done; on the boards a value only until o62.9 |
-| Status line | main row (shown, hidden, debug, debug usb, debug serial); TRS-80 V (no usb/serial) | Display, Display: the debug lines the board offers (`bios_board_t.status_debug`) | 05 | o62.2.1, fixes | done; on the boards shown/hidden only until o62.9 |
+| Blank after | V Blank after; TRS-80 V | Display, Display | 04 | o62.2.1 | done; on the boards since o62.9 (`src/system/bios_board.c`) |
+| Status line | main row (shown, hidden, debug, debug usb, debug serial); TRS-80 V (no usb/serial) | Display, Display: the debug lines the board offers (`bios_board_t.status_debug`) | 05 | o62.2.1, fixes | done; on the boards since o62.9 (debug lines: the program's) |
 | Display before | `display_was`, no row (older firmware's records) | none: dropped | - | o62.7 | dropped with the old record |
 
 ### Platform: Clock and Sound (CLOCK `8002`, SOUND `8003`)
@@ -743,7 +743,7 @@ Updated as each ticket lands.
 | Seconds | C | Clock | CLOCK 02 | o62.2.2 | done |
 | Date (before the time) | C | Clock | CLOCK 03 | o62.2.2 | done |
 | Bell | C (the TRS-80 has none) | Sound, Clock & Sound (boards with a DAC) | SOUND 01 | o62.2.3 | done |
-| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done; its notes on a change wait for o62.9 |
+| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done; the chime is still NULL on the boards |
 | Sound DAC | C | Sound | SOUND 03 | o62.2.3 | done |
 | Stereo | C | Sound | SOUND 04 | o62.2.3 | done |
 
@@ -751,12 +751,12 @@ Updated as each ticket lands.
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| USB log | main row (the TRS-80 has none) | Diagnostics, Diagnostics | DIAG 02 | o62.2.4 | done; on the boards a value only until o62.9 |
+| USB log | main row (the TRS-80 has none) | Diagnostics, Diagnostics | DIAG 02 | o62.2.4 | done; on the boards since o62.9 (`src/system/bios_board.c`) |
 | Hardware list | H; the start screens | Hardware, Diagnostics (Hardware found); Main's summary | - | o62.2.5 | done (board rows; a machine's rows with its move) |
 | Firmware update | U (SET-UP, the shell's menu and start screen) | Firmware, Exit (Update the firmware) | - | o62.2.6 | done |
 | Save, discard, defaults | F10/S, Esc, (none) | the frame: F10, Esc, F9; Exit's rows | - | o62.1 | done |
 | Restart | R | Exit (Restart the board) | - | o62.1 | done |
-| Clear all saved settings | none | Exit | erases pairs 0-3 | o62.1; o62.7 (the erase) | keyview: a restart only until o62.7 |
+| Clear all saved settings | none | Exit | erases pairs 0-3 | o62.1; o62.7 (the erase) | done (o62.7.4: every pair erased) |
 
 ### Platform: the Line (LINE `8004`)
 
