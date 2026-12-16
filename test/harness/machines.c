@@ -106,7 +106,7 @@ static void trs80_display(void) {
 }
 
 // A new board is in the script's mode, as if the terminal's Display said so.
-static void trs80_power_on(bool new_board) {
+static bool trs80_power_on(bool new_board) {
 	settings_t terminal;
 	settings_defaults(&terminal);
 	if (new_board) {
@@ -124,6 +124,7 @@ static void trs80_power_on(bool new_board) {
 	trs80_platform = trs80_platform_flash;
 	model4_serial_init(&trs80_serial);
 	trs80_display();
+	return true; // no set-up frame yet
 }
 
 static const optionpanel_program_t trs80_options = {
@@ -196,16 +197,23 @@ static bool keyview_write(void *ctx, unsigned slot, const uint8_t *rec) {
 static const settings_slots_t keyview_slots = {.read = keyview_read, .write = keyview_write};
 
 // What keyview reads at its start, as on a board (apps/keyview/keyview.c):
-// its record, else the defaults (800x600); then its Display shown.
-static void keyview_power_on(bool new_board) {
+// its record, else the defaults (800x600), and set-up opens first; then its
+// Display shown.
+static bool keyview_power_on(bool new_board) {
 	if (new_board) {
 		memset(keyview_flash, 0xff, sizeof keyview_flash);
 	}
-	bios_store_bind(&keyview_bios, &keyview_slots);
+	const bool saved = bios_store_bind(&keyview_bios, &keyview_slots);
 	const bios_board_t *board = harness_bios_board();
 	board->video_mode(bios_display.display);
 	board->colors(bios_display.colors, bios_display.palette);
 	board->status_line(bios_display.status_line);
+	return saved;
+}
+
+// Set-up's Clear all: the slots erased.
+static void keyview_clear(void) {
+	memset(keyview_flash, 0xff, sizeof keyview_flash);
 }
 
 // What the demo machine would have done, as a line among the events.
@@ -241,6 +249,7 @@ static const harness_machine_t keyview = {
 	.machine = &keyview_machine, // its demo drives and ROMs (keyview_storage.h)
 	.disks = &keyview_disks,
 	.power_on = keyview_power_on,
+	.clear_settings = keyview_clear,
 	.start = keyview_switch_on,
 	.run = keyview_run,
 	.key = keyview_key,

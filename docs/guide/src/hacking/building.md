@@ -349,14 +349,15 @@ disk in the fixed drive changed) or boot cold (its ROMs changed)),
 **Diagnostics** (the USB log, and the hardware found, as the start screen
 lists it, in a sub-pane that Up and Down scroll) and
 **Exit** (save, discard, defaults,
-restart the board, clear all saved settings, which is only a restart until
-the settings store is everyone's, and **Update the firmware**: the update as a
+restart the board, clear all saved settings (every firmware's, the old
+records too, then a restart), and **Update the firmware**: the update as a
 sub-pane, the same as the start screen's U); the platform's widgets are
 added to it one by one. **F10** writes keyview's settings to flash, to the
 settings record every firmware is moving to (pair 3), never the terminal's
 old record; it
 starts with them, its display mode too. Until the first save it starts with
-the defaults (800x600), not the terminal's settings.
+the defaults (800x600), not the terminal's settings, and opens set-up before
+the events, saying that nothing is saved yet; Esc leaves it as it is.
 
 The keys are routed by `src/input/keyroute.c`, which a program that runs
 a guest (an emulated machine) shares: it gives the key events either to

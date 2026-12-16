@@ -5,7 +5,13 @@
 # (test/harness/files: "harness-uf2 NAME VERSION BOARD").
 machine keyview
 
+# A new board, nothing saved: set-up opens before the events (bd o62.7.4),
+# saying so; Esc leaves it as it is, and keyview starts.
 key return
+expect "keyview set-up"
+expect "No settings saved yet: set them up and save (F10)."
+shot keyview-first-start
+key esc
 expect "keyview: USB key events on the host"
 key a
 expect "down  04h"
@@ -142,7 +148,10 @@ expect "The machine starts in"
 
 # The Display tab (bd o62.2.1): the colors at once; a mode applied and
 # kept, then one not kept in time; a mode not applied is not saved
+# (still nothing saved: set-up first)
 key return
+expect "No settings saved yet"
+key esc
 hold ctrl+alt+del 2100
 expect "keyview set-up"
 key tab
@@ -308,3 +317,26 @@ expect "[shown]"
 shot keyview-saved
 key esc
 absent "keyview set-up"
+
+# Clear all saved settings (bd o62.7.4), asked twice: the store erased and the
+# board restarted, so set-up opens first again, with the defaults (800x600)
+hold ctrl+alt+del 2100
+key shift+tab
+expect "Clear all saved settings"
+key down 4
+key return
+expect "Clear every firmware's saved settings and restart? Y / N"
+key y
+expect "Sure? Everything set up goes, on every firmware. Y / N"
+key y
+expect "The machine starts in"
+key return
+expect "No settings saved yet"
+key tab
+expect "[800x600]"
+expect "[white]"
+
+# Saved there with F10: the next start goes straight to the events
+key f10
+absent "keyview set-up"
+expect "on the host  800x600"

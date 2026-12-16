@@ -238,6 +238,10 @@ bool system_record_store(void) {
 	return store(own->pair, &own_target);
 }
 
+void system_settings_clear(void) {
+	nvflash_erase(NVFLASH_BOTTOM, NVFLASH_PAIRS * NVFLASH_SECTORS * NVFLASH_SECTOR_SIZE);
+}
+
 static uint32_t now_ms(void) {
 	return to_ms_since_boot(get_absolute_time());
 }

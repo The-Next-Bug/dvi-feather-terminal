@@ -224,6 +224,7 @@ int main(void) {
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
 	screen_stash_init(&menu_stash, menu_stash_buf, sizeof menu_stash_buf);
 	shell.previous_crash = start.previous_crash;
+	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	shell.box_bg = settings_colors(settings).status_bg;
 	shell.box_fg = settings_colors(settings).status_fg;
 	// The board's for set-up's widgets too.

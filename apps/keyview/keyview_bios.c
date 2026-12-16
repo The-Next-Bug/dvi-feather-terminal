@@ -27,6 +27,6 @@ const bios_config_t keyview_bios = {
 	.widgets = widgets,
 	.n = COUNT(widgets),
 	.save = bios_store_bound_save,
-	.clear_all = true, // only a restart until the settings store is every firmware's (bd o62.7)
+	.clear_all = true, // every pair erased (shell_platform_t's clear_settings, bd o62.7.4)
 	.machine = MACHINE_TAG_KEYVIEW,
 };

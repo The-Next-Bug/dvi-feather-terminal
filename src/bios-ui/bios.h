@@ -253,7 +253,7 @@ typedef struct {
 	// open, saying so.
 	bool (*save)(bios_t *b);
 	const char *save_note; // the Exit tab's help on saving, or NULL
-	bool clear_all; // the Exit tab offers Clear all saved settings (BIOS_EVENT_CLEAR_ALL)
+	bool clear_all; // the Exit tab offers Clear all saved settings (BIOS_EVENT_CLEAR_ALL: the driver erases, restarts)
 	// The machine's tag (machine_tag.h): its section,
 	// SETTINGS_SECTION_MACHINE(machine), is written even with nothing in it,
 	// so the record says who wrote it (bios_store.h). 0: none.

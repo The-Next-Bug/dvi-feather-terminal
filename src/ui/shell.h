@@ -107,6 +107,9 @@ typedef struct {
 	// The hardware as the set-up frame's widgets see it (bios.h; its
 	// firmware, update and show are the shell's). NULL: none of it.
 	const bios_board_t *bios;
+	// Erase every saved setting, for set-up's Clear all (bd o62.7.4); the
+	// board restarts after it. NULL: only the restart.
+	void (*clear_settings)(void);
 } shell_platform_t;
 
 // A guest that is a machine with disks. The program describes the drives
@@ -216,6 +219,11 @@ typedef struct {
 	// Its set-up frame, opened by the escape in place of the menu (NULL:
 	// the menu).
 	const bios_config_t *bios;
+	// No settings were saved (the store held no record: system_start_t's
+	// bios_saved false; a new board, or Clear all): the frame opens before
+	// the guest starts, saying so, and the guest starts when it closes (bd
+	// o62.7.4). Again at each start, until it saves.
+	bool bios_unsaved;
 } shell_config_t;
 
 typedef enum {

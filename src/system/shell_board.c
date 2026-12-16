@@ -16,6 +16,7 @@
 #include "extram.h"
 #include "fwupdate.h"
 #include "sdcard.h"
+#include "system.h"
 #include "usbkbd.h"
 #include "usbmsc.h"
 #include "video.h"
@@ -88,4 +89,5 @@ const shell_platform_t shell_board = {
 	.check = fwupdate_check,
 	.stage = fwupdate_stage,
 	.commit = fwupdate_commit,
+	.clear_settings = system_settings_clear,
 };

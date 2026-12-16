@@ -105,3 +105,13 @@ For each row: OK, or what happened instead, with the board name. For a
 crash, send the status line's report, or a photo of it, and keep that
 build's `.elf` (`build/<board>/keyview.elf`) so the PCs can be decoded.
 For USB trouble, turn on the USB log and send `0:/USBLOG.TXT`.
+
+## First start and Clear all (o62.7.4)
+
+| # | Steps | Expected |
+|---|---|---|
+| F1 | Set-up's Exit: **Clear all saved settings**, Y, Y. | The board restarts. |
+| F2 | Start keyview (any key on its start screen). | Set-up opens before the events: "No settings saved yet: set them up and save (F10)." Display shows 800x600 and white. |
+| F3 | Esc. Power off, then on, start keyview. | The events show after Esc; at the next start set-up opens first again. |
+| F4 | F10 in that first set-up. Power off, then on. | The events start without set-up. |
+| F5 | Flash the terminal, then the TRS-80, after F1. | Both start with their own defaults (their old records were erased too). |

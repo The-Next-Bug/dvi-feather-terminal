@@ -8,6 +8,11 @@ board frankless
 card FWFRANK.UF2=/FIRMWARE.UF2
 
 key return
+# Nothing saved on a new board: set-up opens first (bd o62.7.4); Esc
+# leaves it as it is, and keyview starts.
+expect "No settings saved yet"
+key esc
+expect "keyview: USB key events on the host"
 hold ctrl+alt+del 2100
 
 # Main: the firmware, the date and time, the hardware's summary

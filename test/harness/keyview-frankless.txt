@@ -4,6 +4,11 @@ machine keyview
 board frankless
 
 key return
+# Nothing saved on a new board: set-up opens first (bd o62.7.4); Esc
+# leaves it as it is, and keyview starts.
+expect "No settings saved yet"
+key esc
+expect "keyview: USB key events on the host"
 hold ctrl+alt+del 2100
 expect "keyview set-up"
 expect "Date and time"

@@ -29,8 +29,12 @@ static const shell_platform_t *plat;
 static shell_mode_t mode = SHELL_START;
 static shell_mode_t panel_from; // where the firmware and ROM panels were opened: they go back there
 static bool started;            // the guest has started
+static bool first_setup;        // the frame opened once for a board with nothing saved (bios_unsaved)
+static bios_t bios;             // the set-up frame, when the program has one
+static bios_board_t bios_board_info;
 
 static void panel_open(shell_mode_t panel);
+static void bios_start(void);
 static void menu_open(void);
 static bool menu_byte(uint8_t *c);
 
@@ -425,6 +429,15 @@ static void guest_open(bool look) {
 	}
 	reset_due = roms_due = false;
 	clear_rows(0, SHELL_STATUS_ROW);
+	if (!started && cfg->bios && cfg->bios_unsaved && !first_setup) {
+		// Nothing saved: set-up first (bd o62.7.4), its card and ROMs as
+		// the guest would have them; the guest starts when it closes.
+		first_setup = true;
+		bios_start();
+		bios_message(&bios, "No settings saved yet: set them up and save (F10).");
+		bios_draw(&bios);
+		return;
+	}
 	guest_mode();
 	if (started) {
 		(m->cold_boot ? m->cold_boot : m->reset)();
@@ -752,9 +765,6 @@ static void fw_open(void) {
 
 // ---- the set-up frame (bios.h), in place of the menu
 
-static bios_t bios;
-static bios_board_t bios_board_info;
-
 static void restart(void);
 
 static void bios_show(void) {
@@ -794,7 +804,14 @@ static void bios_start(void) {
 }
 
 static void bios_event(bios_event_t e) {
-	if (e == BIOS_EVENT_COLD_BOOT && cfg->machine) {
+	if ((e == BIOS_EVENT_CLOSE || e == BIOS_EVENT_RESET || e == BIOS_EVENT_COLD_BOOT) && !started) {
+		// The first set-up over: the rows it covered back (the program's
+		// cover kept them), then the guest starts as from power-on.
+		if (cfg->uncover) {
+			cfg->uncover();
+		}
+		guest_open(false);
+	} else if (e == BIOS_EVENT_COLD_BOOT && cfg->machine) {
 		guest_open(false); // its ROMs again (their screen if a needed one is missing), and a cold boot
 	} else if (e == BIOS_EVENT_CLOSE || e == BIOS_EVENT_RESET || e == BIOS_EVENT_COLD_BOOT) {
 		clear_rows(0, SHELL_STATUS_ROW - 1);
@@ -802,8 +819,13 @@ static void bios_event(bios_event_t e) {
 		if (e == BIOS_EVENT_RESET && cfg->machine) {
 			cfg->machine->reset();
 		}
-	} else if (e == BIOS_EVENT_RESTART || e == BIOS_EVENT_CLEAR_ALL) {
-		restart(); // the settings store's erase comes with it (bd o62.7)
+	} else if (e == BIOS_EVENT_CLEAR_ALL) {
+		if (plat->clear_settings) {
+			plat->clear_settings();
+		}
+		restart();
+	} else if (e == BIOS_EVENT_RESTART) {
+		restart();
 	}
 }
 
@@ -1100,7 +1122,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 	fw_platform.check = plat->check;
 	fw_platform.stage = plat->stage;
 	fw_platform.commit = plat->commit;
-	started = roms_due = asking = start_looked = start_seen = false;
+	started = roms_due = asking = start_looked = start_seen = first_setup = false;
 	logo = cfg->logo ? LOGO_DUE : LOGO_NONE;
 	assert(cfg->n_panels <= SHELL_PANELS_MAX);
 	if (cfg->options) {

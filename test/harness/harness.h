@@ -91,7 +91,11 @@ typedef struct {
 	unsigned n_panels;
 	bool (*changed)(void);
 	void (*put_back)(void);
-	void (*power_on)(bool new_board);
+	// Returns whether its set-up's settings were saved (true without a
+	// set-up): false opens set-up before the guest starts (shell.h's
+	// bios_unsaved).
+	bool (*power_on)(bool new_board);
+	void (*clear_settings)(void); // erase what it saved (NULL: nothing)
 	// Its picture for an output of w x h pixels, bottom lines left free for
 	// the status line; after start.
 	void (*video)(video_guest_t *guest, unsigned w, unsigned h, unsigned bottom);

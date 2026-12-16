@@ -128,6 +128,11 @@ bool system_record_store(void);
 // record each.
 extern const settings_slots_t system_settings_slots;
 
+// Erase every firmware's saved settings (bd o62.7.4): the shared store and
+// the old records, every NVFLASH_PAIR_*. Every firmware then starts from its
+// defaults. Restart afterwards: the settings in RAM are left as they are.
+void system_settings_clear(void);
+
 // ---- the main loop's services ----
 
 // Once every main-loop pass: the hang check's heartbeat (crash.h), a USB

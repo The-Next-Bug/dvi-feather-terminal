@@ -168,6 +168,14 @@ static void commit(void) {
 	harness_restart();
 }
 
+// Set-up's Clear all: the machine's saved settings erased (its power_on
+// then finds none); the restart is the shell's.
+static void clear_settings(void) {
+	if (machine->clear_settings) {
+		machine->clear_settings();
+	}
+}
+
 // The display as set-up's Display widget changes it (bios_board_t): the
 // picture's colors, its mode, the status line.
 static struct look {
@@ -296,7 +304,7 @@ static const shell_platform_t host = {
 	.now = harness_ms, .keyboards = keyboards, .stick = harness_stick_in, .card_info = card_info, .card_pins = "the host",
 	.hardware = harness_hardware,
 	.show = show, .busy = busy, .restart = harness_restart, .firmware = &identity, .check = check, .stage = stage,
-	.commit = commit, .bios = &host_bios,
+	.commit = commit, .bios = &host_bios, .clear_settings = clear_settings,
 };
 
 // ---- the sound, as audio.c makes it: a block every 8 ms
@@ -501,7 +509,7 @@ static void power_on(void) {
 		.n_panels = machine->n_panels, .changed = machine->changed, .put_back = machine->put_back,
 	};
 	if (machine->power_on) {
-		machine->power_on(new_board);
+		config.bios_unsaved = !machine->power_on(new_board);
 	}
 	mix.speaker = NULL;
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
