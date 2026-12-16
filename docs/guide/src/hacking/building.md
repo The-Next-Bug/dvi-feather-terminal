@@ -321,11 +321,14 @@ change tabs, **Up** and **Down** rows, **Left**, **Right** and **Space** a
 choice, **Return** runs an action or opens a sub-pane, **Esc** goes back
 (and leaves, asking first if something changed), **F9** loads the
 defaults and **F10** saves and leaves. It has the **Main** tab (the
-firmware, its version and board), **Display** (the display mode, Colors,
+firmware, its version and board, the date and time), **Display** (the display mode, Colors,
 Palette, Blank after and Status line; the colors show at once, a new mode
 only on **Return**, then kept if a key comes within 20 seconds, as
 SET-UP's Video panel does; on the board itself only the values change so
-far, bd o62.9) and **Exit** (save, discard, defaults,
+far, bd o62.9), **Clock & Sound** (the Date and Time, set at once on
+**Return** and written to the RTC chip as SET-UP's Clock panel does, which
+chip keeps them, or none on the Sock, and the status line's clock) and
+**Exit** (save, discard, defaults,
 restart the board, clear all saved settings, which is only a restart until
 the settings store comes, and **Update the firmware**: the update as a
 sub-pane, the same as the start screen's U); the platform's widgets are

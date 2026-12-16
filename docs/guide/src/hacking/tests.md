@@ -30,8 +30,9 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `settings_store` | the tagged DVTB record (bd o62.7): the bytes written, unknown and bad items skipped, another machine's section dropped, damaged and old records, torn saves, the sequence's wrap |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
 | `bios` | the set-up frame (`src/bios-ui`): tabs, rows, texts and addresses, sub-panes, saving, the Exit tab, a widget's slow work and questions; the Display widget (live colors, a mode tried and kept or put back, modes a machine cannot use) |
+| `bios_widgets` | the platform's other widgets in the frame over a made-up board, each also on a board without the part: the Clock (the time set at once, the status line's clock) |
 | `shell`, `drivepanel`, `romfile`, `optionpanel`, `panelrows`, `demobox` | the shell around a guest program, its disks, ROMs and settings, the rows its panels and SET-UP's are made of, the demo machine |
-| `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal`, `harness_keyview` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's, the terminal's and keyview's (its set-up frame) scripts; `harness_trs80_basic`, `_ldos`, `_lsdos`, `_lsdos-64k` and `_lsdos-12mhz` (a backup at the user's speed) (the systems booted from the built-in disks, disks formatted and copied) with the TRS-80's ROM from `lib/trs80-roms`, `_install` (a new card: the ROMs installed with the disks), `_keyboard` (the keyboard page), `_games` (the GAMES disk under LDOS) and `_guide` (the TRS-80 part's pictures, also made by `scripts/docs.sh`) |
+| `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal`, `harness_keyview`, `harness_keyview_sock`, `harness_keyview_frankless` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's, the terminal's and keyview's (its set-up frame) scripts, `harness_keyview_sock` and `_frankless` (keyview's set-up on what those boards have fitted); `harness_trs80_basic`, `_ldos`, `_lsdos`, `_lsdos-64k` and `_lsdos-12mhz` (a backup at the user's speed) (the systems booted from the built-in disks, disks formatted and copied) with the TRS-80's ROM from `lib/trs80-roms`, `_install` (a new card: the ROMs installed with the disks), `_keyboard` (the keyboard page), `_games` (the GAMES disk under LDOS) and `_guide` (the TRS-80 part's pictures, also made by `scripts/docs.sh`) |
 | `trs80`, `trs80_picture`, `trs80_keyboard` | the TRS-80: its memory, ports and interrupts, its screen, its keys |
 | `wd1793` | its disk controller by itself, on DMK images: every command, both densities, formatting, write protection, a disk changed in the middle |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep |
@@ -85,6 +86,7 @@ shot menu
 |---|---|
 | `machine NAME` | which machine; always first |
 | `mode WxH` | the video mode, `1024x600` if not given; before the machine is on |
+| `board NAME` | what the set-up frame's widgets find fitted: `host` (everything, the default), `sock` (no RTC chip, no DAC) or `frankless` (a DS3231, a DAC); before the machine is on |
 | `card [FILE...]` | puts in an SD card with these files in the machine's directory; later on too, while none is mounted |
 | `nocard` | no SD card, as at the start |
 | `disk DRIVE NAME [FORMAT]` | puts this disk of the card's in the drive; with a format, by its short name, makes it first. Before the machine is on |

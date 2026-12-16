@@ -108,6 +108,7 @@ typedef enum {
 #define BIOS_SPACES 0x04   // a text that takes spaces
 #define BIOS_WIDE 0x08     // an info row without its name: its text across the pane
 #define BIOS_ENTER 0x10    // a choice row whose Return is the widget's action(id) (the display mode's try)
+#define BIOS_SHOWS 0x20    // an action row with a value: the widget's info(id) (the clock's Date and Time)
 
 typedef struct bios_pane bios_pane_t;
 
@@ -174,10 +175,11 @@ struct bios_widget {
 	// Before a save: work as it is to be kept (a display mode not tried
 	// put back).
 	void (*before_save)(bios_t *b, const bios_widget_t *w);
-	// While it holds the frame (bios_hold): every key (key true, whichever
-	// it was) and the time; true: draw again. draw_held draws over the
-	// frame meanwhile.
-	bool (*held)(bios_t *b, const bios_widget_t *w, bool key, uint32_t now_ms);
+	// While it holds the frame (bios_hold): every key (key, with its byte c
+	// for PANEL_KEY_BYTE) and the time (key PANEL_KEY_NONE); true: draw
+	// again. draw_held draws over the frame meanwhile (bios_selected_row:
+	// where the row it is about is).
+	bool (*held)(bios_t *b, const bios_widget_t *w, panel_key_t key, uint8_t c, uint32_t now_ms);
 	void (*draw_held)(const bios_t *b, const bios_widget_t *w);
 };
 
@@ -199,6 +201,12 @@ typedef struct {
 	uint8_t (*video_mode_in_use)(void);               // what the output shows (NULL: the setting)
 	void (*status_line)(bool shown);
 	void (*blank_after)(uint8_t minutes); // 0: never
+	// The Clock widget's (w_clock.c). time NULL: the board keeps no time,
+	// and the widget is left out.
+	uint32_t (*time)(void);          // now: datetime.h's seconds
+	void (*set_time)(uint32_t secs); // at once, the chip too (NULL: it cannot be set)
+	const char *(*clock_chip)(void); // the chip keeping the time ("DS3231"); NULL or returning NULL: none
+	void (*clock_format)(uint8_t clock, uint8_t seconds, uint8_t date); // the status line's clock now
 } bios_board_t;
 
 // A firmware's set-up.
@@ -303,6 +311,9 @@ const bios_board_t *bios_board(const bios_t *b);
 // frame, as the display mode's), until it lets go.
 void bios_hold(bios_t *b, const bios_widget_t *w);
 void bios_release(bios_t *b);
+// The screen row of the selected row, and the column its value starts at.
+unsigned bios_selected_row(const bios_t *b);
+#define BIOS_VALUE_COL (3 + BIOS_NAME_WIDTH)
 // The title bar's, tab's and selection's colors from now on (the Colors
 // changed).
 void bios_bar_colors(bios_t *b, uint8_t fg, uint8_t bg);

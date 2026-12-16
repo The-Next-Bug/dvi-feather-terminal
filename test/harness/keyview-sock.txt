@@ -1,0 +1,22 @@
+# keyview's set-up on a Pico 2 with the DVI Sock (bd o62.2): no RTC chip and
+# no DAC. The clock is the CPU's, from 1.1.2026 at each start, and can be
+# set; what the board lacks is left out or says why.
+machine keyview
+board sock
+
+key return
+hold ctrl+alt+del 2100
+expect "keyview set-up"
+expect "Date and time"
+expect "2026-01-01"
+key tab
+key tab
+expect " Clock & Sound "
+expect "no RTC: lost at power-off"
+key return
+type "20261216"
+key return
+expect "The clock is set"
+shot keyview-sock-clock
+key esc
+absent "keyview set-up"

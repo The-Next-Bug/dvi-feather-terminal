@@ -10,17 +10,20 @@ expect "keyview: USB key events on the host"
 key a
 expect "down  04h"
 
-# Set-up: the Main tab, Display, then Exit, round
+# Set-up: the Main tab, Display, Clock & Sound, then Exit, round
 hold ctrl+alt+del 2100
 expect "keyview set-up"
 expect " Main "
 expect "Firmware"
 expect "harness"
 expect "Board"
+expect "2026-01-01"
 expect " Display "
 shot keyview-setup-main
 key tab
 expect "Display mode"
+key tab
+expect "Status line clock"
 key tab
 expect "Save changes and exit"
 expect "Clear all saved settings"
@@ -167,4 +170,42 @@ expect "No key came: back in the mode before."
 expect "on the host  800x600"
 expect "[800x600]"
 key f10
+absent "keyview set-up"
+
+# The Clock (bd o62.2.2): the time set at once, the status line's clock
+hold ctrl+alt+del 2100
+expect "keyview set-up"
+key tab
+key tab
+expect " Clock & Sound "
+expect "host clock"
+expect "[24 h]"
+key return
+expect "Type the date"
+type "20261216"
+shot keyview-clock-typing
+key return
+expect "The clock is set"
+expect "[2026-12-16]"
+key down
+key down
+key right
+expect "[12 h]"
+expect "PM"
+key down
+key space
+key down
+key right
+expect "2026-12-16 "
+shot keyview-clock
+key esc
+expect "Save the changes?"
+key n
+absent "keyview set-up"
+hold ctrl+alt+del 2100
+key tab
+key tab
+expect "[2026-12-16]"
+expect "[24 h]"
+key esc
 absent "keyview set-up"

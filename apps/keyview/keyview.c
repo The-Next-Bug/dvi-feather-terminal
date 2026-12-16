@@ -28,6 +28,7 @@
 #include "crash.h"
 #include "hidkeys.h"
 #include "keyview_bios.h"
+#include "keyview_board.h"
 #include "palette.h"
 #include "screen.h"
 #include "settings.h"
@@ -158,13 +159,15 @@ int main(void) {
 	// terminal's saved Display, Colors and Palette: the mode the monitor
 	// already takes. The settings are never written here (bd o62.7 will).
 	system_start_t start;
-	system_start(&(system_config_t){.name = "keyview"}, &start);
+	system_start(&(system_config_t){.name = "keyview", .rtc = system_rtc}, &start);
 	settings = start.settings;
 	system_show_palette(&settings);
 	// Set-up's Display widget starts from them (the store will fill it, bd
 	// o62.7.2).
 	bios_display = (bios_display_t){.display = settings.display, .colors = settings.colors,
 		.palette = settings.palette, .blank_after = settings.blank_after, .status_line = settings.status_line != 0};
+	bios_clock = (bios_clock_t){.clock = settings.clock, .seconds = settings.clock_seconds,
+		.date = settings.clock_date};
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
@@ -172,7 +175,11 @@ int main(void) {
 	shell.previous_crash = start.previous_crash;
 	shell.box_bg = settings_colors(&settings).status_bg;
 	shell.box_fg = settings_colors(&settings).status_fg;
-	shell_init(&shell, &shell_board);
+	// The board's for set-up's widgets too.
+	static shell_platform_t board;
+	board = shell_board;
+	board.bios = &keyview_board;
+	shell_init(&shell, &board);
 	usbkbd_init(shell_usb_key, NULL);
 	video_start(&screen);
 

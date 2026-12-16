@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "datetime.h"
 #include "diskcard.h"
 #include "diskio_ram.h"
 #include "ff.h"
@@ -176,9 +177,47 @@ static void look_blank(uint8_t minutes) {
 	look.blank_after = minutes;
 }
 
+// The board as the script names it (board host|sock|frankless, before the
+// machine is switched on): what set-up's widgets find fitted. The host has
+// everything; the Sock no RTC chip and no DAC; the frankless a DS3231 and a
+// DAC.
+static struct board_profile {
+	const char *name;
+	const char *rtc; // the clock's chip, NULL: none
+} profile = {"host", "host clock"};
+
+static const struct board_profile profiles[] = {
+	{"host", "host clock"},
+	{"sock", NULL},
+	{"frankless", "DS3231"},
+};
+
+// The board's clock: from 1.1.2026 12:00 at the start, on the simulated
+// time.
+static uint32_t clock_base = DATETIME_DEFAULT_DAYS * DATETIME_DAY + 12 * 3600;
+
+static uint32_t clock_now(void) {
+	return clock_base + (uint32_t)(now_us / 1000000u);
+}
+
+static void clock_set(uint32_t secs) {
+	clock_base = secs - (uint32_t)(now_us / 1000000u);
+}
+
+static const char *clock_chip(void) {
+	return profile.rtc;
+}
+
+static void clock_format(uint8_t clock, uint8_t seconds, uint8_t date) {
+	(void)clock;
+	(void)seconds;
+	(void)date;
+}
+
 static const bios_board_t host_bios = {
 	.colors = look_colors, .video_mode = harness_set_display, .video_mode_in_use = harness_display,
 	.status_line = look_status, .blank_after = look_blank,
+	.time = clock_now, .set_time = clock_set, .clock_chip = clock_chip, .clock_format = clock_format,
 };
 
 static const shell_platform_t host = {
@@ -885,6 +924,20 @@ static bool do_mode(char **words, unsigned n) {
 	return true;
 }
 
+static bool do_board(char **words, unsigned n) {
+	(void)n;
+	if (on) {
+		return fail("board: only before the machine is switched on");
+	}
+	for (unsigned i = 0; i < sizeof profiles / sizeof profiles[0]; ++i) {
+		if (strcmp(words[0], profiles[i].name) == 0) {
+			profile = profiles[i];
+			return true;
+		}
+	}
+	return fail("there is no board %s", words[0]);
+}
+
 static bool do_run(char **words, unsigned n) {
 	uint32_t ms;
 	(void)n;
@@ -1021,6 +1074,7 @@ static const struct {
 } commands[] = {
 	{"machine", 1, 1, false, do_machine},
 	{"mode", 1, 2, false, do_mode},
+	{"board", 1, 1, false, do_board},
 	{"card", 0, WORDS_MAX, false, do_card},
 	{"nocard", 0, 0, false, do_nocard},
 	{"disk", 2, 3, false, do_disk},

@@ -9,10 +9,11 @@ add_library(dvt_bios_ui STATIC
   bios_keys.c
   displayask.c
   fwflow.c
+  w_clock.c
   w_display.c
   w_firmware.c
   w_main.c
 )
 target_include_directories(dvt_bios_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_bios_ui PUBLIC dvt_screen dvt_settings fatfs)
+target_link_libraries(dvt_bios_ui PUBLIC dvt_screen dvt_settings dvt_clock fatfs)
 dvt_compile_options(dvt_bios_ui)

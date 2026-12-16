@@ -1,0 +1,16 @@
+# keyview's set-up on the frankless (bd o62.2): a DS3231 keeps the time and
+# an I2S DAC sounds the bell and the AY.
+machine keyview
+board frankless
+
+key return
+hold ctrl+alt+del 2100
+expect "keyview set-up"
+expect "Date and time"
+key tab
+key tab
+expect " Clock & Sound "
+expect "DS3231"
+shot keyview-frankless-clock
+key esc
+absent "keyview set-up"

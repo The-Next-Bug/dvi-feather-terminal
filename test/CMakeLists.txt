@@ -86,6 +86,7 @@ unit_test(setupflow dvt_ui)
 target_sources(test_setupflow PRIVATE diskio_ram.c)
 unit_test(panel dvt_ui)
 unit_test(bios dvt_bios_ui)
+unit_test(bios_widgets dvt_bios_ui)
 unit_test(panelrows dvt_ui)
 unit_test(optionpanel dvt_ui)
 unit_test(splash dvt_render)
@@ -181,6 +182,11 @@ add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_keyview COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview.txt ${CMAKE_BINARY_DIR}/harness-out)
+# keyview's set-up on the boards: what each has fitted (bd o62.2).
+foreach(_b sock frankless)
+  add_test(NAME harness_keyview_${_b}
+    COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview-${_b}.txt ${CMAKE_BINARY_DIR}/harness-out)
+endforeach()
 # With the real ROM (lib/trs80-roms).
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
 foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games guide)

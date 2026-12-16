@@ -182,6 +182,7 @@ static void keyview_power_on(bool new_board) {
 	(void)new_board;
 	bios_display_defaults(&bios_display);
 	bios_display.display = harness_display();
+	bios_clock_defaults(&bios_clock);
 }
 
 static void keyview_switch_on(uint64_t (*clock_us)(void)) {

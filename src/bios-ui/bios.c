@@ -208,6 +208,10 @@ void bios_release(bios_t *b) {
 	b->holder = NULL;
 }
 
+unsigned bios_selected_row(const bios_t *b) {
+	return BIOS_PANE_TOP + (unsigned)(b->level[b->depth].line - b->level[b->depth].top);
+}
+
 void bios_bar_colors(bios_t *b, uint8_t fg, uint8_t bg) {
 	b->host.bar_fg = fg;
 	b->host.bar_bg = bg;
@@ -680,9 +684,9 @@ static bios_event_t done(bios_t *b, bios_event_t event) {
 }
 
 // A key or the time for the widget holding the frame.
-static bios_event_t held(bios_t *b, bool key, uint32_t now_ms) {
+static bios_event_t held(bios_t *b, panel_key_t key, uint8_t c, uint32_t now_ms) {
 	const bios_widget_t *w = b->holder;
-	if (w->held && w->held(b, w, key, now_ms)) {
+	if (w->held && w->held(b, w, key, c, now_ms)) {
 		settle(b);
 		draw_all(b);
 	} else if (!w->held) {
@@ -694,7 +698,7 @@ static bios_event_t held(bios_t *b, bool key, uint32_t now_ms) {
 bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms) {
 	panel_key_t key = panel_keys_input(&b->keys, c, now_ms);
 	if (b->holder) {
-		return held(b, key != PANEL_KEY_NONE, now_ms);
+		return held(b, key, c, now_ms);
 	}
 	return key == PANEL_KEY_NONE ? BIOS_EVENT_NONE : done(b, key_event(b, key, c));
 }
@@ -702,7 +706,7 @@ bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms) {
 bios_event_t bios_tick(bios_t *b, uint32_t now_ms) {
 	const bool escape = panel_keys_tick(&b->keys, now_ms);
 	if (b->holder) {
-		return held(b, escape, now_ms);
+		return held(b, escape ? PANEL_KEY_ESCAPE : PANEL_KEY_NONE, 0x1b, now_ms);
 	}
 	return escape ? done(b, key_event(b, PANEL_KEY_ESCAPE, 0x1b)) : BIOS_EVENT_NONE;
 }
@@ -725,7 +729,7 @@ bios_event_t bios_poll(bios_t *b) {
 bios_event_t bios_escape(bios_t *b) {
 	panel_keys_reset(&b->keys);
 	if (b->holder) {
-		return held(b, true, 0);
+		return held(b, PANEL_KEY_ESCAPE, 0x1b, 0);
 	}
 	return done(b, key_event(b, PANEL_KEY_ESCAPE, 0x1b));
 }
@@ -831,6 +835,11 @@ static bool value_text(const bios_t *b, const bios_line_t *l, const bios_field_t
 	case BIOS_FIELD_PANE:
 		snprintf(text, n, ">");
 		return false;
+	case BIOS_FIELD_ACTION:
+		if ((f->flags & BIOS_SHOWS) && w->info) {
+			w->info(b, w, f->id, text, n);
+		}
+		return false;
 	case BIOS_FIELD_INFO:
 		if (w->info) {
 			w->info(b, w, f->id, text, n);
@@ -862,14 +871,14 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 		put_text(b, 2, row, value, width, fg, bg, 0);
 		return;
 	}
-	const unsigned value_col = 3 + BIOS_NAME_WIDTH;
+	const unsigned value_col = BIOS_VALUE_COL;
 	const unsigned value_width = split > value_col + 1 ? split - value_col - 1 : 0;
 	if (selected) {
 		for (unsigned c = 1; c < split; ++c) {
 			screen_put(s, c, row, ' ', fg, bg);
 		}
 	}
-	put_text(b, 2, row, f->name, f->kind == BIOS_FIELD_ACTION ? width : BIOS_NAME_WIDTH, fg, bg, 0);
+	put_text(b, 2, row, f->name, f->kind == BIOS_FIELD_ACTION && !value[0] ? width : BIOS_NAME_WIDTH, fg, bg, 0);
 	size_t len = strlen(value);
 	// A text too long for its place shows its end.
 	const char *shown = len > value_width ? value + (len - value_width) : value;
