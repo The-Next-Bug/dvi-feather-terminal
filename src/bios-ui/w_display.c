@@ -38,9 +38,8 @@ static const bios_choice_t status = {5,
 static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_CHOICE, .name = "Display mode", .offset = AT(display), .key = BIOS_DISPLAY_MODE,
 		.choice = &modes,
-		.help = "What the DVI output sends. Left/Right picks one, and a row to try it comes below; a board "
-			"that cannot change it while running uses it from the next start. 640x480 and the 720 modes "
-			"have 80 columns only."},
+		.help = "What the DVI output sends. Left/Right picks one; a new one is tried before it is kept. "
+			"640x480 and the 720 modes have 80 columns only."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Apply now", .id = DISPLAY_TRY,
 		.help = "Shows the new Display mode: a key within 20 s keeps it, else the one before comes back. "
 			"A new mode is saved only once it is applied and kept."},

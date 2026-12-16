@@ -1,0 +1,96 @@
+# A tour of keyview's set-up (bd o62.2.7): every tab and sub-pane of the
+# platform's widgets, a picture of each, on the frankless, which has every
+# part (docs/ideas/bios-setup.md section 2d is the map of the rows,
+# keyview.txt and keyview-sock/-frankless.txt test what they do). Leaves
+# without saving.
+machine keyview
+board frankless
+card FWFRANK.UF2=FIRMWARE.UF2
+
+key return
+hold ctrl+alt+del 2100
+
+# Main: the firmware, the date and time, the hardware's summary
+expect " Main "
+expect "Firmware"
+expect "Date and time"
+expect "CPU"
+expect "RTC"
+expect "USB"
+shot tour-main
+
+# Display: the mode, then a new one with its Apply now row
+key tab
+expect "Display mode"
+expect "Colors"
+expect "Palette"
+expect "Blank after"
+expect "Status line"
+absent "Apply now"
+shot tour-display
+key right
+expect "not applied"
+expect "Apply now"
+shot tour-display-apply
+key left
+absent "Apply now"
+key up
+key right
+key right
+expect "[timing debug]"
+shot tour-display-status
+key left
+key left
+expect "[shown]"
+
+# Clock & Sound: the date typed, the clock's rows, the sound's
+key tab
+expect " Clock & Sound "
+expect "Date"
+expect "Kept by"
+expect "Status line clock"
+expect "Seconds"
+expect "Status line shows"
+expect "Bell"
+expect "Sound chip"
+expect "Sound DAC"
+expect "Stereo"
+shot tour-clock
+key return
+shot tour-clock-date
+key esc
+expect "The clock is as it was."
+
+# Diagnostics: the USB log, and the hardware found in its sub-pane
+key tab
+expect " Diagnostics "
+expect "USB log"
+expect "Hardware found"
+shot tour-diag
+key down
+key return
+expect "Board"
+shot tour-hardware
+key esc
+expect "Hardware found"
+
+# Exit: the frame's rows, and the firmware update's sub-pane
+key tab
+expect "Save changes and exit"
+expect "Discard changes and exit"
+expect "Load defaults"
+expect "Restart the board"
+expect "Clear all saved settings"
+expect "Update the firmware"
+shot tour-exit
+key up
+key return
+expect "Firmware update"
+expect "harness v1"
+shot tour-firmware
+key esc
+expect "Update the firmware"
+
+# Out, nothing changed
+key esc
+absent "keyview set-up"

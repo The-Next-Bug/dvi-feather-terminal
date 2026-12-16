@@ -629,6 +629,122 @@ record has the platform sections and C002 only.
 **Clear all saved settings** erases pairs 0-3 and restarts the board. The
 next start then finds no record, and set-up opens with the defaults.
 
+## 2d. Coverage map: every setting today, and where it goes (bd o62.2.7)
+
+The check list for moving every firmware to the frame. Each row is one
+thing a user can set or do today, on the terminal's SET-UP and its panels
+(`settings_fields[]`, the V, C, P, N, D, H, U, T, R, W keys, the Modem
+panel) or the shell's menu (the TRS-80's `model4_fields[]`, D, M, K, P, N,
+W, C; gfxtest's M). It names the widget and tab that take it, its store
+section and key (section 2c), the ticket that builds it, and its state:
+
+- **done:** built in bios-ui and shown by keyview (o62.2.1-o62.2.6; the
+  tour is `test/harness/keyview-tour.txt`). Saved for real only from
+  o62.7.2, and on the boards some hooks only keep the value until o62.9
+  (named in the row).
+- **keyview:** a platform row still to build; keyview will show it (a
+  demo use, a dummy card or slots where it has none of its own).
+- **machine:** the machine's own: built with its firmware's move (o62.5
+  the terminal, o62.8 the TRS-80 and gfxtest), never in keyview.
+
+A row with no ticket would be a setting lost in the move: there are none.
+Updated as each ticket lands.
+
+### Platform: Display (DISPLAY `8001`)
+
+| Setting | Today | Widget, tab | Key | Ticket | State |
+|---|---|---|---|---|---|
+| Display mode | V Display; TRS-80 V (no 720x400: `display_without`); gfxtest M (its own, below) | Display, Display; Apply now tries it | 01 | o62.2.1 | done |
+| Colors | V Colors; TRS-80 V | Display, Display | 02 | o62.2.1 | done |
+| Palette | V Palette (the TRS-80 has none) | Display, Display | 03 | o62.2.1 | done |
+| Blank after | V Blank after; TRS-80 V | Display, Display | 04 | o62.2.1 | done; on the boards a value only until o62.9 |
+| Status line | main row (shown, hidden, debug, debug usb, debug serial); TRS-80 V (no usb/serial) | Display, Display: the debug lines the board offers (`bios_board_t.status_debug`) | 05 | o62.2.1, fixes | done; on the boards shown/hidden only until o62.9 |
+| Display before | `display_was`, no row (older firmware's records) | none: dropped | - | o62.7 | dropped with the old record |
+
+### Platform: Clock and Sound (CLOCK `8002`, SOUND `8003`)
+
+| Setting | Today | Widget, tab | Key | Ticket | State |
+|---|---|---|---|---|---|
+| Date, Time | C Date, Time (the TRS-80 has none) | Clock, Clock & Sound; Main's Date and Time read only | not stored: the RTC's | o62.2.2 | done |
+| RTC chip kept by | C (its note) | Clock: Kept by; Main's RTC | - | o62.2.2, .2.5 | done |
+| Status line clock | C | Clock | CLOCK 01 | o62.2.2 | done |
+| Seconds | C | Clock | CLOCK 02 | o62.2.2 | done |
+| Date (before the time) | C | Clock | CLOCK 03 | o62.2.2 | done |
+| Bell | C (the TRS-80 has none) | Sound, Clock & Sound (boards with a DAC) | SOUND 01 | o62.2.3 | done |
+| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done; its notes on a change wait for o62.9 |
+| Sound DAC | C | Sound | SOUND 03 | o62.2.3 | done |
+| Stereo | C | Sound | SOUND 04 | o62.2.3 | done |
+
+### Platform: Diagnostics, Hardware, Firmware, Exit (DIAG `8005`)
+
+| Setting | Today | Widget, tab | Key | Ticket | State |
+|---|---|---|---|---|---|
+| USB log | main row (the TRS-80 has none) | Diagnostics, Diagnostics | DIAG 02 | o62.2.4 | done; on the boards a value only until o62.9 |
+| Hardware list | H; the start screens | Hardware, Diagnostics (Hardware found); Main's summary | - | o62.2.5 | done (board rows; a machine's rows with its move) |
+| Firmware update | U (SET-UP, the shell's menu and start screen) | Firmware, Exit (Update the firmware) | - | o62.2.6 | done |
+| Save, discard, defaults | F10/S, Esc, (none) | the frame: F10, Esc, F9; Exit's rows | - | o62.1 | done |
+| Restart | R | Exit (Restart the board) | - | o62.1 | done |
+| Clear all saved settings | none | Exit | erases pairs 0-3 | o62.1; o62.7 (the erase) | keyview: a restart only until o62.7 |
+
+### Platform: the Line (LINE `8004`)
+
+| Setting | Today | Widget, tab | Key | Ticket | State |
+|---|---|---|---|---|---|
+| Port / line mode | main row Port (WIFI_MODEM); TRS-80 P | Line: Mode | 01 | o62.3.1 | keyview |
+| Modem kind (managed, bare) | none (managed is WIFI_MODEM) | Line: Modem | 05 | o62.3.1 | keyview |
+| Baud rate | main row; TRS-80 P | Line | 02 | o62.3.1 | keyview |
+| Data/parity/stop | main row; TRS-80 P | Line | 03 | o62.3.1 | keyview |
+| Flow control | main row; TRS-80 P | Line | 04 | o62.3.1 | keyview |
+| Network (SSID), Password | Modem panel; TRS-80 N | Line: Network sub-pane | 20, 21 | o62.3.2 | keyview (a faked modem) |
+| Addressing, IP, mask, gateway, DNS | Modem panel | Line: Network | 22-26 | o62.3.2 | keyview |
+| Reset modem, Defaults, Update modem firmware | Modem panel | Line: Network's actions | - | o62.3.2 | keyview |
+| IPP sends | P; TRS-80 P | Line: Printer | 10 | o62.3.3 | keyview |
+| Job ends after | P; TRS-80 P | Line: Printer | 11 | o62.3.3 | keyview |
+| Printer target | P; TRS-80 P | Line: Printer | 12 | o62.3.3 | keyview |
+| Line use | Printer on TTY2 (P); TRS-80 Serial port use (P) | Line: Use, from the machine's `line_use_t` list | Z80_CPM 09, TRS80_M4 03 | o62.3.4 (keyview's demo uses); o62.5, o62.8 (the machines' lists) | keyview |
+
+### Platform: Storage (on the card, not in the record)
+
+| Setting | Today | Widget, tab | Key | Ticket | State |
+|---|---|---|---|---|---|
+| Drives: mount, make, rename, delete | D (both firmwares) | Storage | DRIVES.CFG | o62.4.1 | keyview (a dummy card) |
+| Install built-in disks, format the card | D's I and format | Storage's actions | - | o62.4.1; o62.5, o62.8 (each firmware's disks) | keyview |
+| ROM slots, files, copy from a stick | TRS-80 M (the CP/M machine has none) | Storage: ROM slots | ROMS.CFG | o62.4.2 | keyview (dummy slots) |
+| Drive sets (save, remove, pick) with ROM lines | D's sets (drives only) | Storage: Set | SETS/*.SET | o62.4.3 | keyview |
+
+### The terminal's machine (Z80_CPM `C001`): o62.5
+
+| Setting | Today | Widget, tab | Key | Ticket | State |
+|---|---|---|---|---|---|
+| Mode (terminal, CP/M) | main row | CP/M, Machine | 01 | o62.5 | machine |
+| Z80 speed | main row | CP/M, Machine | 02 | o62.5 | machine |
+| Columns | V Columns | Terminal, Machine (fixed by a mode with 80 only) | 03 | o62.5 | machine |
+| Backspace sends | main row | Terminal | 04 | o62.5 | machine |
+| Local echo | main row | Terminal | 05 | o62.5 | machine |
+| New line (LNM) | main row | Terminal | 06 | o62.5 | machine |
+| Terminal type | main row | Terminal | 07 | o62.5 | machine |
+| Character set | main row | Terminal | 08 | o62.5 | machine |
+| Telnet | N Telnet | Line: the terminal use's own rows | 0A | o62.5 | machine |
+| Protocol | N Protocol | Line: the use's own rows | 0B | o62.5 | machine |
+| Telnet terminal type | N Terminal type | Line: the use's own rows | 0C | o62.5 | machine |
+| Host, Call (F11 dials) | N Host, Call; F11 in terminal mode | Line: the use's own rows | 0D | o62.5 | machine |
+| SSH user, password | N (WIFI_MODEM) | Line: the use's own rows | 0E, 0F | o62.5 | machine |
+| Demo | T | Exit (the terminal's) | - | o62.5 | machine |
+| Reset the machine | W; F11 in CP/M mode | CP/M, Machine | - | o62.5 | machine |
+| HWINFO's machine rows (Z80 memory, drives, sound chip, printer, modem) | H | Hardware: the machine's rows | - | o62.5 | machine |
+
+### The TRS-80's machine (TRS80_M4 `C002`) and gfxtest (GFXTEST `C004`): o62.8
+
+| Setting | Today | Widget, tab | Key | Ticket | State |
+|---|---|---|---|---|---|
+| Picture | V | TRS-80, Machine | 01 | o62.8 | machine |
+| Z80 speed | V | TRS-80, Machine | 02 | o62.8 | machine |
+| Its copies of Display, Colors, Status line, Blank after | V (its own record) | the platform's Display: one value for every firmware | DISPLAY | o62.7, o62.8 | machine (the copies go) |
+| Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | machine |
+| Reset, cold boot | W, C; F11 | TRS-80, Machine | - | o62.8 | machine |
+| Clock, Palette, sound, USB log, debug lines, hardware list | none (missing today, section 1b) | the platform's widgets | - | o62.8 | gained by taking them |
+| gfxtest's video mode | M (kept by a key, its GFXT record) | gfxtest, Machine | GFXTEST 01 | o62.8 | machine |
+
 ## 3. The frame (all firmwares)
 
 ```
