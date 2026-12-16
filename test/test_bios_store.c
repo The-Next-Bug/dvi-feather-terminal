@@ -115,7 +115,7 @@ static void test_bios_store_platform(void) {
 // section there, empty.
 static void test_bios_store_keyview(void) {
 	erase();
-	CHECK(!keyview_bios_load(&slots)); // nothing yet: the defaults
+	CHECK(!bios_store_bind(&keyview_bios, &slots)); // nothing yet: the defaults
 	bios_display_t d;
 	bios_display_defaults(&d);
 	CHECK(memcmp(&bios_display, &d, sizeof d) == 0);
@@ -132,7 +132,7 @@ static void test_bios_store_keyview(void) {
 	CHECK(keyview_bios.save(NULL));
 
 	bios_store_defaults(&keyview_bios);
-	CHECK(keyview_bios_load(&slots));
+	CHECK(bios_store_bind(&keyview_bios, &slots));
 	CHECK(memcmp(&bios_display, &display, sizeof display) == 0);
 	CHECK(memcmp(&bios_clock, &clock, sizeof clock) == 0);
 	CHECK(memcmp(&bios_sound, &sound, sizeof sound) == 0);
@@ -158,7 +158,7 @@ static void test_bios_store_keyview(void) {
 	bios_diag.usb_log = SETTINGS_USB_LOG_OFF;
 	CHECK(keyview_bios.save(NULL));
 	bios_diag.usb_log = SETTINGS_USB_LOG_SD;
-	CHECK(keyview_bios_load(&slots));
+	CHECK(bios_store_bind(&keyview_bios, &slots));
 	CHECK_EQ(bios_diag.usb_log, SETTINGS_USB_LOG_OFF);
 }
 
@@ -284,7 +284,7 @@ static void test_bios_store_two_firmwares(void) {
 	erase();
 
 	// keyview saves first.
-	CHECK(!keyview_bios_load(&slots));
+	CHECK(!bios_store_bind(&keyview_bios, &slots));
 	bios_display.display = SETTINGS_DISPLAY_720X576;
 	bios_display.blank_after = 10;
 	bios_diag.usb_log = SETTINGS_USB_LOG_SD;
@@ -312,7 +312,7 @@ static void test_bios_store_two_firmwares(void) {
 	CHECK_EQ(machine_section(), MACHINE);
 
 	bios_store_defaults(&keyview_bios);
-	CHECK(keyview_bios_load(&slots));
+	CHECK(bios_store_bind(&keyview_bios, &slots));
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
 	CHECK_EQ(bios_display.colors, 3);
 	CHECK_EQ(bios_diag.usb_log, SETTINGS_USB_LOG_SD);

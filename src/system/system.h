@@ -22,6 +22,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "bios.h"
 #include "ff.h"
 #include "record.h"
 #include "settings.h"
@@ -56,14 +57,22 @@ typedef struct {
 	// in record->data, which it leaves alone where nothing is.
 	const system_record_t *record;
 	// The video mode to start in (a video_mode_t), or -1 for the Display
-	// setting's; called once the record is read. NULL: Display's.
+	// setting's; called once the records are read. NULL: Display's.
 	int (*video_mode)(void);
+	// The program's set-up (bios.h, bd o62.7.5), or NULL: its widgets'
+	// values are read from the settings store (system_settings_slots,
+	// bios_store_bind), and its saves go there. Those of the platform's
+	// sections it has moved (bios_moved, bios_store.h's BIOS_MOVED_*) then
+	// replace the old record's in start's settings.
+	const bios_config_t *bios;
+	unsigned bios_moved;
 } system_config_t;
 
 typedef struct {
 	settings_t settings;         // as saved (defaults if no record is valid)
 	size_t psram;                // the PSRAM's size (PSRAM_BANKS builds), 0: none
 	const char *previous_crash;  // the report the last run ended with (crash.h), or NULL
+	bool bios_saved;             // config.bios: the store held a valid record (else its defaults)
 } system_start_t;
 
 // Bring the board up: the pins that must be set first (early_pins.h; the
@@ -79,8 +88,9 @@ typedef struct {
 // video_start.
 void system_start(const system_config_t *config, system_start_t *start);
 
-// The video driver's mode for a SETTINGS_DISPLAY_*.
+// The video driver's mode for a SETTINGS_DISPLAY_*, and back.
 video_mode_t system_display_mode(uint8_t display);
+uint8_t system_display_setting(video_mode_t mode);
 
 // The extras system_start starts when named in system_config_t, each at
 // its place in the order (not to be called by themselves):

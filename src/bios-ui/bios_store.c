@@ -3,6 +3,8 @@
 
 #include <string.h>
 
+#include "bios_widgets.h"
+
 // A walk over every row of a config, sub-panes' too.
 typedef struct walk walk_t;
 typedef void (*visit_fn)(walk_t *k, const bios_widget_t *w, const bios_field_t *f);
@@ -199,4 +201,46 @@ bool bios_store_load(const bios_store_t *s, const settings_slots_t *slots) {
 
 bool bios_store_save(const bios_store_t *s, const settings_slots_t *slots) {
 	return !s->fault && settings_store_save(&s->schema, slots);
+}
+
+static bios_store_t bound;
+static const settings_slots_t *bound_slots; // NULL: nothing bound, nowhere to save
+
+bool bios_store_bind(const bios_config_t *config, const settings_slots_t *slots) {
+	bound_slots = slots;
+	bios_store_init(&bound, config);
+	return bios_store_load(&bound, slots);
+}
+
+bool bios_store_bound_save(bios_t *b) {
+	(void)b;
+	return bound_slots && bios_store_save(&bound, bound_slots);
+}
+
+const char *bios_store_bound_fault(void) {
+	return bound_slots ? bound.fault : NULL;
+}
+
+void bios_store_to_settings(settings_t *s, unsigned moved) {
+	if (moved & BIOS_MOVED_DISPLAY) {
+		s->display = bios_display.display;
+		s->colors = bios_display.colors;
+		s->palette = bios_display.palette;
+		s->blank_after = bios_display.blank_after;
+		s->status_line = bios_display.status_line;
+	}
+	if (moved & BIOS_MOVED_CLOCK) {
+		s->clock = bios_clock.clock;
+		s->clock_seconds = bios_clock.seconds;
+		s->clock_date = bios_clock.date;
+	}
+	if (moved & BIOS_MOVED_SOUND) {
+		s->bell = bios_sound.bell;
+		s->sound_level = bios_sound.chip;
+		s->sound_dac = bios_sound.dac;
+		s->sound_stereo = bios_sound.stereo;
+	}
+	if (moved & BIOS_MOVED_DIAG) {
+		s->usb_log = bios_diag.usb_log;
+	}
 }

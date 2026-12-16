@@ -22,25 +22,11 @@ static const bios_widget_t *const widgets[] = {
 	&bios_firmware_widget,
 };
 
-static bios_store_t store;
-static const settings_slots_t *slots; // where they are kept; NULL: not loaded, nowhere to save
-
-static bool save(bios_t *b) {
-	(void)b;
-	return slots && bios_store_save(&store, slots);
-}
-
 const bios_config_t keyview_bios = {
 	.title = "keyview set-up",
 	.widgets = widgets,
 	.n = COUNT(widgets),
-	.save = save,
+	.save = bios_store_bound_save,
 	.clear_all = true, // only a restart until the settings store is every firmware's (bd o62.7)
 	.machine = MACHINE_TAG_KEYVIEW,
 };
-
-bool keyview_bios_load(const settings_slots_t *where) {
-	slots = where;
-	bios_store_init(&store, &keyview_bios);
-	return bios_store_load(&store, slots);
-}

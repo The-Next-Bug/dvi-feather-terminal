@@ -24,11 +24,13 @@
 
 #include "pico/stdlib.h"
 
+#include "bios_board.h"
+#include "bios_store.h"
 #include "bios_widgets.h"
+#include "diskcard.h"
 #include "crash.h"
 #include "hidkeys.h"
 #include "keyview_bios.h"
-#include "keyview_board.h"
 #include "keyview_storage.h"
 #include "palette.h"
 #include "screen.h"
@@ -96,8 +98,18 @@ static void machine_said(const char *what) {
 	screen_puts(&screen, 0, LAST_ROW, what, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
 }
 
-// The status line, reversed: the keys held, then the counts and LEDs.
+// The status line's clock (bios_board.h), as last drawn.
+static char clock_text[DATETIME_CLOCK_MAX + 1];
+
+// The status line, reversed: the keys held, then the counts and LEDs, the
+// clock at the right; blank where set-up's Status line hides it.
 static void draw_status(unsigned keyboards) {
+	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
+	if (!start.settings.status_line) {
+		screen_clear_line(&screen, STATUS_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
+		return;
+	}
+	const unsigned clock = (unsigned)strlen(clock_text);
 	char text[COLS + 1];
 	int n = snprintf(text, sizeof text, " keyboards %u  events %lu  LEDs %s%s%s  held:", keyboards,
 		(unsigned long)events, leds & HIDKEYS_LED_NUM_LOCK ? "N" : "-", leds & HIDKEYS_LED_CAPS_LOCK ? "C" : "-",
@@ -113,8 +125,23 @@ static void draw_status(unsigned keyboards) {
 			n += snprintf(text + n, sizeof text - (size_t)n, " %s", name);
 		}
 	}
-	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
+	text[clock ? COLS - clock - 2 : COLS] = '\0'; // the clock's room, a space before and after it
 	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
+	if (clock) {
+		screen_puts(&screen, COLS - clock - 1, STATUS_ROW, clock_text, PALETTE_BACKGROUND, PALETTE_TEXT);
+	}
+}
+
+// Whether the clock's text changed since it was drawn (twice a second: the
+// colons blink).
+static bool clock_tick(void) {
+	char now[DATETIME_CLOCK_MAX + 1];
+	system_status_clock(now);
+	if (strcmp(now, clock_text) == 0) {
+		return false;
+	}
+	strcpy(clock_text, now);
+	return true;
 }
 
 // keyview itself: the event lines start empty.
@@ -162,37 +189,34 @@ static shell_config_t shell = {
 	.machine = &keyview_machine, // its demo drives and ROMs: the card is the shell's
 };
 
-// keyview's settings (bd o62.7.2): the settings store's record, every
-// firmware's (keyview_bios.h), read by system_start while the flash is still
-// in its boot-time setup, and before video_init: its Display mode is the one
-// it starts in. With no record of its own, the widgets' defaults (800x600),
-// never the terminal's settings, which are to go (user, 2026-12-16). Its
-// values then go over start.settings, for the sound and the palette
-// system_start and main set up from them.
-static int load(void) {
-	settings_t *s = &start.settings;
-	keyview_bios_load(&system_settings_slots);
-	s->display = bios_display.display;
-	s->colors = bios_display.colors;
-	s->palette = bios_display.palette;
-	s->blank_after = bios_display.blank_after;
-	s->status_line = bios_display.status_line;
-	s->usb_log = bios_diag.usb_log;
-	s->clock = bios_clock.clock;
-	s->clock_seconds = bios_clock.seconds;
-	s->clock_date = bios_clock.date;
-	s->bell = bios_sound.bell;
-	s->sound_level = bios_sound.chip;
-	s->sound_dac = bios_sound.dac;
-	s->sound_stereo = bios_sound.stereo;
-	return -1; // the Display setting's, now keyview's
+// Its status line or colors changed in set-up (bios_board.h).
+static void settings_changed(void) {
+	status_changed = true;
+}
+
+// keyview's settings (bd o62.7.2, o62.7.5): the settings store's record,
+// every firmware's, read by system_start (its Display mode the one it starts
+// in), all of the platform's sections: so with no record yet, the widgets'
+// defaults (800x600), never the terminal's old record (user, 2026-12-16).
+static system_bios_t bios_program = {
+	.settings = &start.settings,
+	.moved = BIOS_MOVED_PLATFORM,
+	.changed = settings_changed,
+	.log_fs = NULL, // set in main: the shell's card
+};
+
+// A key while the screen is blanked only wakes it.
+static void on_usb_key(void *ctx, const key_event_t *ev) {
+	if (!ev->down || !system_wake()) {
+		shell_usb_key(ctx, ev);
+	}
 }
 
 int main(void) {
 	// The board up as the terminal brings it up (system.h), with keyview's
-	// settings (load).
-	system_start(&(system_config_t){.name = "keyview", .rtc = system_rtc, .sound = system_sound, .video_mode = load},
-		&start);
+	// settings.
+	system_start(&(system_config_t){.name = "keyview", .rtc = system_rtc, .sound = system_sound,
+		.bios = &keyview_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
 	const settings_t *settings = &start.settings;
 	system_show_palette(settings);
 
@@ -205,11 +229,13 @@ int main(void) {
 	// The board's for set-up's widgets too.
 	static shell_platform_t board;
 	board = shell_board;
-	board.bios = &keyview_board;
+	board.bios = &system_bios_board;
+	bios_program.log_fs = diskcard_fs(); // mounted by the shell, for its demo drives
+	system_bios_init(&bios_program);
 	drives_init(&keyview_disks);
 	keyview_machine_said = machine_said;
 	shell_init(&shell, &board);
-	usbkbd_init(shell_usb_key, NULL);
+	usbkbd_init(on_usb_key, NULL);
 	video_start(&screen);
 
 	unsigned keyboards = ~0u;
@@ -217,7 +243,7 @@ int main(void) {
 		usbkbd_poll();
 		system_poll(); // the hang check, a USB stick coming or going, the LED
 		usbkbd_set_leds(leds);
-		if (crash_redraw_status()) { // a hang report was over the status line
+		if (crash_redraw_status() || clock_tick()) { // a hang report was over the status line
 			status_changed = true;
 		}
 		if (shell_poll() == SHELL_GUEST && (status_changed || usbkbd_count() != keyboards)) {

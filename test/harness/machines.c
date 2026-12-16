@@ -7,6 +7,7 @@
 
 #include "demobox.h"
 #include "gfx.h"
+#include "bios_store.h"
 #include "bios_widgets.h"
 #include "keyview_bios.h"
 #include "keyview_storage.h"
@@ -200,7 +201,7 @@ static void keyview_power_on(bool new_board) {
 	if (new_board) {
 		memset(keyview_flash, 0xff, sizeof keyview_flash);
 	}
-	keyview_bios_load(&keyview_slots);
+	bios_store_bind(&keyview_bios, &keyview_slots);
 	const bios_board_t *board = harness_bios_board();
 	board->video_mode(bios_display.display);
 	board->colors(bios_display.colors, bios_display.palette);

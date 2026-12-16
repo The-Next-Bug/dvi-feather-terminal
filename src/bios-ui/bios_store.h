@@ -26,6 +26,7 @@
 #include <stdint.h>
 
 #include "bios.h"
+#include "settings.h"
 #include "settings_store.h"
 
 #define BIOS_STORE_SECTIONS 8 // the platform's five, the machine's, room for two
@@ -56,5 +57,31 @@ bool bios_store_save(const bios_store_t *s, const settings_slots_t *slots);
 
 // Every widget's defaults, present or not.
 void bios_store_defaults(const bios_config_t *config);
+
+// ---- the program's set-up, bound to its slots (bd o62.7.5): one per
+// program, so every firmware loads and saves the same way.
+
+// Make the store for config and load it from slots (bios_store_load); false:
+// no valid record (or the tables are wrong: bios_store_bound_fault), and the
+// widgets have their defaults. A save then writes there.
+bool bios_store_bind(const bios_config_t *config, const settings_slots_t *slots);
+// A bios_config_t's save: the bound store's (false where nothing is bound).
+bool bios_store_bound_save(bios_t *b);
+// What is wrong with the bound config's tables, or NULL.
+const char *bios_store_bound_fault(void);
+
+// ---- the old settings, while the firmwares move (bd o62.7.5, until
+// o62.12.2): which of the platform's sections a firmware has moved, whose
+// values it then takes from the store into its settings_t, for the code that
+// reads them there.
+#define BIOS_MOVED_DISPLAY 0x01 // display, colors, palette, blank_after, status_line
+#define BIOS_MOVED_CLOCK 0x02   // clock, clock_seconds, clock_date
+#define BIOS_MOVED_SOUND 0x04   // bell, sound_level, sound_dac, sound_stereo
+#define BIOS_MOVED_DIAG 0x08    // usb_log
+#define BIOS_MOVED_PLATFORM 0x0f
+
+// The moved sections' values (bios_display, bios_clock, bios_sound,
+// bios_diag) into s.
+void bios_store_to_settings(settings_t *s, unsigned moved);
 
 #endif

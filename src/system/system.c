@@ -12,6 +12,7 @@
 #include "audio.h"
 #include "blank.h"
 #include "bell.h"
+#include "bios_store.h"
 #include "board.h"
 #include "crash.h"
 #include "diag.h"
@@ -53,6 +54,14 @@ video_mode_t system_display_mode(uint8_t display) {
 		: display == SETTINGS_DISPLAY_720X400 ? VIDEO_MODE_720X400
 		: display == SETTINGS_DISPLAY_720X480 ? VIDEO_MODE_720X480
 		: display == SETTINGS_DISPLAY_720X576 ? VIDEO_MODE_720X576 : VIDEO_MODE_800X600;
+}
+
+uint8_t system_display_setting(video_mode_t mode) {
+	return mode == VIDEO_MODE_1024X600 ? SETTINGS_DISPLAY_1024
+		: mode == VIDEO_MODE_640X480 ? SETTINGS_DISPLAY_640X480
+		: mode == VIDEO_MODE_720X400 ? SETTINGS_DISPLAY_720X400
+		: mode == VIDEO_MODE_720X480 ? SETTINGS_DISPLAY_720X480
+		: mode == VIDEO_MODE_720X576 ? SETTINGS_DISPLAY_720X576 : SETTINGS_DISPLAY_800;
 }
 
 // The sectors of a pair.
@@ -122,6 +131,12 @@ void system_start(const system_config_t *config, system_start_t *start) {
 
 	if (config->record) {
 		own_load(config->record);
+	}
+	// The settings store (bd o62.7.5): cold code, read while the flash is
+	// still in its boot-time setup, before video_init.
+	if (config->bios) {
+		start->bios_saved = bios_store_bind(config->bios, &system_settings_slots);
+		bios_store_to_settings(&start->settings, config->bios_moved);
 	}
 	int mode = config->video_mode ? config->video_mode() : -1;
 
