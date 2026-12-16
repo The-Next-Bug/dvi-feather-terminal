@@ -3,5 +3,6 @@
   "backend": "dolt",
   "dolt_mode": "embedded",
   "dolt_database": "dvi_feather_terminal",
-  "project_id": "752bc42c-ed01-4f9e-942f-9a74fda25091"
+  "project_id": "752bc42c-ed01-4f9e-942f-9a74fda25091",
+  "last_bd_version": "1.1.0"
 }
