@@ -326,6 +326,63 @@ static void test_slots_config(void) {
 	CHECK(memcmp(c, d, sizeof c) == 0);
 }
 
+static bool file_is(const char *path, const char *want) {
+	static char text[DRIVES_SET_TEXT + 1];
+	FIL f;
+	UINT n = 0;
+	if (f_open(&f, path, FA_READ) != FR_OK) {
+		return false;
+	}
+	CHECK_EQ(f_read(&f, text, sizeof text - 1, &n), FR_OK);
+	f_close(&f);
+	text[n] = '\0';
+	if (strcmp(text, want) != 0) {
+		fprintf(stderr, "%s has:\n%s\n", path, text);
+		return false;
+	}
+	return true;
+}
+
+// A drive set's ROM lines (bd o62.4.3): written after its drives, every
+// slot's; read back; a set without them says so; its drives written again
+// (a disk renamed) keep them, and its ROMs written again keep its drives.
+static void test_slots_set(void) {
+	start_slots();
+	put(DIRECTORY "/LDOS.DSK", (const uint8_t *)"x", 1);
+	const char images[DRIVES][DRIVES_NAME_MAX + 1] = {"LDOS"};
+	CHECK(drives_set_write("LDOS", images));
+	romslot_choice_t c[ROMSLOTS_MAX], back[ROMSLOTS_MAX];
+	CHECK(!romslots_set_read("LDOS", back)); // no ROM lines: the ROMs stay as they are
+	romslots_defaults(c);
+	strcpy(c[0].file, "MODEL4.ROM");
+	c[1].address = 0xd000;
+	c[2].on = true;
+	CHECK(romslots_set_write("LDOS", c));
+	CHECK(file_is(DIRECTORY "/SETS/LDOS.SET",
+		"0=LDOS\r\nROM.MAIN=MODEL4.ROM,,ON\r\nROM.OPT=OPT.ROM,D000,ON\r\nROM.EXTRA=,,ON\r\n"));
+	CHECK(romslots_set_read("LDOS", back));
+	CHECK(memcmp(c, back, sizeof c) == 0);
+	CHECK_EQ(drives_rename("LDOS", "LDOS53"), DRIVES_OK);
+	CHECK(file_is(DIRECTORY "/SETS/LDOS.SET",
+		"0=LDOS53\r\nROM.MAIN=MODEL4.ROM,,ON\r\nROM.OPT=OPT.ROM,D000,ON\r\nROM.EXTRA=,,ON\r\n"));
+	char drives[DRIVES][DRIVES_NAME_MAX + 1];
+	CHECK(drives_set_read("LDOS", drives));
+	CHECK(strcmp(drives[0], "LDOS53") == 0);
+	c[2].on = false;
+	CHECK(romslots_set_write("LDOS", c));
+	CHECK(file_is(DIRECTORY "/SETS/LDOS.SET",
+		"0=LDOS53\r\nROM.MAIN=MODEL4.ROM,,ON\r\nROM.OPT=OPT.ROM,D000,ON\r\nROM.EXTRA=,,OFF\r\n"));
+	// Written by hand: lower case, blanks; a set of ROMs only is made.
+	put(DIRECTORY "/SETS/HAND.SET", (const uint8_t *)"rom.main = my.rom\nrom.none=x\n0=LDOS53\n", 38);
+	CHECK(romslots_set_read("HAND", back));
+	CHECK(strcmp(back[0].file, "MY.ROM") == 0);
+	CHECK(strcmp(back[1].file, "OPT.ROM") == 0);
+	CHECK(romslots_set_write("NEW", c));
+	CHECK(!drives_set_read("NEW", drives) || !drives[0][0]);
+	CHECK(romslots_set_read("NEW", back));
+	CHECK(!romslots_set_read("bad name", back));
+}
+
 int main(void) {
 	RUN(test_identify);
 	RUN(test_files);
@@ -333,6 +390,7 @@ int main(void) {
 	RUN(test_slots_default);
 	RUN(test_slots_chosen);
 	RUN(test_slots_config);
+	RUN(test_slots_set);
 	f_unmount("");
 	diskio_ram_free();
 	return tests_done();

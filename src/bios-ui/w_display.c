@@ -60,8 +60,10 @@ static const bios_field_t fields[] = {
 
 static bios_display_try_t disp; // the mode tries
 
+// 800x600 (user, 2026-12-16): the platform's default from the settings store
+// on (bd o62.7); the terminal's own record keeps its 1024x600 meanwhile.
 void bios_display_defaults(bios_display_t *d) {
-	*d = (bios_display_t){.display = SETTINGS_DISPLAY_DEFAULT, .colors = 0, .palette = 0, .blank_after = 0,
+	*d = (bios_display_t){.display = SETTINGS_DISPLAY_800, .colors = 0, .palette = 0, .blank_after = 0,
 		.status_line = 1};
 }
 

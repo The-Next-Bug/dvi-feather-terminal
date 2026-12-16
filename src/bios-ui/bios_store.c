@@ -1,0 +1,202 @@
+// A firmware's set-up bound to the settings store (bios_store.h, bd o62.7.2).
+#include "bios_store.h"
+
+#include <string.h>
+
+// A walk over every row of a config, sub-panes' too.
+typedef struct walk walk_t;
+typedef void (*visit_fn)(walk_t *k, const bios_widget_t *w, const bios_field_t *f);
+struct walk {
+	bios_store_t *s;
+	visit_fn visit;
+	uint16_t tag;            // the section being filled
+	settings_section_t *sec; // and its table
+};
+
+static void fault(bios_store_t *s, const char *what) {
+	if (!s->fault) {
+		s->fault = what;
+	}
+}
+
+static void walk_pane(walk_t *k, const bios_widget_t *w, const bios_pane_t *p, unsigned depth) {
+	for (unsigned i = 0; i < p->n; ++i) {
+		const bios_field_t *f = &p->fields[i];
+		k->visit(k, w, f);
+		if (f->kind == BIOS_FIELD_PANE && f->pane) {
+			if (depth + 1 >= BIOS_DEPTH) {
+				fault(k->s, "sub-panes deeper than the frame takes");
+			} else {
+				walk_pane(k, w, f->pane, depth + 1);
+			}
+		}
+	}
+}
+
+static void walk(walk_t *k) {
+	const bios_config_t *c = k->s->config;
+	for (unsigned i = 0; i < c->n; ++i) {
+		walk_pane(k, c->widgets[i], &c->widgets[i]->pane, 0);
+	}
+}
+
+static bool stored_kind(bios_field_kind_t kind) {
+	return kind == BIOS_FIELD_CHOICE || kind == BIOS_FIELD_TEXT || kind == BIOS_FIELD_SECRET ||
+		kind == BIOS_FIELD_ADDRESS;
+}
+
+static uint16_t field_section(const bios_widget_t *w, const bios_field_t *f) {
+	return f->section ? f->section : w->section;
+}
+
+// A stored value's bytes in RAM.
+static unsigned field_size(const bios_field_t *f) {
+	return f->kind == BIOS_FIELD_CHOICE ? 1 : f->kind == BIOS_FIELD_ADDRESS ? 4 : f->max + 1u;
+}
+
+// What is wrong with a row as the store has it, or NULL.
+static const char *field_fault(const bios_widget_t *w, const bios_field_t *f) {
+	if (!f->key) {
+		return stored_kind(f->kind) && w->section ? "a stored row without a key" : NULL;
+	}
+	if (f->key > 0x7fff) {
+		return "a key past 7FFFh";
+	}
+	if (!stored_kind(f->kind)) {
+		return "a key on a row that holds no value";
+	}
+	if (!field_section(w, f)) {
+		return "a key on a row of a widget without a section";
+	}
+	if (!w->work) {
+		return "a key on a widget without a working struct";
+	}
+	if ((f->kind == BIOS_FIELD_TEXT || f->kind == BIOS_FIELD_SECRET) && (!f->max || f->max > BIOS_TEXT_MAX)) {
+		return "a text whose max is not 1 to BIOS_TEXT_MAX";
+	}
+	if (f->kind == BIOS_FIELD_CHOICE && (!f->choice || !f->choice->n)) {
+		return "a choice without its choices";
+	}
+	if (f->offset + field_size(f) > w->size) {
+		return "a value past its widget's struct";
+	}
+	return NULL;
+}
+
+static bool section_tag_ok(uint16_t tag) {
+	return (tag & SETTINGS_LIST) && tag != 0xffff;
+}
+
+static void add_tag(bios_store_t *s, uint16_t tag) {
+	if (!tag) {
+		return;
+	}
+	if (!section_tag_ok(tag)) {
+		fault(s, "a section tag that is no section's");
+		return;
+	}
+	for (unsigned i = 0; i < s->schema.n; ++i) {
+		if (s->sections[i].tag == tag) {
+			return;
+		}
+	}
+	if (s->schema.n == BIOS_STORE_SECTIONS) {
+		fault(s, "more sections than BIOS_STORE_SECTIONS");
+		return;
+	}
+	// In the order of their tags: the platform's first, the machine's last.
+	unsigned at = s->schema.n++;
+	for (; at && s->sections[at - 1].tag > tag; --at) {
+		s->sections[at] = s->sections[at - 1];
+	}
+	s->sections[at] = (settings_section_t){.tag = tag};
+}
+
+static void visit_tags(walk_t *k, const bios_widget_t *w, const bios_field_t *f) {
+	const char *wrong = field_fault(w, f);
+	if (wrong) {
+		fault(k->s, wrong);
+	} else if (f->key) {
+		add_tag(k->s, field_section(w, f));
+	}
+}
+
+static void visit_fields(walk_t *k, const bios_widget_t *w, const bios_field_t *f) {
+	bios_store_t *s = k->s;
+	if (!f->key || field_fault(w, f) || field_section(w, f) != k->tag) {
+		return;
+	}
+	settings_section_t *sec = k->sec;
+	for (unsigned i = 0; i < sec->n; ++i) {
+		if (sec->fields[i].key == f->key) {
+			fault(s, "a key twice in a section");
+			return;
+		}
+	}
+	const unsigned used = (unsigned)(sec->fields - s->fields) + sec->n;
+	if (used == BIOS_STORE_FIELDS || sec->n == UINT8_MAX) {
+		fault(s, "more stored rows than BIOS_STORE_FIELDS");
+		return;
+	}
+	const bool text = f->kind == BIOS_FIELD_TEXT || f->kind == BIOS_FIELD_SECRET;
+	s->fields[used] = (settings_store_field_t){
+		.key = f->key,
+		.kind = f->kind == BIOS_FIELD_CHOICE ? SETTINGS_KIND_CHOICE : text ? SETTINGS_KIND_TEXT : SETTINGS_KIND_ADDRESS,
+		.max = text ? f->max : 0,
+		.offset = f->offset,
+		.values = f->kind == BIOS_FIELD_CHOICE ? f->choice->values : NULL,
+		.n_values = f->kind == BIOS_FIELD_CHOICE ? f->choice->n : 0,
+		.data = w->work,
+	};
+	++sec->n;
+	s->longest += SETTINGS_ITEM_HEADER + (text ? f->max : field_size(f));
+}
+
+const char *bios_store_init(bios_store_t *s, const bios_config_t *config) {
+	memset(s, 0, sizeof *s);
+	s->config = config;
+	s->schema.sections = s->sections;
+	if (config->machine) {
+		if (config->machine > MACHINE_TAG_MAX) {
+			fault(s, "a machine tag past MACHINE_TAG_MAX");
+		} else {
+			add_tag(s, (uint16_t)SETTINGS_SECTION_MACHINE(config->machine));
+		}
+	}
+	for (unsigned i = 0; i < config->n; ++i) {
+		add_tag(s, config->widgets[i]->section);
+	}
+	walk(&(walk_t){.s = s, .visit = visit_tags});
+	// Each section's fields one after the other in the one table.
+	settings_store_field_t *next = s->fields;
+	for (unsigned i = 0; i < s->schema.n && !s->fault; ++i) {
+		settings_section_t *sec = &s->sections[i];
+		sec->fields = next;
+		walk(&(walk_t){.s = s, .visit = visit_fields, .tag = sec->tag, .sec = sec});
+		next += sec->n;
+		s->longest += SETTINGS_ITEM_HEADER;
+	}
+	if (s->longest > SETTINGS_BODY_MAX) {
+		fault(s, "a record longer than SETTINGS_BODY_MAX");
+	}
+	return s->fault;
+}
+
+void bios_store_defaults(const bios_config_t *config) {
+	for (unsigned i = 0; i < config->n; ++i) {
+		const bios_widget_t *w = config->widgets[i];
+		if (w->defaults && w->work) {
+			w->defaults(w->work);
+		}
+	}
+}
+
+bool bios_store_load(const bios_store_t *s, const settings_slots_t *slots) {
+	bios_store_defaults(s->config);
+	// The sections have no defaults of their own: the widgets' are set.
+	return !s->fault && settings_store_load(&s->schema, slots);
+}
+
+bool bios_store_save(const bios_store_t *s, const settings_slots_t *slots) {
+	return !s->fault && settings_store_save(&s->schema, slots);
+}

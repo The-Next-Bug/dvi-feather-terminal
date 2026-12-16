@@ -575,7 +575,7 @@ static void test_display_rows(void) {
 
 // Leaving without saving, or F9, puts the colors back on the board.
 static void test_display_put_back(void) {
-	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
+	open_display(SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_800, 0, true); // the default's: F9 keeps it
 	keys(DOWN RIGHT RIGHT DOWN DOWN RIGHT DOWN RIGHT);
 	CHECK_EQ(shown_board.colors, 2);
 	CHECK(!shown_board.status);
@@ -708,6 +708,154 @@ static void test_display_no_board(void) {
 	CHECK_EQ(display_saved.display, SETTINGS_DISPLAY_800);
 }
 
+// ---- a list row (BIOS_FIELD_LIST: the widget's own choices), a row's label
+// from the widget, and what the machine needs once set-up closes (bd o62.4)
+
+static const char *const fruits[] = {"apple", "banana", "cherry"};
+static unsigned fruit, picked;
+static uint8_t after_pick;
+
+static void pick_step(bios_t *bb, const bios_widget_t *w, const bios_field_t *f, int step) {
+	(void)bb;
+	(void)w;
+	(void)f;
+	const unsigned n = (unsigned)COUNT(fruits);
+	fruit = (fruit + n + (unsigned)step) % n;
+}
+
+static void pick_info(const bios_t *bb, const bios_widget_t *w, uint8_t id, char *text, size_t n) {
+	(void)bb;
+	(void)w;
+	(void)id;
+	snprintf(text, n, "%s", fruits[fruit]);
+}
+
+static void pick_label(const bios_t *bb, const bios_widget_t *w, const bios_field_t *f, char *text, size_t n) {
+	(void)bb;
+	(void)w;
+	(void)f;
+	snprintf(text, n, "Pick %c", 'A' + (int)picked);
+}
+
+static struct {
+	char name[9];
+} pick_work;
+static char named[9];
+
+static void pick_action(bios_t *bb, const bios_widget_t *w, uint8_t id) {
+	(void)w;
+	if (id == 6) { // Return on the text row
+		strcpy(named, pick_work.name);
+		return;
+	}
+	CHECK_EQ(id, 5);
+	++picked;
+	bios_after(bb, after_pick);
+}
+
+static const bios_field_t pick_fields[] = {
+	{.kind = BIOS_FIELD_LIST, .name = "Pick", .id = 5,
+		.help = "Pick a fruit. Apples, bananas and cherries are all there is, in that order, and Left goes "
+			"back round to the cherries. Return keeps the fruit picked and names the row again, as the drives "
+			"are named, and that is all of it."},
+	{.kind = BIOS_FIELD_TEXT, .name = "Name it", .offset = 0, .max = 8, .flags = BIOS_ENTER, .id = 6},
+};
+static const bios_widget_t pick_widget = {
+	.title = "Picker",
+	.tab = BIOS_TAB_STORAGE,
+	.pane = {.fields = pick_fields, .n = COUNT(pick_fields)},
+	.step = pick_step,
+	.info = pick_info,
+	.label = pick_label,
+	.action = pick_action,
+	.work = &pick_work, // not compared (size 0)
+};
+static const bios_widget_t *const pick_widgets[] = {&pick_widget};
+static bios_config_t pick_config = {.title = "pick set-up", .widgets = pick_widgets, .n = 1};
+
+static void open_pick(uint8_t after) {
+	screen_init(&screen, 80, 7, 0);
+	fruit = picked = 0;
+	after_pick = after;
+	memset(&pick_work, 0, sizeof pick_work);
+	named[0] = '\0';
+	bios_open(&b, &pick_config, &(bios_host_t){.screen = &screen, .fg = 7, .bg = 0, .dim = 8, .bar_fg = 15,
+		.bar_bg = 4, .board = &board});
+}
+
+static void test_bios_list(void) {
+	open_pick(0);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_STORAGE);
+	CHECK(selected("Pick A"));
+	CHECK(shows("[apple]"));
+	keys(RIGHT);
+	CHECK(shows("[banana]"));
+	keys(" ");
+	CHECK(shows("[cherry]"));
+	keys(LEFT);
+	CHECK(shows("[banana]"));
+	keys(LEFT);
+	CHECK(shows("[apple]"));
+	keys(LEFT);
+	CHECK(shows("[cherry]"));
+	CHECK(!bios_changed(&b)); // the widget's own: nothing the frame compares
+	keys("\r");
+	CHECK_EQ(picked, 1u);
+	CHECK(shows("Pick B"));
+	keys(DOWN "kiwi");
+	CHECK(shows("[kiwi_]"));
+	CHECK_EQ(named[0], '\0'); // typing is not Return
+	keys("\r");
+	CHECK(strcmp(named, "kiwi") == 0); // BIOS_ENTER: Return is the action
+	CHECK_EQ(picked, 1u);
+	CHECK_EQ(escape(), BIOS_EVENT_CLOSE); // nothing for the machine
+
+	open_pick(BIOS_AFTER_RESET);
+	keys("\r");
+	CHECK_EQ(escape(), BIOS_EVENT_RESET);
+	open_pick(BIOS_AFTER_RESET);
+	keys("\r");
+	CHECK_EQ(keys(F10), BIOS_EVENT_RESET); // saved too
+	open_pick(BIOS_AFTER_COLD_BOOT);
+	keys("\r");
+	after_pick = BIOS_AFTER_RESET;
+	keys("\r");
+	CHECK_EQ(escape(), BIOS_EVENT_COLD_BOOT); // which covers the reset
+	open_pick(BIOS_AFTER_COLD_BOOT);
+	keys("\r");
+	keys(BACKTAB);
+	select_row("Restart the board");
+	CHECK_EQ(keys("\r"), BIOS_EVENT_RESTART); // which covers both
+	open_pick(0);
+	CHECK_EQ(escape(), BIOS_EVENT_CLOSE); // a new opening starts with nothing
+}
+
+// F1: the row's whole help in a box, and no more than that.
+static void test_bios_help_key(void) {
+	open_pick(0);
+	CHECK(shows("Pick a fruit."));
+	CHECK(shows("... more: F1")); // too long for its column
+	CHECK(!shows("that is all of it"));
+	CHECK(shows("F1         help"));
+	keys("\x1bOP"); // PF1, as the keyboard sends F1
+	CHECK(shows("Any key closes this."));
+	CHECK(shows("all of it."));
+	CHECK(shows(" Pick ")); // its title
+	keys(RIGHT); // closes it, and does nothing else
+	CHECK(!shows("Any key closes this."));
+	CHECK(shows("[apple]"));
+	keys("\x1b[11~"); // ESC [ 11 ~ too
+	CHECK(shows("Any key closes this."));
+	CHECK_EQ(escape(), BIOS_EVENT_NONE); // Esc only closes it
+	CHECK(!shows("Any key closes this."));
+	CHECK(shows("Pick a fruit."));
+	keys(DOWN); // a row without help
+	keys("\x1bOP");
+	CHECK(!shows("Any key closes this."));
+	CHECK(shows("No help for this row."));
+	CHECK_EQ(escape(), BIOS_EVENT_CLOSE);
+}
+
 int main(void) {
 	RUN(test_bios_tabs);
 	RUN(test_bios_choices);
@@ -720,6 +868,8 @@ int main(void) {
 	RUN(test_bios_exit);
 	RUN(test_bios_wide);
 	RUN(test_bios_widget_hooks);
+	RUN(test_bios_list);
+	RUN(test_bios_help_key);
 	RUN(test_display_rows);
 	RUN(test_display_put_back);
 	RUN(test_display_try_keep);

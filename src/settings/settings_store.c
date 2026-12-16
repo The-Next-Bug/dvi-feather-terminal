@@ -114,10 +114,15 @@ static bool choice_ok(const settings_store_field_t *f, uint8_t v) {
 	return false;
 }
 
+// Where a field's value is.
+static uint8_t *field_at(const settings_section_t *sec, const settings_store_field_t *f) {
+	return (uint8_t *)(f->data ? f->data : sec->data) + f->offset;
+}
+
 // A field's value into the struct, if it suits it.
 static void field_apply(const settings_section_t *sec, const settings_store_field_t *f, const uint8_t *v,
 	unsigned len) {
-	uint8_t *to = (uint8_t *)sec->data + f->offset;
+	uint8_t *to = field_at(sec, f);
 	switch (f->kind) {
 	case SETTINGS_KIND_CHOICE:
 		if (len == 1 && choice_ok(f, v[0])) {
@@ -212,7 +217,7 @@ static bool section_encode(const settings_section_t *sec, uint8_t *p, unsigned *
 			break;
 		}
 		last = f->key;
-		const uint8_t *v = (const uint8_t *)sec->data + f->offset;
+		const uint8_t *v = field_at(sec, f);
 		const unsigned len = f->kind == SETTINGS_KIND_CHOICE ? 1
 			: f->kind == SETTINGS_KIND_ADDRESS ? 4
 			: (unsigned)strnlen((const char *)v, f->max);

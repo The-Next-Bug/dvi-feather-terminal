@@ -131,6 +131,9 @@ bool harness_card_in(void);
 bool harness_stick_in(void);
 bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]); // hwlist_fn
 void harness_restart(void);
+// The board set-up's widgets have (bios_board_t): a program applies what it
+// read at its start through it.
+const bios_board_t *harness_bios_board(void);
 
 extern const harness_program_t terminal_program; // terminal.c
 

@@ -21,7 +21,7 @@ key esc
 absent "keyview set-up"
 
 # The Exit tab: this firmware's newer version made for this board, installed
-card FWFRANK.UF2=FIRMWARE.UF2
+card FWFRANK.UF2=/FIRMWARE.UF2
 hold ctrl+alt+del 2100
 key shift+tab
 expect "Clear all saved settings"

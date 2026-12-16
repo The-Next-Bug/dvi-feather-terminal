@@ -6,7 +6,8 @@
 # hardware found (hwlist.c, bd c0e.12.7), the shell around a guest program (shell.c: start screen, menu, update, disks, ROMs, with rompanel.c
 # and optionpanel.c, the program's own settings), and what they share:
 # the key decoder and the row drawing (panel.c, bd 3fc.3) and lists of rows
-# with their keys (panelrows.c, bd c0e.12.2). All cold: the
+# with their keys (panelrows.c, bd c0e.12.2); the set-up frame's Storage
+# widget over the drives and ROMs (w_storage.c, bd o62.4). All cold: the
 # firmware keeps them in flash.
 add_library(dvt_ui STATIC
   clockpanel.c
@@ -27,6 +28,7 @@ add_library(dvt_ui STATIC
   modempanel.c
   telnetpanel.c
   videopanel.c
+  w_storage.c
 )
 target_include_directories(dvt_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(dvt_ui PUBLIC dvt_bios_ui dvt_clock dvt_common dvt_disks dvt_input dvt_machine dvt_modem dvt_screen dvt_settings dvt_sound dvt_term)

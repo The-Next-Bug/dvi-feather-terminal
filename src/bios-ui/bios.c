@@ -249,6 +249,10 @@ void bios_release(bios_t *b) {
 	b->holder = NULL;
 }
 
+void bios_after(bios_t *b, uint8_t what) {
+	b->after |= what;
+}
+
 void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
 	bios_line_t lines[BIOS_LINES_MAX];
 	const unsigned n = view(b, lines);
@@ -591,7 +595,9 @@ static bios_event_t enter(bios_t *b, const bios_line_t *l, const bios_field_t *f
 	if (f->kind == BIOS_FIELD_ACTION && w == &exit_widget) {
 		return exit_action(b, f->id);
 	}
-	if ((f->kind == BIOS_FIELD_ACTION || (f->kind == BIOS_FIELD_CHOICE && (f->flags & BIOS_ENTER))) && w->action) {
+	if ((f->kind == BIOS_FIELD_ACTION || f->kind == BIOS_FIELD_LIST ||
+		    ((f->kind == BIOS_FIELD_CHOICE || f->kind == BIOS_FIELD_TEXT) && (f->flags & BIOS_ENTER))) &&
+		w->action) {
 		w->action(b, w, f->id);
 		settle(b);
 	} else if (f->kind == BIOS_FIELD_PANE && f->pane && b->depth + 1 < BIOS_DEPTH) {
@@ -645,6 +651,10 @@ static bios_event_t answer(bios_t *b, panel_key_t key, uint8_t c) {
 
 static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 	b->message = NULL;
+	if (b->help) {
+		b->help = NULL; // any key closes F1's box, and does nothing else
+		return BIOS_EVENT_NONE;
+	}
 	if (b->asking != BIOS_ASK_NONE) {
 		return answer(b, key, c);
 	}
@@ -679,6 +689,13 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 		return BIOS_EVENT_NONE;
 	}
 	switch (key) {
+	case PANEL_KEY_F1:
+		b->help = l ? line_field(b, l) : NULL;
+		if (b->help && !b->help->help) {
+			b->help = NULL;
+			b->message = "No help for this row.";
+		}
+		return BIOS_EVENT_NONE;
 	case PANEL_KEY_BACKTAB:
 		tab_step(b, -1);
 		return BIOS_EVENT_NONE;
@@ -707,6 +724,9 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 		if (f && f->kind == BIOS_FIELD_CHOICE && f->choice) {
 			choice_step(b, w, f, key == PANEL_KEY_LEFT ? -1 : 1);
 			changed_row(b, w, f);
+		} else if (f && f->kind == BIOS_FIELD_LIST && w->step) {
+			w->step(b, w, f, key == PANEL_KEY_LEFT ? -1 : 1);
+			settle(b);
 		}
 		return BIOS_EVENT_NONE;
 	case PANEL_KEY_BYTE:
@@ -727,6 +747,9 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 	if (f->kind == BIOS_FIELD_CHOICE && c == ' ' && f->choice) {
 		choice_step(b, w, f, 1);
 		changed_row(b, w, f);
+	} else if (f->kind == BIOS_FIELD_LIST && c == ' ' && w->step) {
+		w->step(b, w, f, 1);
+		settle(b);
 	} else if (f->kind == BIOS_FIELD_TEXT || f->kind == BIOS_FIELD_SECRET || f->kind == BIOS_FIELD_ADDRESS) {
 		text_key(b, w, f, c);
 	}
@@ -736,8 +759,14 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 static bios_event_t done(bios_t *b, bios_event_t event) {
 	if (event == BIOS_EVENT_NONE) {
 		draw_all(b);
-	} else {
-		levels_leave(b, 0); // set-up is over
+		return event;
+	}
+	levels_leave(b, 0); // set-up is over
+	if (event == BIOS_EVENT_CLOSE && (b->after & BIOS_AFTER_COLD_BOOT)) {
+		return BIOS_EVENT_COLD_BOOT;
+	}
+	if (event == BIOS_EVENT_CLOSE && (b->after & BIOS_AFTER_RESET)) {
+		return BIOS_EVENT_RESET;
 	}
 	return event;
 }
@@ -904,6 +933,19 @@ static bool value_text(const bios_t *b, const bios_line_t *l, const bios_field_t
 			w->info(b, w, f->id, text, n);
 		}
 		return false;
+	case BIOS_FIELD_LIST: {
+		char shown[SCREEN_MAX_COLS + 1] = "";
+		if (w->info) {
+			w->info(b, w, f->id, shown, sizeof shown);
+		}
+		if (why) {
+			snprintf(text, n, "%s (%s)", in_use[0] ? in_use : shown, why);
+		} else {
+			const char *note = w->note ? w->note(b, w, f) : NULL;
+			snprintf(text, n, "[%s]%s%s", shown, note ? " " : "", note ? note : "");
+		}
+		return why != NULL;
+	}
 	default:
 		return why != NULL;
 	}
@@ -937,7 +979,13 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 			screen_put(s, c, row, ' ', fg, bg);
 		}
 	}
-	put_text(b, 2, row, f->name, f->kind == BIOS_FIELD_ACTION && !value[0] ? width : BIOS_NAME_WIDTH, fg, bg, 0);
+	char name[BIOS_NAME_WIDTH + 1] = "";
+	const bios_widget_t *w = widget(b, l->widget);
+	if (w->label) {
+		w->label(b, w, f, name, sizeof name);
+	}
+	put_text(b, 2, row, name[0] ? name : f->name, f->kind == BIOS_FIELD_ACTION && !value[0] ? width : BIOS_NAME_WIDTH,
+		fg, bg, 0);
 	size_t len = strlen(value);
 	// A text too long for its place shows its end (where it is typed), a
 	// read-only one its start.
@@ -945,11 +993,12 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 	put_text(b, value_col, row, shown, value_width, dim && !selected ? h->dim : fg, bg, 0);
 }
 
-// Text wrapped at spaces into the help column from row on; returns the row
-// after it.
-static unsigned draw_wrapped(const bios_t *b, const char *text, unsigned row, unsigned last, uint8_t fg) {
-	screen_t *s = b->host.screen;
-	const unsigned col = split_col(s) + 2, width = help_width(s) - 2;
+// Text wrapped at spaces into width columns from col and row on, no
+// further than row last; returns the row after it, *cut set when some did
+// not fit. With b NULL it is only measured.
+static unsigned wrap(const bios_t *b, const char *text, unsigned col, unsigned width, unsigned row, unsigned last,
+	uint8_t fg, bool *cut) {
+	screen_t *s = b ? b->host.screen : NULL;
 	while (*text && row <= last) {
 		size_t n = strlen(text);
 		if (n > width) {
@@ -961,7 +1010,7 @@ static unsigned draw_wrapped(const bios_t *b, const char *text, unsigned row, un
 				n = width;
 			}
 		}
-		for (size_t i = 0; i < n; ++i) {
+		for (size_t i = 0; s && i < n; ++i) {
 			screen_put(s, col + (unsigned)i, row, (uint8_t)text[i], fg, b->host.bg);
 		}
 		text += n;
@@ -970,36 +1019,87 @@ static unsigned draw_wrapped(const bios_t *b, const char *text, unsigned row, un
 		}
 		++row;
 	}
+	*cut |= *text != '\0';
 	return row;
+}
+
+// The same into the help column.
+static unsigned draw_wrapped(const bios_t *b, const char *text, unsigned row, unsigned last, uint8_t fg, bool *cut) {
+	screen_t *s = b->host.screen;
+	return wrap(b, text, split_col(s) + 2, help_width(s) - 2, row, last, fg, cut);
 }
 
 static const char *const key_help[][2] = {
 	{"Tab", "next tab"}, {"Up/Down", "row"}, {"Left/Right", "change"}, {"Return", "select"},
-	{"F9", "defaults"}, {"F10", "save + exit"}, {"Esc", "back / exit"},
+	{"F1", "help"}, {"F9", "defaults"}, {"F10", "save + exit"}, {"Esc", "back / exit"},
 };
 
 static void draw_help(const bios_t *b, const bios_line_t *l) {
 	screen_t *s = b->host.screen;
 	const bios_host_t *h = &b->host;
-	const unsigned last_help = BIOS_BOX_BOTTOM - 2 - (unsigned)COUNT(key_help);
+	// The last row above the keys says when the help goes on (F1 shows it all).
+	const unsigned more_row = BIOS_BOX_BOTTOM - 2 - (unsigned)COUNT(key_help), last_help = more_row - 1;
 	unsigned row = BIOS_PANE_TOP + 1;
+	bool cut = false;
 	const bios_field_t *f = l ? line_field(b, l) : NULL;
 	if (f && f->help) {
-		row = draw_wrapped(b, f->help, row, last_help, h->fg) + 1;
+		row = draw_wrapped(b, f->help, row, last_help, h->fg, &cut) + 1;
 	}
 	if (f && widget(b, l->widget) == &exit_widget && f->id == EXIT_SAVE && b->config->save_note) {
-		row = draw_wrapped(b, b->config->save_note, row, last_help, h->fg) + 1;
+		row = draw_wrapped(b, b->config->save_note, row, last_help, h->fg, &cut) + 1;
 	}
 	if (f && (f->flags & BIOS_RESTARTS)) {
-		row = draw_wrapped(b, "Saving a change here restarts the board.", row, last_help, h->fg) + 1;
+		row = draw_wrapped(b, "Saving a change here restarts the board.", row, last_help, h->fg, &cut) + 1;
 	}
 	(void)row;
 	const unsigned col = split_col(s) + 2;
+	if (cut) {
+		put_text(b, col, more_row, "... more: F1", help_width(s) - 2, h->dim, h->bg, 0);
+	}
 	for (unsigned i = 0; i < COUNT(key_help); ++i) {
 		const unsigned r = BIOS_BOX_BOTTOM - (unsigned)COUNT(key_help) + i;
 		put_text(b, col, r, key_help[i][0], 10, h->fg, h->bg, SCREEN_ATTR_BOLD);
 		put_text(b, col + 11, r, key_help[i][1], help_width(s) - 13, h->dim, h->bg, 0);
 	}
+}
+
+// F1's box over the panes: the row's name, its whole help, how to close it.
+static void draw_help_box(const bios_t *b) {
+	if (!b->help) {
+		return;
+	}
+	screen_t *s = b->host.screen;
+	const bios_host_t *h = &b->host;
+	// As high as its text (with the restart's line), centered on the panes.
+	static const char restarts[] = "Saving a change here restarts the board.";
+	const unsigned left = 4, right = s->cols - 5u, width = right - left - 3;
+	bool cut = false;
+	unsigned lines = wrap(NULL, b->help->help, 0, width, 0, BIOS_PANE_ROWS, 0, &cut);
+	if (b->help->flags & BIOS_RESTARTS) {
+		lines = wrap(NULL, restarts, 0, width, lines + 1, BIOS_PANE_ROWS, 0, &cut);
+	}
+	const unsigned height = lines + 5 < BIOS_PANE_ROWS ? lines + 5 : BIOS_PANE_ROWS; // edges, a gap, the foot
+	const unsigned top = BIOS_PANE_TOP + (BIOS_PANE_ROWS - height) / 2, bottom = top + height - 1;
+	for (unsigned r = top; r <= bottom; ++r) {
+		const bool edge = r == top || r == bottom;
+		for (unsigned c = left; c <= right; ++c) {
+			const bool side = c == left || c == right;
+			const char g = edge && side ? (r == top ? (c == left ? 'l' : 'k') : (c == left ? 'm' : 'j'))
+				: edge ? 'q'
+				: side ? 'x'
+				: 0;
+			screen_put(s, c, r, g ? GLYPH_DEC_GRAPHICS(g) : ' ', h->fg, h->bg);
+		}
+	}
+	const char *name = b->help->name ? b->help->name : "Help";
+	put_text(b, left + 2, top, " ", 1, h->fg, h->bg, 0);
+	put_text(b, left + 3, top, name, right - left - 6, h->fg, h->bg, SCREEN_ATTR_BOLD);
+	put_text(b, left + 3 + (unsigned)strnlen(name, right - left - 6), top, " ", 1, h->fg, h->bg, 0);
+	unsigned row = wrap(b, b->help->help, left + 2, width, top + 2, bottom - 3, h->fg, &cut);
+	if (b->help->flags & BIOS_RESTARTS) {
+		wrap(b, restarts, left + 2, width, row + 1, bottom - 3, h->fg, &cut);
+	}
+	put_text(b, left + 2, bottom - 1, "Any key closes this.", width, h->dim, h->bg, 0);
 }
 
 static void draw_message(const bios_t *b) {
@@ -1046,6 +1146,7 @@ static void draw_all(bios_t *b) {
 		screen_put(s, split_col(s) - 1, BIOS_BOX_BOTTOM - 1, 'v', b->host.dim, b->host.bg);
 	}
 	draw_help(b, line < n ? &lines[line] : NULL);
+	draw_help_box(b);
 	draw_message(b);
 	if (b->holder && b->holder->draw_held) {
 		b->holder->draw_held(b, b->holder);

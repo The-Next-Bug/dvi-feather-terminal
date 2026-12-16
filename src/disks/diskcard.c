@@ -119,7 +119,7 @@ bool diskcard_text(char *text, size_t n) {
 	return true;
 }
 
-bool diskcard_format(uint8_t *buf) {
+bool diskcard_format(uint8_t *buf, sdformat_step_t step, void *ctx) {
 	uint32_t sectors;
 	if (!card_sectors(&sectors)) {
 		return false;
@@ -127,7 +127,7 @@ bool diskcard_format(uint8_t *buf) {
 	sdformat_t f;
 	sdformat_choose(sectors, &f);
 	diskcard_unmount();
-	FRESULT r = sdformat_run("", &f, buf, SCRATCH_SIZE); // 8 sectors a write
+	FRESULT r = sdformat_run("", &f, buf, SCRATCH_SIZE, step, ctx); // 8 sectors a write
 	return diskcard_mount() && r == FR_OK;
 }
 

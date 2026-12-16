@@ -307,6 +307,47 @@ run them.
 - Everything here is written to the card at once, as today. Esc does not
   undo it, and nothing is in flash.
 
+**As built (o62.4, 2026-12-16):**
+
+- **Where:** `src/ui/w_storage.c`, not `src/bios-ui`, because it stands on
+  drivepanel and romslots (dvt_disks), and those bring in the CP/M machine,
+  which bios-ui must not depend on. The shell calls `bios_storage_init`
+  with its machine's `drivepanel_program_t`. With no machine (no drives),
+  the widget is not shown.
+- **The set in use** (the last put in or saved, in RAM; at start the set
+  the drives match): when the drives or ROMs picked differ from its file,
+  Set shows `[NAME] modified`, and Return there asks, then saves them over
+  it (user, 2026-12-16). **Save as new set** is one text row: a name, then
+  Return saves (asking when the name is taken): `BIOS_ENTER` on a text row.
+  The disks pane's **Rename to** and **New blank disk** work the same way
+  (a name taken is refused there: a disk is not saved over).
+- **Picks are pending:** Left and Right on Set, a drive or a ROM slot
+  change only the picks, which are marked with a *. Return (or F10) puts
+  them in: drives mounted, ROMS.CFG written. Esc asks, and leaving without
+  saving puts the picks back. The rest (save a set, remove a set, the disks
+  on the card, Install, Format, a ROM copied from a stick) is written at
+  once.
+- **After closing:** a fixed drive changed → `BIOS_EVENT_RESET`; the ROMs
+  changed → `BIOS_EVENT_COLD_BOOT` (which covers a reset). Widgets ask for
+  these with `bios_after`, and the shell resets the machine or starts the
+  guest again.
+- **The frame's additions:** `BIOS_FIELD_LIST` (a list the widget keeps:
+  `info` shows it, `step` moves it, Return is `action`), and the `label`
+  hook (a row's name from the widget: "Drive 0", a ROM slot's name).
+- **Set files:** `ROM.<SLOT>=FILE,ADDR,ON|OFF`. drivecfg keeps every line
+  whose key has a dot when it rewrites a set, so a set renamed or saved
+  again keeps its ROM lines; `romslots_set_read`/`_write` handle them.
+- **keyview's demo** (`apps/keyview/keyview_storage.c`): DMK drives 0-3
+  (3 fixed), in `/KEYVIEW`; a slot for the Model 4's ROM (MODEL4.ROM at
+  0000H, not needed) and an optional second one. Install copies
+  `/TRS80/LDOS.DMK`, `LSDOS.DMK` and `MODEL4.ROM` (what the TRS-80
+  firmware installed) and writes the sets LDOS and LSDOS, each with its
+  disk in drive 0 and `ROM.ROM=MODEL4.ROM,,ON`. The reset and the cold boot
+  are shown as lines among the key events.
+- **Left out for now:** a ROM slot's address is not edited here (ROMS.CFG
+  by hand, or rompanel); Install does not offer to replace what is there;
+  formatting asks once.
+
 ## 2c. One settings store, tagged (user, 2026-12-15)
 
 Every firmware keeps a value of the same kind in the same place. The
@@ -615,8 +656,17 @@ record has the platform sections and C002 only.
 - **The code:** `settings_store.c` (portable, host-tested; bd o62.7.1)
   has the DVTB header itself: `record.c`'s payload length is a byte, and
   it goes with the old records. The flash is behind `settings_slots_t`
-  (read a slot, erase and write one); `nvflash`'s record grows to 1 KB
-  for it (o62.7.2).
+  (read a slot, erase and write one; `system_spare_slots` over
+  `nvflash_write_len`, 1 KB records). `bios_store.c` (bios-ui, o62.7.2)
+  makes its tables from a `bios_config_t`: a section for each widget's
+  tag (several widgets may share one; a row may name another section,
+  `bios_field_t.section`) and the machine's (`bios_config_t.machine`,
+  written even empty), checked as they are made (keys once in a section,
+  a key on every stored row, kinds and sizes, the record at its longest).
+  Until o62.7, keyview alone saves, to the spare pair
+  (`NVFLASH_PAIR_SPARE`, 3), and reads it at its start before
+  `video_init`; with no record of its own yet it starts from the
+  terminal's values.
 - **Host tests:**
   - a record round-trips;
   - another machine's section, an unknown tag, an unknown key and a bad
@@ -639,9 +689,9 @@ W, C; gfxtest's M). It names the widget and tab that take it, its store
 section and key (section 2c), the ticket that builds it, and its state:
 
 - **done:** built in bios-ui and shown by keyview (o62.2.1-o62.2.6; the
-  tour is `test/harness/keyview-tour.txt`). Saved for real only from
-  o62.7.2, and on the boards some hooks only keep the value until o62.9
-  (named in the row).
+  tour is `test/harness/keyview-tour.txt`). Saved for real by keyview
+  (o62.7.2: its record in the spare pair), and on the boards some hooks
+  only keep the value until o62.9 (named in the row).
 - **keyview:** a platform row still to build; keyview will show it (a
   demo use, a dummy card or slots where it has none of its own).
 - **machine:** the machine's own: built with its firmware's move (o62.5
@@ -707,10 +757,10 @@ Updated as each ticket lands.
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Drives: mount, make, rename, delete | D (both firmwares) | Storage | DRIVES.CFG | o62.4.1 | keyview (a dummy card) |
+| Drives: mount, make, rename, delete | D (both firmwares) | Storage | DRIVES.CFG | o62.4.1 | done (keyview's demo drives) |
 | Install built-in disks, format the card | D's I and format | Storage's actions | - | o62.4.1; o62.5, o62.8 (each firmware's disks) | keyview |
-| ROM slots, files, copy from a stick | TRS-80 M (the CP/M machine has none) | Storage: ROM slots | ROMS.CFG | o62.4.2 | keyview (dummy slots) |
-| Drive sets (save, remove, pick) with ROM lines | D's sets (drives only) | Storage: Set | SETS/*.SET | o62.4.3 | keyview |
+| ROM slots, files, copy from a stick | TRS-80 M (the CP/M machine has none) | Storage: ROM slots (no address editing yet) | ROMS.CFG | o62.4.2 | done (keyview's demo slots) |
+| Drive sets (save, remove, pick) with ROM lines | D's sets (drives only) | Storage: Set | SETS/*.SET | o62.4.3 | done (keyview) |
 
 ### The terminal's machine (Z80_CPM `C001`): o62.5
 
@@ -861,9 +911,13 @@ cold code in the firmware: `*libdvt_bios_ui.a:*` in the ld patterns).
   rows ...), filled in by `src/system/bios_board.c` on the RP2350 and by
   the host harness in tests. The existing panels' logic is used where it
   fits (fwpanel, hwlist, displayask, drivepanel, rompanel, wifimodem).
-- **The keys:** panel.c's decoder, extended with Shift+Tab (ESC [ Z) and
-  F9 (ESC [ 20 ~), used by bios-ui while the old screens still are; it
-  moves into bios-ui when they go.
+- **The keys:** panel.c's decoder, extended with Shift+Tab (ESC [ Z),
+  F9 (ESC [ 20 ~) and F1 (ESC O P, ESC [ 11 ~), used by bios-ui while the
+  old screens still are; it moves into bios-ui when they go.
+- **F1** (user, 2026-12-16): the help column holds about ten lines; help
+  longer than that ends in "... more: F1", and F1 shows the row's whole help
+  in a box over the panes, as high as its text. Any key closes it and does
+  nothing else.
 - **A firmware's own widgets** are written in the program
   (`apps/<name>/*_widgets.c`) against the same `bios_widget_t`.
 - `shell.c` keeps the start screen, the boot window, the card and the
@@ -896,9 +950,9 @@ cold code in the firmware: `*libdvt_bios_ui.a:*` in the ld patterns).
 ## 6. Steps (beads under o62), glass back (user, 2026-12-15)
 
 Every common piece of hardware is set up in the test bed, keyview, before
-any other firmware moves (user, 2026-12-15). Until step 5, keyview's
-F10 keeps the working structs in RAM only and says "not stored yet"
-(nothing written to flash, as keyview does today).
+any other firmware moves (user, 2026-12-15). keyview's F10 writes its
+record to the spare pair (o62.7.2) until step 5 moves every firmware to
+pair 0.
 
 1. **bios-ui: the frame, the API and the core structures** (o62.1;
    section 4). The tabs, panes, help, foot, messages, dialogs, keys and
@@ -916,7 +970,9 @@ F10 keeps the working structs in RAM only and says "not stored yet"
    `line_use_t` list (keyview has none).
 4. **The Storage widget, in keyview** (o62.4; section 2b): sets with
    their ROM lines, drives and ROM slots in one pane, over the card
-   (written at once, as now); keyview gets a demo slot list.
+   (written at once, as now); keyview gets a demo slot list. Done
+   2026-12-16 (as built: section 2b), hardware-checked by the user the same
+   day (`bios-test-plan.md`, with o62.7.2's).
 5. **The DVTB store, and today's data mapped in** (o62.7; section 2c):
    the widgets' structs become the sections, each field gets its key; the
    record in the terminal's pair, machine tags, dropping what a firmware
@@ -939,6 +995,23 @@ F10 keeps the working structs in RAM only and says "not stored yet"
 
 The third firmware is then only its Machine widgets and the list of
 platform widgets it takes.
+
+**Tickets, re-planned 2026-12-16 (user):** an epic per firmware, each
+moving its settings to DVTB, its set-up to the frame, updating its own guide
+pages and removing what only it used; shared old code goes in a clean-up
+epic once all have moved.
+
+| Epic | Tickets |
+|---|---|
+| o62.7 Platform: the shared store | .3 DVTB in pair 0, keyview off the spare pair; .4 first start, Clear all; .5 system_start through bios_store |
+| o62.9 Platform: board hooks on the RP2350 | .1 Display; .2 Clock and Sound; .3 Diagnostics and Exit; .4 Line (after o62.3.4). Storage needs none |
+| o62.8 TRS-80 | .1 settings; .2 Machine tab; .3 Storage with ROMs, Install's sets; .4 Line uses; .5 debug, USB log, clock; .6 retire its menu; .7 tests, guide |
+| o62.11 gfxtest | one ticket: GFXT -> C004, its mode, the tour |
+| o62.5 Terminal | .1 settings; .2 Terminal and CP/M widgets; .3 Line uses; .4 Storage, CP/M Install; .5 opening, host bytes, demo; .6 SRAM; .7 retire its SET-UP; .8 tests, guide |
+| o62.12 Clean-up | .1 old panels, the shell's menu; .2 old settings (DVTS, settings_fields, system_record_t); .3 the key decoder into bios-ui; o62.6 the final docs sweep |
+
+Dependencies are between tickets, never on epics (a blocked parent hides its
+children from bd ready).
 
 ## 7. Decisions and open questions
 

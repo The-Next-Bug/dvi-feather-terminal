@@ -5,7 +5,7 @@
 # without saving.
 machine keyview
 board frankless
-card FWFRANK.UF2=FIRMWARE.UF2
+card FWFRANK.UF2=/FIRMWARE.UF2
 
 key return
 hold ctrl+alt+del 2100
@@ -60,6 +60,45 @@ key return
 shot tour-clock-date
 key esc
 expect "The clock is as it was."
+
+# Storage: the drives and ROM slots, and the sub-panes (a set and the
+# disks are keyview-storage.txt's)
+key tab
+expect " Storage "
+expect "Set                      [no sets]"
+expect "Drive 0"
+expect "Drive 3"
+expect "The Model 4's ROM"
+expect "A second ROM"
+expect "Save as new set"
+shot tour-storage
+expect "... more: F1"
+key f1
+expect "Any key closes this."
+expect "Return saves them over it."
+shot tour-storage-help
+key f1
+absent "Any key closes this."
+expect "[no sets]"
+key up
+key return
+expect "Install the built-in disks"
+expect "Format the card"
+expect "Look at the card again"
+shot tour-storage-card
+key esc
+key up
+key return
+expect "On the stick             - (no USB stick)"
+shot tour-storage-stick
+key esc
+key up
+key return
+expect "Disks on the card"
+expect "New blank disk"
+expect "Rename to"
+shot tour-storage-disks
+key esc
 
 # Diagnostics: the USB log, and the hardware found in its sub-pane
 key tab

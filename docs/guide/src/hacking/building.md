@@ -319,7 +319,9 @@ across the top, a pane of rows under each, the help for the selected row
 and the keys on the right, as a PC BIOS has it. **Tab** and **Shift+Tab**
 change tabs, **Up** and **Down** rows, **Left**, **Right** and **Space** a
 choice, **Return** runs an action or opens a sub-pane, **Esc** goes back
-(and leaves, asking first if something changed), **F9** loads the
+(and leaves, asking first if something changed), **F1** shows the
+selected row's whole help in a box (help too long for its column ends in
+"... more: F1"; any key closes the box), **F9** loads the
 defaults and **F10** saves and leaves. It has the **Main** tab (the
 firmware, its version and board, the date and time, a summary of the
 hardware), **Display** (the display mode, Colors,
@@ -333,14 +335,27 @@ the mode, the status line and blanking are only values so far, bd o62.9),
 **Return** and written to the RTC chip as SET-UP's Clock panel does, which
 chip keeps them, or none on the Sock, and the status line's clock; the
 Sound's levels, heard at once, on a board with a DAC only),
+**Storage** (a demo machine's drives and ROMs on the card, in `/KEYVIEW`:
+the drive sets, drives 0-3, of which 3 is fixed, the Model 4's ROM slot
+and a second one; Left and Right pick, marked with a *, and **Return** or
+**F10** puts the picks in; once the drives or ROMs differ from the set in
+use, Set says modified and **Return** there saves them over it; **Save as
+new set** takes a name, and **Return** saves; sub-panes for the disks on the card, ROM files
+from a USB stick, and the card: **Install** copies `LDOS.DMK`,
+`LSDOS.DMK` and `MODEL4.ROM` from the TRS-80's `/TRS80` and writes the
+sets LDOS and LSDOS with that ROM, and **Format** erases the card; when
+set-up closes, a line among the events says the machine would reset (a
+disk in the fixed drive changed) or boot cold (its ROMs changed)),
 **Diagnostics** (the USB log, and the hardware found, as the start screen
 lists it, in a sub-pane that Up and Down scroll) and
 **Exit** (save, discard, defaults,
 restart the board, clear all saved settings, which is only a restart until
-the settings store comes, and **Update the firmware**: the update as a
+the settings store is everyone's, and **Update the firmware**: the update as a
 sub-pane, the same as the start screen's U); the platform's widgets are
-added to it one by one. Its saves keep the changes until it restarts:
-nothing is written to flash yet.
+added to it one by one. **F10** writes keyview's settings to flash, to a
+pair of sectors of its own (the spare pair), never the terminal's; it
+starts with them, its display mode too. Until the first save it starts with
+the defaults (800x600), not the terminal's settings.
 
 The keys are routed by `src/input/keyroute.c`, which a program that runs
 a guest (an emulated machine) shares: it gives the key events either to

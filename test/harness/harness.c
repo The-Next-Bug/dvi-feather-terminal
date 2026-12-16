@@ -288,6 +288,10 @@ static const bios_board_t host_bios = {
 	.status_debug = look_debug, .usb_log = look_usb_log,
 };
 
+const bios_board_t *harness_bios_board(void) {
+	return &host_bios;
+}
+
 static const shell_platform_t host = {
 	.now = harness_ms, .keyboards = keyboards, .stick = harness_stick_in, .card_info = card_info, .card_pins = "the host",
 	.hardware = harness_hardware,
@@ -639,12 +643,13 @@ static bool copy_file(const char *word, const char *dir) {
 	const char *equals = strchr(word, '=');
 	snprintf(name, sizeof name, "%.*s", equals ? (int)(equals - word) : (int)strlen(word), word);
 	snprintf(from, sizeof from, "%s/%s", options->files ? options->files : machine->files, name);
-	snprintf(to, sizeof to, "%s/%s", dir, equals ? equals + 1 : word);
+	const bool absolute = equals && equals[1] == '/'; // NAME=/PATH: there, not in the machine's directory
+	snprintf(to, sizeof to, "%s/%s", absolute ? "" : dir, absolute ? equals + 2 : equals ? equals + 1 : word);
 	FILE *in = fopen(from, "rb");
 	if (!in) {
 		return fail("%s: %s", from, strerror(errno));
 	}
-	for (char *slash = to + strlen(dir) + 1; (slash = strchr(slash, '/')) != NULL; ++slash) {
+	for (char *slash = to + (absolute ? 0 : strlen(dir)) + 1; (slash = strchr(slash, '/')) != NULL; ++slash) {
 		*slash = '\0';
 		f_mkdir(to);
 		*slash = '/';
@@ -694,7 +699,7 @@ static bool do_card(char **words, unsigned n) {
 	}
 	const char *dir = ""; // a program's files
 	bool ok = format_volume(0, "", CARD_SECTORS, FM_FAT32, &card_fs);
-	if (!machine->program && machine->disks) { // keyview has no drives
+	if (!machine->program && machine->disks) { // a machine in the shell with drives
 		if (!on) {
 			drives_init(machine->disks);
 		}

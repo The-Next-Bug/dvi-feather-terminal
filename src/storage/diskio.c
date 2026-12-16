@@ -10,6 +10,7 @@
 #include "led.h"
 #include "rtc.h"
 #include "sdcard.h"
+#include "sdformat.h"
 #include "usbmsc.h"
 
 DSTATUS disk_status(BYTE pdrv) {
@@ -45,6 +46,9 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count) {
 
 DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
 	led_activity();
+	if (sdformat_wrote) {
+		sdformat_wrote(count); // a format's progress
+	}
 	if (pdrv == 0) {
 		return sdcard_disk_write(buff, sector, count);
 	}

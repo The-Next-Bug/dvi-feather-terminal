@@ -23,6 +23,8 @@ static panel_key_t final_key(uint8_t final, uint8_t param) {
 		return PANEL_KEY_END;
 	case 'Z':
 		return PANEL_KEY_BACKTAB;
+	case 'P':
+		return PANEL_KEY_F1;
 	case '~':
 		switch (param) {
 		case 1:
@@ -39,6 +41,8 @@ static panel_key_t final_key(uint8_t final, uint8_t param) {
 			return PANEL_KEY_PAGE_UP;
 		case 6:
 			return PANEL_KEY_PAGE_DOWN;
+		case 11:
+			return PANEL_KEY_F1;
 		case 20:
 			return PANEL_KEY_F9;
 		case 21:

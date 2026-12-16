@@ -403,6 +403,31 @@ static void test_store_too_big(void) {
 	CHECK(valid(flash[0]));
 }
 
+// A section whose fields are in two structs (field data, as bios_store.c
+// makes them for widgets sharing a section), without defaults of its own.
+static void test_store_field_data(void) {
+	static machine_t a, b;
+	const settings_store_field_t fields[] = {
+		{.key = 0x01, .kind = SETTINGS_KIND_CHOICE, .offset = offsetof(machine_t, speed), .values = speeds,
+			.n_values = 3, .data = &a},
+		{.key = 0x02, .kind = SETTINGS_KIND_CHOICE, .offset = offsetof(machine_t, speed), .values = speeds,
+			.n_values = 3, .data = &b},
+	};
+	const settings_section_t sections[] = {{SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW), fields, 2, NULL, NULL}};
+	const settings_schema_t schema = {sections, 1};
+	erase();
+	a.speed = 2;
+	b.speed = 8;
+	CHECK(settings_store_save(&schema, &slots));
+	a.speed = b.speed = 4;
+	CHECK(settings_store_load(&schema, &slots));
+	CHECK_EQ(a.speed, 2);
+	CHECK_EQ(b.speed, 8);
+	erase();
+	CHECK(!settings_store_load(&schema, &slots)); // no defaults: left as they were
+	CHECK_EQ(a.speed, 2);
+}
+
 int main(void) {
 	RUN(test_store_round_trip);
 	RUN(test_store_other_machine);
@@ -412,5 +437,6 @@ int main(void) {
 	RUN(test_store_torn);
 	RUN(test_store_wrap);
 	RUN(test_store_too_big);
+	RUN(test_store_field_data);
 	return tests_done();
 }

@@ -25,6 +25,7 @@
 #include "ff.h"
 #include "record.h"
 #include "settings.h"
+#include "settings_store.h"
 #include "video_mode.h"
 
 // A program's own settings (bd c0e.2), apart from the terminal's, which
@@ -111,6 +112,10 @@ bool system_settings_store(const settings_t *s);
 
 // Save the record system_start was given, likewise.
 bool system_record_store(void);
+
+// The settings store's slots (settings_store.h, bd o62.7.2) over a pair of
+// flash sectors (nvflash.h's NVFLASH_PAIR_*); a 1 KB record each.
+extern const settings_slots_t system_spare_slots; // NVFLASH_PAIR_SPARE: keyview's until bd o62.7
 
 // ---- the main loop's services ----
 

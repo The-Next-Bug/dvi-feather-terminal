@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "bios_widgets.h"
 #include "keyview_bios.h"
+#include "keyview_storage.h"
 #include "palette.h"
 #include "model4.h"
 #include "raster.h"
@@ -176,19 +177,46 @@ static void keyview_head(void) {
 		PALETTE_BACKGROUND);
 }
 
-// What keyview reads at its start: nothing is stored yet (bd o62.7.2), so the
-// defaults, in the mode the board has.
+// keyview's settings store (bd o62.7.2): its two flash slots, in RAM, kept
+// across a restart, erased on a new board.
+static uint8_t keyview_flash[SETTINGS_STORE_SLOTS][SETTINGS_RECORD_MAX];
+
+static const uint8_t *keyview_read(void *ctx, unsigned slot) {
+	(void)ctx;
+	return keyview_flash[slot];
+}
+
+static bool keyview_write(void *ctx, unsigned slot, const uint8_t *rec) {
+	(void)ctx;
+	memcpy(keyview_flash[slot], rec, SETTINGS_RECORD_MAX);
+	return true;
+}
+
+static const settings_slots_t keyview_slots = {.read = keyview_read, .write = keyview_write};
+
+// What keyview reads at its start, as on a board (apps/keyview/keyview.c):
+// its record, else the defaults (800x600); then its Display shown.
 static void keyview_power_on(bool new_board) {
-	(void)new_board;
-	bios_display_defaults(&bios_display);
-	bios_display.display = harness_display();
-	bios_clock_defaults(&bios_clock);
-	bios_sound_defaults(&bios_sound);
-	bios_diag_defaults(&bios_diag);
+	if (new_board) {
+		memset(keyview_flash, 0xff, sizeof keyview_flash);
+	}
+	keyview_bios_load(&keyview_slots);
+	const bios_board_t *board = harness_bios_board();
+	board->video_mode(bios_display.display);
+	board->colors(bios_display.colors, bios_display.palette);
+	board->status_line(bios_display.status_line);
+}
+
+// What the demo machine would have done, as a line among the events.
+static void keyview_said(const char *what) {
+	screen_t *s = harness_screen();
+	screen_scroll_up(s, KEYVIEW_FIRST_ROW, KEYVIEW_LAST_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_puts(s, 0, KEYVIEW_LAST_ROW, what, PALETTE_TEXT, PALETTE_BACKGROUND);
 }
 
 static void keyview_switch_on(uint64_t (*clock_us)(void)) {
 	(void)clock_us;
+	keyview_machine_said = keyview_said;
 	keyview_head();
 }
 
@@ -208,7 +236,9 @@ static void keyview_key(void *ctx, const key_event_t *ev) {
 
 static const harness_machine_t keyview = {
 	.name = "keyview",
-	.files = HARNESS_FILES, // the firmware files (FW*.UF2)
+	.files = HARNESS_FILES, // the firmware files (FW*.UF2), the ROM
+	.machine = &keyview_machine, // its demo drives and ROMs (keyview_storage.h)
+	.disks = &keyview_disks,
 	.power_on = keyview_power_on,
 	.start = keyview_switch_on,
 	.run = keyview_run,

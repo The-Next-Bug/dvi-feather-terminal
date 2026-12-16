@@ -29,6 +29,7 @@ typedef enum {
 	PANEL_KEY_DELETE,    // ESC [ 3 ~
 	PANEL_KEY_PAGE_UP,   // ESC [ 5 ~
 	PANEL_KEY_PAGE_DOWN, // ESC [ 6 ~
+	PANEL_KEY_F1,        // ESC O P (PF1, as the keyboard sends it), ESC [ 11 ~
 	PANEL_KEY_F9,        // ESC [ 20 ~
 	PANEL_KEY_F10,       // ESC [ 21 ~
 	PANEL_KEY_BACKTAB,   // ESC [ Z: Shift+Tab

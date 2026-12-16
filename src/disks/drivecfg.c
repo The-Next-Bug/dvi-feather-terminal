@@ -73,22 +73,60 @@ unsigned drives_list(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 }
 
 // DRIVES.CFG and the sets: a line a drive, its label first: A=NAME (A= for
-// none).
+// none). A set may have other lines too, whose key has a dot (ROM.MAIN=...,
+// romslots.h): they are another part's, and kept as they are when its
+// drives are written again.
 #define LINE_MAX_LEN (DRIVES_LABEL_MAX + 1 + DRIVES_NAME_MAX + 2)
 
-static bool write_drives(const char *path, const char images[DRIVES][DRIVES_NAME_MAX + 1]) {
-	FIL f;
-	if (f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
-		return false;
-	}
-	char text[DRIVES * LINE_MAX_LEN + 1] = "";
+// A set's text being read or written, and its old one being kept: static,
+// as core 0's stack is small (cold code, never two at once).
+static char set_text[2][DRIVES_SET_TEXT + 1];
+
+// Whether a line's key (before its '=') has a dot: another part's line.
+static bool others_line(const char *line, size_t len) {
+	const char *equals = memchr(line, '=', len);
+	return equals && memchr(line, '.', (size_t)(equals - line)) != NULL;
+}
+
+// Write the drives' lines, and after them the lines of others that path
+// has now (keep).
+static bool write_drives_keeping(const char *path, const char images[DRIVES][DRIVES_NAME_MAX + 1], bool keep) {
+	char *text = set_text[0];
+	text[0] = '\0';
 	for (unsigned d = 0; d < drives_count(); ++d) {
 		size_t n = strlen(text);
-		snprintf(text + n, sizeof text - n, "%s=%s\r\n", drives_slot(d)->label, images[d]);
+		snprintf(text + n, DRIVES_SET_TEXT + 1 - n, "%s=%s\r\n", drives_slot(d)->label, images[d]);
+	}
+	FIL f;
+	if (keep && f_open(&f, path, FA_READ) == FR_OK) {
+		char *old = set_text[1];
+		UINT got = 0;
+		f_read(&f, old, DRIVES_SET_TEXT, &got);
+		f_close(&f);
+		old[got] = '\0';
+		size_t n = strlen(text);
+		for (const char *p = old; *p;) {
+			size_t len = strcspn(p, "\r\n");
+			if (len && others_line(p, len) && n + len + 2 <= DRIVES_SET_TEXT) {
+				memcpy(text + n, p, len);
+				n += len;
+				memcpy(text + n, "\r\n", 3);
+				n += 2;
+			}
+			p += len;
+			p += strspn(p, "\r\n");
+		}
+	}
+	if (f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
+		return false;
 	}
 	UINT written;
 	bool ok = f_write(&f, text, (UINT)strlen(text), &written) == FR_OK && written == strlen(text);
 	return f_close(&f) == FR_OK && ok;
+}
+
+static bool write_drives(const char *path, const char images[DRIVES][DRIVES_NAME_MAX + 1]) {
+	return write_drives_keeping(path, images, false);
 }
 
 // The text without the blanks around it.
@@ -125,9 +163,9 @@ static bool read_drives(const char *path, char images[DRIVES][DRIVES_NAME_MAX + 
 	if (f_open(&f, path, FA_READ) != FR_OK) {
 		return false;
 	}
-	char text[DRIVES * (LINE_MAX_LEN + 6) + 64];
+	char *text = set_text[0];
 	UINT n = 0;
-	f_read(&f, text, sizeof text - 1, &n);
+	f_read(&f, text, DRIVES_SET_TEXT, &n);
 	f_close(&f);
 	text[n] = '\0';
 	for (char *p = strtok(text, "\r\n"); p; p = strtok(NULL, "\r\n")) {
@@ -189,7 +227,7 @@ bool drives_set_name_ok(const char *set) {
 	return true;
 }
 
-static bool set_path(char path[DRIVES_PATH_MAX], const char *set) {
+bool drives_set_path(char path[DRIVES_PATH_MAX], const char *set) {
 	if (!drives_set_name_ok(set)) {
 		return false;
 	}
@@ -205,12 +243,12 @@ unsigned drives_sets(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 
 bool drives_set_read(const char *set, char images[DRIVES][DRIVES_NAME_MAX + 1]) {
 	char path[DRIVES_PATH_MAX];
-	return set_path(path, set) && read_drives(path, images);
+	return drives_set_path(path, set) && read_drives(path, images);
 }
 
 bool drives_set_write(const char *set, const char images[DRIVES][DRIVES_NAME_MAX + 1]) {
 	char path[DRIVES_PATH_MAX];
-	if (!set_path(path, set)) {
+	if (!drives_set_path(path, set)) {
 		return false;
 	}
 	char dir[DRIVES_PATH_MAX];
@@ -219,12 +257,12 @@ bool drives_set_write(const char *set, const char images[DRIVES][DRIVES_NAME_MAX
 	if (r != FR_OK && r != FR_EXIST) {
 		return false;
 	}
-	return write_drives(path, images);
+	return write_drives_keeping(path, images, true);
 }
 
 bool drives_set_remove(const char *set) {
 	char path[DRIVES_PATH_MAX];
-	return set_path(path, set) && f_unlink(path) == FR_OK;
+	return drives_set_path(path, set) && f_unlink(path) == FR_OK;
 }
 
 // ---- removing and renaming images (bd ajr) ----

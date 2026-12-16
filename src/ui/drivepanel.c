@@ -232,6 +232,8 @@ static drivepanel_action_t disks_cursor_key(drivepanel_t *p, panel_key_t key) {
 	return DRIVEPANEL_REDRAW;
 }
 
+static void step_set(drivepanel_t *p, int dir);
+
 static bool chosen_elsewhere(const drivepanel_t *p, unsigned drive, int image) {
 	for (unsigned d = 0; d < DRIVES; ++d) {
 		if (d != drive && p->choice[d] == image) {
@@ -254,6 +256,17 @@ static void step(drivepanel_t *p, int dir) {
 	}
 	p->choice[p->drive] = at - 1;
 	match_set(p);
+}
+
+void drivepanel_step_drive(drivepanel_t *p, unsigned drive, int dir) {
+	if (drive < DRIVES) {
+		p->drive = drive;
+		step(p, dir);
+	}
+}
+
+void drivepanel_step_set(drivepanel_t *p, int dir) {
+	step_set(p, dir);
 }
 
 // The next set's images for the drives.
@@ -662,6 +675,22 @@ void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress) 
 	}
 }
 
+// A format's progress, as a blank disk's, in its own words.
+static void format_step(void *ctx, uint32_t done, uint32_t total) {
+	write_t *c = ctx;
+	unsigned percent = (unsigned)((uint64_t)done * 100 / total);
+	if (c->progress->busy) {
+		c->progress->busy();
+	}
+	if (percent != c->percent) {
+		c->percent = percent;
+		snprintf(c->p->message_buf, sizeof c->p->message_buf, "Formatting %s: %u%%", c->name, percent);
+		if (c->progress->show) {
+			c->progress->show(c->p);
+		}
+	}
+}
+
 void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress) {
 	uint8_t *buf = scratch_acquire();
 	p->message = p->message_buf;
@@ -669,11 +698,8 @@ void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress) {
 		snprintf(p->message_buf, sizeof p->message_buf, "Not formatted: busy");
 		return;
 	}
-	snprintf(p->message_buf, sizeof p->message_buf, "Formatting (a large card takes a while)...");
-	if (progress->show) {
-		progress->show(p);
-	}
-	bool ok = p->program->format(buf);
+	write_t c = {p, progress, "the card", 101};
+	bool ok = p->program->format(buf, format_step, &c);
 	scratch_release(buf);
 	p->restart = true;
 	reopen(p);

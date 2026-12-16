@@ -89,6 +89,99 @@ static void read_line(char *line, romslot_choice_t choices[ROMSLOTS_MAX]) {
 // Twice what a line we write takes.
 #define CONFIG_TEXT (ROMSLOTS_MAX * 64)
 
+// A slot's line as written: LABEL=FILE,ADDRESS,ON, the address empty where it
+// is the slot's own.
+static size_t write_line(char *text, size_t size, const char *prefix, unsigned i, const romslot_choice_t *c) {
+	char address[12] = "";
+	if (c->address != config->slots[i].address) {
+		snprintf(address, sizeof address, "%04lX", (unsigned long)c->address);
+	}
+	int n = snprintf(text, size, "%s%s=%s,%s,%s\r\n", prefix, config->slots[i].label, c->file, address,
+		c->on ? "ON" : "OFF");
+	return n < 0 ? 0 : (size_t)n < size ? (size_t)n : size - 1;
+}
+
+// A set file's text, read and written: static, as core 0's stack is small.
+static char set_text[DRIVES_SET_TEXT + 1];
+
+// Whether a line starts with the set's ROM prefix (in capitals or not).
+static bool rom_line(const char *line) {
+	for (const char *p = ROMSLOTS_SET_PREFIX; *p; ++p, ++line) {
+		if (toupper((unsigned char)*line) != *p) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool romslots_set_read(const char *set, romslot_choice_t choices[ROMSLOTS_MAX]) {
+	char path[DRIVES_PATH_MAX];
+	FIL f;
+	romslots_defaults(choices);
+	if (!config || !drives_set_path(path, set) || f_open(&f, path, FA_READ) != FR_OK) {
+		return false;
+	}
+	UINT n = 0;
+	f_read(&f, set_text, DRIVES_SET_TEXT, &n);
+	f_close(&f);
+	set_text[n] = '\0';
+	bool any = false;
+	for (char *p = set_text; *p;) {
+		char *line = p;
+		p += strcspn(p, "\r\n");
+		if (*p) {
+			*p++ = '\0';
+		}
+		if (rom_line(line)) {
+			any = true;
+			read_line(line + sizeof ROMSLOTS_SET_PREFIX - 1, choices);
+		}
+	}
+	return any;
+}
+
+bool romslots_set_write(const char *set, const romslot_choice_t choices[ROMSLOTS_MAX]) {
+	char path[DRIVES_PATH_MAX];
+	if (!config || !drives_set_path(path, set)) {
+		return false;
+	}
+	FIL f;
+	size_t n = 0;
+	if (f_open(&f, path, FA_READ) == FR_OK) { // its other lines first, as they are
+		UINT got = 0;
+		f_read(&f, set_text, DRIVES_SET_TEXT, &got);
+		f_close(&f);
+		set_text[got] = '\0';
+		for (size_t at = 0; at < got;) {
+			size_t len = strcspn(set_text + at, "\r\n");
+			if (len && !rom_line(set_text + at)) {
+				memmove(set_text + n, set_text + at, len);
+				n += len;
+				set_text[n++] = '\r';
+				set_text[n++] = '\n';
+			}
+			at += len;
+			at += strspn(set_text + at, "\r\n");
+		}
+	} else {
+		char dir[DRIVES_PATH_MAX];
+		snprintf(dir, sizeof dir, "%s/SETS", drives_dir());
+		FRESULT r = f_mkdir(dir);
+		if (r != FR_OK && r != FR_EXIST) {
+			return false;
+		}
+	}
+	for (unsigned i = 0; i < config->n && n < DRIVES_SET_TEXT; ++i) {
+		n += write_line(set_text + n, DRIVES_SET_TEXT + 1 - n, ROMSLOTS_SET_PREFIX, i, &choices[i]);
+	}
+	UINT written;
+	if (f_open(&f, path, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
+		return false;
+	}
+	bool ok = f_write(&f, set_text, (UINT)n, &written) == FR_OK && written == n;
+	return f_close(&f) == FR_OK && ok;
+}
+
 void romslots_read(romslot_choice_t choices[ROMSLOTS_MAX]) {
 	char path[DRIVES_PATH_MAX];
 	FIL f;
@@ -122,12 +215,7 @@ bool romslots_write(const romslot_choice_t choices[ROMSLOTS_MAX]) {
 		if (strcmp(c->file, d->file) == 0 && c->address == d->address && c->on == d->on) {
 			continue;
 		}
-		char address[12] = "";
-		if (c->address != d->address) {
-			snprintf(address, sizeof address, "%04lX", (unsigned long)c->address);
-		}
-		n += (size_t)snprintf(text + n, sizeof text - n, "%s=%s,%s,%s\r\n", config->slots[i].label, c->file, address,
-			c->on ? "ON" : "OFF");
+		n += write_line(text + n, sizeof text - n, "", i, c);
 	}
 	config_path(path);
 	if (!n) {

@@ -26,6 +26,8 @@ expect "Display mode"
 key tab
 expect "Status line clock"
 key tab
+expect "Drives and ROMs"
+key tab
 expect "USB log"
 key tab
 expect "Save changes and exit"
@@ -100,7 +102,7 @@ absent "Y / N"
 expect "Install it and restart"
 
 # On both the card and the stick: the user picks
-card FWNOUPD.UF2=FIRMWARE.UF2
+card FWNOUPD.UF2=/FIRMWARE.UF2
 key down
 expect "Look again"
 key return
@@ -115,7 +117,7 @@ key esc
 expect "Update the firmware"
 
 # Writing it fails: said, nothing changed
-card FWFAIL.UF2=FIRMWARE.UF2
+card FWFAIL.UF2=/FIRMWARE.UF2
 unplug
 key return
 expect "harness v2"
@@ -127,7 +129,7 @@ shot keyview-update-failed
 key esc
 
 # This firmware's newer version, installed: the board restarts
-card FWSAME.UF2=FIRMWARE.UF2
+card FWSAME.UF2=/FIRMWARE.UF2
 unplug
 key return
 expect "harness v1"
@@ -146,7 +148,8 @@ expect "keyview set-up"
 key tab
 expect " Display "
 expect "Display mode"
-expect "[1024x600]"
+expect "[800x600]"
+expect "on the host  800x600"
 expect "Status line"
 shot keyview-display
 key down
@@ -154,33 +157,33 @@ key right
 expect "[green]"
 key up
 key right
-expect "[800x600] not applied"
+expect "[640x480] not applied"
 expect "Apply now"
 shot keyview-display-green
 key return
-absent "Display: 800x600"
+absent "Display: 640x480"
 key f10
 expect "Display mode: Apply now, or set it back, before saving."
 expect "keyview set-up"
 key down
 key return
 run 1000
-expect "Display: 800x600"
-expect "Back to 1024x600 in"
-expect "on the host  800x600"
+expect "Display: 640x480"
+expect "Back to 800x600 in"
+expect "on the host  640x480"
 shot keyview-display-ask
 key space
 expect "Kept: F10 saves it."
-absent "Display: 800x600"
+absent "Display: 640x480"
 absent "Apply now"
 key right
 key down
 key return
-expect "Display: 640x480"
+expect "Display: 720x400"
 run 21000
 expect "No key came: back in the mode before."
-expect "on the host  800x600"
-expect "[800x600]"
+expect "on the host  640x480"
+expect "[640x480]"
 key f10
 absent "keyview set-up"
 
@@ -281,5 +284,27 @@ expect "Board               simulated on the host"
 shot keyview-hardware
 key esc
 expect "USB log"
+key esc
+absent "keyview set-up"
+
+# Saved for real (bd o62.7.2): the Display saved above (640x480, green; the
+# default is 800x600) comes back after a restart, read from the settings
+# store's record
+hold ctrl+alt+del 2100
+key shift+tab
+expect "Restart the board"
+key down
+key down
+key down
+key return
+expect "The machine starts in"
+key return
+expect "on the host  640x480"
+hold ctrl+alt+del 2100
+key tab
+expect "[640x480]"
+expect "[green]"
+expect "[shown]"
+shot keyview-saved
 key esc
 absent "keyview set-up"

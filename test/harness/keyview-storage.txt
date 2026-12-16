@@ -1,0 +1,265 @@
+# keyview's Storage tab (bd o62.4): its demo drives and ROMs
+# (apps/keyview/keyview_storage.h) on a card with the TRS-80's ROM in /TRS80
+# and three blank disks: Install, the default sets LDOS and LSDOS with the
+# Model 4's ROM, drives picked and put in, a set saved and removed, the disks
+# renamed, made and deleted, a ROM copied from a stick, and what the machine
+# is told when set-up closes.
+machine keyview
+card MODEL4.ROM=/TRS80/MODEL4.ROM
+disk 0 LDOS 40x1
+disk 2 LSDOS 40x1
+disk 1 WORK 40x1
+
+key return
+hold ctrl+alt+del 2100
+key tab
+key tab
+key tab
+expect " Storage "
+expect "Drives and ROMs"
+expect "Set                      [no sets]"
+expect "Drive 0                  [LDOS]"
+expect "Drive 1                  [WORK]"
+expect "Drive 2                  [LSDOS]"
+expect "Drive 3                  [none]"
+expect "The Model 4's ROM        [MODEL4.ROM] missing"
+expect "A second ROM             [off]"
+shot keyview-storage
+
+# The card: Install copies the TRS-80's ROM and writes the default sets
+key up
+key return
+expect "The card"
+expect "SD card                  SDHC/SDXC"
+expect "Install the built-in disks"
+key return
+expect "Installed: 1 disk written"
+shot keyview-storage-card
+key down
+key return
+expect "Format the card? Everything on it goes. Y / N"
+key n
+absent "Format the card?"
+key esc
+expect "The Model 4's ROM        [MODEL4.ROM] unknown"
+expect "Set                      [none of them]"
+
+# The sets: LDOS picks its disk and the ROM; Return puts it in
+key home
+key right
+expect "Set                      [LDOS] *"
+expect "Drive 0                  [LDOS]"
+expect "Drive 1                  [none] *"
+expect "Drive 2                  [none] *"
+expect "Changed: F10 saves, Esc asks."
+shot keyview-storage-set
+key right
+expect "Set                      [LSDOS] *"
+expect "Drive 0                  [LSDOS] *"
+key return
+expect "Done."
+expect "Set                      [LSDOS]"
+expect "Drive 0                  [LSDOS]"
+absent "] *"
+
+# Drive 3 is fixed: a disk put in there resets the machine when set-up closes
+key down
+key down
+key down
+key down
+key right
+expect "Drive 3                  [LDOS] *"
+key right
+expect "Drive 3                  [WORK] *"
+key return
+expect "Done: the machine resets when set-up closes."
+expect "Set                      [LSDOS] modified"
+
+# Saved as a new set, which is then the one in use
+key down
+key down
+key down
+expect "Save as new set"
+type "mine"
+expect "Save as new set          [mine_]"
+key return
+expect "Saved set MINE"
+expect "Set                      [MINE]"
+absent "modified"
+expect "Remove the set"
+
+# A name taken: asked first
+type "lsdos"
+key return
+expect "Set LSDOS is there already: save over it? Y / N"
+key n
+expect "Save as new set          [lsdos_]"
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+
+# The set in use changed: modified, and Return on Set saves over it
+key home
+key down
+key down
+key right
+expect "Drive 1                  [LDOS] *"
+expect "Set                      [MINE] modified"
+key home
+key return
+expect "Save these drives and ROMs as set MINE? Y / N"
+key y
+expect "Saved set MINE (replaced)"
+expect "Set                      [MINE]"
+expect "Drive 1                  [LDOS]"
+absent "] *"
+absent "modified"
+
+# Removed
+key home
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+expect "Remove the set"
+key return
+expect "Remove set MINE? Y / N"
+key y
+expect "Removed set MINE"
+absent "Remove the set"
+expect "Set                      [none of them]"
+
+# The disks on the card (selected, as the row above went): one renamed (a
+# name, then Return; a name taken refused), a blank one made the same way,
+# one deleted
+key return
+expect "Disks on the card"
+expect "Disk                     [LDOS] in 1"
+expect "Its format               40 tracks, 1 side, blank"
+key right
+expect "Disk                     [LSDOS] in 0"
+key right
+expect "Disk                     [WORK] in 3"
+key down
+expect "Rename to                [_]"
+type "SCRATCH"
+key return
+expect "Renamed WORK to SCRATCH"
+expect "Disk                     [SCRATCH] in 3"
+expect "Rename to                [_]"
+type "LDOS"
+key return
+expect "Not renamed: LDOS"
+expect "Disk                     [SCRATCH] in 3"
+key down
+key down
+key down
+expect "Blank disk's format      [40 tracks, 1 side]"
+key right
+expect "Blank disk's format      [40 tracks, 2 sides]"
+key down
+type "BLANK"
+expect "New blank disk           [BLANK_]"
+key return
+expect "Made BLANK"
+expect "Disk                     [BLANK]"
+expect "New blank disk           [_]"
+key up
+key up
+key up
+key return
+expect "Delete BLANK from the card? Y / N"
+key y
+expect "Deleted BLANK"
+shot keyview-storage-disks
+key esc
+expect "Drive 3                  [SCRATCH]"
+
+# The ROMs: off, then a file copied from a stick picked
+stick MODEL4.ROM=ROMS/NEW.ROM
+key down
+key return
+expect "ROMs from a USB stick"
+expect "On the stick             [ROMS/]"
+key return
+expect "On the stick             [ROMS/.. (up)]"
+key right
+expect "On the stick             [NEW.ROM, 32 bytes]"
+key return
+expect "Copied NEW.ROM to /KEYVIEW on the card."
+shot keyview-storage-stick
+key esc
+key home
+key down
+key down
+key down
+key down
+key down
+expect "The Model 4's ROM        [MODEL4.ROM] unknown"
+key right
+expect "The Model 4's ROM        [NEW.ROM] unknown*"
+key return
+expect "Done: the machine boots cold when set-up closes."
+
+# Closed: the machine boots cold (which covers the reset)
+key esc
+absent "keyview set-up"
+expect "the machine booted cold"
+absent "the machine reset"
+
+# A pick left without saving is put back; a disk put in a fixed drive and
+# kept by F10 resets the machine
+hold ctrl+alt+del 2100
+key tab
+key tab
+key tab
+key down
+key right
+expect "Drive 0                  [none] *"
+key esc
+expect "Save the changes? Y / N, Esc: back"
+key n
+absent "keyview set-up"
+hold ctrl+alt+del 2100
+key tab
+key tab
+key tab
+expect "Drive 0                  [LSDOS]"
+key down
+key down
+key down
+key down
+key left
+expect "Drive 3                  [none] *"
+key f10
+absent "keyview set-up"
+expect "the machine reset"
+
+# Formatted (its progress is "Formatting the card: N%", test_sdformat's):
+# everything goes, the picks too, the drives are empty, set-up still
+# answers, and the machine resets (its ROMs stay as loaded)
+hold ctrl+alt+del 2100
+key tab
+key tab
+key tab
+key end
+key return
+expect "The card"
+key down
+key return
+expect "Format the card? Everything on it goes. Y / N"
+key y
+expect "Formatted: I installs the built-in disks"
+key esc
+expect "Set                      [no sets]"
+expect "Drive 0                  [none]"
+expect "The Model 4's ROM        [MODEL4.ROM] missing"
+key esc
+absent "keyview set-up"
+expect "the machine reset"

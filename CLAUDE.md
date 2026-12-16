@@ -273,7 +273,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
   other firmwares' settings 0x3f7000-0x3fcfff (`NVFLASH_PAIR_*` in
   nvflash.h: a pair of sectors each, never moved or reused; gfxtest and
-  trs80 have one), the terminal's 0x3fd000-0x3fefff, the last sector blank (UF2's E10 workaround
+  trs80 have one, keyview's DVTB record the spare, 3, until o62.7), the terminal's 0x3fd000-0x3fefff, the last sector blank (UF2's E10 workaround
   block erases it). Larger flashes: staging at half the flash, settings
   at the top. New persistent storage comes out of the image's growth room.
 - `src/platform/nvflash.c`: raw erase/program with interrupts off per
@@ -384,9 +384,16 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `bios_board_t` (`shell_platform_t.bios`; the harness fakes it, the
   RP2350's is o62.9). keyview is its test bed
   (`apps/keyview/keyview_bios.c`, also the harness's `keyview` machine);
-  its saves keep RAM only until o62.7. The store
-  (`src/settings/settings_store.c`, `machine_tag.h`, bd o62.7.1) is
-  portable and not yet used by any firmware.
+  it saves to the spare pair (`NVFLASH_PAIR_SPARE`) until o62.7. The
+  store (`src/settings/settings_store.c`, `machine_tag.h`, bd o62.7.1) is
+  portable; `bios_store.c` (o62.7.2) makes its tables from a config's
+  widgets and checks them (`test_bios_store`). keyview starts from the
+  defaults (Display 800x600) until its first save, never from the
+  terminal's record (user, 2026-12-16: the old settings go in the end).
+  The Storage widget is `src/ui/w_storage.c` (o62.4), not bios-ui, since
+  dvt_disks brings dvt_machine along; widgets ask for a reset or cold boot
+  after closing with `bios_after`, and sets carry `ROM.<SLOT>=` lines
+  (drivecfg keeps lines whose key has a dot).
 - **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3, .6; portable, the board in
   `src/system/shell_board.c`): start screen, menu and update around a
   guest program. With a `shell_machine_t` it owns the card: mounted before

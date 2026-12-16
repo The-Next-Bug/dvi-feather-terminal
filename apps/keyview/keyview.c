@@ -29,6 +29,7 @@
 #include "hidkeys.h"
 #include "keyview_bios.h"
 #include "keyview_board.h"
+#include "keyview_storage.h"
 #include "palette.h"
 #include "screen.h"
 #include "settings.h"
@@ -58,7 +59,7 @@ static uint8_t held[256 / 8]; // usages down
 static uint32_t events;
 static uint8_t leds;
 static bool status_changed = true;
-static settings_t settings;
+static system_start_t start; // its settings: the terminal's, keyview's own over them
 
 // The guest: each event a line.
 static void on_key(void *ctx, const key_event_t *ev) {
@@ -87,6 +88,12 @@ static void on_key(void *ctx, const key_event_t *ev) {
 	}
 	++events;
 	status_changed = true;
+}
+
+// What the demo machine would have done (keyview_storage.h), as a line.
+static void machine_said(const char *what) {
+	screen_scroll_up(&screen, FIRST_ROW, LAST_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_puts(&screen, 0, LAST_ROW, what, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
 }
 
 // The status line, reversed: the keys held, then the counts and LEDs.
@@ -152,36 +159,55 @@ static shell_config_t shell = {
 	.cover = keys_cover,
 	.uncover = keys_uncover,
 	.bios = &keyview_bios,
+	.machine = &keyview_machine, // its demo drives and ROMs: the card is the shell's
 };
 
+// keyview's settings (bd o62.7.2): its record in the settings store, in the
+// spare pair (keyview_bios.h), read by system_start while the flash is still
+// in its boot-time setup, and before video_init: its Display mode is the one
+// it starts in. With no record of its own, the widgets' defaults (800x600),
+// never the terminal's settings, which are to go (user, 2026-12-16). Its
+// values then go over start.settings, for the sound and the palette
+// system_start and main set up from them.
+static int load(void) {
+	settings_t *s = &start.settings;
+	keyview_bios_load(&system_spare_slots);
+	s->display = bios_display.display;
+	s->colors = bios_display.colors;
+	s->palette = bios_display.palette;
+	s->blank_after = bios_display.blank_after;
+	s->status_line = bios_display.status_line;
+	s->usb_log = bios_diag.usb_log;
+	s->clock = bios_clock.clock;
+	s->clock_seconds = bios_clock.seconds;
+	s->clock_date = bios_clock.date;
+	s->bell = bios_sound.bell;
+	s->sound_level = bios_sound.chip;
+	s->sound_dac = bios_sound.dac;
+	s->sound_stereo = bios_sound.stereo;
+	return -1; // the Display setting's, now keyview's
+}
+
 int main(void) {
-	// The board up as the terminal brings it up (system.h), with the
-	// terminal's saved Display, Colors and Palette: the mode the monitor
-	// already takes. The settings are never written here (bd o62.7 will).
-	system_start_t start;
-	system_start(&(system_config_t){.name = "keyview", .rtc = system_rtc, .sound = system_sound}, &start);
-	settings = start.settings;
-	system_show_palette(&settings);
-	// Set-up's Display widget starts from them (the store will fill it, bd
-	// o62.7.2).
-	bios_display = (bios_display_t){.display = settings.display, .colors = settings.colors,
-		.palette = settings.palette, .blank_after = settings.blank_after, .status_line = settings.status_line};
-	bios_diag = (bios_diag_t){.usb_log = settings.usb_log};
-	bios_clock = (bios_clock_t){.clock = settings.clock, .seconds = settings.clock_seconds,
-		.date = settings.clock_date};
-	bios_sound = (bios_sound_t){.bell = settings.bell, .chip = settings.sound_level, .dac = settings.sound_dac,
-		.stereo = settings.sound_stereo};
+	// The board up as the terminal brings it up (system.h), with keyview's
+	// settings (load).
+	system_start(&(system_config_t){.name = "keyview", .rtc = system_rtc, .sound = system_sound, .video_mode = load},
+		&start);
+	const settings_t *settings = &start.settings;
+	system_show_palette(settings);
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
 	screen_stash_init(&menu_stash, menu_stash_buf, sizeof menu_stash_buf);
 	shell.previous_crash = start.previous_crash;
-	shell.box_bg = settings_colors(&settings).status_bg;
-	shell.box_fg = settings_colors(&settings).status_fg;
+	shell.box_bg = settings_colors(settings).status_bg;
+	shell.box_fg = settings_colors(settings).status_fg;
 	// The board's for set-up's widgets too.
 	static shell_platform_t board;
 	board = shell_board;
 	board.bios = &keyview_board;
+	drives_init(&keyview_disks);
+	keyview_machine_said = machine_said;
 	shell_init(&shell, &board);
 	usbkbd_init(shell_usb_key, NULL);
 	video_start(&screen);

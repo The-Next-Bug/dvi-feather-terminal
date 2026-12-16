@@ -30,7 +30,7 @@
 // as ESC [ Z):
 //   Tab, Shift+Tab   the next or previous tab, round
 //   Up, Down         the row, round, past those that cannot be changed
-//   Left, Right, Space  the row's choice
+//   Left, Right, Space  the row's choice (a list row's: the widget's step)
 //   printable keys, Backspace  a text or address row's text
 //   Return           an action, or a sub-pane opened
 //   Esc              back one level; on a tab, leave (asking first, if
@@ -104,13 +104,17 @@ typedef enum {
 	BIOS_FIELD_ACTION,  // Return: the widget's action(id)
 	BIOS_FIELD_PANE,    // Return: pane, a sub-pane over the same struct
 	BIOS_FIELD_INFO,    // read only: the widget's info(id)
+	// A choice among the widget's own (the images on the card, a slot's ROM
+	// files), not stored: shown as its info(id), Left, Right and Space are its
+	// step, Return its action(id).
+	BIOS_FIELD_LIST,
 } bios_field_kind_t;
 
 #define BIOS_RESTARTS 0x01 // takes effect only after a restart: a save with it changed restarts the board
 #define BIOS_LIVE 0x02     // shown at once: the widget's apply after each change
 #define BIOS_SPACES 0x04   // a text that takes spaces
 #define BIOS_WIDE 0x08     // an info row without its name: its text across the pane
-#define BIOS_ENTER 0x10    // a choice row whose Return is the widget's action(id) (the display mode's try)
+#define BIOS_ENTER 0x10    // a choice or text row whose Return is the widget's action(id) (the display mode's try)
 #define BIOS_SHOWS 0x20    // an action row with a value: the widget's info(id) (the clock's Date and Time)
 
 typedef struct bios_pane bios_pane_t;
@@ -125,6 +129,7 @@ typedef struct {
 	uint8_t flags;     // BIOS_RESTARTS, BIOS_LIVE, BIOS_SPACES
 	uint8_t id;        // an action's or an info row's number, for the widget
 	uint16_t key;      // the settings store's key for it (bd o62.7); 0: not stored
+	uint16_t section;  // the store's section it is kept in, when not its widget's (0: the widget's)
 	const bios_choice_t *choice;
 	const bios_pane_t *pane;
 } bios_field_t;
@@ -184,6 +189,11 @@ struct bios_widget {
 	// where the row it is about is).
 	bool (*held)(bios_t *b, const bios_widget_t *w, panel_key_t key, uint8_t c, uint32_t now_ms);
 	void (*draw_held)(const bios_t *b, const bios_widget_t *w);
+	// A BIOS_FIELD_LIST row's next (step 1) or previous (-1) choice.
+	void (*step)(bios_t *b, const bios_widget_t *w, const bios_field_t *f, int step);
+	// A row's name as things are (a drive's label), into text; NULL or left
+	// empty: its name.
+	void (*label)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, char *text, size_t n);
 };
 
 // The hardware list's row texts, as hwlist.h's (HWLIST_NAME_MAX,
@@ -244,6 +254,10 @@ typedef struct {
 	bool (*save)(bios_t *b);
 	const char *save_note; // the Exit tab's help on saving, or NULL
 	bool clear_all; // the Exit tab offers Clear all saved settings (BIOS_EVENT_CLEAR_ALL)
+	// The machine's tag (machine_tag.h): its section,
+	// SETTINGS_SECTION_MACHINE(machine), is written even with nothing in it,
+	// so the record says who wrote it (bios_store.h). 0: none.
+	uint16_t machine;
 	// The Display modes the machine cannot use (bit SETTINGS_DISPLAY_*): not
 	// offered, and one set by another firmware says which it uses instead.
 	uint32_t display_without;
@@ -263,7 +277,15 @@ typedef enum {
 	BIOS_EVENT_CLOSE,     // set-up is over: saved, or left without
 	BIOS_EVENT_RESTART,   // restart the board (saved first, if asked to)
 	BIOS_EVENT_CLEAR_ALL, // erase every saved setting, then restart
+	BIOS_EVENT_RESET,     // set-up is over, and the machine resets (a fixed drive's disk changed)
+	BIOS_EVENT_COLD_BOOT, // set-up is over, and the machine boots cold with its ROMs loaded again
 } bios_event_t;
+
+// What the machine needs once set-up closes (bios_after), whether saved or
+// not: its close event is then BIOS_EVENT_RESET or _COLD_BOOT, the latter
+// winning; a restart of the board covers both.
+#define BIOS_AFTER_RESET 0x01
+#define BIOS_AFTER_COLD_BOOT 0x02
 
 // A view's line: a widget's title, a row, or a gap.
 typedef struct {
@@ -300,9 +322,11 @@ struct bios {
 	const bios_widget_t *ask_widget; // BIOS_ASK_WIDGET: whose, its question and its action's id on Y
 	const char *ask_text;
 	uint8_t ask_id;
+	const bios_field_t *help; // F1's box: this row's whole help, until a key
 	bool editing; // an address row being typed
 	char edit[16];
 	const bios_widget_t *holder; // bios_hold's, or NULL
+	uint8_t after; // BIOS_AFTER_*
 	panel_keys_t keys;
 };
 
@@ -336,6 +360,9 @@ const bios_board_t *bios_board(const bios_t *b);
 // frame, as the display mode's), until it lets go.
 void bios_hold(bios_t *b, const bios_widget_t *w);
 void bios_release(bios_t *b);
+// For a widget: what the machine needs when set-up closes (BIOS_AFTER_*),
+// for what it wrote at once (the card's disks, the ROMs).
+void bios_after(bios_t *b, uint8_t what);
 // Select w's row f, where the view shows it (a row of its going away).
 void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f);
 // The columns a pane's row has (a BIOS_WIDE row's text at most).

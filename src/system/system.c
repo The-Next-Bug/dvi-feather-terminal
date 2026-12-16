@@ -62,6 +62,21 @@ static void pair_slots(unsigned pair, const uint8_t *slots[RECORD_SLOTS]) {
 	}
 }
 
+// The settings store's slots over a pair (ctx: the pair's number).
+static const uint8_t *store_read(void *ctx, unsigned slot) {
+	return nvflash_sector((unsigned)(uintptr_t)ctx, slot);
+}
+
+static bool store_write(void *ctx, unsigned slot, const uint8_t *rec) {
+	return nvflash_write_len((unsigned)(uintptr_t)ctx, slot, rec, SETTINGS_RECORD_MAX);
+}
+
+static_assert(SETTINGS_STORE_SLOTS == NVFLASH_SECTORS && SETTINGS_RECORD_MAX <= NVFLASH_SECTOR_SIZE,
+	"a store slot is a flash sector holding one record");
+
+const settings_slots_t system_spare_slots = {
+	.read = store_read, .write = store_write, .ctx = (void *)(uintptr_t)NVFLASH_PAIR_SPARE};
+
 static void own_load(const system_record_t *r) {
 	const uint8_t *slots[RECORD_SLOTS];
 	pair_slots(r->pair, slots);

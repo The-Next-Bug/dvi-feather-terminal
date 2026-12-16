@@ -54,7 +54,9 @@ typedef enum {
 	SETTINGS_KIND_ADDRESS, // 4 bytes: an IPv4 address, first byte first
 } settings_kind_t;
 
-// A field of a section: where it is in the section's struct.
+// A field of a section: where it is, offset bytes into data, or into the
+// section's struct where data is NULL (a section whose fields are in
+// several structs, as bios-ui's widgets sharing one have them).
 typedef struct {
 	uint16_t key; // 0001h-7FFFh
 	uint8_t kind; // settings_kind_t
@@ -62,9 +64,11 @@ typedef struct {
 	uint16_t offset;
 	const uint8_t *values; // a choice's values; NULL: any byte
 	uint8_t n_values;
+	void *data; // NULL: the section's
 } settings_store_field_t;
 
-// A section: its fields, its struct, its defaults.
+// A section: its fields, its struct, its defaults (NULL: the caller
+// sets them before a load).
 typedef struct {
 	uint16_t tag; // machine_tag.h's SETTINGS_SECTION_*
 	const settings_store_field_t *fields;

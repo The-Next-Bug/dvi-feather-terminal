@@ -10,6 +10,7 @@
 #include "palette.h"
 #include "panel.h"
 #include "rompanel.h"
+#include "w_storage.h"
 #include "vtkeys.h"
 
 #define COLS 80
@@ -176,6 +177,7 @@ static void disks_init(void) {
 	if (!disks_program.look_again) {
 		disks_program.look_again = card_check;
 	}
+	bios_storage_init(&disks_program, plat->busy); // the set-up frame's Storage widget, where the program lists it
 }
 
 static void disks_draw(void) {
@@ -792,9 +794,14 @@ static void bios_start(void) {
 }
 
 static void bios_event(bios_event_t e) {
-	if (e == BIOS_EVENT_CLOSE) {
+	if (e == BIOS_EVENT_COLD_BOOT && cfg->machine) {
+		guest_open(false); // its ROMs again (their screen if a needed one is missing), and a cold boot
+	} else if (e == BIOS_EVENT_CLOSE || e == BIOS_EVENT_RESET || e == BIOS_EVENT_COLD_BOOT) {
 		clear_rows(0, SHELL_STATUS_ROW - 1);
 		guest_mode();
+		if (e == BIOS_EVENT_RESET && cfg->machine) {
+			cfg->machine->reset();
+		}
 	} else if (e == BIOS_EVENT_RESTART || e == BIOS_EVENT_CLEAR_ALL) {
 		restart(); // the settings store's erase comes with it (bd o62.7)
 	}
@@ -1100,6 +1107,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 		assert(cfg->options->n <= OPTIONPANEL_MAX);
 		memcpy(options_saved, cfg->options->values, cfg->options->n);
 	}
+	bios_storage_init(NULL, NULL);
 	if (cfg->machine) {
 		disks_init();
 		romslots_init(cfg->machine->roms);

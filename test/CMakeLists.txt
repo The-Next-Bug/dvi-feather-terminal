@@ -87,6 +87,11 @@ target_sources(test_setupflow PRIVATE diskio_ram.c)
 unit_test(panel dvt_ui)
 unit_test(bios dvt_bios_ui)
 unit_test(bios_widgets dvt_bios_ui)
+# The widgets bound to the settings store, keyview's whole config included
+# (its firmware widget brings FatFs: the RAM volumes).
+unit_test(bios_store dvt_bios_ui dvt_ui)
+target_sources(test_bios_store PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c diskio_ram.c)
+target_include_directories(test_bios_store PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
 unit_test(panelrows dvt_ui)
 unit_test(optionpanel dvt_ui)
 unit_test(splash dvt_render)
@@ -158,7 +163,7 @@ add_dependencies(test_demobox demobox_roms)
 add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80
   ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
@@ -182,9 +187,9 @@ add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_keyview COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview.txt ${CMAKE_BINARY_DIR}/harness-out)
-# keyview's set-up on the boards: what each has fitted (bd o62.2); and a
-# tour of every tab and sub-pane (bd o62.2.7).
-foreach(_b sock frankless tour)
+# keyview's set-up on the boards: what each has fitted (bd o62.2); a tour
+# of every tab and sub-pane (bd o62.2.7); its Storage tab (bd o62.4).
+foreach(_b sock frankless tour storage)
   add_test(NAME harness_keyview_${_b}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview-${_b}.txt ${CMAKE_BINARY_DIR}/harness-out)
 endforeach()
