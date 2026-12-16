@@ -10,7 +10,7 @@ expect "keyview: USB key events on the host"
 key a
 expect "down  04h"
 
-# Set-up: the Main tab, Display, Clock & Sound, then Exit, round
+# Set-up: the Main tab, Display, Clock & Sound, Diagnostics, then Exit, round
 hold ctrl+alt+del 2100
 expect "keyview set-up"
 expect " Main "
@@ -24,6 +24,8 @@ key tab
 expect "Display mode"
 key tab
 expect "Status line clock"
+key tab
+expect "Status line debug"
 key tab
 expect "Save changes and exit"
 expect "Clear all saved settings"
@@ -233,4 +235,26 @@ expect "[not fitted]"
 expect "(the DAC is not fitted)"
 silence 300
 key f10
+absent "keyview set-up"
+
+# Diagnostics (bd o62.2.4): a debug status line has the line, Display's
+# row says so
+hold ctrl+alt+del 2100
+key shift+tab
+key shift+tab
+expect " Diagnostics "
+expect "Status line debug"
+key right
+expect "[timing]"
+key down
+key right
+expect "[SD card USBLOG.TXT]"
+shot keyview-diag
+key shift+tab
+key shift+tab
+expect "debug (set in Diagnostics)"
+shot keyview-diag-display
+key esc
+expect "Save the changes?"
+key n
 absent "keyview set-up"

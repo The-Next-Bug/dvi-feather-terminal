@@ -30,6 +30,8 @@ static struct {
 	uint8_t bell, level, stereo;
 	bool fitted;
 	unsigned rings, chimes;
+	uint8_t debug;
+	bool usb_log;
 } hw;
 
 static uint32_t hw_time(void) {
@@ -71,17 +73,27 @@ static void hw_chime(void) {
 	++hw.chimes;
 }
 
+static void hw_debug(uint8_t debug) {
+	hw.debug = debug;
+}
+
+static void hw_usb_log(bool on) {
+	hw.usb_log = on;
+}
+
 // The frankless: everything (the Sock: hw.dac false, no chip).
 static const bios_board_t full_board = {
 	.firmware = &test_firmware,
 	.time = hw_time, .set_time = hw_set_time, .clock_chip = hw_chip, .clock_format = hw_clock_format,
 	.dac = hw_dac, .levels = hw_levels, .bell = hw_bell, .chime = hw_chime,
+	.status_debug = hw_debug, .usb_log = hw_usb_log,
 };
 // A board that keeps no time.
 static const bios_board_t bare_board = {.firmware = &test_firmware};
 
 static const bios_widget_t *const widgets[] = {
-	&bios_main_widget, &bios_time_widget, &bios_clock_widget, &bios_sound_widget,
+	&bios_main_widget, &bios_time_widget, &bios_display_widget, &bios_clock_widget, &bios_sound_widget,
+	&bios_diag_widget,
 };
 
 static unsigned saves;
@@ -107,6 +119,8 @@ static void open_on(const bios_board_t *board, const char *chip, bool dac) {
 	hw = (typeof(hw)){.secs = NOON, .chip = chip, .dac = dac};
 	bios_clock_defaults(&bios_clock);
 	bios_sound_defaults(&bios_sound);
+	bios_display_defaults(&bios_display);
+	bios_diag_defaults(&bios_diag);
 	saves = 0;
 	now = 1000;
 	bios_open(&b, &config, &(bios_host_t){.screen = &screen, .fg = 7, .bg = 0, .dim = 8, .bar_fg = 15,
@@ -305,6 +319,53 @@ static void test_sound_absent(void) {
 	CHECK(!shows("Bell"));
 }
 
+// ---- Diagnostics
+
+static void test_diag_rows(void) {
+	open_on(&full_board, "DS3231", true);
+	to_tab(BIOS_TAB_DIAG);
+	CHECK(shows("Diagnostics"));
+	CHECK(shows("Status line debug"));
+	CHECK(selected("Status line debug"));
+	CHECK(shows("[off]"));
+	keys(RIGHT);
+	CHECK_EQ(bios_diag.status_debug, SETTINGS_STATUS_DEBUG);
+	CHECK_EQ(hw.debug, SETTINGS_STATUS_DEBUG);
+	keys(RIGHT RIGHT);
+	CHECK(shows("[serial]"));
+	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), SETTINGS_STATUS_DEBUG_SERIAL);
+	keys(DOWN " ");
+	CHECK(shows("[SD card USBLOG.TXT]"));
+	CHECK(hw.usb_log);
+	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
+	CHECK_EQ(bios_diag.usb_log, SETTINGS_USB_LOG_SD);
+}
+
+// A debug value has the status line: Display's row says so until it is off.
+static void test_diag_wins(void) {
+	open_on(&full_board, "DS3231", true);
+	to_tab(BIOS_TAB_DISPLAY);
+	CHECK(shows("[shown]"));
+	to_tab(BIOS_TAB_DIAG);
+	keys(LEFT); // serial, round
+	to_tab(BIOS_TAB_DISPLAY);
+	CHECK(shows("debug (set in Diagnostics)"));
+	select_row("Blank after");
+	keys(DOWN);
+	CHECK(!selected("Status line")); // fixed: passed over
+	bios_display.status_line = 0;
+	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), SETTINGS_STATUS_DEBUG_SERIAL);
+	to_tab(BIOS_TAB_DIAG);
+	keys(RIGHT); // off
+	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), 0);
+	to_tab(BIOS_TAB_DISPLAY);
+	CHECK(shows("[hidden]"));
+	escape();
+	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(hw.debug, 0);
+	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), 1);
+}
+
 int main(void) {
 	RUN(test_clock_rows);
 	RUN(test_clock_off);
@@ -316,5 +377,7 @@ int main(void) {
 	RUN(test_sound_not_fitted);
 	RUN(test_sound_put_back);
 	RUN(test_sound_absent);
+	RUN(test_diag_rows);
+	RUN(test_diag_wins);
 	return tests_done();
 }

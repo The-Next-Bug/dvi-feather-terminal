@@ -162,6 +162,8 @@ static struct look {
 	uint8_t hue, mono;
 	bool status_hidden;
 	uint8_t blank_after;
+	uint8_t status_debug;
+	bool usb_log;
 } look = {.hue = PALETTE_HUE_WHITE};
 
 static void look_colors(uint8_t colors, uint8_t palette) {
@@ -175,6 +177,14 @@ static void look_status(bool shown) {
 
 static void look_blank(uint8_t minutes) {
 	look.blank_after = minutes;
+}
+
+static void look_debug(uint8_t debug) {
+	look.status_debug = debug;
+}
+
+static void look_usb_log(bool on) {
+	look.usb_log = on;
 }
 
 // The board as the script names it (board host|sock|frankless, before the
@@ -238,6 +248,7 @@ static const bios_board_t host_bios = {
 	.status_line = look_status, .blank_after = look_blank,
 	.time = clock_now, .set_time = clock_set, .clock_chip = clock_chip, .clock_format = clock_format,
 	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell,
+	.status_debug = look_debug, .usb_log = look_usb_log,
 };
 
 static const shell_platform_t host = {

@@ -10,6 +10,7 @@ add_library(dvt_bios_ui STATIC
   displayask.c
   fwflow.c
   w_clock.c
+  w_diag.c
   w_display.c
   w_firmware.c
   w_main.c

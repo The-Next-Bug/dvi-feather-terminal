@@ -213,6 +213,9 @@ typedef struct {
 	void (*levels)(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted); // in use now
 	void (*bell)(void);  // ring the bell at its level
 	void (*chime)(void); // a few notes on the sound chip at its level and stereo
+	// The Diagnostics widget's (w_diag.c).
+	void (*status_debug)(uint8_t debug); // SETTINGS_STATUS_DEBUG_*, 0: the firmware's own status line
+	void (*usb_log)(bool on);            // the USB host's log to the card from now (its writes the board's)
 } bios_board_t;
 
 // A firmware's set-up.

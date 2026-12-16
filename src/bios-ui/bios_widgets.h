@@ -68,6 +68,22 @@ extern bios_sound_t bios_sound;
 void bios_sound_defaults(bios_sound_t *s);
 extern const bios_widget_t bios_sound_widget;
 
+// Diagnostics (bd o62.2.4), on its tab: the status line's debug values (they
+// win over Display's Status line) and the USB log; the board's for every
+// firmware: the store's DIAG section.
+typedef struct {
+	uint8_t status_debug; // 0: off; SETTINGS_STATUS_DEBUG, _USB, _SERIAL (the old status_line values)
+	uint8_t usb_log;      // SETTINGS_USB_LOG_*
+} bios_diag_t;
+#define BIOS_DIAG_STATUS 0x01
+#define BIOS_DIAG_USB_LOG 0x02
+extern bios_diag_t bios_diag;
+void bios_diag_defaults(bios_diag_t *g);
+extern const bios_widget_t bios_diag_widget;
+// The one value the status line goes by, as settings_t's status_line: the
+// debug value if one is set, else 1 shown or 0 hidden.
+uint8_t bios_status_line(const bios_display_t *d, const bios_diag_t *g);
+
 // Firmware, on the Exit tab: the update (fwflow.h) as a sub-pane. Shown
 // where the board has one (bios_board_t's update).
 extern const bios_widget_t bios_firmware_widget;

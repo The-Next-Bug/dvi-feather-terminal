@@ -92,6 +92,17 @@ static uint8_t used(const bios_t *b, uint8_t display) {
 	return display;
 }
 
+// The status line's row while the Diagnostics' debug has the line.
+static const char *fixed(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, char *in_use, size_t n) {
+	(void)b;
+	(void)w;
+	if (f->offset == AT(status_line) && bios_diag.status_debug) {
+		snprintf(in_use, n, "debug");
+		return "set in Diagnostics";
+	}
+	return NULL;
+}
+
 static bool can_try(const bios_t *b) {
 	return bios_board(b) && bios_board(b)->video_mode;
 }
@@ -218,6 +229,7 @@ const bios_widget_t bios_display_widget = {
 	.opened = &opened,
 	.size = sizeof bios_display,
 	.defaults = defaults,
+	.fixed = fixed,
 	.apply = apply,
 	.action = action,
 	.open = opening,
