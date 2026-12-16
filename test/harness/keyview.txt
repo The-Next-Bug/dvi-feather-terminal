@@ -209,3 +209,28 @@ expect "[2026-12-16]"
 expect "[24 h]"
 key esc
 absent "keyview set-up"
+
+# The Sound (bd o62.2.3): a new Bell level rings the bell; not fitted, the
+# levels say why they cannot change
+hold ctrl+alt+del 2100
+key tab
+key tab
+expect "Sound DAC"
+expect "[fitted]"
+key up
+key up
+key up
+key up
+expect "Bell"
+key right
+expect "[4]"
+tone 1000 300
+shot keyview-sound
+key down
+key down
+key space
+expect "[not fitted]"
+expect "(the DAC is not fitted)"
+silence 300
+key f10
+absent "keyview set-up"

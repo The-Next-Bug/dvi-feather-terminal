@@ -11,6 +11,7 @@ key tab
 key tab
 expect " Clock & Sound "
 expect "DS3231"
+expect "Sound DAC"
 shot keyview-frankless-clock
 key esc
 absent "keyview set-up"

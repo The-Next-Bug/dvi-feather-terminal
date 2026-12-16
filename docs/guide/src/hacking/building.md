@@ -327,7 +327,8 @@ only on **Return**, then kept if a key comes within 20 seconds, as
 SET-UP's Video panel does; on the board itself only the values change so
 far, bd o62.9), **Clock & Sound** (the Date and Time, set at once on
 **Return** and written to the RTC chip as SET-UP's Clock panel does, which
-chip keeps them, or none on the Sock, and the status line's clock) and
+chip keeps them, or none on the Sock, and the status line's clock; the
+Sound's levels, heard at once, on a board with a DAC only) and
 **Exit** (save, discard, defaults,
 restart the board, clear all saved settings, which is only a restart until
 the settings store comes, and **Update the firmware**: the update as a

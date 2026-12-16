@@ -184,12 +184,13 @@ static void look_blank(uint8_t minutes) {
 static struct board_profile {
 	const char *name;
 	const char *rtc; // the clock's chip, NULL: none
-} profile = {"host", "host clock"};
+	bool dac;
+} profile = {"host", "host clock", true};
 
 static const struct board_profile profiles[] = {
-	{"host", "host clock"},
-	{"sock", NULL},
-	{"frankless", "DS3231"},
+	{"host", "host clock", true},
+	{"sock", NULL, false},
+	{"frankless", "DS3231", true},
 };
 
 // The board's clock: from 1.1.2026 12:00 at the start, on the simulated
@@ -214,10 +215,29 @@ static void clock_format(uint8_t clock, uint8_t seconds, uint8_t date) {
 	(void)date;
 }
 
+// The sound: the bell into the mixer, as the terminal's (terminal.c); the
+// keyview machine has no sound chip to chime on.
+static mixer_t mix;
+
+static bool sound_dac(void) {
+	return profile.dac;
+}
+
+static void sound_levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted) {
+	(void)chip;
+	(void)stereo;
+	mix.bell_amp = fitted ? (int16_t)(bell * 0x800) : 0;
+}
+
+static void sound_bell(void) {
+	mixer_ring(&mix);
+}
+
 static const bios_board_t host_bios = {
 	.colors = look_colors, .video_mode = harness_set_display, .video_mode_in_use = harness_display,
 	.status_line = look_status, .blank_after = look_blank,
 	.time = clock_now, .set_time = clock_set, .clock_chip = clock_chip, .clock_format = clock_format,
+	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell,
 };
 
 static const shell_platform_t host = {
@@ -235,7 +255,6 @@ static const shell_platform_t host = {
 #define HEARD (HEARD_BLOCKS * BLOCK)
 #define QUIET 16 // of 32767: no sound
 
-static mixer_t mix;
 static uint64_t sound_at; // when the next block is due
 static int16_t heard[HEARD]; // the last blocks, both sides' average, in a ring
 static unsigned blocks; // since the script's start

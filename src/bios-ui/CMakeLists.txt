@@ -13,6 +13,7 @@ add_library(dvt_bios_ui STATIC
   w_display.c
   w_firmware.c
   w_main.c
+  w_sound.c
 )
 target_include_directories(dvt_bios_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(dvt_bios_ui PUBLIC dvt_screen dvt_settings dvt_clock fatfs)

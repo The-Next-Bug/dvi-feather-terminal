@@ -26,6 +26,10 @@ static struct {
 	const char *chip;
 	uint8_t clock, seconds, date;
 	unsigned formats;
+	bool dac;
+	uint8_t bell, level, stereo;
+	bool fitted;
+	unsigned rings, chimes;
 } hw;
 
 static uint32_t hw_time(void) {
@@ -48,16 +52,36 @@ static void hw_clock_format(uint8_t clock, uint8_t seconds, uint8_t date) {
 	++hw.formats;
 }
 
-// The frankless: everything.
+static bool hw_dac(void) {
+	return hw.dac;
+}
+
+static void hw_levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted) {
+	hw.bell = bell;
+	hw.level = chip;
+	hw.stereo = stereo;
+	hw.fitted = fitted;
+}
+
+static void hw_bell(void) {
+	++hw.rings;
+}
+
+static void hw_chime(void) {
+	++hw.chimes;
+}
+
+// The frankless: everything (the Sock: hw.dac false, no chip).
 static const bios_board_t full_board = {
 	.firmware = &test_firmware,
 	.time = hw_time, .set_time = hw_set_time, .clock_chip = hw_chip, .clock_format = hw_clock_format,
+	.dac = hw_dac, .levels = hw_levels, .bell = hw_bell, .chime = hw_chime,
 };
 // A board that keeps no time.
 static const bios_board_t bare_board = {.firmware = &test_firmware};
 
 static const bios_widget_t *const widgets[] = {
-	&bios_main_widget, &bios_time_widget, &bios_clock_widget,
+	&bios_main_widget, &bios_time_widget, &bios_clock_widget, &bios_sound_widget,
 };
 
 static unsigned saves;
@@ -78,10 +102,11 @@ static const bios_config_t config = {
 // 2026-01-01 12:00:00
 #define NOON (DATETIME_DEFAULT_DAYS * DATETIME_DAY + 12 * 3600)
 
-static void open_on(const bios_board_t *board, const char *chip) {
+static void open_on(const bios_board_t *board, const char *chip, bool dac) {
 	screen_init(&screen, 80, 7, 0);
-	hw = (typeof(hw)){.secs = NOON, .chip = chip};
+	hw = (typeof(hw)){.secs = NOON, .chip = chip, .dac = dac};
 	bios_clock_defaults(&bios_clock);
+	bios_sound_defaults(&bios_sound);
 	saves = 0;
 	now = 1000;
 	bios_open(&b, &config, &(bios_host_t){.screen = &screen, .fg = 7, .bg = 0, .dim = 8, .bar_fg = 15,
@@ -98,7 +123,7 @@ static void to_tab(bios_tab_t tab) {
 // ---- Clock
 
 static void test_clock_rows(void) {
-	open_on(&full_board, "DS3231");
+	open_on(&full_board, "DS3231", true);
 	CHECK(shows("Date and time"));
 	CHECK(shows("2026-01-01"));
 	CHECK(shows("12:00:00"));
@@ -129,7 +154,7 @@ static void test_clock_rows(void) {
 
 // Off: its seconds and date cannot be changed, and Esc puts the clock back.
 static void test_clock_off(void) {
-	open_on(&full_board, "DS3231");
+	open_on(&full_board, "DS3231", true);
 	to_tab(BIOS_TAB_CLOCK);
 	select_row("Status line clock");
 	keys(LEFT);
@@ -149,7 +174,7 @@ static void test_clock_off(void) {
 
 // The time set at once, not a change to save.
 static void test_clock_set(void) {
-	open_on(&full_board, "DS3231");
+	open_on(&full_board, "DS3231", true);
 	to_tab(BIOS_TAB_CLOCK);
 	keys("\r");
 	CHECK(shows("Type the date"));
@@ -177,7 +202,7 @@ static void test_clock_set(void) {
 }
 
 static void test_clock_bad(void) {
-	open_on(&full_board, NULL);
+	open_on(&full_board, NULL, false);
 	to_tab(BIOS_TAB_CLOCK);
 	CHECK(shows("no RTC: lost at power-off"));
 	keys("\r" "20260230" "\r");
@@ -191,7 +216,7 @@ static void test_clock_bad(void) {
 
 // A new second is drawn while the clock is in sight.
 static void test_clock_ticks(void) {
-	open_on(&full_board, "DS3231");
+	open_on(&full_board, "DS3231", true);
 	bios_poll(&b);
 	hw.secs += 5;
 	bios_poll(&b);
@@ -204,10 +229,80 @@ static void test_clock_ticks(void) {
 
 // A board without a clock (none at all, not even the CPU's): no widget.
 static void test_clock_absent(void) {
-	open_on(&bare_board, NULL);
+	open_on(&bare_board, NULL, false);
 	CHECK(!shows("Date and time"));
 	CHECK(!bios_tab_shown(&b, BIOS_TAB_CLOCK));
 	CHECK(!shows("Clock & Sound"));
+}
+
+// ---- Sound
+
+static void test_sound_rows(void) {
+	open_on(&full_board, "DS3231", true);
+	to_tab(BIOS_TAB_CLOCK);
+	CHECK(shows("Sound"));
+	CHECK(shows("[3]"));
+	CHECK(shows("[7]"));
+	CHECK(shows("[fitted]"));
+	CHECK(shows("[mono]"));
+	select_row("Bell");
+	keys(RIGHT); // heard at once
+	CHECK_EQ(bios_sound.bell, 4);
+	CHECK_EQ(hw.bell, 4);
+	CHECK_EQ(hw.rings, 1u);
+	CHECK_EQ(hw.chimes, 0u);
+	keys(DOWN LEFT); // Sound chip
+	CHECK_EQ(hw.level, 6);
+	CHECK_EQ(hw.chimes, 1u);
+	keys(DOWN DOWN RIGHT); // Stereo
+	CHECK_EQ(hw.stereo, SETTINGS_STEREO_ABC);
+	CHECK_EQ(hw.chimes, 2u);
+	keys(UP UP LEFT LEFT LEFT LEFT LEFT LEFT); // the chip down to off: no chime at that
+	CHECK_EQ(hw.level, 0);
+	CHECK_EQ(hw.chimes, 7u); // 5 to 1, not 0
+	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
+	CHECK_EQ(bios_sound.bell, 4);
+	CHECK_EQ(bios_sound.chip, 0);
+	CHECK_EQ(bios_sound.stereo, SETTINGS_STEREO_ABC);
+}
+
+// Not fitted: nothing sounds, and the levels say why they cannot change.
+static void test_sound_not_fitted(void) {
+	open_on(&full_board, "DS3231", true);
+	to_tab(BIOS_TAB_CLOCK);
+	select_row("Sound DAC");
+	keys(" ");
+	CHECK_EQ(bios_sound.dac, 0);
+	CHECK(!hw.fitted);
+	CHECK(shows("(the DAC is not fitted)"));
+	keys(UP);
+	CHECK(selected("Sound DAC") == false);
+	CHECK(selected("Status line clock") || selected("Date before it") || selected("Seconds"));
+	CHECK_EQ(hw.rings, 0u);
+}
+
+// Leaving without saving puts the levels back, quietly.
+static void test_sound_put_back(void) {
+	open_on(&full_board, "DS3231", true);
+	to_tab(BIOS_TAB_CLOCK);
+	select_row("Bell");
+	keys(RIGHT RIGHT);
+	CHECK_EQ(hw.rings, 2u);
+	CHECK_EQ(hw.bell, 5);
+	escape();
+	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(hw.bell, 3);
+	CHECK_EQ(bios_sound.bell, 3);
+	CHECK_EQ(hw.rings, 2u);
+}
+
+// The Sock: no DAC, no Sound; the clock alone on its tab.
+static void test_sound_absent(void) {
+	open_on(&full_board, NULL, false);
+	to_tab(BIOS_TAB_CLOCK);
+	CHECK(shows("Status line clock"));
+	CHECK(!shows("Sound DAC"));
+	CHECK(!shows("Bell"));
 }
 
 int main(void) {
@@ -217,5 +312,9 @@ int main(void) {
 	RUN(test_clock_bad);
 	RUN(test_clock_ticks);
 	RUN(test_clock_absent);
+	RUN(test_sound_rows);
+	RUN(test_sound_not_fitted);
+	RUN(test_sound_put_back);
+	RUN(test_sound_absent);
 	return tests_done();
 }

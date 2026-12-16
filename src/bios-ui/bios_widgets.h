@@ -50,6 +50,24 @@ void bios_clock_defaults(bios_clock_t *c);
 extern const bios_widget_t bios_clock_widget;
 extern const bios_widget_t bios_time_widget;
 
+// Sound (bd o62.2.3), on the Clock & Sound tab: the bell's and the sound
+// chip's levels, the DAC fitted, the chip's stereo, heard at once; the
+// board's for every firmware: the store's SOUND section. Left out on a board
+// without a DAC (bios_board_t's dac).
+typedef struct {
+	uint8_t bell;   // 0 (off) to SETTINGS_BELL_MAX
+	uint8_t chip;   // the AY-3-8910's: 0 (off) to SETTINGS_SOUND_MAX
+	uint8_t dac;    // 1: the board's DAC is fitted; 0: no sound at all
+	uint8_t stereo; // SETTINGS_STEREO_*
+} bios_sound_t;
+#define BIOS_SOUND_BELL 0x01
+#define BIOS_SOUND_CHIP 0x02
+#define BIOS_SOUND_DAC 0x03
+#define BIOS_SOUND_STEREO 0x04
+extern bios_sound_t bios_sound;
+void bios_sound_defaults(bios_sound_t *s);
+extern const bios_widget_t bios_sound_widget;
+
 // Firmware, on the Exit tab: the update (fwflow.h) as a sub-pane. Shown
 // where the board has one (bios_board_t's update).
 extern const bios_widget_t bios_firmware_widget;

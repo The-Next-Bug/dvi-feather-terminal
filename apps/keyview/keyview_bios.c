@@ -11,6 +11,7 @@ static const bios_widget_t *const widgets[] = {
 	&bios_time_widget,
 	&bios_display_widget,
 	&bios_clock_widget,
+	&bios_sound_widget,
 	&bios_firmware_widget,
 };
 

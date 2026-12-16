@@ -34,6 +34,7 @@ target_link_libraries(keyview
   hardware_dma
   hardware_flash
   hardware_i2c
+  hardware_pio
   hardware_spi
   hardware_vreg
   hardware_watchdog

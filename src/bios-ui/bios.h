@@ -207,6 +207,12 @@ typedef struct {
 	void (*set_time)(uint32_t secs); // at once, the chip too (NULL: it cannot be set)
 	const char *(*clock_chip)(void); // the chip keeping the time ("DS3231"); NULL or returning NULL: none
 	void (*clock_format)(uint8_t clock, uint8_t seconds, uint8_t date); // the status line's clock now
+	// The Sound widget's (w_sound.c). dac NULL or false: the board has no
+	// DAC (nothing sounds), and the widget is left out.
+	bool (*dac)(void);
+	void (*levels)(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted); // in use now
+	void (*bell)(void);  // ring the bell at its level
+	void (*chime)(void); // a few notes on the sound chip at its level and stereo
 } bios_board_t;
 
 // A firmware's set-up.

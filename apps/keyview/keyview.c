@@ -159,7 +159,7 @@ int main(void) {
 	// terminal's saved Display, Colors and Palette: the mode the monitor
 	// already takes. The settings are never written here (bd o62.7 will).
 	system_start_t start;
-	system_start(&(system_config_t){.name = "keyview", .rtc = system_rtc}, &start);
+	system_start(&(system_config_t){.name = "keyview", .rtc = system_rtc, .sound = system_sound}, &start);
 	settings = start.settings;
 	system_show_palette(&settings);
 	// Set-up's Display widget starts from them (the store will fill it, bd
@@ -168,6 +168,8 @@ int main(void) {
 		.palette = settings.palette, .blank_after = settings.blank_after, .status_line = settings.status_line != 0};
 	bios_clock = (bios_clock_t){.clock = settings.clock, .seconds = settings.clock_seconds,
 		.date = settings.clock_date};
+	bios_sound = (bios_sound_t){.bell = settings.bell, .chip = settings.sound_level, .dac = settings.sound_dac,
+		.stereo = settings.sound_stereo};
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
