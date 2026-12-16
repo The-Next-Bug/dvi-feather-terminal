@@ -8,12 +8,12 @@
 // applied and kept: it says so and saves nothing.
 #include <stdio.h>
 
+#include "bios_internal.h"
 #include "bios_widgets.h"
 #include "displayask.h"
+#include "dvt_macros.h"
 #include "machine_tag.h"
 #include "settings.h"
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 bios_display_t bios_display;
 static bios_display_t opened;
@@ -33,7 +33,7 @@ static const bios_choice_t status = {5,
 	{1, 0, SETTINGS_STATUS_DEBUG, SETTINGS_STATUS_DEBUG_USB, SETTINGS_STATUS_DEBUG_SERIAL},
 	{"shown", "hidden", "timing debug", "USB debug", "serial debug"}};
 
-#define AT(m) ((uint16_t)offsetof(bios_display_t, m))
+#define AT(m) BIOS_AT(bios_display_t, m)
 
 static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_CHOICE, .name = "Display mode", .offset = AT(display), .key = BIOS_DISPLAY_MODE,
@@ -59,15 +59,7 @@ static const bios_field_t fields[] = {
 			"loop), the USB host's last events, or the serial line's rates, buffer and errors."},
 };
 
-// The mode tries: one at a time.
-static struct {
-	uint8_t in_use; // the mode the output shows
-	uint8_t kept;   // the Display mode setting it shows (another, if the machine cannot use that)
-	uint8_t before; // trying: the mode before
-	bool started;   // trying: the question's time runs
-	displayask_t ask;
-	char note[40];
-} disp;
+static bios_display_try_t disp; // the mode tries
 
 void bios_display_defaults(bios_display_t *d) {
 	*d = (bios_display_t){.display = SETTINGS_DISPLAY_DEFAULT, .colors = 0, .palette = 0, .blank_after = 0,

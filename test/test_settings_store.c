@@ -7,9 +7,8 @@
 #include <string.h>
 
 #include "crc32.h"
+#include "dvt_macros.h"
 #include "settings_store.h"
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 // ---- made-up sections: a display, a line, two machines'
 

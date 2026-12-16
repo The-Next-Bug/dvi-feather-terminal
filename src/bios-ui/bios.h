@@ -57,6 +57,9 @@
 #include "fwflow.h"
 #include "screen.h"
 
+// A field's offset: member m of the working struct type.
+#define BIOS_AT(type, m) ((uint16_t)offsetof(type, m))
+
 // The tabs, in the order they are shown.
 typedef enum {
 	BIOS_TAB_MAIN,
@@ -117,7 +120,7 @@ typedef struct {
 	bios_field_kind_t kind;
 	const char *name;
 	const char *help;  // the help column's text while it is selected (NULL: none)
-	uint16_t offset;   // where its value is in the widget's working struct
+	uint16_t offset;   // where its value is in the widget's working struct: BIOS_AT
 	uint8_t max;       // a text's longest (at most BIOS_TEXT_MAX)
 	uint8_t flags;     // BIOS_RESTARTS, BIOS_LIVE, BIOS_SPACES
 	uint8_t id;        // an action's or an info row's number, for the widget

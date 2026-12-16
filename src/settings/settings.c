@@ -4,11 +4,10 @@
 #include <string.h>
 
 #include "crc32.h"
+#include "dvt_macros.h"
 #include "palette.h"
 #include "record.h"
 #include "screen.h" // RGB222
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 // The terminal's settings record (record.h).
 static const record_kind_t kind = {.magic = {'D', 'V', 'T', 'S'}, .version = 1};

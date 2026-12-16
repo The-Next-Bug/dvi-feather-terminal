@@ -164,7 +164,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Libraries live under `src/<name>/`, each a static `dvt_<name>` with its
   own CMakeLists.txt, listed in `src/CMakeLists.txt`. Public headers sit
   next to the sources; a header only the library's own files share is
-  `<name>_internal.h`.
+  `<name>_internal.h` (bios-ui's: `bios_internal.h`). Types go in
+  headers, not .c files (user, 2026-12-16); macros more than one file
+  needs (`COUNT`) are `src/common/dvt_macros.h`'s, never defined again.
 - **Portable** (host-tested, no pico-sdk includes): common, clock, rtc's
   `dvt_rtc_chips`, screen, term, render, gfx, input, settings, runner, machine (+
   `dvt_z80pack`), trs80 (+ `dvt_trs80_z80pack`), disks, bios-ui (`dvt_bios_ui`), ui, sound, printer, modem. **RP2350 only**

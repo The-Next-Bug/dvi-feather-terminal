@@ -11,11 +11,10 @@
 #include "bios.h"
 #include "bios_widgets.h"
 #include "datetime.h"
+#include "dvt_macros.h"
 #include "screen.h"
 #include "settings.h"
 #include "bios_test.h"
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 // ---- a made-up board
 

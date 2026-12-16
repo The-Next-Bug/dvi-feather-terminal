@@ -6,8 +6,8 @@
 #include <string.h>
 
 #include "bios_widgets.h"
+#include "dvt_macros.h"
 
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 #define LINES_MAX 32 // of the list, long texts going on over more than one
 #define ROWS_MAX 64  // asked for at most
 

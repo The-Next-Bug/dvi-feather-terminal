@@ -18,5 +18,5 @@ add_library(dvt_bios_ui STATIC
   w_sound.c
 )
 target_include_directories(dvt_bios_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_bios_ui PUBLIC dvt_screen dvt_settings dvt_clock fatfs)
+target_link_libraries(dvt_bios_ui PUBLIC dvt_clock dvt_common dvt_screen dvt_settings fatfs)
 dvt_compile_options(dvt_bios_ui)

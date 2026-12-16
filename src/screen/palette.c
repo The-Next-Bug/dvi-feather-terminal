@@ -1,6 +1,6 @@
 #include "palette.h"
 
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+#include "dvt_macros.h"
 
 // Full-brightness color of each hue (8-bit channels). White's color table
 // keeps its own ANSI colors; the phosphors (and mono) scale these.

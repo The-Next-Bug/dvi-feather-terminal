@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bios_internal.h"
 #include "ff.h"
 
 static const char *const paths[FWPANEL_SOURCES] = {"0:" FWPANEL_FILE, "1:" FWPANEL_FILE};
@@ -58,14 +59,8 @@ static void fail(fwpanel_t *p, const char *step) {
 	p->step = step;
 }
 
-// The staging's progress callback context.
-typedef struct {
-	fwpanel_t *p;
-	const fwpanel_platform_t *plat;
-} progress_ctx_t;
-
 static void progress(void *ctx, uint32_t done, uint32_t total) {
-	progress_ctx_t *c = ctx;
+	fwpanel_progress_t *c = ctx;
 	// Shown again only when the bar grows: showing holds up the writing.
 	unsigned before = c->p->total ? (unsigned)((uint64_t)c->p->done * FWPANEL_BAR_WIDTH / c->p->total) : 0;
 	c->p->done = done;
@@ -137,7 +132,7 @@ fwpanel_action_t fwpanel_run(fwpanel_t *p, const fwpanel_platform_t *plat) {
 		return FWPANEL_NONE;
 	}
 	plat->show(p);
-	progress_ctx_t ctx = {p, plat};
+	fwpanel_progress_t ctx = {p, plat};
 	if (!plat->stage(paths[p->source], progress, &ctx, p->info, sizeof p->info)) {
 		fail(p, "Writing it failed (nothing was changed):");
 		return FWPANEL_REDRAW;

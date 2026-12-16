@@ -2,17 +2,16 @@
 // board's for every firmware (the store's DIAG section, 8005h). The status
 // line's debug lines are the Display widget's Status line.
 #include "bios_widgets.h"
+#include "dvt_macros.h"
 #include "machine_tag.h"
 #include "settings.h"
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 bios_diag_t bios_diag;
 static bios_diag_t opened;
 
 static const bios_choice_t logs = {2, {SETTINGS_USB_LOG_OFF, SETTINGS_USB_LOG_SD}, {"off", "SD card USBLOG.TXT"}};
 
-#define AT(m) ((uint16_t)offsetof(bios_diag_t, m))
+#define AT(m) BIOS_AT(bios_diag_t, m)
 
 static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_CHOICE, .name = "USB log", .offset = AT(usb_log), .key = BIOS_DIAG_USB_LOG,

@@ -5,12 +5,12 @@
 // Esc does not undo a time set. And the Main tab's Date and Time, read only.
 #include <stdio.h>
 
+#include "bios_internal.h"
 #include "bios_widgets.h"
 #include "datetime.h"
+#include "dvt_macros.h"
 #include "machine_tag.h"
 #include "settings.h"
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 bios_clock_t bios_clock;
 static bios_clock_t opened;
@@ -23,7 +23,7 @@ static const bios_choice_t seconds = {2, {0, 1}, {"off", "on"}};
 static const bios_choice_t dates = {3, {SETTINGS_DATE_NONE, SETTINGS_DATE_ISO, SETTINGS_DATE_SHORT},
 	{"off", "2026-10-22", "Thu 22 Oct"}};
 
-#define AT(m) ((uint16_t)offsetof(bios_clock_t, m))
+#define AT(m) BIOS_AT(bios_clock_t, m)
 
 static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_ACTION, .name = "Date", .id = CLOCK_DATE, .flags = BIOS_SHOWS,
@@ -42,14 +42,7 @@ static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_INFO, .name = "Status line shows", .id = CLOCK_SAMPLE},
 };
 
-// The Date or Time typed: one at a time, over the frame (bios_hold).
-static struct {
-	uint8_t row;      // CLOCK_DATE or CLOCK_TIME
-	char text[11];    // "2026-12-16" or "13:45:30"
-	unsigned cursor;  // on a digit
-	uint32_t shown;   // the second shown (the poll draws again on a new one)
-	uint32_t main_shown;
-} edit;
+static bios_clock_edit_t edit; // the Date or Time typed: one at a time
 
 void bios_clock_defaults(bios_clock_t *c) {
 	*c = (bios_clock_t){.clock = SETTINGS_CLOCK_24H, .seconds = 0, .date = SETTINGS_DATE_NONE};

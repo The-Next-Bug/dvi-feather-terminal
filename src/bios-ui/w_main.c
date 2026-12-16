@@ -2,8 +2,7 @@
 #include <stdio.h>
 
 #include "bios_widgets.h"
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+#include "dvt_macros.h"
 
 enum { MAIN_FIRMWARE, MAIN_VERSION, MAIN_BOARD };
 

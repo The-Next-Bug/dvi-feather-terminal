@@ -5,11 +5,11 @@
 // the bell, a new chip level or Stereo plays a few notes on the chip. Left
 // out on a board without a DAC (the Sock, the Feathers): nothing sounds
 // there, the bell included.
+#include "bios_internal.h"
 #include "bios_widgets.h"
+#include "dvt_macros.h"
 #include "machine_tag.h"
 #include "settings.h"
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 bios_sound_t bios_sound;
 static bios_sound_t opened;
@@ -20,7 +20,7 @@ static const bios_choice_t fitted = {2, {1, 0}, {"fitted", "not fitted"}};
 static const bios_choice_t stereos = {3, {SETTINGS_STEREO_MONO, SETTINGS_STEREO_ABC, SETTINGS_STEREO_ACB},
 	{"mono", "ABC", "ACB"}};
 
-#define AT(m) ((uint16_t)offsetof(bios_sound_t, m))
+#define AT(m) BIOS_AT(bios_sound_t, m)
 
 static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_CHOICE, .name = "Bell", .offset = AT(bell), .key = BIOS_SOUND_BELL, .flags = BIOS_LIVE,
@@ -38,12 +38,7 @@ static const bios_field_t fields[] = {
 			"is kinder to headphones."},
 };
 
-// What was heard last: a change to it sounds. quiet: the next apply is a
-// put back, which does not.
-static struct {
-	bios_sound_t heard;
-	bool quiet;
-} snd;
+static bios_sound_heard_t snd;
 
 void bios_sound_defaults(bios_sound_t *s) {
 	*s = (bios_sound_t){.bell = SETTINGS_BELL_DEFAULT, .chip = SETTINGS_SOUND_DEFAULT, .dac = 1,

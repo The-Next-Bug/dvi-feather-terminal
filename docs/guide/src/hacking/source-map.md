@@ -7,7 +7,7 @@ it) or RP2350-only.
 
 | Library | Kind | Contents | Described in |
 |---|---|---|---|
-| `src/common` | portable | `crc32`, `lz` (the built-in disks' decompressor), `scratch` (a shared 4 KB buffer), `xonxoff` | [Connecting a host](../terminal/host.md#flow-control) |
+| `src/common` | portable | `crc32`, `lz` (the built-in disks' decompressor), `scratch` (a shared 4 KB buffer), `xonxoff`, `dvt_macros.h` (`COUNT` and the like, for every library) | [Connecting a host](../terminal/host.md#flow-control) |
 | `src/clock` | portable | `datetime` (dates, FAT timestamps), `wallclock` (the time between reads of the RTC) | [Clock](../terminal/clock.md) |
 | `src/rtc` | both | the RTC chip drivers `ds3231`, `pcf8523` (portable); `rtc` (the board's chip on I2C, RP2350) | [Clock](../terminal/clock.md) |
 | `src/screen` | portable | `screen` (cells, saved rows), `palette`, `font.h` (glyph codes) | [Colors](../terminal/colors.md), [Character set](../terminal/charset.md) |

@@ -6,9 +6,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bios_internal.h"
 #include "bios_widgets.h"
+#include "dvt_macros.h"
 
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 #define BAR 40 // the progress bar's steps
 
 enum {
@@ -61,14 +62,7 @@ static const bios_field_t fields[] = {
 			"version, or another firmware for this board."},
 };
 
-// The update while its pane is open: one at a time.
-static struct {
-	fwpanel_t flow;
-	fwpanel_platform_t plat; // the board's, shown through the frame
-	bios_t *bios;
-	bool open, work;
-	char question[80];
-} fw;
+static bios_firmware_state_t fw; // while its pane is open
 
 static bool present(const bios_t *b) {
 	return bios_board(b) && bios_board(b)->update;

@@ -2,11 +2,11 @@
 
 #include <stddef.h>
 
+#include "dvt_macros.h"
 #include "trs80.h"
 #include "trs80_font.h"
 
 #define CELL_ROWS_MAX 12
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 #define NORMAL 0x01 // attributes: the text's color on the background
 #define INVERSE 0x10

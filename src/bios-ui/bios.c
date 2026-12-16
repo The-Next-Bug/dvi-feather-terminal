@@ -4,9 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "dvt_macros.h"
 #include "font.h" // GLYPH_DEC_GRAPHICS
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 static const char *const tab_names[BIOS_TABS] = {
 	"Main", "Display", "Clock & Sound", "Line", "Storage", "Machine", "Diagnostics", "Exit",
