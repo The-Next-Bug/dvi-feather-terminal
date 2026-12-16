@@ -110,7 +110,8 @@ void harness_restart(void) {
 	restarting = true; // once the pass is over
 }
 
-static const firmware_id_t identity = {.flags = FIRMWARE_ID_UPDATES, .name = "harness", .version = "v0", .board = "host"};
+// The firmware running: its board is the board profile's (board NAME).
+static firmware_id_t identity = {.flags = FIRMWARE_ID_UPDATES, .name = "harness", .version = "v0", .board = "host"};
 
 // A firmware file, as the update sees it: on the host a text file standing
 // for a UF2 (test/harness/files/FW*.UF2), "harness-uf2 NAME VERSION BOARD",
@@ -219,7 +220,7 @@ static const char *const frankless_rows[] = {
 };
 
 static struct board_profile {
-	const char *name;
+	const char *name; // the command's, and the firmware's board
 	const char *rtc; // the clock's chip, NULL: none
 	bool dac;
 	const char *const *rows; // the hardware list's: name, text, ..., NULL
@@ -994,6 +995,8 @@ static bool do_board(char **words, unsigned n) {
 	for (unsigned i = 0; i < sizeof profiles / sizeof profiles[0]; ++i) {
 		if (strcmp(words[0], profiles[i].name) == 0) {
 			profile = profiles[i];
+			snprintf(identity.board, sizeof identity.board, "%s", strcmp(profile.name, "sock") == 0
+				? "pico2-dvi-sock" : profile.name);
 			return true;
 		}
 	}

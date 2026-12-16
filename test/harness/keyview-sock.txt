@@ -41,3 +41,20 @@ shot keyview-sock-hardware
 key esc
 key esc
 absent "keyview set-up"
+
+# The Exit tab: a firmware made for the frankless is not for this board
+card FWFRANK.UF2=FIRMWARE.UF2
+hold ctrl+alt+del 2100
+key shift+tab
+expect "Clear all saved settings"
+expect "Update the firmware"
+key up
+key return
+expect "harness v1"
+expect "Made for                 frankless"
+expect "Not made for this board: it may not start."
+shot keyview-sock-update
+key esc
+key esc
+key esc
+absent "keyview set-up"

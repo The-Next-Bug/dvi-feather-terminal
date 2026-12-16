@@ -18,3 +18,18 @@ expect "Sound DAC"
 shot keyview-frankless-clock
 key esc
 absent "keyview set-up"
+
+# The Exit tab: this firmware's newer version made for this board, installed
+card FWFRANK.UF2=FIRMWARE.UF2
+hold ctrl+alt+del 2100
+key shift+tab
+expect "Clear all saved settings"
+key up
+key return
+expect "harness v1"
+absent "Not made for this board"
+shot keyview-frankless-update
+key return
+expect "Install harness v1 and restart? Y / N"
+key y
+expect "The machine starts in"

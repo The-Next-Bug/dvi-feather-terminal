@@ -89,7 +89,7 @@ stick FWOTHER.UF2=FIRMWARE.UF2
 key return
 expect "trs80 v2"
 expect "Made for                 frankless"
-expect "Not for this board (host)"
+expect "Not made for this board"
 expect "Another firmware: it takes"
 expect "Install it and restart"
 shot keyview-update-other

@@ -230,8 +230,8 @@ static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text
 		break;
 	case FW_WARNING:
 		if (other_board()) {
-			snprintf(text, n, "Not for this board (%.*s): it may not start.", (int)sizeof running->board,
-				running->board);
+			// Without the board's name, which may not fit (Main has it).
+			snprintf(text, n, "Not made for this board: it may not start.");
 		} else {
 			snprintf(text, n, "%s", fwpanel_warning(p));
 		}
