@@ -165,9 +165,8 @@ int main(void) {
 	// Set-up's Display widget starts from them (the store will fill it, bd
 	// o62.7.2).
 	bios_display = (bios_display_t){.display = settings.display, .colors = settings.colors,
-		.palette = settings.palette, .blank_after = settings.blank_after, .status_line = settings.status_line != 0};
-	const bool debug = settings.status_line >= SETTINGS_STATUS_DEBUG;
-	bios_diag = (bios_diag_t){.status_debug = debug ? settings.status_line : 0, .usb_log = settings.usb_log};
+		.palette = settings.palette, .blank_after = settings.blank_after, .status_line = settings.status_line};
+	bios_diag = (bios_diag_t){.usb_log = settings.usb_log};
 	bios_clock = (bios_clock_t){.clock = settings.clock, .seconds = settings.clock_seconds,
 		.date = settings.clock_date};
 	bios_sound = (bios_sound_t){.bell = settings.bell, .chip = settings.sound_level, .dac = settings.sound_dac,

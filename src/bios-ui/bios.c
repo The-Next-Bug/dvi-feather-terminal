@@ -250,6 +250,17 @@ void bios_release(bios_t *b) {
 	b->holder = NULL;
 }
 
+void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
+	bios_line_t lines[BIOS_LINES_MAX];
+	const unsigned n = view(b, lines);
+	for (unsigned i = 0; i < n; ++i) {
+		if (widget(b, lines[i].widget) == w && line_field(b, &lines[i]) == f) {
+			b->level[b->depth].line = (uint8_t)i;
+			return;
+		}
+	}
+}
+
 unsigned bios_pane_width(const bios_t *b) {
 	return split_col(b->host.screen) - 2;
 }
@@ -358,8 +369,8 @@ static bios_event_t save(bios_t *b) {
 	b->asking = BIOS_ASK_NONE;
 	for (unsigned i = 0; i < b->config->n; ++i) {
 		const bios_widget_t *w = widget(b, i);
-		if (present(b, i) && w->before_save) {
-			w->before_save(b, w);
+		if (present(b, i) && w->before_save && !w->before_save(b, w)) {
+			return BIOS_EVENT_NONE;
 		}
 	}
 	if (b->config->save && !b->config->save(b)) {

@@ -22,7 +22,7 @@ says what it has). On a Pico 2 with the DVI Sock, in CP/M mode:
 Firmware         DVI Feather Terminal v0.11.0 (2026-10-28)
 Board            pico2-dvi-sock
 
-CPU              yes      RP2350A at 384 MHz, 4 MB flash, quad reads at 50 MHz
+CPU              yes      RP2350A at 384 MHz; flash 4 MB, quad reads 50 MHz
 Z80 memory       yes      64 KB + 2 x 48 KB banks in SRAM
 Video            yes      DVI 1024x600 at 60 Hz (reduced blanking), 80 x 24 text + status line
 Serial port      yes      UART0 TX GP0 / RX GP1, 115200 8N1 (SIO2)

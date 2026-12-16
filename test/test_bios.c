@@ -474,7 +474,8 @@ static void test_bios_widget_hooks(void) {
 
 static struct shown_board {
 	uint8_t mode, colors, palette, blank;
-	bool status, has_mode;
+	uint8_t status;
+	bool has_mode;
 	unsigned mode_calls, color_calls;
 } shown_board;
 
@@ -493,8 +494,8 @@ static uint8_t board_mode_in_use(void) {
 	return shown_board.mode;
 }
 
-static void board_status(bool on) {
-	shown_board.status = on;
+static void board_status(uint8_t line) {
+	shown_board.status = line;
 }
 
 static void board_blank(uint8_t minutes) {
@@ -594,13 +595,19 @@ static void test_display_put_back(void) {
 	CHECK_EQ(saves, 0u);
 }
 
-// A mode is tried on Return, kept on a key.
+// A new mode is not shown at once: Apply now tries it, a key keeps it.
 static void test_display_try_keep(void) {
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
+	CHECK(!shows("Apply now"));
 	keys(RIGHT);
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_800);
-	CHECK(shows("[800x600] Return tries it"));
+	CHECK(shows("[800x600] not applied"));
+	CHECK(shows("Apply now"));
 	CHECK_EQ(shown_board.mode_calls, 0u); // not yet
+	keys("\r"); // Return on the mode itself does nothing
+	CHECK_EQ(shown_board.mode_calls, 0u);
+	keys(DOWN);
+	CHECK(selected("Apply now"));
 	keys("\r");
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
 	CHECK_EQ(shown_board.mode_calls, 1u);
@@ -613,13 +620,12 @@ static void test_display_try_keep(void) {
 	keys(DOWN); // any key keeps it, and does nothing else
 	CHECK(shows("Kept: F10 saves it."));
 	CHECK(!shows("Display: 800x600"));
+	CHECK(!shows("Apply now"));
 	CHECK(selected("Display mode"));
-	CHECK(!shows("Return tries it"));
+	CHECK(!shows("not applied"));
 	now += 30000;
 	bios_tick(&b, now);
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
-	keys("\r");
-	CHECK(shows("That is the mode in use."));
 	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
 	CHECK_EQ(display_saved.display, SETTINGS_DISPLAY_800);
 }
@@ -629,7 +635,7 @@ static void test_display_try_back(void) {
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
 	keys(LEFT); // 720x576, round
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
-	keys("\r");
+	keys(DOWN "\r");
 	bios_tick(&b, now);
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_720X576);
 	now += DISPLAYASK_MS;
@@ -637,23 +643,35 @@ static void test_display_try_back(void) {
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_1024);
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_1024);
 	CHECK(shows("No key came"));
+	CHECK(!shows("Apply now"));
+	CHECK(selected("Display mode"));
 	CHECK(!bios_changed(&b));
 	CHECK_EQ(escape(), BIOS_EVENT_CLOSE);
 }
 
-// A mode not tried is not saved; one tried and kept is put back on leaving
-// without saving.
+// A mode not applied is not saved, nor anything else, until it is applied
+// or set back; one applied and kept is put back on leaving without saving.
 static void test_display_untried(void) {
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
-	keys(RIGHT DOWN RIGHT);
+	keys(RIGHT);
+	select_row("Colors");
+	keys(RIGHT);
+	CHECK_EQ(keys(F10), BIOS_EVENT_NONE);
+	CHECK(shows("Apply now, or set it back, before saving."));
+	CHECK_EQ(saves, 0u);
+	CHECK_EQ(escape(), BIOS_EVENT_NONE);
+	CHECK(shows("Save the changes?"));
+	CHECK_EQ(keys("y"), BIOS_EVENT_NONE); // refused the same
+	CHECK_EQ(saves, 0u);
+	keys(UP UP LEFT); // Display mode set back (select_row goes by the bar's colors: Colors changed them)
+	CHECK(!shows("Apply now"));
 	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
 	CHECK_EQ(display_saved.display, SETTINGS_DISPLAY_1024);
 	CHECK_EQ(display_saved.colors, 1);
-	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_1024);
 	CHECK_EQ(shown_board.mode_calls, 0u);
 
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
-	keys(RIGHT "\r");
+	keys(RIGHT DOWN "\r");
 	bios_tick(&b, now);
 	keys(" ");
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
@@ -668,26 +686,26 @@ static void test_display_untried(void) {
 static void test_display_without(void) {
 	open_display(SETTINGS_DISPLAY_720X400, SETTINGS_DISPLAY_720X480, 1u << SETTINGS_DISPLAY_720X400, true);
 	CHECK(shows("[720x400] uses 720x480"));
-	keys("\r");
-	CHECK(shows("That is the mode in use."));
-	CHECK_EQ(shown_board.mode_calls, 0u);
+	CHECK(!shows("Apply now")); // in use
 	keys(LEFT);
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_640X480);
+	CHECK(shows("Apply now"));
 	keys(RIGHT);
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X480); // past 720x400
-	CHECK(!shows("Return tries it")); // in use
+	CHECK(!shows("Apply now")); // in use
 	keys(RIGHT RIGHT RIGHT LEFT LEFT);
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
+	CHECK_EQ(shown_board.mode_calls, 0u);
 }
 
 // A board that cannot change the mode while running keeps it for the next
 // start.
 static void test_display_no_board(void) {
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, false);
+	CHECK(!shows("[1024x600] next"));
 	keys(RIGHT);
-	CHECK(!shows("Return tries it"));
-	keys("\r");
-	CHECK(shows("used from the next start"));
+	CHECK(!shows("Apply now"));
+	CHECK(shows("[800x600] next start"));
 	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
 	CHECK_EQ(display_saved.display, SETTINGS_DISPLAY_800);
 }

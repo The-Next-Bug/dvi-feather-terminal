@@ -10,6 +10,7 @@ expect "keyview set-up"
 expect "Date and time"
 expect "2026-01-01"
 expect "RP2350A at 384 MHz"
+expect "4 MB, quad reads 50 MHz"
 absent "PSRAM"
 expect "RTC                      none"
 shot keyview-sock-main
@@ -32,9 +33,9 @@ hold ctrl+alt+del 2100
 key shift+tab
 key shift+tab
 key down
-key down
 key return
 expect "Board               pico2_dvi_sock (simulated)"
+expect "Flash               4 MB, quad reads 50 MHz"
 expect "Video               1024x600 at 60 Hz"
 absent "PSRAM"
 shot keyview-sock-hardware

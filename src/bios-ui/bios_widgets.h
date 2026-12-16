@@ -11,17 +11,17 @@
 // firmware). Nothing to change.
 extern const bios_widget_t bios_main_widget;
 
-// Display (bd o62.2.1): the video mode (tried, then kept on a key), Colors,
-// Palette, Blank after, Status line shown. The board's for every firmware:
-// the settings store's DISPLAY section (machine_tag.h), its keys below.
-// bios_display is the values in use; the firmware fills it at start (the
-// store, bd o62.7).
+// Display (bd o62.2.1): the video mode (applied, then kept on a key), Colors,
+// Palette, Blank after, the Status line (shown, hidden, or a debug line where
+// the board has one). The board's for every firmware: the settings store's
+// DISPLAY section (machine_tag.h), its keys below. bios_display is the values
+// in use; the firmware fills it at start (the store, bd o62.7).
 typedef struct {
 	uint8_t display;     // SETTINGS_DISPLAY_* (settings.h)
 	uint8_t colors;      // PALETTE_HUE_*
 	uint8_t palette;     // 1: mono
 	uint8_t blank_after; // minutes; 0: never
-	uint8_t status_line; // 1: shown; 0: hidden (the Diagnostics' debug wins over it)
+	uint8_t status_line; // settings_t's: 1 shown; 0 hidden; SETTINGS_STATUS_DEBUG(_USB, _SERIAL) a debug line
 } bios_display_t;
 #define BIOS_DISPLAY_MODE 0x01
 #define BIOS_DISPLAY_COLORS 0x02
@@ -68,26 +68,21 @@ extern bios_sound_t bios_sound;
 void bios_sound_defaults(bios_sound_t *s);
 extern const bios_widget_t bios_sound_widget;
 
-// Diagnostics (bd o62.2.4), on its tab: the status line's debug values (they
-// win over Display's Status line) and the USB log; the board's for every
+// Diagnostics (bd o62.2.4), on its tab: the USB log; the board's for every
 // firmware: the store's DIAG section.
 typedef struct {
-	uint8_t status_debug; // 0: off; SETTINGS_STATUS_DEBUG, _USB, _SERIAL (the old status_line values)
-	uint8_t usb_log;      // SETTINGS_USB_LOG_*
+	uint8_t usb_log; // SETTINGS_USB_LOG_*
 } bios_diag_t;
-#define BIOS_DIAG_STATUS 0x01
+// 0x01 was the status line's debug, now Display's Status line: not used again.
 #define BIOS_DIAG_USB_LOG 0x02
 extern bios_diag_t bios_diag;
 void bios_diag_defaults(bios_diag_t *g);
 extern const bios_widget_t bios_diag_widget;
-// The one value the status line goes by, as settings_t's status_line: the
-// debug value if one is set, else 1 shown or 0 hidden.
-uint8_t bios_status_line(const bios_display_t *d, const bios_diag_t *g);
 
 // Hardware (bd o62.2.5): the hardware found (bios_board_t's hardware rows,
 // as hwlist.h's) in a sub-pane of the Diagnostics tab, read only; and
-// bios_summary_widget, a few of them on the Main tab (CPU, PSRAM, the card,
-// the RTC, USB). Nothing stored.
+// bios_summary_widget, a few of them on the Main tab (CPU, flash, PSRAM, the
+// card, the RTC, USB). Nothing stored.
 extern const bios_widget_t bios_hardware_widget;
 extern const bios_widget_t bios_summary_widget;
 

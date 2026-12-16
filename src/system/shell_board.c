@@ -52,6 +52,10 @@ static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIS
 		boardinfo_cpu(text, HWLIST_TEXT_MAX);
 		return true;
 	case 2:
+		strcpy(name, "Flash");
+		boardinfo_flash(text, HWLIST_TEXT_MAX);
+		return true;
+	case 3:
 #ifdef BOARD_PSRAM_CS_PIN
 		strcpy(name, "PSRAM");
 		if (extram_size()) {
@@ -61,7 +65,7 @@ static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIS
 		}
 #endif
 		return true;
-	case 3:
+	case 4:
 		strcpy(name, "Video");
 		boardinfo_video(text, HWLIST_TEXT_MAX);
 		return true;

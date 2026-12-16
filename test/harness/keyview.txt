@@ -26,7 +26,7 @@ expect "Display mode"
 key tab
 expect "Status line clock"
 key tab
-expect "Status line debug"
+expect "USB log"
 key tab
 expect "Save changes and exit"
 expect "Clear all saved settings"
@@ -138,8 +138,8 @@ expect "Install harness v1 and restart? Y / N"
 key y
 expect "The machine starts in"
 
-# The Display tab (bd o62.2.1): the colors at once; a mode tried and kept,
-# then one not kept in time
+# The Display tab (bd o62.2.1): the colors at once; a mode applied and
+# kept, then one not kept in time; a mode not applied is not saved
 key return
 hold ctrl+alt+del 2100
 expect "keyview set-up"
@@ -154,8 +154,15 @@ key right
 expect "[green]"
 key up
 key right
-expect "[800x600] Return tries it"
+expect "[800x600] not applied"
+expect "Apply now"
 shot keyview-display-green
+key return
+absent "Display: 800x600"
+key f10
+expect "Display mode: Apply now, or set it back, before saving."
+expect "keyview set-up"
+key down
 key return
 run 1000
 expect "Display: 800x600"
@@ -165,7 +172,9 @@ shot keyview-display-ask
 key space
 expect "Kept: F10 saves it."
 absent "Display: 800x600"
+absent "Apply now"
 key right
+key down
 key return
 expect "Display: 640x480"
 run 21000
@@ -238,23 +247,24 @@ silence 300
 key f10
 absent "keyview set-up"
 
-# Diagnostics (bd o62.2.4): a debug status line has the line, Display's
-# row says so
+# The status line's debug lines are Display's Status line's; Diagnostics
+# (bd o62.2.4) has the USB log
 hold ctrl+alt+del 2100
+key tab
+key up
+expect "[shown]"
+key right
+key right
+expect "[timing debug]"
+shot keyview-diag-display
+key shift+tab
 key shift+tab
 key shift+tab
 expect " Diagnostics "
-expect "Status line debug"
-key right
-expect "[timing]"
-key down
+expect "USB log"
 key right
 expect "[SD card USBLOG.TXT]"
 shot keyview-diag
-key shift+tab
-key shift+tab
-expect "debug (set in Diagnostics)"
-shot keyview-diag-display
 key esc
 expect "Save the changes?"
 key n
@@ -265,12 +275,11 @@ hold ctrl+alt+del 2100
 key shift+tab
 key shift+tab
 key down
-key down
 expect "Hardware found"
 key return
 expect "Board               simulated on the host"
 shot keyview-hardware
 key esc
-expect "Status line debug"
+expect "USB log"
 key esc
 absent "keyview set-up"

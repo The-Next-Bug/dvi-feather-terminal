@@ -172,9 +172,9 @@ struct bios_widget {
 	// Whether a choice row offers value (NULL: all its choices): Left,
 	// Right and Space pass over the others.
 	bool (*offered)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, uint8_t value);
-	// Before a save: work as it is to be kept (a display mode not tried
-	// put back).
-	void (*before_save)(bios_t *b, const bios_widget_t *w);
+	// Before a save: false refuses it (a display mode not applied), nothing
+	// saved; the widget's bios_message says why.
+	bool (*before_save)(bios_t *b, const bios_widget_t *w);
 	// While it holds the frame (bios_hold): every key (key, with its byte c
 	// for PANEL_KEY_BYTE) and the time (key PANEL_KEY_NONE); true: draw
 	// again. draw_held draws over the frame meanwhile (bios_selected_row:
@@ -204,7 +204,7 @@ typedef struct {
 	void (*colors)(uint8_t colors, uint8_t palette); // the palette shown now
 	void (*video_mode)(uint8_t display);              // the video mode now: retunes the output
 	uint8_t (*video_mode_in_use)(void);               // what the output shows (NULL: the setting)
-	void (*status_line)(bool shown);
+	void (*status_line)(uint8_t line); // settings_t's status_line: 1 shown, 0 hidden, SETTINGS_STATUS_DEBUG*
 	void (*blank_after)(uint8_t minutes); // 0: never
 	// The Clock widget's (w_clock.c). time NULL: the board keeps no time,
 	// and the widget is left out.
@@ -218,8 +218,10 @@ typedef struct {
 	void (*levels)(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted); // in use now
 	void (*bell)(void);  // ring the bell at its level
 	void (*chime)(void); // a few notes on the sound chip at its level and stereo
+	// Whether the status line can show the debug line SETTINGS_STATUS_DEBUG*
+	// (NULL: none): the Display widget's Status line offers those it can.
+	bool (*status_debug)(uint8_t debug);
 	// The Diagnostics widget's (w_diag.c).
-	void (*status_debug)(uint8_t debug); // SETTINGS_STATUS_DEBUG_*, 0: the firmware's own status line
 	void (*usb_log)(bool on);            // the USB host's log to the card from now (its writes the board's)
 	// The Hardware widget's (w_hardware.c): row i of the hardware found, as
 	// hwlist.h's hwlist_fn has it (an empty name: nothing in this one;
@@ -331,6 +333,8 @@ const bios_board_t *bios_board(const bios_t *b);
 // frame, as the display mode's), until it lets go.
 void bios_hold(bios_t *b, const bios_widget_t *w);
 void bios_release(bios_t *b);
+// Select w's row f, where the view shows it (a row of its going away).
+void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f);
 // The columns a pane's row has (a BIOS_WIDE row's text at most).
 unsigned bios_pane_width(const bios_t *b);
 // The screen row of the selected row, and the column its value starts at.

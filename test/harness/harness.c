@@ -183,16 +183,18 @@ static void look_colors(uint8_t colors, uint8_t palette) {
 	look.mono = palette;
 }
 
-static void look_status(bool shown) {
-	look.status_hidden = !shown;
+static void look_status(uint8_t line) {
+	look.status_hidden = line == 0;
+	look.status_debug = line > 1 ? line : 0;
 }
 
 static void look_blank(uint8_t minutes) {
 	look.blank_after = minutes;
 }
 
-static void look_debug(uint8_t debug) {
-	look.status_debug = debug;
+static bool look_debug(uint8_t debug) {
+	(void)debug;
+	return true; // every one
 }
 
 static void look_usb_log(bool on) {
@@ -206,14 +208,16 @@ static void look_usb_log(bool on) {
 static const char *const host_rows[] = {"Board", "simulated on the host", NULL};
 static const char *const sock_rows[] = {
 	"Board", "pico2_dvi_sock (simulated)",
-	"CPU", "RP2350A at 384 MHz, 1.30 V, 520 KB SRAM, 4 MB flash",
+	"CPU", "RP2350A at 384 MHz",
+	"Flash", "4 MB, quad reads 50 MHz",
 	"", "",
 	"Video", "1024x600 at 60 Hz, 132 columns of 7x12, the Pico DVI Sock's HSTX pins",
 	NULL,
 };
 static const char *const frankless_rows[] = {
 	"Board", "frankless (simulated)",
-	"CPU", "RP2350B at 384 MHz, 1.30 V, 520 KB SRAM, 16 MB flash",
+	"CPU", "RP2350B at 384 MHz",
+	"Flash", "16 MB, quad reads 50 MHz",
 	"PSRAM", "8192 KB",
 	"Video", "1024x600 at 60 Hz, 132 columns of 7x12",
 	NULL,

@@ -161,12 +161,12 @@ itself), and never writes its own version.
 
 | Platform widget | Rows | Hardware | Today |
 |---|---|---|---|
-| Display | Display mode (with the firmware's `without` mask), Colors, Palette, Blank after, Status line shown/hidden | HSTX, PLL_SYS, status line | videopanel + model4 V rows |
+| Display | Display mode (with the firmware's `without` mask; Apply now tries a new one), Colors, Palette, Blank after, Status line (shown, hidden, the board's debug lines) | HSTX, PLL_SYS, status line | videopanel + model4 V rows |
 | Clock | Date, Time, status clock format, seconds, date | RTC (PCF8523, DS3231) or soft clock | clockpanel (top half) |
 | Sound | Bell level, Sound chip level, DAC fitted, Stereo | I2S DAC, mixer | clockpanel (bottom half) |
 | Line (section 2b) | what is on the line (serial or the WiFi modem), how it runs, the modem's network, what the machine sees on it, the printer | UART0, CTS/RTS, ESP32-C3, Zimodem | SET-UP main rows, printpanel, modempanel, model4 P |
 | Storage (section 2b) | drive sets, each with its ROMs; drives; ROM slots; disks on the card | SD card, USB stick | drivepanel + rompanel |
-| Diagnostics | Status line debug (timing, usb, serial), USB log | USB host, SD card, core 1 | SET-UP main rows only |
+| Diagnostics | USB log | USB host, SD card | SET-UP main rows only |
 | Hardware | read-only list | all | hwlist (SET-UP H; shell start screen) |
 | Firmware | update, version, restart | flash | fwpanel (already shared) |
 
@@ -184,8 +184,9 @@ Some fields are split across widgets:
 - **Serial port use** (TRS-80) and **Printer on TTY2** (CP/M) both answer
   "what the machine sees on the line". The Line widget asks the machine
   for its list (section 2b); no firmware makes its own row.
-- **Status line** splits in two: shown/hidden in Display, and the debug
-  values in Diagnostics. The stored byte stays as it is.
+- **Status line** stays one row, Display's, as SET-UP's: shown, hidden, and
+  the debug lines (timing, USB, serial) where the board has them (user,
+  2026-12-16). The stored byte stays as it is.
 - **Columns** is the terminal's, but Display fixes it. It goes in the
   Terminal widget and shows "fixed by 720x400".
 
@@ -491,7 +492,7 @@ setting each one replaces.
 | 02 | choice | Colors | `colors` |
 | 03 | choice | Palette | `palette` |
 | 04 | choice | Blank after | `blank_after` |
-| 05 | choice | Status line: 1 shown, 0 hidden | `status_line` 0/1 |
+| 05 | choice | Status line: 1 shown, 0 hidden, 2 timing, 3 USB, 4 serial debug | `status_line` |
 
 `display_was` is gone: it existed only for older firmware's records.
 
@@ -529,11 +530,9 @@ fields take a new key group (30-3F, ...); the static addresses are
 kept under DHCP too, as now. Which use the machine makes of the line is in
 its own section (09 for Z80_CPM, 03 for TRS80_M4).
 
-**DIAG `8005`** (14 bytes):
+**DIAG `8005`** (9 bytes):
 
-- 01 status line debug: 0 off, 2 timing, 3 USB, 4 serial. These are the
-  old `status_line` values. When the debug value is not 0, it wins over
-  DISPLAY's 05.
+- 01 not used: it was the status line's debug, now DISPLAY's 05.
 - 02 USB log (`usb_log`).
 
 **Z80_CPM `C001`** (the terminal firmware; at most 273 bytes):

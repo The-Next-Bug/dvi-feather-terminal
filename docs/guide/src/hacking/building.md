@@ -323,15 +323,17 @@ choice, **Return** runs an action or opens a sub-pane, **Esc** goes back
 defaults and **F10** saves and leaves. It has the **Main** tab (the
 firmware, its version and board, the date and time, a summary of the
 hardware), **Display** (the display mode, Colors,
-Palette, Blank after and Status line; the colors show at once, a new mode
-only on **Return**, then kept if a key comes within 20 seconds, as
-SET-UP's Video panel does; on the board itself only the values change so
-far, bd o62.9), **Clock & Sound** (the Date and Time, set at once on
+Palette, Blank after and Status line, with the debug lines where the board
+has them; the colors show at once, a new mode only by **Apply now**, the
+row that comes under it, then kept if a key comes within 20 seconds, as
+SET-UP's Video panel does: set-up does not save until a new mode is
+applied or set back; on the board itself keyview changes the colors and
+the mode, the status line and blanking are only values so far, bd o62.9),
+**Clock & Sound** (the Date and Time, set at once on
 **Return** and written to the RTC chip as SET-UP's Clock panel does, which
 chip keeps them, or none on the Sock, and the status line's clock; the
 Sound's levels, heard at once, on a board with a DAC only),
-**Diagnostics** (the status line's debug values, which win over Display's
-Status line, the USB log, and the hardware found, as the start screen
+**Diagnostics** (the USB log, and the hardware found, as the start screen
 lists it, in a sub-pane that Up and Down scroll) and
 **Exit** (save, discard, defaults,
 restart the board, clear all saved settings, which is only a restart until

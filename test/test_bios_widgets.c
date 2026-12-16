@@ -74,8 +74,13 @@ static void hw_chime(void) {
 	++hw.chimes;
 }
 
-static void hw_debug(uint8_t debug) {
-	hw.debug = debug;
+static void hw_status(uint8_t line) {
+	hw.debug = line;
+}
+
+// The debug lines but the serial one.
+static bool hw_debug(uint8_t debug) {
+	return debug != SETTINGS_STATUS_DEBUG_SERIAL;
 }
 
 static void hw_usb_log(bool on) {
@@ -124,7 +129,7 @@ static const bios_board_t full_board = {
 	.firmware = &test_firmware,
 	.time = hw_time, .set_time = hw_set_time, .clock_chip = hw_chip, .clock_format = hw_clock_format,
 	.dac = hw_dac, .levels = hw_levels, .bell = hw_bell, .chime = hw_chime,
-	.status_debug = hw_debug, .usb_log = hw_usb_log,
+	.status_line = hw_status, .status_debug = hw_debug, .usb_log = hw_usb_log,
 	.hardware = hw_hardware, .keyboards = hw_keyboards, .stick = hw_stick,
 };
 // A board that keeps no time.
@@ -358,51 +363,53 @@ static void test_sound_absent(void) {
 	CHECK(!shows("Bell"));
 }
 
-// ---- Diagnostics
+// ---- Diagnostics, and the status line's debug lines on Display
 
 static void test_diag_rows(void) {
 	open_on(&full_board, "DS3231", true);
 	to_tab(BIOS_TAB_DIAG);
 	CHECK(shows("Diagnostics"));
-	CHECK(shows("Status line debug"));
-	CHECK(selected("Status line debug"));
+	CHECK(!shows("Status line"));
+	CHECK(selected("USB log"));
 	CHECK(shows("[off]"));
-	keys(RIGHT);
-	CHECK_EQ(bios_diag.status_debug, SETTINGS_STATUS_DEBUG);
-	CHECK_EQ(hw.debug, SETTINGS_STATUS_DEBUG);
-	keys(RIGHT RIGHT);
-	CHECK(shows("[serial]"));
-	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), SETTINGS_STATUS_DEBUG_SERIAL);
-	keys(DOWN " ");
+	keys(" ");
 	CHECK(shows("[SD card USBLOG.TXT]"));
 	CHECK(hw.usb_log);
 	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
 	CHECK_EQ(bios_diag.usb_log, SETTINGS_USB_LOG_SD);
 }
 
-// A debug value has the status line: Display's row says so until it is off.
-static void test_diag_wins(void) {
+// The Status line offers the debug lines the board has, shown at once.
+static void test_status_debug(void) {
 	open_on(&full_board, "DS3231", true);
 	to_tab(BIOS_TAB_DISPLAY);
+	select_row("Status line");
 	CHECK(shows("[shown]"));
-	to_tab(BIOS_TAB_DIAG);
-	keys(LEFT); // serial, round
-	to_tab(BIOS_TAB_DISPLAY);
-	CHECK(shows("debug (set in Diagnostics)"));
-	select_row("Blank after");
-	keys(DOWN);
-	CHECK(!selected("Status line")); // fixed: passed over
-	bios_display.status_line = 0;
-	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), SETTINGS_STATUS_DEBUG_SERIAL);
-	to_tab(BIOS_TAB_DIAG);
-	keys(RIGHT); // off
-	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), 0);
-	to_tab(BIOS_TAB_DISPLAY);
-	CHECK(shows("[hidden]"));
+	keys(RIGHT RIGHT);
+	CHECK(shows("[timing debug]"));
+	CHECK_EQ(bios_display.status_line, SETTINGS_STATUS_DEBUG);
+	CHECK_EQ(hw.debug, SETTINGS_STATUS_DEBUG);
+	keys(RIGHT);
+	CHECK(shows("[USB debug]"));
+	keys(RIGHT); // no serial one on this board: round
+	CHECK(shows("[shown]"));
+	keys(LEFT);
+	CHECK_EQ(bios_display.status_line, SETTINGS_STATUS_DEBUG_USB);
 	escape();
 	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
-	CHECK_EQ(hw.debug, 0);
-	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), 1);
+	CHECK_EQ(hw.debug, 1);
+	CHECK_EQ(bios_display.status_line, 1);
+}
+
+// A board without debug lines: shown or hidden only.
+static void test_status_plain(void) {
+	open_on(&bare_board, NULL, false);
+	to_tab(BIOS_TAB_DISPLAY);
+	select_row("Status line");
+	keys(RIGHT);
+	CHECK(shows("[hidden]"));
+	keys(RIGHT);
+	CHECK(shows("[shown]"));
 }
 
 // ---- Hardware
@@ -461,7 +468,7 @@ static void test_hardware_absent(void) {
 	CHECK(!shows("CPU"));
 	CHECK(!shows("Hardware"));
 	to_tab(BIOS_TAB_DIAG);
-	CHECK(shows("Status line debug"));
+	CHECK(shows("USB log"));
 	CHECK(!shows("Hardware found"));
 }
 
@@ -477,7 +484,8 @@ int main(void) {
 	RUN(test_sound_put_back);
 	RUN(test_sound_absent);
 	RUN(test_diag_rows);
-	RUN(test_diag_wins);
+	RUN(test_status_debug);
+	RUN(test_status_plain);
 	RUN(test_hardware_summary);
 	RUN(test_hardware_list);
 	RUN(test_hardware_scrolls);

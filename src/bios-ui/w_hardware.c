@@ -123,12 +123,13 @@ const bios_widget_t bios_hardware_widget = {
 
 // ---- the Main tab's summary: a few of the list's rows, the RTC, USB
 
-enum { SUM_CPU, SUM_PSRAM, SUM_CARD, SUM_RTC, SUM_USB };
+enum { SUM_CPU, SUM_FLASH, SUM_PSRAM, SUM_CARD, SUM_RTC, SUM_USB };
 
-static const char *const summary_names[] = {"CPU", "PSRAM", "SD card"};
+static const char *const summary_names[] = {"CPU", "Flash", "PSRAM", "SD card"};
 
 static const bios_field_t summary_fields[] = {
 	{.kind = BIOS_FIELD_INFO, .name = "CPU", .id = SUM_CPU},
+	{.kind = BIOS_FIELD_INFO, .name = "Flash", .id = SUM_FLASH},
 	{.kind = BIOS_FIELD_INFO, .name = "PSRAM", .id = SUM_PSRAM},
 	{.kind = BIOS_FIELD_INFO, .name = "SD card", .id = SUM_CARD},
 	{.kind = BIOS_FIELD_INFO, .name = "RTC", .id = SUM_RTC},
