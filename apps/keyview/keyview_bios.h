@@ -12,9 +12,10 @@
 
 extern const bios_config_t keyview_bios;
 
-// Its settings in the store (bd o62.7.2), in slots: the board's spare pair
-// (NVFLASH_PAIR_SPARE) until every firmware shares one record (bd o62.7),
-// RAM in the harness. Every widget's defaults, then what was saved; false:
+// Its settings in the store (bd o62.7.2), in slots: the record every firmware
+// on the board shares (system_settings_slots, bd o62.7.3), RAM in the
+// harness. The platform's sections are every firmware's; its own section
+// (empty) replaces the last writer's machine section. Every widget's defaults, then what was saved; false:
 // nothing was. A save writes them there from now on.
 bool keyview_bios_load(const settings_slots_t *slots);
 

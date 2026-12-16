@@ -257,6 +257,79 @@ static void test_bios_store_shared(void) {
 	CHECK_EQ(get16(m + 5 + 4 + 7), 0x03);
 }
 
+// Two firmwares on one board sharing the record (bd o62.7.3): keyview, and a
+// made-up one with the platform's Display and Diagnostics and a machine
+// section of its own (one_widget's, GFXTEST's tag). Each reads the platform's
+// sections the other wrote; a save keeps them and drops the other's machine
+// section, its own taking its place.
+static const bios_widget_t *const other[] = {&bios_display_widget, &bios_diag_widget, &one_widget};
+static const bios_config_t other_config = {
+	.title = "other", .widgets = other, .n = COUNT(other), .machine = MACHINE_TAG_GFXTEST};
+
+// The machine section's tag in the newer record (0: none).
+static uint16_t machine_section(void) {
+	unsigned len;
+	const uint8_t *b = body(&len);
+	for (unsigned at = 0; b && at < len; at += SETTINGS_ITEM_HEADER + get16(b + at + 2)) {
+		if ((get16(b + at) & 0xc000u) == 0xc000u) {
+			return get16(b + at);
+		}
+	}
+	return 0;
+}
+
+static void test_bios_store_two_firmwares(void) {
+	static bios_store_t o;
+	CHECK(bios_store_init(&o, &other_config) == NULL);
+	erase();
+
+	// keyview saves first.
+	CHECK(!keyview_bios_load(&slots));
+	bios_display.display = SETTINGS_DISPLAY_720X576;
+	bios_display.blank_after = 10;
+	bios_diag.usb_log = SETTINGS_USB_LOG_SD;
+	bios_sound.bell = 1;
+	bios_clock.clock = SETTINGS_CLOCK_12H;
+	CHECK(keyview_bios.save(NULL));
+	CHECK_EQ(machine_section(), SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW));
+
+	// The other firmware starts: keyview's platform values, its own
+	// machine's defaults (keyview's section skipped).
+	bios_store_defaults(&keyview_bios);
+	CHECK(bios_store_load(&o, &slots));
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
+	CHECK_EQ(bios_display.blank_after, 10);
+	CHECK_EQ(bios_diag.usb_log, SETTINGS_USB_LOG_SD);
+	CHECK_EQ(one.speed, 4);
+	CHECK(strcmp(one.name, "abc") == 0);
+
+	// It saves: its machine's section in place of keyview's, Display and
+	// Diagnostics as it has them, and nothing of the sections it does not
+	// list (Clock, Sound): those go back to their defaults for keyview.
+	bios_display.colors = 3;
+	one.speed = 8;
+	CHECK(bios_store_save(&o, &slots));
+	CHECK_EQ(machine_section(), MACHINE);
+
+	bios_store_defaults(&keyview_bios);
+	CHECK(keyview_bios_load(&slots));
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
+	CHECK_EQ(bios_display.colors, 3);
+	CHECK_EQ(bios_diag.usb_log, SETTINGS_USB_LOG_SD);
+	bios_clock_t clock;
+	bios_clock_defaults(&clock);
+	CHECK(memcmp(&bios_clock, &clock, sizeof clock) == 0);
+
+	// keyview saves again: the other's machine section dropped; the other
+	// then reads its machine's defaults, the platform's values as they were.
+	CHECK(keyview_bios.save(NULL));
+	CHECK_EQ(machine_section(), SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW));
+	one.speed = 2;
+	CHECK(bios_store_load(&o, &slots));
+	CHECK_EQ(one.speed, 4);
+	CHECK_EQ(bios_display.colors, 3);
+}
+
 // One wrong row in a widget of a config: init says what, and nothing is
 // read or written.
 static const char *init_with(const bios_field_t *f) {
@@ -314,6 +387,7 @@ int main(void) {
 	RUN(test_bios_store_platform);
 	RUN(test_bios_store_keyview);
 	RUN(test_bios_store_shared);
+	RUN(test_bios_store_two_firmwares);
 	RUN(test_bios_store_checks);
 	return tests_done();
 }

@@ -74,8 +74,8 @@ static bool store_write(void *ctx, unsigned slot, const uint8_t *rec) {
 static_assert(SETTINGS_STORE_SLOTS == NVFLASH_SECTORS && SETTINGS_RECORD_MAX <= NVFLASH_SECTOR_SIZE,
 	"a store slot is a flash sector holding one record");
 
-const settings_slots_t system_spare_slots = {
-	.read = store_read, .write = store_write, .ctx = (void *)(uintptr_t)NVFLASH_PAIR_SPARE};
+const settings_slots_t system_settings_slots = {
+	.read = store_read, .write = store_write, .ctx = (void *)(uintptr_t)NVFLASH_PAIR_SETTINGS};
 
 static void own_load(const system_record_t *r) {
 	const uint8_t *slots[RECORD_SLOTS];

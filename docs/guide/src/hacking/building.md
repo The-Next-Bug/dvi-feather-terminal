@@ -352,8 +352,9 @@ lists it, in a sub-pane that Up and Down scroll) and
 restart the board, clear all saved settings, which is only a restart until
 the settings store is everyone's, and **Update the firmware**: the update as a
 sub-pane, the same as the start screen's U); the platform's widgets are
-added to it one by one. **F10** writes keyview's settings to flash, to a
-pair of sectors of its own (the spare pair), never the terminal's; it
+added to it one by one. **F10** writes keyview's settings to flash, to the
+settings record every firmware is moving to (pair 3), never the terminal's
+old record; it
 starts with them, its display mode too. Until the first save it starts with
 the defaults (800x600), not the terminal's settings.
 

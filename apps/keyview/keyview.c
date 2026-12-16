@@ -162,8 +162,8 @@ static shell_config_t shell = {
 	.machine = &keyview_machine, // its demo drives and ROMs: the card is the shell's
 };
 
-// keyview's settings (bd o62.7.2): its record in the settings store, in the
-// spare pair (keyview_bios.h), read by system_start while the flash is still
+// keyview's settings (bd o62.7.2): the settings store's record, every
+// firmware's (keyview_bios.h), read by system_start while the flash is still
 // in its boot-time setup, and before video_init: its Display mode is the one
 // it starts in. With no record of its own, the widgets' defaults (800x600),
 // never the terminal's settings, which are to go (user, 2026-12-16). Its
@@ -171,7 +171,7 @@ static shell_config_t shell = {
 // system_start and main set up from them.
 static int load(void) {
 	settings_t *s = &start.settings;
-	keyview_bios_load(&system_spare_slots);
+	keyview_bios_load(&system_settings_slots);
 	s->display = bios_display.display;
 	s->colors = bios_display.colors;
 	s->palette = bios_display.palette;

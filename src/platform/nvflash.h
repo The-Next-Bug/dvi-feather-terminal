@@ -23,9 +23,12 @@
 #define NVFLASH_PAIR_TERMINAL 0
 #define NVFLASH_PAIR_GFXTEST 1
 #define NVFLASH_PAIR_TRS80 2
-// Not a firmware's: keyview's settings store record until every firmware
-// shares one in pair 0 (bd o62.7.2, o62.7).
-#define NVFLASH_PAIR_SPARE 3
+// Every firmware's: the settings store's DVTB record (settings_store.h, bd
+// o62.7.3), read and written by all of them. Pairs 0-2 hold the old records
+// (DVTS, a program's own) of the firmwares still keeping settings there, until
+// each has moved to the store; they are then retired, never reused (bd
+// o62.12.2).
+#define NVFLASH_PAIR_SETTINGS 3
 #define NVFLASH_PAIRS 4
 // What nvflash_write programs: the settings record, two flash pages with
 // the WiFi modem mode (its network in the second), else one.

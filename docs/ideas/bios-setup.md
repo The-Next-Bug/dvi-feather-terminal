@@ -378,11 +378,11 @@ edits it. A section that belongs to one machine carries that machine's tag.
 **Where, and the old settings** (user, 2026-12-15: old firmware is never
 put back after this update):
 
-- The store reuses the terminal's pair of sectors (`NVFLASH_PAIR_TERMINAL`,
-  0x3fd000-0x3fefff on 4 MB boards). Every firmware reads and writes it.
-- Pairs 1-3 (gfxtest's, the TRS-80's, the spare) are no longer used. They
-  are erased the first time the new format is set up (below) and stay
-  reserved.
+- ~~The store reuses the terminal's pair of sectors~~ (changed by o62.7.3,
+  below: the store is in pair 3, and pairs 0-2 retire.) Every firmware reads
+  and writes it.
+- The other pairs are no longer used once every firmware has moved. They
+  are erased once and stay reserved.
 - Old settings are not imported. The new header tells the formats apart:
   a slot that starts with the old magic "DVTS", or anything else that is
   not a valid "DVTB" record, does not count.
@@ -399,6 +399,28 @@ put back after this update):
 The CLAUDE.md rule "Settings are append-only" becomes "section tags and
 field keys are never reused or given another meaning". It is rewritten in
 step 1.
+
+**While the firmwares move, feature by feature (bd o62.7.3, user
+2026-12-16).** The firmwares do not all switch at once: each gets the new
+set-up behind a key of its old one, and its old rows go as their settings
+move to the store. So the old records stay in use meanwhile, and the
+plan above changes:
+
+- **DVTB lives in pair 3** (`NVFLASH_PAIR_SETTINGS`, the old spare pair,
+  0x3f7000-0x3f8fff on 4 MB boards) from the start, not in pair 0, and stays
+  there. Every firmware reads and writes it there (`system_settings_slots`).
+  Nothing is ever moved or copied between pairs, and the flash used is the
+  same.
+- **Pairs 0-2 keep the old records** (the terminal's DVTS, gfxtest's and the
+  TRS-80's own) for the settings not moved yet. A setting is in one store
+  only: when it moves, its old row goes from that firmware's old set-up,
+  and the firmware reads it from DVTB (`system_start`, o62.7.5).
+- **The first start's erase of the other pairs** waits for the clean-up
+  (o62.12.2): pairs 0-2 are retired then, erased once and never reused.
+  Until then a start without a DVTB record uses the defaults for the moved
+  settings and leaves pairs 0-2 alone.
+- **Clear all saved settings** erases pairs 0-3, the old records too: every
+  firmware starts from its defaults.
 
 ### The format, byte by byte
 

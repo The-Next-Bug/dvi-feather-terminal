@@ -3,7 +3,7 @@
 What to try on the boards before o62.7.2 and o62.4 close. The host tests
 cover the logic (`test_settings_store`, `test_bios_store`, `test_bios`,
 `test_romfile`, the `harness_keyview*` scripts); what they cannot reach is
-the real flash (`nvflash_write_len`, `system_spare_slots`), keyview's start
+the real flash (`nvflash_write_len`, `system_settings_slots`), keyview's start
 on a board, the real SD card and USB stick, and the timing of all of it.
 
 Boards: the **Sock** (`pico2-dvi-sock`: no RTC, no DAC, no PSRAM) and the
@@ -34,8 +34,8 @@ crash report survives the reboot there.
 
 ## A. Settings saved to flash (o62.7.2)
 
-keyview saves to the spare pair of sectors (pair 3, 0x3f7000-0x3f8fff on a 4 MB
-flash), never the terminal's.
+keyview saves to the shared settings record (pair 3, 0x3f7000-0x3f8fff on a 4
+MB flash; o62.7.3), never the terminal's old record.
 
 | # | Steps | Expected |
 |---|---|---|

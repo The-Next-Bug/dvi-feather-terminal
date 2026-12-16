@@ -257,6 +257,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
 
 ### Persistent state (flash)
 
+- **Two stores while the firmwares move** (bd o62.7.3): the new one,
+  `src/settings/settings_store.c`'s DVTB record of tagged sections, every
+  firmware's, in `NVFLASH_PAIR_SETTINGS` (3); and the old ones below, each
+  firmware's own pair, for what has not moved yet. A setting lives in one of
+  them only: when it moves, its old row goes. In DVTB, **section tags and
+  field keys are never reused or given another meaning** (`machine_tag.h`,
+  the `BIOS_*` keys in `bios_widgets.h`).
 - `src/settings/settings.c`: one record (magic, sequence, CRC-32, one byte
   per setting) in two sectors used in turn; `settings_fields[]` drives
   the record, validation and SET-UP labels. **Settings are append-only**:
@@ -271,9 +278,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   Modem panel, 20 rows: exactly full).
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
-  other firmwares' settings 0x3f7000-0x3fcfff (`NVFLASH_PAIR_*` in
-  nvflash.h: a pair of sectors each, never moved or reused; gfxtest and
-  trs80 have one, keyview's DVTB record the spare, 3, until o62.7), the terminal's 0x3fd000-0x3fefff, the last sector blank (UF2's E10 workaround
+  settings 0x3f7000-0x3fefff (`NVFLASH_PAIR_*` in nvflash.h: a pair of
+  sectors each, never moved or reused): from the top the terminal's DVTS
+  (0), gfxtest's (1), the TRS-80's (2), the shared DVTB record (3,
+  0x3f7000-0x3f8fff); pairs 0-2 retire with the old records (o62.12.2).
+  The last sector blank (UF2's E10 workaround
   block erases it). Larger flashes: staging at half the flash, settings
   at the top. New persistent storage comes out of the image's growth room.
 - `src/platform/nvflash.c`: raw erase/program with interrupts off per
@@ -384,7 +393,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `bios_board_t` (`shell_platform_t.bios`; the harness fakes it, the
   RP2350's is o62.9). keyview is its test bed
   (`apps/keyview/keyview_bios.c`, also the harness's `keyview` machine);
-  it saves to the spare pair (`NVFLASH_PAIR_SPARE`) until o62.7. The
+  it saves to the shared DVTB record (`system_settings_slots`). The
   store (`src/settings/settings_store.c`, `machine_tag.h`, bd o62.7.1) is
   portable; `bios_store.c` (o62.7.2) makes its tables from a config's
   widgets and checks them (`test_bios_store`). keyview starts from the

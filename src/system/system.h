@@ -113,9 +113,10 @@ bool system_settings_store(const settings_t *s);
 // Save the record system_start was given, likewise.
 bool system_record_store(void);
 
-// The settings store's slots (settings_store.h, bd o62.7.2) over a pair of
-// flash sectors (nvflash.h's NVFLASH_PAIR_*); a 1 KB record each.
-extern const settings_slots_t system_spare_slots; // NVFLASH_PAIR_SPARE: keyview's until bd o62.7
+// The settings store's slots (settings_store.h, bd o62.7.2, o62.7.3): the
+// record every firmware on the board shares, in NVFLASH_PAIR_SETTINGS; a 1 KB
+// record each.
+extern const settings_slots_t system_settings_slots;
 
 // ---- the main loop's services ----
 
