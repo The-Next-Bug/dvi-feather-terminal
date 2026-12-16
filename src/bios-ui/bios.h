@@ -183,6 +183,11 @@ struct bios_widget {
 	void (*draw_held)(const bios_t *b, const bios_widget_t *w);
 };
 
+// The hardware list's row texts, as hwlist.h's (HWLIST_NAME_MAX,
+// HWLIST_TEXT_MAX).
+#define BIOS_HW_NAME_MAX 18
+#define BIOS_HW_TEXT_MAX 128
+
 // The board, as the platform's widgets see it (bd o62.2: each widget adds
 // what it needs). Filled in by the driver (the shell); the RP2350's
 // hardware behind it is bd o62.9, the harness fakes it.
@@ -216,6 +221,12 @@ typedef struct {
 	// The Diagnostics widget's (w_diag.c).
 	void (*status_debug)(uint8_t debug); // SETTINGS_STATUS_DEBUG_*, 0: the firmware's own status line
 	void (*usb_log)(bool on);            // the USB host's log to the card from now (its writes the board's)
+	// The Hardware widget's (w_hardware.c): row i of the hardware found, as
+	// hwlist.h's hwlist_fn has it (an empty name: nothing in this one;
+	// false: no more); NULL: none, and the widget is left out.
+	bool (*hardware)(unsigned i, char name[BIOS_HW_NAME_MAX + 1], char text[BIOS_HW_TEXT_MAX]);
+	unsigned (*keyboards)(void); // USB keyboards (NULL: not known)
+	bool (*stick)(void);         // a USB stick mounted
 } bios_board_t;
 
 // A firmware's set-up.
@@ -320,6 +331,8 @@ const bios_board_t *bios_board(const bios_t *b);
 // frame, as the display mode's), until it lets go.
 void bios_hold(bios_t *b, const bios_widget_t *w);
 void bios_release(bios_t *b);
+// The columns a pane's row has (a BIOS_WIDE row's text at most).
+unsigned bios_pane_width(const bios_t *b);
 // The screen row of the selected row, and the column its value starts at.
 unsigned bios_selected_row(const bios_t *b);
 #define BIOS_VALUE_COL (3 + BIOS_NAME_WIDTH)

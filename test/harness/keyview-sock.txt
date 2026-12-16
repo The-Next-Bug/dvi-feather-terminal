@@ -9,6 +9,10 @@ hold ctrl+alt+del 2100
 expect "keyview set-up"
 expect "Date and time"
 expect "2026-01-01"
+expect "RP2350A at 384 MHz"
+absent "PSRAM"
+expect "RTC                      none"
+shot keyview-sock-main
 key tab
 key tab
 expect " Clock & Sound "
@@ -20,5 +24,20 @@ type "20261216"
 key return
 expect "The clock is set"
 shot keyview-sock-clock
+key esc
+absent "keyview set-up"
+
+# Its hardware list: no PSRAM row
+hold ctrl+alt+del 2100
+key shift+tab
+key shift+tab
+key down
+key down
+key return
+expect "Board               pico2_dvi_sock (simulated)"
+expect "Video               1024x600 at 60 Hz"
+absent "PSRAM"
+shot keyview-sock-hardware
+key esc
 key esc
 absent "keyview set-up"

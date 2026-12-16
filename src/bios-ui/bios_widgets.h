@@ -84,6 +84,13 @@ extern const bios_widget_t bios_diag_widget;
 // debug value if one is set, else 1 shown or 0 hidden.
 uint8_t bios_status_line(const bios_display_t *d, const bios_diag_t *g);
 
+// Hardware (bd o62.2.5): the hardware found (bios_board_t's hardware rows,
+// as hwlist.h's) in a sub-pane of the Diagnostics tab, read only; and
+// bios_summary_widget, a few of them on the Main tab (CPU, PSRAM, the card,
+// the RTC, USB). Nothing stored.
+extern const bios_widget_t bios_hardware_widget;
+extern const bios_widget_t bios_summary_widget;
+
 // Firmware, on the Exit tab: the update (fwflow.h) as a sub-pane. Shown
 // where the board has one (bios_board_t's update).
 extern const bios_widget_t bios_firmware_widget;

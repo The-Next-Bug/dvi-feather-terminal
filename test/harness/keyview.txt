@@ -18,6 +18,7 @@ expect "Firmware"
 expect "harness"
 expect "Board"
 expect "2026-01-01"
+expect "1 keyboard, no stick"
 expect " Display "
 shot keyview-setup-main
 key tab
@@ -257,4 +258,19 @@ shot keyview-diag-display
 key esc
 expect "Save the changes?"
 key n
+absent "keyview set-up"
+
+# The hardware found (bd o62.2.5), in a sub-pane of Diagnostics
+hold ctrl+alt+del 2100
+key shift+tab
+key shift+tab
+key down
+key down
+expect "Hardware found"
+key return
+expect "Board               simulated on the host"
+shot keyview-hardware
+key esc
+expect "Status line debug"
+key esc
 absent "keyview set-up"

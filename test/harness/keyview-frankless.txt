@@ -7,6 +7,9 @@ key return
 hold ctrl+alt+del 2100
 expect "keyview set-up"
 expect "Date and time"
+expect "8192 KB"
+expect "RTC                      DS3231"
+shot keyview-frankless-main
 key tab
 key tab
 expect " Clock & Sound "

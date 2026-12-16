@@ -32,6 +32,7 @@ static struct {
 	unsigned rings, chimes;
 	uint8_t debug;
 	bool usb_log;
+	unsigned rows; // the hardware list's
 } hw;
 
 static uint32_t hw_time(void) {
@@ -81,19 +82,57 @@ static void hw_usb_log(bool on) {
 	hw.usb_log = on;
 }
 
+// rows rows: Board, an empty one (no PSRAM), CPU with a text that takes
+// more than one line, PSRAM, then Device 4 ...
+static bool hw_hardware(unsigned i, char name[BIOS_HW_NAME_MAX + 1], char text[BIOS_HW_TEXT_MAX]) {
+	if (i >= hw.rows) {
+		return false;
+	}
+	switch (i) {
+	case 0:
+		strcpy(name, "Board");
+		strcpy(text, "testboard");
+		break;
+	case 1:
+		break; // nothing in this one
+	case 2:
+		strcpy(name, "CPU");
+		strcpy(text, "RP2350 at 384 MHz, 1.30 V, and more on a second line");
+		break;
+	case 3:
+		strcpy(name, "PSRAM");
+		strcpy(text, "8192 KB");
+		break;
+	default:
+		snprintf(name, BIOS_HW_NAME_MAX + 1, "Device %u", i);
+		snprintf(text, BIOS_HW_TEXT_MAX, "found as number %u", i);
+		break;
+	}
+	return true;
+}
+
+static unsigned hw_keyboards(void) {
+	return 2;
+}
+
+static bool hw_stick(void) {
+	return true;
+}
+
 // The frankless: everything (the Sock: hw.dac false, no chip).
 static const bios_board_t full_board = {
 	.firmware = &test_firmware,
 	.time = hw_time, .set_time = hw_set_time, .clock_chip = hw_chip, .clock_format = hw_clock_format,
 	.dac = hw_dac, .levels = hw_levels, .bell = hw_bell, .chime = hw_chime,
 	.status_debug = hw_debug, .usb_log = hw_usb_log,
+	.hardware = hw_hardware, .keyboards = hw_keyboards, .stick = hw_stick,
 };
 // A board that keeps no time.
 static const bios_board_t bare_board = {.firmware = &test_firmware};
 
 static const bios_widget_t *const widgets[] = {
-	&bios_main_widget, &bios_time_widget, &bios_display_widget, &bios_clock_widget, &bios_sound_widget,
-	&bios_diag_widget,
+	&bios_main_widget, &bios_time_widget, &bios_summary_widget, &bios_display_widget, &bios_clock_widget,
+	&bios_sound_widget, &bios_diag_widget, &bios_hardware_widget,
 };
 
 static unsigned saves;
@@ -116,7 +155,7 @@ static const bios_config_t config = {
 
 static void open_on(const bios_board_t *board, const char *chip, bool dac) {
 	screen_init(&screen, 80, 7, 0);
-	hw = (typeof(hw)){.secs = NOON, .chip = chip, .dac = dac};
+	hw = (typeof(hw)){.secs = NOON, .chip = chip, .dac = dac, .rows = 4};
 	bios_clock_defaults(&bios_clock);
 	bios_sound_defaults(&bios_sound);
 	bios_display_defaults(&bios_display);
@@ -366,6 +405,66 @@ static void test_diag_wins(void) {
 	CHECK_EQ(bios_status_line(&bios_display, &bios_diag), 1);
 }
 
+// ---- Hardware
+
+static void test_hardware_summary(void) {
+	open_on(&full_board, "DS3231", true);
+	CHECK(shows("RP2350 at 384 MHz"));
+	CHECK(shows("8192 KB"));
+	CHECK(shows("2 keyboards, stick in"));
+	CHECK(row_of("RTC") >= 0 && shows("DS3231"));
+	CHECK(!shows("SD card")); // not in the list
+}
+
+static void test_hardware_list(void) {
+	open_on(&full_board, "DS3231", true);
+	to_tab(BIOS_TAB_DIAG);
+	select_row("Hardware found");
+	keys("\r");
+	CHECK(shows("Board               testboard"));
+	CHECK(shows("CPU                 RP2350 at 384 MHz"));
+	CHECK(shows("                    more on a second line")); // went on, broken at a space
+	CHECK(shows("PSRAM               8192 KB"));
+	CHECK_EQ(row_of("PSRAM"), row_of("CPU") + 2);
+	escape();
+	CHECK(selected("Hardware found"));
+}
+
+// More than the pane holds: Up/Down scroll it.
+static void test_hardware_scrolls(void) {
+	open_on(&full_board, "DS3231", true);
+	hw.rows = 30;
+	to_tab(BIOS_TAB_DIAG);
+	select_row("Hardware found");
+	keys("\r");
+	CHECK(shows("Board"));
+	CHECK(!shows("Device 29"));
+	keys(DOWN DOWN DOWN);
+	CHECK(!shows("Board"));
+	keys("\x1b[F"); // End
+	CHECK(shows("Device 29"));
+	CHECK(!shows("Device 10 "));
+	keys(UP);
+	CHECK(!shows("Device 29"));
+	keys("\x1b[H"); // Home
+	CHECK(shows("Board"));
+	keys(UP);
+	CHECK(shows("Board"));
+	escape();
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_DIAG);
+}
+
+// A board that lists nothing: neither, and Main has its own rows only.
+static void test_hardware_absent(void) {
+	open_on(&bare_board, NULL, false);
+	CHECK(!shows("keyboard"));
+	CHECK(!shows("CPU"));
+	CHECK(!shows("Hardware"));
+	to_tab(BIOS_TAB_DIAG);
+	CHECK(shows("Status line debug"));
+	CHECK(!shows("Hardware found"));
+}
+
 int main(void) {
 	RUN(test_clock_rows);
 	RUN(test_clock_off);
@@ -379,5 +478,9 @@ int main(void) {
 	RUN(test_sound_absent);
 	RUN(test_diag_rows);
 	RUN(test_diag_wins);
+	RUN(test_hardware_summary);
+	RUN(test_hardware_list);
+	RUN(test_hardware_scrolls);
+	RUN(test_hardware_absent);
 	return tests_done();
 }

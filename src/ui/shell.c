@@ -759,6 +759,23 @@ static void bios_show(void) {
 	plat->show(cfg->screen);
 }
 
+_Static_assert(HWLIST_NAME_MAX == BIOS_HW_NAME_MAX && HWLIST_TEXT_MAX == BIOS_HW_TEXT_MAX,
+	"set-up's hardware rows are hwlist's");
+
+// Set-up's hardware list: the board's rows, then a machine's (its card and
+// drives), as the start screen has them.
+static bool bios_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
+	unsigned board_rows = 0;
+	char n[HWLIST_NAME_MAX + 1], t[HWLIST_TEXT_MAX];
+	while (plat->hardware && plat->hardware(board_rows, n, t)) {
+		++board_rows;
+	}
+	if (i < board_rows) {
+		return plat->hardware(i, name, text);
+	}
+	return cfg->machine && machine_row(i - board_rows, name, text);
+}
+
 static void bios_start(void) {
 	mode = SHELL_BIOS;
 	keyroute_menu(&route, true, plat->now()); // the escape did already
@@ -767,6 +784,9 @@ static void bios_start(void) {
 	bios_board_info.firmware = plat->firmware;
 	bios_board_info.update = &fw_platform;
 	bios_board_info.show = bios_show;
+	bios_board_info.hardware = plat->hardware || cfg->machine ? bios_hardware : NULL;
+	bios_board_info.keyboards = plat->keyboards;
+	bios_board_info.stick = plat->stick;
 	bios_open(&bios, cfg->bios, &(bios_host_t){.screen = cfg->screen, .fg = PALETTE_TEXT, .bg = PALETTE_BACKGROUND,
 		.dim = PALETTE_DIM, .bar_fg = cfg->box_fg, .bar_bg = cfg->box_bg, .board = &bios_board_info});
 }

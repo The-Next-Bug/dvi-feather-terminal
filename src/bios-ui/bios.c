@@ -46,6 +46,7 @@ static const bios_widget_t exit_widget = {
 
 static void draw_all(bios_t *b);
 static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c);
+static unsigned split_col(const screen_t *s);
 
 static const bios_widget_t *widget(const bios_t *b, unsigned i) {
 	return i < b->config->n ? b->config->widgets[i] : &exit_widget;
@@ -140,6 +141,47 @@ static unsigned next_selectable(const bios_t *b, const bios_line_t *lines, unsig
 	return line;
 }
 
+static bool any_selectable(const bios_t *b, const bios_line_t *lines, unsigned n) {
+	for (unsigned i = 0; i < n; ++i) {
+		if (selectable(b, &lines[i])) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// A view of read-only rows (the hardware list) longer than the pane: the
+// keys that would move the selection move the view. False: not one of them.
+static bool scroll(bios_t *b, unsigned n, panel_key_t key) {
+	uint8_t *top = &b->level[b->depth].top;
+	const unsigned last = n > BIOS_PANE_ROWS ? n - BIOS_PANE_ROWS : 0;
+	unsigned t = *top;
+	switch (key) {
+	case PANEL_KEY_UP:
+		t = t ? t - 1 : 0;
+		break;
+	case PANEL_KEY_DOWN:
+		t = t < last ? t + 1 : last;
+		break;
+	case PANEL_KEY_PAGE_UP:
+		t = t > BIOS_PANE_ROWS ? t - BIOS_PANE_ROWS : 0;
+		break;
+	case PANEL_KEY_PAGE_DOWN:
+		t = t + BIOS_PANE_ROWS < last ? t + BIOS_PANE_ROWS : last;
+		break;
+	case PANEL_KEY_HOME:
+		t = 0;
+		break;
+	case PANEL_KEY_END:
+		t = last;
+		break;
+	default:
+		return false;
+	}
+	*top = (uint8_t)t;
+	return true;
+}
+
 // The selection kept on a line that can be selected, as rows come and go.
 static void settle(bios_t *b) {
 	bios_line_t lines[BIOS_LINES_MAX];
@@ -206,6 +248,10 @@ void bios_hold(bios_t *b, const bios_widget_t *w) {
 
 void bios_release(bios_t *b) {
 	b->holder = NULL;
+}
+
+unsigned bios_pane_width(const bios_t *b) {
+	return split_col(b->host.screen) - 2;
 }
 
 unsigned bios_selected_row(const bios_t *b) {
@@ -619,6 +665,9 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 			return BIOS_EVENT_NONE;
 		}
 	}
+	if (n && !any_selectable(b, lines, n) && scroll(b, n, key)) {
+		return BIOS_EVENT_NONE;
+	}
 	switch (key) {
 	case PANEL_KEY_BACKTAB:
 		tab_step(b, -1);
@@ -880,8 +929,9 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 	}
 	put_text(b, 2, row, f->name, f->kind == BIOS_FIELD_ACTION && !value[0] ? width : BIOS_NAME_WIDTH, fg, bg, 0);
 	size_t len = strlen(value);
-	// A text too long for its place shows its end.
-	const char *shown = len > value_width ? value + (len - value_width) : value;
+	// A text too long for its place shows its end (where it is typed), a
+	// read-only one its start.
+	const char *shown = len > value_width && f->kind != BIOS_FIELD_INFO ? value + (len - value_width) : value;
 	put_text(b, value_col, row, shown, value_width, dim && !selected ? h->dim : fg, bg, 0);
 }
 
@@ -960,12 +1010,17 @@ static void draw_all(bios_t *b) {
 	bios_line_t lines[BIOS_LINES_MAX];
 	unsigned n = view(b, lines);
 	uint8_t line = b->level[b->depth].line, *top = &b->level[b->depth].top;
-	// The selection in sight, with its widget's title if it fits.
-	if (line < *top) {
-		*top = line;
-	}
-	if (line >= *top + BIOS_PANE_ROWS) {
-		*top = (uint8_t)(line + 1 - BIOS_PANE_ROWS);
+	// The selection in sight; a view with none, as it was scrolled, never
+	// past its end.
+	if (line < n && selectable(b, &lines[line])) {
+		if (line < *top) {
+			*top = line;
+		}
+		if (line >= *top + BIOS_PANE_ROWS) {
+			*top = (uint8_t)(line + 1 - BIOS_PANE_ROWS);
+		}
+	} else if ((unsigned)*top + BIOS_PANE_ROWS > n) {
+		*top = (uint8_t)(n > BIOS_PANE_ROWS ? n - BIOS_PANE_ROWS : 0);
 	}
 	draw_bars(b);
 	draw_box(b);

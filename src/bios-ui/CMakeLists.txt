@@ -13,6 +13,7 @@ add_library(dvt_bios_ui STATIC
   w_diag.c
   w_display.c
   w_firmware.c
+  w_hardware.c
   w_main.c
   w_sound.c
 )

@@ -80,12 +80,23 @@ static const char *card_info(void) {
 	return card_in ? "SDHC/SDXC, simulated" : NULL;
 }
 
+static const char *const *profile_rows(void);
+
+// The board's rows: the host's one, or a board's as shell_board.c gives them
+// (made up: a name, then its text).
 bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
-	if (i == 0) {
-		strcpy(name, "Board");
-		strcpy(text, "simulated on the host");
+	const char *const *rows = profile_rows();
+	for (unsigned k = 0; k < 2 * i; ++k) {
+		if (!rows[k]) {
+			return false;
+		}
 	}
-	return i == 0;
+	if (!rows[2 * i]) {
+		return false;
+	}
+	snprintf(name, HWLIST_NAME_MAX + 1, "%s", rows[2 * i]);
+	snprintf(text, HWLIST_TEXT_MAX, "%s", rows[2 * i + 1]);
+	return true;
 }
 
 static void show(screen_t *s) {
@@ -191,17 +202,38 @@ static void look_usb_log(bool on) {
 // machine is switched on): what set-up's widgets find fitted. The host has
 // everything; the Sock no RTC chip and no DAC; the frankless a DS3231 and a
 // DAC.
+static const char *const host_rows[] = {"Board", "simulated on the host", NULL};
+static const char *const sock_rows[] = {
+	"Board", "pico2_dvi_sock (simulated)",
+	"CPU", "RP2350A at 384 MHz, 1.30 V, 520 KB SRAM, 4 MB flash",
+	"", "",
+	"Video", "1024x600 at 60 Hz, 132 columns of 7x12, the Pico DVI Sock's HSTX pins",
+	NULL,
+};
+static const char *const frankless_rows[] = {
+	"Board", "frankless (simulated)",
+	"CPU", "RP2350B at 384 MHz, 1.30 V, 520 KB SRAM, 16 MB flash",
+	"PSRAM", "8192 KB",
+	"Video", "1024x600 at 60 Hz, 132 columns of 7x12",
+	NULL,
+};
+
 static struct board_profile {
 	const char *name;
 	const char *rtc; // the clock's chip, NULL: none
 	bool dac;
-} profile = {"host", "host clock", true};
+	const char *const *rows; // the hardware list's: name, text, ..., NULL
+} profile = {"host", "host clock", true, host_rows};
 
 static const struct board_profile profiles[] = {
-	{"host", "host clock", true},
-	{"sock", NULL, false},
-	{"frankless", "DS3231", true},
+	{"host", "host clock", true, host_rows},
+	{"sock", NULL, false, sock_rows},
+	{"frankless", "DS3231", true, frankless_rows},
 };
+
+static const char *const *profile_rows(void) {
+	return profile.rows;
+}
 
 // The board's clock: from 1.1.2026 12:00 at the start, on the simulated
 // time.
