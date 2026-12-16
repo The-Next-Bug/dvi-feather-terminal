@@ -763,7 +763,10 @@ static void bios_start(void) {
 	mode = SHELL_BIOS;
 	keyroute_menu(&route, true, plat->now()); // the escape did already
 	cover(0, BIOS_ROWS);
-	bios_board_info = (bios_board_t){.firmware = plat->firmware, .update = &fw_platform, .show = bios_show};
+	bios_board_info = plat->bios ? *plat->bios : (bios_board_t){0};
+	bios_board_info.firmware = plat->firmware;
+	bios_board_info.update = &fw_platform;
+	bios_board_info.show = bios_show;
 	bios_open(&bios, cfg->bios, &(bios_host_t){.screen = cfg->screen, .fg = PALETTE_TEXT, .bg = PALETTE_BACKGROUND,
 		.dim = PALETTE_DIM, .bar_fg = cfg->box_fg, .bar_bg = cfg->box_bg, .board = &bios_board_info});
 }

@@ -693,11 +693,15 @@ static void test_line_and_colors(void) {
 	CHECK_EQ(c.status_fg, PALETTE_BOLD_TEXT); // white: bright white on blue, as before
 	CHECK_EQ(c.status_bg, PALETTE_BLUE);
 	CHECK_EQ(c.logo_fg, RGB222(2, 2, 2));
-	s.colors = 2; // amber: the text colors reversed
+	s.colors = 2; // amber: bold amber on a dark amber from the color cube
 	c = settings_colors(&s);
-	CHECK_EQ(c.status_fg, PALETTE_BACKGROUND);
-	CHECK_EQ(c.status_bg, PALETTE_TEXT);
+	CHECK_EQ(c.status_fg, PALETTE_BOLD_TEXT);
+	CHECK_EQ(c.status_bg, 94);
 	CHECK_EQ(c.logo_fg, RGB222(2, 1, 0));
+	s.colors = 1;
+	CHECK_EQ(settings_colors(&s).status_bg, 22);
+	s.colors = 3;
+	CHECK_EQ(settings_colors(&s).status_bg, 18);
 	// Mono: the text colors reversed, white's too.
 	s.palette = 1;
 	for (s.colors = 0; s.colors < 4; ++s.colors) {

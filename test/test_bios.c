@@ -9,7 +9,9 @@
 
 #include "bios.h"
 #include "bios_widgets.h"
+#include "displayask.h"
 #include "screen.h"
+#include "settings.h"
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -544,6 +546,228 @@ static void test_bios_widget_hooks(void) {
 	CHECK_EQ(tool_opened, 3u);
 }
 
+// ---- the Display widget (w_display.c) over a made-up board
+
+static struct shown_board {
+	uint8_t mode, colors, palette, blank;
+	bool status, has_mode;
+	unsigned mode_calls, color_calls;
+} shown_board;
+
+static void board_colors(uint8_t colors, uint8_t palette) {
+	shown_board.colors = colors;
+	shown_board.palette = palette;
+	++shown_board.color_calls;
+}
+
+static void board_mode(uint8_t display) {
+	shown_board.mode = display;
+	++shown_board.mode_calls;
+}
+
+static uint8_t board_mode_in_use(void) {
+	return shown_board.mode;
+}
+
+static void board_status(bool on) {
+	shown_board.status = on;
+}
+
+static void board_blank(uint8_t minutes) {
+	shown_board.blank = minutes;
+}
+
+static const bios_board_t display_board = {
+	.firmware = &test_firmware, .colors = board_colors, .video_mode = board_mode,
+	.video_mode_in_use = board_mode_in_use, .status_line = board_status, .blank_after = board_blank,
+};
+
+static const bios_widget_t *const display_widgets[] = {&bios_main_widget, &bios_display_widget};
+static bios_display_t display_saved;
+
+static bool display_save(bios_t *bb) {
+	(void)bb;
+	display_saved = bios_display;
+	++saves;
+	return true;
+}
+
+static bios_config_t display_config = {
+	.title = "display set-up",
+	.widgets = display_widgets,
+	.n = COUNT(display_widgets),
+	.save = display_save,
+};
+
+// The Display tab open with the defaults but mode, the board showing in_use.
+static void open_display(uint8_t mode, uint8_t in_use, uint32_t without, bool board_can) {
+	screen_init(&screen, 80, 7, 0);
+	bios_display_defaults(&bios_display);
+	bios_display.display = mode;
+	display_saved = (bios_display_t){0};
+	shown_board = (struct shown_board){.mode = in_use, .status = true};
+	saves = 0;
+	now = 1000;
+	display_config.display_without = without;
+	static bios_board_t without_mode;
+	without_mode = display_board;
+	without_mode.video_mode = NULL;
+	without_mode.video_mode_in_use = NULL;
+	bios_open(&b, &display_config, &(bios_host_t){.screen = &screen, .fg = 7, .bg = 0, .dim = 8, .bar_fg = 15,
+		.bar_bg = 4, .board = board_can ? &display_board : &without_mode});
+	keys(TAB);
+	CHECK_EQ(bios_tab(&b), BIOS_TAB_DISPLAY);
+}
+
+static void test_display_rows(void) {
+	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
+	CHECK(shows("Display mode"));
+	CHECK(shows("[1024x600]"));
+	CHECK(shows("[white]"));
+	CHECK(shows("[color]"));
+	CHECK(shows("[never]"));
+	CHECK(shows("[shown]"));
+	CHECK(selected("Display mode"));
+	keys(DOWN RIGHT); // Colors: shown at once, the bars too
+	CHECK_EQ(bios_display.colors, 1);
+	CHECK_EQ(shown_board.colors, 1);
+	CHECK_EQ(b.host.bar_bg, settings_colors_of(1, 0).status_bg);
+	CHECK_EQ(b.host.bar_fg, settings_colors_of(1, 0).status_fg);
+	keys(DOWN " "); // Palette
+	CHECK_EQ(shown_board.palette, 1);
+	keys(DOWN RIGHT RIGHT); // Blank after
+	CHECK_EQ(bios_display.blank_after, 5);
+	CHECK_EQ(shown_board.blank, 5);
+	keys(DOWN RIGHT); // Status line
+	CHECK_EQ(bios_display.status_line, 0);
+	CHECK(!shown_board.status);
+	CHECK_EQ(shown_board.mode_calls, 0u);
+	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
+	CHECK_EQ(display_saved.colors, 1);
+	CHECK_EQ(display_saved.palette, 1);
+	CHECK_EQ(display_saved.blank_after, 5);
+	CHECK_EQ(display_saved.status_line, 0);
+	CHECK_EQ(display_saved.display, SETTINGS_DISPLAY_1024);
+}
+
+// Leaving without saving, or F9, puts the colors back on the board.
+static void test_display_put_back(void) {
+	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
+	keys(DOWN RIGHT RIGHT DOWN DOWN RIGHT DOWN RIGHT);
+	CHECK_EQ(shown_board.colors, 2);
+	CHECK(!shown_board.status);
+	keys(F9);
+	CHECK_EQ(bios_display.colors, 0);
+	CHECK_EQ(shown_board.colors, 0);
+	CHECK(shown_board.status);
+	keys(UP UP UP RIGHT);
+	CHECK_EQ(shown_board.colors, 1);
+	CHECK_EQ(escape(), BIOS_EVENT_NONE);
+	CHECK(shows("Save the changes?"));
+	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(shown_board.colors, 0);
+	CHECK_EQ(bios_display.colors, 0);
+	CHECK_EQ(saves, 0u);
+}
+
+// A mode is tried on Return, kept on a key.
+static void test_display_try_keep(void) {
+	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
+	keys(RIGHT);
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_800);
+	CHECK(shows("[800x600] Return tries it"));
+	CHECK_EQ(shown_board.mode_calls, 0u); // not yet
+	keys("\r");
+	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
+	CHECK_EQ(shown_board.mode_calls, 1u);
+	bios_tick(&b, now);
+	CHECK(shows("Display: 800x600"));
+	CHECK(shows("Back to 1024x600 in 20 s"));
+	now += 1500;
+	bios_tick(&b, now);
+	CHECK(shows("in 19 s"));
+	keys(DOWN); // any key keeps it, and does nothing else
+	CHECK(shows("Kept: F10 saves it."));
+	CHECK(!shows("Display: 800x600"));
+	CHECK(selected("Display mode"));
+	CHECK(!shows("Return tries it"));
+	now += 30000;
+	bios_tick(&b, now);
+	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
+	keys("\r");
+	CHECK(shows("That is the mode in use."));
+	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
+	CHECK_EQ(display_saved.display, SETTINGS_DISPLAY_800);
+}
+
+// Without a key in time, the mode before comes back.
+static void test_display_try_back(void) {
+	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
+	keys(LEFT); // 720x576, round
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
+	keys("\r");
+	bios_tick(&b, now);
+	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_720X576);
+	now += DISPLAYASK_MS;
+	bios_tick(&b, now);
+	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_1024);
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_1024);
+	CHECK(shows("No key came"));
+	CHECK(!bios_changed(&b));
+	CHECK_EQ(escape(), BIOS_EVENT_CLOSE);
+}
+
+// A mode not tried is not saved; one tried and kept is put back on leaving
+// without saving.
+static void test_display_untried(void) {
+	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
+	keys(RIGHT DOWN RIGHT);
+	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
+	CHECK_EQ(display_saved.display, SETTINGS_DISPLAY_1024);
+	CHECK_EQ(display_saved.colors, 1);
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_1024);
+	CHECK_EQ(shown_board.mode_calls, 0u);
+
+	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
+	keys(RIGHT "\r");
+	bios_tick(&b, now);
+	keys(" ");
+	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
+	escape();
+	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_1024); // shown before: no question
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_1024);
+}
+
+// A machine without a mode: not offered, and one another firmware set is
+// shown with the mode the machine uses.
+static void test_display_without(void) {
+	open_display(SETTINGS_DISPLAY_720X400, SETTINGS_DISPLAY_720X480, 1u << SETTINGS_DISPLAY_720X400, true);
+	CHECK(shows("[720x400] uses 720x480"));
+	keys("\r");
+	CHECK(shows("That is the mode in use."));
+	CHECK_EQ(shown_board.mode_calls, 0u);
+	keys(LEFT);
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_640X480);
+	keys(RIGHT);
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X480); // past 720x400
+	CHECK(!shows("Return tries it")); // in use
+	keys(RIGHT RIGHT RIGHT LEFT LEFT);
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
+}
+
+// A board that cannot change the mode while running keeps it for the next
+// start.
+static void test_display_no_board(void) {
+	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, false);
+	keys(RIGHT);
+	CHECK(!shows("Return tries it"));
+	keys("\r");
+	CHECK(shows("used from the next start"));
+	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
+	CHECK_EQ(display_saved.display, SETTINGS_DISPLAY_800);
+}
+
 int main(void) {
 	RUN(test_bios_tabs);
 	RUN(test_bios_choices);
@@ -556,5 +780,12 @@ int main(void) {
 	RUN(test_bios_exit);
 	RUN(test_bios_wide);
 	RUN(test_bios_widget_hooks);
+	RUN(test_display_rows);
+	RUN(test_display_put_back);
+	RUN(test_display_try_keep);
+	RUN(test_display_try_back);
+	RUN(test_display_untried);
+	RUN(test_display_without);
+	RUN(test_display_no_board);
 	return tests_done();
 }

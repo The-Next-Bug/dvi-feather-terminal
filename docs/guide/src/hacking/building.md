@@ -321,7 +321,11 @@ change tabs, **Up** and **Down** rows, **Left**, **Right** and **Space** a
 choice, **Return** runs an action or opens a sub-pane, **Esc** goes back
 (and leaves, asking first if something changed), **F9** loads the
 defaults and **F10** saves and leaves. It has the **Main** tab (the
-firmware, its version and board) and **Exit** (save, discard, defaults,
+firmware, its version and board), **Display** (the display mode, Colors,
+Palette, Blank after and Status line; the colors show at once, a new mode
+only on **Return**, then kept if a key comes within 20 seconds, as
+SET-UP's Video panel does; on the board itself only the values change so
+far, bd o62.9) and **Exit** (save, discard, defaults,
 restart the board, clear all saved settings, which is only a restart until
 the settings store comes, and **Update the firmware**: the update as a
 sub-pane, the same as the start screen's U); the platform's widgets are

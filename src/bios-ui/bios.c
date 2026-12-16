@@ -196,6 +196,23 @@ const bios_board_t *bios_board(const bios_t *b) {
 	return b->host.board;
 }
 
+const bios_config_t *bios_config(const bios_t *b) {
+	return b->config;
+}
+
+void bios_hold(bios_t *b, const bios_widget_t *w) {
+	b->holder = w;
+}
+
+void bios_release(bios_t *b) {
+	b->holder = NULL;
+}
+
+void bios_bar_colors(bios_t *b, uint8_t fg, uint8_t bg) {
+	b->host.bar_fg = fg;
+	b->host.bar_bg = bg;
+}
+
 void bios_message(bios_t *b, const char *text) {
 	b->message = text;
 }
@@ -289,6 +306,12 @@ static void defaults(bios_t *b) {
 // Save and leave; a restart if a row that needs one changed.
 static bios_event_t save(bios_t *b) {
 	b->asking = BIOS_ASK_NONE;
+	for (unsigned i = 0; i < b->config->n; ++i) {
+		const bios_widget_t *w = widget(b, i);
+		if (present(b, i) && w->before_save) {
+			w->before_save(b, w);
+		}
+	}
 	if (b->config->save && !b->config->save(b)) {
 		b->message = "Saving failed: nothing was kept. Esc leaves without saving.";
 		return BIOS_EVENT_NONE;
@@ -324,6 +347,9 @@ void bios_open(bios_t *b, const bios_config_t *config, const bios_host_t *host) 
 		if (w->size) {
 			memcpy(w->opened, w->work, w->size);
 		}
+		if (w->open && present(b, i)) {
+			w->open(b, w);
+		}
 	}
 	b->tab = BIOS_TAB_MAIN;
 	while (!bios_tab_shown(b, (bios_tab_t)b->tab)) {
@@ -345,13 +371,24 @@ static void tab_step(bios_t *b, int step) {
 	level_open(b);
 }
 
-static void choice_step(uint8_t *value, const bios_choice_t *c, int step) {
+// The next choice offered, round; the value stays if none other is.
+static void choice_step(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, int step) {
+	const bios_choice_t *c = f->choice;
+	uint8_t *value = bios_value(w, f);
 	unsigned i = 0;
 	while (i < c->n && c->values[i] != *value) {
 		++i;
 	}
-	i = i < c->n ? (i + c->n + (unsigned)step) % c->n : 0;
-	*value = c->values[i];
+	if (i == c->n) { // not one of them: from the first
+		i = step > 0 ? c->n - 1u : 0;
+	}
+	for (unsigned k = 1; k <= c->n; ++k) {
+		const uint8_t v = c->values[(i + c->n + (unsigned)(step * (int)k)) % c->n];
+		if (!w->offered || w->offered(b, w, f, v)) {
+			*value = v;
+			return;
+		}
+	}
 }
 
 static bool is_printable(uint8_t c) {
@@ -494,7 +531,7 @@ static bios_event_t enter(bios_t *b, const bios_line_t *l, const bios_field_t *f
 	if (f->kind == BIOS_FIELD_ACTION && w == &exit_widget) {
 		return exit_action(b, f->id);
 	}
-	if (f->kind == BIOS_FIELD_ACTION && w->action) {
+	if ((f->kind == BIOS_FIELD_ACTION || (f->kind == BIOS_FIELD_CHOICE && (f->flags & BIOS_ENTER))) && w->action) {
 		w->action(b, w, f->id);
 		settle(b);
 	} else if (f->kind == BIOS_FIELD_PANE && f->pane && b->depth + 1 < BIOS_DEPTH) {
@@ -605,7 +642,7 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 	case PANEL_KEY_LEFT:
 	case PANEL_KEY_RIGHT:
 		if (f && f->kind == BIOS_FIELD_CHOICE && f->choice) {
-			choice_step(bios_value(w, f), f->choice, key == PANEL_KEY_LEFT ? -1 : 1);
+			choice_step(b, w, f, key == PANEL_KEY_LEFT ? -1 : 1);
 			changed_row(b, w, f);
 		}
 		return BIOS_EVENT_NONE;
@@ -625,7 +662,7 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 		return BIOS_EVENT_NONE;
 	}
 	if (f->kind == BIOS_FIELD_CHOICE && c == ' ' && f->choice) {
-		choice_step(bios_value(w, f), f->choice, 1);
+		choice_step(b, w, f, 1);
 		changed_row(b, w, f);
 	} else if (f->kind == BIOS_FIELD_TEXT || f->kind == BIOS_FIELD_SECRET || f->kind == BIOS_FIELD_ADDRESS) {
 		text_key(b, w, f, c);
@@ -642,13 +679,32 @@ static bios_event_t done(bios_t *b, bios_event_t event) {
 	return event;
 }
 
+// A key or the time for the widget holding the frame.
+static bios_event_t held(bios_t *b, bool key, uint32_t now_ms) {
+	const bios_widget_t *w = b->holder;
+	if (w->held && w->held(b, w, key, now_ms)) {
+		settle(b);
+		draw_all(b);
+	} else if (!w->held) {
+		b->holder = NULL;
+	}
+	return BIOS_EVENT_NONE;
+}
+
 bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms) {
 	panel_key_t key = panel_keys_input(&b->keys, c, now_ms);
+	if (b->holder) {
+		return held(b, key != PANEL_KEY_NONE, now_ms);
+	}
 	return key == PANEL_KEY_NONE ? BIOS_EVENT_NONE : done(b, key_event(b, key, c));
 }
 
 bios_event_t bios_tick(bios_t *b, uint32_t now_ms) {
-	return panel_keys_tick(&b->keys, now_ms) ? done(b, key_event(b, PANEL_KEY_ESCAPE, 0x1b)) : BIOS_EVENT_NONE;
+	const bool escape = panel_keys_tick(&b->keys, now_ms);
+	if (b->holder) {
+		return held(b, escape, now_ms);
+	}
+	return escape ? done(b, key_event(b, PANEL_KEY_ESCAPE, 0x1b)) : BIOS_EVENT_NONE;
 }
 
 bios_event_t bios_poll(bios_t *b) {
@@ -668,6 +724,9 @@ bios_event_t bios_poll(bios_t *b) {
 
 bios_event_t bios_escape(bios_t *b) {
 	panel_keys_reset(&b->keys);
+	if (b->holder) {
+		return held(b, true, 0);
+	}
 	return done(b, key_event(b, PANEL_KEY_ESCAPE, 0x1b));
 }
 
@@ -743,7 +802,9 @@ static bool value_text(const bios_t *b, const bios_line_t *l, const bios_field_t
 		if (why) { // the value in use, and why
 			snprintf(text, n, "%s (%s)", in_use[0] ? in_use : bios_choice_label(f->choice, *bios_value(w, f)), why);
 		} else {
-			snprintf(text, n, "[%s]", f->choice ? bios_choice_label(f->choice, *bios_value(w, f)) : "");
+			const char *note = w->note ? w->note(b, w, f) : NULL;
+			snprintf(text, n, "[%s]%s%s", f->choice ? bios_choice_label(f->choice, *bios_value(w, f)) : "",
+				note ? " " : "", note ? note : "");
 		}
 		return why != NULL;
 	case BIOS_FIELD_TEXT:
@@ -912,6 +973,9 @@ static void draw_all(bios_t *b) {
 	}
 	draw_help(b, line < n ? &lines[line] : NULL);
 	draw_message(b);
+	if (b->holder && b->holder->draw_held) {
+		b->holder->draw_held(b, b->holder);
+	}
 }
 
 void bios_draw(bios_t *b) {

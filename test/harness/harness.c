@@ -155,11 +155,37 @@ static void commit(void) {
 	harness_restart();
 }
 
+// The display as set-up's Display widget changes it (bios_board_t): the
+// picture's colors, its mode, the status line.
+static struct look {
+	uint8_t hue, mono;
+	bool status_hidden;
+	uint8_t blank_after;
+} look = {.hue = PALETTE_HUE_WHITE};
+
+static void look_colors(uint8_t colors, uint8_t palette) {
+	look.hue = colors;
+	look.mono = palette;
+}
+
+static void look_status(bool shown) {
+	look.status_hidden = !shown;
+}
+
+static void look_blank(uint8_t minutes) {
+	look.blank_after = minutes;
+}
+
+static const bios_board_t host_bios = {
+	.colors = look_colors, .video_mode = harness_set_display, .video_mode_in_use = harness_display,
+	.status_line = look_status, .blank_after = look_blank,
+};
+
 static const shell_platform_t host = {
 	.now = harness_ms, .keyboards = keyboards, .stick = harness_stick_in, .card_info = card_info, .card_pins = "the host",
 	.hardware = harness_hardware,
 	.show = show, .busy = busy, .restart = harness_restart, .firmware = &identity, .check = check, .stage = stage,
-	.commit = commit,
+	.commit = commit, .bios = &host_bios,
 };
 
 // ---- the sound, as audio.c makes it: a block every 8 ms
@@ -353,6 +379,7 @@ static void power_on(void) {
 	snprintf(menu_title, sizeof menu_title, "%s menu", machine->name);
 	settings_t settings; // a new board's
 	settings_defaults(&settings);
+	look = (struct look){.hue = PALETTE_HUE_WHITE}; // nothing is saved yet: a start shows the defaults
 	config = (shell_config_t){
 		.screen = &screen, .title = title, .menu_title = menu_title,
 		.menu_note = " The machine stands still while this is open.",
@@ -902,7 +929,10 @@ static bool do_shot(char **words, unsigned n) {
 	}
 	snprintf(path, sizeof path, "%s/%s.ppm", options->out, words[0]);
 	picture_t picture = {.screen = &screen, .guest = running && !machine->text ? &guest : NULL, .text_rows = text_rows,
-		.frame_no = frames, .cursor = true, .hue = PALETTE_HUE_WHITE};
+		.frame_no = frames, .cursor = true, .hue = look.hue, .mono = look.mono};
+	if (look.status_hidden) {
+		picture.text_rows &= ~ROWS_STATUS;
+	}
 	if (machine->program) {
 		machine->program->look(&picture);
 	}

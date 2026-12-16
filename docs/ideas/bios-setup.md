@@ -613,8 +613,11 @@ record has the platform sections and C002 only.
   from bios-ui (`bios_display_t`, `bios_line_t`, ..., the machine's own). Only load and save walk
   the tags, so code that uses the settings reads plain fields as it does
   now.
-- **The code:** `settings_store.c` (portable, host-tested) over `record.c`,
-  which gets the DVTB header and the 1 KB size.
+- **The code:** `settings_store.c` (portable, host-tested; bd o62.7.1)
+  has the DVTB header itself: `record.c`'s payload length is a byte, and
+  it goes with the old records. The flash is behind `settings_slots_t`
+  (read a slot, erase and write one); `nvflash`'s record grows to 1 KB
+  for it (o62.7.2).
 - **Host tests:**
   - a record round-trips;
   - another machine's section, an unknown tag, an unknown key and a bad

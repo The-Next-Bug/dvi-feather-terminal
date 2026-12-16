@@ -7,6 +7,7 @@
 
 #include "demobox.h"
 #include "gfx.h"
+#include "bios_widgets.h"
 #include "keyview_bios.h"
 #include "palette.h"
 #include "model4.h"
@@ -175,6 +176,14 @@ static void keyview_head(void) {
 		PALETTE_BACKGROUND);
 }
 
+// What keyview reads at its start: nothing is stored yet (bd o62.7.2), so the
+// defaults, in the mode the board has.
+static void keyview_power_on(bool new_board) {
+	(void)new_board;
+	bios_display_defaults(&bios_display);
+	bios_display.display = harness_display();
+}
+
 static void keyview_switch_on(uint64_t (*clock_us)(void)) {
 	(void)clock_us;
 	keyview_head();
@@ -197,6 +206,7 @@ static void keyview_key(void *ctx, const key_event_t *ev) {
 static const harness_machine_t keyview = {
 	.name = "keyview",
 	.files = HARNESS_FILES, // the firmware files (FW*.UF2)
+	.power_on = keyview_power_on,
 	.start = keyview_switch_on,
 	.run = keyview_run,
 	.key = keyview_key,

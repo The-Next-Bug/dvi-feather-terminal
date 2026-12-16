@@ -107,6 +107,7 @@ typedef enum {
 #define BIOS_LIVE 0x02     // shown at once: the widget's apply after each change
 #define BIOS_SPACES 0x04   // a text that takes spaces
 #define BIOS_WIDE 0x08     // an info row without its name: its text across the pane
+#define BIOS_ENTER 0x10    // a choice row whose Return is the widget's action(id) (the display mode's try)
 
 typedef struct bios_pane bios_pane_t;
 
@@ -139,6 +140,7 @@ struct bios_widget {
 	const char *title;
 	bios_tab_t tab;
 	bios_pane_t pane;
+	uint16_t section; // the settings store's section of its work (machine_tag.h; bd o62.7), 0: none
 	void *work;      // the values, in use
 	void *opened;    // as big: the values when set-up opened (the frame's)
 	uint16_t size;   // of each
@@ -161,6 +163,22 @@ struct bios_widget {
 	// Slow work (the card, flash), from the main loop through bios_poll;
 	// true: it did some, and the frame is drawn again.
 	bool (*poll)(bios_t *b, const bios_widget_t *w);
+	// Set-up opened: work is what is in use now.
+	void (*open)(bios_t *b, const bios_widget_t *w);
+	// A remark after a row's value, the row still changed as any (NULL or
+	// returning NULL: none): "Return tries it".
+	const char *(*note)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f);
+	// Whether a choice row offers value (NULL: all its choices): Left,
+	// Right and Space pass over the others.
+	bool (*offered)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, uint8_t value);
+	// Before a save: work as it is to be kept (a display mode not tried
+	// put back).
+	void (*before_save)(bios_t *b, const bios_widget_t *w);
+	// While it holds the frame (bios_hold): every key (key true, whichever
+	// it was) and the time; true: draw again. draw_held draws over the
+	// frame meanwhile.
+	bool (*held)(bios_t *b, const bios_widget_t *w, bool key, uint32_t now_ms);
+	void (*draw_held)(const bios_t *b, const bios_widget_t *w);
 };
 
 // The board, as the platform's widgets see it (bd o62.2: each widget adds
@@ -174,6 +192,13 @@ typedef struct {
 	// Put the screen on the display now, during long work in a poll (NULL:
 	// the main loop does).
 	void (*show)(void);
+	// The Display widget's (w_display.c), each NULL where the board does
+	// not do it (the value is then only kept). SETTINGS_DISPLAY_* modes.
+	void (*colors)(uint8_t colors, uint8_t palette); // the palette shown now
+	void (*video_mode)(uint8_t display);              // the video mode now: retunes the output
+	uint8_t (*video_mode_in_use)(void);               // what the output shows (NULL: the setting)
+	void (*status_line)(bool shown);
+	void (*blank_after)(uint8_t minutes); // 0: never
 } bios_board_t;
 
 // A firmware's set-up.
@@ -186,6 +211,9 @@ typedef struct {
 	bool (*save)(bios_t *b);
 	const char *save_note; // the Exit tab's help on saving, or NULL
 	bool clear_all; // the Exit tab offers Clear all saved settings (BIOS_EVENT_CLEAR_ALL)
+	// The Display modes the machine cannot use (bit SETTINGS_DISPLAY_*): not
+	// offered, and one set by another firmware says which it uses instead.
+	uint32_t display_without;
 } bios_config_t;
 
 // Where and how it draws, from its driver.
@@ -241,6 +269,7 @@ struct bios {
 	uint8_t ask_id;
 	bool editing; // an address row being typed
 	char edit[16];
+	const bios_widget_t *holder; // bios_hold's, or NULL
 	panel_keys_t keys;
 };
 
@@ -270,6 +299,14 @@ void bios_message(bios_t *b, const char *text);
 // w's action(id), N or Esc nothing.
 void bios_ask(bios_t *b, const bios_widget_t *w, const char *question, uint8_t id);
 const bios_board_t *bios_board(const bios_t *b);
+// For a widget: every key and the time are its held's (a question over the
+// frame, as the display mode's), until it lets go.
+void bios_hold(bios_t *b, const bios_widget_t *w);
+void bios_release(bios_t *b);
+// The title bar's, tab's and selection's colors from now on (the Colors
+// changed).
+void bios_bar_colors(bios_t *b, uint8_t fg, uint8_t bg);
+const bios_config_t *bios_config(const bios_t *b);
 
 // The tab shown, and whether a tab has anything on it.
 bios_tab_t bios_tab(const bios_t *b);

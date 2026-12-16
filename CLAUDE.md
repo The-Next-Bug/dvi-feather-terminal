@@ -376,9 +376,15 @@ and `hacking/source-map.md` first; this section is what they leave out.
   (tabs, panes, help, keys, working structs compared with their copy at
   opening, F9/F10, the Exit tab), `w_*.c` the platform's widgets; a
   firmware gives a `bios_config_t` (its widgets) and the shell opens it in
-  place of its menu (`shell_config_t.bios`). keyview is its test bed
+  place of its menu (`shell_config_t.bios`). A widget's working struct is
+  its store section's (`bios_display_t`, ...: a global in its `w_*.c`) and
+  each stored row carries its key; the hardware only through
+  `bios_board_t` (`shell_platform_t.bios`; the harness fakes it, the
+  RP2350's is o62.9). keyview is its test bed
   (`apps/keyview/keyview_bios.c`, also the harness's `keyview` machine);
-  its saves keep RAM only until o62.7.
+  its saves keep RAM only until o62.7. The store
+  (`src/settings/settings_store.c`, `machine_tag.h`, bd o62.7.1) is
+  portable and not yet used by any firmware.
 - **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3, .6; portable, the board in
   `src/system/shell_board.c`): start screen, menu and update around a
   guest program. With a `shell_machine_t` it owns the card: mounted before
@@ -408,7 +414,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   (`setupflow_panel_t`), one open at a time, their states in a union: keep
   nothing in a panel's state that is needed while it is closed.
   A new Display (the Video panel only) is tried without a restart (`video_set_mode`;
-  `displayask.c`, shared with optionpanel, asks): `term_show_columns` shows 80
+  bios-ui's `displayask.c`, shared with optionpanel and the Display widget, asks): `term_show_columns` shows 80
   of 132 columns meanwhile without clearing. `display_was` is only read at the
   start, for older firmware's records.
   `setup_glue.c` is only the board behind `setupflow_config_t`;

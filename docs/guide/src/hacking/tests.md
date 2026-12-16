@@ -27,8 +27,9 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `drives` | disk images described otherwise than CP/M's: other directories, sector sizes, two sides |
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
 | `record` | the settings record every firmware uses |
+| `settings_store` | the tagged DVTB record (bd o62.7): the bytes written, unknown and bad items skipped, another machine's section dropped, damaged and old records, torn saves, the sequence's wrap |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
-| `bios` | the set-up frame (`src/bios-ui`): tabs, rows, texts and addresses, sub-panes, saving, the Exit tab, a widget's slow work and questions |
+| `bios` | the set-up frame (`src/bios-ui`): tabs, rows, texts and addresses, sub-panes, saving, the Exit tab, a widget's slow work and questions; the Display widget (live colors, a mode tried and kept or put back, modes a machine cannot use) |
 | `shell`, `drivepanel`, `romfile`, `optionpanel`, `panelrows`, `demobox` | the shell around a guest program, its disks, ROMs and settings, the rows its panels and SET-UP's are made of, the demo machine |
 | `harness`, `harness_demobox`, `harness_trs80`, `harness_terminal`, `harness_keyview` | the [harness](#a-machine-run-by-a-script), and the demo machine's, the TRS-80's, the terminal's and keyview's (its set-up frame) scripts; `harness_trs80_basic`, `_ldos`, `_lsdos`, `_lsdos-64k` and `_lsdos-12mhz` (a backup at the user's speed) (the systems booted from the built-in disks, disks formatted and copied) with the TRS-80's ROM from `lib/trs80-roms`, `_install` (a new card: the ROMs installed with the disks), `_keyboard` (the keyboard page), `_games` (the GAMES disk under LDOS) and `_guide` (the TRS-80 part's pictures, also made by `scripts/docs.sh`) |
 | `trs80`, `trs80_picture`, `trs80_keyboard` | the TRS-80: its memory, ports and interrupts, its screen, its keys |

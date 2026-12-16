@@ -2,12 +2,14 @@
 # frame every firmware shares, as a PC BIOS has it: the tabs and panes
 # (bios.c), the key decoder every set-up screen uses (bios_keys.c), and the
 # platform's widgets (w_*.c) with the flows behind them (fwflow.c: the
-# firmware update). Portable and cold: the firmware keeps it in
+# firmware update; displayask.c: the question after a new display mode). Portable and cold: the firmware keeps it in
 # flash.
 add_library(dvt_bios_ui STATIC
   bios.c
   bios_keys.c
+  displayask.c
   fwflow.c
+  w_display.c
   w_firmware.c
   w_main.c
 )

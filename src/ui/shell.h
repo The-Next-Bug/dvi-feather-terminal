@@ -104,6 +104,9 @@ typedef struct {
 	bool (*stage)(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
 		char *info, size_t n);
 	void (*commit)(void);
+	// The hardware as the set-up frame's widgets see it (bios.h; its
+	// firmware, update and show are the shell's). NULL: none of it.
+	const bios_board_t *bios;
 } shell_platform_t;
 
 // A guest that is a machine with disks. The program describes the drives

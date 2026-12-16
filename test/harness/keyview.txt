@@ -10,21 +10,23 @@ expect "keyview: USB key events on the host"
 key a
 expect "down  04h"
 
-# Set-up: the Main tab, then Exit, round
+# Set-up: the Main tab, Display, then Exit, round
 hold ctrl+alt+del 2100
 expect "keyview set-up"
 expect " Main "
 expect "Firmware"
 expect "harness"
 expect "Board"
-absent " Display "
+expect " Display "
 shot keyview-setup-main
+key tab
+expect "Display mode"
 key tab
 expect "Save changes and exit"
 expect "Clear all saved settings"
 expect "Update the firmware"
 shot keyview-setup-exit
-key shift+tab
+key tab
 expect "System"
 key shift+tab
 expect "Save changes and exit"
@@ -129,3 +131,40 @@ key return
 expect "Install harness v1 and restart? Y / N"
 key y
 expect "The machine starts in"
+
+# The Display tab (bd o62.2.1): the colors at once; a mode tried and kept,
+# then one not kept in time
+key return
+hold ctrl+alt+del 2100
+expect "keyview set-up"
+key tab
+expect " Display "
+expect "Display mode"
+expect "[1024x600]"
+expect "Status line"
+shot keyview-display
+key down
+key right
+expect "[green]"
+key up
+key right
+expect "[800x600] Return tries it"
+shot keyview-display-green
+key return
+run 1000
+expect "Display: 800x600"
+expect "Back to 1024x600 in"
+expect "on the host  800x600"
+shot keyview-display-ask
+key space
+expect "Kept: F10 saves it."
+absent "Display: 800x600"
+key right
+key return
+expect "Display: 640x480"
+run 21000
+expect "No key came: back in the mode before."
+expect "on the host  800x600"
+expect "[800x600]"
+key f10
+absent "keyview set-up"

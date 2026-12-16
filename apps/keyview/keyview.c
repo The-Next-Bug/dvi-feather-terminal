@@ -24,6 +24,7 @@
 
 #include "pico/stdlib.h"
 
+#include "bios_widgets.h"
 #include "crash.h"
 #include "hidkeys.h"
 #include "keyview_bios.h"
@@ -160,6 +161,10 @@ int main(void) {
 	system_start(&(system_config_t){.name = "keyview"}, &start);
 	settings = start.settings;
 	system_show_palette(&settings);
+	// Set-up's Display widget starts from them (the store will fill it, bd
+	// o62.7.2).
+	bios_display = (bios_display_t){.display = settings.display, .colors = settings.colors,
+		.palette = settings.palette, .blank_after = settings.blank_after, .status_line = settings.status_line != 0};
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line

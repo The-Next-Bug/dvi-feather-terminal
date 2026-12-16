@@ -12,7 +12,6 @@ add_library(dvt_ui STATIC
   clockpanel.c
   cpmboot.c
   demo.c
-  displayask.c
   drivepanel.c
   fwpanel.c
   hwlist.c

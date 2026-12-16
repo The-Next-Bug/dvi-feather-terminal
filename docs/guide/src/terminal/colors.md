@@ -13,7 +13,8 @@ entries, and only the table that turns them into pixels changes).
   colors; bold. 256-color and 24-bit colors stay in color.
 
 The status line, SET-UP's box and the startup logo match (white keeps the
-logo's own colors).
+logo's own colors): the status line is bold text on blue with white, and on
+a dark shade of the hue with green, amber and blue.
 
 ## Palette
 
