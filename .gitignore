@@ -4,6 +4,7 @@
 *.db
 .beads-credential-key
 .beads/proxieddb/
+.beads.gate.lock
 
 # Build outputs and the toolchain installed by scripts/setup-toolchain.sh
 /build/
