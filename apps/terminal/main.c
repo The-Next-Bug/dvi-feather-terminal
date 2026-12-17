@@ -178,6 +178,7 @@ static system_bios_t bios_program = {
 	.moved = BIOS_MOVED_PLATFORM,
 	.changed = terminal_changed,
 	.status_debug = status_debug,
+	.print_job = printer_job,
 };
 
 // The logo's status line: the build, and the WiFi modem while it starts

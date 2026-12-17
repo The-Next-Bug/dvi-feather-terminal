@@ -128,6 +128,11 @@ void printer_last_job(char *out, size_t size) {
 		(unsigned long)job.failed, (unsigned long)job.bytes);
 }
 
+bool printer_job(char *out, size_t size) {
+	printer_last_job(out, size);
+	return job.jobs != 0;
+}
+
 // HWINFO's record (port 12, HWINFO_PRINTER): what the setting makes TTY2.
 size_t printer_record(uint8_t *buf) {
 	char detail[HWINFO_MAX], last[64];

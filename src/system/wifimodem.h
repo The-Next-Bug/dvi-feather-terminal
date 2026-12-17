@@ -83,4 +83,32 @@ void wifimodem_panel_run(int action, settings_t *edited, bool (*saved)(void));
 // saved's joins saved's again.
 void wifimodem_unsaved(const settings_t *saved);
 
+// ---- set-up's Line widget (bd o62.9.4: bios_board.c's modem hooks; WIFI_MODEM
+// builds only): the Modem panel's work, by a network the caller keeps.
+
+typedef struct {
+	const char *ssid;     // "": the module keeps its own
+	const char *password;
+	bool fixed;           // a static address: address
+	const uint8_t (*address)[4]; // SETTINGS_ADDRESSES: SETTINGS_ADDR_*
+} wifimodem_network_t;
+
+bool wifimodem_started(void); // the board started it (the Port on the modem at power-on)
+bool wifimodem_joined(void);
+const char *wifimodem_problem(void); // the start-up's last problem, or NULL
+// How the last firmware write went ("Updated: Zimodem 4.0.3"), "" nothing to say.
+const char *wifimodem_message(void);
+// Writing its firmware: true, and how far (bytes).
+bool wifimodem_writing(uint32_t *done, uint32_t *total);
+// Each NULL once started (wifimodem_poll does the rest), or why not.
+const char *wifimodem_join(const wifimodem_network_t *n);
+const char *wifimodem_reset(const wifimodem_network_t *n);    // then set up with n
+const char *wifimodem_defaults(const wifimodem_network_t *n); // its factory settings, then ours and n
+// ZIMODEM.ZMI looked for and checked: true and what it is into text, or
+// false and why not. Slow: reads all of it.
+bool wifimodem_update_check(char *text, size_t n);
+const char *wifimodem_update(void); // write the file checked last
+// Left without saving: a module given another network joins saved again.
+void wifimodem_put_back(const wifimodem_network_t *saved);
+
 #endif

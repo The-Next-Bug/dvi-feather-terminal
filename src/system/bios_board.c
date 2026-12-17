@@ -9,6 +9,7 @@
 #include "rtc.h"
 #include "system.h"
 #include "video.h"
+#include "wifimodem.h"
 
 static const system_bios_t *program;
 
@@ -128,6 +129,61 @@ static bool rtscts(void) {
 	return BOARD_HAS_RTSCTS != 0;
 }
 
+static bool print_job(char *text, size_t n) {
+	return program && program->print_job && program->print_job(text, n);
+}
+
+#if WIFI_MODEM
+
+// The managed modem (wifimodem.c), the program's from power-on in its mode:
+// the Modem panel's work, by the Network sub-pane's network.
+
+static void modem(bios_modem_t *m) {
+	uint32_t done, total;
+	wifimodem_writing(&done, &total);
+	*m = (bios_modem_t){
+		.started = wifimodem_started(),
+		.busy = wifimodem_owns_line,
+		.state = wifimodem_step(),
+		.joined = wifimodem_joined(),
+		.ssid = wifimodem_ssid(),
+		.ip = wifimodem_ip(),
+		.fixed = wifimodem_fixed(),
+		.version = wifimodem_version(),
+		.module = wifimodem_module(),
+		.problem = wifimodem_problem(),
+		.message = wifimodem_message(),
+		.done = done,
+		.total = total,
+	};
+}
+
+static wifimodem_network_t network(const bios_network_t *n) {
+	return (wifimodem_network_t){.ssid = n->ssid, .password = n->password, .fixed = n->fixed, .address = n->address};
+}
+
+static const char *modem_join(const bios_network_t *n) {
+	const wifimodem_network_t w = network(n);
+	return wifimodem_join(&w);
+}
+
+static const char *modem_reset(const bios_network_t *n) {
+	const wifimodem_network_t w = network(n);
+	return wifimodem_reset(&w);
+}
+
+static const char *modem_defaults(const bios_network_t *n) {
+	const wifimodem_network_t w = network(n);
+	return wifimodem_defaults(&w);
+}
+
+static void modem_put_back(const bios_network_t *saved) {
+	const wifimodem_network_t w = network(saved);
+	wifimodem_put_back(&w);
+}
+
+#endif
+
 const bios_board_t system_bios_board = {
 	.colors = colors,
 	.video_mode = set_mode,
@@ -145,5 +201,14 @@ const bios_board_t system_bios_board = {
 	.usb_log = usb_log,
 	.managed_modem = managed_modem,
 	.rtscts = rtscts,
-	// print_job: the printer's last job, from the firmware that prints (o62.9).
+	.print_job = print_job,
+#if WIFI_MODEM
+	.modem = modem,
+	.modem_join = modem_join,
+	.modem_reset = modem_reset,
+	.modem_defaults = modem_defaults,
+	.modem_update_check = wifimodem_update_check,
+	.modem_update = wifimodem_update,
+	.modem_put_back = modem_put_back,
+#endif
 };

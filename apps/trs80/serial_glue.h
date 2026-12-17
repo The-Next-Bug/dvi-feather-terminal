@@ -30,5 +30,8 @@ const char *serial_glue_status(void);
 
 // How the last print job went, for P's panel: NULL, none yet.
 const char *serial_glue_last_job(void);
+// The same into text, for set-up's Line widget (system_bios_t.print_job);
+// false: none yet.
+bool serial_glue_print_job(char *text, size_t n);
 
 #endif

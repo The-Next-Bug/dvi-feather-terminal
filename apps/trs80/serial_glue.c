@@ -146,6 +146,12 @@ const char *serial_glue_last_job(void) {
 	return text;
 }
 
+bool serial_glue_print_job(char *text, size_t n) {
+	const char *last = serial_glue_last_job();
+	snprintf(text, n, "%s", last ? last : "");
+	return last != NULL;
+}
+
 const char *serial_glue_status(void) {
 	const char *modem = wifimodem_notice();
 	if (modem) {

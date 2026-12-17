@@ -143,13 +143,23 @@ static_assert(SETTINGS_ADDRESSES == MODEM_ADDRESSES && SETTINGS_ADDR_IP == MODEM
 // not be saved (the modem's configuration points at the texts).
 static char network[SETTINGS_SSID_MAX + 1], network_password[SETTINGS_PASSWORD_MAX + 1];
 
-static void use_network(modem_config_t *cfg, const settings_t *s) {
-	snprintf(network, sizeof network, "%s", s->wifi_ssid);
-	snprintf(network_password, sizeof network_password, "%s", s->wifi_password);
+static void give_network(modem_config_t *cfg, const wifimodem_network_t *n) {
+	snprintf(network, sizeof network, "%s", n->ssid);
+	snprintf(network_password, sizeof network_password, "%s", n->password);
 	cfg->ssid = network;
 	cfg->password = network_password;
-	cfg->fixed = settings_static_ip(s); // bd xir.17.8
-	memcpy(cfg->address, s->wifi_address, sizeof cfg->address);
+	cfg->fixed = n->fixed; // bd xir.17.8
+	memcpy(cfg->address, n->address, sizeof cfg->address);
+}
+
+static wifimodem_network_t network_of(const settings_t *s) {
+	return (wifimodem_network_t){.ssid = s->wifi_ssid, .password = s->wifi_password, .fixed = settings_static_ip(s),
+		.address = (const uint8_t (*)[4])s->wifi_address};
+}
+
+static void use_network(modem_config_t *cfg, const settings_t *s) {
+	const wifimodem_network_t n = network_of(s);
+	give_network(cfg, &n);
 }
 
 void wifimodem_start(const settings_t *s, bool echo, const wifimodem_files_t *f) {
@@ -283,6 +293,18 @@ static char chip_problem[96];
 static char update_message[128]; // shown in the panel's 76 columns
 static modempanel_t panel;       // the set-up's; messages go to it also while it is closed
 static bool check_version; // the start-up after a flash: compare its ATI4
+static char zmi_found[64]; // the file checked: "SD card: Zimodem 4.0.3 for xhc3f"
+// How the last firmware write went (update_message), for the Line widget's
+// state (wifimodem_message); NULL: nothing to say.
+static const char *outcome;
+
+// The Modem panel's message, and what the Line widget's hooks say.
+static const char *said;
+
+static void say(const char *text) {
+	panel.rows.message = text;
+	said = text;
+}
 
 static void zmi_close(void) {
 	if (zmi_open) {
@@ -327,9 +349,10 @@ static void on_data(void *ctx, uint32_t address, const uint8_t *data, size_t len
 static void update_check(void) {
 	const char *where;
 	panel.update_ready = false;
+	outcome = NULL;
 	if (!zmi_find(&where)) {
 		zmi_close();
-		panel.rows.message = "No " ZMI_NAME " on the SD card or a USB stick";
+		say("No " ZMI_NAME " on the SD card or a USB stick");
 		return;
 	}
 	zmi_reader_t r;
@@ -345,22 +368,23 @@ static void update_check(void) {
 	zmi_close();
 	if (res == ZMI_WRONG_CHIP) {
 		snprintf(update_message, sizeof update_message, ZMI_NAME " on the %s: for an %s, not on this board", where, zmi_chip_name(r.info.chip));
-		panel.rows.message = update_message;
+		say(update_message);
 		return;
 	}
 	if (res != ZMI_OK) {
 		snprintf(update_message, sizeof update_message, ZMI_NAME " on the %s: %s; not used", where,
 			zmi_result_text(res));
-		panel.rows.message = update_message;
+		say(update_message);
 		return;
 	}
 	snprintf(zmi_version, sizeof zmi_version, "%s", r.info.version);
 	zmi_image_bytes = r.info.image_bytes;
 	zmi_flash_size = r.info.flash_size;
 	zmi_module = m;
-	snprintf(update_message, sizeof update_message, "%s: Zimodem %s for %s. Return again: write it", where,
+	snprintf(zmi_found, sizeof zmi_found, "%s: Zimodem %.*s for %s", where, (int)sizeof r.info.version,
 		r.info.version, m->name); // the module's own is on the Firmware row
-	panel.rows.message = update_message;
+	snprintf(update_message, sizeof update_message, "%s. Return again: write it", zmi_found);
+	say(update_message);
 	panel.update_ready = true;
 }
 
@@ -393,7 +417,7 @@ static void update_start(uint32_t now) {
 	const char *where;
 	if (!zmi_find(&where)) {
 		zmi_close();
-		panel.rows.message = ZMI_NAME " is gone";
+		say(ZMI_NAME " is gone");
 		return;
 	}
 	zmi_init(&zmi, on_data, NULL);
@@ -407,7 +431,9 @@ static void update_start(uint32_t now) {
 	flashing = true;
 	wifimodem_owns_line = true;
 	panel.flashing = true;
-	panel.rows.message = update_message;
+	panel.update_ready = false; // written once: checked again for another
+	outcome = NULL;
+	say(update_message);
 	update_message[0] = '\0'; // the progress, from panel_tick
 }
 
@@ -423,7 +449,8 @@ static void update_end(uint32_t now) {
 	} else {
 		snprintf(update_message, sizeof update_message, "Not written: %.90s", flash.problem ? flash.problem : "?");
 	}
-	panel.rows.message = update_message;
+	say(update_message);
+	outcome = update_message;
 	modem_start(&modem, now); // a reset with BOOT high: whatever the flash holds runs
 	wifimodem_owns_line = true;
 }
@@ -492,7 +519,8 @@ static void version_service(void) {
 		snprintf(update_message, sizeof update_message, "Written; the module reports %.23s, not %.23s",
 			modem.version[0] ? modem.version : "nothing", zmi_version);
 	}
-	panel.rows.message = update_message;
+	say(update_message);
+	outcome = update_message;
 }
 
 // ---- the Modem panel (modempanel.h) ----
@@ -637,6 +665,124 @@ void wifimodem_panel_run(int action, settings_t *edited, bool (*saved)(void)) {
 	default:
 		break;
 	}
+}
+
+// ---- set-up's Line widget (bios_board.c's modem hooks, bd o62.9.4) ----
+//
+// The Modem panel's work, by the network the widget has as edited (saved or
+// not: it keeps it in its own struct, and its save writes it).
+
+#define NOT_STARTED "The modem is not started: it starts with the board, in the managed modem's mode once saved"
+#define WRITING "Wait: its firmware is being written"
+
+bool wifimodem_started(void) {
+	return started;
+}
+
+bool wifimodem_joined(void) {
+	return started && !flashing && modem_joined(&modem);
+}
+
+const char *wifimodem_problem(void) {
+	return modem.problem;
+}
+
+const char *wifimodem_message(void) {
+	version_service(); // after a write, the start-up's version against the file's
+	return outcome ? outcome : "";
+}
+
+bool wifimodem_writing(uint32_t *done, uint32_t *total) {
+	*done = flashing ? flash.written : 0;
+	*total = flashing ? flash.total : 0;
+	return flashing;
+}
+
+const char *wifimodem_join(const wifimodem_network_t *n) {
+	if (!started) {
+		return NOT_STARTED;
+	}
+	if (flashing) {
+		return WRITING;
+	}
+	if (n->ssid[0] && !modem_network_sendable(n->ssid, n->password)) {
+		return "Zimodem cannot take a comma or quote in the name, a quote in the password";
+	}
+	outcome = NULL;
+	give_network(&modem.cfg, n);
+	modem_join(&modem, to_ms_since_boot(get_absolute_time()));
+	wifimodem_owns_line = modem_busy(&modem);
+	return NULL;
+}
+
+const char *wifimodem_reset(const wifimodem_network_t *n) {
+	if (!started) {
+		return NOT_STARTED;
+	}
+	if (flashing) {
+		return WRITING;
+	}
+	outcome = NULL;
+	give_network(&modem.cfg, n);
+	modem_start(&modem, to_ms_since_boot(get_absolute_time()));
+	wifimodem_owns_line = true;
+	return NULL;
+}
+
+const char *wifimodem_defaults(const wifimodem_network_t *n) {
+	if (!started) {
+		return NOT_STARTED;
+	}
+	if (flashing) {
+		return WRITING;
+	}
+	outcome = NULL;
+	give_network(&modem.cfg, n);
+	modem_factory(&modem, to_ms_since_boot(get_absolute_time()));
+	wifimodem_owns_line = modem_busy(&modem);
+	return NULL;
+}
+
+bool wifimodem_update_check(char *text, size_t n) {
+	if (!started) {
+		snprintf(text, n, "%s", NOT_STARTED);
+		return false;
+	}
+	if (wifimodem_owns_line) {
+		snprintf(text, n, "Wait for the modem's start-up first");
+		return false;
+	}
+	said = NULL;
+	update_check();
+	snprintf(text, n, "%s", panel.update_ready ? zmi_found : said ? said : "?");
+	return panel.update_ready;
+}
+
+const char *wifimodem_update(void) {
+	if (!started || !panel.update_ready) {
+		return started ? "Look for the file first" : NOT_STARTED;
+	}
+	if (wifimodem_owns_line) {
+		return "Wait for the modem's start-up first";
+	}
+	said = NULL;
+	update_start(to_ms_since_boot(get_absolute_time()));
+	return flashing ? NULL : said;
+}
+
+void wifimodem_put_back(const wifimodem_network_t *saved) {
+	if (!started || flashing) {
+		return;
+	}
+	const modem_config_t *c = &modem.cfg;
+	if (strcmp(c->ssid, saved->ssid) == 0 && strcmp(c->password, saved->password) == 0 && c->fixed == saved->fixed &&
+		(!c->fixed || memcmp(c->address, saved->address, sizeof c->address) == 0)) {
+		return;
+	}
+	give_network(&modem.cfg, saved);
+	modem.force_join = true; // the same name with another password too
+	modem_start(&modem, to_ms_since_boot(get_absolute_time()));
+	wifimodem_owns_line = true;
 }
 
 #else

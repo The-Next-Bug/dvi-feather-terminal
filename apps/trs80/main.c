@@ -179,6 +179,7 @@ static system_bios_t bios_program = {
 	.moved = BIOS_MOVED_PLATFORM,
 	.changed = setup_changed,
 	.status_debug = status_debug,
+	.print_job = serial_glue_print_job,
 	.log_fs = NULL, // set in main: the shell's card
 };
 

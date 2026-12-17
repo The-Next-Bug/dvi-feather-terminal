@@ -230,6 +230,7 @@ bool printer_ready(void);
 void printer_end(void);
 printer_status_t printer_status(void);
 void printer_last_job(char *out, size_t size); // the Printer panel's last line
+bool printer_job(char *out, size_t size); // the same for set-up's Line widget: false, no job yet
 size_t printer_record(uint8_t *buf);           // HWINFO_PRINTER
 
 #endif
