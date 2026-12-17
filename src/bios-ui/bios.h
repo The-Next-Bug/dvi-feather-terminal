@@ -351,6 +351,10 @@ bool bios_changed(const bios_t *b);
 
 // For a widget's action: a message until the next key, and the board.
 void bios_message(bios_t *b, const char *text);
+
+// What set-up says when a firmware opens it by itself on a board with
+// nothing saved (the shell's bios_unsaved, the terminal's first start).
+#define BIOS_UNSAVED_MESSAGE "No settings saved yet: set them up and save (F10)."
 // For a widget's action: ask a question (Y / N) on the message line; Y is
 // w's action(id), N or Esc nothing.
 void bios_ask(bios_t *b, const bios_widget_t *w, const char *question, uint8_t id);

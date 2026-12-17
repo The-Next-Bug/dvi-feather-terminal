@@ -413,3 +413,39 @@ key f10
 run 100
 absent "DVI Terminal set-up"
 expect "1024x600  132 x 24"
+
+# Clear all saved settings (the Exit tab's, asked twice) erases every record
+# and restarts: with nothing saved anywhere set-up opens first, saying so,
+# at each start until a save
+key f12
+key b
+key shift+tab
+key down 4
+expect "Clear all saved settings"
+key return
+key y
+key y
+run 100
+expect "DVI Terminal set-up"
+expect "No settings saved yet: set them up and save (F10)."
+shot terminal-first
+key esc
+absent "DVI Terminal set-up"
+absent "SET-UP"
+key f12
+key b
+key shift+tab
+key down 3
+key return
+run 100
+expect "No settings saved yet"
+key f10
+absent "DVI Terminal set-up"
+key f12
+key b
+key shift+tab
+key down 3
+key return
+run 100
+expect "DVI Feather Terminal on the host"
+absent "DVI Terminal set-up"

@@ -331,7 +331,8 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	const bool found = settings_decode(flash, &settings, &seq);
 	// The settings store, as system_start reads it: an empty one takes the
 	// old record's values.
-	if (!bios_store_bind(&terminal_bios, &harness_store_slots) && found) {
+	const bool saved = bios_store_bind(&terminal_bios, &harness_store_slots);
+	if (!saved && found) {
 		bios_store_from_settings(&settings, BIOS_MOVED_PLATFORM);
 		terminal_bios_from_record(&settings);
 	}
@@ -355,6 +356,10 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	chip_stereo(settings.sound_stereo);
 	term = (term_t){0};
 	start_terminal();
+	// As main.c: nothing saved anywhere, set-up first.
+	if (!saved && !found) {
+		setupflow_open_bios(BIOS_UNSAVED_MESSAGE);
+	}
 }
 
 // What the host sent: to the terminal, or as keys to a SET-UP it opened;

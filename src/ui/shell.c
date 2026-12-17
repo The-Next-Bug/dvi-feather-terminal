@@ -815,7 +815,7 @@ static void bios_first(void) {
 	first_setup = true;
 	bios_start();
 	if (cfg->bios_unsaved) {
-		bios_message(&bios, "No settings saved yet: set them up and save (F10).");
+		bios_message(&bios, BIOS_UNSAVED_MESSAGE);
 		bios_draw(&bios);
 	}
 }

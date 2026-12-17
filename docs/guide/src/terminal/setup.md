@@ -27,6 +27,10 @@ set-up).
   can be driven from a PC: `tools/hostbridge.py` sends it on Ctrl-\ and
   passes your keys to the terminal until F10, or Ctrl-\ again. (Not on the
   ADM-3A, which has no such sequence; F12 still works.)
+- By itself, on a board with nothing saved (a new one, or after set-up's
+  Clear all): [set-up](#set-up) opens at the start, saying
+  `No settings saved yet: set them up and save (F10).`, at each start until
+  something is saved. Esc leaves it for the terminal.
 
 ## Keys
 

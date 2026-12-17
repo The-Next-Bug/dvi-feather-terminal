@@ -396,6 +396,11 @@ int main(void) {
 			term_write(&term, buf, pending);
 		}
 	}
+	// Nothing saved anywhere (a new board, or after Clear all): set-up first,
+	// as the shell opens it for its guests (bios_unsaved), until a save.
+	if (!start.bios_saved && !start.record_found) {
+		setupflow_open_bios(BIOS_UNSAVED_MESSAGE);
+	}
 	video_update(&screen);
 
 	absolute_time_t next_status = make_timeout_time_ms(STATUS_INTERVAL_MS);
