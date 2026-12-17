@@ -114,7 +114,7 @@ typedef enum {
 #define BIOS_LIVE 0x02     // shown at once: the widget's apply after each change
 #define BIOS_SPACES 0x04   // a text that takes spaces
 #define BIOS_WIDE 0x08     // an info row without its name: its text across the pane, wrapped
-#define BIOS_ENTER 0x10    // a choice or text row whose Return is the widget's action(id) (the display mode's try)
+#define BIOS_ENTER 0x10    // a choice, text or secret row whose Return is the widget's action(id) (the display mode's try)
 #define BIOS_SHOWS 0x20    // an action row with a value: the widget's info(id) (the clock's Date and Time)
 // A row kept in the machine's section (bios_config_t.machine) under the key
 // the config's line gives (bios_line_uses_t.key), not its own key and
@@ -180,8 +180,8 @@ struct bios_widget {
 	bool (*poll)(bios_t *b, const bios_widget_t *w);
 	// Set-up opened: work is what is in use now.
 	void (*open)(bios_t *b, const bios_widget_t *w);
-	// A remark after a row's value, the row still changed as any (NULL or
-	// returning NULL: none): "Return tries it".
+	// A remark after a choice, list or text row's value, the row still
+	// changed as any (NULL or returning NULL: none): "Return tries it".
 	const char *(*note)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f);
 	// Whether a choice row offers value (NULL: all its choices): Left,
 	// Right and Space pass over the others.
@@ -317,6 +317,9 @@ typedef struct {
 	// The machine's uses of the serial line, for the Line widget (bd
 	// o62.3.4); NULL: none, and it shows the line and the modem only.
 	const bios_line_uses_t *line;
+	// A dialog's (bios_dialog_open) line of keys under its rows; NULL: the
+	// usual ones.
+	const char *foot;
 } bios_config_t;
 
 // Where and how it draws, from its driver.
@@ -386,12 +389,33 @@ struct bios {
 	char edit[16];
 	const bios_widget_t *holder; // bios_hold's, or NULL
 	uint8_t after; // BIOS_AFTER_*
+	bool dialog;   // bios_dialog_open's: a box over the screen, not the frame
+	bool closing;  // a dialog's bios_close: the key's event is BIOS_EVENT_CLOSE
 	panel_keys_t keys;
 };
 
 // Open over the host's screen: the working structs as they are now are what
 // set-up compares with. Draws it all.
 void bios_open(bios_t *b, const bios_config_t *config, const bios_host_t *host);
+
+// A dialog (bd o62.5.3): the rows of the config's widgets on the first one's
+// tab in a box over what the screen shows (a terminal, say), drawn as F1's
+// help box is and as high as its rows, centered on the rows above the status
+// line, the config's title (or the first widget's) in its top line and its
+// foot under the rows. The frame's keys for rows: Up, Down, Home, End, Left,
+// Right, Space, text, Return (an action, or a choice or text row's
+// BIOS_ENTER), F1. Nothing in it is ever saved: no Tab, F9, F10 or Exit tab,
+// no question on leaving; Esc closes it (BIOS_EVENT_CLOSE) as it is, its
+// widgets' working structs left as edited (each widget's open fills them
+// anew; their opened copies are not used and may be NULL). A widget's action
+// ends it with bios_close. The driver saves and puts back what is under it,
+// and feeds it keys, the time and polls as the frame. The widgets' sections
+// and keys mean nothing here: a dialog's config is never bound to the store.
+void bios_dialog_open(bios_t *b, const bios_config_t *config, const bios_host_t *host);
+
+// For a dialog's widget's action: the dialog closes after this key
+// (BIOS_EVENT_CLOSE). Nothing in the frame.
+void bios_close(bios_t *b);
 
 // A key's byte, from the main loop.
 bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms);

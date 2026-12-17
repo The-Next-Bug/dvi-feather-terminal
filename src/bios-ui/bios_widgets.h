@@ -157,6 +157,10 @@ struct bios_line_uses {
 // For a use's own widget's present: whether own is the chosen use's, and
 // the mode gives that use.
 bool bios_line_own_shown(const bios_t *b, const bios_widget_t *own);
+// Whether the line's mode, as set-up has it (edited, saved or not), gives
+// what (LINE_*): a use's own rows that need more than the use (the
+// terminal's call, LINE_DIAL).
+bool bios_line_gives(uint8_t what);
 
 // Diagnostics (bd o62.2.4), on its tab: the USB log; the board's for every
 // firmware: the store's DIAG section.

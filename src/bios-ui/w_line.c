@@ -223,6 +223,10 @@ bool bios_line_own_shown(const bios_t *b, const bios_widget_t *own) {
 	return u && u->own == own;
 }
 
+bool bios_line_gives(uint8_t what) {
+	return (mode_of(bios_serial.mode)->gives & what) == what;
+}
+
 static bool prints(const bios_t *b) {
 	const line_use_t *u = chosen(b);
 	return mode_of(bios_serial.mode)->modem && u && (u->needs & LINE_PRINT);

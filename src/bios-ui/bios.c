@@ -47,6 +47,13 @@ static void draw_all(bios_t *b);
 static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c);
 static unsigned split_col(const screen_t *s);
 
+// A dialog's box (bios_dialog_open): from this column to as many from the
+// right edge, less one, as F1's box; its top and bottom lines, a gap above
+// the rows, and below them a gap, the message and the foot.
+#define DIALOG_SIDE 4
+#define DIALOG_EXTRA 6
+#define DIALOG_ROWS (BIOS_ROWS - DIALOG_EXTRA) // rows shown at most
+
 static const bios_widget_t *widget(const bios_t *b, unsigned i) {
 	return i < b->config->n ? b->config->widgets[i] : &exit_widget;
 }
@@ -102,7 +109,7 @@ static unsigned wide_lines(const bios_t *b, const bios_line_t *l, const bios_fie
 
 static void add_pane(const bios_t *b, unsigned wi, const bios_pane_t *pane, bios_line_t *lines, unsigned *n) {
 	const bios_widget_t *w = widget(b, wi);
-	if (*n < BIOS_LINES_MAX) {
+	if (*n < BIOS_LINES_MAX && !b->dialog) { // a dialog's title is its box's
 		lines[(*n)++] = (bios_line_t){.kind = BIOS_LINE_TITLE, .widget = (uint8_t)wi};
 	}
 	for (unsigned i = 0; i < pane->n && *n < BIOS_LINES_MAX; ++i) {
@@ -129,15 +136,16 @@ static unsigned view(const bios_t *b, bios_line_t lines[BIOS_LINES_MAX]) {
 		return n;
 	}
 	// The Exit tab has the frame's own rows first, the widgets put there
-	// (the firmware update) after them.
+	// (the firmware update) after them. A dialog has its widgets' rows only,
+	// one after the other.
 	const bool exit_tab = b->tab == BIOS_TAB_EXIT;
 	for (unsigned k = 0; k <= b->config->n; ++k) {
 		const unsigned i = !exit_tab ? k : k ? k - 1 : b->config->n;
 		const bios_widget_t *w = widget(b, i);
-		if (w->tab != b->tab || !present(b, i)) {
+		if (w->tab != b->tab || !present(b, i) || (b->dialog && i == b->config->n)) {
 			continue;
 		}
-		if (n && n < BIOS_LINES_MAX) {
+		if (n && n < BIOS_LINES_MAX && !b->dialog) {
 			lines[n++] = (bios_line_t){.kind = BIOS_LINE_GAP};
 		}
 		add_pane(b, i, &w->pane, lines, &n);
@@ -192,11 +200,25 @@ static bool any_selectable(const bios_t *b, const bios_line_t *lines, unsigned n
 	return false;
 }
 
+// The rows a view of n lines has on the screen: the pane's, or a dialog's
+// box as high as its rows (at most DIALOG_ROWS).
+static unsigned rows_shown(const bios_t *b, unsigned n) {
+	return !b->dialog ? BIOS_PANE_ROWS : n < DIALOG_ROWS ? n : DIALOG_ROWS;
+}
+
+// A dialog's box's top row, for a view of n lines: centered on the rows
+// above the status line.
+static unsigned dialog_top(unsigned n) {
+	const unsigned height = (n < DIALOG_ROWS ? n : DIALOG_ROWS) + DIALOG_EXTRA;
+	return (BIOS_ROWS - height) / 2;
+}
+
 // A view of read-only rows (the hardware list) longer than the pane: the
 // keys that would move the selection move the view. False: not one of them.
 static bool scroll(bios_t *b, unsigned n, panel_key_t key) {
 	uint8_t *top = &b->level[b->depth].top;
-	const unsigned last = n > BIOS_PANE_ROWS ? n - BIOS_PANE_ROWS : 0;
+	const unsigned rows = rows_shown(b, n);
+	const unsigned last = n > rows ? n - rows : 0;
 	unsigned t = *top;
 	switch (key) {
 	case PANEL_KEY_UP:
@@ -206,10 +228,10 @@ static bool scroll(bios_t *b, unsigned n, panel_key_t key) {
 		t = t < last ? t + 1 : last;
 		break;
 	case PANEL_KEY_PAGE_UP:
-		t = t > BIOS_PANE_ROWS ? t - BIOS_PANE_ROWS : 0;
+		t = t > rows ? t - rows : 0;
 		break;
 	case PANEL_KEY_PAGE_DOWN:
-		t = t + BIOS_PANE_ROWS < last ? t + BIOS_PANE_ROWS : last;
+		t = t + rows < last ? t + rows : last;
 		break;
 	case PANEL_KEY_HOME:
 		t = 0;
@@ -327,12 +349,35 @@ void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
 	}
 }
 
+// The columns of a view's lines: from the box's left line to the help's
+// (the frame), or a dialog's sides.
+static unsigned pane_left(const bios_t *b) {
+	return b->dialog ? DIALOG_SIDE : 0;
+}
+
+static unsigned pane_right(const bios_t *b) {
+	return b->dialog ? b->host.screen->cols - 1u - DIALOG_SIDE : split_col(b->host.screen);
+}
+
 unsigned bios_pane_width(const bios_t *b) {
-	return split_col(b->host.screen) - 2;
+	return pane_right(b) - pane_left(b) - 2;
+}
+
+// The screen row of a view's first line shown.
+static unsigned first_row(const bios_t *b) {
+	if (!b->dialog) {
+		return BIOS_PANE_TOP;
+	}
+	bios_line_t lines[BIOS_LINES_MAX];
+	return dialog_top(view(b, lines)) + 2;
 }
 
 unsigned bios_selected_row(const bios_t *b) {
-	return BIOS_PANE_TOP + (unsigned)(b->level[b->depth].line - b->level[b->depth].top);
+	return first_row(b) + (unsigned)(b->level[b->depth].line - b->level[b->depth].top);
+}
+
+void bios_close(bios_t *b) {
+	b->closing = b->dialog;
 }
 
 void bios_bar_colors(bios_t *b, uint8_t fg, uint8_t bg) {
@@ -384,6 +429,9 @@ static bool restarting_changed(const bios_widget_t *w, const bios_pane_t *pane, 
 }
 
 bool bios_changed(const bios_t *b) {
+	if (b->dialog) {
+		return false; // nothing in it is kept
+	}
 	for (unsigned i = 0; i < b->config->n; ++i) {
 		const bios_widget_t *w = widget(b, i);
 		if (!present(b, i)) {
@@ -481,6 +529,23 @@ void bios_open(bios_t *b, const bios_config_t *config, const bios_host_t *host) 
 	b->tab = BIOS_TAB_MAIN;
 	while (!bios_tab_shown(b, (bios_tab_t)b->tab)) {
 		++b->tab;
+	}
+	level_open(b);
+	draw_all(b);
+}
+
+void bios_dialog_open(bios_t *b, const bios_config_t *config, const bios_host_t *host) {
+	const bios_host_t h = *host; // may be b's own
+	memset(b, 0, sizeof *b);
+	b->config = config;
+	b->host = h;
+	b->dialog = true;
+	b->tab = config->n ? (uint8_t)config->widgets[0]->tab : BIOS_TAB_MAIN;
+	for (unsigned i = 0; i < config->n; ++i) {
+		const bios_widget_t *w = widget(b, i);
+		if (w->open && present(b, i)) {
+			w->open(b, w);
+		}
 	}
 	level_open(b);
 	draw_all(b);
@@ -659,7 +724,8 @@ static bios_event_t enter(bios_t *b, const bios_line_t *l, const bios_field_t *f
 		return exit_action(b, f->id);
 	}
 	if ((f->kind == BIOS_FIELD_ACTION || f->kind == BIOS_FIELD_LIST ||
-		    ((f->kind == BIOS_FIELD_CHOICE || f->kind == BIOS_FIELD_TEXT) && (f->flags & BIOS_ENTER))) &&
+		    ((f->kind == BIOS_FIELD_CHOICE || f->kind == BIOS_FIELD_TEXT || f->kind == BIOS_FIELD_SECRET) &&
+			(f->flags & BIOS_ENTER))) &&
 		w->action) {
 		w->action(b, w, f->id);
 		settle(b);
@@ -738,8 +804,12 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 			levels_leave(b, b->depth - 1u);
 			settle(b);
 		} else {
-			return leave(b);
+			return b->dialog ? BIOS_EVENT_CLOSE : leave(b);
 		}
+		return BIOS_EVENT_NONE;
+	}
+	// A dialog has no tabs, and nothing to save or set to its defaults.
+	if (b->dialog && (tab || key == PANEL_KEY_BACKTAB || key == PANEL_KEY_F9 || key == PANEL_KEY_F10)) {
 		return BIOS_EVENT_NONE;
 	}
 	if (tab || key == PANEL_KEY_BACKTAB || key == PANEL_KEY_UP || key == PANEL_KEY_DOWN || key == PANEL_KEY_HOME ||
@@ -822,6 +892,10 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 }
 
 static bios_event_t done(bios_t *b, bios_event_t event) {
+	if (event == BIOS_EVENT_NONE && b->closing) {
+		b->closing = false;
+		event = BIOS_EVENT_CLOSE;
+	}
 	if (event == BIOS_EVENT_NONE) {
 		draw_all(b);
 		return event;
@@ -913,7 +987,22 @@ static void draw_bars(const bios_t *b) {
 	unsigned col = len < s->cols ? (unsigned)(s->cols - len) / 2 : 0;
 	put_text(b, col, BIOS_TITLE_ROW, b->config->title, s->cols, h->bar_fg, h->bar_bg, SCREEN_ATTR_BOLD);
 	screen_clear_line(s, BIOS_TABS_ROW, h->fg, h->bg);
+	// Every tab shown (the terminal's eight take 81 columns as spaced): from
+	// the first column when they do not fit from the second, then without
+	// the gaps between them.
+	unsigned width = 0, shown = 0;
+	for (unsigned t = 0; t < BIOS_TABS; ++t) {
+		if (bios_tab_shown(b, (bios_tab_t)t)) {
+			width += (unsigned)strlen(tab_names[t]) + 2;
+			++shown;
+		}
+	}
+	unsigned gap = 1;
 	col = 1;
+	if (shown && col + width + shown - 1 > s->cols) {
+		col = 0;
+		gap = width + shown - 1 > s->cols ? 0 : 1;
+	}
 	for (unsigned t = 0; t < BIOS_TABS; ++t) {
 		if (!bios_tab_shown(b, (bios_tab_t)t)) {
 			continue;
@@ -927,7 +1016,7 @@ static void draw_bars(const bios_t *b) {
 		}
 		put_text(b, col, BIOS_TABS_ROW, name, (unsigned)n, on ? h->bar_fg : h->fg, on ? h->bar_bg : h->bg,
 			on ? SCREEN_ATTR_BOLD : 0);
-		col += (unsigned)n + 1;
+		col += (unsigned)n + gap;
 	}
 }
 
@@ -973,7 +1062,8 @@ static bool value_text(const bios_t *b, const bios_line_t *l, const bios_field_t
 			shown[i] = f->kind == BIOS_FIELD_SECRET ? '*' : t[i];
 		}
 		shown[len < BIOS_TEXT_MAX ? len : BIOS_TEXT_MAX] = '\0';
-		snprintf(text, n, "[%s%s]", shown, selected ? "_" : "");
+		const char *note = w->note ? w->note(b, w, f) : NULL;
+		snprintf(text, n, "[%s%s]%s%s", shown, selected ? "_" : "", note ? " " : "", note ? note : "");
 		return why != NULL;
 	}
 	case BIOS_FIELD_ADDRESS:
@@ -1019,11 +1109,11 @@ static bool value_text(const bios_t *b, const bios_line_t *l, const bios_field_t
 static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool selected) {
 	screen_t *s = b->host.screen;
 	const bios_host_t *h = &b->host;
-	const unsigned split = split_col(s), width = split - 2;
+	const unsigned left = pane_left(b), split = pane_right(b), width = bios_pane_width(b);
 	if (l->kind == BIOS_LINE_TITLE) {
 		const bios_pane_t *pane = level_pane(b);
 		const char *title = pane && pane->title ? pane->title : widget(b, l->widget)->title;
-		put_text(b, 2, row, title ? title : "", width, h->fg, h->bg, SCREEN_ATTR_BOLD | SCREEN_ATTR_UNDERLINE);
+		put_text(b, left + 2, row, title ? title : "", width, h->fg, h->bg, SCREEN_ATTR_BOLD | SCREEN_ATTR_UNDERLINE);
 		return;
 	}
 	const bios_field_t *f = line_field(b, l);
@@ -1044,14 +1134,14 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 			}
 		}
 		for (size_t i = 0; i < n; ++i) {
-			screen_put(s, 2 + (unsigned)i, row, (uint8_t)t[i], fg, bg);
+			screen_put(s, left + 2 + (unsigned)i, row, (uint8_t)t[i], fg, bg);
 		}
 		return;
 	}
-	const unsigned value_col = BIOS_VALUE_COL;
+	const unsigned value_col = left + BIOS_VALUE_COL;
 	const unsigned value_width = split > value_col + 1 ? split - value_col - 1 : 0;
 	if (selected) {
-		for (unsigned c = 1; c < split; ++c) {
+		for (unsigned c = left + 1; c < split; ++c) {
 			screen_put(s, c, row, ' ', fg, bg);
 		}
 	}
@@ -1060,8 +1150,8 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 	if (w->label) {
 		w->label(b, w, f, name, sizeof name);
 	}
-	put_text(b, 2, row, name[0] ? name : f->name, f->kind == BIOS_FIELD_ACTION && !value[0] ? width : BIOS_NAME_WIDTH,
-		fg, bg, 0);
+	put_text(b, left + 2, row, name[0] ? name : f->name,
+		f->kind == BIOS_FIELD_ACTION && !value[0] ? width : BIOS_NAME_WIDTH, fg, bg, 0);
 	size_t len = strlen(value);
 	// A text too long for its place shows its end (where it is typed), a
 	// read-only one its start.
@@ -1128,6 +1218,28 @@ static void draw_help(const bios_t *b, const bios_line_t *l) {
 	}
 }
 
+// A box over whatever is there, cleared inside, with title in its top line:
+// F1's, a dialog's.
+static void draw_popup(const bios_t *b, unsigned left, unsigned right, unsigned top, unsigned bottom,
+	const char *title) {
+	screen_t *s = b->host.screen;
+	const bios_host_t *h = &b->host;
+	for (unsigned r = top; r <= bottom; ++r) {
+		const bool edge = r == top || r == bottom;
+		for (unsigned c = left; c <= right; ++c) {
+			const bool side = c == left || c == right;
+			const char g = edge && side ? (r == top ? (c == left ? 'l' : 'k') : (c == left ? 'm' : 'j'))
+				: edge ? 'q'
+				: side ? 'x'
+				: 0;
+			screen_put(s, c, r, g ? GLYPH_DEC_GRAPHICS(g) : ' ', h->fg, h->bg);
+		}
+	}
+	put_text(b, left + 2, top, " ", 1, h->fg, h->bg, 0);
+	put_text(b, left + 3, top, title, right - left - 6, h->fg, h->bg, SCREEN_ATTR_BOLD);
+	put_text(b, left + 3 + (unsigned)strnlen(title, right - left - 6), top, " ", 1, h->fg, h->bg, 0);
+}
+
 // F1's box over the panes: the row's name, its whole help, how to close it.
 static void draw_help_box(const bios_t *b) {
 	if (!b->help) {
@@ -1145,21 +1257,7 @@ static void draw_help_box(const bios_t *b) {
 	}
 	const unsigned height = lines + 5 < BIOS_PANE_ROWS ? lines + 5 : BIOS_PANE_ROWS; // edges, a gap, the foot
 	const unsigned top = BIOS_PANE_TOP + (BIOS_PANE_ROWS - height) / 2, bottom = top + height - 1;
-	for (unsigned r = top; r <= bottom; ++r) {
-		const bool edge = r == top || r == bottom;
-		for (unsigned c = left; c <= right; ++c) {
-			const bool side = c == left || c == right;
-			const char g = edge && side ? (r == top ? (c == left ? 'l' : 'k') : (c == left ? 'm' : 'j'))
-				: edge ? 'q'
-				: side ? 'x'
-				: 0;
-			screen_put(s, c, r, g ? GLYPH_DEC_GRAPHICS(g) : ' ', h->fg, h->bg);
-		}
-	}
-	const char *name = b->help->name ? b->help->name : "Help";
-	put_text(b, left + 2, top, " ", 1, h->fg, h->bg, 0);
-	put_text(b, left + 3, top, name, right - left - 6, h->fg, h->bg, SCREEN_ATTR_BOLD);
-	put_text(b, left + 3 + (unsigned)strnlen(name, right - left - 6), top, " ", 1, h->fg, h->bg, 0);
+	draw_popup(b, left, right, top, bottom, b->help->name ? b->help->name : "Help");
 	unsigned row = wrap(b, b->help->help, left + 2, width, top + 2, bottom - 3, h->fg, &cut);
 	if (b->help->flags & BIOS_RESTARTS) {
 		wrap(b, restarts, left + 2, width, row + 1, bottom - 3, h->fg, &cut);
@@ -1167,10 +1265,10 @@ static void draw_help_box(const bios_t *b) {
 	put_text(b, left + 2, bottom - 1, "Any key closes this.", width, h->dim, h->bg, 0);
 }
 
-static void draw_message(const bios_t *b) {
-	screen_t *s = b->host.screen;
+// The message line's text (a question, a key's message, or that there are
+// changes) from col on row, width columns.
+static void put_message(const bios_t *b, unsigned col, unsigned row, unsigned width) {
 	const bios_host_t *h = &b->host;
-	screen_clear_line(s, BIOS_MESSAGE_ROW, h->fg, h->bg);
 	const char *text = b->asking == BIOS_ASK_SAVE ? "Save the changes? Y / N, Esc: back"
 		: b->asking == BIOS_ASK_CLEAR ? "Clear every firmware's saved settings and restart? Y / N"
 		: b->asking == BIOS_ASK_CLEAR2 ? "Sure? Everything set up goes, on every firmware. Y / N"
@@ -1178,7 +1276,6 @@ static void draw_message(const bios_t *b) {
 		: b->message ? b->message
 		: bios_changed(b) ? "Changed: F10 saves, Esc asks."
 		: "";
-	const unsigned width = s->cols - 2u;
 	const uint8_t attr = b->asking ? SCREEN_ATTR_BOLD : 0;
 	const size_t len = strlen(text);
 	const char *keys = b->asking ? strrchr(text, '?') : NULL;
@@ -1187,29 +1284,70 @@ static void draw_message(const bios_t *b) {
 		// keys (from its last '?') kept in view.
 		const unsigned tail = (unsigned)(text + len - keys);
 		const unsigned head = width - tail - 3;
-		put_text(b, 1, BIOS_MESSAGE_ROW, text, head, h->fg, h->bg, attr);
-		put_text(b, 1 + head, BIOS_MESSAGE_ROW, "...", 3, h->fg, h->bg, attr);
-		put_text(b, 4 + head, BIOS_MESSAGE_ROW, keys, tail, h->fg, h->bg, attr);
+		put_text(b, col, row, text, head, h->fg, h->bg, attr);
+		put_text(b, col + head, row, "...", 3, h->fg, h->bg, attr);
+		put_text(b, col + 3 + head, row, keys, tail, h->fg, h->bg, attr);
 		return;
 	}
-	put_text(b, 1, BIOS_MESSAGE_ROW, text, width, h->fg, h->bg, attr);
+	put_text(b, col, row, text, width, h->fg, h->bg, attr);
+}
+
+static void draw_message(const bios_t *b) {
+	screen_t *s = b->host.screen;
+	screen_clear_line(s, BIOS_MESSAGE_ROW, b->host.fg, b->host.bg);
+	put_message(b, 1, BIOS_MESSAGE_ROW, s->cols - 2u);
+}
+
+// A dialog: its box as high as its rows, the message and its foot under
+// them; F1's box and what holds it over it all.
+static void draw_dialog(bios_t *b, const bios_line_t *lines, unsigned n) {
+	const bios_host_t *h = &b->host;
+	const unsigned rows = rows_shown(b, n), top = dialog_top(n), bottom = top + rows + DIALOG_EXTRA - 1;
+	const unsigned left = pane_left(b), right = pane_right(b);
+	const char *title = b->config->title ? b->config->title
+		: b->config->n && b->config->widgets[0]->title ? b->config->widgets[0]->title : "";
+	draw_popup(b, left, right, top, bottom, title);
+	const unsigned line = b->level[b->depth].line, first = b->level[b->depth].top;
+	for (unsigned r = 0; r < rows && first + r < n; ++r) {
+		const unsigned i = first + r;
+		draw_line(b, &lines[i], top + 2 + r, i == line && selectable(b, &lines[i]));
+	}
+	if (first) {
+		put_text(b, right - 1, top + 2, "^", 1, h->dim, h->bg, 0);
+	}
+	if (first + rows < n) {
+		put_text(b, right - 1, top + 1 + rows, "v", 1, h->dim, h->bg, 0);
+	}
+	put_message(b, left + 2, bottom - 2, right - left - 3);
+	put_text(b, left + 2, bottom - 1,
+		b->config->foot ? b->config->foot : "Up/Down row  Left/Right change  Return select  F1 help  Esc close",
+		right - left - 3, h->dim, h->bg, 0);
+	draw_help_box(b);
+	if (b->holder && b->holder->draw_held) {
+		b->holder->draw_held(b, b->holder);
+	}
 }
 
 static void draw_all(bios_t *b) {
 	bios_line_t lines[BIOS_LINES_MAX];
 	unsigned n = view(b, lines);
 	uint8_t line = b->level[b->depth].line, *top = &b->level[b->depth].top;
+	const unsigned rows = rows_shown(b, n);
 	// The selection in sight; a view with none, as it was scrolled, never
 	// past its end.
 	if (line < n && selectable(b, &lines[line])) {
 		if (line < *top) {
 			*top = line;
 		}
-		if (line >= *top + BIOS_PANE_ROWS) {
-			*top = (uint8_t)(line + 1 - BIOS_PANE_ROWS);
+		if (line >= *top + rows) {
+			*top = (uint8_t)(line + 1 - rows);
 		}
-	} else if ((unsigned)*top + BIOS_PANE_ROWS > n) {
-		*top = (uint8_t)(n > BIOS_PANE_ROWS ? n - BIOS_PANE_ROWS : 0);
+	} else if ((unsigned)*top + rows > n) {
+		*top = (uint8_t)(n > rows ? n - rows : 0);
+	}
+	if (b->dialog) {
+		draw_dialog(b, lines, n);
+		return;
 	}
 	draw_bars(b);
 	draw_box(b);

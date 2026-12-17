@@ -90,6 +90,7 @@ unit_test(panel dvt_ui)
 unit_test(bios dvt_bios_ui)
 unit_test(bios_widgets dvt_bios_ui)
 unit_test(bios_line dvt_bios_ui)
+unit_test(bios_dialog dvt_bios_ui)
 # The widgets bound to the settings store, keyview's whole config included
 # (its firmware widget brings FatFs: the RAM volumes).
 unit_test(bios_store dvt_bios_ui dvt_ui)
