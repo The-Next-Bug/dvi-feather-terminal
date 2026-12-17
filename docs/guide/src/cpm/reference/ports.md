@@ -133,9 +133,9 @@ Data bits, parity, stop bits and flow control stay SET-UP's.
 ## Printer (05h, 06h)
 
 picosim's printer ports, with one addition of this firmware's: the end of
-a job. The printer is TTY2 when SET-UP's Printer panel turns it on: each
+a job. The printer is TTY2 when set-up's Line tab makes it TTY2's use: each
 job goes through a Zimodem WiFi modem to an IPP printer (see
-[Printing](../printing.md)). With the Printer off, bytes sent to it
+[Printing](../printing.md)). With TTY2 the serial port, bytes sent to it
 go nowhere, as fast as the Z80 sends them.
 
 | Port | Direction | What |
@@ -202,7 +202,7 @@ beginning, attention first.
 There is no command to start a job: **the first byte after the printer
 has been idle starts one.** A job ends:
 
-- after the **Job ends after** time (SET-UP's Printer panel: 5, 10, 30,
+- after the **Job ends after** time (set-up's Line tab: 5, 10, 30,
   60 or 120 s; 30 by default) with no byte written; or
 - at once with **`OUT 05h,01h`** (this firmware's). The firmware takes no
   more data for that job; the bytes already taken still go out, then
@@ -776,7 +776,7 @@ L3-L0: the level, 0 (silent) to 15. M = 1: follow the envelope instead.
 | write | – | – | – | – | – | – | SET | SET |
 | read | 0 | 0 | USE | USE | 0 | 0 | SET | SET |
 
-- **SET** (bits 0-1): what was written: 0 SET-UP's Stereo setting, 1 mono
+- **SET** (bits 0-1): what was written: 0 set-up's Stereo setting, 1 mono
   (A, B and C in both ears), 2 ABC (A left, B center, C right), 3 ACB (A
   left, C center, B right).
 - **USE** (bits 4-5, read only): the layout in use, 1-3 as above.
@@ -784,7 +784,7 @@ L3-L0: the level, 0 (silent) to 15. M = 1: follow the envelope instead.
 So reading FFh (older firmware, or a real chip) means no stereo.
 
 A machine reset writes 00h to registers 00h-10h: silence, and the layout
-back to SET-UP's. Without a DAC (or with Sound DAC set to not fitted) the
+back to set-up's. Without a DAC (or with Sound DAC set to not fitted) the
 ports read FFh, as with no chip. To find the chip, write FFh to register
 01h and read it back: it keeps four bits there, so it reads 0Fh (AYTEST
 also checks register 02h with 5Ah).

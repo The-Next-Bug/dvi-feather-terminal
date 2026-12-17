@@ -1,6 +1,6 @@
 # Terminal mode
 
-With SET-UP's **Mode** set to *terminal* (the default), the board is a
+With [set-up's](setup.md#the-machine-tab) **Mode** set to *terminal* (the default), the board is a
 serial terminal: the Z80 CP/M machine's console on its own, connected to
 a host over the [serial port](../platform/serial.md) instead of to the
 Z80. What the host sends is shown, and keys typed on the USB keyboard go

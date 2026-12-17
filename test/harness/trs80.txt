@@ -1,6 +1,6 @@
 # The TRS-80 (apps/trs80) with a ROM of the tests' own (test/trs80_rom.py):
-# the missing ROM, the text modes, the menu, its disks, a reset and a cold
-# boot. Run by ctest.
+# the missing ROM copied from a stick by set-up, the text modes, the menu,
+# its disks on set-up's Storage tab, a reset and a cold boot. Run by ctest.
 machine trs80
 card
 
@@ -21,16 +21,27 @@ expect "Display mode"
 key esc
 absent "TRS-80 set-up"
 expect "The machine cannot start without its ROMs."
-key m
-key c
+absent " M  pick ROM files"
+# The ROM copied from a stick by set-up's Storage tab (ROMs from a USB
+# stick); its ROM row finds it, and leaving set-up the machine starts
+key b
+key tab 4
+expect "The Model 4's ROM        [MODEL4.ROM] missing"
 stick TEST.ROM=ROMS/MODEL4.ROM
-wait "ROMS" 100
+key end
+key up
 key return
+expect "ROMs from a USB stick"
+key return
+key right
+expect "On the stick             [MODEL4.ROM, 14336 bytes]"
 key return
 expect "Copied MODEL4.ROM to /TRS80 on the card"
 unplug
 key esc
+expect "The Model 4's ROM        [MODEL4.ROM] unknown"
 key esc
+absent "TRS-80 set-up"
 
 expect "TRS-80 TEST ROM"
 expect "STARTS: 1"
@@ -53,34 +64,58 @@ hold ctrl+alt+del 2100
 expect "The machine stands still"
 shot trs80-menu
 
-# Its disks: a blank one made, put in drive 1, write protected
-key d
-expect "No disks in /TRS80 yet: I installs LDOS, LS-DOS, games and the ROMs"
-key i
+# Its disks, on set-up's Storage tab: installed, a blank one made, put in
+# drive 1, write protected
+absent " D  the disks"
+absent " M  the ROMs"
+key b
+key tab 4
+expect "Set                      [no sets]"
+key end
+key return
+expect "Install the built-in disks"
+key return
 run 2000
 expect "Installed: 3 disks written, 0 already there"
-expect "< LSDOS    > 40 tracks, 1 side, DD  mounted on 0:"
-key n
+key esc
+expect "Drive 0                  [LSDOS]"
+key end
+key up 2
+key return
+expect "Disks on the card"
+key down 4
+key right
+expect "Blank disk's format      [40 tracks, 2 sides]"
+key down
 type "work"
 key return
-key right
-key return
 run 2000
-expect "Made WORK, a blank disk of 40 tracks, 2 sides"
-key tab
-key down
+expect "Made WORK"
+expect "Disk                     [WORK]"
+expect "Its format               40 tracks, 2 sides, blank"
+key esc
+key home
+key down 2
 key left
+expect "Drive 1                  [WORK] *"
 key return
-run 200
-expect "1: < WORK     > 40 tracks, 2 sides, blank"
-key tab
+expect "Drive 1                  [WORK]"
 key end
-key w
-run 200
+key up 2
+key return
+key left
+expect "Disk                     [WORK] in 1"
+key down 3
+key return
 expect "WORK is write protected"
-expect "40 tracks, 2 sides, blank, protected"
+expect "Write protection         on"
+expect "Its format"
+expect "  40 tracks, 2 sides, blank, protected"
 shot trs80-disks
 key esc
+key esc
+absent "TRS-80 set-up"
+hold ctrl+alt+del 2100
 key w
 wait "STARTS: 2" 100
 hold ctrl+alt+del 2100
@@ -130,42 +165,26 @@ absent "TRS-80 set-up"
 run 100
 shot trs80-white-to-green
 
-# P: the serial port and printer, not moved to set-up yet (bd o62.8.4);
-# asked about on the menu's way out
+# The serial line is set-up's Line tab's (bd o62.8.4, trs80-line.txt): the
+# menu has no panels of its own for it, nor its own save
 hold ctrl+alt+del 2100
-key p
-expect "TRS-80  Serial port and printer"
-expect "Ports E8h-EBh; the rate and framing"
-expect "Last print job: none since power-on"
-key right
-expect "Port F8h prints through a Zimodem"
-key return
-expect "A printer needs a target: host:port/path"
-key down 7
-type "printer:631/ipp/print"
-key return
-absent "TRS-80  Serial port and printer"
-expect "F10 or S  save the settings: not saved yet"
-key esc
-expect "Save the changes? Y / N, Esc: back"
-key n
-run 100
-key f12
-absent "not saved yet"
-key p
-expect "Ports E8h-EBh; the rate and framing"
-expect "(none)"
+absent " P  the serial port"
+absent " N  the WiFi modem"
+absent " F10 or S"
+expect " K  "
 key esc
 run 200
-expect "The machine stands still"
 
-# A display mode, shown at once, is kept only by a key (Left and Right
-# would go on to the next one)
+# A display mode, picked by Left and Right, shown by Return, is kept only by
+# a key
 hold ctrl+alt+del 2100
 key b
 key tab
 expect "[1024x600]"
 key right
+expect "Return: show it"
+absent "Press any key"
+key return
 run 1000
 expect "Display: 800x600"
 expect "Press any key to keep it."
@@ -174,9 +193,10 @@ run 21000
 expect "No key came: back in the mode before."
 expect "[1024x600]"
 key right
+key return
 run 1000
 expect "Press any key to keep it."
-key return
+key space
 expect "Kept: F10 saves it."
 key f10
 absent "TRS-80 set-up"

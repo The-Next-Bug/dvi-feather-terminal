@@ -2,7 +2,8 @@
 
 **My monitor shows nothing.**
 Wait out the 10-second logo; check the monitor takes 1024x600 at 60 Hz, or
-switch to 800x600 in SET-UP's Video panel (V, Display). See
+switch to 800x600 on [set-up](../platform/setup.md)'s Display tab (in the
+terminal: F12, then B). See
 [Troubleshooting](../platform/troubleshooting.md#no-picture).
 
 **Which TERM should the host use?**
@@ -30,7 +31,7 @@ Put them in `/XFER` on the SD card or a USB stick and use `XPIP`; see
 Type ^C at the prompt. See [Drives](../cpm/drives.md#mounting).
 
 **How fast is the Z80?**
-Roughly 40-50 MHz of Z80 time on a Pico 2, unless SET-UP's **Z80 speed**
+Roughly 40-50 MHz of Z80 time on a Pico 2, unless set-up's **Z80 speed**
 holds it to a real machine's (2 to 15 MHz); see
 [The speed](../cpm/overview.md#the-speed). The status line shows
 it while CP/M runs.
@@ -39,6 +40,6 @@ it while CP/M runs.
 Yes, both over USB and from the SD card.
 
 **The board seems hung.**
-SET-UP's **R** restarts it. A crash shows `PANIC`, `HARD FAULT` or `STUCK`
+**Restart the board** on set-up's Exit tab restarts it. A crash shows `PANIC`, `HARD FAULT` or `STUCK`
 on the status line and the board restarts by itself after 20 seconds; see
 [Troubleshooting](../platform/troubleshooting.md#crash-reports).

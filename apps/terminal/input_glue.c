@@ -1,7 +1,7 @@
 // Keys from the USB keyboard (terminal.h): usbkbd.c hands key events to
 // key_event from inside the USB stack, and vtkeys.c turns them into the
 // bytes a VT100 sends, with the modes keyboard_poll keeps. The bytes go to
-// the host, SET-UP or the Z80 machine's queue.
+// the host, set-up or the Z80 machine's queue.
 
 #include <string.h>
 
@@ -27,13 +27,10 @@ static bool key_wakes(void) {
 }
 
 // Keystrokes go to the host like replies, through the TX queue (or to
-// SET-UP while it is open). With local echo they are shown too.
+// set-up while it is open). With local echo they are shown too.
 static void send_key(void *ctx, const uint8_t *data, size_t len) {
 	(void)ctx;
 	key_pressed = true;
-	if (keys_held) {
-		return;
-	}
 	if (key_wakes()) {
 		return;
 	}
@@ -57,7 +54,7 @@ static void send_key(void *ctx, const uint8_t *data, size_t len) {
 	}
 }
 
-// The SET-UP key opens SET-UP, or leaves it without saving.
+// The SET-UP key opens set-up, or is its Escape (asking, with changes).
 static void setup_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
@@ -67,22 +64,21 @@ static void setup_key(void *ctx) {
 	setupflow_setup_key();
 }
 
-// F11 in CP/M mode: the Z80 machine's reset button (cpm_step acts on it).
+// F11 in CP/M mode: the Z80 machine's reset button (cpm_step acts on it);
+// nothing while set-up is open.
 void reset_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
 	if (!term_started || key_wakes()) {
 		return;
 	}
-	if (setupflow.active) {
-		setupflow_dial_key(); // only an answer to its question
-	} else {
+	if (!setupflow.active) {
 		cpm.reset_requested = true;
 	}
 }
 
-// F11 in terminal mode: the Telnet panel at its Host row, to dial (the
-// main loop opens it; this runs inside the USB stack).
+// F11 in terminal mode: the call window, to dial (the main loop opens it;
+// this runs inside the USB stack).
 void dial_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
@@ -120,7 +116,9 @@ void keyboard_poll(void) {
 		modes.newline_mode = term.newline_mode;
 		modes.backspace_bs = term.backspace_bs;
 		if (setupflow.active || (cpm.on && !cpm.running)) {
-			// VT100 keys for SET-UP or the start screen
+			// VT100 keys for set-up or the start screen; Shift+Tab the
+			// set-up frame's previous tab
+			modes.backtab = setupflow.active;
 		} else if (term.personality == TERM_ADM3A) {
 			modes.adm3a = true;
 		} else {

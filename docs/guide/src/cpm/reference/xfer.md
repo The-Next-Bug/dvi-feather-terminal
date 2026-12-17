@@ -53,8 +53,8 @@ Output is only written when the status is 00h.
 - **CLOSE TEXT**, after writing, cuts the file at the first `^Z` in its
   last record, so text written from CP/M does not end in padding. Use
   CLOSE for binary files. On a file opened to read, both just close it.
-- **RESET** runs at a machine reset, when the Drives panel looks at the card
-  again, and before a firmware update; a program should still CLOSE what
+- **RESET** runs at a machine reset, when set-up's Storage tab looks at the
+  card again, and before a firmware update; a program should still CLOSE what
   it wrote, or the file's last records may be lost.
 
 ## Data

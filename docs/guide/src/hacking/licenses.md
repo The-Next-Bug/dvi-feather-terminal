@@ -40,7 +40,7 @@ with the ROMs' note as `licenses/TRS-80-ROMs.txt`.
 ## Vintage software, and how to have something removed
 
 Most of the vintage software included (on the
-[built-in disks](../cpm/drives.md#the-built-in-disks-i)) is considered
+[built-in disks](../cpm/drives.md#the-built-in-disks)) is considered
 abandonware at this time. If there is something in the archive that you own
 and wish to see removed, please reach out to us to get it removed:
 [open an issue](https://github.com/The-Next-Bug/dvi-feather-terminal/issues).

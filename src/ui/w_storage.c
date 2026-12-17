@@ -9,10 +9,10 @@
 #include "drives.h"
 #include "dvt_macros.h"
 #include "romfile.h"
-#include "rombrowser.h"
 #include "romslots.h"
 
 #define FILES_MAX 32 // ROM files offered, of the card or a folder of the stick
+#define STICK_PATH_MAX 80 // the longest directory on the stick it goes into
 
 // The rows' ids.
 enum {
@@ -59,7 +59,7 @@ static struct {
 	unsigned n_files;
 	rom_file_t stick[FILES_MAX]; // the stick's folder: folders first
 	unsigned n_stick, stick_at;
-	char stick_dir[ROMBROWSER_PATH + 1];
+	char stick_dir[STICK_PATH_MAX + 1];
 	bool stick_read;
 	drives_format_t new_format;
 	bios_t *b; // during a long job, to show it
@@ -289,7 +289,7 @@ static void stick_enter(bios_t *b, bool replace) {
 	const rom_file_t *f = &st.stick[at];
 	if (!f->size) {
 		size_t n = strlen(st.stick_dir);
-		if (n + 1 + strlen(f->name) <= ROMBROWSER_PATH) {
+		if (n + 1 + strlen(f->name) <= STICK_PATH_MAX) {
 			snprintf(st.stick_dir + n, sizeof st.stick_dir - n, "/%s", f->name);
 			read_stick();
 		}

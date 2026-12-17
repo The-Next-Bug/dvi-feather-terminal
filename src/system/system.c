@@ -29,13 +29,10 @@
 #include "usbmsc.h"
 #include "video.h"
 
-static_assert(NVFLASH_SECTORS == SETTINGS_SLOTS && NVFLASH_RECORD_SIZE == SETTINGS_RECORD_SIZE,
-	"a settings slot is a flash sector holding one record");
-
-static settings_target_t save_target;
-static const system_record_t *own; // the program's own settings, and where they go next
-static record_target_t own_target;
-static uint8_t record[NVFLASH_RECORD_SIZE]; // being saved: in RAM, for the flash ROM routines
+static_assert(NVFLASH_SECTORS == SETTINGS_SLOTS && NVFLASH_SECTORS == RECORD_SLOTS,
+	"an old record's slot is a flash sector");
+// The old records' size: the terminal's is the largest (bd o62.12.2).
+#define OLD_RECORD_SIZE SETTINGS_RECORD_SIZE
 static bool serial_used;
 // The audio's, once system_sound started it: through pointers, so a program
 // without it does not link the engine (bios_board.c reaches it only here).
@@ -90,28 +87,18 @@ static_assert(SETTINGS_STORE_SLOTS == NVFLASH_SECTORS && SETTINGS_RECORD_MAX <= 
 const settings_slots_t system_settings_slots = {
 	.read = store_read, .write = store_write, .ctx = (void *)(uintptr_t)NVFLASH_PAIR_SETTINGS};
 
-static void own_load(const system_record_t *r) {
+// A program's old record (bd o62.12.2): read once, into its data.
+static void old_record_load(const system_record_t *r) {
 	const uint8_t *slots[RECORD_SLOTS];
 	pair_slots(r->pair, slots);
-	own = r;
-	int newest = record_newest(slots, &r->kind, NVFLASH_RECORD_SIZE - RECORD_HEADER_SIZE, &own_target);
+	int newest = record_newest(slots, &r->kind, OLD_RECORD_SIZE - RECORD_HEADER_SIZE);
 	if (newest >= 0) {
 		unsigned len;
 		uint32_t seq;
-		const uint8_t *saved = record_decode(slots[newest], &r->kind, NVFLASH_RECORD_SIZE - RECORD_HEADER_SIZE,
+		const uint8_t *saved = record_decode(slots[newest], &r->kind, OLD_RECORD_SIZE - RECORD_HEADER_SIZE,
 			&len, &seq);
 		memcpy(r->data, saved, len < r->len ? len : r->len);
 	}
-}
-
-// The next save of a pair's record goes to its other sector.
-static bool store(unsigned pair, record_target_t *target) {
-	if (!nvflash_write(pair, target->slot, record)) {
-		return false;
-	}
-	target->slot = (target->slot + 1) % RECORD_SLOTS;
-	++target->seq;
-	return true;
 }
 
 void system_start(const system_config_t *config, system_start_t *start) {
@@ -128,18 +115,32 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	diag_init();
 	// Read the settings while the flash is still in its boot-time setup.
 	nvflash_init();
+	// The old records (releases up to v0.20.3), only read: for a board
+	// upgrading from one, whose store is empty or older (bd o62.12.2).
 	const uint8_t *slots[SETTINGS_SLOTS];
 	pair_slots(NVFLASH_PAIR_TERMINAL, slots);
-	settings_load(slots, &start->settings, &save_target);
+	start->record_found = settings_load(slots, &start->settings);
 	const settings_t *s = &start->settings;
 
 	if (config->record) {
-		own_load(config->record);
+		old_record_load(config->record);
 	}
 	// The settings store (bd o62.7.5): cold code, read while the flash is
 	// still in its boot-time setup, before video_init.
 	if (config->bios) {
 		start->bios_saved = bios_store_bind(config->bios, &system_settings_slots);
+		if (!start->bios_saved && start->record_found && config->bios_from_record) {
+			bios_store_from_settings(&start->settings, config->bios_moved);
+			config->bios_from_record(&start->settings);
+		} else if (start->bios_saved && start->record_found && (config->bios_moved & BIOS_MOVED_LINE) &&
+			!bios_store_bound_found(SETTINGS_SECTION_LINE)) {
+			// Saved by a build before the Line widget: the line is still
+			// the old record's (bd o62.5.3).
+			bios_store_from_settings(&start->settings, BIOS_MOVED_LINE);
+			if (config->bios_line_from_record) {
+				config->bios_line_from_record(&start->settings);
+			}
+		}
 		bios_store_to_settings(&start->settings, config->bios_moved);
 	}
 	int mode = config->video_mode ? config->video_mode() : -1;
@@ -252,19 +253,6 @@ void system_serial_apply(const settings_t *s) {
 	unsigned flow = settings_flow(s);
 	serial_set_flow(flow == SETTINGS_FLOW_RTSCTS ? SERIAL_FLOW_RTSCTS
 		: flow == SETTINGS_FLOW_XONXOFF ? SERIAL_FLOW_XONXOFF : SERIAL_FLOW_NONE);
-}
-
-bool system_settings_store(const settings_t *s) {
-	settings_encode(s, save_target.seq, record);
-	return store(NVFLASH_PAIR_TERMINAL, &save_target);
-}
-
-bool system_record_store(void) {
-	if (!own) {
-		return false;
-	}
-	record_encode(record, sizeof record, &own->kind, own_target.seq, own->data, own->len);
-	return store(own->pair, &own_target);
 }
 
 void system_settings_clear(void) {

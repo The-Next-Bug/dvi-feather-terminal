@@ -13,13 +13,15 @@ panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
    `<target>/FIRMWARE.UF2`.
 2. Put the card or stick in. The stick is the one the status line shows as
    `USB`.
-3. Press **U** in the firmware's menu: SET-UP (**F12**) in the terminal,
-   in either mode (in terminal mode the card is mounted only for the
-   update); the menu (**F12**) or the start screen in the TRS-80. With
+3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab: in the
+   terminal **F12**, then **B**, in either mode (in terminal mode the card
+   is mounted only for the update); in the TRS-80 **U** in the menu
+   (**F12**) or on the start screen, or set-up's Exit tab. With
    `FIRMWARE.UF2` on both, **S** or **U** picks which to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a
    bootable image that fits), shows its size, which firmware and version it
-   is beside the one running, and how long reading took, and asks. **Y** then:
+   is beside the one running (a long name, version or board on the line
+   under the row's name), and how long reading took, and asks. **Y** then:
    1. writes the image to the upper half of the flash, beside the running
       firmware, and reads it back (the progress bar). Any problem up to
       here leaves the board as it was;
@@ -29,8 +31,8 @@ panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
       says not to power off) and restarts with it.
 
 The settings are kept. So are the disks on the card: to get the new
-firmware's versions of the built-in ones, install them again (**I** in the
-[drives panel](drives.md); for the Z80 CP/M machine see
+firmware's versions of the built-in ones, install them again (**Install the built-in disks** on [set-up's
+Storage tab](setup.md#the-storage-tab); for the Z80 CP/M machine see
 [After a firmware update](../cpm/new-card.md#after-a-firmware-update)).
 
 ## Changing to another firmware
@@ -40,7 +42,8 @@ terminal: the [TRS-80](../trs80/overview.md), released beside it in
 `dvi-trs80-<version>.zip`, and the project's own
 [test programs](../hacking/building.md#gfxtest). When the file holds
 another program than the one running it says `Another firmware` before it
-asks. Every firmware keeps its settings in its own part of the flash, so
+asks. The board's settings ([set-up](setup.md)'s: the display, the clock,
+the sound) are shared by every firmware; each keeps its own beside them, so
 the terminal's are still there when it comes back. The other firmware's
 own update brings the terminal back the same way: in the TRS-80, **F12** for
 its menu, then **U**, with the terminal's `FIRMWARE.UF2` on the card or a

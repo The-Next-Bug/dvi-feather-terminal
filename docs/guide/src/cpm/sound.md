@@ -21,4 +21,4 @@ firmware adds (a real AY ignores it): see
 - [AYPLAY](tools/ayplay.md): plays PSG files; three tunes come with it.
 - [AYTRACK](tools/aytrack.md): a tracker to write tunes with.
 - [F83 Forth](f83.md): `AY.BLK` has words for the chip.
-- SET-UP's **T** demo plays Korobeiniki on it.
+- set-up's demo (Exit tab, Show the demo screen) plays Korobeiniki on it.

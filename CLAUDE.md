@@ -118,7 +118,7 @@ that chapter, beside `cpm/` (with `cpm/reference/` for the programming
 interfaces, the escape sequences included); `trs80/` is the TRS-80's. A
 machine's page links to the platform's rather than repeating it, and
 wiring goes on the platform's pages. Generated parts
-(screenshots and settings tables from `docs/guide/gen/docgen.c`, board
+(screenshots from `docs/guide/gen/docgen.c`, board
 pin tables from `gen_tables.py`) are made by scripts/docs.sh;
 `checklinks.py` fails the build on a broken link. The README is a short
 overview that links into `docs/guide/src/` (user, 2026-12-15): details go
@@ -258,31 +258,34 @@ and `hacking/source-map.md` first; this section is what they leave out.
 
 ### Persistent state (flash)
 
-- **Two stores while the firmwares move** (bd o62.7.3): the new one,
-  `src/settings/settings_store.c`'s DVTB record of tagged sections, every
-  firmware's, in `NVFLASH_PAIR_SETTINGS` (3); and the old ones below, each
-  firmware's own pair, for what has not moved yet. A setting lives in one of
-  them only: when it moves, its old row goes. In DVTB, **section tags and
-  field keys are never reused or given another meaning** (`machine_tag.h`,
-  the `BIOS_*` keys in `bios_widgets.h`).
-- `src/settings/settings.c`: one record (magic, sequence, CRC-32, one byte
-  per setting) in two sectors used in turn; `settings_fields[]` drives
-  the record, validation and SET-UP labels. **Settings are append-only**:
-  never reorder or reuse a field or a value (older records keep working;
-  e.g. term_type 1 is never used, baud indices are appended). Page 0 keeps
-  the old one-page layout byte for byte (older firmware reads it); text
-  blocks (printer target, telnet host/type) sit at the page's end; page 1
-  (WIFI_MODEM builds, 512-byte record) holds the network and SSH texts.
-  SET-UP's main rows: `SETTINGS_MAIN_FIELDS` (12 + WIFI_MODEM) via
-  settings.c's `main_rows`; other fields live on panels
-  (`settings_field_t.page`). `SETUP_ROWS` must hold the highest panel (the
-  Modem panel, 20 rows: exactly full).
+- **The store** (bd o62.7.3): `src/settings/settings_store.c`'s DVTB record
+  of tagged sections, every firmware's, in `NVFLASH_PAIR_SETTINGS` (3),
+  written only by set-up's save (and erased by its Clear all). **Section
+  tags and field keys are never reused or given another meaning**
+  (`machine_tag.h`, the `BIOS_*` keys in `bios_widgets.h`). `settings_t`
+  (settings.h) is the runtime view every firmware reads, filled by
+  `bios_store_to_settings`; a choice list set-up's widgets share with
+  `settings_fields[]` is a `SETTINGS_CHOICES_*` macro there.
+- **The old records** (bd o62.12.2): releases up to v0.20.3 saved the
+  terminal's DVTS (`settings.c` over `record.c`: one byte per setting in
+  `settings_t` order, text blocks at page 0's end, the network in page 1 of
+  WIFI_MODEM builds) and the TRS-80's TRS8 (`model4_settings`, a
+  `system_record_t` in system.h), gfxtest's GFXT too. They are **only read**,
+  once at `system_start`, for a board upgrading from such a release: an
+  empty store takes the terminal's values (`bios_from_record`), a store
+  without a LINE section its line (`bios_line_from_record`), and the TRS-80
+  its use (`model4_bios_use_missing`). Nothing writes pairs 0-2 any more;
+  Clear all erases them so a stale one cannot come back into an empty
+  store. The decode (`settings_decode`, `settings_fields[]`'s values as its
+  validation) and `settings_t`'s order up to `printer_target` must keep
+  reading those records: never reorder them (`display_was` is only the old
+  record's place). The tests write such records with `test/old_record.c`.
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
   settings 0x3f7000-0x3fefff (`NVFLASH_PAIR_*` in nvflash.h: a pair of
-  sectors each, never moved or reused): from the top the terminal's DVTS
-  (0), gfxtest's (1), the TRS-80's (2), the shared DVTB record (3,
-  0x3f7000-0x3f8fff); pairs 0-2 retire with the old records (o62.12.2).
+  sectors each, never moved or reused): from the top the terminal's old
+  DVTS (0), gfxtest's old GFXT (1), the TRS-80's old TRS8 (2), the shared
+  DVTB record (3, 0x3f7000-0x3f8fff); pairs 0-2 are read only (o62.12.2).
   The last sector blank (UF2's E10 workaround
   block erases it). Larger flashes: staging at half the flash, settings
   at the top. New persistent storage comes out of the image's growth room.
@@ -294,8 +297,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Firmware identity (`src/settings/firmware_id.h`, bd c0e.2): every image
   carries name, version, board; uf2.c finds it, fwpanel shows it and says
   when the file is another firmware or for another board. Never change its
-  layout or rename a program. A guest's own settings: `system_record_t`
-  (system.h) over `record.c`.
+  layout or rename a program. A guest's own settings: a section of the
+  store (its tag in `machine_tag.h`).
 - Firmware update (SET-UP's U, `src/ui/fwpanel.c` over `src/bios-ui/fwflow.c`,
   bios-ui's `w_firmware.c`, `src/platform/fwupdate.c`):
   FIRMWARE.UF2 from the card or a stick is checked (`src/settings/uf2.c`),
@@ -323,12 +326,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Keys**: `hidkeys` (boot report -> key events) -> `vtkeys` (bytes,
   repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
   mode); `keyroute` splits events between a guest and its menu (keyview's
-  Ctrl+Alt+Del held 2 s). Panels share the key decoder (bios-ui's
-  `bios_keys.c`, still named `panel_keys_*`) and `src/ui/panel.c`'s row
-  drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
-  asks (the shell's keys), Tab to a host; `panelrows.c` is a whole list of rows with its keys (new
-  panels use it). The rules for set-up screens (flash written only by the
-  main page's save) are at the top of `panel.h`, bd c0e.12.
+  Ctrl+Alt+Del held 2 s). Set-up and the boxes left (fwpanel, the
+  shell's menu) share the key decoder (bios-ui's `bios_keys.c`,
+  `bios_keys_*`); the boxes also `src/ui/panel.c`'s row drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
+  asks (the shell's keys), Tab to a host. The rules for set-up screens
+  (flash written only by the frame's save) are at the top of `bios.h`.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
   "Hardware constraints" below. Debug with SET-UP's USB log setting
   (0:/USBLOG.TXT gets usbkbd's events and TinyUSB's TU_LOG1 lines, so a
@@ -375,7 +377,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   8's format numbers), with its drives as slots: label (the key in
   DRIVES.CFG and the sets), formats taken, the machine's unit number,
   fixed or not; `diskcard` is the card they are on (one FATFS; the CP/M machine's
-  and the shell's); `drivepanel` is every program's mount panel,
+  and the shell's); `drivepanel` is the drives' logic under the Storage tab
+  (no screen of its own since bd o62.12.2),
   with hooks (`drivepanel_program_t`) for its built-in disks and formatting
   the card. Callers ask for sectors by track, side, number and
   attributes, never file offsets (a richer image may come behind them).
@@ -395,7 +398,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   RP2350's is `src/system/bios_board.c`, every firmware's, keeping the
   program's `settings_t` in step). `system_config_t.bios` makes
   `system_start` load the store; `bios_moved` says which platform sections a
-  firmware has moved (the rest stay in its old record). With nothing saved
+  firmware takes from it (the platform's; the line where it has one). With nothing saved
   the shell opens set-up before the guest (`bios_unsaved`); Clear all erases
   every pair. keyview is its test bed
   (`apps/keyview/keyview_bios.c`, also the harness's `keyview` machine);
@@ -415,42 +418,42 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the guest starts, let go only before an update's commit or a restart;
   its ROMs are loaded then, and it does not start without those it needs
   (`SHELL_ROMS`).
-  Run the machine only when `shell_poll` returned `SHELL_GUEST`. A
-  program's settings (V) are a table for `src/ui/optionpanel.c`, kept in a
-  `system_record_t` of its own (append-only as the terminal's); rows the
-  terminal has too point at `settings_fields`, so a choice added there must be
-  looked at for `without`.
+  Run the machine only when `shell_poll` returned `SHELL_GUEST`. The
+  menu (only with `bios_in_menu`: the TRS-80's) has B, W, C, a page, U, R;
+  otherwise the escape opens set-up, and a machine's drives and ROMs are its
+  Storage tab's (the old option, drive and ROM panels went, bd o62.12.1).
   A program's own page (`shell_page_t`, the TRS-80's keyboard on K) covers
   every row above the status line and has the raw key events, Esc too;
-  F12 or Pause goes back to the menu. Its own panels (`shell_panel_t`, the
-  TRS-80's P serial port and printer, N WiFi modem) decode their bytes;
-  what they change outside `options` the shell tracks through `changed`
-  and `put_back`. The line, printer and network settings are the
-  platform's (the terminal's `settings_t`): the TRS-80 edits them and its
-  save writes the terminal's record too (a new Port restarts the board).
-- **Saving settings** (rules at the top of `panel.h`, bd c0e.12.3): only the
-  main page writes flash, SET-UP's (`setup.c`) or the shell's menu, by F10 or
-  S; left with changes it asks (`setup_t.opened` is what it compares with). So
-  a call dialed or a network joined from a panel goes by the settings as
-  edited, saved or not, never by `settings`.
+  F12 or Pause goes back to the menu. The TRS-80's line, printer and network are
+  set-up's Line tab's (`BIOS_MOVED_LINE`, its use in TRS80_M4 03, bd
+  o62.8.4), taken into use when the frame closes (`shell_config_t.bios_closed`);
+  its old record (`model4_settings`) is only read, for the use on upgrade.
+- **Saving settings** (rules at the top of `bios.h`, bd c0e.12.3): only the
+  set-up frame writes flash, by F10 or its Exit tab; left with changes it
+  asks. So a network joined from a sub-pane goes by the settings as edited,
+  saved or not, never by `settings`. The terminal's call
+  window (F11) is a dialog (`bios_dialog_open`): what is typed there is for
+  that call only, never saved.
 - **SET-UP's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
-  opening, closing, saving, restarting, the demo, and a table of panels
-  (`setupflow_panel_t`), one open at a time, their states in a union: keep
-  nothing in a panel's state that is needed while it is closed.
-  A new Display (the Video panel only) is tried without a restart (`video_set_mode`;
-  bios-ui's `displayask.c`, shared with optionpanel and the Display widget, asks): `term_show_columns` shows 80
-  of 132 columns meanwhile without clearing. `display_was` is only read at the
-  start, for older firmware's records.
-  `setup_glue.c` is only the board behind `setupflow_config_t`;
-  `apps/terminal/modem_glue.c` has the Modem panel. Keys arrive inside the
-  USB stack: an action that is slow or touches the card, flash or RTC goes
-  in the panel's `later`.
+  F12 (and `CSI ? 999 ~`) opens the set-up frame (`SETUPFLOW_BIOS`, bd o62.5,
+  o62.5.5) over every row but the status line, its keys queued for the main
+  loop; F11 in terminal mode the call window (`SETUPFLOW_CALL`, a dialog of
+  `terminal_call`); the demo (`SETUPFLOW_DEMO`) is the Exit tab's. The
+  terminal's widgets are `apps/terminal/terminal_bios.c` (the platform's,
+  the Line with the host's rows in terminal mode and TTY2's uses in CP/M
+  mode, Storage, its own on the Machine tab, the demo on Exit). A new Display is the Display widget's,
+  shown at once (`video_set_mode`; bios-ui's `displayask.c` asks):
+  `term_show_columns` shows 80 of 132 columns meanwhile without clearing,
+  and setupflow sets the width when the frame closes.
+  `setup_glue.c` is only the board behind `setupflow_config_t`. Keys
+  arrive inside the USB stack: the frame's are queued for the main loop.
 - **CP/M's start and stops** (`src/ui/cpmboot.c`, bd c0e.12.7, .8; portable, cold):
   the start screen boots from A, or says what is missing; there is no monitor
-  or menu: the disks are the Drives panel's (`cpm_drivepanel`), the reset F11's
-  and SET-UP's W, a stop only a notice on the console. The hardware's rows
-  (`hwlist.h`) are the program's: `hardware_row` (HWINFO's records;
-  SET-UP's H too), `shell_board.c`'s and the shell's machine rows.
+  or menu: the disks are set-up's Storage tab's (`cpm_drivepanel` given to
+  `bios_storage_init`), the reset F11's and the Machine tab's, a stop only a
+  notice on the console. The hardware's rows (`hwlist.h`) are the program's:
+  `hardware_row` (HWINFO's records; set-up's hardware list too),
+  `shell_board.c`'s and the shell's machine rows.
 - **Host harness** (`test/harness`, bd c0e.10.4): runs a machine in the
   real shell from a script (keys, card, stick, simulated time), checks
   text and sound (tones, silence, WAVs) and writes the picture the output
@@ -459,15 +462,16 @@ and `hacking/source-map.md` first; this section is what they leave out.
   composes as `video.c` does (change both); docgen uses it too.
 - **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
   ROMs by slot (default file and address, size, needed), the user's
-  choices in ROMS.CFG on the card, never in flash; `rompanel` changes them,
-  its `rombrowser` copies ROM files from a USB stick (never disk images).
+  choices in ROMS.CFG on the card, never in flash; set-up's Storage tab
+  (`w_storage.c`) changes them and copies ROM files from a USB stick
+  (never disk images).
   A short file is padded (FFh), a long one runs on into later addresses,
   later slots win; a slot has a named file or none, never one found by
   its checksum (user, 2026-12-13).
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
   `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into
-  flash and installed to the card by the Drives panel's I (`cpminstall.c`; starter sets CPM22,
+  flash and installed to the card by the Storage tab's "The card" (`cpminstall.c`; starter sets CPM22,
   CPM3, MPM, WS4). Details: `src/machine/cpm/README.md` and the guide's
   `hacking/building.md#the-cpm-disks`. CP/M 3's BIOS common part must
   stay <= 0300H or GENCPM takes a page off the TPA. MP/M II's XIOS common
@@ -478,8 +482,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **WiFi modem** (`WIFI_MODEM`, frankless only; requires PSRAM_BANKS):
   `src/modem/` (start-up, carrier, firmware container and ESP flashing),
   `src/system/wifimodem.c` (the board's modem for every program: start-up,
-  the Modem panel's work, ZIMODEM.ZMI; the terminal and the TRS-80 share
-  it), `apps/terminal/modem_glue.c` (SET-UP's panel, HWINFO); while it owns the line
+  set-up's WiFi network page's work, ZIMODEM.ZMI;
+  the terminal and the TRS-80 share it), `apps/terminal/modem_glue.c` (HWINFO); while it owns the line
   (`modem_owns_line`) nothing else may use the UART. Guide:
   `terminal/wifi-modem.md`, its wiring `platform/wifi-modem.md`; design notes in `docs/ideas/`. Zimodem
   itself: `lib/zimodem` (BUILDING.md there).
@@ -505,18 +509,19 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-14) | `__end__` | Headroom |
+| Build (2026-12-17, the old records only read, bd o62.12.2) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007bbc0 | ~15 KB |
-| feather-rp2350-hstx | 0x2007bbe8 | ~15 KB |
-| feather-rp2350-hstx-adalogger | 0x2007c578 | ~12.6 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x2006418c | ~109 KB |
-| frankless | 0x200689b8 | ~91 KB |
+| pico2-dvi-sock | 0x2007de34 | ~6.4 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e7e4 | ~4.0 KB (the tightest; bd o62.5.6) |
+| frankless | 0x2006a844 | ~84 KB |
 
-That is the terminal; `trs80` ends at 0x20079e4c (Sock) to 0x2007d278
-(frankless, with the WiFi modem), 10-20 KB below the limit with its 128 KB
+(feather-rp2350-hstx sits with the Sock, the PSRAM Feathers far below; not
+rebuilt for this table.)
+
+That is the terminal; `trs80` ends at 0x200782d8 (Sock) to 0x2007b054
+(frankless, with the WiFi modem), 18-30 KB below the limit with its 128 KB
 of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-17,
-bd o62.8.1). Its tightest is the frankless: check it after adding to it.
+bd o62.12.2). Its tightest is the frankless: check it after adding to it.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

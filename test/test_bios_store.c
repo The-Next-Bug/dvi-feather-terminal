@@ -65,6 +65,7 @@ static const bios_widget_t *const platform[] = {
 	&bios_diag_widget,
 	&bios_hardware_widget,
 	&bios_firmware_widget,
+	&bios_line_widget, // not in BIOS_PLATFORM_WIDGETS until every firmware moves its line
 };
 static const bios_config_t platform_config = {
 	.title = "test", .widgets = platform, .n = COUNT(platform), .machine = MACHINE_TAG_KEYVIEW};
@@ -87,14 +88,14 @@ static void test_bios_store_platform(void) {
 	CHECK(bios_store_init(&s, &platform_config) == NULL);
 	CHECK(s.longest <= SETTINGS_BODY_MAX);
 	static const uint16_t tags[] = {SETTINGS_SECTION_DISPLAY, SETTINGS_SECTION_CLOCK, SETTINGS_SECTION_SOUND,
-		SETTINGS_SECTION_DIAG, SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW)};
-	static const uint8_t fields[] = {5, 3, 4, 1, 0};
+		SETTINGS_SECTION_LINE, SETTINGS_SECTION_DIAG, SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW)};
+	static const uint8_t fields[] = {5, 3, 4, 15, 1, 0}; // no uses: the Line's not stored; the network's (WIFI_MODEM)
 	CHECK_EQ(s.schema.n, COUNT(tags));
 	for (unsigned i = 0; i < COUNT(tags) && i < s.schema.n; ++i) {
 		CHECK_EQ(s.sections[i].tag, tags[i]);
 		CHECK_EQ(s.sections[i].n, fields[i]);
 	}
-	CHECK_EQ(s.sections[3].fields[0].key, BIOS_DIAG_USB_LOG); // 01 retired
+	CHECK_EQ(s.sections[4].fields[0].key, BIOS_DIAG_USB_LOG); // 01 retired
 	CHECK_EQ(s.sections[0].fields[4].key, BIOS_DISPLAY_STATUS);
 	CHECK(s.sections[0].fields[4].data == &bios_display);
 
@@ -112,7 +113,7 @@ static void test_bios_store_platform(void) {
 }
 
 // keyview's whole config: saved, changed, read back as saved; its own
-// section there, empty.
+// section there, with the Line's use.
 static void test_bios_store_keyview(void) {
 	erase();
 	CHECK(!bios_store_bind(&keyview_bios, &slots)); // nothing yet: the defaults
@@ -125,6 +126,9 @@ static void test_bios_store_keyview(void) {
 	bios_clock = (bios_clock_t){.clock = SETTINGS_CLOCK_12H, .seconds = 1, .date = SETTINGS_DATE_ISO};
 	bios_sound = (bios_sound_t){.bell = 1, .chip = 2, .dac = 0, .stereo = SETTINGS_STEREO_ABC};
 	bios_diag = (bios_diag_t){.usb_log = SETTINGS_USB_LOG_SD};
+	bios_serial = (bios_serial_t){.mode = SETTINGS_LINE_MODEM, .baud = 4, .framing = 2, .flow = 2, .modem = 1,
+		.printer_text = 0, .printer_idle = 5, .printer_target = "pr:631/ipp", .use = 1};
+	const bios_serial_t serial = bios_serial;
 	const bios_display_t display = bios_display;
 	const bios_clock_t clock = bios_clock;
 	const bios_sound_t sound = bios_sound;
@@ -137,8 +141,10 @@ static void test_bios_store_keyview(void) {
 	CHECK(memcmp(&bios_clock, &clock, sizeof clock) == 0);
 	CHECK(memcmp(&bios_sound, &sound, sizeof sound) == 0);
 	CHECK(memcmp(&bios_diag, &diag, sizeof diag) == 0);
+	CHECK(memcmp(&bios_serial, &serial, sizeof serial) == 0);
 
-	// The record: the platform's four sections, keyview's last and empty.
+	// The record: the platform's five sections, keyview's last with the
+	// Line's use (key 01, 1).
 	unsigned len;
 	const uint8_t *b = body(&len);
 	CHECK(b != NULL);
@@ -152,7 +158,10 @@ static void test_bios_store_keyview(void) {
 		at += SETTINGS_ITEM_HEADER + get16(b + at + 2);
 	}
 	CHECK_EQ(last, SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW));
-	CHECK_EQ(get16(b + len - 2), 0);
+	CHECK_EQ(get16(b + len - 7), SETTINGS_ITEM_HEADER + 1); // the section: one field
+	CHECK_EQ(get16(b + len - 5), KEYVIEW_LINE_USE);
+	CHECK_EQ(get16(b + len - 3), 1);
+	CHECK_EQ(b[len - 1], 1);
 
 	// A second save goes to the other slot; both read back the newer.
 	bios_diag.usb_log = SETTINGS_USB_LOG_OFF;
@@ -313,6 +322,10 @@ static void test_bios_store_two_firmwares(void) {
 
 	bios_store_defaults(&keyview_bios);
 	CHECK(bios_store_bind(&keyview_bios, &slots));
+	// Which sections the record held: the other's, not the Line keyview
+	// has (system_start then takes the line from the old record).
+	CHECK(bios_store_bound_found(SETTINGS_SECTION_DISPLAY));
+	CHECK(!bios_store_bound_found(SETTINGS_SECTION_LINE));
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
 	CHECK_EQ(bios_display.colors, 3);
 	CHECK_EQ(bios_diag.usb_log, SETTINGS_USB_LOG_SD);
@@ -324,6 +337,8 @@ static void test_bios_store_two_firmwares(void) {
 	// then reads its machine's defaults, the platform's values as they were.
 	CHECK(keyview_bios.save(NULL));
 	CHECK_EQ(machine_section(), SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW));
+	CHECK(bios_store_bind(&keyview_bios, &slots));
+	CHECK(bios_store_bound_found(SETTINGS_SECTION_LINE));
 	one.speed = 2;
 	CHECK(bios_store_load(&o, &slots));
 	CHECK_EQ(one.speed, 4);

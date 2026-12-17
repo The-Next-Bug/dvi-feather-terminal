@@ -200,7 +200,7 @@ static void settings_changed(void) {
 // defaults (800x600), never the terminal's old record (user, 2026-12-16).
 static system_bios_t bios_program = {
 	.settings = &start.settings,
-	.moved = BIOS_MOVED_PLATFORM,
+	.moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
 	.changed = settings_changed,
 	.log_fs = NULL, // set in main: the shell's card
 };
@@ -216,7 +216,7 @@ int main(void) {
 	// The board up as the terminal brings it up (system.h), with keyview's
 	// settings.
 	system_start(&(system_config_t){.name = "keyview", .rtc = system_rtc, .sound = system_sound,
-		.bios = &keyview_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
+		.bios = &keyview_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
 	const settings_t *settings = &start.settings;
 	system_show_palette(settings);
 

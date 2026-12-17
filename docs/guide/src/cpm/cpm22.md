@@ -11,7 +11,7 @@ source](../hacking/building.md#the-cpm-disks)).
 
 ## Booting
 
-Mount `CPM22` on A: ([installing the built-in disks](drives.md#the-built-in-disks-i) does) and reset with
+Mount `CPM22` on A: ([installing the built-in disks](drives.md#the-built-in-disks) does) and reset with
 **F11**, or switch the board on: it [boots by itself](start.md). Drive B: is usually `Z80TESTS`.
 
 ## Everyday use
@@ -27,7 +27,7 @@ Mount `CPM22` on A: ([installing the built-in disks](drives.md#the-built-in-disk
   the machine has only a Z80.
 - After changing a disk on a drive, type **^C** at the prompt so CP/M logs
   it in again.
-- Return sends CR alone; backspace sends BS by default (SET-UP's Backspace
+- Return sends CR alone; backspace sends BS by default (set-up's Backspace
   sends), which CP/M takes as a rub-out.
 - This project's tools are on the disk too: see [Tools](tools/index.md)
   and [Moving files](moving-files.md).
@@ -77,5 +77,5 @@ and keyboard.
 ## Time
 
 CP/M 2.2 has no clock commands, but programs can read the machine's clock
-(ports 41h/42h). Set the time in SET-UP's
-[Clock and sound panel](../terminal/setup.md#the-clock-and-sound-panel).
+(ports 41h/42h). Set the time on set-up's Clock & Sound tab (SET-UP's
+**B**; see [Clock](../terminal/clock.md#setting-it)).

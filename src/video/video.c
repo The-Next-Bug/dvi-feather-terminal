@@ -214,7 +214,9 @@ static const uint32_t *__not_in_flash_func(next_line)(unsigned y) {
 // RESYNC_AFTER_US later: a monitor that woke from a long sleep without
 // locking to the signal (no picture until a reboot, bd cpx.5) gets a new
 // start, as if the cable were plugged in again. One that did lock only
-// locks again. So after a change of the mode (bd c0e.12.1).
+// locks again. Not after a change of the mode (it was, bd c0e.12.1, for
+// capture devices): the second start made each change twice as long to sit
+// through (user, 2026-12-17).
 #define RESYNC_AFTER_US 3000000u
 #define RESYNC_OFF_US 500000u
 
@@ -296,7 +298,7 @@ static void __not_in_flash_func(core1_main)(void) {
 		diag_core1_stage = 4;
 		if (mode_change == MODE_ASKED) {
 			next = mode_switch(next);
-			resync_at = time_us_64() + RESYNC_AFTER_US; // capture devices miss the first start
+			resync_at = 0;
 		} else if (blank_next) {
 			next = signal_off(next, 0);
 			resync_at = time_us_64() + RESYNC_AFTER_US;

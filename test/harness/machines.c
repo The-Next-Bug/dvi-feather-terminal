@@ -21,9 +21,30 @@ static void demobox_picture(video_guest_t *guest, unsigned w, unsigned h, unsign
 	*guest = (video_guest_t){.line = gfx_cells_line, .ctx = demobox_video(w, h, bottom)};
 }
 
+// Its set-up (demobox_bios, bd o62.12.1) and the settings store, as main.c
+// has them: the platform's sections only; with nothing saved, set-up first.
+static bool demobox_power_on(bool new_board) {
+	if (new_board) {
+		harness_store_clear();
+	}
+	const uint8_t mode = harness_display(); // a new board in the script's mode
+	const bool saved = bios_store_bind(&demobox_bios, &harness_store_slots);
+	if (!saved) {
+		bios_display.display = mode;
+	}
+	const bios_board_t *board = harness_bios_board();
+	board->video_mode(bios_display.display);
+	board->colors(bios_display.colors, bios_display.palette);
+	board->status_line(bios_display.status_line);
+	return saved;
+}
+
 static const harness_machine_t demobox = {
 	.name = "demobox",
 	.machine = &demobox_machine,
+	.power_on = demobox_power_on,
+	.clear_settings = harness_store_clear,
+	.bios = &demobox_bios,
 	.disks = &demobox_disks,
 	.files = DEMOBOX_ROMS,
 	.start = demobox_start,
@@ -53,7 +74,7 @@ static bool store_write(void *ctx, unsigned slot, const uint8_t *rec) {
 
 const settings_slots_t harness_store_slots = {.read = store_read, .write = store_write};
 
-static void store_clear(void) {
+void harness_store_clear(void) {
 	memset(store_flash, 0xff, sizeof store_flash);
 }
 
@@ -91,51 +112,13 @@ static void trs80_pass(uint32_t max_us) {
 	trs80_picture_update();
 }
 
-static uint8_t trs80_flash[MODEL4_SETTINGS];
-// The platform's settings (the terminal's old record), which P's panel
-// changes: in use, and as saved; with the Serial port.
-static settings_t trs80_platform, trs80_platform_flash;
-
-static bool trs80_save(void) {
-	memcpy(trs80_flash, model4_settings, sizeof trs80_flash);
-	trs80_platform_flash = trs80_platform;
-	return true;
-}
-
-static bool trs80_platform_changed(void) {
-	return memcmp(&trs80_platform, &trs80_platform_flash, sizeof trs80_platform) != 0 ||
-		model4_settings[MODEL4_SERIAL] != trs80_flash[MODEL4_SERIAL];
-}
-
-static void trs80_platform_put_back(void) {
-	trs80_platform = trs80_platform_flash;
-	model4_settings[MODEL4_SERIAL] = trs80_flash[MODEL4_SERIAL];
-}
-
-static uint8_t trs80_box_bg(void) {
-	return settings_colors(&trs80_platform).status_bg;
-}
-
-static const model4_serial_program_t trs80_serial = {
-	.platform = &trs80_platform, .changed = trs80_changed, .box_bg = trs80_box_bg,
-};
-
-static const shell_panel_t *const trs80_panels[] = {&model4_serial_panel};
-
-// Clear all: the store and its old record.
-static void trs80_clear(void) {
-	store_clear();
-	memset(trs80_flash, 0xff, sizeof trs80_flash);
-}
-
 // Its set-up (model4_bios.c) and the settings store, as main.c has them: read
-// at the start; the board's display as set there.
+// at the start; the board's display as set there. The old records (the
+// terminal's and its own) are not the harness's: a board with nothing saved
+// starts from the defaults (test_model4_bios has the carrying over).
 static bool trs80_power_on(bool new_board) {
-	settings_t terminal;
-	settings_defaults(&terminal);
 	if (new_board) {
-		memset(trs80_flash, 0xff, sizeof trs80_flash);
-		store_clear();
+		harness_store_clear();
 	}
 	// A new board in the script's mode, as the monitor had it.
 	const uint8_t mode = harness_display();
@@ -144,33 +127,12 @@ static bool trs80_power_on(bool new_board) {
 		bios_display.display = mode;
 	}
 	model4_bios_changed = trs80_changed;
-	memcpy(model4_settings, trs80_flash, sizeof trs80_flash);
-	model4_settings_check();
-	memcpy(trs80_flash, model4_settings, sizeof trs80_flash); // checked: as a save would leave it
-	static bool platform_saved;
-	if (new_board || !platform_saved) {
-		trs80_platform_flash = terminal;
-		platform_saved = true;
-	}
-	trs80_platform = trs80_platform_flash;
-	model4_serial_init(&trs80_serial);
 	const bios_board_t *board = harness_bios_board();
 	board->video_mode(model4_display(bios_display.display));
 	board->colors(bios_display.colors, bios_display.palette);
 	board->status_line(bios_display.status_line);
 	return saved;
 }
-
-static const optionpanel_program_t trs80_options = {
-	.title = MODEL4_OPTIONS_TITLE,
-	.menu = MODEL4_OPTIONS_MENU,
-	.fields = model4_fields,
-	.n = MODEL4_OPTIONS,
-	.values = model4_settings,
-	.display = MODEL4_SETTINGS, // none: the Display is set-up's
-	.changed = trs80_changed,
-	.save = trs80_save,
-};
 
 // As its RAM is BOARD_TRS80_RAM_KB.
 #define TRS80_MACHINE(NAME, START) { \
@@ -181,17 +143,13 @@ static const optionpanel_program_t trs80_options = {
 	.start = START, \
 	.video = trs80_guest, \
 	.status = model4_status_shown, \
-	.options = &trs80_options, \
 	.page = &model4_keys_page, \
-	.panels = trs80_panels, \
-	.n_panels = 1, \
-	.changed = trs80_platform_changed, \
-	.put_back = trs80_platform_put_back, \
 	.power_on = trs80_power_on, \
-	.clear_settings = trs80_clear, \
+	.clear_settings = harness_store_clear, \
 	.bios = &model4_bios, \
 	.bios_in_menu = true, \
 	.bios_changed = trs80_changed, \
+	.bios_closed = trs80_changed, \
 	.run = trs80_pass, \
 	.key = trs80_key, \
 	.character = trs80_picture_char, \
@@ -201,7 +159,9 @@ static const optionpanel_program_t trs80_options = {
 static const harness_machine_t trs80 = TRS80_MACHINE("trs80", trs80_switch_on);
 static const harness_machine_t trs80_64 = TRS80_MACHINE("trs80-64k", trs80_64_switch_on);
 
-static const harness_machine_t terminal = {.name = "terminal", .program = &terminal_program, .files = "."};
+static const harness_machine_t terminal = {
+	.name = "terminal", .program = &terminal_program, .files = ".", .bios_changed = terminal_bios_changed,
+};
 
 // keyview (apps/keyview), the set-up frame's test bed (bd o62.1): its key
 // events as lines in the screen's rows, as keyview.c draws them, and its
@@ -221,7 +181,7 @@ static void keyview_head(void) {
 // Display shown.
 static bool keyview_power_on(bool new_board) {
 	if (new_board) {
-		store_clear();
+		harness_store_clear();
 	}
 	const bool saved = bios_store_bind(&keyview_bios, &harness_store_slots);
 	const bios_board_t *board = harness_bios_board();
@@ -264,7 +224,7 @@ static const harness_machine_t keyview = {
 	.machine = &keyview_machine, // its demo drives and ROMs (keyview_storage.h)
 	.disks = &keyview_disks,
 	.power_on = keyview_power_on,
-	.clear_settings = store_clear,
+	.clear_settings = harness_store_clear,
 	.start = keyview_switch_on,
 	.run = keyview_run,
 	.key = keyview_key,

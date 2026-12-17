@@ -1,7 +1,7 @@
 // Telnet in terminal mode (bd xir.10): the host's bytes through telnet.c
 // before the terminal, the terminal's (keys, replies) through it to the
 // host, the window size and terminal type kept up to date, and the call
-// dialed from the Telnet panel (F11): ATD"host" to a Zimodem at its AT
+// dialed from the call window (F11, terminal_bios.h): ATD"host" to a Zimodem at its AT
 // prompt (raw TCP: no T modifier), telnet on for the call, hung up with
 // +++ between guard times and ATH. With the WiFi modem's lines (bd
 // xir.17.5: the Port on the modem, its start-up done) DTR hangs up instead
@@ -22,6 +22,7 @@
 #include "settings.h"
 #include "telnet.h"
 #include "terminal.h"
+#include "terminal_bios.h"
 #if WIFI_MODEM
 #include "carrier.h"
 #include "modem_lines.h"
@@ -43,7 +44,7 @@ enum { HANG_NONE, HANG_GUARD_BEFORE, HANG_GUARD_AFTER, HANG_DTR };
 
 static telnet_t tn;
 static struct {
-	bool active;                         // dialed from the panel and not hung up
+	bool active;                         // dialed from the call window and not hung up
 	bool ssh;                            // ... with SSH: telnet off for it
 	bool dialing;                        // ... and not up yet: watch the result
 	dialwatch_t watch;
@@ -181,34 +182,34 @@ void telnet_glue_poll(void) {
 	}
 }
 
-// ATD"host", telnet on for the call; or by call_proto SSH,
-// ATDS"user:password@host" (telnet off). NULL: dialed, else why not. s is
-// SET-UP's, which may not be saved.
-static const char *telnet_glue_dial(const settings_t *s) {
-	const char *host = s->telnet_host;
+// ATD"host", telnet on for the call; or by its protocol SSH,
+// ATDS"user:password@host" (telnet off). NULL: dialed, else why not. c is
+// the call window's, never saved.
+static const char *telnet_glue_dial(const terminal_call_t *c) {
+	const char *host = c->host;
 	if (cpm.on || call.hangup != HANG_NONE || !host[0] || modem_glue_busy()) {
 		return "Not now: CP/M mode, a hang-up or the modem's start-up";
 	}
 	char cmd[SETTINGS_HOST_MAX + SETTINGS_SSH_USER_MAX + SETTINGS_SSH_PASSWORD_MAX + SETTINGS_TYPE_MAX + 32];
 	int n;
-#if TELNETPANEL_SSH
-	if (s->call_proto == SETTINGS_PROTO_SSH) {
+#if WIFI_MODEM
+	if (c->proto == SETTINGS_PROTO_SSH) {
 		if (!modem_glue_ssh_capable()) {
 			return "SSH needs the XH-C3F: the ESP-12F's Zimodem has none";
 		}
-		if (!telnetpanel_ssh_sendable(s->ssh_user, s->ssh_password, host)) {
-			return "The SSH login cannot be sent (Telnet panel: User, Password)";
+		if (!terminal_ssh_sendable(c->user, c->password, host)) {
+			return "Zimodem cannot send this SSH login: F1 on SSH user says why";
 		}
 		// The pty's terminal type (Zimodem's AT&S"41", also its telnet
 		// TTYPE) and size (AT&S"43", ours: an older Zimodem says ERROR and
 		// asks for 80x24) first; then S: secure, with a user Zimodem's SSH
 		// client on port 22.
 		char type[SETTINGS_TYPE_MAX + 1];
-		if (!telnetpanel_ssh_term(s->telnet_type, telnet_type_default(), type, sizeof type)) {
+		if (!terminal_ssh_term(c->type, telnet_type_default(), type, sizeof type)) {
 			return "The Terminal type cannot be sent (a quote)";
 		}
 		n = snprintf(cmd, sizeof cmd, "AT&S\"41=%s\"\rAT&S\"43=%ux%u\"\rATDS\"%s:%s@%s\"\r", type,
-			(unsigned)screen.cols, (unsigned)TERM_ROWS, s->ssh_user, s->ssh_password, host);
+			(unsigned)screen.cols, (unsigned)TERM_ROWS, c->user, c->password, host);
 		call.ssh = true;
 		dialwatch_init(&call.watch, 2); // the two AT&S answers come first
 	} else
@@ -221,7 +222,7 @@ static const char *telnet_glue_dial(const settings_t *s) {
 	call.dialing = true;
 	call.dialed_ms = to_ms_since_boot(get_absolute_time());
 	snprintf(call.host, sizeof call.host, "%s", host);
-	snprintf(call.type, sizeof call.type, "%s", s->telnet_type);
+	snprintf(call.type, sizeof call.type, "%s", c->type);
 	call.active = true;
 	telnet_glue_apply();
 	telnet_reset(&tn);
@@ -278,7 +279,7 @@ telnet_status_t telnet_glue_status(void) {
 	return tn.seen ? TELNET_STATUS_ACTIVE : TELNET_STATUS_WAITING;
 }
 
-const setupflow_telnet_t telnet_calls = {
+const terminal_calls_t telnet_calls = {
 	.type = telnet_type_default,
 	.call = telnet_glue_call,
 	.dial = telnet_glue_dial,

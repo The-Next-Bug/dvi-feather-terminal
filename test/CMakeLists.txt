@@ -56,9 +56,11 @@ unit_test(palette dvt_screen)
 unit_test(raster dvt_render dvt_ui)
 # The user guide's screenshots and settings tables (docs/guide/gen/docgen.c,
 # run by scripts/docs.sh; bd 1ay): built with the tests, not one of them.
-add_executable(docgen ${CMAKE_CURRENT_LIST_DIR}/../docs/guide/gen/docgen.c diskio_ram.c picture.c)
+add_executable(docgen ${CMAKE_CURRENT_LIST_DIR}/../docs/guide/gen/docgen.c diskio_ram.c picture.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
 target_link_libraries(docgen dvt_ui dvt_term dvt_render dvt_settings dvt_clock dvt_screen)
-target_include_directories(docgen PRIVATE ${SRC} ${SRC}/video ${CMAKE_CURRENT_LIST_DIR})
+target_include_directories(docgen PRIVATE ${SRC} ${SRC}/video ${CMAKE_CURRENT_LIST_DIR}
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
 target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(runner dvt_runner)
@@ -80,20 +82,25 @@ unit_test(vtkeys dvt_term)
 unit_test(blank dvt_input)
 unit_test(keyname dvt_input)
 unit_test(settings dvt_settings)
-unit_test(setup dvt_ui)
+target_sources(test_settings PRIVATE old_record.c)
 unit_test(displayask dvt_ui)
 unit_test(setupflow dvt_ui)
 target_sources(test_setupflow PRIVATE diskio_ram.c)
 unit_test(panel dvt_ui)
 unit_test(bios dvt_bios_ui)
 unit_test(bios_widgets dvt_bios_ui)
+unit_test(bios_line dvt_bios_ui)
+unit_test(bios_dialog dvt_bios_ui)
+# The terminal's set-up config (apps/terminal/terminal_bios.c): its line's uses
+# and the call window.
+unit_test(terminal_bios dvt_ui)
+target_sources(test_terminal_bios PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
+target_include_directories(test_terminal_bios PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
 # The widgets bound to the settings store, keyview's whole config included
 # (its firmware widget brings FatFs: the RAM volumes).
 unit_test(bios_store dvt_bios_ui dvt_ui)
 target_sources(test_bios_store PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c diskio_ram.c)
 target_include_directories(test_bios_store PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
-unit_test(panelrows dvt_ui)
-unit_test(optionpanel dvt_ui)
 unit_test(splash dvt_render)
 unit_test(gfx dvt_gfx)
 unit_test(gfx_lines dvt_gfx)
@@ -111,6 +118,7 @@ target_compile_definitions(test_zmi PRIVATE
   ZMI_FILE="${CMAKE_CURRENT_LIST_DIR}/../build/zimodem/ZIMODEM.ZMI"
   ZMI_C3_FILE="${CMAKE_CURRENT_LIST_DIR}/../build/zimodem-xhc3f/ZIMODEM.ZMI")
 unit_test(record dvt_settings)
+target_sources(test_record PRIVATE old_record.c)
 unit_test(settings_store dvt_settings)
 unit_test(uf2 dvt_settings)
 # Also checks the firmware build/pico2-dvi-sock made, if there is one.
@@ -158,15 +166,23 @@ add_custom_target(demobox_roms
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/rom_gen.py ${CMAKE_BINARY_DIR}/demobox-roms
   VERBATIM)
 add_dependencies(test_demobox demobox_roms)
+# The TRS-80's set-up config (apps/trs80/model4_bios.c, bd o62.8.4): its
+# line's uses, carried over from the old records. dvt_trs80 first, as in the
+# harness.
+unit_test(model4_bios dvt_trs80 dvt_trs80_disks dvt_ui)
+target_sources(test_model4_bios PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_bios.c)
+target_include_directories(test_model4_bios PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
 # The harness (test/harness, bd c0e.10.4): any machine in the shell run by a
 # script; its tests, and the command with the machines' own scripts.
-add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
+add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c old_record.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_bios.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
   TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms" HARNESS_FILES="${CMAKE_CURRENT_LIST_DIR}/harness/files")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
@@ -185,11 +201,20 @@ target_link_libraries(harness harness_lib)
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
+# Set-up's firmware update at 640x480 (bd o62.14), the harness's files for its
+# stand-in UF2s.
+add_test(NAME harness_trs80_update COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-update.txt
+  ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
+# Its Line tab (bd o62.8.4): the RS-232 port and the printer.
+add_test(NAME harness_trs80_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-line.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_terminal_storage COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-storage.txt ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_terminal_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-line.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_keyview COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview.txt ${CMAKE_BINARY_DIR}/harness-out)
 # keyview's set-up on the boards: what each has fitted (bd o62.2); a tour
-# of every tab and sub-pane (bd o62.2.7); its Storage tab (bd o62.4).
-foreach(_b sock frankless tour storage)
+# of every tab and sub-pane (bd o62.2.7); its Storage tab (bd o62.4); its
+# Line tab (bd o62.3) and the Adalogger Feather, without RTS/CTS.
+foreach(_b sock frankless tour storage line adalogger)
   add_test(NAME harness_keyview_${_b}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview-${_b}.txt ${CMAKE_BINARY_DIR}/harness-out)
 endforeach()

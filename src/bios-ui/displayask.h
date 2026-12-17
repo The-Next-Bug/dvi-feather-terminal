@@ -5,8 +5,7 @@
 // in the middle of the screen, "Press any key to keep it", as the monitor may
 // not show the new mode. Without a key in time it is the old one's again.
 // Portable C, host-tested (test_displayask). What keeping and going back mean
-// is its owner's: SET-UP's (setupflow.h), a guest program's settings
-// (optionpanel.h), and the terminal's start with a record of older firmware.
+// is its owner's: set-up's Display widget (w_display.c).
 
 #include <stdbool.h>
 #include <stdint.h>

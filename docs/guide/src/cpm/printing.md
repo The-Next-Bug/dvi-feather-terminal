@@ -1,7 +1,8 @@
 # Printing
 
 <!-- Documents: src/printer/printjob.[ch], apps/terminal/printer_glue.c,
-     src/ui/printpanel.[ch], machine.c's ports 05h/06h and the BIOSes' LIST
+     src/bios-ui/w_line.c (the Line tab's printer rows),
+     apps/terminal/terminal_bios.c (TTY2's uses), machine.c's ports 05h/06h and the BIOSes' LIST
      (src/machine/cpm/bios.asm, cpm3/bnkbios3.asm, mpm/bnkxios.mac). -->
 
 The Z80 machine's printer (LST:) can print over WiFi, through a
@@ -11,38 +12,38 @@ print job gets a fresh connection: the modem's `AT+PRINT` sends it over
 **IPP** to a network printer or a CUPS queue. Printers that only take raw
 TCP (JetDirect, port 9100) can be reached through a CUPS queue.
 
-This works only in CP/M mode, and only while the Printer setting is on.
-While it is on, TTY2 belongs to the printer. CP/M 3's AUX:, CP/M 2.2's
+This works only in CP/M mode, with the line's Mode on the WiFi modem and
+its **Use** set to *TTY2 printer* (set-up's [Line tab](../terminal/setup.md#the-line-tab)).
+Then TTY2 belongs to the printer. CP/M 3's AUX:, CP/M 2.2's
 RDR: and PUN:, and MP/M's console 1 then get no input, and anything they
-send is dropped. With the Printer off, TTY2 is the serial port as before.
+send is dropped. With the use *TTY2 serial port*, TTY2 is the serial port.
 One modem cannot dial in to MP/M and print at the same time.
 
 ## The modem
 
-On a board wired for one (the Frankless), set SET-UP's **Port** to *WiFi
-modem*: the terminal then sets the module up at every start, with the
-network from the Modem panel, and the line is fixed at 921600 baud, 8N1,
+On a board wired for one (the Frankless), set the Line tab's **Mode** to
+*WiFi modem* (its **Modem** *managed*): the terminal then sets the module up
+at every start, with the network from the tab's
+[WiFi network](../platform/setup.md#the-wifi-network) page, and the line is
+fixed at 921600 baud, 8N1,
 RTS/CTS (see [WiFi modem](../terminal/wifi-modem.md); the module and its
 wiring are on the platform's [WiFi modem](../platform/wifi-modem.md)
 page). Nothing needs setting on the module by hand.
 
-A Zimodem on the serial port of another board (or with Port on *Serial*)
-works too, set up by hand: SET-UP's line settings and the modem's must
+A Zimodem on the serial port of another board (the Modem *bare*) works
+too, set up by hand: the Line tab's line settings and the modem's must
 agree, and the modem joins the WiFi once and saves it
 (`ATW"ssid,password"`, then `AT&W`).
 
 Either way the firmware sets the rest per job: it sends `ATE0Q0V1`, so
 echo and quiet settings saved on the modem do not matter.
 
-## The Printer panel
+## The printer's rows
 
-**P** in SET-UP opens it:
+With the use *TTY2 printer*, the Line tab shows the printer's rows under it:
 
-![The Printer panel](../images/generated/printpanel.png)
+![Set-up's Line tab in CP/M mode, the printer chosen](../images/generated/terminal-setup-line-cpm.png)
 
-{{#include ../generated/settings-printer.md}}
-
-- **Printer on TTY2**: off or IPP.
 - **IPP sends**: text uses `AT+PRINTA`, which Zimodem sends as
   `text/plain`; it fixes up CR LF and wraps lines at 80 columns. Raw uses
   `AT+PRINTR`, sent as `application/octet-stream`, for PostScript and for
@@ -51,14 +52,13 @@ echo and quiet settings saved on the modem do not matter.
 - **Job ends after**: how long the Z80 must send nothing before the job is
   closed and goes to the printer. WordStar's background printing pauses
   between pages, so a short time can split a document into several jobs.
-- **Target**: `host:port/path`, for example `192.168.1.10:631/ipp/print`
-  (a CUPS queue: `host:631/printers/NAME`). Type it on the Target row;
-  Backspace takes the last character off.
+- **Printer**: `host:port/path`, for example `192.168.1.10:631/ipp/print`
+  (a CUPS queue: `host:631/printers/NAME`). Type it on its row; Backspace
+  takes the last character off.
+- **Last job**: how the last job went since power-on, once there was one.
+  The [HWINFO](tools/hwinfo.md) tool shows the same as a Printer record.
 
-Return takes the choices back to SET-UP, whose F10 or S saves them; Esc goes
-back without them. The last line says how the last job went since
-power-on. SET-UP's [HWINFO](tools/hwinfo.md) tool shows the same as a
-Printer record.
+They are saved by set-up's F10, and in use as set-up closes.
 
 ## Printing
 
@@ -72,7 +72,7 @@ In CP/M 3, `DEVICE LST:=NULL` turns the printer off until the next cold
 boot, and `DEVICE LST:=LPT` turns it back on. In MP/M II, LST: is shared
 by the consoles in turn.
 
-The status line shows `PRN` while the Printer is on. It is lit while a job
+The status line shows `PRN` while TTY2 is the printer. It is lit while a job
 is being opened, printed or ended, and reads `PRN!` after a job failed.
 
 A job goes like this:
@@ -87,7 +87,7 @@ A job goes like this:
    target. Zimodem answers nothing when it has connected and `ERROR` when
    it could not; the data starts 2 s after the command if no `ERROR` came,
    or at once once the WiFi modem's DCD line says it has connected (the
-   Port setting on the modem).
+   managed modem).
 4. The data goes straight to the modem.
 5. The end, after the idle time without a byte, or after `OUT 05h,01h`
    (see [the ports](reference/ports.md#printer-05h-06h)): the firmware

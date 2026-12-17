@@ -13,7 +13,7 @@ keys.
 - **Alt** with a key sends ESC first (meta).
 - **Tab** 09h, **Esc** 1Bh, **Space** 20h.
 - **Backspace**: BS (08h), Ctrl-Backspace DEL (7Fh); the other way round
-  with DECBKM reset (SET-UP's Backspace sends: DEL).
+  with DECBKM reset (set-up's Backspace sends: DEL).
 - **Return**: CR, or CR LF in New line mode (LNM).
 
 ## VT100 (ANSI mode)
@@ -68,7 +68,7 @@ PC: 8 Up, 2 Down, 4 Left, 6 Right, 7 Home, 1 End, 9 Page Up, 3 Page Down,
 |---|---|
 | F12, Pause | SET-UP (nothing sent) |
 | F11 in CP/M mode | the machine's reset (nothing sent) |
-| F11 in terminal mode | the [Telnet](telnet.md) panel, to dial or hang up (nothing sent) |
+| F11 in terminal mode | the [call window](telnet.md#dialing-f11), to dial or hang up (nothing sent) |
 | any key while the screen is blanked | wakes it (not sent) |
 
 Keys repeat after 0.5 s at about 30 a second.

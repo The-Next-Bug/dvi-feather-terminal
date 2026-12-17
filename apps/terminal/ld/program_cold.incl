@@ -11,3 +11,4 @@
 *dvi_terminal.dir/modem_glue.c.o(.text* .rodata*)
 *dvi_terminal.dir/telnet_glue.c.o(.text* .rodata*)
 *dvi_terminal.dir/status.c.o(.text* .rodata*)
+*dvi_terminal.dir/terminal_bios.c.o(.text* .rodata*)

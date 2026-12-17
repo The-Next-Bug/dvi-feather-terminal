@@ -1,7 +1,8 @@
-# The terminal in terminal mode (apps/terminal; its SET-UP on a made-up
-# board): the panels, saving, the display mode kept and not kept, 132 columns
-# in a mode without room for them and back. Where the TRS-80 has the same,
-# trs80.txt takes the same steps. Run by ctest.
+# The terminal in terminal mode (apps/terminal; its set-up on a made-up
+# board): the set-up frame (F12), saving, the demo, the display mode kept and
+# not kept, 132 columns in a mode without room for them and back. The Line
+# tab and the call window (F11) are terminal-line.txt's. Where the TRS-80 has
+# the same, trs80.txt takes the same steps. Run by ctest.
 machine terminal
 type "hello"
 key return
@@ -9,19 +10,26 @@ expect "hello"
 absent "hhello"
 shot terminal
 
-# A row changed: Escape asks, N drops it, F10 saves it. What was under SET-UP is
-# back, the host's text waits meanwhile
+# F12: the set-up frame (bd o62.5, o62.5.5), over every row but the status
+# line. A row changed: Escape asks, Esc is back, the SET-UP key asks too, N
+# drops it, F10 saves it. What was under set-up is back; the host's text
+# waits meanwhile
 send "\e[20;1HUNDERNEATH\e[5;1H"
 expect "UNDERNEATH"
 key f12
-expect "SET-UP  DVI Terminal on the host"
+expect "DVI Terminal set-up"
 absent "UNDERNEATH"
 send "LATER"
 run 100
 shot terminal-setup
-key down
+key shift+tab 3
+expect "The terminal"
+expect "Z80 speed"
+expect "free running (CP/M mode)"
+key down 5
+expect "Local echo"
 key right
-expect "Not saved yet: F10 or S saves"
+expect "Changed: F10 saves, Esc asks."
 key esc
 expect "Save the changes? Y / N, Esc: back"
 shot terminal-ask
@@ -30,7 +38,7 @@ absent "Save the changes?"
 key f12
 expect "Save the changes?"
 key n
-absent "SET-UP"
+absent "DVI Terminal set-up"
 expect "UNDERNEATH"
 expect "LATER"
 key return
@@ -38,377 +46,340 @@ type "one"
 key return
 absent "oonnee"
 key f12
-key down
+key shift+tab 3
+key down 5
+expect "Local echo"
 key right
-key return
-expect "F10 or S saves and leaves"
+shot terminal-machine
 key f10
-absent "SET-UP"
+absent "DVI Terminal set-up"
 type "two"
 expect "ttwwoo"
 key return
 
-# The SET-UP key leaves without saving, from a panel too
+# The SET-UP key is its Escape: with a change it asks, N drops it
 key f12
-key v
-expect "SET-UP  Video"
-key down 2
+expect "DVI Terminal set-up"
+key tab
+expect "Display mode"
+key down
 key right
+expect "[green]"
 shot terminal-video
 key f12
-absent "SET-UP"
+expect "Save the changes? Y / N, Esc: back"
+key n
+absent "DVI Terminal set-up"
 shot terminal-white
 
-# The Video panel: Escape goes back without its choices, Return with them,
-# SET-UP's F10 or S saves them
+# F10 saves and leaves. The Exit tab restarts the board, and the colors
+# saved come back
 key f12
-key v
-key down 2
+key tab
+key down
 key right
-key esc
-expect "SET-UP  DVI Terminal"
-absent "Not saved"
-key v
-key down 2
-key right
-key return
-expect "Not saved yet"
-key s
-absent "SET-UP"
+key f10
+absent "DVI Terminal set-up"
 shot terminal-green
 key f12
-key r
+key shift+tab
+expect "Restart the board"
+key down 3
+key return
 run 100
 expect "DVI Feather Terminal on the host"
 shot terminal-restarted
 type "two"
 expect "ttwwoo"
+key f12
+key tab
+expect "[green]"
 
 # And back to white
-key f12
-key v
-key down 2
+key down
 key left
-key return
-expect "Not saved yet"
 key esc
+expect "Save the changes?"
 key y
-absent "SET-UP"
+absent "DVI Terminal set-up"
 
-# SET-UP shows the modes as the host set them, and saves those: LNM
+# The host's LNM stays in use until a reset; the power-on one is set-up's
+# New line, on its Machine tab, in use as set-up closes
 send "\e[20h"
-key f12
-absent "Not saved"
-key f10
-key f12
-key r
-run 100
-send "first\nsecond"
+send "\r\nfirst\nsecond"
 expect "second"
 absent " second"
-send "\e[20l"
 key f12
-key f10
+key shift+tab
+key down 3
+key return
+run 100
+expect "DVI Feather Terminal on the host"
 send "\r\nfirst\nthird"
 run 100
 expect " third"
+key f12
+key shift+tab 3
+key down 6
+expect "New line (LNM)"
+key right
+key f10
+absent "DVI Terminal set-up"
+send "\r\nfirst\nfourth"
+run 100
+expect "fourth"
+absent " fourth"
+key f12
+key shift+tab 3
+key down 6
+key left
+key f10
+send "\r\nfirst\nfifth"
+run 100
+expect " fifth"
 
-# The Clock and sound panel: the time, the bell and the chip heard
+# The frame's Clock & Sound tab: the time set at once, the bell heard as its
+# level changes; the bell rings at that level afterwards
 silence 300
 key f12
-key c
-expect "2026-01-01"
+key tab 2
+expect " Clock & Sound "
+expect "[2026-01-01]"
 key down
+key return
 type "1234"
 key return
-expect "Clock set"
-key c
 expect "12:34:"
 run 60000
 expect "12:35:"
-key down 5
+key end
+key up 3
+expect "Bell"
 key right
 tone 1000 200
 run 300
 silence 300
-key down
-key right
-tone 523 400
-key esc
-expect "SET-UP  DVI Terminal"
-run 1000
-silence 300
-key esc
+key f10
+absent "DVI Terminal set-up"
 send "\a"
 tone 1000 200
 
-# The Printer panel
+# The firmware update, on the frame's Exit tab: no card, no file
 key f12
-key p
-expect "Last job: no job yet"
-key down 3
-type "10.0.0.9:631/ipp/print"
-key return
-expect "Not saved yet"
-key p
-expect "10.0.0.9:631/ipp/print"
+key shift+tab
+expect "Update the firmware"
 key esc
-key esc
-key n
-key f12
-key p
-absent "10.0.0.9"
-key esc
-key esc
+absent "DVI Terminal set-up"
 
-# A call: F11 at the host, and back to the terminal; N from SET-UP
-key f11
-expect "SET-UP  Telnet"
-key esc
-absent "SET-UP"
-key f11
-key return
-expect "SET-UP  Telnet"
-type "bbs.example:23"
-key return
-expect "Save the changes before dialing? Y / N"
-absent "ATD"
-key esc
-expect "SET-UP  Telnet"
-expect "bbs.example:23"
-key return
-key n
-absent "SET-UP"
-wait "ATD" 100
-expect "bbs.example:23"
-key f11
-key return
-absent "SET-UP"
-# N saved nothing; Y does. Where it cannot be dialed the panel is back
-key f11
-expect "Host               "
-type "bbs!"
-key return
-key n
-expect "Not that host"
-expect "bbs!"
-key backspace 4
-type "bbs.example:24"
-key return
-key y
-absent "SET-UP"
-wait "example:24" 100
+# The demo, the Exit tab's last row: its tune and both widths; then the
+# frame again, and the terminal cleared after it
 key f12
-key n
-shot terminal-call
+key shift+tab
+key end
+expect "Show the demo screen"
 key return
-expect "Hanging up"
-key n
-expect "bbs.example:24"
-key down 2
-key return
-absent "SET-UP"
-key f11
-key return
-absent "SET-UP"
-# Kept only by Return: opened with F11 it leaves by way of the question
-key f11
-key down 4
-key up
-key space
-key return
-expect "Save the changes? Y / N, Esc: back"
-key n
-absent "SET-UP"
-
-# The firmware update: no card, no file
-key f12
-key u
-expect "none found (the host)"
-key a
-expect "SET-UP  DVI Terminal"
-key esc
-card
-key f12
-key u
-expect "No FIRMWARE.UF2 to install"
-key esc
-key esc
-
-# The demo, its tune and both widths; the terminal is cleared after it
-key f12
-key t
 expect "80 x 24 demo"
-expect "any key: back to SET-UP"
+expect "any key: back to set-up"
 tone 659 1000
 run 5000
 expect "132 x 24 demo"
 shot terminal-demo
 key f12
-expect "SET-UP  DVI Terminal"
+expect "DVI Terminal set-up"
 absent "demo |"
 silence 300
 key esc
 run 100
+absent "DVI Terminal set-up"
 expect "80 x 24"
 
 # Opened by the host, whose bytes are the keys
 send "\e[?999~"
-expect "SET-UP  DVI Terminal"
-send "v"
-expect "SET-UP  Video"
+expect "DVI Terminal set-up"
 send "\e"
 run 200
-expect "SET-UP  DVI Terminal"
-send "\e[B\e[Ds"
-absent "SET-UP"
+absent "DVI Terminal set-up"
+send "\e[?999~"
+expect "DVI Terminal set-up"
+send "\e[Z\e[Z\e[Z\e[B\e[B\e[B\e[B\e[B\e[D\e[21~"
+run 200
+absent "DVI Terminal set-up"
 type "one"
 absent "oonnee"
 
-# 132 columns, without a restart; the alternate screen under SET-UP there
-# has no room to be kept
+# 132 columns, the frame's Machine tab: set at once (the screen cleared, as
+# DECCOLM), back if left unsaved; the alternate screen under set-up there has
+# no room to be kept
+send "\e[2J\e[24;1HBELOW THE FRAME"
 key f12
-key v
+key shift+tab 3
+expect "The terminal"
+expect "Columns"
+expect "[80]"
 key down
 key right
+expect "[132]"
+expect "132 x 24"
+key esc
+expect "Save the changes?"
+key n
+absent "DVI Terminal set-up"
+expect "80 x 24"
+absent "BELOW THE FRAME"
+
+# Columns as edited, not saved yet, stand through a new Display mode with
+# room for them: the mode's try showed 80 (user, 2026-12-17)
+key f12
+key shift+tab 3
+key down
+key right
+expect "[132]"
+expect "1024x600  132 x 24"
+key shift+tab 4
+expect "[1024x600]"
+key right
 key return
+expect "800x600  132 x 24"
+expect "Press any key to keep it"
+key return
+absent "Press any key"
+expect "800x600  132 x 24"
+key esc
+expect "Save the changes?"
+key n
+absent "DVI Terminal set-up"
+expect "1024x600  80 x 24"
+key f12
+key shift+tab 3
+key down
+key right
+expect "[132]"
+shot terminal-columns
 key f10
 run 100
-absent "SET-UP"
+absent "DVI Terminal set-up"
 expect "132 x 24"
 send "MAIN\e[?1049h\e[20;1HALTERNATE"
 key f12
-expect "SET-UP  DVI Terminal"
+expect "DVI Terminal set-up"
 key esc
-absent "SET-UP"
+absent "DVI Terminal set-up"
 absent "ALTERNATE"
 send "\e[?1049l"
 expect "MAIN"
 shot terminal-132
 
-# A display mode is kept only by a key: without one the old one is back, and
-# the panel with its other choices. Nothing restarts, and the screen stays
+# A display mode with room for 80 columns only: the first 80 of the 132 shown
+# while the frame is open, without clearing. Return shows the mode Left or
+# Right picked; without a key the old one is back
 send "\e[2J\e[1;1HTOP LEFT\e[1;123HTOP RIGHT\e[20;1HUNDER LEFT\e[20;121HUNDER RIGHT"
 run 100
 key f12
-key v
-key right
-expect "Return changes to it"
-key down 2
-key right
-key return
-expect "800x600  132 x 24"
-expect "Display: 800x600"
-expect "Press any key to keep it."
-expect "Back to 1024x600 in 20 s"
-expect "TOP LEFT"
-expect "TOP RIGHT"
-absent "SET-UP"
-shot terminal-mode
-run 19000
-expect "in  1 s"
-run 1500
-expect "1024x600  132 x 24"
-absent "Press any key"
-expect "SET-UP  Video"
-expect "No key came: back in the display mode before"
-expect "< 1024x600 >"
-shot terminal-mode-back
-
-# The same in a mode with 80 columns only: the others come back. Kept, it is
-# not saved yet: leaving without saving goes back too
-key up 2
+key tab
+expect "[1024x600]"
 key right 2
+expect "1024x600  132 x 24"
 key return
 expect "640x480  80 x 24"
-expect "Display: 640x480"
-expect "TOP LEFT"
-absent "TOP RIGHT"
+expect "Press any key to keep it"
+shot terminal-mode
 run 20500
 expect "1024x600  132 x 24"
-expect "TOP RIGHT"
-key right 2
-key return
-key f12
-run 100
-expect "640x480  80 x 24"
-expect "Not saved yet"
-expect "SET-UP  DVI Terminal"
+absent "Press any key"
+expect "[1024x600]"
+shot terminal-mode-back
 key esc
-expect "640x480  80 x 24"
-key n
-absent "SET-UP"
-expect "1024x600  132 x 24"
+absent "DVI Terminal set-up"
 expect "TOP LEFT"
 expect "TOP RIGHT"
 expect "UNDER LEFT"
 expect "UNDER RIGHT"
-shot terminal-mode-left
 
-# Kept and saved, at 132 columns in both without clearing the screen
+# Kept by a key, but not saved: leaving without saving goes back, the screen
+# as it was
 key f12
-key v
-key right
-key return
-expect "Display: 800x600"
-key esc
-run 100
-expect "Not saved yet"
-key s
-run 100
-absent "SET-UP"
-expect "800x600  132 x 24"
-expect "TOP RIGHT"
-expect "UNDER RIGHT"
-key f12
-key r
-run 100
-expect "800x600  132 x 24"
-key f12
-key v
-key left
-key return
-key a
-run 100
-key s
-run 100
-expect "1024x600  132 x 24"
-
-# Kept and saved: 80 columns only in this one, the saved 132 stand
-key f12
-key v
+key tab
 key right 2
 key return
-expect "Display: 640x480"
-key a
-run 100
+key return
 expect "640x480  80 x 24"
 absent "Press any key"
-key s
+key esc
+expect "Save the changes?"
+key n
+absent "DVI Terminal set-up"
+expect "1024x600  132 x 24"
+expect "TOP RIGHT"
+expect "UNDER RIGHT"
+shot terminal-mode-left
+
+# Kept and saved: 80 columns only in this one, the saved 132 stand. The host's
+# DECCOLM cannot widen it; Columns says why
+key f12
+key tab
+key right 2
+key return
+key return
+key f10
 run 100
-absent "SET-UP"
+absent "DVI Terminal set-up"
 expect "640x480  80 x 24"
 send "\e[?3h"
 run 100
 expect "640x480  80 x 24"
 key f12
-key v
-expect "80  (640x480)"
+key shift+tab 3
+expect "Columns"
+expect "640x480"
 shot terminal-640x480
-key esc
-key r
+key tab 2
+expect "Restart the board"
+key down 3
+key return
 run 100
+expect "DVI Feather Terminal on the host"
 expect "640x480  80 x 24"
 
 # And back: 132 again
 key f12
-key v
+key tab
 key left 2
 key return
-expect "Display: 1024x600"
-key f12
+key return
+expect "1024x600"
+key f10
 run 100
-key s
-run 100
-absent "SET-UP"
+absent "DVI Terminal set-up"
 expect "1024x600  132 x 24"
+
+# Clear all saved settings (the Exit tab's, asked twice) erases every record
+# and restarts: with nothing saved anywhere set-up opens first, saying so,
+# at each start until a save
+key f12
+key shift+tab
+key down 4
+expect "Clear all saved settings"
+key return
+key y
+key y
+run 100
+expect "DVI Terminal set-up"
+expect "No settings saved yet: set them up and save (F10)."
+shot terminal-first
+key esc
+absent "DVI Terminal set-up"
+key f12
+key shift+tab
+key down 3
+key return
+run 100
+expect "No settings saved yet"
+key f10
+absent "DVI Terminal set-up"
+key f12
+key shift+tab
+key down 3
+key return
+run 100
+expect "DVI Feather Terminal on the host"
+absent "DVI Terminal set-up"

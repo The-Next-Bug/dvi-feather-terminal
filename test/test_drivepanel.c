@@ -1,6 +1,7 @@
-// The mount panel (src/ui/drivepanel.h) for a machine that is not the CP/M
-// one: drives of two kinds with labels of their own, a fixed one, and new
-// blank disks. test_machine covers it in CP/M mode.
+// The drives' logic (src/ui/drivepanel.h) for a machine that is not the
+// CP/M one: drives of two kinds with labels of their own, a fixed one, and
+// new blank disks. test_machine covers it in CP/M mode; the Storage widget
+// over it, the harness's storage scripts.
 
 #include <stdio.h>
 #include <string.h>
@@ -33,8 +34,7 @@ static const drives_config_t config = {
 	.geometry = geometry,
 	.slots = slots,
 };
-static const drivepanel_program_t text = {.drives_title = "The PC's drives", .disks_title = "The PC's disks",
-	.no_disks = "None yet: N makes one"};
+static const drivepanel_program_t program = {0}; // no built-in disks, no card hooks
 
 static FATFS fs;
 static uint8_t buf[4096];
@@ -55,103 +55,48 @@ static void card(bool images) {
 		CHECK_EQ(drives_create("C", HARD, buf, sizeof buf, NULL, NULL), DRIVES_OK);
 	}
 	drives_load_config();
-	drivepanel_open(&p, &text);
-}
-
-static drivepanel_action_t keys(const char *k) {
-	drivepanel_action_t last = DRIVEPANEL_NONE;
-	for (; *k; ++k) {
-		drivepanel_action_t a = drivepanel_input(&p, (uint8_t)*k, 0);
-		last = a != DRIVEPANEL_NONE ? a : last;
-	}
-	return last;
-}
-
-static bool find_in_row(unsigned row, const char *want, bool quiet) {
-	static screen_t s;
-	screen_init(&s, 80, 0x3f, 0);
-	drivepanel_draw(&p, &s, 0, 0x3f, 0, 0x0c);
-	char line[81] = "";
-	for (unsigned c = 0; c < 80; ++c) {
-		line[c] = (char)screen_glyph(&s, c, row);
-	}
-	bool found = strstr(line, want) != NULL;
-	if (!found && !quiet) {
-		fprintf(stderr, "row %u: no \"%s\" in \"%s\"\n", row, want, line);
-	}
-	return found;
-}
-
-static bool row_has(unsigned row, const char *want) {
-	return find_in_row(row, want, false);
-}
-
-static bool row_has_quiet(unsigned row, const char *want) {
-	return find_in_row(row, want, true);
+	drivepanel_open(&p, &program);
 }
 
 static const char *choice(unsigned d) {
 	return p.choice[d] < 0 ? "" : p.images[p.choice[d]];
 }
 
-#define DOWN "\x1b[B"
-#define RIGHT "\x1b[C"
-
 // Only the disks a drive takes are offered; a fixed drive's change says
 // that the machine restarts.
 static void test_kinds(void) {
 	card(true);
-	CHECK(row_has(0, "The PC's drives"));
-	CHECK(row_has(2, "A:   < DOS      > 360 KB floppy"));
-	CHECK(row_has(4, "HD0: < none     >"));
-	CHECK(row_has(5, "   ")); // no fourth drive
-	CHECK_EQ(keys(DOWN RIGHT), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.drive, 1);
+	CHECK(strcmp(choice(0), "DOS") == 0);
+	CHECK(strcmp(choice(2), "") == 0);
+	drivepanel_step_drive(&p, 1, 1);
 	CHECK(strcmp(choice(1), "WORK") == 0); // not C, nor DOS, in A:
-	CHECK(row_has(3, "360 KB floppy  (changed)"));
-	keys(RIGHT);
+	drivepanel_step_drive(&p, 1, 1);
 	CHECK(strcmp(choice(1), "") == 0);
-	keys(RIGHT);
+	drivepanel_step_drive(&p, 1, 1);
 	bool failed;
-	CHECK_EQ(keys("\r"), DRIVEPANEL_APPLY);
 	CHECK_EQ(drivepanel_apply(&p, &failed), 1);
 	CHECK(!failed && !p.restart);
 	CHECK(strcmp(drives_name(1), "WORK") == 0);
 
-	drivepanel_open(&p, &text);
-	keys(DOWN DOWN RIGHT);
-	CHECK_EQ(p.drive, 2);
+	drivepanel_open(&p, &program);
+	drivepanel_step_drive(&p, 2, 1);
 	CHECK(strcmp(choice(2), "C") == 0);
-	CHECK(row_has(4, "10 MB hard disk  (changed: restarts the machine)"));
 	CHECK_EQ(drivepanel_apply(&p, &failed), 1);
 	CHECK(!failed && p.restart);
 	CHECK(strcmp(drives_name(drives_of_unit(0x80)), "C") == 0);
-	// Down from the last drive: the Set row, then A:.
-	CHECK_EQ(keys(DOWN), DRIVEPANEL_REDRAW);
-	CHECK(p.on_set);
-	keys(DOWN);
-	CHECK(!p.on_set && p.drive == 0);
-	keys("\x1b[A\x1b[A");
-	CHECK(!p.on_set && p.drive == 2);
 
 	// Nothing changed: no restart.
-	drivepanel_open(&p, &text);
+	drivepanel_open(&p, &program);
 	CHECK_EQ(drivepanel_apply(&p, &failed), 0);
 	CHECK(!p.restart);
 	CHECK(drives_load_config());
 	CHECK(strcmp(drives_name(2), "C") == 0);
 
-	// The Disks page names the drives as the machine does.
-	keys("\t");
-	CHECK(row_has(0, "The PC's disks"));
-	CHECK(row_has(1, "3 disks in /PC"));
-	CHECK(row_has(2, "mounted on HD0:"));
-
 	// A set written by hand with a disk in the wrong kind of drive.
 	char images[DRIVES][DRIVES_NAME_MAX + 1] = {"C", "DOS", ""};
 	CHECK(drives_set_write("WRONG", images));
-	drivepanel_open(&p, &text);
-	keys("\x1b[A" RIGHT);
+	drivepanel_open(&p, &program);
+	drivepanel_step_set(&p, 1);
 	CHECK(p.message && strcmp(p.message, "1 of WRONG's disks is for another kind of drive") == 0);
 	CHECK(strcmp(choice(0), "") == 0 && strcmp(choice(1), "DOS") == 0);
 }
@@ -167,64 +112,46 @@ static void count_busy(void) {
 	++busy_calls;
 }
 
-// N on the Disks page: a name, a format, a blank disk.
+// Make a blank disk name of format.
+static void make(const char *name, drives_format_t format, const drivepanel_progress_t *progress) {
+	strcpy(p.name, name);
+	p.new_format = format;
+	drivepanel_create_disk(&p, progress);
+}
+
+// A blank disk: its name, its format.
 static void test_new_disk(void) {
 	static const drivepanel_progress_t progress = {count_busy, count_show};
 	card(false);
-	CHECK(p.disks_page); // nothing to mount
-	CHECK_EQ(keys("i"), DRIVEPANEL_NONE); // this program has no built-in disks, and leaves the card alone
-	CHECK_EQ(keys("f"), DRIVEPANEL_NONE);
-	CHECK(!row_has_quiet(DRIVEPANEL_ROWS - 2, "install"));
-	CHECK(row_has(1, "None yet: N makes one"));
-	CHECK_EQ(keys("n"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(keys("\r"), DRIVEPANEL_REDRAW); // no name
-	CHECK(row_has(DRIVEPANEL_ROWS - 5, "A disk's name is 1-8 letters and digits"));
-	CHECK_EQ(keys("new1"), DRIVEPANEL_REDRAW);
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "Name of the new disk: NEW1_"));
-	CHECK_EQ(keys("\r"), DRIVEPANEL_REDRAW);
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "NEW1: < 360 KB floppy >"));
-	keys(RIGHT);
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "NEW1: < 10 MB hard disk >"));
-	keys(RIGHT);
-	CHECK_EQ(p.new_format, FLOPPY); // round
-	keys("\x1b[D");
-	CHECK_EQ(p.new_format, HARD);
-	CHECK_EQ(keys(" \r"), DRIVEPANEL_CREATE_DISK);
-	drivepanel_create_disk(&p, &progress);
+	CHECK_EQ(p.n_images, 0);
+	make("NEW1", FLOPPY, &progress);
 	CHECK_EQ(busy_calls, 360 / 4);
 	CHECK(shown > 50 && shown <= 101);
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "Made NEW1, a blank 360 KB floppy"));
+	CHECK(p.message && strcmp(p.message, "Made NEW1, a blank 360 KB floppy") == 0);
 	CHECK_EQ(drives_image_format("NEW1"), FLOPPY);
-	CHECK(row_has(2, "< NEW1     > 360 KB floppy"));
+	CHECK_EQ(p.n_images, 1);
 	CHECK_EQ(p.disk, 0);
 
 	// Refused: a name taken, the scratch buffer in use, a full card.
 	static const drivepanel_progress_t quiet = {NULL, NULL};
-	CHECK_EQ(keys("nnew1\r\r"), DRIVEPANEL_CREATE_DISK);
-	drivepanel_create_disk(&p, &quiet);
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "Not made: NEW1 is taken"));
+	make("NEW1", FLOPPY, &quiet);
+	CHECK(p.message && strcmp(p.message, "Not made: NEW1 is taken") == 0);
 	uint8_t *held = scratch_acquire();
-	CHECK_EQ(keys("nnew2\r\r"), DRIVEPANEL_CREATE_DISK);
-	drivepanel_create_disk(&p, &quiet);
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "Not made: busy"));
+	make("NEW2", FLOPPY, &quiet);
+	CHECK(p.message && strcmp(p.message, "Not made: busy") == 0);
 	scratch_release(held);
 	for (unsigned i = 0; i < 7; ++i) {
-		char k[8];
-		snprintf(k, sizeof k, "nh%u\r \r", i);
-		CHECK_EQ(keys(k), DRIVEPANEL_CREATE_DISK);
-		drivepanel_create_disk(&p, &quiet);
+		char name[8];
+		snprintf(name, sizeof name, "H%u", i);
+		make(name, HARD, &quiet);
 	}
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "Not made: H6 could not be written (card full?)"));
+	CHECK(p.message && strcmp(p.message, "Not made: H6 could not be written (card full?)") == 0);
 	CHECK_EQ(drives_image_format("H6"), DRIVES_NONE); // and nothing left of it
 	CHECK_EQ(p.n_images, 7);
-
-	// Esc cancels at the format too.
-	keys("nnew3\r\x1b");
-	CHECK_EQ(drivepanel_tick(&p, DRIVEPANEL_ESC_TIMEOUT_MS), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_NONE);
 }
 
-// DMK images: what their headers say, W, and the disks N makes.
+// DMK images: what their headers say, their write protection, and the
+// disks made.
 static void test_dmk(void) {
 	static const drives_geometry_t geometry[] = {
 		DRIVES_DMK_GEOMETRY("40 tracks, 1 side", "40x1", 40, 1),
@@ -234,27 +161,23 @@ static void test_dmk(void) {
 		.geometry = geometry, .slots = slots};
 	static const drivepanel_progress_t quiet = {NULL, NULL};
 	card(false);
-	CHECK_EQ(keys("w"), DRIVEPANEL_NONE); // flat images have none
+	CHECK(!drives_can_protect()); // flat images have none
 	drives_init(&dmks);
-	drivepanel_open(&p, &text);
-	CHECK_EQ(keys("w"), DRIVEPANEL_NONE); // no disk
-	CHECK_EQ(keys("nwork\r" RIGHT "\r"), DRIVEPANEL_CREATE_DISK);
+	CHECK(drives_can_protect());
+	drivepanel_open(&p, &program);
+	strcpy(p.name, "WORK");
+	p.new_format = 2;
 	CHECK(drivepanel_run(&p, DRIVEPANEL_CREATE_DISK, &quiet));
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "Made WORK, a blank disk of 80 tracks, 2 sides"));
+	CHECK(p.message && strcmp(p.message, "Made WORK, a blank disk of 80 tracks, 2 sides") == 0);
 	CHECK_EQ(drives_mount(0, "WORK"), DRIVES_OK);
-	drivepanel_open(&p, &text);
-	keys("\t");
-	CHECK(row_has(2, "< WORK     > 80 tracks, 2 sides, blank mounted on A:"));
-	CHECK(row_has(DRIVEPANEL_ROWS - 2, "N new disk   W protect"));
-	CHECK_EQ(keys("w"), DRIVEPANEL_PROTECT_DISK);
+	drivepanel_open(&p, &program);
+	CHECK(!(p.formats[p.disk] & DRIVES_DMK_PROTECTED));
 	CHECK(drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet));
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "WORK is write protected"));
-	CHECK(row_has(2, "80 tracks, 2 sides, blank, protected mounted on A:"));
-	keys("\t");
-	CHECK(row_has(2, "A:   < WORK     > 80 tracks, 2 sides, blank, protected"));
-	keys("\tw");
+	CHECK(p.message && strcmp(p.message, "WORK is write protected") == 0);
+	CHECK(p.formats[p.disk] & DRIVES_DMK_PROTECTED);
 	CHECK(drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet));
-	CHECK(row_has(DRIVEPANEL_ROWS - 4, "WORK can be written to"));
+	CHECK(p.message && strcmp(p.message, "WORK can be written to") == 0);
+	CHECK(!(p.formats[p.disk] & DRIVES_DMK_PROTECTED));
 }
 
 int main(void) {

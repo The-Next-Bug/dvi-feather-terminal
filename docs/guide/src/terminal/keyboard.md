@@ -12,7 +12,7 @@ The keys (US layout) send what a VT100 sends; the full tables are in
   first (meta).
 - **Return** sends CR (CR LF with New line mode, LNM, on).
 - **Backspace** sends BS and Ctrl-Backspace DEL, or the other way round
-  (SET-UP's Backspace sends, or the host's DECBKM).
+  (set-up's Backspace sends, or the host's DECBKM).
 - The **cursor keys** follow the cursor key mode (DECCKM): `ESC [ A` or
   `ESC O A`.
 - **F1-F4** are PF1-PF4 (`ESC O P` to `ESC O S`).
@@ -29,7 +29,7 @@ Keys with a special meaning:
 | Key | Action |
 |---|---|
 | **F12**, **Pause** | open [SET-UP](setup.md) (nothing is sent) |
-| **F11** | in CP/M mode: reset the Z80 machine; in terminal mode the [Telnet](telnet.md) panel, to dial a host through a WiFi modem or hang up (it sends nothing) |
+| **F11** | in CP/M mode: reset the Z80 machine; in terminal mode the [call window](telnet.md#dialing-f11), to dial a host through a WiFi modem or hang up (it sends nothing) |
 | any key while the screen is blanked | wakes it (not sent) |
 
 In VT52 mode and on the ADM-3A the keys send what those terminals send
@@ -39,6 +39,6 @@ always gets the VT100's keys.
 ## Checking a keyboard
 
 The [status line](status-line.md) shows `kbd` while a keyboard is
-attached. Its **debug serial** choice (SET-UP's Status line) also shows
+attached. Its **debug serial** choice (the Status line on set-up's Display tab) also shows
 the last key sent (`key ESC [A`, `key ^C`, ...), so a keyboard can be
 checked without a host.

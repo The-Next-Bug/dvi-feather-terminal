@@ -42,7 +42,7 @@ Good places to start:
 |---|---|
 | [Introduction](docs/guide/src/introduction.md) | what the platform and the machines do |
 | [Boards](docs/guide/src/start/boards.md), [Flashing](docs/guide/src/start/flashing.md) | supported boards, their pins, and installing a release |
-| [The platform](docs/guide/src/platform/index.md) | displays, keyboard, SD card and sticks, serial port, drives panel, firmware updates, troubleshooting |
+| [The platform](docs/guide/src/platform/index.md) | displays, keyboard, SD card and sticks, serial port, drives and disks, firmware updates, troubleshooting |
 | [The Z80 CP/M machine](docs/guide/src/cpm/overview.md) | the CP/M machine; [terminal mode](docs/guide/src/terminal/index.md) and [SET-UP](docs/guide/src/terminal/setup.md) are in its chapter |
 | [The TRS-80 Model 4](docs/guide/src/trs80/overview.md) | the TRS-80 firmware |
 | [Building from source](docs/guide/src/hacking/building.md) | toolchain, scripts and build options |

@@ -9,6 +9,7 @@
 // record) sees the values in use. Cold code (ld/), from the main loop.
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "bios.h"
@@ -27,6 +28,9 @@ typedef struct {
 	// The USB log's card (system_set_usb_log's fs and mount); NULL: none.
 	FATFS *log_fs;
 	bool log_mount;
+	// Its printer's last job as a line into text, for the Line widget; false
+	// (or NULL): none yet, or it does not print.
+	bool (*print_job)(char *text, size_t n);
 } system_bios_t;
 
 // The program's (kept), its settings' blanking and USB log then applied: so

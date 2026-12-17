@@ -11,11 +11,14 @@ pages in this part are about that platform, whichever firmware runs:
 - **The TRS-80 firmware** (`dvi-trs80-<version>.zip`): the
   [TRS-80 Model 4](../trs80/overview.md).
 
-[Firmware updates](firmware-update.md) change from one to the other; each
-keeps its settings in its own part of the flash.
+[Firmware updates](firmware-update.md) change from one to the other; the
+board's settings ([set-up](setup.md)'s) are shared by both, and each keeps
+its own beside them.
 
 What the platform gives every firmware:
 
+- [Set-up](setup.md): the settings screen every firmware shares, and the
+  record in flash that keeps them;
 - [Displays](displays.md): the DVI output's modes, blanking, and the
   graphics a machine's picture is made with;
 - [USB keyboards and hubs](keyboard.md): connecting a keyboard and its
@@ -25,7 +28,7 @@ What the platform gives every firmware:
 - [The serial port](serial.md): wiring a host or a USB-serial adapter;
 - [WiFi modem](wifi-modem.md): the ESP module on the serial port, its
   wiring and its Zimodem build;
-- [The drives panel](drives.md): putting disk images into a machine's
+- [Drives and disks](drives.md): putting disk images into a machine's
   drives, making and deleting them, drive sets, formatting the card;
 - [ROMs](roms.md): a machine's ROM files and the panel that chooses them;
 - [Firmware updates](firmware-update.md) from the card or a stick;

@@ -6,26 +6,35 @@ mode 640x480
 card model4.rom=MODEL4.ROM
 disk 1 COPY 40x1
 
-# The built-in disks: installing them puts LS-DOS in drive 0
+# The built-in disks, installed by set-up's Storage tab (The card), put
+# LS-DOS in drive 0
 key return
 # Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
 expect "No settings saved yet"
 key esc
 wait "Cass ?" 3000
 hold ctrl+alt+del 2100
-key d
-key tab
-key i
+key b
+key tab 4
+expect "Drives and ROMs"
+key end
+key return
+expect "Install the built-in disks"
+key return
 run 2000
 expect "Installed: 3 disks written, 0 already there"
 key esc
-# Now LDOS
-key d
+expect "Drive 0                  [LSDOS]"
+# Now LDOS, put in drive 0, then the menu's W resets the machine
+key home
+key down
 key left
+expect "Drive 0                  [LDOS] *"
 key return
-run 200
-expect "0: < LDOS "
+expect "Drive 0                  [LDOS]"
 key esc
+absent "TRS-80 set-up"
+hold ctrl+alt+del 2100
 key w
 wait "Date ?" 6000
 run 200
@@ -68,21 +77,25 @@ key return
 wait "Backup complete" 120000
 run 1000
 
-# The copy in drive 0, where LDOS was
+# The copy in drive 0, where LDOS was, by the Storage tab's drive rows; the
+# menu's W resets the machine
 hold ctrl+alt+del 2100
-key d
-key down
+key b
+key tab 4
+key home
+key down 2
 key left
-key return
-run 200
-expect "1: < none "
+expect "Drive 1                  [none] *"
+key up
 key left 2
+expect "Drive 0                  [COPY] *"
 key return
-run 200
-expect "0: < COPY "
-expect "40 tracks, 1 side, DD"
+expect "Drive 0                  [COPY]"
+expect "Drive 1                  [none]"
 shot trs80-ldos-drives
 key esc
+absent "TRS-80 set-up"
+hold ctrl+alt+del 2100
 key w
 wait "Time ?" 8000 # it remembers the date
 run 200

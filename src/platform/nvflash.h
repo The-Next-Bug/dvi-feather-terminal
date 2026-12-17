@@ -25,18 +25,11 @@
 #define NVFLASH_PAIR_TRS80 2
 // Every firmware's: the settings store's DVTB record (settings_store.h, bd
 // o62.7.3), read and written by all of them. Pairs 0-2 hold the old records
-// (DVTS, a program's own) of the firmwares still keeping settings there, until
-// each has moved to the store; they are then retired, never reused (bd
-// o62.12.2).
+// (the terminal's DVTS, gfxtest's and the TRS-80's own) that releases up to
+// v0.20.3 saved: read once for an upgrade (the terminal's and the TRS-80's),
+// never written, erased by set-up's Clear all, never reused (bd o62.12.2).
 #define NVFLASH_PAIR_SETTINGS 3
 #define NVFLASH_PAIRS 4
-// What nvflash_write programs: the settings record, two flash pages with
-// the WiFi modem mode (its network in the second), else one.
-#if WIFI_MODEM
-#define NVFLASH_RECORD_SIZE 512
-#else
-#define NVFLASH_RECORD_SIZE 256
-#endif
 #define NVFLASH_SECTOR_SIZE 4096u
 // Where a pair starts, and the lowest one, from the start of flash.
 #define NVFLASH_OFFSET(pair) \
@@ -56,15 +49,13 @@ void nvflash_retime(void);
 bool nvflash_quad(void);
 uint32_t nvflash_read_hz(void);
 
-// Sector i of a pair (a record is its first NVFLASH_RECORD_SIZE bytes).
+// Sector i of a pair (a record is at its start).
 const uint8_t *nvflash_sector(unsigned pair, unsigned i);
 
-// Erase sector i of a pair and program record (in RAM: the ROM reads it while the
-// flash is out of XIP mode) to its start. Returns whether it reads back
-// correctly.
-bool nvflash_write(unsigned pair, unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]);
-// The same for a record of len bytes (whole pages, at most a sector): the
-// settings store's (1 KB, settings_store.h).
+// Erase sector i of a pair and program a record of len bytes (whole pages,
+// at most a sector: the settings store's 1 KB, settings_store.h) to its
+// start, from RAM (the ROM reads it while the flash is out of XIP mode).
+// Returns whether it reads back correctly.
 bool nvflash_write_len(unsigned pair, unsigned i, const uint8_t *record, uint32_t len);
 
 // Raw access for the firmware update (fwupdate.c), at offsets from the

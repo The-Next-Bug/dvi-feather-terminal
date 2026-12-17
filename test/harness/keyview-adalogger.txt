@@ -1,0 +1,30 @@
+# keyview's set-up on the Adalogger Feather (bd o62.3.1): its RTC takes the
+# pins RTS/CTS would, so the Line's Flow control does not offer it; no
+# managed modem; no DAC (no Sound).
+machine keyview
+board adalogger
+
+key return
+expect "No settings saved yet"
+key esc
+expect "keyview: USB key events on the host"
+hold ctrl+alt+del 2100
+expect "PCF8523"
+key tab 2
+expect " Clock & Sound "
+absent "Sound DAC"
+key tab
+expect "Serial line"
+key down 3
+expect "Flow control             [none]"
+key right
+expect "Flow control             [XON/XOFF]"
+key right
+expect "Flow control             [none]"
+key up 3
+key right
+expect "Modem                    bare (no managed modem)"
+shot keyview-adalogger-line
+key esc
+key n
+absent "keyview set-up"

@@ -12,26 +12,30 @@ key return
 expect "No settings saved yet"
 key esc
 wait "Cass ?" 3000
+# The built-in disks, installed by set-up's Storage tab (The card)
 hold ctrl+alt+del 2100
-key d
-key i
+key b
+key tab 4
+key end
+key return
+expect "Install the built-in disks"
+key return
 run 3000
 expect "Installed: 3 disks written, 0 already there"
-expect "< GAMES    > 80 tracks, 2 sides, DD"
 key esc
-# LDOS in drive 0 instead of LS-DOS, GAMES in drive 1
-key d
-key left
+# The set GAMES Install wrote: LDOS in drive 0 instead of LS-DOS, GAMES in
+# drive 1; the menu's W resets the machine
+key home
+key right
+expect "Set                      [GAMES] *"
+expect "Drive 0                  [LDOS] *"
+expect "Drive 1                  [GAMES] *"
 key return
-run 200
-key down
-key left
-key left
-key return
-run 200
-expect "0: < LDOS "
-expect "1: < GAMES    > 80 tracks, 2 sides, DD"
+expect "Set                      [GAMES]"
+absent "] *"
 key esc
+absent "TRS-80 set-up"
+hold ctrl+alt+del 2100
 key w
 wait "Date ?" 6000
 run 200

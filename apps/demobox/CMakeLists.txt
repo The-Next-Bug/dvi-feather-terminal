@@ -1,6 +1,7 @@
 # demobox (bd c0e.10.3): a made-up machine (demobox.c, portable: the tests
 # build it too) in the platform's shell, for development: its disks, reset,
-# cold boot and the screen for a missing ROM on a board. Not in the default
+# cold boot and the screen for a missing ROM on a board, with set-up (its
+# Storage and Machine tabs, bd o62.12.1). Not in the default
 # build (EXTRA): PROGRAMS=demobox scripts/build.sh; not in the release ZIP.
 # Its ROMs, to be copied to /DEMOBOX on a card, go in
 # build/<target>/demobox-roms (rom_gen.py).
@@ -14,12 +15,14 @@ target_compile_definitions(demobox PRIVATE
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
 )
 target_link_libraries(demobox
+  dvt_bios_ui
   dvt_board
   dvt_disks
   dvt_gfx
   dvt_input
   dvt_platform
   dvt_render
+  dvt_rtc
   dvt_runner
   dvt_screen
   dvt_settings
@@ -33,6 +36,7 @@ target_link_libraries(demobox
   fatfs
   hardware_dma
   hardware_flash
+  hardware_i2c
   hardware_pio
   hardware_spi
   hardware_vreg

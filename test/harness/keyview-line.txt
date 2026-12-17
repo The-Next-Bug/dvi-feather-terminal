@@ -1,0 +1,197 @@
+# keyview's Line tab (bd o62.3.1 - o62.3.4): the serial line's mode, the
+# modem's kind, the line, the managed modem's Network sub-pane over the
+# harness's faked modem (a join, a firmware update that fails and one that
+# works), keyview's two demo uses and the printer's rows, on the frankless
+# (the managed modem), then on the Sock (a bare one only) and the Adalogger
+# Feather (no RTS/CTS pins). Saved, the use is read back from keyview's own
+# section, the network from the LINE section.
+machine keyview
+board frankless
+
+key return
+expect "No settings saved yet"
+key esc
+expect "keyview: USB key events on the host"
+hold ctrl+alt+del 2100
+key tab 3
+expect " Line "
+expect "Serial line"
+
+# A serial port: the line's rows and the uses it gives (bytes only)
+expect "Mode                     [serial port]"
+expect "Baud rate                [115200]"
+expect "Data/parity/stop         [8N1]"
+expect "Flow control             [none]"
+expect "Use                      [demo bytes]"
+expect "Nothing: a demo of a use that takes the line's"
+absent "Modem  "
+absent "IPP sends"
+shot line-serial
+key down 4
+expect "Use                      [demo bytes]"
+key right
+# the printing use needs the modem: not offered
+expect "Use                      [demo bytes]"
+key up 2
+key right
+expect "Data/parity/stop         [8E1]"
+key left
+key down
+key right
+expect "Flow control             [RTS/CTS]"
+key right
+expect "Flow control             [XON/XOFF]"
+key right
+expect "Flow control             [none]"
+
+# The WiFi modem: the board's managed one, chosen with the mode: the line
+# fixed, saying so
+key up 3
+key right
+expect "Mode                     [WiFi modem]"
+expect "restarts the board."
+expect "Modem                    [managed]"
+expect "Baud rate                921600 (managed modem)"
+expect "Data/parity/stop         8N1 (managed modem)"
+expect "Flow control             RTS/CTS (managed modem)"
+expect "WiFi network"
+shot line-managed
+# bare keeps the line the user's, and has no network here
+key down
+expect "Which Zimodem"
+key left
+expect "Modem                    [bare]"
+expect "Baud rate                [115200]"
+absent "WiFi network"
+key right
+
+# The managed modem's network: its sub-pane, the modem's state
+key down
+expect "The managed modem's"
+key return
+expect "WiFi modem"
+expect "Network                  [_]"
+expect "Addressing               [DHCP]"
+absent "IP address"
+expect "Modem                    ready"
+expect "Joined                   no network"
+expect "Firmware                 Zimodem 4.0.3"
+expect "Module                   ESP32-C3 (xhc3f)"
+type "Harness Net"
+key down
+type "secret"
+expect "Password                 [******_]"
+# Static: the four addresses
+key down
+key right
+expect "Addressing               [static]"
+expect "IP address               [0.0.0.0]"
+key down
+type "192.168.1.20"
+key return
+key down
+type "255.255.255.0"
+key return
+key down
+type "192.168.1.1"
+key return
+key down
+type "192.168.1.1"
+key return
+expect "DNS server               [192.168.1.1]"
+# Join: the network as edited, not saved yet
+key down
+expect "Give the modem the"
+key return
+run 20
+expect "Joining the network: F10 keeps it, leaving unsaved goes back."
+expect "Modem                    joining the network"
+shot line-network
+run 2500
+expect "Modem                    ready"
+expect "Joined                   Harness Net"
+expect "Its address              192.168.1.20 (static)"
+
+# Its firmware: none on the card or a stick; one whose writing fails; one
+# that works
+key down 3
+expect "Write ZIMODEM.ZMI from"
+key return
+run 20
+expect "No ZIMODEM.ZMI on the SD card or a USB stick."
+stick ZMIBAD.ZMI=ZIMODEM.ZMI
+key return
+run 20
+expect "USB stick: Zimodem 4.1.0 for xhc3f. Write it into the module? Y / N"
+type "y"
+run 20
+expect "Writing it: do not power off."
+expect "Modem                    writing its firmware"
+run 1000
+expect "[##########.............................."
+shot line-modem-update
+run 1500
+expect "Not written: the module stopped answering at 512 KB"
+expect "Firmware                 Zimodem 4.0.3"
+run 1500
+stick ZMIOK.ZMI=ZIMODEM.ZMI
+key return
+run 20
+type "y"
+run 4500
+expect "Updated: Zimodem 4.1.0"
+expect "Firmware                 Zimodem 4.1.0"
+key esc
+expect "WiFi network"
+
+# Down goes past the fixed rows to the Use; the printing use offered now
+key down
+expect "What the machine puts"
+key right
+expect "Use                      [demo printer]"
+expect "AT+PRINT, as CP/M's LST: would."
+expect "IPP sends                [text (AT+PRINTA)]"
+expect "Job ends after           [30 s idle]"
+expect "Printer                  []"
+expect "Last job                 1234 bytes, printed"
+key down 3
+type "192.168.1.20:631/ipp/print"
+expect "2.168.1.20:631/ipp/print_]"
+key up
+key right
+expect "[60 s idle]"
+shot line-printer
+
+# Back to the serial port: the printing use goes, the bytes one is chosen
+key up 5
+expect "Mode                     [WiFi modem]"
+key left
+expect "Mode                     [serial port]"
+expect "Use                      [demo bytes]"
+absent "IPP sends"
+# the WiFi modem again, still managed; its printing use
+key right
+key down 3
+key right
+expect "Use                      [demo printer]"
+
+# Saved: the mode restarts the board; all of it, and the use from keyview's
+# own section, comes back
+key f10
+expect "The machine starts in"
+key return
+hold ctrl+alt+del 2100
+key tab 3
+expect "Mode                     [WiFi modem]"
+expect "Modem                    [managed]"
+expect "Use                      [demo printer]"
+expect "Printer                  92.168.1.20:631/ipp/print]"
+expect "Job ends after           [60 s idle]"
+key down 2
+key return
+expect "Network                  [Harness Net_]"
+expect "Addressing               [static]"
+expect "IP address               [192.168.1.20]"
+key esc
+key esc
+absent "keyview set-up"

@@ -1,6 +1,7 @@
 #include "model4.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "bios_widgets.h"
 #include "palette.h"
@@ -44,8 +45,42 @@ static bool is_builtin(const char *name) {
 	return diskimg_has(trs80_disks_list, trs80_disks_count, name);
 }
 
+// The sets Install writes (bd o62.8.3): each DOS in drive 0, the games
+// beside LDOS (an LDOS data disk), each with the Model 4's ROM, so picking a
+// set on the Storage tab starts the machine as it should.
+static const struct {
+	const char *set, *drive0, *drive1;
+} sets[] = {
+	{"LSDOS", "LSDOS", NULL},
+	{"LDOS", "LDOS", NULL},
+	{"GAMES", "LDOS", "GAMES"},
+};
+
+// The sets written, each where it is not on the card yet (or replace).
+static void write_sets(bool replace, drives_installed_t *done) {
+	romslot_choice_t choices[ROMSLOTS_MAX];
+	romslots_defaults(choices);
+	snprintf(choices[0].file, sizeof choices[0].file, "MODEL4.ROM");
+	choices[0].on = true;
+	for (unsigned i = 0; i < sizeof sets / sizeof sets[0]; ++i) {
+		char images[DRIVES][DRIVES_NAME_MAX + 1] = {{0}};
+		if (!replace && drives_set_read(sets[i].set, images)) {
+			continue;
+		}
+		memset(images, 0, sizeof images);
+		strcpy(images[0], sets[i].drive0);
+		if (sets[i].drive1) {
+			strcpy(images[1], sets[i].drive1);
+		}
+		if (!drives_set_write(sets[i].set, images) || !romslots_set_write(sets[i].set, choices)) {
+			++done->failed;
+		}
+	}
+}
+
 static drives_installed_t install(bool replace, uint8_t *buf, drives_step_t step, void *ctx) {
-	const drives_installed_t done = diskimg_install_all(trs80_disks_list, trs80_disks_count, replace, buf, step, ctx);
+	drives_installed_t done = diskimg_install_all(trs80_disks_list, trs80_disks_count, replace, buf, step, ctx);
+	write_sets(replace, &done);
 	if (drives_mount_defaults()) {
 		drives_save_config();
 	}
@@ -66,20 +101,6 @@ const drives_config_t model4_disks = {
 
 uint8_t model4_settings[MODEL4_SETTINGS] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
-static const settings_field_t serial_field = {"Serial port", 2, {MODEL4_SERIAL_RS232, MODEL4_SERIAL_PRINTER},
-	{"RS-232 (ports E8-EB)", "printer: IPP via Zimodem"}, SETTINGS_PAGE_NONE};
-// Only the Serial port is left in the old record (MODEL4_SERIAL); its other
-// entries are never read.
-const optionpanel_field_t model4_fields[MODEL4_SETTINGS] = {
-	[MODEL4_SERIAL] = {&serial_field, 0},
-};
-
-void model4_settings_check(void) {
-	if (!optionpanel_offered(&model4_fields[MODEL4_SERIAL], model4_settings[MODEL4_SERIAL])) {
-		model4_settings[MODEL4_SERIAL] = MODEL4_SERIAL_RS232;
-	}
-}
-
 uint8_t model4_display(uint8_t display) {
 	return display == SETTINGS_DISPLAY_720X400 ? SETTINGS_DISPLAY_720X480 : display;
 }
@@ -90,8 +111,12 @@ bool model4_status_shown(unsigned h, unsigned row_h) {
 
 static const model4_io_t *io; // model4_start's
 
+bool model4_printing(void) {
+	return bios_serial.mode == SETTINGS_LINE_MODEM && bios_serial.use == MODEL4_SERIAL_PRINTER;
+}
+
 void model4_apply(unsigned h, unsigned row_h) {
-	const bool printer = model4_settings[MODEL4_SERIAL] == MODEL4_SERIAL_PRINTER;
+	const bool printer = model4_printing();
 	trs80_set_serial(io && !printer ? io->serial : NULL);
 	trs80_set_printer(io && printer ? io->printer : NULL);
 	const uint8_t mhz = model4_bios_values.speed;
@@ -124,9 +149,6 @@ void model4_status(char *text, size_t n) {
 
 const shell_machine_t model4_machine = {
 	.disks = {
-		.drives_title = "The TRS-80's drives",
-		.disks_title = "The TRS-80's disks",
-		.no_disks = "No disks in /TRS80 yet: I installs LDOS, LS-DOS, games and the ROMs",
 		.applied = "Done: Esc goes back to the machine, or W in the menu boots from drive 0",
 		.builtin = is_builtin,
 		.install = install,

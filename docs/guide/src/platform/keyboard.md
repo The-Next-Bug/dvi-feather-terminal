@@ -44,7 +44,7 @@ USB sticks can share the port through the hub, for
 | Key | Action |
 |---|---|
 | **F12**, **Pause** | the firmware's menu: [SET-UP](../terminal/setup.md) in the terminal, the [TRS-80's menu](../trs80/settings.md) |
-| **F11** | in a machine, its reset button; in the terminal the [Telnet](../terminal/telnet.md) panel |
+| **F11** | in a machine, its reset button; in the terminal the [call window](../terminal/telnet.md#dialing-f11) |
 | any key while the screen is blanked | wakes it ([Screen blanking](displays.md#screen-blanking)); the key goes no further |
 
 Caps Lock and Num Lock light the keyboard's LEDs, and the layout is a US

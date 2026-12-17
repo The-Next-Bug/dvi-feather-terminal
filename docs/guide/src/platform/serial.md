@@ -8,8 +8,8 @@ hardware flow control on most. What goes over it is the firmware's:
   connected to;
 - in CP/M mode, the Z80's [second serial port](../cpm/reference/ports.md#second-serial-port-02h-03h)
   (TTY2) and its [printer](../cpm/printing.md);
-- in the TRS-80, its RS-232 port or its printer, as its Serial port
-  setting says ([Serial port and printer](../trs80/serial.md));
+- in the TRS-80, its RS-232 port or its printer, as the line's use on
+  set-up's Line tab says ([Serial port and printer](../trs80/serial.md));
 - on a board wired for one, the [WiFi modem](wifi-modem.md), which then
   has the port to itself.
 
@@ -27,7 +27,8 @@ Use a 3.3 V USB-serial adapter (not RS-232 levels):
   **CTS** and the board's **CTS** to the adapter's **RTS**.
 
 Which pins those are depends on the board: see [Boards](../start/boards.md).
-The line settings (rate, framing, flow control) are SET-UP's: see
+The line settings (rate, framing, flow control) are on set-up's
+[Line tab](setup.md#the-line-tab): see
 [Connecting a host](../terminal/host.md#line-settings).
 
 ## Flow control wires

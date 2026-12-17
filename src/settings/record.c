@@ -11,27 +11,8 @@ static uint32_t get32(const uint8_t *p) {
 	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
 }
 
-static void put32(uint8_t *p, uint32_t v) {
-	p[0] = (uint8_t)v;
-	p[1] = (uint8_t)(v >> 8);
-	p[2] = (uint8_t)(v >> 16);
-	p[3] = (uint8_t)(v >> 24);
-}
-
 static uint32_t record_crc(const uint8_t *rec, unsigned len) {
 	return crc32_update(crc32_update(0, rec, CRC_OFFSET), rec + RECORD_HEADER_SIZE, len);
-}
-
-void record_encode(uint8_t *rec, unsigned size, const record_kind_t *kind, uint32_t seq, const void *payload,
-	uint8_t len) {
-	memset(rec, 0xff, size);
-	memcpy(rec, kind->magic, 4);
-	rec[4] = kind->version;
-	rec[5] = len;
-	rec[6] = rec[7] = 0;
-	put32(rec + 8, seq);
-	memcpy(rec + RECORD_HEADER_SIZE, payload, len);
-	put32(rec + CRC_OFFSET, record_crc(rec, len));
 }
 
 const uint8_t *record_decode(const uint8_t *rec, const record_kind_t *kind, unsigned max, unsigned *len,
@@ -46,8 +27,7 @@ const uint8_t *record_decode(const uint8_t *rec, const record_kind_t *kind, unsi
 	return rec + RECORD_HEADER_SIZE;
 }
 
-int record_newest(const uint8_t *const slots[RECORD_SLOTS], const record_kind_t *kind, unsigned max,
-	record_target_t *next) {
+int record_newest(const uint8_t *const slots[RECORD_SLOTS], const record_kind_t *kind, unsigned max) {
 	int newest = -1;
 	uint32_t newest_seq = 0;
 	for (unsigned i = 0; i < RECORD_SLOTS; ++i) {
@@ -59,7 +39,5 @@ int record_newest(const uint8_t *const slots[RECORD_SLOTS], const record_kind_t 
 			newest_seq = seq;
 		}
 	}
-	next->slot = newest < 0 ? 0 : ((unsigned)newest + 1) % RECORD_SLOTS;
-	next->seq = newest < 0 ? 1 : newest_seq + 1;
 	return newest;
 }

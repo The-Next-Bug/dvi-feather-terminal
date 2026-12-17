@@ -1,7 +1,9 @@
-// The TRS-80's set-up (model4.h, bd o62.8.1, o62.8.2): the platform's widgets
-// and its own, the Model 4 on the Machine tab: the picture's size and the
-// Z80's speed, kept in the settings store's TRS80_M4 section, and its reset
-// and cold boot. Portable: the harness runs the same.
+// The TRS-80's set-up (model4.h, bd o62.8.1, o62.8.2, o62.8.4): the
+// platform's widgets, the Line with the machine's two uses of the board's
+// serial line (the RS-232 port or the printer, its key in the TRS80_M4
+// section), and its own, the Model 4 on the Machine tab: the picture's size
+// and the Z80's speed, kept in the settings store's TRS80_M4 section, and its
+// reset and cold boot. Portable: the harness runs the same.
 #include "model4.h"
 
 #include "bios_store.h"
@@ -72,8 +74,44 @@ static const bios_widget_t machine_widget = {
 	.action = action,
 };
 
+// ---- the line's uses (bios_widgets.h's line_use_t), MODEL4_SERIAL_*
+
+static const line_use_t uses[] = {
+	[MODEL4_SERIAL_RS232] = {.name = "RS-232 (ports E8h-EBh)", .needs = LINE_BYTES,
+		.sees = "The RS-232 board (ports E8h-EBh), at the rate above until a program sets its own. No printer."},
+	[MODEL4_SERIAL_PRINTER] = {.name = "printer (port F8h)", .needs = LINE_PRINT,
+		.sees = "The printer port (F8h), printed through the modem's AT+PRINT to the target below. No RS-232."},
+};
+
+static const bios_line_uses_t line = {.uses = uses, .n = COUNT(uses), .key = MODEL4_BIOS_USE};
+
+static bool use_valid(uint8_t serial) {
+	return serial == MODEL4_SERIAL_RS232 || serial == MODEL4_SERIAL_PRINTER;
+}
+
+void model4_bios_use_from_record(uint8_t serial) {
+	if (use_valid(serial)) {
+		bios_serial.use = serial;
+	}
+}
+
+void model4_bios_line_from_record(uint8_t serial) {
+	model4_bios_use_from_record(serial);
+	if (serial == MODEL4_SERIAL_PRINTER) {
+		bios_serial.mode = SETTINGS_LINE_MODEM; // the modem's kind as the old Port had it
+	}
+}
+
+bool model4_bios_use_missing(bool saved) {
+	return saved && bios_store_bound_found(SETTINGS_SECTION_LINE) &&
+		!bios_store_bound_found(SETTINGS_SECTION_MACHINE(MACHINE_TAG_TRS80_M4));
+}
+
+// ---- the config
+
 static const bios_widget_t *const widgets[] = {
 	BIOS_PLATFORM_WIDGETS,
+	&bios_line_widget,    // the board's serial line, with the uses above
 	&bios_storage_widget, // its drives and ROM (the shell's card)
 	&machine_widget,
 };
@@ -86,4 +124,5 @@ const bios_config_t model4_bios = {
 	.clear_all = true,
 	.machine = MACHINE_TAG_TRS80_M4,
 	.display_without = 1u << SETTINGS_DISPLAY_720X400, // too low for its 80x24
+	.line = &line,
 };

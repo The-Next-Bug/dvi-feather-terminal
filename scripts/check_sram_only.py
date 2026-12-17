@@ -43,7 +43,7 @@ import sys
 # The platform's roots, checked in every program that links them (audio.c's
 # refill interrupt only on boards with a DAC).
 PLATFORM_ROOTS = ('fwupdate_commit_image', 'core1_main', 'dma_irq', 'video_init', 'nvflash_retime',
-                  'nvflash_erase', 'nvflash_program', 'nvflash_read', 'nvflash_write', 'audio_irq')
+                  'nvflash_erase', 'nvflash_program', 'nvflash_read', 'nvflash_write_len', 'audio_irq')
 # The platform's windows (as a program's window lines), each checked if the
 # program links the function: system_start (src/system, bd c0e.3.1) between
 # the clock change and XIP set up for it.

@@ -1,23 +1,34 @@
-# The TRS-80 on a new card, with no ROM: the ROMs' screen opens the Drives
-# panel, whose I installs LDOS, LS-DOS, games and the ROMs (lib/trs80-roms); leaving
-# it, the machine starts with that ROM and boots LS-DOS from drive 0, whose
-# disk has MODELA/III on it; TED left by Alt (CLEAR) and =.
+# The TRS-80 on a new card, with no ROM: the ROMs' screen's B opens set-up,
+# whose Storage tab (The card) installs LDOS, LS-DOS, games and the ROMs
+# (lib/trs80-roms); leaving it, the machine starts with that ROM and boots
+# LS-DOS from drive 0, whose disk has MODELA/III on it; TED left by Alt
+# (CLEAR) and =.
 machine trs80
 mode 640x480
 card
 
 key return
 expect "The machine cannot start without its ROMs."
-expect "D  the drives"
-key d
-expect "No disks in /TRS80 yet: I installs LDOS, LS-DOS, games and the ROMs"
-key i
+expect " B  set-up: its Storage tab installs the disks and ROMs"
+absent " D  the drives"
+absent " M  pick ROM files"
+key b
+# Nothing saved on a new board: set-up says so (bd o62.7.4)
+expect "No settings saved yet"
+key tab 4
+expect "The Model 4's ROM        [MODEL4.ROM] missing"
+key end
+key return
+expect "Install the built-in disks"
+key return
 run 3000
 expect "Installed: 3 disks written, 0 already there"
 key esc
-# Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
-expect "No settings saved yet"
+expect "Drive 0                  [LSDOS]"
+expect "The Model 4's ROM        [MODEL4.ROM] Model 4"
+# Esc leaves set-up as it is, and the machine starts
 key esc
+absent "TRS-80 set-up"
 wait "Date MM/DD/YY ?" 6000
 run 200
 type "12/13/91"

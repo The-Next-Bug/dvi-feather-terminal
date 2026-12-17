@@ -103,7 +103,7 @@ typedef enum {
 	BIOS_FIELD_ADDRESS, // uint8_t[4]: an IPv4 address, typed as a.b.c.d
 	BIOS_FIELD_ACTION,  // Return: the widget's action(id)
 	BIOS_FIELD_PANE,    // Return: pane, a sub-pane over the same struct
-	BIOS_FIELD_INFO,    // read only: the widget's info(id)
+	BIOS_FIELD_INFO,    // read only: the widget's info(id); too long beside its name, under it, wrapped
 	// A choice among the widget's own (the images on the card, a slot's ROM
 	// files), not stored: shown as its info(id), Left, Right and Space are its
 	// step, Return its action(id).
@@ -113,9 +113,14 @@ typedef enum {
 #define BIOS_RESTARTS 0x01 // takes effect only after a restart: a save with it changed restarts the board
 #define BIOS_LIVE 0x02     // shown at once: the widget's apply after each change
 #define BIOS_SPACES 0x04   // a text that takes spaces
-#define BIOS_WIDE 0x08     // an info row without its name: its text across the pane
-#define BIOS_ENTER 0x10    // a choice or text row whose Return is the widget's action(id) (the display mode's try)
+#define BIOS_WIDE 0x08     // an info row without its name: its text across the pane, wrapped
+#define BIOS_ENTER 0x10    // a choice, text or secret row whose Return is the widget's action(id) (the display mode's try)
 #define BIOS_SHOWS 0x20    // an action row with a value: the widget's info(id) (the clock's Date and Time)
+// A row kept in the machine's section (bios_config_t.machine) under the key
+// the config's line gives (bios_line_uses_t.key), not its own key and
+// section: the Line widget's Use, whose list and key are each machine's
+// (bd o62.3.4). Without them it is not stored.
+#define BIOS_MACHINE 0x40
 
 typedef struct bios_pane bios_pane_t;
 
@@ -142,6 +147,7 @@ struct bios_pane {
 
 typedef struct bios bios_t;
 typedef struct bios_widget bios_widget_t;
+typedef struct bios_line_uses bios_line_uses_t; // the Line widget's (bios_widgets.h)
 
 // A widget: a pane of rows on a tab, over a working struct. All but title,
 // tab and pane may be NULL or 0 where they do not apply.
@@ -174,8 +180,8 @@ struct bios_widget {
 	bool (*poll)(bios_t *b, const bios_widget_t *w);
 	// Set-up opened: work is what is in use now.
 	void (*open)(bios_t *b, const bios_widget_t *w);
-	// A remark after a row's value, the row still changed as any (NULL or
-	// returning NULL: none): "Return tries it".
+	// A remark after a choice, list or text row's value, the row still
+	// changed as any (NULL or returning NULL: none): "Return tries it".
 	const char *(*note)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f);
 	// Whether a choice row offers value (NULL: all its choices): Left,
 	// Right and Space pass over the others.
@@ -183,10 +189,10 @@ struct bios_widget {
 	// Before a save: false refuses it, nothing saved; the widget's bios_message says why.
 	bool (*before_save)(bios_t *b, const bios_widget_t *w);
 	// While it holds the frame (bios_hold): every key (key, with its byte c
-	// for PANEL_KEY_BYTE) and the time (key PANEL_KEY_NONE); true: draw
+	// for BIOS_KEY_BYTE) and the time (key BIOS_KEY_NONE); true: draw
 	// again. draw_held draws over the frame meanwhile (bios_selected_row:
 	// where the row it is about is).
-	bool (*held)(bios_t *b, const bios_widget_t *w, panel_key_t key, uint8_t c, uint32_t now_ms);
+	bool (*held)(bios_t *b, const bios_widget_t *w, bios_key_t key, uint8_t c, uint32_t now_ms);
 	void (*draw_held)(const bios_t *b, const bios_widget_t *w);
 	// A BIOS_FIELD_LIST row's next (step 1) or previous (-1) choice.
 	void (*step)(bios_t *b, const bios_widget_t *w, const bios_field_t *f, int step);
@@ -199,6 +205,32 @@ struct bios_widget {
 // HWLIST_TEXT_MAX).
 #define BIOS_HW_NAME_MAX 18
 #define BIOS_HW_TEXT_MAX 128
+
+// The managed WiFi modem's network, as the Line widget's Network sub-pane has
+// it (edited, saved or not), for the board's modem hooks.
+typedef struct {
+	const char *ssid;     // "": the module keeps its own
+	const char *password;
+	bool fixed;           // a static address: address[]
+	const uint8_t (*address)[4]; // the IP address, subnet mask, gateway, DNS server (SETTINGS_ADDR_*)
+} bios_network_t;
+
+// The managed WiFi modem as the board sees it now (its strings the board's,
+// until the next call; NULL or "": not known).
+typedef struct {
+	bool started;        // the firmware started it (it does, from the board's start, in the modem's mode)
+	bool busy;           // its start-up, a join or a firmware write has the line: other work waits
+	const char *state;   // its step: "ready", "joining the network", ...
+	bool joined;         // on a network: ssid, ip
+	const char *ssid;
+	const char *ip;
+	bool fixed;          // a static address
+	const char *version; // Zimodem's
+	const char *module;  // what is fitted: "ESP32-C3 (xhc3f)"
+	const char *problem; // its start-up's last problem
+	const char *message; // how the last work went, as it goes ("Updated: Zimodem 4.0.3")
+	uint32_t done, total; // writing its firmware: bytes; total 0 when not
+} bios_modem_t;
 
 // The board, as the platform's widgets see it (bd o62.2: each widget adds
 // what it needs). Filled in by the driver (the shell); the RP2350's
@@ -241,6 +273,28 @@ typedef struct {
 	bool (*hardware)(unsigned i, char name[BIOS_HW_NAME_MAX + 1], char text[BIOS_HW_TEXT_MAX]);
 	unsigned (*keyboards)(void); // USB keyboards (NULL: not known)
 	bool (*stick)(void);         // a USB stick mounted
+	// The Line widget's (w_line.c), each NULL where the board has none.
+	bool (*managed_modem)(void); // the WiFi modem the firmware starts and flashes (WIFI_MODEM boards)
+	bool (*rtscts)(void);        // the serial port's CTS and RTS pins
+	// The printer's last job, as a line ("2 KB, printed") into text; NULL or
+	// returning false: none yet, and its row is left out.
+	bool (*print_job)(char *text, size_t n);
+	// The managed modem's (the Network sub-pane, bd o62.3.2), where
+	// managed_modem says the board has it; modem NULL: none of them. Each
+	// returns NULL once its work is started (the state says how it goes), or
+	// why it was not. The network given is the edited one, saved or not.
+	void (*modem)(bios_modem_t *m);                          // its state now
+	const char *(*modem_join)(const bios_network_t *n);      // join it
+	const char *(*modem_reset)(const bios_network_t *n);     // reset the module, then set it up with n
+	const char *(*modem_defaults)(const bios_network_t *n);  // its factory settings, then ours and n
+	// Find ZIMODEM.ZMI (the card, then a stick) and check all of it: true, it
+	// is for the module and what it is into text ("SD card: Zimodem 4.0.3
+	// for xhc3f"); false, why not into text. Slow: from a poll.
+	bool (*modem_update_check)(char *text, size_t n);
+	const char *(*modem_update)(void); // write the file checked last into the module
+	// Set-up left without saving: a module given another network than
+	// saved joins saved again.
+	void (*modem_put_back)(const bios_network_t *saved);
 } bios_board_t;
 
 // A firmware's set-up.
@@ -260,6 +314,12 @@ typedef struct {
 	// The Display modes the machine cannot use (bit SETTINGS_DISPLAY_*): not
 	// offered, and one set by another firmware says which it uses instead.
 	uint32_t display_without;
+	// The machine's uses of the serial line, for the Line widget (bd
+	// o62.3.4); NULL: none, and it shows the line and the modem only.
+	const bios_line_uses_t *line;
+	// A dialog's (bios_dialog_open) line of keys under its rows; NULL: the
+	// usual ones.
+	const char *foot;
 } bios_config_t;
 
 // Where and how it draws, from its driver.
@@ -291,6 +351,7 @@ typedef struct {
 	uint8_t kind;   // BIOS_LINE_*
 	uint8_t widget; // in the config's list; n: the Exit tab's
 	uint8_t field;  // in the pane
+	uint8_t part;   // an info row's text wrapped: its line (0 the first; a named row's name, then the text's)
 } bios_line_t;
 #define BIOS_LINE_TITLE 0
 #define BIOS_LINE_FIELD 1
@@ -315,6 +376,8 @@ struct bios {
 		uint8_t widget;           // a sub-pane's
 		const bios_pane_t *pane;  // NULL: the tab
 		uint8_t line, top;        // the selected line, the first shown
+		uint8_t sel_widget;       // the selected line's row, found again when
+		const bios_field_t *sel;  // rows come and go (NULL: none yet)
 	} level[BIOS_DEPTH];
 	const char *message; // until the next key
 	bios_ask_t asking;
@@ -326,12 +389,33 @@ struct bios {
 	char edit[16];
 	const bios_widget_t *holder; // bios_hold's, or NULL
 	uint8_t after; // BIOS_AFTER_*
-	panel_keys_t keys;
+	bool dialog;   // bios_dialog_open's: a box over the screen, not the frame
+	bool closing;  // a dialog's bios_close: the key's event is BIOS_EVENT_CLOSE
+	bios_keys_t keys;
 };
 
 // Open over the host's screen: the working structs as they are now are what
 // set-up compares with. Draws it all.
 void bios_open(bios_t *b, const bios_config_t *config, const bios_host_t *host);
+
+// A dialog (bd o62.5.3): the rows of the config's widgets on the first one's
+// tab in a box over what the screen shows (a terminal, say), drawn as F1's
+// help box is and as high as its rows, centered on the rows above the status
+// line, the config's title (or the first widget's) in its top line and its
+// foot under the rows. The frame's keys for rows: Up, Down, Home, End, Left,
+// Right, Space, text, Return (an action, or a choice or text row's
+// BIOS_ENTER), F1. Nothing in it is ever saved: no Tab, F9, F10 or Exit tab,
+// no question on leaving; Esc closes it (BIOS_EVENT_CLOSE) as it is, its
+// widgets' working structs left as edited (each widget's open fills them
+// anew; their opened copies are not used and may be NULL). A widget's action
+// ends it with bios_close. The driver saves and puts back what is under it,
+// and feeds it keys, the time and polls as the frame. The widgets' sections
+// and keys mean nothing here: a dialog's config is never bound to the store.
+void bios_dialog_open(bios_t *b, const bios_config_t *config, const bios_host_t *host);
+
+// For a dialog's widget's action: the dialog closes after this key
+// (BIOS_EVENT_CLOSE). Nothing in the frame.
+void bios_close(bios_t *b);
 
 // A key's byte, from the main loop.
 bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms);
@@ -351,6 +435,10 @@ bool bios_changed(const bios_t *b);
 
 // For a widget's action: a message until the next key, and the board.
 void bios_message(bios_t *b, const char *text);
+
+// What set-up says when a firmware opens it by itself on a board with
+// nothing saved (the shell's bios_unsaved, the terminal's first start).
+#define BIOS_UNSAVED_MESSAGE "No settings saved yet: set them up and save (F10)."
 // For a widget's action: ask a question (Y / N) on the message line; Y is
 // w's action(id), N or Esc nothing.
 void bios_ask(bios_t *b, const bios_widget_t *w, const char *question, uint8_t id);

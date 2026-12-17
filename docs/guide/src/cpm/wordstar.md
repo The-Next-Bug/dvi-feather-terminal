@@ -9,7 +9,7 @@ it again, and the sample documents.
 
 | Program | Terminal |
 |---|---|
-| `WS.COM` | VT100, 132 columns: set Columns to 132 in SET-UP's Video panel (V) first (or send `ESC [ ? 3 h`); WordStar cannot switch the screen itself |
+| `WS.COM` | VT100, 132 columns: set Columns to 132 on set-up's Machine tab first (or send `ESC [ ? 3 h`); WordStar cannot switch the screen itself |
 | `WS80.COM` | VT100, 80 columns |
 | `WSADM.COM` | ADM-3A (Terminal type ADM-3A), 80 columns |
 
@@ -28,7 +28,7 @@ Sources: `lib/wordstar` (the files), `src/machine/cpm/ws4/ws4_patch.py`
 
 ## Running it
 
-Installing the [built-in disks](drives.md#the-built-in-disks-i) writes the `WS4` [drive set](drives.md#drive-sets):
+Installing the [built-in disks](drives.md#the-built-in-disks) writes the `WS4` [drive set](drives.md#drive-sets):
 
 | Drive | Disk |
 |---|---|
@@ -37,7 +37,8 @@ Installing the [built-in disks](drives.md#the-built-in-disks-i) writes the `WS4`
 | C: | `WS4` |
 | H: | `RAMDISK` on boards with PSRAM; elsewhere `WSTEMP`, a blank 4 MB disk the install makes |
 
-Pick the set in SET-UP's Drives panel, Return, **F11**, then:
+Pick the set on set-up's [Storage tab](../platform/setup.md#the-storage-tab)
+(**F12**, **B**), Return, **F10**, **F11**, then:
 
 ```
 A>C:WS LETTER.DOC

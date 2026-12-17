@@ -17,7 +17,8 @@
 | PSRAM | pseudo-static RAM on the flash's QSPI bus, on some boards |
 | RIS | Reset to Initial State: `ESC c` |
 | SGR | Select Graphic Rendition: `CSI ... m`, attributes and colors |
-| SET-UP | the settings panel (F12) |
+| SET-UP | the terminal's settings panel (F12) |
+| set-up | the settings screen every firmware shares, with tabs ([Set-up](../platform/setup.md)) |
 | TMDS | the encoding DVI and HDMI use on their data lanes |
 | TPA | CP/M's transient program area: the memory programs get |
 | UF2 | the firmware file format for flashing |

@@ -8,7 +8,7 @@
 // FATFS. Portable C (FatFs), host-tested. Cold code in flash (ld/).
 //
 // The boards have no card detect: a card put in or changed is only found by
-// diskcard_mount, which a "check the card again" calls (drivepanel.h's C).
+// diskcard_mount, which a "check the card again" calls (drivepanel_look_again).
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -13,17 +13,19 @@
 // early when the first byte arrives on UART0 or a key is pressed; then the
 // terminal starts, with that byte.
 //
-// SET-UP (setup.c) opens over the bottom text rows on the USB keyboard's
-// F12 or Pause key, or when the host sends CSI ? 999 ~ (then keys come from UART0
-// RX too, so it can be driven from the host's keyboard). The settings are
-// kept in flash (nvflash.c, settings.c); the saved width is the power-on one.
+// Set-up (the set-up frame, setupflow.h, terminal_bios.c) opens over the
+// text rows on the USB keyboard's F12 or Pause key, or when the host sends
+// CSI ? 999 ~ (then keys come from UART0 RX too, so it can be driven from the
+// host's keyboard). The settings are kept in flash (nvflash.c, the settings
+// store); the saved width is the power-on one. F11 in terminal mode opens the
+// call window, to dial a host through a WiFi modem (telnet_glue.c).
 //
 // With the Mode setting at "CP/M machine", the screen and keyboard are
 // instead the console of a Z80 CP/M machine (machine.c, z80pack's CPU core)
 // run on core 0 between the other work, with its disks on a microSD card
-// (sdcard.c, drives.c) and UART0 as its second serial port. The monitor
-// (monitor.c) boots it and manages the disks. Changing Mode restarts the
-// board.
+// (sdcard.c, drives.c) and UART0 as its second serial port or its printer.
+// cpmboot.c boots it; set-up's Storage tab manages the disks. Changing Mode
+// restarts the board.
 //
 // The program's files: terminal.h.
 
@@ -36,10 +38,11 @@
 
 #include "audio.h"
 #include "bell.h"
+#include "bios_board.h"
+#include "bios_store.h"
 #include "board.h"
 #include "diag.h"
 #include "diskcard.h"
-#include "displayask.h"
 #include "extram.h"
 #include "palette.h"
 #include "rtc.h"
@@ -48,6 +51,7 @@
 #include "system.h"
 #include "term_build.h"
 #include "terminal.h"
+#include "terminal_bios.h"
 #include "usbkbd.h"
 #include "video.h"
 
@@ -70,7 +74,6 @@ static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];
 screen_stash_t stash;
 bool term_started;
 bool key_pressed;
-bool keys_held;
 
 settings_t settings;
 settings_colors_t colors;
@@ -137,69 +140,49 @@ void apply_settings(const settings_t *s) {
 	telnet_glue_apply();
 }
 
-bool settings_store(const settings_t *s) {
-	if (!system_settings_store(s)) {
-		return false;
+// Set-up's frame (terminal_bios.c, bd o62.5) changed something through the
+// board's hooks (bios_board.h): `settings` has it already. The status line
+// and SET-UP's colors follow; a Display mode with room for 80 columns only
+// shows the first 80 of a wider terminal until the frame closes
+// (setup_glue.c's bios_closed).
+static void terminal_changed(void) {
+	colors = settings_colors(&settings);
+	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
+	if (!term_started) {
+		return;
 	}
-	settings = *s;
-	return true;
+	// Columns as edited, not the width set-up found: a new Display mode
+	// kept 132 columns at 80 till the frame closed otherwise.
+	unsigned cols = term.screen->cols;
+	if (setupflow.active) {
+		settings_t v = settings;
+		terminal_bios_to_settings(&v);
+		cols = setupflow_columns(&v);
+	} else if (settings_display_only_80(settings.display)) {
+		cols = 80;
+	}
+	if (cols != term.screen->cols) {
+		term_show_columns(&term, cols);
+		// At the width shown, by the next pass: this runs inside a key's
+		// handling (the Display widget's), too deep for the whole frame's
+		// drawing on core 0's stack.
+		setupflow.redraw = setupflow.active && setupflow.panel == SETUPFLOW_BIOS;
+	}
 }
 
-// SET-UP asks itself whether to keep a new Display (setupflow.h). Firmware
-// before bd c0e.12.1 restarted into it, the old mode saved as display_was,
-// and the start after that asks (displayask.h) instead of showing the logo:
-// so for a record of its, as when it was updated or switched off before a
-// key. The signal first goes off for this long, then comes on as after a
-// wake: with a second start 3 s later (video.c). A capture device mostly
-// missed the new mode when it started once, and the prompt ran out unseen.
-#define DISPLAY_GAP_MS 1000
-
-// The prompt until a key (true: kept) or the time is up (the old mode back);
-// either way saved, without display_was. False too when no change is waiting.
-static bool display_confirm(void) {
-	uint8_t previous = settings.display_was;
-	if (previous == SETTINGS_DISPLAY_NONE) {
-		return false;
-	}
-	settings_t now = settings;
-	now.display_was = SETTINGS_DISPLAY_NONE;
-	if (previous == settings.display) {
-		settings_store(&now); // nothing to ask: just clear it
-		return false;
-	}
-	keys_held = true;
-	key_pressed = false;
-	displayask_t ask;
-	displayask_open(&ask, settings_display_name(settings.display), settings_display_name(previous), to_ms_since_boot(get_absolute_time()));
-	absolute_time_t on = make_timeout_time_ms(DISPLAY_GAP_MS);
-	video_set_blank(true);
-	displayask_action_t answer;
-	while ((answer = displayask_poll(&ask, key_pressed, to_ms_since_boot(get_absolute_time()))) < DISPLAYASK_KEEP) {
-		if (time_reached(on)) {
-			video_set_blank(false);
-		}
-		if (answer == DISPLAYASK_REDRAW) {
-			displayask_draw(&ask, &screen, PALETTE_TEXT, PALETTE_BACKGROUND, colors.status_bg);
-			video_update(&screen);
-		}
-		keyboard_poll();
-		serial_poll();
-		diag_poll();
-	}
-	keys_held = false;
-	video_set_blank(false); // a key during the gap
-	if (answer == DISPLAYASK_KEEP) {
-		key_pressed = false;
-		settings_store(&now); // kept
-		return true;
-	}
-	now.display = previous;
-	if (!settings_store(&now)) {
-		settings.display = previous; // asked again at the next start
-	}
-	video_set_mode(system_display_mode(previous));
-	return false;
+// The debug lines its status line has (status.c).
+static bool status_debug(uint8_t debug) {
+	return debug == SETTINGS_STATUS_DEBUG || debug == SETTINGS_STATUS_DEBUG_USB
+		|| debug == SETTINGS_STATUS_DEBUG_SERIAL;
 }
+
+static system_bios_t bios_program = {
+	.settings = &settings,
+	.moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
+	.changed = terminal_changed,
+	.status_debug = status_debug,
+	.print_job = printer_job,
+};
 
 // The logo's status line: the build, and the WiFi modem while it starts
 // (bd xir.17.2), so a long start-up does not look like a hang. Redrawn when
@@ -301,23 +284,46 @@ static void send_reply(void *ctx, const uint8_t *data, size_t len) {
 	}
 }
 
-int main(void) {
-	// The board up (system.h): the saved settings, the clocks, the flash
-	// and PSRAM timed for them, the RTC, the audio, UART0 at the saved line.
+// What main keeps of the start-up (system_start_t).
+typedef struct {
+	size_t psram;
+	const char *previous_crash;
+	bool unsaved; // neither the store nor the old record: set-up opens first
+} started_t;
+
+// The board up (system.h): the saved settings, the clocks, the flash and
+// PSRAM timed for them, the RTC, the audio, UART0 at the saved line. A
+// function of its own, not inlined, so system_start_t (a settings_t and
+// more) is off core 0's 2 KB stack before the main loop: set-up's drawing
+// runs on top of main's frame.
+static void __attribute__((noinline)) start_board(started_t *out) {
 	system_start_t start;
 	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")",
-		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem}, &start);
+		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem,
+		.bios = &terminal_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
+		.bios_from_record = terminal_bios_from_record, .bios_line_from_record = terminal_bios_line_from_record},
+		&start);
 	settings = start.settings;
-	size_t psram = start.psram;
-	const char *previous_crash = start.previous_crash;
+	out->psram = start.psram;
+	out->previous_crash = start.previous_crash;
+	out->unsaved = !start.bios_saved && !start.record_found;
+}
+
+int main(void) {
+	started_t started;
+	start_board(&started);
+	terminal_bios_to_settings(&settings); // the terminal's rows are the store's (or the old record's, seeded)
+	size_t psram = started.psram;
+	const char *previous_crash = started.previous_crash;
 	colors = settings_colors(&settings);
 	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
 	system_show_palette(&settings);
 	// Before the keyboard: send_key goes through telnet_glue_send from the
 	// first key (one during the logo jumped to tn.send == NULL).
 	telnet_glue_init();
-	// The WiFi modem (Port, bd xir.17.2): reset and set up while the logo
-	// shows; the line is the start-up's until it is done.
+	// The WiFi modem (the Line tab's managed modem, bd xir.17.2): reset and
+	// set up while the logo shows; the line is the start-up's until it is
+	// done.
 	modem_glue_start();
 	keys_init();
 	diag_mark("usbkbd_init done");
@@ -328,7 +334,7 @@ int main(void) {
 
 	uint8_t buf[256];
 	size_t pending = 0;
-	bool input = display_confirm(); // instead of the logo after a Display change
+	bool input = false;
 #if STARTUP_LOGO
 	if (!input) {
 		input = show_logo(buf, sizeof buf, &pending);
@@ -346,6 +352,11 @@ int main(void) {
 	term_set_stash(&term, &stash);
 	term_set_max_columns(&term, settings_display_only_80(settings.display) ? 80 : 132);
 	apply_settings(&settings);
+	// The USB log's card: in CP/M mode the monitor mounts it, in terminal
+	// mode nothing else does, so the log does (as apply_settings).
+	bios_program.log_fs = diskcard_fs();
+	bios_program.log_mount = !cpm.on;
+	system_bios_init(&bios_program);
 	term_set_reply(&term, send_reply, NULL);
 	setup_glue_init();
 	term_started = true;
@@ -394,7 +405,7 @@ int main(void) {
 			term_puts(&term, previous_crash);
 			term_puts(&term, "\r\n");
 		}
-		keys_set_reset_key(dial_key); // F11: the Telnet panel's Host row (bd xir.10)
+		keys_set_reset_key(dial_key); // F11: the call window (bd o62.5.3)
 		term_puts(&term, BOARD_UART_PINS_TEXT);
 #if BOARD_HAS_RTSCTS
 		if (serial_flow() == SERIAL_FLOW_RTSCTS) {
@@ -408,6 +419,11 @@ int main(void) {
 		if (pending) {
 			term_write(&term, buf, pending);
 		}
+	}
+	// Nothing saved anywhere (a new board, or after Clear all): set-up first,
+	// as the shell opens it for its guests (bios_unsaved), until a save.
+	if (started.unsaved) {
+		setupflow_open_bios(BIOS_UNSAVED_MESSAGE);
 	}
 	video_update(&screen);
 

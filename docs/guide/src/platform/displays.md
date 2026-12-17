@@ -1,8 +1,8 @@
 # Displays
 
-Every firmware drives the DVI/HDMI output in the same modes, chosen by its
-Display setting: SET-UP's [Video panel](../terminal/setup.md#the-video-panel)
-in the Z80 CP/M machine, the Display tab of the [TRS-80's set-up](../trs80/settings.md#set-up).
+Every firmware drives the DVI/HDMI output in the same modes, chosen by the
+Display mode on the Display tab of [set-up](setup.md), one setting for
+every firmware on the board.
 The text layouts below are the Z80 CP/M machine's console; a machine with a
 picture of its own, as the TRS-80, fits it into the same modes
 ([Graphics for machines](#graphics-for-machines)).
@@ -35,9 +35,8 @@ firmware can do about it. The [WiFi modem](wifi-modem.md)'s modules are
 The four smaller ones are what PCs sent, and what video capture devices
 take: many of those refuse 1024x600, or show it only sometimes, as it is
 no standard video format. 720x480 is the one to try first. They have room
-for 80 columns only: the Video panel's Columns shows `80` with the mode's name, and
-a host that asks for 132 gets the screen cleared, as always, but 80
-columns. The startup logo does not fit and is left out.
+for 80 columns only: a host that asks for 132 gets the screen cleared, as
+always, but 80 columns. The startup logo does not fit and is left out.
 
 ![The demo screen at 1024x600, 80 columns](../images/generated/demo-1024-80.png)
 
@@ -49,36 +48,31 @@ columns. The startup logo does not fit and is left out.
 
 ## Changing the display mode
 
-**Display** in SET-UP's [Video panel](../terminal/setup.md#the-video-panel)
-picks the mode. Return changes to it at once, without a restart, and asks whether to keep it:
+**Display mode** on [set-up](setup.md)'s Display tab: Left and Right (or
+Space) pick a mode, its row saying `Return: show it`; **Return** then changes
+the output to it, without a restart, and asks whether to keep it:
 
 ![The prompt after changing the display mode](../images/generated/display-prompt.png)
 
-- Any key keeps the new mode (the key goes nowhere else) and goes back to
-  SET-UP's own page, whose [F10 or S saves it](../terminal/setup.md#saving).
-  Leaving SET-UP without saving changes back.
+- Any key keeps the new mode (the key goes nowhere else); set-up's **F10**
+  saves it.
 - Without a key within 20 seconds (say the monitor shows nothing in the new
-  mode), the old mode is back, and SET-UP as it was.
-- The picture goes away once more for a moment, about 3 seconds in: the signal
-  starts a second time, for capture devices and monitors that missed the
-  first.
-- Nothing is saved before the key, so switching the board off and on during
-  the wait also comes back to the old mode.
-- What is on the screen stays, and in CP/M mode the program goes on
-  afterwards. At 132 columns a mode with room for 80 shows the first 80 while
-  it is tried; saving it clears the screen, as any change of the width does.
+  mode), the mode before is back.
+- A mode picked but not shown is not saved: **F10** says to press Return (or
+  set it back) first, and saves nothing until then.
+- Nothing is saved before **F10**, so leaving set-up without saving, or
+  switching the board off and on, comes back to the saved mode.
+- What is on the screen stays, and the machine goes on afterwards. In the
+  terminal at 132 columns, a mode with room for 80 shows the first 80 while
+  set-up is open; the terminal is then 80 wide, cleared, as any change of
+  the width does.
+- A firmware may not offer every mode: the TRS-80 has no 720x400, and uses
+  720x480 when another firmware set it.
 
-In the new set-up (the TRS-80's **B**, and keyview's), the Display tab's
-**Display mode** row works the same way, as soon as Left or Right picks a
-mode: while it asks, Left and Right go on to the next mode (the 20 seconds
-start again, and no key still brings back the mode from before the first
-step); stepping back to that mode asks nothing; Return or another key keeps
-the one shown, and **F10** saves it.
-
-A release build starts in 1024x600 until a mode is saved (800x600, the
-safer one with WiFi, is to become the default); a build made
-with `-DDVI_MODE=800x600` starts in 800x600 (see
-[Building from source](../hacking/building.md)).
+A board with nothing saved starts in 800x600, the safer mode with WiFi. A
+terminal updated from a version before set-up keeps the mode it had saved
+(1024x600 by default then, or the build's `-DDVI_MODE`; see
+[Building from source](../hacking/building.md)) until set-up saves one.
 
 ## Graphics for machines
 
@@ -108,7 +102,7 @@ them in every mode.
 
 ## Screen blanking
 
-**Blank after** in SET-UP's [Video panel](../terminal/setup.md#the-video-panel) (never, 1, 5, 10, 30 or 60 minutes) turns the
+**Blank after** on [set-up](setup.md)'s Display tab (never, 1, 5, 10, 30 or 60 minutes) turns the
 screen off after that long without a key. The DVI signal stops and the
 outputs are left undriven, as if the cable were pulled, so the monitor goes
 into power saving and turns its backlight off. Output from the host or the

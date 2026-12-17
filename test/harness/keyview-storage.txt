@@ -20,6 +20,7 @@ hold ctrl+alt+del 2100
 key tab
 key tab
 key tab
+key tab
 expect " Storage "
 expect "Drives and ROMs"
 expect "Set                      [no sets]"
@@ -35,7 +36,8 @@ shot keyview-storage
 key up
 key return
 expect "The card"
-expect "SD card                  SDHC/SDXC"
+expect "SD card"
+expect "  SDHC/SDXC, simulated, as FAT12/16"
 expect "Install the built-in disks"
 key return
 expect "Installed: 1 disk written"
@@ -224,6 +226,7 @@ hold ctrl+alt+del 2100
 key tab
 key tab
 key tab
+key tab
 key down
 key right
 expect "Drive 0                  [none] *"
@@ -232,6 +235,7 @@ expect "Save the changes? Y / N, Esc: back"
 key n
 absent "keyview set-up"
 hold ctrl+alt+del 2100
+key tab
 key tab
 key tab
 key tab
@@ -253,6 +257,7 @@ hold ctrl+alt+del 2100
 key tab
 key tab
 key tab
+key tab
 key end
 key return
 expect "The card"
@@ -260,7 +265,7 @@ key down
 key return
 expect "Format the card? Everything on it goes. Y / N"
 key y
-expect "Formatted: I installs the built-in disks"
+expect "Formatted: the built-in disks can be installed now"
 key esc
 expect "Set                      [no sets]"
 expect "Drive 0                  [none]"

@@ -8,7 +8,7 @@
 #include "ff.h"
 #include "scratch.h"
 
-#define PATH_MAX_LEN 100 // a directory on a stick (rombrowser.h), and a name
+#define PATH_MAX_LEN 100 // a directory on a stick (w_storage.c), and a name
 
 static rom_result_t failed(FRESULT r) {
 	switch (r) {

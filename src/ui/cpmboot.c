@@ -38,9 +38,6 @@ static void look_again(char *text, size_t n) {
 // as with a real floppy swap; CP/M 3 at once. Neither notices another hard
 // disk, as another card has.
 const drivepanel_program_t cpm_drivepanel = {
-	.drives_title = "SET-UP  Drives  (Tab: the disks; CP/M 2.2 sees a change after ^C)",
-	.disks_title = "SET-UP  Disks on the card  (Tab: the drives)",
-	.no_disks = "No disks on the card: I installs the built-in ones (CP/M and more)",
 	.applied = "Done (under CP/M 2.2, ^C at the prompt to use the changed drives)",
 	.card_problem = diskcard_problem,
 	.builtin = cpm_is_builtin,
@@ -60,9 +57,9 @@ static const char *no_boot(void) {
 	}
 	switch (diskcard_state()) {
 	case DISKCARD_NONE:
-		return "No SD card: best put in with the power off; else F12, D, C looks again";
+		return "No SD card: best put in with the power off; else F12, B: Storage, The card";
 	case DISKCARD_NO_FAT:
-		return "No FAT file system on the card: F12, D, F formats it";
+		return "No FAT file system on the card: F12, B: Storage, The card formats it";
 	case DISKCARD_UNREADABLE:
 		return "The SD card cannot be read: put it in again with the power off";
 	default:
@@ -70,8 +67,8 @@ static const char *no_boot(void) {
 	}
 	static char names[2][DRIVES_NAME_MAX + 1];
 	const unsigned blank = drives_ramdisk_format() ? 1 : 0; // the RAM disk is always there
-	return drives_list(names, 2) <= blank ? "No disks on the card: F12, D, I installs the built-in ones (CP/M and more)"
-		: "No disk in drive A: F12, D mounts one";
+	return drives_list(names, 2) <= blank ? "No disks on the card: F12, B: Storage, The card installs the built-in ones"
+		: "No disk in drive A: F12, B: Storage mounts one";
 }
 
 // ---- the start screen
@@ -91,7 +88,7 @@ static void draw(uint32_t now_ms) {
 	}
 	if (missing) {
 		put_row(SAY_ROW, missing, PALETTE_BOLD_TEXT);
-		put_row(SAY_ROW + 1, "F12 SET-UP   F12, D: the disks and the card", PALETTE_TEXT);
+		put_row(SAY_ROW + 1, "F12 SET-UP   F12, B: set-up, the disks and the card", PALETTE_TEXT);
 	} else {
 		if (paused) {
 			snprintf(text, sizeof text, "Paused: A: is %s", drives_name(0));
@@ -100,8 +97,8 @@ static void draw(uint32_t now_ms) {
 				(unsigned)((deadline - now_ms + 999) / 1000));
 		}
 		put_row(SAY_ROW, text, PALETTE_BOLD_TEXT);
-		put_row(SAY_ROW + 1, paused ? "P goes on   Another key boots now   F12 SET-UP   F12, D: disks and card"
-			: "P waits   Another key boots now   F12 SET-UP   F12, D: disks and card", PALETTE_TEXT);
+		put_row(SAY_ROW + 1, paused ? "P goes on   Another key boots now   F12 SET-UP   F12, B: disks and card"
+			: "P waits   Another key boots now   F12 SET-UP   F12, B: disks and card", PALETTE_TEXT);
 	}
 	redraw = now_ms + HWLIST_REFRESH_MS;
 }
@@ -147,11 +144,15 @@ bool cpmboot_poll(int key, uint32_t now_ms) {
 	return false;
 }
 
-void cpmboot_init(const cpmboot_config_t *config, uint32_t now_ms) {
+void cpmboot_card(const cpmboot_config_t *config) {
 	cfg = config;
-	up = false;
 	card_config.card_pins = config->card_pins;
 	diskcard_init(&card_config);
+}
+
+void cpmboot_init(const cpmboot_config_t *config, uint32_t now_ms) {
+	cpmboot_card(config);
+	up = false;
 	diskcard_mount();
 	cpmboot_show(now_ms);
 }

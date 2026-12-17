@@ -1,19 +1,23 @@
 # Disks
 
 The machine has four floppy drives, 0 to 3. Their disks are DMK image
-files in `/TRS80` on the SD card, which the [drives panel](../platform/drives.md)
-puts in and takes out: **D** in the menu, or on the start screen.
+files in `/TRS80` on the SD card, which [set-up's Storage
+tab](../platform/setup.md#the-storage-tab) puts in and takes out: **F12**,
+**B**, then Tab to Storage (or **B** on the start screen).
 
 Sources: `apps/trs80/model4.c` (the drives and the built-in disks),
-`src/trs80/wd1793.c` (the disk controller), `src/disks/` (the images, the
-panel: `drivepanel.c`), `tools/trs80disk.py` (images on a PC).
+`src/trs80/wd1793.c` (the disk controller), `src/disks/` (the images),
+`src/ui/w_storage.c` (the Storage tab), `tools/trs80disk.py` (images on a PC).
 
 ## The built-in disks
 
-**I** in the drives' panel installs them, and beside them `MISOSYS.TXT`,
-the [permission](../hacking/licenses.md) they come with, and the ROMs. If
-some are on the card already it asks first: **Y** replaces them, losing
-changes to them, **N** only adds those missing, Esc cancels.
+**The card**, **Install the built-in disks** on the Storage tab installs
+them, and beside them `MISOSYS.TXT`, the [permission](../hacking/licenses.md)
+they come with, and the ROMs. Disks already on the card are kept, with the
+changes made to them. It also writes three [drive
+sets](../platform/drives.md#drive-sets), each with the Model 4's ROM, where
+the card has none of that name yet: `LSDOS` (LS-DOS in drive 0), `LDOS` (LDOS
+in drive 0) and `GAMES` (LDOS in drive 0, GAMES in drive 1).
 
 | Disk | |
 |---|---|
@@ -23,11 +27,12 @@ changes to them, **N** only adds those missing, Esc cancels.
 
 ## Changing disks
 
-**F12**, **D**: the panel shows the drives. Up and Down pick a drive, Left
-and Right (or Space) a disk for it, **Return** puts it in; `none` takes the
-disk out. **Esc**, and **Esc** again in the menu, goes on where the machine
-was. [The drives panel](../platform/drives.md) has the rest of its keys:
-drive sets, and renaming, deleting, write-protecting and making disks.
+**F12**, **B**, Tab to Storage: Up and Down pick a drive, Left and Right (or
+Space) a disk for it, **Return** puts it in; `none` takes the disk out. The
+**Set** row puts a whole set in at once (`GAMES` for the games). **Esc**,
+and **Esc** again in the menu, goes on where the machine was. [The Storage
+tab](../platform/setup.md#the-storage-tab) has the rest: saving sets, and
+renaming, deleting, write-protecting and making disks.
 
 ![LDOS in drive 0, GAMES in drive 1](../images/generated/trs80-mounted.png)
 
@@ -56,8 +61,9 @@ With `LDOS` in drive 0 and `GAMES` in drive 1:
 
 ## New disks
 
-**N** in the list of disks makes a blank one: a name, then its size (40
-tracks with one side or two, or 80 tracks with two). A blank disk is not formatted: put it in a
+**Disks on the card**, **New blank disk** on the Storage tab makes a blank
+one: its size first (**Blank disk's format**: 40 tracks with one side or two,
+or 80 tracks with two), then a name. A blank disk is not formatted: put it in a
 drive and format it with the system, as a new floppy: `FORMAT :1`.
 `BACKUP :0 :1` copies a whole disk onto it.
 

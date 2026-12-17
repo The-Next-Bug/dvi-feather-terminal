@@ -9,7 +9,8 @@
 #include "record.h"
 #include "screen.h" // RGB222
 
-// The terminal's settings record (record.h).
+// The terminal's old settings record (record.h), read only: for a board
+// upgrading from a release that kept its settings there (bd o62.12.2).
 static const record_kind_t kind = {.magic = {'D', 'V', 'T', 'S'}, .version = 1};
 #define HEADER_SIZE RECORD_HEADER_SIZE
 #define PAYLOAD_MAX (SETTINGS_PAGE0_SIZE - HEADER_SIZE)
@@ -39,7 +40,7 @@ _Static_assert(SETTINGS_NET_OFFSET + 6 + NET_LEN_MAX <= SETTINGS_ADDR_OFFSET, "n
 // ubc), its boot text readable on the terminal.
 static const unsigned baud_rates[] = {300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800,
 	921600, 74880};
-#define BAUD_DEFAULT 8 // 115200
+#define BAUD_DEFAULT SETTINGS_BAUD_DEFAULT
 
 static const struct {
 	uint8_t data_bits;
@@ -62,79 +63,49 @@ static const uint8_t logo_fgs[PALETTE_HUES] = {
 };
 
 const settings_field_t settings_fields[SETTINGS_FIELDS] = {
-	{"Columns", 2, {80, 132}, {"80", "132"}, SETTINGS_PAGE_VIDEO},
-	{"Backspace sends", 2, {0x7f, 0x08}, {"DEL", "BS"}, SETTINGS_PAGE_MAIN},
-	{"Local echo", 2, {0, 1}, {"off", "on"}, SETTINGS_PAGE_MAIN},
-	{"Baud rate", 13, {0, 1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11},
-		{"300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "74880", "115200", "230400", "460800",
-			"921600"},
-		SETTINGS_PAGE_MAIN},
-	{"Data/parity/stop", 8, {0, 1, 2, 3, 4, 5, 6, 7},
-		{"8N1", "8E1", "8O1", "8N2", "7E1", "7O1", "7N1", "7N2"}, SETTINGS_PAGE_MAIN},
-	{"New line (LNM)", 2, {0, 1}, {"off", "on"}, SETTINGS_PAGE_MAIN},
-	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}, SETTINGS_PAGE_VIDEO},
-	{"Palette", 2, {0, 1}, {"color", "mono"}, SETTINGS_PAGE_VIDEO},
-	{"Mode", 2, {SETTINGS_MODE_TERMINAL, SETTINGS_MODE_CPM}, {"terminal", "CP/M machine"}, SETTINGS_PAGE_MAIN},
+	{"Columns", SETTINGS_CHOICES_COLUMNS},
+	{"Backspace sends", SETTINGS_CHOICES_BACKSPACE},
+	{"Local echo", SETTINGS_CHOICES_OFF_ON},
+	{"Baud rate", SETTINGS_CHOICES_BAUD},
+	{"Data/parity/stop", SETTINGS_CHOICES_FRAMING},
+	{"New line (LNM)", SETTINGS_CHOICES_OFF_ON},
+	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}},
+	{"Palette", 2, {0, 1}, {"color", "mono"}},
+	{"Mode", SETTINGS_CHOICES_MODE},
 	{"Status line", 5, {1, 0, SETTINGS_STATUS_DEBUG, SETTINGS_STATUS_DEBUG_USB, SETTINGS_STATUS_DEBUG_SERIAL},
-		{"shown", "hidden", "debug", "debug usb", "debug serial"}, SETTINGS_PAGE_MAIN},
-	{"Blank after", 6, {0, 1, 5, 10, 30, 60}, {"never", "1 min", "5 min", "10 min", "30 min", "60 min"},
-		SETTINGS_PAGE_VIDEO},
-	{"Terminal type", 3, {SETTINGS_TERM_VT100, SETTINGS_TERM_VT52, SETTINGS_TERM_ADM3A},
-		{"VT100", "VT52", "ADM-3A"}, SETTINGS_PAGE_MAIN},
+		{"shown", "hidden", "debug", "debug usb", "debug serial"}},
+	{"Blank after", 6, {0, 1, 5, 10, 30, 60}, {"never", "1 min", "5 min", "10 min", "30 min", "60 min"}},
+	{"Terminal type", SETTINGS_CHOICES_TERM_TYPE},
 	{"Status line clock", 3, {SETTINGS_CLOCK_24H, SETTINGS_CLOCK_12H, SETTINGS_CLOCK_OFF},
-		{"24 h", "12 h", "off"}, SETTINGS_PAGE_CLOCK},
-	{"Seconds", 2, {0, 1}, {"off", "on"}, SETTINGS_PAGE_CLOCK},
+		{"24 h", "12 h", "off"}},
+	{"Seconds", 2, {0, 1}, {"off", "on"}},
 	{"Date", 3, {SETTINGS_DATE_NONE, SETTINGS_DATE_ISO, SETTINGS_DATE_SHORT},
-		{"off", "2026-10-22", "Thu 22 Oct"}, SETTINGS_PAGE_CLOCK},
+		{"off", "2026-10-22", "Thu 22 Oct"}},
 	{"Bell", SETTINGS_BELL_MAX + 1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
-		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, SETTINGS_PAGE_CLOCK},
-	{"USB log", 2, {SETTINGS_USB_LOG_OFF, SETTINGS_USB_LOG_SD}, {"off", "SD card USBLOG.TXT"}, SETTINGS_PAGE_MAIN},
+		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}},
+	{"USB log", 2, {SETTINGS_USB_LOG_OFF, SETTINGS_USB_LOG_SD}, {"off", "SD card USBLOG.TXT"}},
 	{"Sound chip", SETTINGS_SOUND_MAX + 1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
-		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, SETTINGS_PAGE_CLOCK},
-	{"Sound DAC", 2, {1, 0}, {"fitted", "not fitted"}, SETTINGS_PAGE_CLOCK},
+		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}},
+	{"Sound DAC", 2, {1, 0}, {"fitted", "not fitted"}},
 	{"Stereo", 3, {SETTINGS_STEREO_MONO, SETTINGS_STEREO_ABC, SETTINGS_STEREO_ACB},
-		{"mono", "ABC", "ACB"}, SETTINGS_PAGE_CLOCK},
-	{"Flow control", 3, {SETTINGS_FLOW_NONE, SETTINGS_FLOW_RTSCTS, SETTINGS_FLOW_XONXOFF},
-		{"none", "RTS/CTS", "XON/XOFF"}, SETTINGS_PAGE_MAIN},
+		{"mono", "ABC", "ACB"}},
+	{"Flow control", SETTINGS_CHOICES_FLOW},
 	{"Display", 6, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400,
 		SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
-		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_VIDEO},
+		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}},
 	{"Display before", 7, {SETTINGS_DISPLAY_NONE, SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800,
 		SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400, SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
-		{"none", "1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_NONE},
+		{"none", "1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}},
 	{"Printer on TTY2", 2, {SETTINGS_PRINTER_OFF, SETTINGS_PRINTER_IPP},
-		{"off", "IPP (AT+PRINT)"}, SETTINGS_PAGE_PRINTER},
-	{"IPP sends", 2, {1, 0}, {"text (AT+PRINTA)", "raw (AT+PRINTR)"}, SETTINGS_PAGE_PRINTER},
-	{"Job ends after", 5, {5, 10, 30, 60, 120}, {"5 s idle", "10 s idle", "30 s idle", "60 s idle", "120 s idle"},
-		SETTINGS_PAGE_PRINTER},
-	{"Telnet", 3, {SETTINGS_TELNET_OFF, SETTINGS_TELNET_AUTO, SETTINGS_TELNET_ON}, {"off", "auto", "on"},
-		SETTINGS_PAGE_TELNET},
-	{"Port", 2, {SETTINGS_PORT_SERIAL, SETTINGS_PORT_WIFI}, {"serial", "WiFi modem"},
-		WIFI_MODEM ? SETTINGS_PAGE_MAIN : SETTINGS_PAGE_NONE},
-	{"Character set", 2, {SETTINGS_CHARSET_UTF8, SETTINGS_CHARSET_LATIN1}, {"UTF-8", "Latin-1"},
-		SETTINGS_PAGE_MAIN},
-	{"Protocol", 2, {SETTINGS_PROTO_TELNET, SETTINGS_PROTO_SSH}, {"telnet", "SSH"}, SETTINGS_PAGE_TELNET},
-	{"Z80 speed", 8, {SETTINGS_SPEED_FREE, 2, 4, 6, 8, 10, 12, 15},
-		{"free running", "2 MHz", "4 MHz", "6 MHz", "8 MHz", "10 MHz", "12 MHz", "15 MHz"},
-		SETTINGS_PAGE_MAIN},
+		{"off", "IPP (AT+PRINT)"}},
+	{"IPP sends", SETTINGS_CHOICES_IPP_SENDS},
+	{"Job ends after", SETTINGS_CHOICES_JOB_IDLE},
+	{"Telnet", 3, {SETTINGS_TELNET_OFF, SETTINGS_TELNET_AUTO, SETTINGS_TELNET_ON}, {"off", "auto", "on"}},
+	{"Port", 2, {SETTINGS_PORT_SERIAL, SETTINGS_PORT_WIFI}, {"serial", "WiFi modem"}},
+	{"Character set", SETTINGS_CHOICES_CHARSET},
+	{"Protocol", 2, {SETTINGS_PROTO_TELNET, SETTINGS_PROTO_SSH}, {"telnet", "SSH"}},
+	{"Z80 speed", SETTINGS_CHOICES_SPEED},
 };
-
-// SET-UP's rows: the line's settings together (the Port first, in
-// WIFI_MODEM builds), then the rest.
-static const uint8_t main_rows[SETTINGS_MAIN_FIELDS] = {
-	offsetof(settings_t, backspace), offsetof(settings_t, local_echo),
-#if WIFI_MODEM
-	offsetof(settings_t, port),
-#endif
-	offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
-	offsetof(settings_t, newline), offsetof(settings_t, mode),
-	offsetof(settings_t, cpu_speed), offsetof(settings_t, status_line), offsetof(settings_t, term_type),
-	offsetof(settings_t, charset), offsetof(settings_t, usb_log),
-};
-
-unsigned settings_main_field(unsigned row) {
-	return row < SETTINGS_MAIN_FIELDS ? main_rows[row] : SETTINGS_FIELDS;
-}
 
 bool settings_wifi(const settings_t *s) {
 	return WIFI_MODEM && s->port == SETTINGS_PORT_WIFI;
@@ -191,25 +162,28 @@ const char *settings_field_fixed(const settings_t *s, unsigned i) {
 		return "CP/M";
 	}
 	if (i == offsetof(settings_t, cpu_speed) && s->mode != SETTINGS_MODE_CPM) {
-		return "CP/M machine only";
+		return "CP/M mode";
 	}
 	return NULL;
 }
 
-settings_t settings_in_use(const settings_t *s) {
-	settings_t used = *s;
-	used.columns = (uint8_t)settings_columns(s);
-	used.flow = (uint8_t)settings_flow(s);
-	used.charset = settings_utf8(s) ? SETTINGS_CHARSET_UTF8 : SETTINGS_CHARSET_LATIN1;
-	if (settings_wifi(s)) {
-		used.framing = 0; // 8N1
+void settings_use(settings_t *s) {
+	// Every value from the settings as they were, then stored.
+	const uint8_t columns = (uint8_t)settings_columns(s);
+	const uint8_t flow = (uint8_t)settings_flow(s);
+	const uint8_t charset = settings_utf8(s) ? SETTINGS_CHARSET_UTF8 : SETTINGS_CHARSET_LATIN1;
+	const bool wifi = settings_wifi(s);
+	s->columns = columns;
+	s->flow = flow;
+	s->charset = charset;
+	if (wifi) {
+		s->framing = 0; // 8N1
 		for (unsigned i = 0; i < COUNT(baud_rates); ++i) {
 			if (baud_rates[i] == SETTINGS_MODEM_BAUD) {
-				used.baud = (uint8_t)i;
+				s->baud = (uint8_t)i;
 			}
 		}
 	}
-	return used;
 }
 
 void settings_framing(const settings_t *s, unsigned *data_bits, char *parity, unsigned *stop_bits) {
@@ -234,13 +208,6 @@ settings_colors_t settings_colors_of(uint8_t colors, uint8_t palette) {
 
 static uint32_t get32(const uint8_t *p) {
 	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
-
-static void put32(uint8_t *p, uint32_t v) {
-	p[0] = (uint8_t)v;
-	p[1] = (uint8_t)(v >> 8);
-	p[2] = (uint8_t)(v >> 16);
-	p[3] = (uint8_t)(v >> 24);
 }
 
 void settings_defaults(settings_t *s) {
@@ -297,52 +264,6 @@ void settings_set_ssh_password(settings_t *s, const char *password) {
 	set_text(s->ssh_password, SETTINGS_SSH_PASSWORD_MAX, password, true);
 }
 #endif
-
-void settings_encode(const settings_t *s, uint32_t seq, uint8_t out[SETTINGS_RECORD_SIZE]) {
-	record_encode(out, SETTINGS_RECORD_SIZE, &kind, seq, s, FIELD_COUNT);
-	uint8_t *t = out + SETTINGS_TEXT_OFFSET;
-	size_t len = 0;
-	while (len < SETTINGS_TARGET_MAX && s->printer_target[len]) {
-		++len;
-	}
-	t[0] = TEXT_MAGIC;
-	t[1] = (uint8_t)len;
-	memcpy(t + 6, s->printer_target, len);
-	put32(t + 2, crc32_update(0, t + 6, len));
-	uint8_t *u = out + SETTINGS_TEXT2_OFFSET;
-	size_t type_len = strnlen(s->telnet_type, SETTINGS_TYPE_MAX);
-	size_t host_len = strnlen(s->telnet_host, SETTINGS_HOST_MAX);
-	u[0] = TEXT2_MAGIC;
-	u[1] = (uint8_t)(type_len + 1 + host_len);
-	memcpy(u + 6, s->telnet_type, type_len);
-	u[6 + type_len] = '\0';
-	memcpy(u + 7 + type_len, s->telnet_host, host_len);
-	put32(u + 2, crc32_update(0, u + 6, u[1]));
-#if WIFI_MODEM
-	// NUL-separated: the SSID, the password, the SSH user and password.
-	uint8_t *n = out + SETTINGS_NET_OFFSET;
-	const char *parts[] = {s->wifi_ssid, s->wifi_password, s->ssh_user, s->ssh_password};
-	const size_t maxes[] = {SETTINGS_SSID_MAX, SETTINGS_PASSWORD_MAX, SETTINGS_SSH_USER_MAX,
-		SETTINGS_SSH_PASSWORD_MAX};
-	size_t net_len = 0;
-	for (size_t i = 0; i < 4; ++i) {
-		size_t part = strnlen(parts[i], maxes[i]);
-		if (i) {
-			n[6 + net_len++] = '\0';
-		}
-		memcpy(n + 6 + net_len, parts[i], part);
-		net_len += part;
-	}
-	n[0] = NET_MAGIC;
-	n[1] = (uint8_t)net_len;
-	put32(n + 2, crc32_update(0, n + 6, net_len));
-	uint8_t *a = out + SETTINGS_ADDR_OFFSET;
-	a[0] = ADDR_MAGIC;
-	a[5] = s->wifi_addressing;
-	memcpy(a + 6, s->wifi_address, sizeof s->wifi_address);
-	put32(a + 1, crc32_update(0, a + 5, SETTINGS_ADDR_SIZE - 5));
-#endif
-}
 
 // The text block, if the record has a valid one.
 static void decode_texts(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
@@ -441,8 +362,8 @@ bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uin
 	return true;
 }
 
-bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s, settings_target_t *next) {
-	int newest = record_newest(slots, &kind, PAYLOAD_MAX, next);
+bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s) {
+	int newest = record_newest(slots, &kind, PAYLOAD_MAX);
 	uint32_t seq;
 	settings_defaults(s);
 	return newest >= 0 && settings_decode(slots[newest], s, &seq);

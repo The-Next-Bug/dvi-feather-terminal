@@ -8,19 +8,27 @@ card model4.rom=MODEL4.ROM
 disk 1 COPY 40x1
 disk 2 DATA 80x2
 
-# The built-in disks: installing them puts LS-DOS in drive 0
+# The built-in disks, installed by set-up's Storage tab (The card), put
+# LS-DOS in drive 0; the menu's W resets the machine
 key return
 # Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
 expect "No settings saved yet"
 key esc
 wait "Cass ?" 3000
 hold ctrl+alt+del 2100
-key d
-key tab
-key i
+key b
+key tab 4
+key end
+key return
+expect "Install the built-in disks"
+key return
 run 2000
 expect "Installed: 3 disks written, 0 already there"
 key esc
+expect "Drive 0                  [LSDOS]"
+key esc
+absent "TRS-80 set-up"
+hold ctrl+alt+del 2100
 key w
 wait "Date MM/DD/YY ?" 6000
 run 200
@@ -57,17 +65,20 @@ expect "DATADISK"
 expect "709.50K/  720.00K"
 expect "Heads = 2   Density = DOUBLE"
 
-# Another disk in drive 1 while it runs, without a reset
+# Another disk in drive 1 while it runs, without a reset: set-up's Storage
+# tab's drive row
 hold ctrl+alt+del 2100
-key d
-key down
+key b
+key tab 4
+key home
+key down 2
 key left 2
+expect "Drive 1                  [LDOS] *"
 key return
-run 200
-expect "1: < LDOS "
-expect "Done: Esc goes back to the machine"
+expect "Done."
+absent "resets"
 key esc
-key esc
+absent "TRS-80 set-up"
 run 100
 type "dir :1"
 key return
@@ -76,14 +87,16 @@ run 1000
 key return
 run 3000
 hold ctrl+alt+del 2100
-key d
-key down
+key b
+key tab 4
+key home
+key down 2
 key right 2
+expect "Drive 1                  [COPY] *"
 key return
-run 200
-expect "1: < COPY "
+expect "Drive 1                  [COPY]"
 key esc
-key esc
+absent "TRS-80 set-up"
 run 100
 
 # Copied and booted from the copy
@@ -105,17 +118,21 @@ key return
 wait "Backup complete" 120000
 run 1000
 hold ctrl+alt+del 2100
-key d
-key down
+key b
+key tab 4
+key home
+key down 2
 key left
-key return
-run 200
-expect "1: < none "
+expect "Drive 1                  [none] *"
+key up
 key left 3
+expect "Drive 0                  [COPY] *"
 key return
-run 200
-expect "0: < COPY "
+expect "Drive 0                  [COPY]"
+expect "Drive 1                  [none]"
 key esc
+absent "TRS-80 set-up"
+hold ctrl+alt+del 2100
 key w
 wait "Time HH:MM:SS ?" 8000 # it remembers the date
 run 200
@@ -127,11 +144,16 @@ wait "LSDOS631  12/13/91" 5000
 
 # Without a disk the ROM goes on to BASIC
 hold ctrl+alt+del 2100
-key d
+key b
+key tab 4
+key home
+key down
 key left
+expect "Drive 0                  [none] *"
 key return
-run 200
-expect "0: < none "
+expect "Drive 0                  [none]"
 key esc
+absent "TRS-80 set-up"
+hold ctrl+alt+del 2100
 key w
 wait "Cass ?" 3000

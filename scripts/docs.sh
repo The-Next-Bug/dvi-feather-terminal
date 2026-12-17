@@ -4,8 +4,8 @@
 #
 # Steps: build docgen and the machine harness with the host tests' build
 # (test/CMakeLists.txt) and run them (screenshots from the firmware's own
-# portable code, of the demo machine and the TRS-80 (its keyboard page, trs80-guide.txt), the
-# settings tables), turn its PPMs into PNGs, write the tables from headers
+# portable code, of the demo machine and the TRS-80 (its keyboard page, trs80-guide.txt)),
+# turn its PPMs into PNGs, write the tables from headers
 # (gen_tables.py: HWINFO items, board pins) and the version, stage them
 # with docs/guide/src, run mdBook, then check every internal link.
 #
@@ -50,7 +50,12 @@ mkdir -p "$generated" "$book/src/images/generated"
 "$TEST_BUILD_DIR/harness" test/harness/trs80-keyboard.txt "$gen" lib/trs80-roms
 "$TEST_BUILD_DIR/harness" test/harness/trs80-guide.txt "$gen" lib/trs80-roms
 python3 -I docs/guide/gen/ppm2png.py "$gen"/*.ppm "$book/src/images/generated"
-cp "$gen"/*.md "$generated/"
+# docgen's tables, if it writes any (none since SET-UP's page went, bd o62.5.3).
+for f in "$gen"/*.md; do
+	if [ -e "$f" ]; then
+		cp "$f" "$generated/"
+	fi
+done
 python3 -I docs/guide/gen/gen_tables.py "$ROOT" "$generated" "${CC:-cc}"
 version="$(git describe --always --dirty 2>/dev/null || echo unknown)"
 printf '%s\n' "$version" > "$generated/version.md"

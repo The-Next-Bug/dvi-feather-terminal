@@ -1,27 +1,36 @@
 // The terminal (apps/terminal) in terminal mode for the harness (bd
-// c0e.12.6): its screen, its keys and SET-UP, which is the terminal's own
-// (src/ui/setupflow.h), on a made-up board. What its main.c, input_glue.c
-// and setup_glue.c do on a board is here in short: keep them alike. Not
-// here: the logo, CP/M mode (z80pack's CPU is the TRS-80's in this program),
-// the serial line, the printer and the WiFi modem.
+// c0e.12.6): its screen, its keys and set-up (src/ui/setupflow.h): the set-up
+// frame (its terminal_bios.c, the harness's board hooks and settings store;
+// bd o62.5), the call window (F11) and the demo, on a made-up board. What
+// its main.c, input_glue.c, setup_glue.c and telnet_glue.c do on a board is
+// here in short: keep them alike. Not here: the logo, CP/M mode (z80pack's
+// CPU is the TRS-80's in this program), the serial line's rates, the printer
+// and the WiFi modem's work.
 //
 // The host is made up too: it sends back what it gets, Return as CR LF, and
-// what the script has it send.
+// what the script has it send. A call dialed is ATD"host" (or ATDS with the
+// login) sent to it, so the script sees what was dialed.
 
 #include <stdio.h>
 #include <string.h>
 
 #include "ay8910.h"
+#include "bios_store.h"
 #include "datetime.h"
 #include "demo.h"
+#include "cpmboot.h"
+#include "cpmdisks.h"
 #include "diskcard.h"
-#include "displayask.h"
+#include "drives.h"
+#include "w_storage.h"
 #include "ff.h"
 #include "harness.h"
+#include "old_record.h"
 #include "palette.h"
 #include "raster.h"
 #include "settings.h"
 #include "setupflow.h"
+#include "terminal_bios.h"
 #include "vtkeys.h"
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
@@ -36,20 +45,17 @@ static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];
 static vtkeys_t keys;
 static settings_t settings;
 static settings_t shown; // whose palette shows
-static uint32_t clock_base; // the time when the board's clock was 0
-static bool asking;         // at the start, whether to keep the display mode
-static displayask_t ask;
 static bool key_pressed;
 static unsigned setup_requests, bells;
 
-// ---- the flash: the newest record
+// ---- the flash: the old record (releases up to v0.20.3), as a board upgraded
+// from it has it
 
 static uint8_t flash[SETTINGS_RECORD_SIZE];
 
-static bool store(const settings_t *s) {
-	settings_encode(s, 1, flash);
+static void store(const settings_t *s) {
+	old_settings_encode(s, 1, flash);
 	settings = *s;
-	return true;
 }
 
 // ---- the host
@@ -83,40 +89,111 @@ static const char *call_host(void) {
 	return call[0] ? call : NULL;
 }
 
-static const char *call_dial(const settings_t *s) {
-	const char *host = s->telnet_host;
-	if (strchr(host, '!')) {
+// As telnet_glue.c's, the modem's answer left out.
+static const char *call_dial(const terminal_call_t *c) {
+	if (strchr(c->host, '!')) {
 		return "Not that host";
 	}
-	char text[SETTINGS_HOST_MAX + 8];
-	int n = snprintf(text, sizeof text, "ATD\"%s\"\r", host);
+	char text[SETTINGS_HOST_MAX + SETTINGS_TYPE_MAX + SETTINGS_SSH_USER_MAX + SETTINGS_SSH_PASSWORD_MAX + 32];
+	int n;
+	if (c->proto == SETTINGS_PROTO_SSH) {
+		if (!terminal_ssh_sendable(c->user, c->password, c->host)) {
+			return "Zimodem cannot send this SSH login: F1 on SSH user says why";
+		}
+		char type[SETTINGS_TYPE_MAX + 1];
+		terminal_ssh_term(c->type, call_type(), type, sizeof type);
+		n = snprintf(text, sizeof text, "AT&S\"41=%s\" ATDS\"%s:%s@%s\"\r", type, c->user, c->password, c->host);
+	} else {
+		n = snprintf(text, sizeof text, "ATD\"%s\" as %s\r", c->host, c->type[0] ? c->type : call_type());
+	}
 	to_host(NULL, (const uint8_t *)text, (size_t)n);
-	snprintf(call, sizeof call, "%s", host);
+	snprintf(call, sizeof call, "%s", c->host);
 	return NULL;
 }
 
 static const char *call_hang_up(void) {
 	call[0] = '\0';
+	to_host(NULL, (const uint8_t *)"ATH\r", 4);
 	return "Hanging up: +++ and ATH";
 }
 
-static const setupflow_telnet_t calls = {call_type, call_host, call_dial, call_hang_up};
+static const terminal_calls_t calls = {call_type, call_host, call_dial, call_hang_up};
 
 // ---- the board for SET-UP
 
 static void nothing(void) {
 }
 
-static void palette(const settings_t *s) {
-	shown = *s;
-}
+static void chip_level(uint8_t level);
+static void chip_stereo(uint8_t layout);
 
 static void apply(const settings_t *s) {
 	term_set_defaults(&term, &(term_defaults_t){.backspace_bs = s->backspace == 0x08,
 		.newline_mode = s->newline, .vt52 = s->term_type == SETTINGS_TERM_VT52, .utf8 = settings_utf8(s),
 		.personality = s->term_type == SETTINGS_TERM_ADM3A ? TERM_ADM3A : TERM_VT100});
-	palette(s);
+	shown = *s;
 }
+
+// The frame's widgets changed something through the board's hooks
+// (harness_bios_board): into the settings, as bios_board.c does, and what
+// main.c's terminal_changed does.
+void terminal_bios_changed(void) {
+	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
+	shown = settings;
+	chip_level(settings.sound_level);
+	chip_stereo(settings.sound_stereo);
+	if (!term.screen) {
+		return;
+	}
+	unsigned cols = term.screen->cols;
+	if (setupflow.active) { // Columns as edited
+		settings_t v = settings;
+		terminal_bios_to_settings(&v);
+		cols = setupflow_columns(&v);
+	} else if (settings_display_only_80(settings.display)) {
+		cols = 80;
+	}
+	if (cols != term.screen->cols) {
+		term_show_columns(&term, cols);
+		// At the width shown, by the next pass: this runs inside a key's
+		// handling (the Display widget's), too deep for the whole frame's
+		// drawing on core 0's stack.
+		setupflow.redraw = setupflow.active && setupflow.panel == SETUPFLOW_BIOS;
+	}
+}
+
+// Clear all: every record, the old one too.
+static void clear_settings(void) {
+	memset(flash, 0xff, sizeof flash);
+	harness_store_clear();
+}
+
+// As setup_glue.c's.
+static void bios_closed(void) {
+	const settings_t before = settings;
+	bios_store_to_settings(&settings, BIOS_MOVED_LINE);
+	terminal_bios_to_settings(&settings);
+	if (memcmp(&before, &settings, sizeof settings) != 0) {
+		apply(&settings);
+	}
+	shown = settings;
+	setupflow_width(&settings);
+	diskcard_unmount(); // bios_opening's
+}
+
+// The card for the Storage tab while the frame is open, as main.c's in
+// terminal mode.
+static void bios_opening(void) {
+	if (harness_card_in()) {
+		diskcard_mount();
+	}
+}
+
+static const char *card_info(void) {
+	return harness_card_in() ? "the host's card" : NULL;
+}
+
+static cpmboot_config_t cpm_start = {.card_info = card_info};
 
 static void demo(unsigned cols, const char *what) {
 	char status[SCREEN_MAX_COLS + 1], mode[24];
@@ -124,10 +201,6 @@ static void demo(unsigned cols, const char *what) {
 	snprintf(status, sizeof status, " demo | %u x 24 | %s", cols, what);
 	snprintf(mode, sizeof mode, "%ux%u", raster_width(), raster_height());
 	demo_draw(screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
-}
-
-static void bell_level(uint8_t level) {
-	mix->bell_amp = (int16_t)(level * 0x800);
 }
 
 static void bell(void) {
@@ -158,27 +231,14 @@ static uint8_t chip_read(uint8_t reg) {
 	return ay_read(&chip, reg);
 }
 
-static uint32_t time_now(void) {
-	return clock_base + harness_ms() / 1000;
-}
-
-static void set_time(uint32_t secs) {
-	clock_base = secs - harness_ms() / 1000;
-}
-
-static bool time_kept(void) {
-	return true;
-}
-
-static void printer_last(char *text, size_t size) {
-	snprintf(text, size, "no job yet");
-}
-
 // ---- the firmware update: up to the file's check
 
 static const firmware_id_t identity = {.name = "dvi_terminal", .version = "v0", .board = "host"};
 
 static bool fw_mount(char *info, size_t n) {
+	if (diskcard_mounted()) {
+		return true; // set-up's
+	}
 	if (harness_card_in() && f_mount(diskcard_fs(), "", 1) == FR_OK) {
 		return true;
 	}
@@ -215,9 +275,6 @@ static const fwpanel_platform_t firmware = {
 static void on_key_bytes(void *ctx, const uint8_t *data, size_t len) {
 	(void)ctx;
 	key_pressed = true;
-	if (asking) {
-		return;
-	}
 	if (setupflow.active) {
 		setupflow_feed(data, len);
 		return;
@@ -231,23 +288,19 @@ static void on_key_bytes(void *ctx, const uint8_t *data, size_t len) {
 static void on_setup_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
-	if (!asking) {
-		setupflow_setup_key();
-	}
+	setupflow_setup_key();
 }
 
 static void on_dial_key(void *ctx) {
 	(void)ctx;
 	key_pressed = true;
-	if (!asking) {
-		setupflow_dial_key();
-	}
+	setupflow_dial_key();
 }
 
 static vtkeys_modes_t key_modes(void) {
 	vtkeys_modes_t m = {.newline_mode = term.newline_mode, .backspace_bs = term.backspace_bs};
 	if (setupflow.active) {
-		// VT100 keys for SET-UP
+		m.backtab = true; // VT100 keys for SET-UP, Shift+Tab the frame's previous tab
 	} else if (term.personality == TERM_ADM3A) {
 		m.adm3a = true;
 	} else {
@@ -297,28 +350,46 @@ static void start_terminal(void) {
 
 static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	static setupflow_config_t config = {
-		.term = &term, .stash = &stash, .title = "DVI Terminal on the host", .settings = &settings,
-		.set_display = harness_set_display, .has_dac = true, .now = harness_ms, .show = nothing, .busy = nothing,
-		.restart = harness_restart, .store = store, .apply = apply, .demo = demo, .palette = palette,
-		.bell_level = bell_level, .bell = bell, .sound_level = chip_level, .sound_stereo = chip_stereo,
-		.sound_present = chip_present, .sound_attach = chip_attach, .sound_write = chip_write,
-		.sound_read = chip_read, .time = time_now, .set_time = set_time, .time_kept = time_kept,
-		.printer_last = printer_last, .telnet = &calls, .hardware = harness_hardware, .firmware = &firmware,
+		.term = &term, .stash = &stash, .settings = &settings, .now = harness_ms, .show = nothing,
+		.busy = nothing, .restart = harness_restart, .demo = demo, .sound_present = chip_present,
+		.sound_attach = chip_attach, .sound_write = chip_write, .sound_read = chip_read, .bios = &terminal_bios,
+		.hardware = harness_hardware, .firmware = &firmware, .stick = harness_stick_in, .bios_closed = bios_closed,
+		.bios_opening = bios_opening, .clear_settings = clear_settings, .call = &terminal_call,
 	};
 	screen = the_screen;
 	mix = the_mix;
 	config.screen = screen;
+	config.bios_board = harness_bios_board();
 	setupflow_init(&config, NULL);
 	uint32_t seq;
-	if (new_board) { // in the script's mode, as if it had been saved
+	if (new_board) { // its old record in the script's mode, as if it had been saved; the store empty
 		settings_defaults(&settings);
 		settings.display = harness_display();
-		settings.display_was = harness_display_was();
 		store(&settings);
-		clock_base = DATETIME_DEFAULT_DAYS * DATETIME_DAY;
+		harness_store_clear();
 	}
-	settings_decode(flash, &settings, &seq);
-	harness_set_display(settings.display);
+	const bool found = settings_decode(flash, &settings, &seq);
+	// The settings store, as system_start reads it: an empty one takes the
+	// old record's values.
+	const bool saved = bios_store_bind(&terminal_bios, &harness_store_slots);
+	if (!saved && found) {
+		bios_store_from_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
+		terminal_bios_from_record(&settings);
+	} else if (saved && found && !bios_store_bound_found(SETTINGS_SECTION_LINE)) {
+		bios_store_from_settings(&settings, BIOS_MOVED_LINE); // saved before the Line widget
+		terminal_bios_line_from_record(&settings);
+	}
+	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
+	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .cpm = false, .width = setupflow_width,
+		.calls = &calls, .demo = setupflow_demo});
+	drives_init(&cpm_disks);
+	cpmboot_card(&cpm_start);
+	bios_storage_init(&cpm_drivepanel, NULL);
+	terminal_bios_to_settings(&settings);
+	const bios_board_t *board = harness_bios_board();
+	board->video_mode(settings.display);
+	board->colors(settings.colors, settings.palette);
+	board->status_line(settings.status_line);
 	shown = settings;
 	line_used = 0;
 	call[0] = '\0';
@@ -327,37 +398,14 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	vtkeys_set_reset_key(&keys, on_dial_key);
 	ay_init(&chip, AY_CLOCK_RC2014, MIXER_RATE);
 	mix->ay = NULL;
-	bell_level(settings.bell);
+	board->levels(settings.bell, settings.sound_level, settings.sound_stereo, settings.sound_dac != 0);
 	chip_level(settings.sound_level);
 	chip_stereo(settings.sound_stereo);
 	term = (term_t){0};
-	asking = settings.display_was != SETTINGS_DISPLAY_NONE;
-	if (asking) {
-		key_pressed = false;
-		screen_init(screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
-		displayask_open(&ask, settings_display_name(settings.display), settings_display_name(settings.display_was),
-			harness_ms());
-	} else {
-		start_terminal();
-	}
-}
-
-static void ask_pass(void) {
-	const displayask_action_t answer = displayask_poll(&ask, key_pressed, harness_ms());
-	settings_t s = settings;
-	s.display_was = SETTINGS_DISPLAY_NONE;
-	if (answer == DISPLAYASK_REDRAW) {
-		displayask_draw(&ask, screen, PALETTE_TEXT, PALETTE_BACKGROUND, settings_colors(&settings).status_bg);
-	} else if (answer == DISPLAYASK_KEEP) {
-		store(&s);
-		asking = false;
-		start_terminal();
-	} else if (answer == DISPLAYASK_BACK) {
-		s.display = settings.display_was;
-		store(&s);
-		harness_set_display(s.display);
-		asking = false;
-		start_terminal();
+	start_terminal();
+	// As main.c: nothing saved anywhere, set-up first.
+	if (!saved && !found) {
+		setupflow_open_bios(BIOS_UNSAVED_MESSAGE);
 	}
 }
 
@@ -384,10 +432,6 @@ static void read_line(void) {
 }
 
 static void pass(void) {
-	if (asking) {
-		ask_pass();
-		return;
-	}
 	read_line();
 	const vtkeys_modes_t modes = key_modes();
 	vtkeys_tick(&keys, &modes, harness_ms());

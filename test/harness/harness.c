@@ -11,6 +11,7 @@
 #include "diskcard.h"
 #include "diskio_ram.h"
 #include "ff.h"
+#include "ipv4.h"
 #include "mixer.h"
 #include "palette.h"
 #include "panel.h"
@@ -192,6 +193,13 @@ static void look_changed(void) {
 	}
 }
 
+// As bios_board.c's set_mode: the program is told (a guest's picture, the
+// terminal's 80 of 132 columns).
+static void look_video_mode(uint8_t display) {
+	harness_set_display(display);
+	look_changed();
+}
+
 static void look_colors(uint8_t colors, uint8_t palette) {
 	look.hue = colors;
 	look.mono = palette;
@@ -239,17 +247,28 @@ static const char *const frankless_rows[] = {
 	NULL,
 };
 
+static const char *const adalogger_rows[] = {
+	"Board", "feather-rp2350-hstx-adalogger (simulated)",
+	"CPU", "RP2350A at 336 MHz",
+	"Flash", "8 MB, quad reads 50 MHz",
+	"Video", "1024x600 at 60 Hz, 132 columns of 7x12",
+	NULL,
+};
+
 static struct board_profile {
 	const char *name; // the command's, and the firmware's board
 	const char *rtc; // the clock's chip, NULL: none
 	bool dac;
 	const char *const *rows; // the hardware list's: name, text, ..., NULL
-} profile = {"host", "host clock", true, host_rows};
+	bool modem;  // the managed WiFi modem (WIFI_MODEM)
+	bool rtscts; // the serial port's CTS and RTS pins
+} profile = {"host", "host clock", true, host_rows, true, true};
 
 static const struct board_profile profiles[] = {
-	{"host", "host clock", true, host_rows},
-	{"sock", NULL, false, sock_rows},
-	{"frankless", "DS3231", true, frankless_rows},
+	{"host", "host clock", true, host_rows, true, true},
+	{"sock", NULL, false, sock_rows, false, true},
+	{"frankless", "DS3231", true, frankless_rows, true, true},
+	{"adalogger", "PCF8523", false, adalogger_rows, false, false}, // its RTC on the RTS/CTS pins
 };
 
 static const char *const *profile_rows(void) {
@@ -296,12 +315,189 @@ static void sound_bell(void) {
 	mixer_ring(&mix);
 }
 
+// The line (the Line widget): what the board has, and a printer that took a
+// job.
+static bool line_modem(void) {
+	return profile.modem;
+}
+
+static bool line_rtscts(void) {
+	return profile.rtscts;
+}
+
+static bool print_job(char *text, size_t n) {
+	snprintf(text, n, "1234 bytes, printed");
+	return true;
+}
+
+// The managed modem, faked (bd o62.3.2) on a board that has it: started with
+// the board, on no network; a join, reset or its defaults keep it busy a
+// while (simulated time), then it is on the network given. Its firmware from
+// ZIMODEM.ZMI on the card or the stick, a text file standing for one
+// (test/harness/files/ZMI*.ZMI): "harness-zmi VERSION", then "badflash" for
+// one whose writing fails half-way; written in 4 s.
+#define FAKE_ZMI "harness-zmi "
+#define FAKE_ZMI_BYTES (1024u * 1024u)
+
+static struct {
+	char ssid[SETTINGS_SSID_MAX + 1]; // the network it was given
+	char ip[IPV4_TEXT_MAX + 1];
+	bool fixed;
+	uint64_t busy_until; // a join, reset or defaults: until then
+	const char *step;    // ... doing this
+	char version[24];
+	char message[96];
+	char zmi_version[24]; // the file checked last
+	bool zmi_bad;
+	uint64_t flash_from;  // writing it since then; 0: not
+} fake_modem = {.version = "4.0.3"};
+
+static void fake_modem_reset(void) {
+	memset(&fake_modem, 0, sizeof fake_modem);
+	snprintf(fake_modem.version, sizeof fake_modem.version, "4.0.3");
+}
+
+static void fake_modem_busy(const char *step, uint32_t ms, const bios_network_t *n) {
+	fake_modem.step = step;
+	fake_modem.busy_until = now_us + ms * 1000ull;
+	if (n) {
+		snprintf(fake_modem.ssid, sizeof fake_modem.ssid, "%s", n->ssid);
+		fake_modem.fixed = n->fixed;
+		if (n->fixed) {
+			ipv4_format(n->address[SETTINGS_ADDR_IP], fake_modem.ip);
+		} else {
+			snprintf(fake_modem.ip, sizeof fake_modem.ip, "192.168.1.77");
+		}
+	}
+}
+
+// The write, as time goes: done, or failed half-way.
+static void fake_modem_flash(uint32_t *done, uint32_t *total) {
+	*done = *total = 0;
+	if (!fake_modem.flash_from) {
+		return;
+	}
+	const uint64_t took = now_us - fake_modem.flash_from;
+	*total = FAKE_ZMI_BYTES;
+	*done = took >= 4000000u ? FAKE_ZMI_BYTES : (uint32_t)(took * FAKE_ZMI_BYTES / 4000000u);
+	if (fake_modem.zmi_bad && *done >= FAKE_ZMI_BYTES / 2) {
+		fake_modem.flash_from = 0;
+		snprintf(fake_modem.message, sizeof fake_modem.message, "Not written: the module stopped answering at %u KB",
+			FAKE_ZMI_BYTES / 2 / 1024);
+		fake_modem_busy("starting", 1000, NULL);
+		*done = *total = 0;
+	} else if (*done == FAKE_ZMI_BYTES) {
+		fake_modem.flash_from = 0;
+		snprintf(fake_modem.version, sizeof fake_modem.version, "%s", fake_modem.zmi_version);
+		snprintf(fake_modem.message, sizeof fake_modem.message, "Updated: Zimodem %s", fake_modem.zmi_version);
+		fake_modem_busy("starting", 1000, NULL);
+		*done = *total = 0;
+	}
+}
+
+static void fake_modem_state(bios_modem_t *m) {
+	uint32_t done, total;
+	fake_modem_flash(&done, &total);
+	const bool busy = total || now_us < fake_modem.busy_until;
+	*m = (bios_modem_t){
+		.started = true,
+		.busy = busy,
+		.state = total ? "writing its firmware" : busy ? fake_modem.step : "ready",
+		.joined = !busy && fake_modem.ssid[0],
+		.ssid = fake_modem.ssid,
+		.ip = fake_modem.ip,
+		.fixed = fake_modem.fixed,
+		.version = fake_modem.version,
+		.module = "ESP32-C3 (xhc3f)",
+		.message = fake_modem.message,
+		.done = done,
+		.total = total,
+	};
+}
+
+static const char *fake_modem_ready(void) {
+	bios_modem_t m;
+	fake_modem_state(&m);
+	return m.busy ? "Wait for the modem's start-up first." : NULL;
+}
+
+static const char *fake_modem_join(const bios_network_t *n) {
+	if (strchr(n->ssid, '"') || strchr(n->ssid, ',') || strchr(n->password, '"')) {
+		return "Zimodem cannot take a comma or quote in the name, a quote in the password.";
+	}
+	fake_modem.message[0] = '\0';
+	fake_modem_busy("joining the network", 2000, n);
+	return NULL;
+}
+
+static const char *fake_modem_reset_it(const bios_network_t *n) {
+	if (fake_modem.flash_from) {
+		return fake_modem_ready();
+	}
+	fake_modem.message[0] = '\0';
+	fake_modem_busy("resetting", 1000, n);
+	return NULL;
+}
+
+static const char *fake_modem_defaults(const bios_network_t *n) {
+	if (fake_modem.flash_from) {
+		return fake_modem_ready();
+	}
+	fake_modem.message[0] = '\0';
+	fake_modem_busy("its factory settings", 3000, n);
+	return NULL;
+}
+
+static bool fake_modem_check(char *text, size_t n) {
+	static const char *const paths[] = {"0:/ZIMODEM.ZMI", "1:/ZIMODEM.ZMI"};
+	static const char *const names[] = {"SD card", "USB stick"};
+	for (unsigned v = 0; v < 2; ++v) {
+		FIL f;
+		if (f_open(&f, paths[v], FA_READ) != FR_OK) {
+			continue;
+		}
+		char file[80] = "", flags[16] = "";
+		UINT got = 0;
+		f_read(&f, file, sizeof file - 1, &got);
+		f_close(&f);
+		file[got] = '\0';
+		if (strncmp(file, FAKE_ZMI, strlen(FAKE_ZMI)) != 0 ||
+			sscanf(file + strlen(FAKE_ZMI), "%23s %15s", fake_modem.zmi_version, flags) < 1) {
+			snprintf(text, n, "ZIMODEM.ZMI on the %s: not a firmware container; not used", names[v]);
+			return false;
+		}
+		fake_modem.zmi_bad = strcmp(flags, "badflash") == 0;
+		snprintf(text, n, "%s: Zimodem %s for xhc3f", names[v], fake_modem.zmi_version);
+		return true;
+	}
+	snprintf(text, n, "No ZIMODEM.ZMI on the SD card or a USB stick.");
+	return false;
+}
+
+static const char *fake_modem_update(void) {
+	const char *busy = fake_modem_ready();
+	if (busy) {
+		return busy;
+	}
+	fake_modem.message[0] = '\0';
+	fake_modem.flash_from = now_us ? now_us : 1;
+	return NULL;
+}
+
+static void fake_modem_put_back(const bios_network_t *saved) {
+	fake_modem_busy("joining the network", 2000, saved);
+}
+
 static const bios_board_t host_bios = {
-	.colors = look_colors, .video_mode = harness_set_display, .video_mode_in_use = harness_display,
+	.colors = look_colors, .video_mode = look_video_mode, .video_mode_in_use = harness_display,
 	.status_line = look_status, .blank_after = look_blank,
 	.time = clock_now, .set_time = clock_set, .clock_chip = clock_chip, .clock_format = clock_format,
 	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell,
 	.status_debug = look_debug, .usb_log = look_usb_log,
+	.managed_modem = line_modem, .rtscts = line_rtscts, .print_job = print_job,
+	.modem = fake_modem_state, .modem_join = fake_modem_join, .modem_reset = fake_modem_reset_it,
+	.modem_defaults = fake_modem_defaults, .modem_update_check = fake_modem_check, .modem_update = fake_modem_update,
+	.modem_put_back = fake_modem_put_back,
 };
 
 const bios_board_t *harness_bios_board(void) {
@@ -453,12 +649,6 @@ uint8_t harness_display(void) {
 	return field->values[i];
 }
 
-static uint8_t display_was = SETTINGS_DISPLAY_NONE;
-
-uint8_t harness_display_was(void) {
-	return display_was;
-}
-
 static void machine_start(void) {
 	machine->start(clock_us);
 	place_guest();
@@ -511,10 +701,10 @@ static void power_on(void) {
 		.menu_note = " The machine stands still while this is open.",
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
 		.box_bg = settings_colors(&settings).status_bg, .box_fg = settings_colors(&settings).status_fg,
-		.bios = machine->bios, .bios_in_menu = machine->bios_in_menu, .guest_key = machine->key, .guest_start = machine_start,
+		.bios = machine->bios, .bios_in_menu = machine->bios_in_menu, .bios_closed = machine->bios_closed,
+		.guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
-		.options = machine->options, .page = machine->page, .panels = machine->panels,
-		.n_panels = machine->n_panels, .changed = machine->changed, .put_back = machine->put_back,
+		.page = machine->page,
 	};
 	if (machine->power_on) {
 		config.bios_unsaved = !machine->power_on(new_board);
@@ -909,7 +1099,7 @@ static bool do_key(char **words, unsigned n) {
 		press(keys, n_keys, PRESS_MS);
 	}
 	if (keys[n_keys - 1] == 0x29) {
-		run_ms(PANEL_ESC_TIMEOUT_MS); // an Escape alone, not a sequence's start
+		run_ms(BIOS_ESC_TIMEOUT_MS); // an Escape alone, not a sequence's start
 	}
 	return true;
 }
@@ -994,21 +1184,15 @@ static bool do_mode(char **words, unsigned n) {
 	if (on) {
 		return fail("mode: only before the machine is switched on");
 	}
-	display_was = SETTINGS_DISPLAY_NONE;
-	for (unsigned w = 0; w < n; ++w) {
-		unsigned i = 0;
-		while (i < field->n_choices && strcmp(words[w], field->labels[i]) != 0) {
-			++i;
-		}
-		if (i == field->n_choices) {
-			return fail("there is no mode %s", words[w]);
-		}
-		if (w) {
-			display_was = field->values[i];
-		} else {
-			harness_set_display(field->values[i]);
-		}
+	(void)n;
+	unsigned i = 0;
+	while (i < field->n_choices && strcmp(words[0], field->labels[i]) != 0) {
+		++i;
 	}
+	if (i == field->n_choices) {
+		return fail("there is no mode %s", words[0]);
+	}
+	harness_set_display(field->values[i]);
 	return true;
 }
 
@@ -1020,8 +1204,10 @@ static bool do_board(char **words, unsigned n) {
 	for (unsigned i = 0; i < sizeof profiles / sizeof profiles[0]; ++i) {
 		if (strcmp(words[0], profiles[i].name) == 0) {
 			profile = profiles[i];
+			fake_modem_reset();
 			snprintf(identity.board, sizeof identity.board, "%s", strcmp(profile.name, "sock") == 0
-				? "pico2-dvi-sock" : profile.name);
+				? "pico2-dvi-sock" : strcmp(profile.name, "adalogger") == 0 ? "feather-rp2350-hstx-adalogger"
+				: profile.name);
 			return true;
 		}
 	}
@@ -1163,7 +1349,7 @@ static const struct {
 	bool (*run)(char **words, unsigned n);
 } commands[] = {
 	{"machine", 1, 1, false, do_machine},
-	{"mode", 1, 2, false, do_mode},
+	{"mode", 1, 1, false, do_mode},
 	{"board", 1, 1, false, do_board},
 	{"card", 0, WORDS_MAX, false, do_card},
 	{"nocard", 0, 0, false, do_nocard},
@@ -1258,7 +1444,6 @@ bool harness_run(const char *script, const harness_options_t *o) {
 	machine = NULL;
 	error_text[0] = '\0';
 	power_off();
-	display_was = SETTINGS_DISPLAY_NONE;
 	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	now_us = 1000000;
 	frames = 0;

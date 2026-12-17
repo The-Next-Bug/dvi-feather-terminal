@@ -1,0 +1,45 @@
+# Set-up's firmware update (bd o62.14), on the TRS-80, which keeps the
+# harness's mode on a new board: a file's name, version and board too long
+# for their place beside the row's name are under it, whole; at 640x480,
+# then at 1024x600 (80 columns both).
+machine trs80
+mode 640x480
+card
+stick FWLONG.UF2=FIRMWARE.UF2
+
+key return
+expect "The machine cannot start without its ROMs."
+key b
+expect "No settings saved yet"
+key shift+tab
+key up
+expect "Update the firmware"
+key return
+expect "Firmware update"
+expect "Its firmware"
+expect "  dvi_terminal v0.20.3-117-g3191325-dirty"
+expect "Made for"
+expect "  feather-rp2350-hstx-psram-adalogger"
+expect "Not made for this board: it may not start."
+shot trs80-update-640
+key esc
+expect "Update the firmware"
+
+# 1024x600, kept, and the update again
+key tab 2
+expect "Display mode             [640x480]"
+key left 2
+key return
+run 1000
+expect "Display: 1024x600"
+key space
+expect "Kept: F10 saves it."
+key shift+tab 2
+key up
+key return
+expect "Firmware update"
+expect "  dvi_terminal v0.20.3-117-g3191325-dirty"
+expect "  feather-rp2350-hstx-psram-adalogger"
+shot trs80-update-1024
+key esc
+expect "Update the firmware"

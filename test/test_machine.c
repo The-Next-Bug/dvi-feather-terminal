@@ -21,7 +21,7 @@
 #include "palette.h"
 #include "xfer.h"
 #include "scratch.h"
-#include "setup.h"
+#include "setupflow.h"
 #include "term.h"
 #include "test.h"
 #include "test_helpers.h"
@@ -269,19 +269,9 @@ static void test_hard_disks(void) {
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
 }
 
-static drivepanel_action_t panel_keys(drivepanel_t *p, const char *keys) {
-	drivepanel_action_t last = DRIVEPANEL_NONE;
-	for (; *keys; ++keys) {
-		drivepanel_action_t a = drivepanel_input(p, (uint8_t)*keys, 0);
-		if (a != DRIVEPANEL_NONE) {
-			last = a;
-		}
-	}
-	return last;
-}
-
-// SET-UP's Drives panel: shows the mounts, steps through the images
-// (skipping those on other drives), mounts the choices and saves them.
+// The drives as set-up's Storage tab has them (drivepanel.h): the mounts,
+// stepping through the images (skipping those on other drives), the
+// choices mounted and saved.
 static void test_drive_panel(void) {
 	// As test_hard_disks and test_mount leave the drives: HD8 on E:, HD4 on
 	// F:, and SHORT, not an image, on the card.
@@ -299,39 +289,30 @@ static void test_drive_panel(void) {
 	CHECK(strcmp(p.images[p.choice[0]], "CPM22") == 0);
 	CHECK(strcmp(p.images[p.choice[4]], "HD8") == 0);
 	CHECK_EQ(p.choice[2], -1);
-
-	screen_t s;
-	screen_init(&s, 80, 0x3f, 0);
-	drivepanel_draw(&p, &s, 0, 0x3f, 0, 0x0c);
-	CHECK_EQ(screen_glyph(&s, 0, 0), GLYPH_DEC_GRAPHICS('l')); // in a box
-	char row[81] = "";
-	for (unsigned c = 0; c < 80; ++c) {
-		row[c] = (char)screen_glyph(&s, c, 6); // under the title and the Set row
-	}
-	CHECK(strstr(row, "E:") && strstr(row, "HD8") && strstr(row, "8 MB disk"));
+	CHECK_EQ(p.formats[p.choice[4]], DRIVES_HD8);
 
 	// C: none -> CPM22 is on A, CPM31 is free: the first step takes it.
-	CHECK_EQ(panel_keys(&p, "\x1b[B\x1b[B"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.drive, 2);
-	CHECK_EQ(panel_keys(&p, " "), DRIVEPANEL_REDRAW);
+	drivepanel_step_drive(&p, 2, 1);
 	CHECK(p.choice[2] >= 0 && strcmp(p.images[p.choice[2]], "CPM31") == 0);
 	// B: Z80TESTS -> back one: WS4, then SHORT, MPM2, MPM1; back again
 	// skips HD8 (E) and HD4 (F): F83, then EMPTY. Forward six times:
 	// Z80TESTS.
-	CHECK_EQ(panel_keys(&p, "\x1b[A\x1b[D"), DRIVEPANEL_REDRAW);
+	drivepanel_step_drive(&p, 1, -1);
 	CHECK(strcmp(p.images[p.choice[1]], "WS4") == 0);
-	CHECK_EQ(panel_keys(&p, "\x1b[D"), DRIVEPANEL_REDRAW);
+	drivepanel_step_drive(&p, 1, -1);
 	CHECK(strcmp(p.images[p.choice[1]], "SHORT") == 0);
-	CHECK_EQ(panel_keys(&p, "\x1b[D\x1b[D"), DRIVEPANEL_REDRAW);
+	drivepanel_step_drive(&p, 1, -1);
+	drivepanel_step_drive(&p, 1, -1);
 	CHECK(p.choice[1] >= 0 && strcmp(p.images[p.choice[1]], "MPM1") == 0);
-	CHECK_EQ(panel_keys(&p, "\x1b[D"), DRIVEPANEL_REDRAW);
+	drivepanel_step_drive(&p, 1, -1);
 	CHECK(p.choice[1] >= 0 && strcmp(p.images[p.choice[1]], "F83") == 0);
-	CHECK_EQ(panel_keys(&p, "\x1b[D"), DRIVEPANEL_REDRAW);
+	drivepanel_step_drive(&p, 1, -1);
 	CHECK(p.choice[1] >= 0 && strcmp(p.images[p.choice[1]], "EMPTY") == 0);
-	CHECK_EQ(panel_keys(&p, "\x1b[C\x1b[C\x1b[C\x1b[C\x1b[C\x1b[C"), DRIVEPANEL_REDRAW);
+	for (unsigned i = 0; i < 6; ++i) {
+		drivepanel_step_drive(&p, 1, 1);
+	}
 	CHECK(p.choice[1] >= 0 && strcmp(p.images[p.choice[1]], "Z80TESTS") == 0);
 
-	CHECK_EQ(panel_keys(&p, "\r"), DRIVEPANEL_APPLY);
 	bool failed;
 	CHECK_EQ(drivepanel_apply(&p, &failed), 1);
 	CHECK(!failed);
@@ -344,37 +325,25 @@ static void test_drive_panel(void) {
 
 	// A bad image fails to mount.
 	drivepanel_open(&p, &cpm_drivepanel);
-	p.drive = 7;
 	p.choice[7] = 10; // SHORT
 	CHECK_EQ(drivepanel_apply(&p, &failed), 1);
 	CHECK(failed);
 	CHECK(drives_name(7) == NULL);
-
-	// Escape goes back.
-	drivepanel_open(&p, &cpm_drivepanel);
-	CHECK_EQ(panel_keys(&p, "\x1b"), DRIVEPANEL_NONE);
-	CHECK_EQ(drivepanel_tick(&p, DRIVEPANEL_ESC_TIMEOUT_MS), DRIVEPANEL_CANCEL);
 }
 
-static bool panel_row_has(const drivepanel_t *p, unsigned row, const char *text) {
-	static screen_t s;
-	screen_init(&s, 80, 0x3f, 0);
-	drivepanel_draw(p, &s, 0, 0x3f, 0, 0x0c);
-	char line[81] = "";
-	for (unsigned c = 0; c < 80; ++c) {
-		line[c] = (char)screen_glyph(&s, c, row);
-	}
-	bool found = strstr(line, text) != NULL;
+// What the last change said (p->message), with text in it.
+static bool panel_says(const drivepanel_t *p, const char *text) {
+	bool found = p->message && strstr(p->message, text) != NULL;
 	if (!found) {
-		fprintf(stderr, "row %u: no \"%s\" in \"%s\"\n", row, text, line);
+		fprintf(stderr, "no \"%s\" in \"%s\"\n", text, p->message ? p->message : "");
 	}
 	return found;
 }
 
 static void write_file(const char *path, const char *text);
 
-// Named drive sets in the Drives panel (bd f8w.6): saved from the drives,
-// picked on the Set row, removed; files in /DISKS80/SETS as DRIVES.CFG.
+// Named drive sets (bd f8w.6): saved from the drives, picked, removed;
+// files in /DISKS80/SETS as DRIVES.CFG.
 static void test_drive_sets(void) {
 	cpm22_mounted();
 	static drivepanel_t p;
@@ -384,24 +353,15 @@ static void test_drive_sets(void) {
 	}
 	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK_EQ(p.n_sets, 0);
-	CHECK(panel_row_has(&p, 1, "no sets on the card yet"));
-	CHECK_EQ(panel_keys(&p, "\x1b[A"), DRIVEPANEL_REDRAW); // up from A: to the Set row
-	CHECK(p.on_set);
-	CHECK_EQ(panel_keys(&p, "\x1b[C"), DRIVEPANEL_REDRAW);
+	drivepanel_step_set(&p, 1);
 	CHECK(p.message && strstr(p.message, "No sets"));
 
-	// S: the drives as a set, its name typed (lower case taken as upper).
-	CHECK_EQ(panel_keys(&p, "s"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_NAME);
-	CHECK_EQ(panel_keys(&p, "my-2.2x\x7f"), DRIVEPANEL_REDRAW); // - and . are not taken
-	CHECK(strcmp(p.name, "MY22") == 0);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "Save these drives as set: MY22_"));
-	CHECK_EQ(panel_keys(&p, "\r"), DRIVEPANEL_SAVE_SET);
+	// The drives as a set.
+	strcpy(p.name, "MY22");
 	drivepanel_save_set(&p);
 	CHECK(p.message && strcmp(p.message, "Saved set MY22") == 0);
 	CHECK_EQ(p.n_sets, 1);
 	CHECK_EQ(p.set, 0);
-	CHECK(panel_row_has(&p, 1, "MY22"));
 	char images[DRIVES][DRIVES_NAME_MAX + 1];
 	CHECK(drives_set_read("MY22", images));
 	for (unsigned d = 0; d < DRIVES; ++d) {
@@ -415,7 +375,7 @@ static void test_drive_sets(void) {
 	CHECK_EQ(p.n_sets, 2);
 	CHECK(strcmp(p.sets[1], "OTHER") == 0);
 	CHECK_EQ(p.set, 0); // the drives are MY22
-	CHECK_EQ(panel_keys(&p, "\x1b[A "), DRIVEPANEL_REDRAW); // Space steps too
+	drivepanel_step_set(&p, 1);
 	CHECK_EQ(p.set, 1);
 	CHECK(strcmp(p.images[p.choice[0]], "CPM31") == 0);
 	CHECK(strcmp(p.images[p.choice[1]], "CPM32") == 0);
@@ -424,12 +384,10 @@ static void test_drive_sets(void) {
 	}
 	CHECK(p.message && strcmp(p.message, "1 of OTHER's disks is not on the card") == 0);
 	// Changing a drive leaves the set.
-	CHECK_EQ(panel_keys(&p, "\x1b[B\x1b[B\x1b[B "), DRIVEPANEL_REDRAW);
+	drivepanel_step_drive(&p, 2, 1);
 	CHECK_EQ(p.set, -1);
-	CHECK(panel_row_has(&p, 1, "the drives below are no set"));
-	CHECK_EQ(panel_keys(&p, "\x1b[D"), DRIVEPANEL_REDRAW);
+	drivepanel_step_drive(&p, 2, -1);
 	CHECK_EQ(p.set, 1);
-	CHECK_EQ(panel_keys(&p, "\r"), DRIVEPANEL_APPLY);
 	bool failed;
 	CHECK(drivepanel_apply(&p, &failed) > 0);
 	CHECK(!failed);
@@ -438,32 +396,17 @@ static void test_drive_sets(void) {
 	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK_EQ(p.set, 1); // as mounted
 
-	// R asks first; only Y removes. Delete (ESC [ 3 ~) asks too.
-	CHECK_EQ(panel_keys(&p, "r"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_REMOVE);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "Remove set OTHER from the card? (Y/N)"));
-	CHECK_EQ(panel_keys(&p, "n"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_NONE);
-	CHECK_EQ(panel_keys(&p, "\x1b[3~"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_REMOVE);
-	CHECK_EQ(panel_keys(&p, "Y"), DRIVEPANEL_REMOVE_SET);
+	// The set shown removed.
 	drivepanel_remove_set(&p);
 	CHECK(p.message && strcmp(p.message, "Removed set OTHER") == 0);
 	CHECK_EQ(p.n_sets, 1);
 	CHECK_EQ(p.set, -1);
 	CHECK(!fat_file_exists("/DISKS80/SETS/OTHER.SET"));
-	CHECK_EQ(panel_keys(&p, "r"), DRIVEPANEL_REDRAW); // no set shown
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_NONE);
+	drivepanel_remove_set(&p); // no set shown: nothing
+	CHECK_EQ(p.n_sets, 1);
 
-	// A name is needed; Escape closes the prompt, not the panel.
-	CHECK_EQ(panel_keys(&p, "S\r"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_NAME);
-	CHECK(p.message && strstr(p.message, "1-8 letters and digits"));
-	CHECK_EQ(panel_keys(&p, "\x1b"), DRIVEPANEL_REDRAW); // the message goes
-	CHECK_EQ(drivepanel_tick(&p, DRIVEPANEL_ESC_TIMEOUT_MS), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_NONE);
 	// Saving over a set replaces it.
-	CHECK_EQ(panel_keys(&p, "Smy22\r"), DRIVEPANEL_SAVE_SET);
+	strcpy(p.name, "MY22");
 	drivepanel_save_set(&p);
 	CHECK(p.message && strcmp(p.message, "Saved set MY22 (replaced)") == 0);
 	CHECK(drives_set_read("MY22", images));
@@ -527,7 +470,9 @@ static void test_speed(void) {
 		CHECK(khz > mhz[i] * 500 && khz < mhz[i] * 1020);
 		machine_reset();
 		CHECK_EQ(run_ms(100), MACHINE_RUNNING);
-		CHECK(machine_speed_khz() < mhz[i] * 1050);
+		// Behind after a loaded host's pause, the runner catches up 20 ms at
+		// most: up to a fifth more over these 100 ms.
+		CHECK(machine_speed_khz() < mhz[i] * 1250);
 	}
 	machine_set_speed(0);
 	// CP/M works at a set speed, and the benchmark still measures the host.
@@ -787,7 +732,7 @@ static bool lines_fit(void) {
 	return widest <= 79;
 }
 
-// The Drives panel's jobs on the card, as SET-UP runs them.
+// The jobs on the card, as set-up's Storage tab runs them.
 static drivepanel_t card_panel;
 static unsigned shows;
 
@@ -803,11 +748,8 @@ static void panel_install(bool replace) {
 	drivepanel_install(&card_panel, &card_progress);
 }
 
-#define CARD_MESSAGE (DRIVEPANEL_ROWS - 4)
-
-// A card with no file system: the start screen points at the Drives panel's F,
-// which asks for FORMAT typed out, formats it to suit its size and mounts
-// it; anything else typed, or Esc, leaves the card alone (bd c0e.10.5).
+// A card with no file system: the start screen points at the Storage tab,
+// which formats it to suit its size and mounts it (bd c0e.10.5).
 static void test_start_format(void) {
 	let_go();
 	drives_unmount_all();
@@ -817,64 +759,46 @@ static void test_start_format(void) {
 	machine_init(&host_platform);
 	start_screen(0);
 	CHECK(boot_has("RAM, 64 MB, no FAT file system on it"));
-	CHECK(boot_has("No FAT file system on the card: F12, D, F formats it"));
+	CHECK(boot_has("No FAT file system on the card: F12, B: Storage, The card formats it"));
 	CHECK(!cpmboot_poll('\r', 0) && !cpmboot_poll(CPMBOOT_NO_KEY, CPMBOOT_WAIT_MS)); // nothing to boot
 	CHECK_EQ(screen_len, 0);
 	drivepanel_t *p = &card_panel;
 	drivepanel_open(p, &cpm_drivepanel);
-	CHECK(p->disks_page); // nothing to mount
-	CHECK(panel_row_has(p, 1, "No FAT file system on the card: F formats it"));
-	CHECK_EQ(panel_keys(p, "i"), DRIVEPANEL_REDRAW); // nothing to write on
-	CHECK(panel_row_has(p, CARD_MESSAGE, "No FAT file system on the card"));
-	CHECK_EQ(panel_keys(p, "n"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p->prompt, DRIVEPANEL_PROMPT_NONE);
-
-	CHECK_EQ(panel_keys(p, "f"), DRIVEPANEL_REDRAW);
-	CHECK(panel_row_has(p, CARD_MESSAGE - 1, "Format the card (RAM, 64 MB, as FAT12/16)?"));
-	CHECK_EQ(panel_keys(p, "forma"), DRIVEPANEL_REDRAW);
-	CHECK(panel_row_has(p, CARD_MESSAGE, "Type FORMAT and Return: FORMA_  (Esc cancels)"));
-	CHECK_EQ(panel_keys(p, "\r"), DRIVEPANEL_REDRAW);
-	CHECK(panel_row_has(p, CARD_MESSAGE, "Not formatted"));
-	CHECK_EQ(panel_keys(p, "fformat\x1b"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(drivepanel_tick(p, DRIVEPANEL_ESC_TIMEOUT_MS), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p->prompt, DRIVEPANEL_PROMPT_NONE);
+	CHECK_EQ(p->n_images, 0);
+	CHECK(cpm_drivepanel.card_problem() != NULL); // nothing to write on
 
 	// The scratch buffer held elsewhere: nothing written.
 	uint8_t *held = scratch_acquire();
-	CHECK_EQ(panel_keys(p, "fformat\r"), DRIVEPANEL_FORMAT);
 	drivepanel_format(p, &card_progress);
-	CHECK(panel_row_has(p, CARD_MESSAGE, "Not formatted: busy"));
-	CHECK(panel_row_has(p, 1, "No FAT file system"));
+	CHECK(panel_says(p, "Not formatted: busy"));
+	CHECK(cpm_drivepanel.card_problem() != NULL);
 	CHECK(!p->restart);
 	scratch_release(held);
 
 	shows = 0;
-	CHECK_EQ(panel_keys(p, "fformat\r"), DRIVEPANEL_FORMAT);
 	drivepanel_format(p, &card_progress);
 	CHECK(shows >= 1); // says so before the wait
-	CHECK(panel_row_has(p, CARD_MESSAGE, "Formatted: I installs the built-in disks"));
-	CHECK(panel_row_has(p, 1, "No disks on the card: I installs the built-in ones"));
+	CHECK(panel_says(p, "Formatted: the built-in disks can be installed now"));
+	CHECK(cpm_drivepanel.card_problem() == NULL);
+	CHECK_EQ(p->n_images, 0);
 	cpmboot_show(5000); // SET-UP closes
 	CHECK(boot_has("RAM, 64 MB, FAT16"));
-	CHECK(boot_has("No disks on the card: F12, D, I installs the built-in ones"));
+	CHECK(boot_has("No disks on the card: F12, B: Storage, The card installs the built-in ones"));
 
 	// Formatted again with disks on it: they are gone, and so is drive A
 	// and what ran from it.
-	CHECK_EQ(panel_keys(p, "i"), DRIVEPANEL_INSTALL); // none there: no question
-	CHECK(!p->replace);
-	panel_install(false);
+	panel_install(false); // none there: nothing to replace
 	CHECK(drives_name(0) != NULL);
 	cpmboot_show(6000);
 	CHECK(boot_has("A: CPM22, B: Z80TESTS") && boot_has("Booting from A: CPM22 in 3 s"));
 	cpmboot_end();
-	CHECK_EQ(panel_keys(p, "FFORMAT\r"), DRIVEPANEL_FORMAT);
 	drivepanel_format(p, &card_progress);
 	CHECK(p->restart);
 	CHECK(drives_name(0) == NULL);
 	CHECK(!fat_file_exists("/DISKS80/CPM22.DSK"));
 	clear_screen();
 	cpmboot_stopped("The card or its disks changed");
-	CHECK(strstr(screen, "*** The card or its disks changed\r\n    No disks on the card: F12, D, I") != NULL);
+	CHECK(strstr(screen, "*** The card or its disks changed\r\n    No disks on the card: F12, B: Storage, The card") != NULL);
 	CHECK(strstr(screen, "F11 resets the machine, F12 is SET-UP\r\n") != NULL);
 	CHECK(lines_fit());
 }
@@ -904,11 +828,10 @@ static void test_start_late_card(void) {
 	drivepanel_open(&card_panel, &cpm_drivepanel);
 	CHECK_EQ(diskcard_state(), DISKCARD_NONE);
 	CHECK_EQ(diskcard_fs()->fs_type, 0);
-	CHECK_EQ(panel_keys(&card_panel, "c"), DRIVEPANEL_LOOK_AGAIN);
 	drivepanel_look_again(&card_panel);
-	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "SD card: RAM, 64 MB, FAT32"));
+	CHECK(panel_says(&card_panel, "SD card: RAM, 64 MB, FAT32"));
 	cpmboot_show(5000);
-	CHECK(boot_has("RAM, 64 MB, FAT32") && boot_has("No disks on the card: F12, D, I"));
+	CHECK(boot_has("RAM, 64 MB, FAT32") && boot_has("No disks on the card: F12, B: Storage, The card"));
 
 	// One that answers but cannot be read is not to be formatted.
 	drives_unmount_all();
@@ -924,8 +847,8 @@ static void test_start_late_card(void) {
 	cpmboot_end();
 }
 
-// A blank card: the start screen points at the panel's I, which mounts the new
-// disks; then it boots.
+// A blank card: the start screen points at the Storage tab, whose install
+// mounts the new disks; then it boots.
 static void test_start_fresh_card(void) {
 	let_go();
 	drives_unmount_all();
@@ -939,19 +862,17 @@ static void test_start_fresh_card(void) {
 	machine_init(&host_platform);
 	start_screen(0);
 	CHECK(boot_has("RAM, 64 MB, FAT32"));
-	CHECK(boot_has("No disks on the card: F12, D, I installs the built-in ones (CP/M and more)"));
+	CHECK(boot_has("No disks on the card: F12, B: Storage, The card installs the built-in ones"));
 
 	clear_screen();
 	busies = 0;
 	drivepanel_open(&card_panel, &cpm_drivepanel);
-	CHECK(card_panel.disks_page);
-	CHECK(panel_row_has(&card_panel, DRIVEPANEL_ROWS - 2, "I install the built-in disks   F format card"));
+	CHECK_EQ(card_panel.n_images, 0);
 	shows = 0;
-	CHECK_EQ(panel_keys(&card_panel, "i"), DRIVEPANEL_INSTALL);
 	panel_install(false);
-	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "Installed: 11 disks written, 0 already there")); // with WSTEMP
+	CHECK(panel_says(&card_panel, "Installed: 11 disks written, 0 already there")); // with WSTEMP
 	CHECK(!card_panel.restart);
-	CHECK(card_panel.disks_page && card_panel.choice[0] >= 0 && card_panel.choice[0] == card_panel.mounted[0]);
+	CHECK(card_panel.choice[0] >= 0 && card_panel.choice[0] == card_panel.mounted[0]);
 	CHECK(shows > 100);
 	CHECK(busies >= 2 * (8160 * 1024 / 4096)); // CPM32 and F83 alone, 4 KB chunks at most
 	CHECK(fat_file_exists("/DISKS80/CPM22.DSK"));
@@ -994,63 +915,42 @@ static void test_start_fresh_card(void) {
 	CHECK(held != NULL);
 	CHECK(scratch_acquire() == NULL);
 	panel_install(false);
-	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "Not installed: busy"));
+	CHECK(panel_says(&card_panel, "Not installed: busy"));
 	scratch_release(held);
 
 	// New 8 MB disks, the second with the longest name.
 	for (unsigned i = 0; i < 2; ++i) {
 		busies = 0;
-		CHECK_EQ(panel_keys(&card_panel, i ? "nabcdefgh\r\x1b[D\r" : "nbig\r\x1b[D\r"), DRIVEPANEL_CREATE_DISK);
+		strcpy(card_panel.name, i ? "ABCDEFGH" : "BIG");
+		card_panel.new_format = DRIVES_HD8;
 		drivepanel_create_disk(&card_panel, &card_progress);
 		CHECK(busies >= 8160 * 1024 / 4096); // every 4 KB chunk
 	}
 	CHECK_EQ(drives_image_format("BIG"), DRIVES_HD8);
 	CHECK_EQ(drives_image_format("ABCDEFGH"), DRIVES_HD8);
 
-	// The Drives panel's Disks page (bd 5rq): every disk, scrolling;
-	// renaming (a mounted disk stays mounted, the sets and the drives'
-	// choices follow) and deleting (a mounted one unmounted).
+	// The disks (bd 5rq): renaming (a mounted disk stays mounted, the sets
+	// and the drives' choices follow) and deleting (a mounted one unmounted).
 	char set[DRIVES][DRIVES_NAME_MAX + 1] = {"CPM22", "BIG"};
 	CHECK(drives_set_write("BIGSET", set));
 	CHECK_EQ(drives_mount(3, "BIG"), DRIVES_OK);
 	drives_save_config();
 	static drivepanel_t p;
 	drivepanel_open(&p, &cpm_drivepanel);
-	CHECK(panel_row_has(&p, 0, "Tab: the disks"));
-	CHECK_EQ(panel_keys(&p, "\x1b[B\x1b[B\x1b[B\x1b[B \t"), DRIVEPANEL_REDRAW); // E: a choice, not applied
-	CHECK(p.disks_page);
+	drivepanel_step_drive(&p, 4, 1); // E: a choice, not applied
 	int e_choice = p.choice[4];
 	CHECK(e_choice >= 0);
 	char e_name[DRIVES_NAME_MAX + 1];
 	strcpy(e_name, p.images[e_choice]);
-	CHECK(panel_row_has(&p, 0, "Disks on the card"));
-	char heading[40];
-	snprintf(heading, sizeof heading, "%u disks in /DISKS80", p.n_images);
-	CHECK(panel_row_has(&p, 1, heading));
-	CHECK(p.n_images > DRIVEPANEL_DISK_ROWS);
-	CHECK(panel_row_has(&p, 1 + DRIVEPANEL_DISK_ROWS, "v")); // more below
-	CHECK_EQ(panel_keys(&p, "\x1b[4~"), DRIVEPANEL_REDRAW); // End
-	CHECK_EQ(p.disk, p.n_images - 1);
-	CHECK_EQ(p.disk_top, p.n_images - DRIVEPANEL_DISK_ROWS);
-	CHECK(panel_row_has(&p, 2, "^")); // more above
-	CHECK(panel_row_has(&p, 1 + DRIVEPANEL_DISK_ROWS, p.images[p.disk]));
-	CHECK_EQ(panel_keys(&p, "\x1b[5~"), DRIVEPANEL_REDRAW); // Page Up
-	CHECK_EQ(p.disk, p.n_images - 1 - DRIVEPANEL_DISK_ROWS);
-	CHECK_EQ(panel_keys(&p, "\x1b[1~"), DRIVEPANEL_REDRAW); // Home
-	CHECK_EQ(p.disk, 0);
-	CHECK_EQ(p.disk_top, 0);
+	p.disk = 0;
 	while (p.disk + 1 < p.n_images && strcmp(p.images[p.disk], "BIG") != 0) {
-		panel_keys(&p, "\x1b[B");
+		++p.disk;
 	}
 	CHECK(strcmp(p.images[p.disk], "BIG") == 0);
-	CHECK(panel_row_has(&p, 2 + p.disk - p.disk_top, "> 8 MB disk           mounted on D:"));
 
-	CHECK_EQ(panel_keys(&p, "r"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_RENAME);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "Rename BIG to: BIG_"));
-	CHECK_EQ(panel_keys(&p, "\x7f\x7f\x7fhuge\r"), DRIVEPANEL_RENAME_DISK);
+	strcpy(p.name, "HUGE");
 	drivepanel_rename_disk(&p);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "Renamed BIG to HUGE"));
+	CHECK(panel_says(&p, "Renamed BIG to HUGE"));
 	CHECK(strcmp(p.images[p.disk], "HUGE") == 0);
 	CHECK(drives_name(3) && strcmp(drives_name(3), "HUGE") == 0);
 	CHECK(p.choice[3] == (int)p.disk && p.mounted[3] == (int)p.disk);
@@ -1059,61 +959,38 @@ static void test_start_fresh_card(void) {
 	CHECK_EQ(drives_image_format("BIG"), DRIVES_NONE);
 	CHECK(drives_set_read("BIGSET", set));
 	CHECK(strcmp(set[0], "CPM22") == 0 && strcmp(set[1], "HUGE") == 0);
-	// Refused: a name taken, an empty name; Esc closes the prompt.
-	CHECK_EQ(panel_keys(&p, "r\x7f\x7f\x7f\x7f" "cpm22\r"), DRIVEPANEL_RENAME_DISK);
+	// Refused: a name taken.
+	strcpy(p.name, "CPM22");
 	drivepanel_rename_disk(&p);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "Not renamed: CPM22 is taken"));
+	CHECK(panel_says(&p, "Not renamed: CPM22 is taken"));
 	CHECK(strcmp(p.images[p.disk], "HUGE") == 0);
-	CHECK_EQ(panel_keys(&p, "r\x7f\x7f\x7f\x7f\r"), DRIVEPANEL_REDRAW);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 5, "A disk's name is 1-8 letters and digits"));
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "Rename HUGE to: _"));
-	panel_keys(&p, "\x1b");
-	CHECK_EQ(drivepanel_tick(&p, DRIVEPANEL_ESC_TIMEOUT_MS), DRIVEPANEL_REDRAW);
-	CHECK_EQ(p.prompt, DRIVEPANEL_PROMPT_NONE);
 
-	CHECK_EQ(panel_keys(&p, "d"), DRIVEPANEL_REDRAW);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "Delete HUGE, mounted on D: and all on it? (Y/N)"));
-	CHECK_EQ(panel_keys(&p, "n"), DRIVEPANEL_REDRAW);
-	CHECK_EQ(drives_image_format("HUGE"), DRIVES_HD8);
 	unsigned before = p.n_images;
-	CHECK_EQ(panel_keys(&p, "\x1b[3~y"), DRIVEPANEL_DELETE_DISK); // Delete
 	drivepanel_delete_disk(&p);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "Deleted HUGE"));
+	CHECK(panel_says(&p, "Deleted HUGE"));
 	CHECK_EQ(p.n_images, before - 1);
 	CHECK(drives_name(3) == NULL && p.mounted[3] == -1 && p.choice[3] == -1);
 	CHECK_EQ(drives_image_format("HUGE"), DRIVES_NONE);
-	panel_keys(&p, "\x1b[H"); // Home (as some keyboards send it)
-	CHECK_EQ(p.disk, 0);
+	p.disk = 0;
 	while (p.disk + 1 < p.n_images && strcmp(p.images[p.disk], "ABCDEFGH") != 0) {
-		panel_keys(&p, "\x1b[B");
+		++p.disk;
 	}
-	CHECK_EQ(panel_keys(&p, "Dy"), DRIVEPANEL_DELETE_DISK);
 	drivepanel_delete_disk(&p);
 	CHECK_EQ(drives_image_format("ABCDEFGH"), DRIVES_NONE);
-	CHECK_EQ(panel_keys(&p, "\t"), DRIVEPANEL_REDRAW);
-	CHECK(!p.disks_page);
 	CHECK(drives_set_remove("BIGSET"));
 
 	// The assignments survive checking the card again (DRIVES.CFG).
 	drivepanel_open(&card_panel, &cpm_drivepanel);
-	CHECK_EQ(panel_keys(&card_panel, "c"), DRIVEPANEL_LOOK_AGAIN);
 	drivepanel_look_again(&card_panel);
 	CHECK(card_panel.restart); // the machine cannot go on: it may be another card
-	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "SD card: RAM, 64 MB, FAT32"));
+	CHECK(panel_says(&card_panel, "SD card: RAM, 64 MB, FAT32"));
 	CHECK(drives_name(2) && strcmp(drives_name(2), "EMPTY") == 0);
 
-	// Install again: asks before replacing; N adds only what is missing.
+	// Install again, not replacing: only what is missing is added.
 	drivepanel_open(&card_panel, &cpm_drivepanel);
-	CHECK(!card_panel.disks_page);
-	CHECK_EQ(panel_keys(&card_panel, "i"), DRIVEPANEL_NONE); // the Disks page's
-	CHECK_EQ(panel_keys(&card_panel, "\ti"), DRIVEPANEL_REDRAW);
-	CHECK(panel_row_has(&card_panel, CARD_MESSAGE - 1, "Replace the built-in disks on the card, losing changes"));
-	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "N only adds those missing"));
-	CHECK_EQ(panel_keys(&card_panel, "x"), DRIVEPANEL_REDRAW); // neither: not at all
 	CHECK_EQ(f_unlink("/DISKS80/F83.DSK"), FR_OK);
-	CHECK_EQ(panel_keys(&card_panel, "in"), DRIVEPANEL_INSTALL);
-	panel_install(card_panel.replace);
-	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "Installed: 1 disk written, 9 already there"));
+	panel_install(false);
+	CHECK(panel_says(&card_panel, "Installed: 1 disk written, 9 already there"));
 	CHECK(!card_panel.restart);
 
 	// A changed or removed starter set: kept as it is, or written again,
@@ -1122,9 +999,8 @@ static void test_start_fresh_card(void) {
 	strcpy(images[2], "EMPTY");
 	CHECK(drives_set_write("CPM3", images));
 	CHECK(drives_set_remove("CPM22"));
-	CHECK_EQ(panel_keys(&card_panel, "iy"), DRIVEPANEL_INSTALL);
-	panel_install(card_panel.replace);
-	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "Installed: 10 disks written, 0 already there"));
+	panel_install(true);
+	CHECK(panel_says(&card_panel, "Installed: 10 disks written, 0 already there"));
 	CHECK(card_panel.restart); // what ran has other disks under it
 	CHECK(drives_name(0) && strcmp(drives_name(0), "CPM22") == 0); // mounted again
 	CHECK(drives_set_read("CPM22", images));
@@ -1180,10 +1056,10 @@ static void test_start_boot(void) {
 	boot_config.crash = "PANIC test";
 	cpmboot_show(0);
 	boot_config.crash = NULL;
-	CHECK(boot_has("No disk in drive A: F12, D mounts one") && boot_has("The last run ended with: PANIC test"));
+	CHECK(boot_has("No disk in drive A: F12, B: Storage mounts one") && boot_has("The last run ended with: PANIC test"));
 	clear_screen();
 	cpmboot_stopped("System halted");
-	CHECK(strstr(screen, "*** System halted\r\n    No disk in drive A: F12, D mounts one\r\n    F11 resets") != NULL);
+	CHECK(strstr(screen, "*** System halted\r\n    No disk in drive A: F12, B: Storage mounts one\r\n    F11 resets") != NULL);
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
 	clear_screen();
 	cpmboot_stopped("System halted");
@@ -3356,22 +3232,18 @@ static void test_ramdisk(void) {
 	CHECK_EQ(drives_read(2, 254, 128, buf), 0);
 	CHECK(buf[0] == 0x5a && buf[DRIVES_SECTOR - 1] == 0x5a);
 
-	// The Drives panel: in the list, said to be in PSRAM.
+	// The drives' logic: in the list, mounted on C:, neither renamed nor
+	// deleted (bd 5rq).
 	static drivepanel_t p;
 	drivepanel_open(&p, &cpm_drivepanel);
 	CHECK(p.choice[2] >= 0 && strcmp(p.images[p.choice[2]], "RAMDISK") == 0);
-	CHECK(panel_row_has(&p, 4, "4 MB disk in PSRAM, lost at power-off"));
-	// Its Disks page: listed, neither renamed nor deleted (bd 5rq).
-	CHECK_EQ(panel_keys(&p, "\t"), DRIVEPANEL_REDRAW);
-	while (p.disk + 1 < p.n_images && strcmp(p.images[p.disk], "RAMDISK") != 0) {
-		panel_keys(&p, "\x1b[B");
-	}
-	CHECK(panel_row_has(&p, 2 + p.disk - p.disk_top, "4 MB disk in PSRAM  mounted on C:"));
-	CHECK_EQ(panel_keys(&p, "r"), DRIVEPANEL_REDRAW);
-	CHECK(p.prompt == DRIVEPANEL_PROMPT_NONE);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "The RAM disk cannot be renamed"));
-	CHECK_EQ(panel_keys(&p, "d"), DRIVEPANEL_REDRAW);
-	CHECK(panel_row_has(&p, DRIVEPANEL_ROWS - 4, "The RAM disk cannot be deleted"));
+	p.disk = (unsigned)p.choice[2];
+	strcpy(p.name, "OTHER");
+	drivepanel_rename_disk(&p);
+	CHECK(panel_says(&p, "Not renamed: RAMDISK is the RAM disk's"));
+	drivepanel_delete_disk(&p);
+	CHECK(panel_says(&p, "Not deleted: RAMDISK is the RAM disk's"));
+	CHECK(p.choice[2] >= 0 && strcmp(p.images[p.choice[2]], "RAMDISK") == 0);
 
 	// CP/M 2.2 on it (a hard disk, blank: no system tracks needed).
 	clear_screen();
@@ -3717,10 +3589,9 @@ static void test_termtest(void) {
 
 // ---- ALTSCR (src/machine/cpm/altscr.asm on Z80TESTS): the alternate screen ----
 
-// As main.c's: the main screen at up to 132 columns, or it and SET-UP's
+// As main.c's: the main screen at up to 132 columns, or it and set-up's
 // rows at 80.
-#define ALT_STASH (SCREEN_STASH_BYTES(24, 132) > SCREEN_STASH_BYTES(24 + SETUP_ROWS, 80) \
-	? SCREEN_STASH_BYTES(24, 132) : SCREEN_STASH_BYTES(24 + SETUP_ROWS, 80))
+#define ALT_STASH SETUPFLOW_STASH_BYTES
 static uint8_t alt_buf[ALT_STASH];
 static screen_stash_t alt_stash;
 
@@ -3799,13 +3670,13 @@ static void test_altscr(void) {
 		TROW_HAS(22, text);
 	}
 
-	// SET-UP over the alternate screen at 80 columns, as the terminal does it:
+	// Set-up over the alternate screen at 80 columns, as the terminal does it:
 	// its rows fit beside the main screen and come back.
 	CHECK(type(" "));
 	CHECK_EQ(run_until("Then any key", 30), MACHINE_RUNNING);
 	altscr_alt_shown("ALTERNATE SCREEN with SET-UP over it");
-	const unsigned setup_top = 24 - SETUP_ROWS;
-	CHECK(screen_stash_push(&alt_stash, &tscreen, 'S', setup_top, SETUP_ROWS));
+	const unsigned setup_top = 24 - BIOS_ROWS;
+	CHECK(screen_stash_push(&alt_stash, &tscreen, 'S', setup_top, BIOS_ROWS));
 	for (unsigned r = setup_top; r < 24; ++r) {
 		screen_clear_line(&tscreen, r, PALETTE_TEXT, PALETTE_BACKGROUND);
 	}

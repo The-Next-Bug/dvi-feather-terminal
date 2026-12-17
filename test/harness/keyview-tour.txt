@@ -24,8 +24,8 @@ expect "RTC"
 expect "USB"
 shot tour-main
 
-# Display: the mode, then a new one, shown at once and asked about; Left
-# goes back to the one before, with nothing to ask
+# Display: the mode, then a new one, shown by Return and asked about;
+# without a key it goes back to the one before
 key tab
 expect "Display mode"
 expect "Colors"
@@ -34,11 +34,13 @@ expect "Blank after"
 expect "Status line"
 shot tour-display
 key right
+expect "Return: show it"
+key return
 run 500
 expect "Press any key to keep it."
 shot tour-display-apply
-key left
-run 500
+run 21000
+expect "No key came"
 absent "Press any key"
 key up
 key right
@@ -66,6 +68,29 @@ key return
 shot tour-clock-date
 key esc
 expect "The clock is as it was."
+
+# Line: the serial port, then the WiFi modem with its printer rows for the
+# printing demo use (keyview-line.txt tests what they do)
+key tab
+expect " Line "
+expect "Mode                     [serial port]"
+expect "Baud rate"
+expect "Data/parity/stop"
+expect "Flow control"
+expect "Use                      [demo bytes]"
+shot tour-line
+key right
+expect "Modem                    [managed]"
+expect "WiFi network"
+key down 3
+key right
+expect "IPP sends"
+expect "Job ends after"
+expect "Last job"
+shot tour-line-printer
+key up 3
+key left
+expect "Mode                     [serial port]"
 
 # Storage: the drives and ROM slots, and the sub-panes (a set and the
 # disks are keyview-storage.txt's)
@@ -136,6 +161,8 @@ shot tour-firmware
 key esc
 expect "Update the firmware"
 
-# Out, nothing changed
+# Out, without the Line's changes
 key esc
+expect "Save the changes?"
+key n
 absent "keyview set-up"

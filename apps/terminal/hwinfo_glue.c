@@ -122,22 +122,22 @@ static size_t serial_record(uint8_t *buf) {
 static size_t flow_record(uint8_t *buf) {
 	switch (serial_flow()) {
 	case SERIAL_FLOW_XONXOFF:
-		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Flow control", "XON/XOFF (SET-UP)");
+		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Flow control", "XON/XOFF (set-up's Line tab)");
 	case SERIAL_FLOW_RTSCTS:
 #if !BOARD_HAS_RTSCTS
 		break; // not without the pins
 #elif VIDEO_DIAG
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Flow control",
-			"RTS/CTS (SET-UP): RTS " GP(BOARD_UART_RTS_PIN) ", CTS off for VIDEO_DIAG");
+			"RTS/CTS (Line tab): RTS " GP(BOARD_UART_RTS_PIN) ", CTS off for VIDEO_DIAG");
 #else
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Flow control",
-			"RTS/CTS (SET-UP): RTS " GP(BOARD_UART_RTS_PIN) " / CTS " GP(BOARD_UART_CTS_PIN));
+			"RTS/CTS (Line tab): RTS " GP(BOARD_UART_RTS_PIN) " / CTS " GP(BOARD_UART_CTS_PIN));
 #endif
 	case SERIAL_FLOW_NONE:
 		break;
 	}
 	return hwinfo_record(buf, HWINFO_ST_ABSENT, "Flow control", BOARD_HAS_RTSCTS
-		? "off (SET-UP: RTS/CTS or XON/XOFF)" : "off (SET-UP: XON/XOFF; no CTS/RTS pins)");
+		? "off (set-up's Line tab: RTS/CTS or XON/XOFF)" : "off (Line tab: XON/XOFF; no CTS/RTS pins)");
 }
 
 static size_t sd_record(uint8_t *buf) {

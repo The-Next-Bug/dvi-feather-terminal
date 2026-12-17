@@ -1,8 +1,9 @@
 // demobox (bd c0e.10.3): the demo machine (demobox.h) in the platform's
 // shell, the first program with an emulated machine outside the terminal,
-// for development: the shell's disks, reset, cold boot and ROM screen on a
-// board. The machine's picture has the text rows above the status line; the
-// shell's menu and panels are text rows over it, as in gfxtest.
+// for development: the shell's card, ROM screen and set-up (demobox_bios:
+// the Storage tab, the reset and cold boot on the Machine tab, bd o62.12.1) on
+// a board. The machine's picture has the text rows above the status line;
+// set-up is text rows over it, as in gfxtest.
 //
 // The status line has the ROM loaded, core 1's longest line and the lines
 // it was late for, what the audio takes of core 0 (with a DAC), and how much
@@ -14,8 +15,11 @@
 
 #include "audio.h"
 #include "bell.h"
+#include "bios_board.h"
+#include "bios_store.h"
 #include "crash.h"
 #include "demobox.h"
+#include "diskcard.h"
 #include "gfx.h"
 #include "palette.h"
 #include "raster.h"
@@ -93,8 +97,6 @@ static void machine_uncover(void) {
 static shell_config_t shell = {
 	.screen = &screen,
 	.title = "demobox: a made-up machine on " DVT_BOARD,
-	.menu_title = "demobox menu",
-	.menu_note = " The machine stands still while this is open.",
 	.starts_now = "Any other key starts the machine now.",
 	.countdown = "The machine starts in %u s.",
 	.guest_key = demobox_key,
@@ -102,22 +104,51 @@ static shell_config_t shell = {
 	.cover = machine_cover,
 	.uncover = machine_uncover,
 	.machine = &demobox_machine,
+	.bios = &demobox_bios,
 };
+
+static system_start_t start;
+
+static void setup_changed(void) {
+	status_at = 0;
+}
+
+// Its settings are the store's platform sections, every firmware's (bd
+// o62.12.1); with nothing saved, set-up opens before the machine starts.
+static system_bios_t bios_program = {
+	.settings = &start.settings,
+	.moved = BIOS_MOVED_PLATFORM,
+	.changed = setup_changed,
+	.log_fs = NULL, // set in main: the shell's card
+};
+
+// A key while the screen is blanked only wakes it.
+static void on_usb_key(void *ctx, const key_event_t *ev) {
+	if (!ev->down || !system_wake()) {
+		shell_usb_key(ctx, ev);
+	}
+}
 
 int main(void) {
 	stackwatch_paint();
-	// The terminal's saved Display, Colors and Palette; nothing is saved here.
-	system_start_t start;
-	system_start(&(system_config_t){.name = "demobox", .sound = system_sound}, &start);
+	system_start(&(system_config_t){.name = "demobox", .sound = system_sound, .rtc = system_rtc,
+		.bios = &demobox_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
 	system_show_palette(&start.settings);
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
 	drives_init(&demobox_disks);
 	shell.previous_crash = start.previous_crash;
+	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	shell.box_bg = settings_colors(&start.settings).status_bg;
-	shell_init(&shell, &shell_board);
-	usbkbd_init(shell_usb_key, NULL);
+	shell.box_fg = settings_colors(&start.settings).status_fg;
+	static shell_platform_t board;
+	board = shell_board;
+	board.bios = &system_bios_board;
+	bios_program.log_fs = diskcard_fs(); // mounted by the shell, for its disks
+	system_bios_init(&bios_program);
+	shell_init(&shell, &board);
+	usbkbd_init(on_usb_key, NULL);
 	video_start(&screen);
 
 	for (;;) {

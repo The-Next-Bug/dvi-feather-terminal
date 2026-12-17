@@ -1,0 +1,16 @@
+# The terminal's Storage tab in terminal mode (fixes.txt 7): there in both
+# modes, the card mounted while set-up is open, the drives as CP/M mode will
+# have them
+machine terminal
+card
+
+key f12
+key b
+expect "DVI Terminal set-up"
+key tab 4
+expect " Storage "
+expect "Drive A"
+expect "Drive B"
+shot terminal-storage
+key esc
+absent "DVI Terminal set-up"

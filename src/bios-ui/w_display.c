@@ -1,12 +1,14 @@
 // The Display widget (bios_widgets.h, bd o62.2.1): the DVI output's mode,
 // Colors, Palette, Blank after and the status line (shown, hidden or one of
 // the board's debug lines), the board's for every firmware (the store's
-// DISPLAY section, 8001h). Every row is shown as it changes, the mode too
-// (user, 2026-12-17): a new one is put on the output at once and asked about
-// (displayask.h), as the monitor may not show it. Left and Right meanwhile
-// go on to the next mode, any other key keeps the one shown, and without a
-// key in time the mode from before the first step comes back. A board that
-// cannot change the mode while running keeps it for the next start.
+// DISPLAY section, 8001h). The colors, the blanking and the status line are
+// shown as they change. A new mode is only picked by Left and Right (each
+// change of the output takes the monitor seconds: user, 2026-12-17), and put
+// on the output by Return, then asked about (displayask.h), as the monitor
+// may not show it: any key keeps it, and without one in time the mode before
+// comes back. Set-up does not save a mode picked but not applied: it says so
+// and saves nothing. A board that cannot change the mode while running keeps
+// it for the next start.
 #include <stdio.h>
 
 #include "bios_internal.h"
@@ -34,12 +36,13 @@ static const bios_choice_t status = {5,
 
 #define AT(m) BIOS_AT(bios_display_t, m)
 
+enum { DISPLAY_TRY = 1 };
+
 static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_CHOICE, .name = "Display mode", .offset = AT(display), .key = BIOS_DISPLAY_MODE,
-		.flags = BIOS_LIVE, .choice = &modes,
-		.help = "What the DVI output sends, shown at once. Left/Right go on to the next mode; any other key "
-			"keeps it; with no key in 20 s the mode before comes back. "
-			"640x480 and the 720 modes have 80 columns only."},
+		.flags = BIOS_ENTER, .id = DISPLAY_TRY, .choice = &modes,
+		.help = "What the DVI output sends. Left/Right pick one, Return shows it: a key within 20 s keeps it, "
+			"else the mode before comes back. 640x480 and the 720 modes have 80 columns only."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Colors", .offset = AT(colors), .key = BIOS_DISPLAY_COLORS,
 		.flags = BIOS_LIVE, .choice = &colors, .help = "The text's color, as a monitor's phosphor."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Palette", .offset = AT(palette), .key = BIOS_DISPLAY_PALETTE,
@@ -99,6 +102,11 @@ static bool can_try(const bios_t *b) {
 	return bios_board(b) && bios_board(b)->video_mode;
 }
 
+// A mode picked that the output does not show yet.
+static bool to_apply(const bios_t *b) {
+	return can_try(b) && used(b, bios_display.display) != disp.in_use;
+}
+
 static void opening(bios_t *b, const bios_widget_t *w) {
 	(void)w;
 	const bios_board_t *board = bios_board(b);
@@ -130,55 +138,33 @@ static void apply(bios_t *b, const bios_widget_t *w) {
 	if (board->blank_after) {
 		board->blank_after(d->blank_after);
 	}
-	if (!can_try(b) || used(b, d->display) == disp.in_use) {
-		return;
-	}
 	// Put back as it was when set-up opened (or the defaults are that):
 	// that mode was on the monitor then, no need to ask.
-	if (d->display == opened.display) {
+	if (can_try(b) && d->display == opened.display && used(b, d->display) != disp.in_use) {
 		show_mode(b, used(b, d->display));
 		disp.kept = d->display;
+	}
+}
+
+// Return on the mode: shown, then asked about.
+static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
+	if (id != DISPLAY_TRY) {
 		return;
 	}
-	// A new one: on the output now, then asked about.
+	if (!to_apply(b)) {
+		bios_message(b, can_try(b) ? "In use already." : "Used from the next start.");
+		return;
+	}
 	disp.before = disp.in_use;
-	show_mode(b, used(b, d->display));
+	show_mode(b, used(b, bios_display.display));
 	disp.started = false; // the question's time starts with the next tick
 	bios_hold(b, w);
 }
 
-// The next mode offered after the one set (step 1) or before it (-1), round.
-static uint8_t next_mode(const bios_t *b, int step) {
-	unsigned i = 0;
-	while (i < modes.n && modes.values[i] != bios_display.display) {
-		++i;
-	}
-	for (unsigned n = 0; n < modes.n; ++n) {
-		i = (i + modes.n + (unsigned)step) % modes.n;
-		if (offered(b, NULL, &fields[0], modes.values[i])) {
-			return modes.values[i];
-		}
-	}
-	return bios_display.display;
-}
-
-static bool held(bios_t *b, const bios_widget_t *w, panel_key_t k, uint8_t c, uint32_t now_ms) {
+static bool held(bios_t *b, const bios_widget_t *w, bios_key_t k, uint8_t c, uint32_t now_ms) {
 	(void)w;
-	const int step = k == PANEL_KEY_RIGHT || (k == PANEL_KEY_BYTE && c == ' ') ? 1 : k == PANEL_KEY_LEFT ? -1 : 0;
-	if (step) {
-		// On to the next mode, asked about from the start; the one to go
-		// back to stays the one before the first. Back at that one, there
-		// is nothing to ask.
-		bios_display.display = next_mode(b, step);
-		show_mode(b, used(b, bios_display.display));
-		disp.started = false;
-		if (disp.in_use == disp.before) {
-			bios_release(b);
-			disp.kept = bios_display.display;
-		}
-		return true;
-	}
-	const bool key = k != PANEL_KEY_NONE;
+	(void)c;
+	const bool key = k != BIOS_KEY_NONE; // any key keeps it, and does nothing else
 	if (!disp.started) {
 		disp.started = true;
 		displayask_open(&disp.ask, bios_choice_label(&modes, disp.in_use), bios_choice_label(&modes, disp.before),
@@ -218,7 +204,21 @@ static const char *note(const bios_t *b, const bios_widget_t *w, const bios_fiel
 		snprintf(disp.note, sizeof disp.note, "uses %s", bios_choice_label(&modes, mode));
 		return disp.note;
 	}
+	if (to_apply(b)) {
+		return "Return: show it";
+	}
 	return !can_try(b) && bios_display.display != opened.display ? "next start" : NULL;
+}
+
+// A mode picked but not shown is not saved: nothing is, until it is shown
+// and kept, or set back.
+static bool before_save(bios_t *b, const bios_widget_t *w) {
+	(void)w;
+	if (to_apply(b)) {
+		bios_message(b, "Display mode: Return shows it (or set it back) before saving.");
+		return false;
+	}
+	return true;
 }
 
 const bios_widget_t bios_display_widget = {
@@ -231,9 +231,11 @@ const bios_widget_t bios_display_widget = {
 	.size = sizeof bios_display,
 	.defaults = defaults,
 	.apply = apply,
+	.action = action,
 	.open = opening,
 	.offered = offered,
 	.note = note,
+	.before_save = before_save,
 	.held = held,
 	.draw_held = draw_held,
 };

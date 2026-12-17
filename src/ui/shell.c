@@ -9,25 +9,19 @@
 #include "fwpanel.h"
 #include "palette.h"
 #include "panel.h"
-#include "rompanel.h"
 #include "w_storage.h"
 #include "vtkeys.h"
 
 #define COLS 80
 
-static_assert(SHELL_FW_TOP + DRIVEPANEL_ROWS <= SHELL_STATUS_ROW, "the disk panel fits above the status line");
-static_assert(SHELL_FW_TOP + ROMPANEL_ROWS <= SHELL_STATUS_ROW, "the ROM panel fits above the status line");
 static_assert(SHELL_FW_TOP + FWPANEL_ROWS <= SHELL_STATUS_ROW, "the firmware panel fits above the status line");
-static_assert(DISPLAYASK_TOP >= SHELL_FW_TOP, "the display mode's question is where the panels are");
-static_assert(OPTIONPANEL_ROWS(OPTIONPANEL_MAX) <= SHELL_STATUS_ROW - SHELL_FW_TOP, "the settings fit where the panels are");
-static_assert(SHELL_MENU_TOP + SHELL_MENU_MACHINE_ROWS + SHELL_PANELS_MAX <= SHELL_STATUS_ROW,
-	"the menu fits above the status line");
+static_assert(SHELL_MENU_TOP + SHELL_MENU_MACHINE_ROWS <= SHELL_STATUS_ROW, "the menu fits above the status line");
 static_assert(SHELL_LOGO_MS < SHELL_START_MS, "the logo is off before the guest starts");
 
 static const shell_config_t *cfg;
 static const shell_platform_t *plat;
 static shell_mode_t mode = SHELL_START;
-static shell_mode_t panel_from; // where the firmware and ROM panels were opened: they go back there
+static shell_mode_t panel_from; // where the firmware panel was opened: it goes back there
 static bool started;            // the guest has started
 static bool first_setup;        // the frame opened once for a board with nothing saved (bios_unsaved)
 static bios_t bios;             // the set-up frame, when the program has one
@@ -47,7 +41,7 @@ static vtkeys_t menu_keys;
 static const vtkeys_modes_t menu_modes = {.backtab = true}; // ANSI, cursor keys ESC [ x: what SET-UP takes
 static uint8_t menu_bytes[64];
 static unsigned menu_head, menu_tail; // the next to read, the next to write
-static panel_keys_t menu_decoder;
+static bios_keys_t menu_decoder;
 static bool menu_requested; // the escape fired, or a hot key
 static bool menu_dismissed; // the hot key again
 static bool reset_requested; // a hot key's
@@ -95,7 +89,7 @@ static bool hot_key(const key_event_t *ev) {
 		return false;
 	}
 	const bool menu = ev->usage == KEYROUTE_USAGE_F12 || ev->usage == KEYROUTE_USAGE_PAUSE;
-	if ((mode == SHELL_MENU || mode == SHELL_OPTIONS || mode == SHELL_BIOS) && menu) {
+	if ((mode == SHELL_MENU || mode == SHELL_BIOS) && menu) {
 		menu_dismissed = true;
 		return true;
 	}
@@ -133,13 +127,10 @@ static void cover(unsigned top, unsigned rows) {
 	}
 }
 
-// ---- the machine's card (diskcard.c) and disks
+// ---- the machine's card (diskcard.c) and disks: set-up's Storage tab has
+// them (w_storage.h)
 
 static drivepanel_program_t disks_program;
-static drivepanel_t disks;
-static bool reset_due; // a fixed drive's disk changed: the machine resets when the menu closes
-static bool roms_due;  // other ROMs were picked: loaded then, and a cold boot
-static const char *menu_message; // what the menu's last key did
 
 static const char *card_info(void) {
 	return plat->card_info();
@@ -183,17 +174,6 @@ static void disks_init(void) {
 		disks_program.look_again = card_check;
 	}
 	bios_storage_init(&disks_program, plat->busy); // the set-up frame's Storage widget, where the program lists it
-}
-
-static void disks_draw(void) {
-	drivepanel_draw(&disks, cfg->screen, SHELL_FW_TOP, PALETTE_TEXT, PALETTE_BACKGROUND, cfg->box_bg);
-}
-
-// A disk being written holds up the main loop: the panel shown as it goes.
-static void disks_show(const drivepanel_t *p) {
-	(void)p;
-	disks_draw();
-	plat->show(cfg->screen);
 }
 
 // ---- the firmware panel's platform: a machine's card is mounted already,
@@ -343,6 +323,17 @@ static bool has_roms(void) {
 	return cfg->machine && cfg->machine->roms;
 }
 
+// Set-up has the Storage tab (w_storage.h): the drives, the disks, the card
+// and the ROMs are there.
+static bool storage_in_bios(void) {
+	for (unsigned i = 0; cfg->bios && i < cfg->bios->n; ++i) {
+		if (cfg->bios->widgets[i] == &bios_storage_widget) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // The ROMs known for the slots without one, as many as fit from row to
 // above the keys.
 static void roms_draw_known(unsigned row) {
@@ -353,7 +344,7 @@ static void roms_draw_known(unsigned row) {
 		for (unsigned k = 0; romslots_failed(i) && k < roms->slots[i].n_known; ++k) {
 			const rom_t *rom = &roms->slots[i].known[k];
 			if (!headed) {
-				screen_puts(cfg->screen, 0, row++, " The versions known (the file may have another name: M picks it):",
+				screen_puts(cfg->screen, 0, row++, " The versions known (set-up's Storage tab picks a file of another name):",
 					PALETTE_TEXT, PALETTE_BACKGROUND);
 				headed = true;
 			}
@@ -367,23 +358,15 @@ static void roms_draw_known(unsigned row) {
 	}
 }
 
-// Whether the program has built-in disks to install, which may bring its ROMs
-// along (the TRS-80's do): D on the ROMs' screen.
-static bool can_install(void) {
-	return cfg->machine && cfg->machine->disks.install && drives_count();
-}
-
 // Over the guest's whole screen, if other ROMs were picked while it ran.
 static void roms_open(void) {
-	const char *keys[6];
+	const char *keys[5];
 	unsigned n = 0;
 	keys[n++] = " C or Return  look again, after changing the card";
-	keys[n++] = " M  pick ROM files, or copy them from a USB stick";
-	if (cfg->bios) {
-		keys[n++] = " B  set-up: display, clock, the machine, its storage";
-	}
-	if (can_install()) {
-		keys[n++] = " D  the drives: I installs the built-in disks, and ROMs where it has them";
+	if (storage_in_bios()) {
+		keys[n++] = " B  set-up: its Storage tab installs the disks and ROMs, picks and copies ROMs";
+	} else if (cfg->bios) {
+		keys[n++] = " B  set-up: display, clock, the machine";
 	}
 	keys[n++] = " U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)";
 	keys[n++] = " R  restart the board";
@@ -431,7 +414,6 @@ static void guest_open(bool look) {
 		roms_open();
 		return;
 	}
-	reset_due = roms_due = false;
 	clear_rows(0, SHELL_STATUS_ROW);
 	if (!started && cfg->bios && cfg->bios_unsaved && !first_setup) {
 		// Nothing saved: set-up first (bd o62.7.4), its card and ROMs as
@@ -452,38 +434,15 @@ static void guest_open(bool look) {
 
 // ---- the menu over the running guest
 
-#define MENU_LINES (SHELL_MENU_MACHINE_ROWS + SHELL_PANELS_MAX - 2)
+#define MENU_LINES (SHELL_MENU_MACHINE_ROWS - 2)
 
-// The program's settings: options->values are the working copy, and in use;
-// these are as saved, or at the start as the program had them.
-static uint8_t options_saved[OPTIONPANEL_MAX];
-static bool asking;                // whether to save them, on the way out
-static void (*asking_start)(void); // what menu_close is given then
-
-static bool options_changed(void) {
-	return (cfg->options && memcmp(cfg->options->values, options_saved, cfg->options->n) != 0) ||
-		(cfg->changed && cfg->changed());
-}
-
-// The menu's lines, the last two what the last key did, or its question, and
-// the note.
+// The menu's lines, the last the note.
 static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	unsigned n = 0;
-	if (cfg->machine && drives_count()) {
-		lines[n++] = " D  the disks: mount, make, rename and delete them, format the card";
-	}
 	if (cfg->bios && cfg->bios_in_menu) {
-		lines[n++] = " B  set-up: display, clock, sound, diagnostics, the machine, its storage";
-	}
-	if (cfg->options && cfg->options->n) {
-		static char options[COLS + 1];
-		snprintf(options, sizeof options, " V  %s", cfg->options->menu);
-		lines[n++] = options;
+		lines[n++] = " B  set-up: display, clock, sound, the serial line, the machine, its storage";
 	}
 	if (cfg->machine) {
-		if (cfg->machine->roms) {
-			lines[n++] = " M  the ROMs: pick their files and addresses, copy files from a USB stick";
-		}
 		lines[n++] = cfg->machine->hot_keys ? " W  reset the machine (F11 does without the menu)" : " W  reset the machine";
 		if (cfg->machine->cold_boot) {
 			lines[n++] = " C  cold boot: the machine as from power-on";
@@ -492,19 +451,10 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	if (cfg->page) {
 		lines[n++] = cfg->page->line;
 	}
-	for (unsigned i = 0; i < cfg->n_panels; ++i) {
-		lines[n++] = cfg->panels[i]->line;
-	}
-	if (cfg->options) {
-		lines[n++] = options_changed() ? " F10 or S  save the settings: not saved yet" : " F10 or S  save the settings";
-	}
 	lines[n++] = " U  update the firmware (FIRMWARE.UF2 from the SD card or a USB stick)";
 	lines[n++] = " R  restart the board";
 	lines[n++] = " Esc or Return  back";
-	lines[n++] = asking ? " " PANEL_ASK_SAVE : menu_message ? menu_message : "";
-	lines[n++] = roms_due ? " The machine boots cold when the menu closes: its ROMs changed."
-		: reset_due ? " The machine resets when the menu closes: its disks changed."
-		: cfg->menu_note;
+	lines[n++] = cfg->menu_note;
 	return n;
 }
 
@@ -521,82 +471,18 @@ static void menu_draw(void) {
 // rows). The guest's rows around the box stay.
 static void menu_open(void) {
 	mode = SHELL_MENU;
-	asking = false;
 	keyroute_menu(&route, true, plat->now()); // the escape did already
 	const char *lines[MENU_LINES];
 	cover(SHELL_MENU_TOP, menu_lines(lines) + 2);
 	menu_draw();
 }
 
-// Back to the guest; start: its machine's reset or cold boot, or NULL, when
-// only disks that changed under it reset it. Other ROMs are a cold boot,
-// whatever was asked for.
+// Back to the guest; start: its machine's reset or cold boot, or NULL.
 static void menu_close(void (*start)(void)) {
-	if (roms_due) {
-		guest_open(false);
-		return;
-	}
 	clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
 	guest_mode();
-	if (!start && reset_due) {
-		start = cfg->machine->reset;
-	}
-	reset_due = false;
 	if (start) {
 		start();
-	}
-}
-
-// The same, but asking first where settings are not saved. Asking already:
-// the menu again.
-static void menu_leave(void (*start)(void)) {
-	if (!asking && !options_changed()) {
-		menu_close(start);
-		return;
-	}
-	asking = !asking;
-	asking_start = start;
-	menu_message = NULL;
-	menu_draw();
-}
-
-// Save the settings and leave; the menu stays if they could not be.
-static void menu_save(void (*start)(void)) {
-	asking = false;
-	if (cfg->options->save()) {
-		memcpy(options_saved, cfg->options->values, cfg->options->n);
-		menu_close(start);
-		return;
-	}
-	menu_message = " Saving to flash failed";
-	menu_draw();
-}
-
-// The settings as saved, in use again.
-static void options_put_back(void) {
-	const optionpanel_program_t *o = cfg->options;
-	const bool display = o->display < o->n && o->values[o->display] != options_saved[o->display];
-	if (cfg->put_back) {
-		cfg->put_back(); // before changed, which then has them in use
-	}
-	memcpy(o->values, options_saved, o->n);
-	if (o->changed) {
-		o->changed();
-	}
-	if (display) {
-		o->set_display();
-	}
-}
-
-static void menu_answer(panel_answer_t a) {
-	if (a == PANEL_ANSWER_YES) {
-		menu_save(asking_start);
-	} else if (a == PANEL_ANSWER_NO) {
-		asking = false;
-		options_put_back();
-		menu_close(asking_start);
-	} else if (a == PANEL_ANSWER_BACK) {
-		menu_leave(NULL);
 	}
 }
 
@@ -604,53 +490,6 @@ static void menu_answer(panel_answer_t a) {
 static void panel_rows(void) {
 	cover(SHELL_FW_TOP, SHELL_STATUS_ROW - SHELL_FW_TOP);
 	clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
-}
-
-// From the menu, or from the ROMs' screen (whose ROMs it may install).
-static void disks_open(void) {
-	panel_open(SHELL_DISKS);
-	drivepanel_open(&disks, &disks_program);
-	disks_draw();
-}
-
-// ---- the program's settings: as few rows as they take, so that the picture
-// above shows what they do
-
-static optionpanel_t options;
-
-static unsigned options_top(void) {
-	return SHELL_STATUS_ROW - OPTIONPANEL_ROWS(cfg->options->n);
-}
-
-static void options_draw(void) {
-	optionpanel_draw(&options, cfg->screen, options_top(), PALETTE_TEXT, PALETTE_BACKGROUND, cfg->box_bg);
-}
-
-static void options_open(void) {
-	mode = SHELL_OPTIONS;
-	clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
-	cover(options_top(), SHELL_STATUS_ROW - options_top());
-	optionpanel_open(&options, cfg->options);
-	options_draw();
-}
-
-static void options_action(optionpanel_action_t a) {
-	if (a == OPTIONPANEL_CLOSE) {
-		clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
-		menu_open();
-		return;
-	}
-	if (a == OPTIONPANEL_MODE) { // the program placed its picture again
-		clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
-		if (options.asking) {
-			cover(DISPLAYASK_TOP, DISPLAYASK_ROWS);
-		} else {
-			cover(options_top(), SHELL_STATUS_ROW - options_top());
-		}
-	}
-	if (a != OPTIONPANEL_NONE) {
-		options_draw();
-	}
 }
 
 // ---- the program's page: every row above the status line
@@ -678,52 +517,8 @@ static void page_service(void) {
 	menu_open();
 }
 
-// ---- the program's panels: as tall as each is, above the status line
-
-static const shell_panel_t *program_panel; // the one open
-
-static unsigned program_panel_top(void) {
-	return SHELL_STATUS_ROW - program_panel->rows;
-}
-
-static void program_panel_draw(void) {
-	program_panel->draw(cfg->screen, program_panel_top());
-}
-
-static void program_panel_open(const shell_panel_t *p) {
-	mode = SHELL_PANEL;
-	program_panel = p;
-	clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
-	cover(program_panel_top(), p->rows);
-	clear_rows(program_panel_top(), SHELL_STATUS_ROW - 1);
-	p->open();
-	program_panel_draw();
-}
-
-static void program_panel_action(shell_panel_action_t a) {
-	if (a == SHELL_PANEL_CLOSE) {
-		clear_rows(program_panel_top(), SHELL_STATUS_ROW - 1);
-		if (cfg->uncover) {
-			cfg->uncover(); // the guest's rows above the menu
-		}
-		menu_open();
-	} else if (a == SHELL_PANEL_REDRAW) {
-		program_panel_draw();
-	}
-}
-
-static void program_panel_service(uint32_t now) {
-	uint8_t c;
-	while (mode == SHELL_PANEL && menu_byte(&c)) {
-		program_panel_action(program_panel->input(c, now));
-	}
-	if (mode == SHELL_PANEL) {
-		program_panel_action(program_panel->tick(now));
-	}
-}
-
-// The firmware or the ROM panel, from the menu, the start screen or the
-// ROMs': it goes back there.
+// The firmware panel, from the menu, the start screen or the ROMs': it goes
+// back there.
 static void panel_open(shell_mode_t panel) {
 	panel_from = mode;
 	mode = panel;
@@ -743,21 +538,6 @@ static void panel_closed(void) {
 	} else {
 		start_open();
 	}
-}
-
-static rompanel_t rom_panel;
-
-static void rom_panel_draw(void) {
-	rompanel_draw(&rom_panel, cfg->screen, SHELL_FW_TOP, PALETTE_TEXT, PALETTE_BACKGROUND, cfg->box_bg);
-}
-
-static void rom_panel_open(void) {
-	panel_open(SHELL_ROM_PANEL);
-	if (!drives_count() || (!diskcard_mounted() && panel_from == SHELL_ROMS)) {
-		diskcard_mount(); // put in since, or another one; with drives C in their panel looks
-	}
-	rompanel_open(&rom_panel, diskcard_problem());
-	rom_panel_draw();
 }
 
 static void fw_open(void) {
@@ -815,12 +595,15 @@ static void bios_first(void) {
 	first_setup = true;
 	bios_start();
 	if (cfg->bios_unsaved) {
-		bios_message(&bios, "No settings saved yet: set them up and save (F10).");
+		bios_message(&bios, BIOS_UNSAVED_MESSAGE);
 		bios_draw(&bios);
 	}
 }
 
 static void bios_event(bios_event_t e) {
+	if ((e == BIOS_EVENT_CLOSE || e == BIOS_EVENT_RESET || e == BIOS_EVENT_COLD_BOOT) && cfg->bios_closed) {
+		cfg->bios_closed();
+	}
 	if ((e == BIOS_EVENT_CLOSE || e == BIOS_EVENT_RESET || e == BIOS_EVENT_COLD_BOOT) && !started) {
 		// Set-up before the guest started (the first one, or from the ROMs'
 		// screen) is over: the guest starts as from power-on, or the ROMs'
@@ -857,41 +640,41 @@ static void bios_service(uint32_t now) {
 	}
 }
 
-// ---- the shell side's keys: PANEL_KEY_BYTE with its byte, or another
-// key (PANEL_KEY_NONE: none); on the start screen any key counts
+// ---- the shell side's keys: BIOS_KEY_BYTE with its byte, or another
+// key (BIOS_KEY_NONE: none); on the start screen any key counts
 
-static bool is_update_key(panel_key_t key, uint8_t c) {
-	return key == PANEL_KEY_BYTE && (c == 'u' || c == 'U');
+static bool is_update_key(bios_key_t key, uint8_t c) {
+	return key == BIOS_KEY_BYTE && (c == 'u' || c == 'U');
 }
 
 // The logo over the start screen (shown in the first pass, as the program's
 // video has started by then): taken off by a key or its time. True: the key
 // was only for that.
-static bool logo_service(panel_key_t key, uint8_t c) {
+static bool logo_service(bios_key_t key, uint8_t c) {
 	if (logo == LOGO_DUE) {
 		logo = cfg->logo() ? LOGO_ON : LOGO_NONE;
 		logo_until = plat->now() + SHELL_LOGO_MS;
 		start_draw_status();
 	}
-	if (logo != LOGO_ON || (key == PANEL_KEY_NONE && (int32_t)(plat->now() - logo_until) < 0)) {
+	if (logo != LOGO_ON || (key == BIOS_KEY_NONE && (int32_t)(plat->now() - logo_until) < 0)) {
 		return false;
 	}
 	logo = LOGO_NONE;
 	cfg->logo_end();
 	start_draw_status();
-	return key != PANEL_KEY_NONE && !is_update_key(key, c);
+	return key != BIOS_KEY_NONE && !is_update_key(key, c);
 }
 
-static void start_service(panel_key_t key, uint8_t c) {
+static void start_service(bios_key_t key, uint8_t c) {
 	if (logo != LOGO_NONE && logo_service(key, c)) {
-		key = PANEL_KEY_NONE; // the screen, its countdown going on
+		key = BIOS_KEY_NONE; // the screen, its countdown going on
 	}
 	if (is_update_key(key, c)) {
 		fw_open();
 		return;
 	}
 	uint32_t now = plat->now();
-	if (key != PANEL_KEY_NONE || (int32_t)(now - start_deadline) >= 0) {
+	if (key != BIOS_KEY_NONE || (int32_t)(now - start_deadline) >= 0) {
 		guest_open(true);
 		return;
 	}
@@ -920,19 +703,15 @@ static void restart(void) {
 	plat->restart();
 }
 
-static void roms_service(panel_key_t key, uint8_t c) {
+static void roms_service(bios_key_t key, uint8_t c) {
 	start_poll_status();
-	if (key != PANEL_KEY_BYTE) {
+	if (key != BIOS_KEY_BYTE) {
 		return;
 	}
 	if (c == 'u' || c == 'U') {
 		fw_open();
 	} else if (c == 'r' || c == 'R') {
 		restart();
-	} else if (c == 'm' || c == 'M') {
-		rom_panel_open();
-	} else if ((c == 'd' || c == 'D') && can_install()) {
-		disks_open();
 	} else if ((c == 'b' || c == 'B') && cfg->bios) {
 		bios_first(); // closed, the ROMs are looked for again (bios_event)
 	} else if (c == 'c' || c == 'C' || panel_is_enter(c)) {
@@ -940,24 +719,15 @@ static void roms_service(panel_key_t key, uint8_t c) {
 	}
 }
 
-static void menu_service(panel_key_t key, uint8_t c) {
+static void menu_service(bios_key_t key, uint8_t c) {
 	const shell_machine_t *m = cfg->machine;
-	if (asking) {
-		menu_answer(panel_answer(key, c));
+	if (key == BIOS_KEY_ESCAPE || (key == BIOS_KEY_BYTE && panel_is_enter(c))) {
+		menu_close(NULL);
 		return;
 	}
-	if (key == PANEL_KEY_ESCAPE || (key == PANEL_KEY_BYTE && panel_is_enter(c))) {
-		menu_leave(NULL);
+	if (key != BIOS_KEY_BYTE) {
 		return;
 	}
-	if (cfg->options && panel_is_save(key, c)) {
-		menu_save(NULL);
-		return;
-	}
-	if (key != PANEL_KEY_BYTE) {
-		return;
-	}
-	menu_message = NULL;
 	switch (c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c) {
 	case 'u':
 		fw_open();
@@ -965,12 +735,6 @@ static void menu_service(panel_key_t key, uint8_t c) {
 	case 'r':
 		restart();
 		return;
-	case 'd':
-		if (m && drives_count()) {
-			disks_open();
-			return;
-		}
-		break;
 	case 'b':
 		if (cfg->bios && cfg->bios_in_menu) {
 			clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1); // the menu's box
@@ -978,27 +742,15 @@ static void menu_service(panel_key_t key, uint8_t c) {
 			return;
 		}
 		break;
-	case 'v':
-		if (cfg->options && cfg->options->n) {
-			options_open();
-			return;
-		}
-		break;
-	case 'm':
-		if (has_roms()) {
-			rom_panel_open();
-			return;
-		}
-		break;
 	case 'w':
 		if (m) {
-			menu_leave(m->reset);
+			menu_close(m->reset);
 			return;
 		}
 		break;
 	case 'c':
 		if (m && m->cold_boot) {
-			menu_leave(m->cold_boot);
+			menu_close(m->cold_boot);
 			return;
 		}
 		break;
@@ -1007,48 +759,18 @@ static void menu_service(panel_key_t key, uint8_t c) {
 			page_open();
 			return;
 		}
-		for (unsigned i = 0; i < cfg->n_panels; ++i) {
-			if (c == cfg->panels[i]->letter) {
-				program_panel_open(cfg->panels[i]);
-				return;
-			}
-		}
 		break;
-	}
-	menu_draw();
-}
-
-// A byte for the mount panel (it has a key decoder of its own), or its
-// Escape key's timeout; the work at once, as this is the main loop.
-static void disks_action(drivepanel_action_t a) {
-	static drivepanel_progress_t progress = {.show = disks_show};
-	if (a == DRIVEPANEL_CANCEL && panel_from == SHELL_ROMS) {
-		guest_open(false); // the ROMs looked for again: the machine starts, or their screen
-		return;
-	}
-	if (a == DRIVEPANEL_CANCEL) {
-		clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1);
-		menu_open();
-		return;
-	}
-	if (drivepanel_is_work(a)) {
-		progress.busy = plat->busy;
-		drivepanel_run(&disks, a, &progress);
-		reset_due |= disks.restart;
-	}
-	if (a != DRIVEPANEL_NONE) {
-		disks_draw();
 	}
 }
 
 // Keys for the firmware panel and its work, from the main loop (never
 // inside the USB stack). Leaving it, or a failure's key, goes back to where
 // it was opened: the menu, or the start screen with its countdown restarted.
-static void fw_service(panel_key_t key, uint8_t c) {
-	if (key != PANEL_KEY_NONE) {
+static void fw_service(bios_key_t key, uint8_t c) {
+	if (key != BIOS_KEY_NONE) {
 		// The panel takes bytes: Escape as ESC, other keys as nothing.
-		uint8_t byte = key == PANEL_KEY_BYTE ? (uint8_t)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c)
-			: key == PANEL_KEY_ESCAPE ? 0x1b : 0;
+		uint8_t byte = key == BIOS_KEY_BYTE ? (uint8_t)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c)
+			: key == BIOS_KEY_ESCAPE ? 0x1b : 0;
 		fwpanel_action_t a = fwpanel_input(&fw, byte);
 		if (a == FWPANEL_CANCEL) {
 			fwpanel_close(&fw, &fw_platform);
@@ -1078,81 +800,31 @@ static bool menu_byte(uint8_t *c) {
 	return true;
 }
 
-static void disks_service(uint32_t now) {
-	uint8_t c;
-	while (mode == SHELL_DISKS && menu_byte(&c)) {
-		disks_action(drivepanel_input(&disks, c, now));
-	}
-	if (mode == SHELL_DISKS) {
-		disks_action(drivepanel_tick(&disks, now));
-	}
-}
-
-static void options_service(uint32_t now) {
-	uint8_t c;
-	while (mode == SHELL_OPTIONS && menu_byte(&c)) {
-		options_action(optionpanel_input(&options, c, now));
-	}
-	if (mode == SHELL_OPTIONS) {
-		options_action(optionpanel_tick(&options, now));
-	}
-}
-
-// Left with other ROMs, the machine starts with them: from the ROMs'
-// screen at once, from the menu when that closes.
-static void rom_panel_action(rompanel_action_t a) {
-	if (a == ROMPANEL_REDRAW) {
-		rom_panel_draw();
-	} else if (a == ROMPANEL_CLOSE && rom_panel.changed && panel_from == SHELL_ROMS) {
-		guest_open(false);
-	} else if (a == ROMPANEL_CLOSE) {
-		roms_due |= rom_panel.changed;
-		panel_closed();
-	}
-}
-
-static void rom_panel_service(uint32_t now) {
-	uint8_t c;
-	rom_panel_action(rompanel_stick(&rom_panel, plat->stick()));
-	while (mode == SHELL_ROM_PANEL && menu_byte(&c)) {
-		rom_panel_action(rompanel_input(&rom_panel, c, now));
-	}
-	if (mode == SHELL_ROM_PANEL) {
-		rom_panel_action(rompanel_tick(&rom_panel, now));
-	}
-}
-
 // The shell side's next key: its bytes through the decoder; a lone ESC
-// once its timeout is over. PANEL_KEY_NONE: none.
-static panel_key_t menu_key(uint8_t *c, uint32_t now) {
+// once its timeout is over. BIOS_KEY_NONE: none.
+static bios_key_t menu_key(uint8_t *c, uint32_t now) {
 	while (menu_byte(c)) {
-		panel_key_t key = panel_keys_input(&menu_decoder, *c, now);
-		if (key != PANEL_KEY_NONE) {
+		bios_key_t key = bios_keys_input(&menu_decoder, *c, now);
+		if (key != BIOS_KEY_NONE) {
 			return key;
 		}
 	}
 	*c = 0;
-	return panel_keys_tick(&menu_decoder, now) ? PANEL_KEY_ESCAPE : PANEL_KEY_NONE;
+	return bios_keys_tick(&menu_decoder, now) ? BIOS_KEY_ESCAPE : BIOS_KEY_NONE;
 }
 
 void shell_init(const shell_config_t *config, const shell_platform_t *platform) {
 	cfg = config;
 	plat = platform;
 	menu_head = menu_tail = 0;
-	menu_requested = menu_dismissed = reset_requested = reset_due = fw_work = page_left = false;
-	menu_message = NULL;
+	menu_requested = menu_dismissed = reset_requested = fw_work = page_left = false;
 	fw_platform.stick = plat->stick;
 	fw_platform.running = plat->firmware;
 	fw_platform.check = plat->check;
 	fw_platform.stage = plat->stage;
 	fw_platform.commit = plat->commit;
-	started = roms_due = asking = start_looked = start_seen = first_setup = false;
+	started = start_looked = start_seen = first_setup = false;
 	logo = cfg->logo ? LOGO_DUE : LOGO_NONE;
-	assert(cfg->n_panels <= SHELL_PANELS_MAX);
-	if (cfg->options) {
-		assert(cfg->options->n <= OPTIONPANEL_MAX);
-		memcpy(options_saved, cfg->options->values, cfg->options->n);
-	}
 	bios_storage_init(NULL, NULL);
 	if (cfg->machine) {
 		disks_init();
@@ -1175,22 +847,18 @@ shell_mode_t shell_poll(void) {
 		bios_start();
 	} else if (menu_requested) {
 		menu_requested = false;
-		menu_message = NULL;
 		menu_open();
 	} else if (menu_dismissed && mode == SHELL_BIOS) {
 		bios_event(bios_escape(&bios));
 	} else if (menu_dismissed && mode == SHELL_MENU) {
-		menu_leave(NULL);
-	} else if (menu_dismissed && mode == SHELL_OPTIONS) {
-		options_action(optionpanel_other_key(&options)); // any key for its question
+		menu_close(NULL);
 	}
 	menu_dismissed = false;
 	uint8_t c = 0;
-	panel_key_t key = PANEL_KEY_NONE;
+	bios_key_t key = BIOS_KEY_NONE;
 	if (keyroute_menu_open(&route)) {
 		vtkeys_tick(&menu_keys, &menu_modes, now); // a held key repeats
-		if (mode != SHELL_DISKS && mode != SHELL_OPTIONS && mode != SHELL_ROM_PANEL && mode != SHELL_PAGE &&
-			mode != SHELL_PANEL && mode != SHELL_BIOS) { // they decode their own
+		if (mode != SHELL_PAGE && mode != SHELL_BIOS) { // they decode their own
 			key = menu_key(&c, now);
 		}
 	}
@@ -1202,20 +870,12 @@ shell_mode_t shell_poll(void) {
 		fw_service(key, c);
 	} else if (mode == SHELL_MENU) {
 		menu_service(key, c);
-	} else if (mode == SHELL_DISKS) {
-		disks_service(now);
-	} else if (mode == SHELL_OPTIONS) {
-		options_service(now);
-	} else if (mode == SHELL_ROM_PANEL) {
-		rom_panel_service(now);
 	} else if (mode == SHELL_PAGE) {
 		page_service();
-	} else if (mode == SHELL_PANEL) {
-		program_panel_service(now);
 	} else if (mode == SHELL_BIOS) {
 		bios_service(now);
 	}
-	if ((mode == SHELL_UPDATE || mode == SHELL_ROM_PANEL) && panel_from != SHELL_MENU) {
+	if (mode == SHELL_UPDATE && panel_from != SHELL_MENU) {
 		start_poll_status(); // the screen under the panel has that line
 	}
 	if (cfg->machine) {

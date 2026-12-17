@@ -11,12 +11,10 @@
 //
 //   machine NAME           which one: the first line ("terminal": the
 //                          terminal itself, with a made-up host)
-//   mode WxH [WxH]         the video mode (1024x600 if not given); the
-//                          terminal: the one before, if firmware before bd
-//                          c0e.12.1 saved it and has not asked yet
+//   mode WxH               the video mode (1024x600 if not given)
 //   board NAME             what set-up's widgets find fitted (host, sock:
-//                          no RTC chip and no DAC, frankless); before the
-//                          machine is on
+//                          no RTC chip and no DAC, frankless, adalogger: no
+//                          DAC, no RTS/CTS); before the machine is on
 //   card [FILE...]         an SD card with FILEs in the machine's directory
 //   nocard                 no SD card, as at first
 //   disk DRIVE NAME [FORMAT]  the disk NAME.<ext> on the card in DRIVE; with
@@ -57,7 +55,6 @@
 #include "drives.h"
 #include "hidkeys.h"
 #include "mixer.h"
-#include "optionpanel.h"
 #include "picture.h"
 #include "settings_store.h"
 #include "shell.h"
@@ -83,15 +80,7 @@ typedef struct {
 	const char *files; // where its FILEs are, unless harness_run is told
 	// Once its ROMs are loaded: switch it on, clock_us the platform's clock.
 	void (*start)(uint64_t (*clock_us)(void));
-	// Its settings, or NULL: save and set_display are machines.c's (the
-	// latter's harness_mode). power_on: read what was saved, nothing on a new
-	// board; before start.
-	const optionpanel_program_t *options;
 	const shell_page_t *page; // its page in the menu (NULL: none)
-	const shell_panel_t *const *panels; // its own panels, as shell_config_t's
-	unsigned n_panels;
-	bool (*changed)(void);
-	void (*put_back)(void);
 	// Returns whether its set-up's settings were saved (true without a
 	// set-up): false opens set-up before the guest starts (shell.h's
 	// bios_unsaved).
@@ -117,6 +106,7 @@ typedef struct {
 	void (*uncover)(void);
 	const bios_config_t *bios; // its set-up frame in place of the menu (shell_config_t's)
 	bool bios_in_menu;         // or the menu's B (shell_config_t's)
+	void (*bios_closed)(void); // the frame closed (shell_config_t's)
 	// The set-up frame's board changed the display (colors, status line):
 	// the machine's picture made again (NULL: nothing to do).
 	void (*bios_changed)(void);
@@ -128,11 +118,15 @@ void harness_mode(unsigned w, unsigned h);
 // The settings store's two slots, in RAM, every machine's (as on a board):
 // kept across a restart; a new board erases them, as does Clear all.
 extern const settings_slots_t harness_store_slots;
+void harness_store_clear(void); // erased, as on a new board
+
+// The terminal's frame changed a platform value (terminal.c): its settings
+// follow, as bios_board.c makes them on a board.
+void terminal_bios_changed(void);
 
 // The same as a Display setting (SETTINGS_DISPLAY_*), and the one it is in.
 void harness_set_display(uint8_t display);
 uint8_t harness_display(void);
-uint8_t harness_display_was(void); // mode's second, or SETTINGS_DISPLAY_NONE
 
 // The screen the shell draws in (a text machine's too).
 screen_t *harness_screen(void);

@@ -53,8 +53,8 @@ Row 24, below the 24 text rows, shows the terminal's state.
 
 ## Debug lines
 
-SET-UP's **Status line** can show diagnostics instead, refreshed four
-times a second.
+The **Status line** on [set-up](../platform/setup.md)'s Display tab can
+show diagnostics instead, refreshed four times a second.
 
 **debug**: `late T+N|line C/P%|Ffps|loop M/Qms|render R/Sus|Z MHz|snd A%`
 
