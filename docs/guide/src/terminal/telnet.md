@@ -9,60 +9,75 @@ again whenever it changes, so full-screen programs redraw for the new
 width) and its terminal type.
 
 With the WiFi modem's XH-C3F (an ESP32-C3), whose Zimodem has an SSH
-client, the same panel dials [SSH](#ssh) instead.
+client, the same window dials [SSH](#ssh) instead.
 
-Telnet and SSH are for terminal mode. In CP/M mode the serial line belongs to the
-Z80 (its second serial port and the printer), and **F11** is the
-machine's reset key.
+Telnet and SSH are for terminal mode, with the line's Mode on the WiFi
+modem (set-up's [Line tab](setup.md#the-line-tab)). In CP/M mode the serial
+line belongs to the Z80 (its second serial port and the printer), and
+**F11** is the machine's reset key.
 
-*Sources: `src/term/telnet.c` (the protocol), `src/ui/telnetpanel.c` (the
-panel), `apps/terminal/telnet_glue.c` (the dial, the hang-up, the panel's
-glue), `src/term/dialwatch.c` (the dial's result).*
+*Sources: `src/term/telnet.c` (the protocol), `apps/terminal/terminal_bios.c`
+(the host's rows and the call window), `src/bios-ui/bios.c` (the window
+itself, a set-up pane in a box), `apps/terminal/telnet_glue.c` (the dial,
+the hang-up), `src/term/dialwatch.c` (the dial's result).*
 
 ## Dialing: F11
 
-**F11** in terminal mode opens SET-UP's Telnet panel at its Host row (F11
-sends nothing to the host in terminal mode):
+**F11** in terminal mode opens the call window over the terminal (F11 sends
+nothing to the host in terminal mode). It starts with the defaults on
+set-up's Line tab, the host's row selected:
 
-![The Telnet panel](../images/generated/telnetpanel.png)
+![The call window](../images/generated/call-window.png)
 
-Type the host, a name or an address, with `:port` if it is not 23, and
-press **Return**. The terminal leaves SET-UP, which asks whether to
-[save](setup.md#saving) what you changed (**N** dials all the same, and
-forgets the host afterwards), and sends `ATD"host:port"` to the modem, which
-has to be at its AT prompt. The modem's answer (`CONNECT`, `NO ANSWER`, ...)
-shows on the screen as usual. Until the call is up the terminal reads
-that answer too: `NO ANSWER`, `NO CARRIER`, `BUSY`, `NO DIALTONE` or
-`ERROR` ends the call (the panel's Call row says none again). With the
-WiFi modem a call whose DCD has not come up within 75 s ends as well.
-Once `CONNECT` has come, the host's text is never taken for an answer.
-Without the `T` modifier Zimodem makes a raw
-TCP connection, so its own telnet handling stays out of the way.
+| Row | |
+|---|---|
+| Host | a name or an address, with `:port` if it is not 23 |
+| Protocol | boards with the WiFi modem: telnet or [SSH](#ssh) |
+| SSH user, SSH password | under SSH: the login sent with the dial (the password shown as stars) |
+| Terminal type | the name sent when the server asks; empty: the Terminal type in use |
+| Connect | dials |
+
+Up and Down move between the rows, Left and Right change Protocol, typing
+changes a text (Backspace takes the last character off), F1 explains the
+row. **Return** on any row dials; **Esc** (or F12) closes the window without
+a call. What is typed in the window is for that call only: it is never
+saved, and the next F11 starts with the Line tab's defaults again. To
+change those, use set-up (F12): set-up itself never dials.
+
+With the line's Mode on the serial port the window only says that calling a
+host needs the WiFi modem on the line.
+
+Return sends `ATD"host:port"` to the modem, which has to be at its AT prompt,
+and closes the window. The modem's answer (`CONNECT`, `NO ANSWER`, ...)
+shows on the screen as usual. Until the call is up the terminal reads that
+answer too: `NO ANSWER`, `NO CARRIER`, `BUSY`, `NO DIALTONE` or `ERROR` ends
+the call. With the WiFi modem a call whose DCD has not come up within 75 s
+ends as well. Once `CONNECT` has come, the host's text is never taken for
+an answer. Without the `T` modifier Zimodem makes a raw TCP connection, so
+its own telnet handling stays out of the way. A host that cannot be dialed
+(an SSH login Zimodem cannot send, say) leaves the window open, saying why.
 
 For that call, telnet is on, whatever the Telnet setting says.
 
-**F11** during the call opens the panel at its Call row: **Return** hangs
-up. The terminal waits until the line has been quiet for 1.5 s, sends
-`+++`, waits another 1.5 s and sends `ATH` (Zimodem's escape needs its
-guard time on both sides: keys typed meanwhile are dropped). The status
-line shows `hangup` until it is done.
+**F11** during the call opens the window with the call and **Hang up**:
+**Return** hangs up. The terminal waits until the line has been quiet for
+1.5 s, sends `+++`, waits another 1.5 s and sends `ATH` (Zimodem's escape
+needs its guard time on both sides: keys typed meanwhile are dropped). The
+status line shows `hangup` until it is done.
 
-With the WiFi modem (the Port setting, on boards wired for it) the
-terminal hangs up with the modem's DTR line instead: DTR goes inactive
-until the modem drops the call (its DCD line goes inactive), which takes
-a fraction of a second. If the call is still up after 2 s, the `+++` and
-`ATH` above follow. The modem's DCD also shows when the far end closes the
-connection: the call is over at once, and the telnet negotiation with it.
+With the managed WiFi modem (the Frankless) the terminal hangs up with the
+modem's DTR line instead: DTR goes inactive until the modem drops the call
+(its DCD line goes inactive), which takes a fraction of a second. If the
+call is still up after 2 s, the `+++` and `ATH` above follow. The modem's
+DCD also shows when the far end closes the connection: the call is over at
+once, and the telnet negotiation with it.
 
-## The Telnet panel
+## The host's rows
 
-**N** in SET-UP (terminal mode) opens the panel at its first row.
+Set-up's [Line tab](setup.md#the-line-tab), in terminal mode, has the
+host's rows: Host to call, Protocol, SSH user and password (the call
+window's defaults, shown with the WiFi modem), and:
 
-{{#include ../generated/settings-telnet.md}}
-
-- **Protocol** (boards with the WiFi modem): **telnet** dials `ATD"host"`,
-  **SSH** dials `ATDS"user:password@host"` ([SSH](#ssh)). Under SSH the
-  Telnet row is skipped, and User and Password are offered.
 - **Telnet**: what the terminal does with the host's bytes outside a call
   dialed with F11.
   - **off**: they reach the screen as they come.
@@ -72,24 +87,18 @@ connection: the call is over at once, and the telnet negotiation with it.
     serial host is not affected unless it sends `FFh` followed by `FBh` to
     `FEh` or `FAh`.
   - **on**: every `FFh` from the host starts a telnet command.
-- **Terminal type** (a call keeps the one it was dialed with): the name sent when the server asks (it becomes `TERM`
-  there). Empty: the [Terminal type](terminal-types.md) in use, `VT100`,
-  `VT52` or `ADM3A`. Type another (no spaces), for example `vt102`, which
-  tells full-screen programs they may insert and delete lines. Under SSH
-  it is the pty's type, in lower case (`vt100`), as terminfo names them.
-- **Host**: the host to dial.
-- **User**, **Password** (SSH): the login sent with the dial. The password
-  shows as stars, but it is kept in the settings' flash as plain text, as
-  the WiFi password is.
-- **Call**: the call dialed with F11, if one is up.
+- **Telnet terminal type** (a call keeps the one it was dialed with): the
+  name sent when the server asks (it becomes `TERM` there). Empty: the
+  [Terminal type](terminal-types.md) in use, `VT100`, `VT52` or `ADM3A`.
+  Type another (no spaces), for example `vt102`, which tells full-screen
+  programs they may insert and delete lines. Under SSH it is the pty's
+  type, in lower case (`vt100`), as terminfo names them.
 
-Return on Telnet or Terminal type takes the choices back to SET-UP, whose
-F10 or S saves them (opened with F11, Return leaves SET-UP, which asks). Esc
-goes back without them.
+They are saved by set-up's F10, and in use as set-up closes.
 
 ## SSH
 
-With **Protocol** set to SSH, Return on Host sends
+With **Protocol** set to SSH, Return in the call window sends
 `AT&S"41=type"` (the pty's terminal type, from the Terminal type row),
 `AT&S"43=COLSx24"` (its size: 80 or 132 columns) and
 `ATDS"user:password@host"` to the modem: `S` asks for a secure
@@ -103,7 +112,7 @@ Only the XH-C3F's Zimodem has SSH. The start-up asks the module which it
 is (`ATI13`); with the ESP-12F known to be fitted the dial is refused
 with `SSH needs the XH-C3F`. Zimodem's parsing limits the login: no `@`,
 `:`, `"` or `,` in the user, no `@`, `"` or `,` in the password, no `"`
-in the host; the panel says so instead of dialing.
+in the host; the window says so instead of dialing.
 
 The server is asked for a terminal of that type and the screen's size,
 so `TERM` there is `vt100` (or the type typed in) and `stty size` says
@@ -151,11 +160,11 @@ modem's carrier is up; `hangup` while a hang-up is under way.
 - Dial with the terminal's F11 rather than `ATDT`: `ATDT` makes Zimodem
   do telnet itself, and it refuses the window size, so the server sees
   80x24.
-- With Port on the WiFi modem the terminal sets the line up itself
+- With the managed WiFi modem the terminal sets the line up itself
   (921600 baud, RTS/CTS on both sides); the notes on flow control and
   speed below are for a modem on a plain serial line.
 - Use the same flow control on both sides: the Frankless build of Zimodem
-  defaults to RTS/CTS, as SET-UP's Flow control should be. `X` in a dial
+  defaults to RTS/CTS, as the Line tab's Flow control should be. `X` in a dial
   command (`ATDTX`) switches Zimodem to XON/XOFF for that call.
 - Throughput through an ESP8266 Zimodem is limited by the modem. Wired
   the earlier way (its CTS on GPIO5) it sends one byte per pass of its
@@ -164,5 +173,6 @@ modem's carrier is up; `hangup` while a hang-up is under way.
   The flow control field on the status line shows which side holds the
   other off, and the debug serial status line the bytes per second.
 - Faster than 115200: Zimodem's `ATB230400` (up to `ATB921600`) switches
-  the modem right after its OK; then set the same Baud rate in SET-UP and,
+  the modem right after its OK; then set the same Baud rate on set-up's
+  Line tab and,
   once both talk, `AT&W` on the modem. Only with RTS/CTS on both sides.

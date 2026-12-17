@@ -26,7 +26,7 @@ CPU              yes      RP2350A at 384 MHz; flash 4 MB, quad reads 50 MHz
 Z80 memory       yes      64 KB + 2 x 48 KB banks in SRAM
 Video            yes      DVI 1024x600 at 60 Hz (reduced blanking), 80 x 24 text + status line
 Serial port      yes      UART0 TX GP0 / RX GP1, 115200 8N1 (SIO2)
-Flow control     no       off (SET-UP: RTS/CTS or XON/XOFF)
+Flow control     no       off (set-up's Line tab: RTS/CTS or XON/XOFF)
 SD card          yes      SDHC/SDXC, 29.7 GB; SPI0: GP4 MISO, GP5 CS, GP6 SCK,
                           GP7 MOSI
 USB host         yes      native USB port, 1 keyboard

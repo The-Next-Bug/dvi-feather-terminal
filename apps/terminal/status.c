@@ -23,9 +23,9 @@
 #include "usbmsc.h"
 #include "video.h"
 
-// SET-UP's demo has the whole screen, the status line too.
+// Set-up's demo has the whole screen, the status line too.
 static bool demo_shown(void) {
-	return setupflow.panel == SETUPFLOW_DEMO;
+	return setupflow.active && setupflow.panel == SETUPFLOW_DEMO;
 }
 
 #define DRIVE_LIGHT_MS 150 // a drive letter stays lit this long after an access

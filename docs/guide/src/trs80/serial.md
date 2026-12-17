@@ -26,7 +26,7 @@ the terminal's too).
 | Serial port | the RS-232 port (ports E8-EB) or the printer (IPP via Zimodem) |
 | Port | on a board with the WiFi modem: the serial line or the modem; a new Port is used from the board's start, so saving one restarts the board |
 | Baud rate, Data/parity/stop, Flow control | where the line starts; fixed at the modem's with the Port on the WiFi modem |
-| IPP sends, Job ends after, Printer target | the printer's, as [the CP/M machine's](../cpm/printing.md#the-printer-panel) |
+| IPP sends, Job ends after, Printer target | the printer's, as [the CP/M machine's](../cpm/printing.md#the-printers-rows) |
 
 Return keeps them, in use at once; **F10** or **S** in the menu saves them,
 and leaving the menu with them not saved asks, as for the settings. All but

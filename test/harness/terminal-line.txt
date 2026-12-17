@@ -1,0 +1,152 @@
+# The terminal's serial line on set-up's Line tab and the call window (bd
+# o62.5.3). On the serial port the host's rows are the Telnet ones only and
+# F11's window says why it cannot call; on the WiFi modem (a restart) the
+# defaults are set and saved, F11 opens the window with them, what is typed
+# there dials but is never kept; the call is hung up from it.
+machine terminal
+key f12
+key tab 3
+expect " Line "
+expect "[serial port]"
+expect "Use                      [the terminal's host]"
+expect "The terminal's host"
+expect "Telnet                   [off]"
+absent "Host to call"
+absent "WiFi network"
+shot terminal-line-serial
+key esc
+absent "DVI Terminal set-up"
+
+# F11 on the serial port: the window says what is needed, and dials nothing
+key f11
+expect "Call a host"
+expect "Calling a host needs the WiFi modem on the line"
+absent "Connect"
+key return
+expect "Call a host"
+key esc
+absent "Call a host"
+absent "ATD"
+
+# The WiFi modem: a change that restarts the board
+key f12
+key tab 3
+key right
+expect "[WiFi modem]"
+expect "Modem                    [managed]"
+expect "Baud rate                921600 (managed modem)"
+expect "WiFi network             >"
+expect "Host to call             []"
+expect "Protocol                 [telnet]"
+key f10
+run 200
+absent "DVI Terminal set-up"
+expect "DVI Feather Terminal on the host"
+
+# The defaults: a host and telnet's negotiation, saved by F10. Set-up does
+# not dial
+key f12
+key tab 3
+key end
+key up 3
+expect "Host to call"
+type "bbs.example:23"
+key down 2
+expect "Telnet                   [off]"
+key right
+expect "[auto]"
+shot terminal-line-modem
+key f10
+absent "DVI Terminal set-up"
+absent "ATD"
+
+# F11: the window over the terminal with the defaults, the host's row
+# selected; Esc leaves without a call
+send "BEHIND THE WINDOW\r\n"
+key f11
+expect "Call a host"
+expect "Host                     [bbs.example:23_]"
+expect "Return connects"
+expect "BEHIND THE WINDOW"
+absent "Tab "
+absent "F10"
+shot terminal-call
+key esc
+absent "Call a host"
+absent "ATD"
+
+# Another host typed: dialed, the window closed. F11 then shows the call and
+# its Hang up, which ends it
+key f11
+key backspace 2
+type "99"
+key return
+absent "Call a host"
+wait "bbs.example:99" 100
+expect "as VT100"
+key f11
+expect "Call                     bbs.example:99"
+expect "Hang up"
+absent "Connect"
+key return
+absent "Call a host"
+wait "ATH" 100
+
+# Never saved: opened again it has the default; nor after a restart
+key f11
+expect "[bbs.example:23_]"
+key backspace 2
+type "77"
+key esc
+key f12
+key shift+tab
+key down 3
+expect "Restart the board"
+key return
+run 200
+expect "DVI Feather Terminal on the host"
+key f11
+expect "[bbs.example:23_]"
+key esc
+
+# A host it cannot dial: the window stays, saying why; SSH asks for the
+# login, the terminal type empty: the terminal's, in lower case
+key f11
+key backspace 2
+type "!!"
+key return
+expect "Not that host"
+expect "Call a host"
+key down
+key right
+expect "[SSH]"
+expect "SSH user"
+expect "SSH password"
+key up
+key backspace 3
+key down 2
+type "me"
+key down
+type "pass word"
+expect "[*********_]"
+key down
+expect "Terminal type            [_] (empty: vt100)"
+key down
+expect "Connect"
+key return
+absent "Call a host"
+wait "ATDS" 100
+expect "me:pass word@bbs.example"
+expect "41=vt100"
+key f11
+key return
+wait "ATH" 200
+# The Line tab kept only what F10 saved
+key f12
+key tab 3
+key end
+expect "Telnet                   [auto]"
+key up 3
+expect "Host to call             [bbs.example:23_]"
+expect "Protocol                 [telnet]"
+key esc

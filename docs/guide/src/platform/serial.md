@@ -27,7 +27,8 @@ Use a 3.3 V USB-serial adapter (not RS-232 levels):
   **CTS** and the board's **CTS** to the adapter's **RTS**.
 
 Which pins those are depends on the board: see [Boards](../start/boards.md).
-The line settings (rate, framing, flow control) are SET-UP's: see
+The line settings (rate, framing, flow control) are on set-up's
+[Line tab](setup.md#the-line-tab): see
 [Connecting a host](../terminal/host.md#line-settings).
 
 ## Flow control wires

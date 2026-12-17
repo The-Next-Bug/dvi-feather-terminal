@@ -265,9 +265,10 @@ static inline bool settings_display_only_80(uint8_t display) {
 
 // The settings, in settings_t order, with the values each can take (the
 // first choice need not be the default), their names and the SET-UP page
-// they are on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
+// they were on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
 // settings_main_field's order), one of its panels, or none: the set-up
-// frame's (bd o62.5), whose widgets show them.
+// frame's (bd o62.5), whose widgets show them. The terminal's SET-UP page
+// and panels are gone (bd o62.5.3): the pages only group the fields now.
 #define SETTINGS_FIELDS 31
 #define SETTINGS_MAIN_FIELDS (3 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
@@ -302,8 +303,8 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_PAGE_MAIN 0
 // 1 was the Clock and sound panel's.
 #define SETTINGS_PAGE_NONE 2  // kept, not shown (display_was)
-#define SETTINGS_PAGE_PRINTER 3 // the Printer panel (printpanel.h)
-#define SETTINGS_PAGE_TELNET 4  // the Telnet panel (telnetpanel.h)
+#define SETTINGS_PAGE_PRINTER 3 // the Printer panel's (gone: the Line tab's)
+#define SETTINGS_PAGE_TELNET 4  // the Telnet panel's (gone: the Line tab's and the call window's)
 #define SETTINGS_PAGE_BIOS 5    // the set-up frame's (its widgets'), on no page of SET-UP's
 
 typedef struct {

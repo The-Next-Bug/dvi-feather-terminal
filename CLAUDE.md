@@ -118,7 +118,7 @@ that chapter, beside `cpm/` (with `cpm/reference/` for the programming
 interfaces, the escape sequences included); `trs80/` is the TRS-80's. A
 machine's page links to the platform's rather than repeating it, and
 wiring goes on the platform's pages. Generated parts
-(screenshots and settings tables from `docs/guide/gen/docgen.c`, board
+(screenshots from `docs/guide/gen/docgen.c`, board
 pin tables from `gen_tables.py`) are made by scripts/docs.sh;
 `checklinks.py` fails the build on a broken link. The README is a short
 overview that links into `docs/guide/src/` (user, 2026-12-15): details go
@@ -273,13 +273,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the old one-page layout byte for byte (older firmware reads it); text
   blocks (printer target, telnet host/type) sit at the page's end; page 1
   (WIFI_MODEM builds, 512-byte record) holds the network and SSH texts.
-  SET-UP's main rows are the line's: `SETTINGS_MAIN_FIELDS` (3 + WIFI_MODEM)
-  via settings.c's `main_rows`; other fields live on panels or are the
-  set-up frame's (`settings_field_t.page`, SETTINGS_PAGE_BIOS); a choice
-  list both show is a `SETTINGS_CHOICES_*` macro in settings.h. The
-  terminal's moved rows are read from the DVTB store at start
-  (`terminal_bios_to_settings`): their bytes in this record are no longer
-  read. `SETUP_ROWS` must hold the highest panel (the Modem panel).
+  The pages (`settings_field_t.page`, `main_rows`) only group the fields
+  now: the terminal's SET-UP page and panels are gone (bd o62.5.3); a
+  choice list set-up's widgets show too is a `SETTINGS_CHOICES_*` macro in
+  settings.h. The terminal reads every row from the DVTB store at start
+  (its line by `BIOS_MOVED_LINE`, its own by `terminal_bios_to_settings`)
+  and no longer writes this record; the TRS-80 still reads and writes it
+  (its line until o62.8.4), so the two no longer share the line.
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
   settings 0x3f7000-0x3fefff (`NVFLASH_PAIR_*` in nvflash.h: a pair of
@@ -432,25 +432,24 @@ and `hacking/source-map.md` first; this section is what they leave out.
   platform's (the terminal's `settings_t`): the TRS-80 edits them and its
   save writes the terminal's record too (a new Port restarts the board).
 - **Saving settings** (rules at the top of `panel.h`, bd c0e.12.3): only the
-  main page writes flash, SET-UP's (`setup.c`) or the shell's menu, by F10 or
-  S; left with changes it asks (`setup_t.opened` is what it compares with). So
-  a call dialed or a network joined from a panel goes by the settings as
-  edited, saved or not, never by `settings`.
+  main page writes flash, the set-up frame or the shell's menu, by F10 or
+  S; left with changes it asks. So a network joined from a panel goes by the
+  settings as edited, saved or not, never by `settings`. The terminal's call
+  window (F11) is a dialog (`bios_dialog_open`): what is typed there is for
+  that call only, never saved.
 - **SET-UP's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
-  opening, closing, saving, restarting, the demo, and a table of panels
-  (`setupflow_panel_t`), one open at a time, their states in a union: keep
-  nothing in a panel's state that is needed while it is closed. B hosts the
-  set-up frame (`SETUPFLOW_BIOS`, bd o62.5) over every row but the status
-  line, its keys queued for the main loop; the terminal's widgets are
-  `apps/terminal/terminal_bios.c` (the platform's, Storage in CP/M mode,
-  and its own on the Machine tab). A new Display is the Display widget's,
+  F12 (and `CSI ? 999 ~`) opens the set-up frame (`SETUPFLOW_BIOS`, bd o62.5,
+  o62.5.5) over every row but the status line, its keys queued for the main
+  loop; F11 in terminal mode the call window (`SETUPFLOW_CALL`, a dialog of
+  `terminal_call`); the demo (`SETUPFLOW_DEMO`) is the Exit tab's. The
+  terminal's widgets are `apps/terminal/terminal_bios.c` (the platform's,
+  the Line with the host's rows in terminal mode and TTY2's uses in CP/M
+  mode, Storage, its own on the Machine tab, the demo on Exit). A new Display is the Display widget's,
   shown at once (`video_set_mode`; bios-ui's `displayask.c` asks):
   `term_show_columns` shows 80 of 132 columns meanwhile without clearing,
   and setupflow sets the width when the frame closes.
-  `setup_glue.c` is only the board behind `setupflow_config_t`;
-  `apps/terminal/modem_glue.c` has the Modem panel. Keys arrive inside the
-  USB stack: an action that is slow or touches the card, flash or RTC goes
-  in the panel's `later`.
+  `setup_glue.c` is only the board behind `setupflow_config_t`. Keys
+  arrive inside the USB stack: the frame's are queued for the main loop.
 - **CP/M's start and stops** (`src/ui/cpmboot.c`, bd c0e.12.7, .8; portable, cold):
   the start screen boots from A, or says what is missing; there is no monitor
   or menu: the disks are set-up's Storage tab's (`cpm_drivepanel` given to
@@ -485,8 +484,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **WiFi modem** (`WIFI_MODEM`, frankless only; requires PSRAM_BANKS):
   `src/modem/` (start-up, carrier, firmware container and ESP flashing),
   `src/system/wifimodem.c` (the board's modem for every program: start-up,
-  the Modem panel's work, ZIMODEM.ZMI; the terminal and the TRS-80 share
-  it), `apps/terminal/modem_glue.c` (SET-UP's panel, HWINFO); while it owns the line
+  set-up's WiFi network page's work and the TRS-80's Modem panel, ZIMODEM.ZMI;
+  the terminal and the TRS-80 share it), `apps/terminal/modem_glue.c` (HWINFO); while it owns the line
   (`modem_owns_line`) nothing else may use the UART. Guide:
   `terminal/wifi-modem.md`, its wiring `platform/wifi-modem.md`; design notes in `docs/ideas/`. Zimodem
   itself: `lib/zimodem` (BUILDING.md there).
@@ -512,11 +511,11 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-17, set-up frame in the terminal) | `__end__` | Headroom |
+| Build (2026-12-17, the line on set-up's Line tab, SET-UP's page gone) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007e304 | ~5.4 KB |
-| feather-rp2350-hstx-adalogger | 0x2007ecac | ~2.9 KB (the tightest; bd o62.5.6) |
-| frankless | 0x2006b194 | ~82 KB |
+| pico2-dvi-sock | 0x2007ddfc | ~6.5 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e7ac | ~4.1 KB (the tightest; bd o62.5.6) |
+| frankless | 0x2006aa8c | ~83 KB |
 
 (feather-rp2350-hstx sits with the Sock, the PSRAM Feathers far below; not
 rebuilt for this table.)

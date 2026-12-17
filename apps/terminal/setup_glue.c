@@ -1,7 +1,7 @@
-// SET-UP on the board (terminal.h): its flow and panels are portable
-// (src/ui/setupflow.c); here are the platform it runs on, the demo screen,
-// and the card and the stick for the panels that read files. Cold: in flash
-// (ld/).
+// Set-up on the board (terminal.h): its flow is portable
+// (src/ui/setupflow.c), the terminal's widgets and the call window too
+// (terminal_bios.c); here are the platform they run on, the demo screen,
+// and the card and the stick for what reads files. Cold: in flash (ld/).
 
 #include <stdio.h>
 #include <string.h>
@@ -12,6 +12,7 @@
 #include "audio.h"
 #include "bell.h"
 #include "bios_board.h"
+#include "bios_store.h"
 #include "cpmboot.h"
 #include "board.h"
 #include "demo.h"
@@ -36,8 +37,7 @@
 // mounted (with the drives' images open); in terminal mode the card is
 // mounted only while set-up's frame is open (its Storage tab: the drives as
 // CP/M mode will have them), or by what needs it meanwhile (the USB log, an
-// update from SET-UP's page). The stick (volume 1) is usbmsc.c's, mounted in
-// both modes.
+// update). The stick (volume 1) is usbmsc.c's, mounted in both modes.
 
 bool fw_stick(void) {
 	return usbmsc_status().mounted;
@@ -123,14 +123,17 @@ void draw_demo(unsigned cols, const char *what) {
 
 static const setupflow_machine_t machine = {.closed = cpm_setup_closed};
 
-// The set-up frame closed (setupflow.h): the terminal widget's values into
-// the settings and, changed, in use (a new terminal type resets the
-// terminal); setupflow sets the width from them afterwards.
+// The set-up frame closed (setupflow.h): the line's and the terminal's
+// widgets' values into the settings and, changed, in use (a new terminal type
+// resets the terminal; the line's rate, framing and flow, the printer and
+// telnet are set again); setupflow sets the width from them afterwards. A
+// new line mode or modem restarted the board instead.
 static void bios_closed(void) {
 	const settings_t before = settings;
+	bios_store_to_settings(&settings, BIOS_MOVED_LINE);
 	terminal_bios_to_settings(&settings);
 	if (memcmp(&before, &settings, sizeof settings) != 0) {
-		apply_settings(&settings); // the terminal's modes, the Z80's speed
+		apply_settings(&settings); // the terminal's modes, the Z80's speed, the line
 	}
 	default_columns = settings_columns(&settings);
 	setupflow_width(&settings);
@@ -150,22 +153,16 @@ static const setupflow_config_t config = {
 	.screen = &screen,
 	.term = &term,
 	.stash = &stash,
-	.title = "DVI Terminal build " TERM_BUILD_ID,
 	.settings = &settings,
-	.no_rtscts = !BOARD_HAS_RTSCTS,
 	.now = now_ms,
 	.show = show,
 	.busy = crash_heartbeat,
 	.restart = restart,
-	.store = settings_store,
-	.apply = apply_settings,
 	.demo = draw_demo,
 	.sound_present = bell_present,
 	.sound_attach = audio_attach_ay,
 	.sound_write = audio_ay_write,
 	.sound_read = audio_ay_read,
-	.printer_last = printer_last_job,
-	.telnet = &telnet_calls,
 	.bios = &terminal_bios,
 	.bios_board = &system_bios_board,
 	.hardware = hardware_row,
@@ -176,16 +173,13 @@ static const setupflow_config_t config = {
 	.bios_closed = bios_closed,
 	.bios_opening = bios_opening,
 	.clear_settings = system_settings_clear,
-#if WIFI_MODEM
-	.modem = &modem_panel,
-	.modem_open = modem_panel_open,
-	.modem_unsaved = modem_panel_unsaved,
-#endif
+	.call = &terminal_call,
 };
 
 void setup_glue_init(void) {
 	setupflow_init(&config, cpm.on ? &machine : NULL);
-	terminal_bios_init(&settings, cpm.on, setupflow_width);
+	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .cpm = cpm.on, .width = setupflow_width,
+		.calls = &telnet_calls, .demo = setupflow_demo});
 	if (!cpm.on) {
 		cpmboot_card(&cpm_start); // in CP/M mode cpmboot_init's
 	}
@@ -194,8 +188,9 @@ void setup_glue_init(void) {
 
 void setup_feed(const uint8_t *data, size_t len) {
 #if USB_RESTART_KEY
-	// Test builds (bd nxv): J on SET-UP's page restarts the USB host.
-	if (len && setupflow.panel == SETUPFLOW_MAIN && (data[0] == 'j' || data[0] == 'J')) {
+	// Test builds (bd nxv): J on set-up's Exit tab restarts the USB host.
+	if (len && setupflow.panel == SETUPFLOW_BIOS && bios_tab(&setupflow_bios) == BIOS_TAB_EXIT &&
+		(data[0] == 'j' || data[0] == 'J')) {
 		usbkbd_request_reset("jkey");
 		return;
 	}

@@ -619,7 +619,7 @@ its own section (09 for Z80_CPM, 03 for TRS80_M4).
 | 06 | choice | New line (LNM) | `newline` |
 | 07 | choice | Terminal type | `term_type` |
 | 08 | choice | Character set | `charset` |
-| 09 | choice | Line use: TTY2 serial port or printer (the Line widget) | `printer` |
+| 09 | choice | Line use: TTY2 serial port or printer (the Line widget; CP/M mode's, kept as it was by a save in terminal mode, whose list is the host alone) | `printer` |
 | 0A | choice | Telnet | `telnet` |
 | 0B | choice | Call protocol | `call_proto` |
 | 0C | text, max 40 | Telnet terminal type | `telnet_type` |
@@ -771,18 +771,18 @@ Updated as each ticket lands.
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Port / line mode | main row Port (WIFI_MODEM); TRS-80 P | Line: Mode | 01 | o62.3.1 | done (keyview) |
-| Modem kind (managed, bare) | none (managed is WIFI_MODEM) | Line: Modem | 05 | o62.3.1 | done (keyview) |
-| Baud rate | main row; TRS-80 P | Line | 02 | o62.3.1 | done (keyview) |
-| Data/parity/stop | main row; TRS-80 P | Line | 03 | o62.3.1 | done (keyview) |
-| Flow control | main row; TRS-80 P | Line | 04 | o62.3.1 | done (keyview) |
-| Network (SSID), Password | Modem panel; TRS-80 N | Line: WiFi network sub-pane | 20, 21 | o62.3.2; o62.9.4 (hooks) | done (keyview; the harness's faked modem; WIFI_MODEM builds only) |
-| Addressing, IP, mask, gateway, DNS | Modem panel | Line: WiFi network | 22-26 | o62.3.2; o62.9.4 | done (keyview; WIFI_MODEM builds only) |
-| Join, Reset modem, Defaults, Update modem firmware; the modem's state | Modem panel | Line: WiFi network's actions and info rows (no signal: Zimodem's start-up does not report one) | - | o62.3.2; o62.9.4 (wifimodem.c) | done (keyview; the firmwares with o62.5.3, o62.8.4) |
-| IPP sends | P; TRS-80 P | Line: Printer | 10 | o62.3.3 | done (keyview) |
-| Job ends after | P; TRS-80 P | Line: Printer | 11 | o62.3.3 | done (keyview) |
-| Printer target | P; TRS-80 P | Line: Printer | 12 | o62.3.3 | done (keyview) |
-| Line use | Printer on TTY2 (P); TRS-80 Serial port use (P) | Line: Use, from the machine's `line_use_t` list | Z80_CPM 09, TRS80_M4 03, KEYVIEW 01 | o62.3.4 (keyview's demo uses); o62.5, o62.8 (the machines' lists) | done (keyview's demo uses; the machines' lists with o62.5, o62.8) |
+| Port / line mode | main row Port (WIFI_MODEM); TRS-80 P | Line: Mode | 01 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
+| Modem kind (managed, bare) | none (managed is WIFI_MODEM) | Line: Modem | 05 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
+| Baud rate | main row; TRS-80 P | Line | 02 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
+| Data/parity/stop | main row; TRS-80 P | Line | 03 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
+| Flow control | main row; TRS-80 P | Line | 04 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
+| Network (SSID), Password | Modem panel; TRS-80 N | Line: WiFi network sub-pane | 20, 21 | o62.3.2; o62.9.4 (hooks); o62.5.3 | done (keyview, the terminal; the harness's faked modem; WIFI_MODEM builds only) |
+| Addressing, IP, mask, gateway, DNS | Modem panel | Line: WiFi network | 22-26 | o62.3.2; o62.9.4; o62.5.3 | done (keyview, the terminal; WIFI_MODEM builds only) |
+| Join, Reset modem, Defaults, Update modem firmware; the modem's state | Modem panel | Line: WiFi network's actions and info rows (no signal: Zimodem's start-up does not report one) | - | o62.3.2; o62.9.4 (wifimodem.c) | done (keyview, the terminal; the TRS-80 with o62.8.4) |
+| IPP sends | P; TRS-80 P | Line: Printer | 10 | o62.3.3; o62.5.3 | done (keyview, the terminal) |
+| Job ends after | P; TRS-80 P | Line: Printer | 11 | o62.3.3; o62.5.3 | done (keyview, the terminal) |
+| Printer target | P; TRS-80 P | Line: Printer | 12 | o62.3.3; o62.5.3 | done (keyview, the terminal) |
+| Line use | Printer on TTY2 (P); TRS-80 Serial port use (P) | Line: Use, from the machine's `line_use_t` list | Z80_CPM 09, TRS80_M4 03, KEYVIEW 01 | o62.3.4 (keyview's demo uses); o62.5, o62.8 (the machines' lists) | done (keyview's demo uses; the terminal's, o62.5.3; the TRS-80's with o62.8) |
 
 ### Platform: Storage (on the card, not in the record)
 
@@ -805,12 +805,12 @@ Updated as each ticket lands.
 | New line (LNM) | main row | Terminal | 06 | o62.5 | machine |
 | Terminal type | main row | Terminal | 07 | o62.5 | machine |
 | Character set | main row | Terminal | 08 | o62.5 | machine |
-| Telnet | N Telnet | Line: the terminal use's own rows | 0A | o62.5 | machine |
-| Protocol | N Protocol | Line: the use's own rows | 0B | o62.5 | machine |
-| Telnet terminal type | N Terminal type | Line: the use's own rows | 0C | o62.5 | machine |
-| Host, Call (F11 dials) | N Host, Call; F11 in terminal mode | Line: the use's own rows | 0D | o62.5 | machine |
-| SSH user, password | N (WIFI_MODEM) | Line: the use's own rows | 0E, 0F | o62.5 | machine |
-| Demo | T | Exit (the terminal's) | - | o62.5 | machine |
+| Telnet | N Telnet | Line: the terminal use's own rows | 0A | o62.5.3 | done |
+| Protocol | N Protocol | Line: the use's own rows (the call window's default) | 0B | o62.5.3 | done |
+| Telnet terminal type | N Terminal type | Line: the use's own rows (the call window's default) | 0C | o62.5.3 | done |
+| Host, Call (F11 dials) | N Host, Call; F11 in terminal mode | Line: the use's own rows (Host to call, the default); F11's call window (a `bios_dialog_open` over the terminal: Host, Protocol, SSH login, Terminal type, Connect; the call and Hang up; never saved) | 0D | o62.5.3 | done |
+| SSH user, password | N (WIFI_MODEM) | Line: the use's own rows; the call window | 0E, 0F | o62.5.3 | done |
+| Demo | T | Exit (the terminal's) | - | o62.5.5 | done (F12 opens the frame: SET-UP's page is gone) |
 | Reset the machine | W; F11 in CP/M mode | CP/M, Machine | - | o62.5 | machine |
 | HWINFO's machine rows (Z80 memory, drives, sound chip, printer, modem) | H | Hardware: the machine's rows | - | o62.5 | machine |
 

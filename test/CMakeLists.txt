@@ -82,7 +82,7 @@ unit_test(vtkeys dvt_term)
 unit_test(blank dvt_input)
 unit_test(keyname dvt_input)
 unit_test(settings dvt_settings)
-unit_test(setup dvt_ui)
+unit_test(modempanel dvt_ui)
 unit_test(displayask dvt_ui)
 unit_test(setupflow dvt_ui)
 target_sources(test_setupflow PRIVATE diskio_ram.c)
@@ -91,6 +91,11 @@ unit_test(bios dvt_bios_ui)
 unit_test(bios_widgets dvt_bios_ui)
 unit_test(bios_line dvt_bios_ui)
 unit_test(bios_dialog dvt_bios_ui)
+# The terminal's set-up config (apps/terminal/terminal_bios.c): its line's uses
+# and the call window.
+unit_test(terminal_bios dvt_ui)
+target_sources(test_terminal_bios PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
+target_include_directories(test_terminal_bios PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
 # The widgets bound to the settings store, keyview's whole config included
 # (its firmware widget brings FatFs: the RAM volumes).
 unit_test(bios_store dvt_bios_ui dvt_ui)
@@ -192,6 +197,7 @@ add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal_storage COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-storage.txt ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_terminal_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-line.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_keyview COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview.txt ${CMAKE_BINARY_DIR}/harness-out)
 # keyview's set-up on the boards: what each has fitted (bd o62.2); a tour
 # of every tab and sub-pane (bd o62.2.7); its Storage tab (bd o62.4); its

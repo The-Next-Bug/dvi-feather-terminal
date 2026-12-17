@@ -29,7 +29,7 @@ Keys with a special meaning:
 | Key | Action |
 |---|---|
 | **F12**, **Pause** | open [SET-UP](setup.md) (nothing is sent) |
-| **F11** | in CP/M mode: reset the Z80 machine; in terminal mode the [Telnet](telnet.md) panel, to dial a host through a WiFi modem or hang up (it sends nothing) |
+| **F11** | in CP/M mode: reset the Z80 machine; in terminal mode the [call window](telnet.md#dialing-f11), to dial a host through a WiFi modem or hang up (it sends nothing) |
 | any key while the screen is blanked | wakes it (not sent) |
 
 In VT52 mode and on the ADM-3A the keys send what those terminals send

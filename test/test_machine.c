@@ -21,7 +21,7 @@
 #include "palette.h"
 #include "xfer.h"
 #include "scratch.h"
-#include "setup.h"
+#include "setupflow.h"
 #include "term.h"
 #include "test.h"
 #include "test_helpers.h"
@@ -3719,10 +3719,9 @@ static void test_termtest(void) {
 
 // ---- ALTSCR (src/machine/cpm/altscr.asm on Z80TESTS): the alternate screen ----
 
-// As main.c's: the main screen at up to 132 columns, or it and SET-UP's
+// As main.c's: the main screen at up to 132 columns, or it and set-up's
 // rows at 80.
-#define ALT_STASH (SCREEN_STASH_BYTES(24, 132) > SCREEN_STASH_BYTES(24 + SETUP_ROWS, 80) \
-	? SCREEN_STASH_BYTES(24, 132) : SCREEN_STASH_BYTES(24 + SETUP_ROWS, 80))
+#define ALT_STASH SETUPFLOW_STASH_BYTES
 static uint8_t alt_buf[ALT_STASH];
 static screen_stash_t alt_stash;
 
@@ -3801,13 +3800,13 @@ static void test_altscr(void) {
 		TROW_HAS(22, text);
 	}
 
-	// SET-UP over the alternate screen at 80 columns, as the terminal does it:
+	// Set-up over the alternate screen at 80 columns, as the terminal does it:
 	// its rows fit beside the main screen and come back.
 	CHECK(type(" "));
 	CHECK_EQ(run_until("Then any key", 30), MACHINE_RUNNING);
 	altscr_alt_shown("ALTERNATE SCREEN with SET-UP over it");
-	const unsigned setup_top = 24 - SETUP_ROWS;
-	CHECK(screen_stash_push(&alt_stash, &tscreen, 'S', setup_top, SETUP_ROWS));
+	const unsigned setup_top = 24 - BIOS_ROWS;
+	CHECK(screen_stash_push(&alt_stash, &tscreen, 'S', setup_top, BIOS_ROWS));
 	for (unsigned r = setup_top; r < 24; ++r) {
 		screen_clear_line(&tscreen, r, PALETTE_TEXT, PALETTE_BACKGROUND);
 	}

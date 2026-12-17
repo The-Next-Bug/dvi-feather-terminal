@@ -57,7 +57,5 @@ The Z80 CP/M machine and the shell's machines still set up differently:
 SET-UP with its panels, and the set-up frame (`src/bios-ui`) that every
 firmware is moving to, a tab at a time. The TRS-80 has moved its settings
 there (the menu's **B**), but not yet its serial line, printer and WiFi
-modem, which are still the menu's panels. The terminal has moved the
-platform's settings (SET-UP's **B**: the display, the clock and sound, the
-diagnostics, the hardware list, the update, the restart); its own and its
-line are still SET-UP's page.
+modem, which are still the menu's panels. The terminal has moved all of
+its settings there (F12 opens it; its line on the Line tab, bd o62.5.3).

@@ -1,13 +1,11 @@
 // The user guide's generated parts (scripts/docs.sh, bd 1ay): screenshots
 // rendered by the firmware's own portable code (term, screen, raster,
-// palette, SET-UP and its panels, the demo) to the pixels the DVI output
-// sends, and the settings tables from settings_fields[], so neither drifts
-// from the firmware.
+// palette, set-up and the call window, the demo, the CP/M machine's start
+// screen and Drives panel) to the pixels the DVI output sends, so they do
+// not drift from the firmware.
 //
 // Usage: docgen OUTDIR
-// Writes OUTDIR/<name>.ppm (binary PPM, 24-bit; docs.sh makes PNGs) and
-// OUTDIR/settings-main.md, settings-printer.md, settings-telnet.md (Markdown
-// tables).
+// Writes OUTDIR/<name>.ppm (binary PPM, 24-bit; docs.sh makes PNGs).
 //
 // The status line is status.c's (RP2350 code), rebuilt here in its format.
 
@@ -22,7 +20,6 @@
 #include "cpmboot.h"
 #include "cpmdisks.h"
 #include "diskcard.h"
-#include "printpanel.h"
 #include "datetime.h"
 #include "demo.h"
 #include "diskio_ram.h"
@@ -35,13 +32,14 @@
 #include "scratch.h"
 #include "screen.h"
 #include "settings.h"
-#include "setup.h"
-#include "telnetpanel.h"
 #include "term.h"
+#include "bios_widgets.h"
 #include "terminal_bios.h"
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
 #define STATUS_ROW (SCREEN_ROWS - 1)
+// The rows SET-UP's page had, which the Drives panel's picture keeps.
+#define SETUP_ROWS 20
 #define SETUP_TOP (TERM_ROWS - SETUP_ROWS)
 #define BUILD "v0.11.0"
 
@@ -57,17 +55,6 @@ static uint32_t sample_time(void) {
 	uint32_t secs = 0;
 	datetime_to_secs(&t, &secs);
 	return secs;
-}
-
-static FILE *open_out(const char *name) {
-	char path[512];
-	snprintf(path, sizeof path, "%s/%s", out_dir, name);
-	FILE *f = fopen(path, "wb");
-	if (!f) {
-		perror(path);
-		exit(1);
-	}
-	return f;
 }
 
 // The screen as the DVI output shows it, in settings' palette, at the
@@ -113,108 +100,14 @@ static void start_terminal(unsigned cols) {
 	terminal_status();
 }
 
-static FILE *open_table(const char *name) {
-	FILE *f = open_out(name);
-	fprintf(f, "| Setting | Choices (default in bold) |\n|---|---|\n");
-	return f;
-}
-
-static void settings_row(FILE *f, unsigned i) {
-	const settings_field_t *field = &settings_fields[i];
-	settings_t d;
-	settings_defaults(&d);
-	const uint8_t def = settings_value(&d, i);
-	fprintf(f, "| %s | ", field->name);
-	for (unsigned v = 0; v < field->n_choices; ++v) {
-		fprintf(f, v ? ", " : "");
-		fprintf(f, field->values[v] == def ? "**%s**" : "%s", field->labels[v]);
-	}
-	fprintf(f, " |\n");
-}
-
-// Each setting's row: name, choices (the default marked), notes from the
-// guide's page. page: SETTINGS_PAGE_*.
-static void settings_table(const char *name, unsigned page) {
-	FILE *f = open_table(name);
-	for (unsigned i = 0; i < SETTINGS_FIELDS; ++i) {
-		if (settings_fields[i].page == page) {
-			settings_row(f, i);
-		}
-	}
-	fclose(f);
-}
-
-// SET-UP's main rows, in the order they appear.
-static void setup_rows_table(void) {
-	FILE *f = open_table("settings-main.md");
-	for (unsigned row = 0; row < SETTINGS_MAIN_FIELDS; ++row) {
-		settings_row(f, settings_main_field(row));
-	}
-	fclose(f);
-}
-
 static void shot_demo(unsigned width, unsigned height, unsigned cols, const char *name) {
 	raster_set_size(width, height);
 	char mode[24];
 	snprintf(mode, sizeof mode, "%ux%up60", width, height);
 	char status[SCREEN_MAX_COLS + 1];
-	snprintf(status, sizeof status, " demo | %u x 24 | build %s | any key: back to SET-UP", cols, BUILD);
+	snprintf(status, sizeof status, " demo | %u x 24 | build %s | any key: back to set-up", cols, BUILD);
 	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
 	write_ppm(name, false);
-}
-
-static void shot_setup(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
-	start_terminal(80);
-	setup_t u;
-	settings_t saved = settings;
-	saved.mode = SETTINGS_MODE_CPM;
-	setup_open(&u, &saved);
-	u.with_machine = true;
-	setup_select(&u, offsetof(settings_t, baud));
-	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
-		colors.status_bg);
-	write_ppm("setup.ppm", false);
-	u.values.baud = 4; // left with a change: 9600
-	setup_leave(&u);
-	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
-		colors.status_bg);
-	write_ppm("setup-ask.ppm", false);
-}
-
-static void shot_printpanel(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
-	start_terminal(80);
-	settings_t v = settings;
-	v.printer = SETTINGS_PRINTER_IPP;
-	settings_set_target(&v, "192.168.1.10:631/ipp/print");
-	printpanel_t p;
-	printpanel_open(&p, &v);
-	p.rows.line = PRINTPANEL_TARGET;
-	p.last_job = "OK (3 jobs, 0 failed, 18342 bytes sent)";
-	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
-		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-	printpanel_draw(&p, &screen, SETUP_TOP + SETUP_ROWS - PRINTPANEL_ROWS, PALETTE_TEXT, PALETTE_BACKGROUND,
-		colors.status_bg);
-	write_ppm("printpanel.ppm", false);
-}
-
-static void shot_telnetpanel(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
-	start_terminal(80);
-	settings_t v = settings;
-	v.telnet = SETTINGS_TELNET_AUTO;
-	settings_set_telnet_host(&v, "bbs.example.org:2323");
-	telnetpanel_t p;
-	telnetpanel_open(&p, &v, TELNETPANEL_HOST);
-	p.type_default = "VT100";
-	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
-		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-	telnetpanel_draw(&p, &screen, SETUP_TOP + SETUP_ROWS - TELNETPANEL_ROWS, PALETTE_TEXT, PALETTE_BACKGROUND,
-		colors.status_bg);
-	write_ppm("telnetpanel.ppm", false);
 }
 
 static void shot_terminal(const char *name, unsigned hue, bool mono) {
@@ -226,9 +119,14 @@ static void shot_terminal(const char *name, unsigned hue, bool mono) {
 	settings_defaults(&settings);
 }
 
-// The terminal's set-up frame (terminal_bios.c, B on SET-UP's page; bd o62.5)
-// at its Display tab, as the board shows it: the rows the firmware's own.
+// The terminal's set-up frame (terminal_bios.c, F12; bd o62.5) at its
+// Display tab, as the board shows it: the rows the firmware's own.
 static bios_t bios;
+
+static bios_host_t bios_host(void) {
+	return (bios_host_t){.screen = &screen, .fg = PALETTE_TEXT, .bg = PALETTE_BACKGROUND, .dim = PALETTE_DIM,
+		.bar_fg = colors.status_fg, .bar_bg = colors.status_bg};
+}
 
 static void open_bios(void) {
 	start_terminal(80);
@@ -238,27 +136,92 @@ static void open_bios(void) {
 			w->defaults(w->work);
 		}
 	}
-	bios_open(&bios, &terminal_bios, &(bios_host_t){.screen = &screen, .fg = PALETTE_TEXT,
-		.bg = PALETTE_BACKGROUND, .dim = PALETTE_DIM, .bar_fg = colors.status_fg, .bar_bg = colors.status_bg});
+	const bios_host_t host = bios_host();
+	bios_open(&bios, &terminal_bios, &host);
 	bios_input(&bios, '\t', 0); // the Display tab
 }
 
-static void shot_bios(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
-	open_bios();
-	write_ppm("terminal-setup-display.ppm", false);
-	// The Machine tab (Shift+Tab twice from Display without a clock: Exit,
-	// Diagnostics, Machine), in CP/M mode at Z80 speed.
-	terminal_bios_init(&settings, false, NULL);
-	terminal_bios_values.mode = SETTINGS_MODE_CPM;
-	terminal_bios_values.speed = 4;
-	bios_input(&bios, '\t', 0); // Machine
+// Tab to tab t.
+static void to_tab(bios_tab_t t) {
+	for (unsigned i = 0; i < BIOS_TABS && bios_tab(&bios) != t; ++i) {
+		bios_input(&bios, '\t', 0);
+	}
+}
+
+static void key_down(void) {
 	bios_input(&bios, 0x1b, 0); // Down, as the keys send it
 	bios_input(&bios, '[', 0);
 	bios_input(&bios, 'B', 0);
+}
+
+// The call window's calls: nothing dialed.
+static const char *call_type(void) {
+	return "VT100";
+}
+
+static const char *no_call(void) {
+	return NULL;
+}
+
+static const char *dial(const terminal_call_t *c) {
+	(void)c;
+	return NULL;
+}
+
+static const terminal_calls_t calls = {.type = call_type, .call = no_call, .dial = dial, .hang_up = no_call};
+
+static void shot_bios(void) {
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .calls = &calls});
+	open_bios();
+	write_ppm("terminal-setup-display.ppm", false);
+	// The Machine tab in CP/M mode at Z80 speed.
+	terminal_bios_values.mode = SETTINGS_MODE_CPM;
+	terminal_bios_values.speed = 4;
+	to_tab(BIOS_TAB_MACHINE);
+	key_down();
 	write_ppm("terminal-setup-machine.ppm", false);
 	terminal_bios_values.mode = SETTINGS_MODE_TERMINAL;
 	terminal_bios_values.speed = SETTINGS_SPEED_FREE;
+}
+
+// The Line tab: in terminal mode on a WiFi modem, the host's rows under
+// the Line's; in CP/M mode TTY2's printer.
+static void shot_line(void) {
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .calls = &calls});
+	open_bios();
+	bios_serial.mode = SETTINGS_LINE_MODEM;
+	terminal_bios_host.telnet = SETTINGS_TELNET_AUTO;
+	snprintf(terminal_bios_host.host, sizeof terminal_bios_host.host, "bbs.example.org:2323");
+	to_tab(BIOS_TAB_LINE);
+	bios_draw(&bios);
+	write_ppm("terminal-setup-line.ppm", false);
+	// CP/M mode's uses, the printer chosen.
+	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .cpm = true, .calls = &calls});
+	bios_serial.use = TERMINAL_USE_PRINTER;
+	snprintf(bios_serial.printer_target, sizeof bios_serial.printer_target, "192.168.1.10:631/ipp/print");
+	const bios_host_t host = bios_host();
+	bios_open(&bios, &terminal_bios, &host);
+	to_tab(BIOS_TAB_LINE);
+	bios_draw(&bios);
+	write_ppm("terminal-setup-line-cpm.ppm", false);
+	bios_serial_defaults(&bios_serial);
+}
+
+// The call window (F11), over the terminal: the host's rows as set.
+static void shot_call(void) {
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .calls = &calls});
+	start_terminal(80);
+	bios_serial.mode = SETTINGS_LINE_MODEM;
+	terminal_call_t *h = &terminal_bios_host;
+	*h = (terminal_call_t){.telnet = SETTINGS_TELNET_AUTO};
+	snprintf(h->host, sizeof h->host, "bbs.example.org:2323");
+	const bios_host_t host = bios_host();
+	bios_dialog_open(&bios, &terminal_call, &host);
+	write_ppm("call-window.ppm", false);
+	bios_serial_defaults(&bios_serial);
 }
 
 // The question after a new Display mode, over the set-up frame's rows
@@ -295,7 +258,7 @@ static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIS
 		{"CPU", "RP2350A at 384 MHz, 4 MB flash, quad reads at 96 MHz"},
 		{"Video", "DVI 1024x600 at 60 Hz (reduced blanking), 80 x 24 text + status line"},
 		{"Serial port", "UART0 TX GP0 / RX GP1, 115200 8N1 (SIO2)"},
-		{"Flow control", "off (SET-UP: RTS/CTS or XON/XOFF)"},
+		{"Flow control", "off (set-up's Line tab: RTS/CTS or XON/XOFF)"},
 		{"USB devices", "1 046d:c31c"},
 		{"USB stick", "none"},
 		{"SD card"},
@@ -454,9 +417,6 @@ int main(int argc, char **argv) {
 	}
 	out_dir = argv[1];
 	settings_defaults(&settings);
-	setup_rows_table();
-	settings_table("settings-printer.md", SETTINGS_PAGE_PRINTER);
-	settings_table("settings-telnet.md", SETTINGS_PAGE_TELNET);
 	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 80, "demo-1024-80.ppm");
 	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 132, "demo-1024-132.ppm");
 	shot_demo(RASTER_WIDTH_800, RASTER_MAX_HEIGHT, 80, "demo-800-80.ppm");
@@ -465,10 +425,9 @@ int main(int argc, char **argv) {
 	shot_terminal("terminal.ppm", 0, false);
 	shot_terminal("terminal-green.ppm", 1, true);
 	shot_terminal("terminal-amber.ppm", 2, true);
-	shot_setup();
 	shot_bios();
-	shot_printpanel();
-	shot_telnetpanel();
+	shot_line();
+	shot_call();
 	shot_display_prompt();
 	shot_card();
 	shot_charset(RASTER_WIDTH_1024, 80, "charset-80.ppm");

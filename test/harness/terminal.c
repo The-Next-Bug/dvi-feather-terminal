@@ -1,13 +1,15 @@
 // The terminal (apps/terminal) in terminal mode for the harness (bd
-// c0e.12.6): its screen, its keys and SET-UP, which is the terminal's own
-// (src/ui/setupflow.h), with the set-up frame (its terminal_bios.c, the
-// harness's board hooks and settings store; bd o62.5), on a made-up board. What its main.c, input_glue.c
-// and setup_glue.c do on a board is here in short: keep them alike. Not
-// here: the logo, CP/M mode (z80pack's CPU is the TRS-80's in this program),
-// the serial line, the printer and the WiFi modem.
+// c0e.12.6): its screen, its keys and set-up (src/ui/setupflow.h): the set-up
+// frame (its terminal_bios.c, the harness's board hooks and settings store;
+// bd o62.5), the call window (F11) and the demo, on a made-up board. What
+// its main.c, input_glue.c, setup_glue.c and telnet_glue.c do on a board is
+// here in short: keep them alike. Not here: the logo, CP/M mode (z80pack's
+// CPU is the TRS-80's in this program), the serial line's rates, the printer
+// and the WiFi modem's work.
 //
 // The host is made up too: it sends back what it gets, Return as CR LF, and
-// what the script has it send.
+// what the script has it send. A call dialed is ATD"host" (or ATDS with the
+// login) sent to it, so the script sees what was dialed.
 
 #include <stdio.h>
 #include <string.h>
@@ -45,14 +47,14 @@ static settings_t shown; // whose palette shows
 static bool key_pressed;
 static unsigned setup_requests, bells;
 
-// ---- the flash: the newest record
+// ---- the flash: the old record (from before set-up), as a board upgraded
+// from it has it
 
 static uint8_t flash[SETTINGS_RECORD_SIZE];
 
-static bool store(const settings_t *s) {
+static void store(const settings_t *s) {
 	settings_encode(s, 1, flash);
 	settings = *s;
-	return true;
 }
 
 // ---- the host
@@ -86,24 +88,35 @@ static const char *call_host(void) {
 	return call[0] ? call : NULL;
 }
 
-static const char *call_dial(const settings_t *s) {
-	const char *host = s->telnet_host;
-	if (strchr(host, '!')) {
+// As telnet_glue.c's, the modem's answer left out.
+static const char *call_dial(const terminal_call_t *c) {
+	if (strchr(c->host, '!')) {
 		return "Not that host";
 	}
-	char text[SETTINGS_HOST_MAX + 8];
-	int n = snprintf(text, sizeof text, "ATD\"%s\"\r", host);
+	char text[SETTINGS_HOST_MAX + SETTINGS_TYPE_MAX + SETTINGS_SSH_USER_MAX + SETTINGS_SSH_PASSWORD_MAX + 32];
+	int n;
+	if (c->proto == SETTINGS_PROTO_SSH) {
+		if (!terminal_ssh_sendable(c->user, c->password, c->host)) {
+			return "Zimodem cannot send this SSH login: F1 on SSH user says why";
+		}
+		char type[SETTINGS_TYPE_MAX + 1];
+		terminal_ssh_term(c->type, call_type(), type, sizeof type);
+		n = snprintf(text, sizeof text, "AT&S\"41=%s\" ATDS\"%s:%s@%s\"\r", type, c->user, c->password, c->host);
+	} else {
+		n = snprintf(text, sizeof text, "ATD\"%s\" as %s\r", c->host, c->type[0] ? c->type : call_type());
+	}
 	to_host(NULL, (const uint8_t *)text, (size_t)n);
-	snprintf(call, sizeof call, "%s", host);
+	snprintf(call, sizeof call, "%s", c->host);
 	return NULL;
 }
 
 static const char *call_hang_up(void) {
 	call[0] = '\0';
+	to_host(NULL, (const uint8_t *)"ATH\r", 4);
 	return "Hanging up: +++ and ATH";
 }
 
-static const setupflow_telnet_t calls = {call_type, call_host, call_dial, call_hang_up};
+static const terminal_calls_t calls = {call_type, call_host, call_dial, call_hang_up};
 
 // ---- the board for SET-UP
 
@@ -124,7 +137,7 @@ static void apply(const settings_t *s) {
 // (harness_bios_board): into the settings, as bios_board.c does, and what
 // main.c's terminal_changed does.
 void terminal_bios_changed(void) {
-	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM);
+	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
 	shown = settings;
 	chip_level(settings.sound_level);
 	chip_stereo(settings.sound_stereo);
@@ -150,6 +163,7 @@ static void clear_settings(void) {
 // As setup_glue.c's.
 static void bios_closed(void) {
 	const settings_t before = settings;
+	bios_store_to_settings(&settings, BIOS_MOVED_LINE);
 	terminal_bios_to_settings(&settings);
 	if (memcmp(&before, &settings, sizeof settings) != 0) {
 		apply(&settings);
@@ -207,10 +221,6 @@ static void chip_write(uint8_t reg, uint8_t value) {
 
 static uint8_t chip_read(uint8_t reg) {
 	return ay_read(&chip, reg);
-}
-
-static void printer_last(char *text, size_t size) {
-	snprintf(text, size, "no job yet");
 }
 
 // ---- the firmware update: up to the file's check
@@ -332,12 +342,11 @@ static void start_terminal(void) {
 
 static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	static setupflow_config_t config = {
-		.term = &term, .stash = &stash, .title = "DVI Terminal on the host", .settings = &settings,
-		.now = harness_ms, .show = nothing, .busy = nothing, .restart = harness_restart, .store = store,
-		.apply = apply, .demo = demo, .sound_present = chip_present, .sound_attach = chip_attach,
-		.sound_write = chip_write, .sound_read = chip_read, .printer_last = printer_last, .telnet = &calls,
-		.bios = &terminal_bios, .hardware = harness_hardware, .firmware = &firmware, .stick = harness_stick_in,
-		.bios_closed = bios_closed, .bios_opening = bios_opening, .clear_settings = clear_settings,
+		.term = &term, .stash = &stash, .settings = &settings, .now = harness_ms, .show = nothing,
+		.busy = nothing, .restart = harness_restart, .demo = demo, .sound_present = chip_present,
+		.sound_attach = chip_attach, .sound_write = chip_write, .sound_read = chip_read, .bios = &terminal_bios,
+		.hardware = harness_hardware, .firmware = &firmware, .stick = harness_stick_in, .bios_closed = bios_closed,
+		.bios_opening = bios_opening, .clear_settings = clear_settings, .call = &terminal_call,
 	};
 	screen = the_screen;
 	mix = the_mix;
@@ -356,11 +365,12 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	// old record's values.
 	const bool saved = bios_store_bind(&terminal_bios, &harness_store_slots);
 	if (!saved && found) {
-		bios_store_from_settings(&settings, BIOS_MOVED_PLATFORM);
+		bios_store_from_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
 		terminal_bios_from_record(&settings);
 	}
-	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM);
-	terminal_bios_init(&settings, false, setupflow_width);
+	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
+	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .cpm = false, .width = setupflow_width,
+		.calls = &calls, .demo = setupflow_demo});
 	drives_init(&cpm_disks);
 	cpmboot_card(&cpm_start);
 	bios_storage_init(&cpm_drivepanel, NULL);

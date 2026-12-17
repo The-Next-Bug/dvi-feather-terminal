@@ -31,7 +31,7 @@ and nothing being written, **Look at the card again** on the Storage tab looks
 at the card again.
 
 For a new card see [Setting up an SD card](new-card.md). The same list, at
-any time, is on set-up's [Diagnostics tab](../terminal/setup.md#set-up).
+any time, is on set-up's [Diagnostics tab](../terminal/setup.md#the-tabs).
 
 If the last run ended in a [crash](../platform/troubleshooting.md#crash-reports),
 its report is shown too, and again above CP/M's sign-on.

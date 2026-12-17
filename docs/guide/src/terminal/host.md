@@ -8,9 +8,9 @@ shown, and keys typed on the USB keyboard go to the host. The wires, a
 ## Line settings
 
 115200 baud, 8 data bits, no parity, 1 stop bit (8N1) until changed in
-[SET-UP](setup.md): baud rates 300 to 921600 (74880 too, the
+set-up's [Line tab](setup.md#the-line-tab): baud rates 300 to 921600 (74880 too, the
 ESP8266's boot ROM's rate, to read its boot text), framings 8N1,
-8E1, 8O1, 8N2, 7E1, 7O1, 7N1 and 7N2. A new rate applies as soon as SET-UP
+8E1, 8O1, 8N2, 7E1, 7O1, 7N1 and 7N2. A new rate applies as soon as set-up
 saves it, so switch the host to match. Use 230400, 460800 and 921600 only
 with RTS/CTS flow control (below): at those rates the host can send faster
 than the terminal draws a full screen, and it must be told to wait.
@@ -30,8 +30,8 @@ which the terminal supports.
 
 ## Flow control
 
-SET-UP's **Flow control**: `none` (the default), `RTS/CTS` or `XON/XOFF`,
-applied when SET-UP saves, in both modes (in CP/M mode it covers the Z80's
+The Line tab's **Flow control**: `none` (the default), `RTS/CTS` or `XON/XOFF`,
+applied when set-up saves, in both modes (in CP/M mode it covers the Z80's
 second serial port). Without it, at 115200 baud the terminal keeps up with
 ordinary output, but a long burst that scrolls the whole screen can
 overrun it: the 2 KB receive buffer fills and characters go missing. And

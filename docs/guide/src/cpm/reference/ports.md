@@ -133,9 +133,9 @@ Data bits, parity, stop bits and flow control stay SET-UP's.
 ## Printer (05h, 06h)
 
 picosim's printer ports, with one addition of this firmware's: the end of
-a job. The printer is TTY2 when SET-UP's Printer panel turns it on: each
+a job. The printer is TTY2 when set-up's Line tab makes it TTY2's use: each
 job goes through a Zimodem WiFi modem to an IPP printer (see
-[Printing](../printing.md)). With the Printer off, bytes sent to it
+[Printing](../printing.md)). With TTY2 the serial port, bytes sent to it
 go nowhere, as fast as the Z80 sends them.
 
 | Port | Direction | What |
@@ -202,7 +202,7 @@ beginning, attention first.
 There is no command to start a job: **the first byte after the printer
 has been idle starts one.** A job ends:
 
-- after the **Job ends after** time (SET-UP's Printer panel: 5, 10, 30,
+- after the **Job ends after** time (set-up's Line tab: 5, 10, 30,
   60 or 120 s; 30 by default) with no byte written; or
 - at once with **`OUT 05h,01h`** (this firmware's). The firmware takes no
   more data for that job; the bytes already taken still go out, then

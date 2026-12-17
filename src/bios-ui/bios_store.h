@@ -79,8 +79,8 @@ const char *bios_store_bound_fault(void);
 #define BIOS_MOVED_CLOCK 0x02   // clock, clock_seconds, clock_date
 #define BIOS_MOVED_SOUND 0x04   // bell, sound_level, sound_dac, sound_stereo
 #define BIOS_MOVED_DIAG 0x08    // usb_log
-// The four above. Not the line: the terminal and the TRS-80 keep it in their
-// old panels until they move (o62.5.3, o62.8.4), and keyview takes it too.
+// The four above. Not the line: the TRS-80 keeps it in its old panels until
+// o62.8.4; the terminal (o62.5.3) and keyview take it too.
 #define BIOS_MOVED_PLATFORM 0x0f
 // line_mode, line_modem, port, baud, framing, flow, printer_text,
 // printer_idle, printer_target (bd o62.3.1); in WIFI_MODEM builds also

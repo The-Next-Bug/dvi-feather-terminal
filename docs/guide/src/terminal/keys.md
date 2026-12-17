@@ -68,7 +68,7 @@ PC: 8 Up, 2 Down, 4 Left, 6 Right, 7 Home, 1 End, 9 Page Up, 3 Page Down,
 |---|---|
 | F12, Pause | SET-UP (nothing sent) |
 | F11 in CP/M mode | the machine's reset (nothing sent) |
-| F11 in terminal mode | the [Telnet](telnet.md) panel, to dial or hang up (nothing sent) |
+| F11 in terminal mode | the [call window](telnet.md#dialing-f11), to dial or hang up (nothing sent) |
 | any key while the screen is blanked | wakes it (not sent) |
 
 Keys repeat after 0.5 s at about 30 a second.

@@ -5,7 +5,7 @@ can have an ESP8266 module (an ESP-12F), or an ESP32-C3 in the same
 footprint, running [Zimodem](https://github.com/bozimmerman/Zimodem) on its
 [serial port](serial.md), with four more lines for its reset, boot loader,
 DCD and DTR. This page is the module and its wiring; what the terminal and
-the Z80 CP/M machine do with it (the start-up, the Modem panel, writing its
+the Z80 CP/M machine do with it (the start-up, set-up's WiFi network page, writing its
 firmware, calls) is on the terminal's [WiFi modem](../terminal/wifi-modem.md)
 page; the TRS-80 does the same ([Serial port and printer](../trs80/serial.md#the-wifi-modem)).
 

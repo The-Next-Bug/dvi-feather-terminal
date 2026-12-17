@@ -6,9 +6,9 @@ right, as a PC's BIOS set-up has it. The firmwares are moving their settings
 to it a part at a time; what has not moved yet is still in each one's own
 menu or page:
 
-- the **Z80 CP/M machine** (and terminal mode): **B** on [SET-UP's
-  page](../terminal/setup.md) (**F12**). The serial line, the printer and
-  telnet are still on that page.
+- the **Z80 CP/M machine** (and terminal mode): **F12**, all of its
+  settings ([what the terminal has on it](../terminal/setup.md)); its
+  **F11** in terminal mode opens a call window drawn the same way.
 - the **TRS-80**: **B** in its [menu](../trs80/settings.md) (**F12**), or on
   the start screen while a ROM is missing.
 
@@ -43,20 +43,20 @@ A tab with nothing on it for the firmware or the board is left out.
 | Main | the firmware, its version and board; the date and time; a summary of the hardware found |
 | Display | the [display mode](displays.md#changing-the-display-mode), the colors and palette, [blank after](displays.md#screen-blanking), the status line: shown, hidden, or one of the firmware's debug lines |
 | Clock & Sound | the date and time, set at once (the clock chip too, where the board has one), and the status line's clock: 24 h, 12 h or off, the seconds, the date. On a board with a DAC, the bell's level, the sound chip's, whether the DAC is fitted, and the sound chip's stereo layout; a new level beeps |
-| Line | the serial line, the WiFi modem and the printer; not in the terminal or the TRS-80 yet (see [below](#the-line-tab)) |
+| Line | the serial line, the WiFi modem and the printer; not in the TRS-80 yet (see [below](#the-line-tab)) |
 | Storage | a machine's drives, its ROMs and sets of them, the disks on the card and the card itself ([the drives panel](drives.md) and [the ROM panel](roms.md) in one); see [below](#the-storage-tab) |
 | Machine | the firmware's own settings |
 | Diagnostics | the USB log (`USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log)), the hardware found |
-| Exit | save and leave, leave without saving, the defaults, restart the board, **Clear all saved settings**, [update the firmware](firmware-update.md) |
+| Exit | save and leave, leave without saving, the defaults, restart the board, **Clear all saved settings**, [update the firmware](firmware-update.md); a firmware's own actions (the terminal's demo screen) |
 
 ## The Line tab
 
 The serial line as one chain: what is on the port, how the line runs, and
-what the machine does with it. It is built, and shown only by keyview (the
-set-up test bed, which puts two demo uses on it) for now: the terminal and
-the TRS-80 still set the line on their own pages (the terminal's
-[SET-UP](../terminal/setup.md) rows and panels, the TRS-80's
-[P and N panels](../trs80/serial.md)) until they move to it.
+what the machine does with it. The terminal has it
+([its uses](../terminal/setup.md#the-line-tab): the terminal's host, or in
+CP/M mode TTY2's serial port and printer), and keyview (the set-up test bed,
+with two demo uses); the TRS-80 still sets the line on its own
+[P and N panels](../trs80/serial.md) until it moves to it.
 
 | Row | |
 |---|---|
@@ -65,7 +65,7 @@ the TRS-80 still set the line on their own pages (the terminal's
 | Baud rate, Data/parity/stop, Flow control | the line. Under the managed modem they are fixed at 921600 8N1 RTS/CTS, and say so. RTS/CTS is offered only where the board has the pins (not on the Adalogger Feathers, whose clock takes them) |
 | WiFi network | the managed modem only: a sub-page with its network, its state and its work (below) |
 | Use | what the machine puts on the line, from its own list: only the uses the mode gives (printing and dialing out need the WiFi modem). Under it, what the machine sees |
-| IPP sends, Job ends after, Printer | the WiFi modem's mode, for a use that prints: as on the [Printer panel](../cpm/printing.md#the-printer-panel) |
+| IPP sends, Job ends after, Printer | the WiFi modem's mode, for a use that prints: see [Printing](../cpm/printing.md#the-printers-rows) |
 | Last job | the printer's last job, once there was one |
 
 The line's settings are the board's, the same for every firmware; the use
@@ -74,8 +74,8 @@ is each machine's own.
 ### The WiFi network
 
 Return on **WiFi network** opens the managed modem's sub-page (the
-frankless; the [Modem panel](../terminal/wifi-modem.md)'s jobs, until the
-firmwares move here). The firmware keeps the network for the module and
+frankless; the [WiFi modem](../terminal/wifi-modem.md)'s network and jobs,
+which the TRS-80 still has on its Modem panel). The firmware keeps the network for the module and
 gives it to it at each start; the actions below act at once, by the network
 as edited, saved or not: **F10** keeps it, and leaving without saving gives
 the module the saved one again. keyview does not start the modem: there the

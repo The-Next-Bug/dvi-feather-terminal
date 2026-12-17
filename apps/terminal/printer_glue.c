@@ -137,7 +137,7 @@ bool printer_job(char *out, size_t size) {
 size_t printer_record(uint8_t *buf) {
 	char detail[HWINFO_MAX], last[64];
 	if (!printer_active) {
-		return hwinfo_record(buf, HWINFO_ST_ABSENT, "Printer", "off: TTY2 is the serial port (SET-UP P)");
+		return hwinfo_record(buf, HWINFO_ST_ABSENT, "Printer", "off: TTY2 is the serial port (set-up's Line tab: Use)");
 	}
 	printer_last_job(last, sizeof last);
 	int n = snprintf(detail, sizeof detail, "%s %s via Zimodem on TTY2; last job %s",

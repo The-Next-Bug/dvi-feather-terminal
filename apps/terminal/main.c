@@ -13,17 +13,19 @@
 // early when the first byte arrives on UART0 or a key is pressed; then the
 // terminal starts, with that byte.
 //
-// SET-UP (setup.c) opens over the bottom text rows on the USB keyboard's
-// F12 or Pause key, or when the host sends CSI ? 999 ~ (then keys come from UART0
-// RX too, so it can be driven from the host's keyboard). The settings are
-// kept in flash (nvflash.c, settings.c); the saved width is the power-on one.
+// Set-up (the set-up frame, setupflow.h, terminal_bios.c) opens over the
+// text rows on the USB keyboard's F12 or Pause key, or when the host sends
+// CSI ? 999 ~ (then keys come from UART0 RX too, so it can be driven from the
+// host's keyboard). The settings are kept in flash (nvflash.c, the settings
+// store); the saved width is the power-on one. F11 in terminal mode opens the
+// call window, to dial a host through a WiFi modem (telnet_glue.c).
 //
 // With the Mode setting at "CP/M machine", the screen and keyboard are
 // instead the console of a Z80 CP/M machine (machine.c, z80pack's CPU core)
 // run on core 0 between the other work, with its disks on a microSD card
-// (sdcard.c, drives.c) and UART0 as its second serial port. The monitor
-// (monitor.c) boots it and manages the disks. Changing Mode restarts the
-// board.
+// (sdcard.c, drives.c) and UART0 as its second serial port or its printer.
+// cpmboot.c boots it; set-up's Storage tab manages the disks. Changing Mode
+// restarts the board.
 //
 // The program's files: terminal.h.
 
@@ -138,14 +140,6 @@ void apply_settings(const settings_t *s) {
 	telnet_glue_apply();
 }
 
-bool settings_store(const settings_t *s) {
-	if (!system_settings_store(s)) {
-		return false;
-	}
-	settings = *s;
-	return true;
-}
-
 // Set-up's frame (terminal_bios.c, bd o62.5) changed something through the
 // board's hooks (bios_board.h): `settings` has it already. The status line
 // and SET-UP's colors follow; a Display mode with room for 80 columns only
@@ -175,7 +169,7 @@ static bool status_debug(uint8_t debug) {
 
 static system_bios_t bios_program = {
 	.settings = &settings,
-	.moved = BIOS_MOVED_PLATFORM,
+	.moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
 	.changed = terminal_changed,
 	.status_debug = status_debug,
 	.print_job = printer_job,
@@ -287,8 +281,8 @@ int main(void) {
 	system_start_t start;
 	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")",
 		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem,
-		.bios = &terminal_bios, .bios_moved = BIOS_MOVED_PLATFORM, .bios_from_record = terminal_bios_from_record},
-		&start);
+		.bios = &terminal_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
+		.bios_from_record = terminal_bios_from_record}, &start);
 	settings = start.settings;
 	terminal_bios_to_settings(&settings); // the terminal's rows are the store's (or the old record's, seeded)
 	size_t psram = start.psram;
@@ -299,8 +293,9 @@ int main(void) {
 	// Before the keyboard: send_key goes through telnet_glue_send from the
 	// first key (one during the logo jumped to tn.send == NULL).
 	telnet_glue_init();
-	// The WiFi modem (Port, bd xir.17.2): reset and set up while the logo
-	// shows; the line is the start-up's until it is done.
+	// The WiFi modem (the Line tab's managed modem, bd xir.17.2): reset and
+	// set up while the logo shows; the line is the start-up's until it is
+	// done.
 	modem_glue_start();
 	keys_init();
 	diag_mark("usbkbd_init done");
@@ -382,7 +377,7 @@ int main(void) {
 			term_puts(&term, previous_crash);
 			term_puts(&term, "\r\n");
 		}
-		keys_set_reset_key(dial_key); // F11: the Telnet panel's Host row (bd xir.10)
+		keys_set_reset_key(dial_key); // F11: the call window (bd o62.5.3)
 		term_puts(&term, BOARD_UART_PINS_TEXT);
 #if BOARD_HAS_RTSCTS
 		if (serial_flow() == SERIAL_FLOW_RTSCTS) {

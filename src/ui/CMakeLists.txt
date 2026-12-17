@@ -1,7 +1,7 @@
-# What core 0 draws over the terminal and the keys it takes there: the
-# SET-UP panel (setup.c), how it runs with its panels over the terminal (setupflow.c, bd c0e.12.6),
-# and its Drives (drivepanel.c), Printer (printpanel.c), Telnet
-# (telnetpanel.c) and firmware update (fwpanel.c) panels, the CP/M machine's
+# What core 0 draws over the terminal and the keys it takes there: how the
+# terminal's set-up frame, call window and demo run over it (setupflow.c, bd
+# c0e.12.6, o62.5), the Drives (drivepanel.c), Modem (modempanel.c, the
+# TRS-80's) and firmware update (fwpanel.c) panels, the CP/M machine's
 # start screen (cpmboot.c) and the startup demo (demo.c), the list of the
 # hardware found (hwlist.c, bd c0e.12.7), the shell around a guest program (shell.c: start screen, menu, update, disks, ROMs, with rompanel.c
 # and optionpanel.c, the program's own settings), and what they share:
@@ -18,14 +18,11 @@ add_library(dvt_ui STATIC
   optionpanel.c
   panel.c
   panelrows.c
-  printpanel.c
   rombrowser.c
   rompanel.c
-  setup.c
   setupflow.c
   shell.c
   modempanel.c
-  telnetpanel.c
   w_storage.c
 )
 target_include_directories(dvt_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})

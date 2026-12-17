@@ -4,8 +4,9 @@
 // The terminal program's own header (bd gr1.10): what its files share.
 // - main.c: the terminal's state and settings, the startup (logo, demo)
 //   and the main loop;
-// - setup_glue.c: the board for SET-UP and its panels, whose flow is
-//   portable (setupflow.h), and the demo screen;
+// - setup_glue.c: the board for set-up and the call window, whose flow is
+//   portable (setupflow.h; their widgets: terminal_bios.h), and the demo
+//   screen;
 // - cpm_glue.c: CP/M mode, the Z80 machine's platform, its start and stops;
 // - hwinfo_glue.c: the machine's hardware information (port 12);
 // - status.c: the status line (terminal, CP/M, debug);
@@ -29,6 +30,7 @@
 #include "settings.h"
 #include "setupflow.h"
 #include "term.h"
+#include "terminal_bios.h"
 #include "wifimodem.h"
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
@@ -41,28 +43,24 @@
 extern screen_t screen;
 extern term_t term;
 // Saved rows (screen.h): the main screen while the alternate screen is up,
-// and the rows under SET-UP.
+// and the rows under set-up.
 extern screen_stash_t stash;
 extern bool term_started;
 extern bool key_pressed; // before the terminal started: ends the logo and demo
 
-extern settings_t settings;          // as saved in flash
+extern settings_t settings;          // in use: set-up's, as saved in flash
 extern settings_colors_t colors;   // in use: the status line's
-extern unsigned default_columns;     // the SET-UP width in use: what F11 goes back to
+extern unsigned default_columns;     // the set-up width in use: what F11 goes back to
 
 void apply_settings(const settings_t *s);
 // The serial line at rate with the saved framing, until apply_settings
-// (SET-UP's save) or line_rate(0), which puts the saved line back (CP/M
+// (set-up's save) or line_rate(0), which puts the saved line back (CP/M
 // 3's DEVICE through port 14, bd c2d). False if the UART cannot have it.
 bool line_rate(unsigned rate);
 
-// Save s as the settings (flash, then `settings`); false if the write
-// failed.
-bool settings_store(const settings_t *s);
-
 // ---- setup_glue.c ----
 
-// SET-UP's flow (setupflow.h) on this board, once cpm.on is known.
+// Set-up's flow (setupflow.h) on this board, once cpm.on is known.
 void setup_glue_init(void);
 void setup_feed(const uint8_t *data, size_t len); // key bytes while it is open
 void draw_demo(unsigned cols, const char *what);
@@ -74,7 +72,7 @@ void draw_demo(unsigned cols, const char *what);
 typedef struct {
 	bool on;      // Mode was CP/M at power-on
 	bool running; // the CPU runs; otherwise it stopped, or the start screen is up (cpmboot.h)
-	bool reset_requested; // F11, from inside the USB stack, or SET-UP's W
+	bool reset_requested; // F11, from inside the USB stack
 	uint8_t keys[CPM_KEY_QUEUE];
 	unsigned key_head, key_tail;
 	uint32_t khz; // last measured emulated clock
@@ -94,7 +92,7 @@ void cpm_setup_closed(bool reset);
 
 // The machine's hardware information device (port 12, machine.h).
 size_t cpm_hwinfo(uint8_t item, uint8_t *buf);
-// The hardware found as rows (hwlist.h): SET-UP's H.
+// The hardware found as rows (hwlist.h): set-up's hardware list.
 bool hardware_row(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]);
 void hardware_look(void);
 
@@ -153,7 +151,7 @@ typedef enum {
 	TELNET_STATUS_WAITING, // auto or on, nothing negotiated yet
 	TELNET_STATUS_ACTIVE,  // the server negotiated
 	TELNET_STATUS_HANGUP,  // a hang-up's +++ and ATH under way
-	TELNET_STATUS_SSH,     // an SSH call dialed from the panel (telnet off for it)
+	TELNET_STATUS_SSH,     // an SSH call dialed from the call window (telnet off for it)
 } telnet_status_t;
 
 void telnet_glue_init(void);  // after term_init, before the first apply_settings
@@ -167,9 +165,9 @@ void telnet_glue_poll(void);  // each main-loop pass: RIS, size, type, the hang-
 // echoes.
 bool telnet_glue_connected(void);
 telnet_status_t telnet_glue_status(void);
-extern const setupflow_telnet_t telnet_calls; // for the Telnet panel
+extern const terminal_calls_t telnet_calls; // for the call window
 
-// ---- setup_glue.c: the card and the stick for SET-UP's panels ----
+// ---- setup_glue.c: the card and the stick for set-up ----
 
 // The card's file system for a panel's file (terminal mode: mounted until
 // fw_unmount; CP/M mode: the monitor's, always there); false: why in info.
@@ -180,8 +178,8 @@ bool fw_stick(void); // a USB stick is mounted as volume 1
 
 // ---- modem_glue.c ----
 
-// The WiFi modem (wifimodem.h, the board's; WIFI_MODEM builds with the Port
-// on the modem, else no-ops). While busy the line is its own: nothing else
+// The WiFi modem (wifimodem.h, the board's; WIFI_MODEM builds with the line
+// on the managed modem, else no-ops). While busy the line is its own: nothing else
 // reads or writes the terminal UART.
 void modem_glue_start(void);  // at boot: reset the module and set it up
 static inline bool modem_glue_busy(void) {
@@ -190,11 +188,6 @@ static inline bool modem_glue_busy(void) {
 static inline void modem_glue_poll(void) { // while busy: each main-loop pass, the logo's wait and the CPU's
 	wifimodem_poll();
 }
-#if WIFI_MODEM
-extern const setupflow_panel_t modem_panel; // SET-UP's Modem panel
-void modem_panel_open(const settings_t *edited);
-void modem_panel_unsaved(void); // SET-UP left without saving
-#endif
 // While busy, "WiFi modem: <step>" for the status line; else NULL.
 static inline const char *modem_glue_notice(void) {
 	return wifimodem_notice();
@@ -229,8 +222,8 @@ void printer_out(uint8_t c);
 bool printer_ready(void);
 void printer_end(void);
 printer_status_t printer_status(void);
-void printer_last_job(char *out, size_t size); // the Printer panel's last line
-bool printer_job(char *out, size_t size); // the same for set-up's Line widget: false, no job yet
+void printer_last_job(char *out, size_t size); // the last job, as HWINFO and the Line widget say it
+bool printer_job(char *out, size_t size); // set-up's Line widget's last job: false, no job yet
 size_t printer_record(uint8_t *buf);           // HWINFO_PRINTER
 
 #endif

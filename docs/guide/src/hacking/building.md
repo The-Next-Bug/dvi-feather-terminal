@@ -221,9 +221,11 @@ settings store from now on) and to the shell, and its board is
 `settings_t` in step with set-up. The TRS-80 (`apps/trs80/model4_bios.c`)
 is the example. Until the frame has everything, the menu stays beside it
 (`bios_in_menu`) for the panels not moved yet. The terminal, which has no
-shell, opens the same frame from SET-UP's page (**B**): `src/ui/setupflow.c`
-hosts it over every row but the status line, feeding it its key bytes from
-the main loop (`setupflow_config_t.bios`; `apps/terminal/terminal_bios.c`).
+shell, opens the same frame with F12: `src/ui/setupflow.c` hosts it over
+every row but the status line, feeding it its key bytes from the main loop
+(`setupflow_config_t.bios`; `apps/terminal/terminal_bios.c`), and its F11
+call window, a widget's rows in a box (`bios_dialog_open`,
+`setupflow_config_t.call`).
 
 A program's old settings (`src/ui/optionpanel.h`, for a guest without disks too)
 are a table of choices and a byte for each, which it keeps in a record of its
@@ -231,14 +233,14 @@ own (`system_record_t`). A choice is in effect at once; the one that is the
 video mode changes with Return and is kept only by a key. A row the terminal
 has too points at its entry in `settings_fields`, without the choices the
 program does not take, so that names and choices cannot differ. The menu
-saves, as SET-UP's own page does: after changes it says `not saved yet`, and
+saves, as set-up does: after changes it says `not saved yet`, and
 leaving it, also by **W** or **C**, asks `Save the changes?`. **N** puts them
 back.
 
 Such a screen is a list of rows (`src/ui/panelrows.h`): the program says what
 each row is (a choice, a text, a secret, an action, or one of its own), and
 the list moves the selection, steps and types the values, and draws them.
-SET-UP's own page is made of the same rows. The rules every
+The TRS-80's panels are made of the same rows. The rules every
 set-up screen keeps, whatever the firmware, are at the top of `src/ui/panel.h`.
 
 A new disk in a fixed drive (a hard disk), **C** in the mount panel with one mounted,
@@ -600,7 +602,7 @@ CPMRUN=$G/cpm3/cpmrun PLM80=$G/plm80 src/machine/cpm/cpm3/dri3.py --compare /tmp
 
 `scripts/docs.sh` builds the guide: it builds `docgen` with the host tests
 (`docs/guide/gen/docgen.c`), which renders the screenshots with the
-firmware's own display code and writes the settings tables; runs the demo
+firmware's own display code; runs the demo
 machine's [script](tests.md#a-machine-run-by-a-script) for its pictures; turns the
 screenshots into PNGs; writes the tables from headers (`gen_tables.py`:
 the board pins, the hardware information items); runs mdBook over
