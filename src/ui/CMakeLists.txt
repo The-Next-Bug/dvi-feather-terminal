@@ -1,12 +1,11 @@
 # What core 0 draws over the terminal and the keys it takes there: how the
 # terminal's set-up frame, call window and demo run over it (setupflow.c, bd
-# c0e.12.6, o62.5), the Drives (drivepanel.c), Modem (modempanel.c, the
-# TRS-80's) and firmware update (fwpanel.c) panels, the CP/M machine's
-# start screen (cpmboot.c) and the startup demo (demo.c), the list of the
-# hardware found (hwlist.c, bd c0e.12.7), the shell around a guest program (shell.c: start screen, menu, update, disks, ROMs, with rompanel.c
-# and optionpanel.c, the program's own settings), and what they share:
-# the key decoder and the row drawing (panel.c, bd 3fc.3) and lists of rows
-# with their keys (panelrows.c, bd c0e.12.2); the set-up frame's Storage
+# c0e.12.6, o62.5), the drives' logic under set-up's Storage widget
+# (drivepanel.c) and the firmware update's box (fwpanel.c), the CP/M
+# machine's start screen (cpmboot.c) and the startup demo (demo.c), the list
+# of the hardware found (hwlist.c, bd c0e.12.7), the shell around a guest
+# program (shell.c: start screen, menu, update, the card and ROMs), and what
+# they share: the row drawing (panel.c, bd 3fc.3); the set-up frame's Storage
 # widget over the drives and ROMs (w_storage.c, bd o62.4). All cold: the
 # firmware keeps them in flash.
 add_library(dvt_ui STATIC
@@ -15,14 +14,9 @@ add_library(dvt_ui STATIC
   drivepanel.c
   fwpanel.c
   hwlist.c
-  optionpanel.c
   panel.c
-  panelrows.c
-  rombrowser.c
-  rompanel.c
   setupflow.c
   shell.c
-  modempanel.c
   w_storage.c
 )
 target_include_directories(dvt_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})

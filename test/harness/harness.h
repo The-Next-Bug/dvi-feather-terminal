@@ -55,7 +55,6 @@
 #include "drives.h"
 #include "hidkeys.h"
 #include "mixer.h"
-#include "optionpanel.h"
 #include "picture.h"
 #include "settings_store.h"
 #include "shell.h"
@@ -81,15 +80,7 @@ typedef struct {
 	const char *files; // where its FILEs are, unless harness_run is told
 	// Once its ROMs are loaded: switch it on, clock_us the platform's clock.
 	void (*start)(uint64_t (*clock_us)(void));
-	// Its settings, or NULL: save and set_display are machines.c's (the
-	// latter's harness_mode). power_on: read what was saved, nothing on a new
-	// board; before start.
-	const optionpanel_program_t *options;
 	const shell_page_t *page; // its page in the menu (NULL: none)
-	const shell_panel_t *const *panels; // its own panels, as shell_config_t's
-	unsigned n_panels;
-	bool (*changed)(void);
-	void (*put_back)(void);
 	// Returns whether its set-up's settings were saved (true without a
 	// set-up): false opens set-up before the guest starts (shell.h's
 	// bios_unsaved).

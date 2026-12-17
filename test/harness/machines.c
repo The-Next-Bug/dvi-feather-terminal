@@ -21,9 +21,30 @@ static void demobox_picture(video_guest_t *guest, unsigned w, unsigned h, unsign
 	*guest = (video_guest_t){.line = gfx_cells_line, .ctx = demobox_video(w, h, bottom)};
 }
 
+// Its set-up (demobox_bios, bd o62.12.1) and the settings store, as main.c
+// has them: the platform's sections only; with nothing saved, set-up first.
+static bool demobox_power_on(bool new_board) {
+	if (new_board) {
+		harness_store_clear();
+	}
+	const uint8_t mode = harness_display(); // a new board in the script's mode
+	const bool saved = bios_store_bind(&demobox_bios, &harness_store_slots);
+	if (!saved) {
+		bios_display.display = mode;
+	}
+	const bios_board_t *board = harness_bios_board();
+	board->video_mode(bios_display.display);
+	board->colors(bios_display.colors, bios_display.palette);
+	board->status_line(bios_display.status_line);
+	return saved;
+}
+
 static const harness_machine_t demobox = {
 	.name = "demobox",
 	.machine = &demobox_machine,
+	.power_on = demobox_power_on,
+	.clear_settings = harness_store_clear,
+	.bios = &demobox_bios,
 	.disks = &demobox_disks,
 	.files = DEMOBOX_ROMS,
 	.start = demobox_start,

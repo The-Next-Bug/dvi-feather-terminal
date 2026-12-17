@@ -704,8 +704,7 @@ static void power_on(void) {
 		.bios = machine->bios, .bios_in_menu = machine->bios_in_menu, .bios_closed = machine->bios_closed,
 		.guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
-		.options = machine->options, .page = machine->page, .panels = machine->panels,
-		.n_panels = machine->n_panels, .changed = machine->changed, .put_back = machine->put_back,
+		.page = machine->page,
 	};
 	if (machine->power_on) {
 		config.bios_unsaved = !machine->power_on(new_board);

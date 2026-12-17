@@ -1,47 +1,17 @@
 #ifndef PANEL_H
 #define PANEL_H
 
-// What the panels drawn over the screen share (bd 3fc.3): SET-UP and its
-// Clock, Printer, Telnet, Modem and Drives panels, and a program's own menu (keyview's). Portable C, host-tested
-// through the panels (test_setup, test_machine) and test_panel.
+// What the boxes drawn over the screen share (bd 3fc.3): the drives'
+// panel (drivepanel.c; no firmware opens it now, set-up's Storage tab has its
+// jobs, but the host tests and docgen drive its logic through it), the
+// firmware update's box (fwpanel.c), the shell's menu and the hardware list.
+// Portable C, host-tested through them and test_panel.
 //
-// The key decoder: panels take keys as the bytes a VT100 keyboard sends
-// (vtkeys.c in ANSI mode, or a host), and need the cursor and editing keys
-// out of their escape sequences. A lone ESC is the Escape key only once
-// PANEL_ESC_TIMEOUT_MS pass without the rest of a sequence (panel_keys_tick),
-// or when the next byte starts none (that byte is then dropped: ESC x is
-// Alt+x, not x).
-//
-// The rows of settings, texts and actions, with their keys: panelrows.h. Here
-// is what the other panels (drives, ROMs) use too: a row's name with the
+// The key decoder is bios-ui's (bios_keys.h). Here: a row's name with the
 // selection mark, a typed text's keys, and the lines at the bottom.
 //
-// The rules every set-up screen keeps, in any firmware (bd c0e.12.5; as a PC
-// BIOS). The main page is SET-UP's own (setup.h), or the shell's menu
-// (shell.h):
-//   - Up/Down select a row, round, past those that cannot be changed;
-//     Left/Right and Space step a choice; texts are typed.
-//   - Flash is written only by the main page's save, F10 or S. The main page
-//     has a working copy of the settings: a panel's Return keeps its choices
-//     there and goes back, its Escape puts back what the panel changed.
-//   - While something was changed and not saved the main page says so, and
-//     Escape, F12 or Pause there ask whether to save (panel_answer); without
-//     changes they leave. F12 and Pause in a panel are its Escape first.
-//     What the host set (the width, say) is shown and saved, but is no change.
-//   - Return on the main page opens the row's panel, where it has one.
-//   - What can be shown at once is (colors, the picture, levels).
-//   - What is kept on the SD card (disks, drive sets, ROMs) its own panel
-//     writes, at once, and says so; abandoning does not undo it. So with the
-//     clock's time.
-//   - The display mode changes at once and stays only if a key is pressed;
-//     it too is written only by the main page's save.
-//   - A setting that restarts the board says so on its row, and what resets
-//     a machine on its panel.
-//   - A row fixed by something else shows the value in use and why.
-//   - V is the video and other settings, D the disks, U the update, R the
-//     restart (without saving), everywhere; M is the machine's own page. C in
-//     the disks' panel looks at the card again.
-//   - A message stands above the two lines of keys until the next key.
+// Every set-up screen is bios-ui's frame now (bios.h, bd o62): its rules (a
+// PC BIOS's) are at the top of bios.h. Flash is written only by its save.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -49,16 +19,12 @@
 
 #include "bios_keys.h" // the key decoder (bd o62.1: bios-ui's, used here too)
 #include "screen.h"
-#include "settings.h"
 
 // The panels' text starts inside their box (screen_frame).
 #define PANEL_LEFT 1
 // A setting's row: its name in this many columns, then its value.
 #define PANEL_NAME_WIDTH 18
 #define PANEL_VALUE_COL (PANEL_LEFT + 3 + PANEL_NAME_WIDTH)
-// Settings with more choices than this show only the current one, as
-// "< value >", so the row fits in 80 columns.
-#define PANEL_INLINE_CHOICES 4
 
 // Return (CR or LF), Backspace (BS or DEL).
 static inline bool panel_is_enter(uint8_t c) {
@@ -67,19 +33,6 @@ static inline bool panel_is_enter(uint8_t c) {
 static inline bool panel_is_backspace(uint8_t c) {
 	return c == 0x08 || c == 0x7f;
 }
-
-// The main page's save: F10 or S.
-bool panel_is_save(panel_key_t key, uint8_t c);
-
-// Its question when it is left with changes, and what a key says to it.
-#define PANEL_ASK_SAVE "Save the changes? Y / N, Esc: back"
-typedef enum {
-	PANEL_ANSWER_NONE, // no answer: go on asking
-	PANEL_ANSWER_YES,
-	PANEL_ANSWER_NO,
-	PANEL_ANSWER_BACK, // neither: the page again
-} panel_answer_t;
-panel_answer_t panel_answer(panel_key_t key, uint8_t c);
 
 typedef enum {
 	PANEL_TEXT_IGNORED, // not a key for the text
@@ -91,10 +44,6 @@ typedef enum {
 // Backspace takes the last one off, c is added at the end if accept.
 panel_text_t panel_text_key(char *text, size_t max, uint8_t c, bool accept);
 
-// The next (step 1) or previous (-1) choice of a field, round; a value that
-// is none of them becomes the first.
-void panel_step_value(const settings_field_t *it, uint8_t *value, int step);
-
 // A row's name from PANEL_LEFT, the selected one marked with '>' and in
 // bold.
 void panel_draw_name(screen_t *s, unsigned row, const char *name, bool selected, uint8_t fg, uint8_t bg);
@@ -102,8 +51,6 @@ void panel_draw_name(screen_t *s, unsigned row, const char *name, bool selected,
 // The last lines in a box of rows rows from top: the message, if any, and
 // two lines of keys (an empty one: "").
 #define PANEL_FOOT_ROWS 4 // with the bottom line
-// The second, of a panel whose Return only keeps its choices.
-#define PANEL_KEYS_KEEP "Return keep the choices (SET-UP's F10 or S saves them)   Esc back"
 void panel_foot_draw(screen_t *s, unsigned top, unsigned rows, const char *message, const char *keys1,
 	const char *keys2, uint8_t fg, uint8_t bg);
 

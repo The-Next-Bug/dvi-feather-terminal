@@ -13,7 +13,7 @@ An SPI microSD adapter for 3.3 V, wired as the board's header says (see
 [Boards](../start/boards.md)). The card must have a FAT file system
 (FAT12, FAT16 or FAT32). Cards up to 32 GB come as FAT32; bigger ones come
 as exFAT, which the firmware does not read: format them as FAT32 on a PC,
-or on the board ([Formatting the card](drives.md#formatting-the-card-f)).
+or on the board ([Formatting the card](drives.md#formatting-the-card)).
 
 What the firmwares keep on the card:
 
@@ -29,7 +29,7 @@ What the firmwares keep on the card:
 was taken out or put in. One taken out, or put back, while a machine runs
 can lead to unexpected results: lost writes, errors on its drives, and with
 another card in its place damaged files. With the machine's system idle and
-nothing being written, **C** in the [drives panel](drives.md), or **Look at
+nothing being written, **Look at
 the card again** on [set-up's Storage tab](setup.md#the-storage-tab), looks
 at the card again.
 
@@ -38,7 +38,7 @@ at the card again.
 USB sticks go into the USB port through the hub, next to the keyboard
 ([USB keyboards and hubs](keyboard.md)). They can hold a firmware update;
 the Z80 CP/M machine's file transfer tools see one as `USB:`, and the
-[ROM panel](roms.md#copying-roms-from-a-usb-stick) copies ROMs from one.
+[Storage tab](roms.md#copying-roms-from-a-usb-stick) copies ROMs from one.
 
 - The stick must be FAT12, FAT16 or FAT32 with 512-byte sectors: most
   sticks up to 32 GB come that way; larger ones are usually exFAT and need

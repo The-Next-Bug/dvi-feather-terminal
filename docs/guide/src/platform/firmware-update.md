@@ -30,8 +30,7 @@ panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
       says not to power off) and restarts with it.
 
 The settings are kept. So are the disks on the card: to get the new
-firmware's versions of the built-in ones, install them again (**I** in the
-[drives panel](drives.md), **Install the built-in disks** on [set-up's
+firmware's versions of the built-in ones, install them again (**Install the built-in disks** on [set-up's
 Storage tab](setup.md#the-storage-tab); for the Z80 CP/M machine see
 [After a firmware update](../cpm/new-card.md#after-a-firmware-update)).
 

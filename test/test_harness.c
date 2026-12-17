@@ -37,8 +37,9 @@ static bool fails(const char *script, const char *error) {
 	return true;
 }
 
-#define ON "machine demobox\ncard BOX11.ROM\nkey return\n"
-#define ON_DISK "machine demobox\ncard BOX11.ROM\ndisk A ONE 160\nkey return\n" // notes can be written
+// A new board opens set-up first (nothing saved): Esc leaves it.
+#define ON "machine demobox\ncard BOX11.ROM\nkey return\nkey esc\n"
+#define ON_DISK "machine demobox\ncard BOX11.ROM\ndisk A ONE 160\nkey return\nkey esc\n" // notes can be written
 
 static void test_script(void) {
 	CHECK(run(""));
@@ -53,11 +54,11 @@ static void test_script(void) {
 	CHECK(fails("machine demobox\nrun 5s\n", "s:2: 5s is not a number up to 3600000"));
 	CHECK(fails("machine demobox\nexpect \"one\n", "s:2: a \" is missing"));
 	CHECK(fails("machine demobox\nmode 1920x1080\n", "s:2: there is no mode 1920x1080"));
-	CHECK(fails(ON "mode 800x600\n", "s:4: mode: only before the machine is switched on"));
-	CHECK(fails(ON "shot ../x\n", "s:4: shot: a name, not a path: ../x"));
-	CHECK(fails(ON "expect nonsense\nexpect more\n", "s:4: \"nonsense\" does not show"));
-	CHECK(fails(ON "absent DEMOBOX\n", "s:4: \"DEMOBOX\" shows"));
-	CHECK(fails(ON "wait nonsense 50\n", "s:4: \"nonsense\" did not show in 50 ms"));
+	CHECK(fails(ON "mode 800x600\n", "s:5: mode: only before the machine is switched on"));
+	CHECK(fails(ON "shot ../x\n", "s:5: shot: a name, not a path: ../x"));
+	CHECK(fails(ON "expect nonsense\nexpect more\n", "s:5: \"nonsense\" does not show"));
+	CHECK(fails(ON "absent DEMOBOX\n", "s:5: \"DEMOBOX\" shows"));
+	CHECK(fails(ON "wait nonsense 50\n", "s:5: \"nonsense\" did not show in 50 ms"));
 }
 
 static void test_card(void) {
@@ -67,32 +68,32 @@ static void test_card(void) {
 	CHECK(fails("machine demobox\ncard\ndisk A ONE 360\n", "s:3: there is no format 360"));
 	CHECK(fails("machine demobox\ncard\ndisk A ONE 5MB\n", "s:3: ONE: not a disk for that drive"));
 	CHECK(fails("machine demobox\ncard\ndisk A ONE 160\ndisk A ONE 160\n", "s:4: ONE: there already"));
-	CHECK(fails(ON "card\n", "s:4: the card in is in use"));
-	CHECK(fails(ON "nocard\n", "s:4: the card in is in use"));
+	CHECK(fails(ON "card\n", "s:5: the card in is in use"));
+	CHECK(fails(ON "nocard\n", "s:5: the card in is in use"));
 	// Nothing of the last machine's is left.
 	CHECK(run("machine demobox\nkey return\nexpect \"SD card: none found\"\n"
-		"card BOX10.ROM=BOX11.ROM\nkey c\nexpect \"version 1.0.\"\n"));
-	CHECK(run("machine demobox\ncard BOX10.ROM=BOX11.ROM\ndisk A ONE 160\ndisk HD0 TWO 5MB\nkey return\n"
+		"card BOX10.ROM=BOX11.ROM\nkey c\nkey esc\nexpect \"version 1.0.\"\n"));
+	CHECK(run("machine demobox\ncard BOX10.ROM=BOX11.ROM\ndisk A ONE 160\ndisk HD0 TWO 5MB\nkey return\nkey esc\n"
 		"expect \"A: ONE\"\nexpect \"HD0: TWO\"\n"));
 }
 
 static void test_keys(void) {
-	CHECK(fails(ON "key f13\n", "s:4: there is no key f13"));
-	CHECK(fails(ON "key ctrl+f0\n", "s:4: there is no key f0"));
-	CHECK(fails(ON "key A\n", "s:4: there is no key A"));
-	CHECK(fails(ON "key +\n", "s:4: there is no key +"));
-	CHECK(fails(ON "key a 5000\n", "s:4: 5000 is not a number up to 1000"));
-	CHECK(fails(ON "type \"\x7f\"\n", "s:4: there is no key for '\x7f'"));
+	CHECK(fails(ON "key f13\n", "s:5: there is no key f13"));
+	CHECK(fails(ON "key ctrl+f0\n", "s:5: there is no key f0"));
+	CHECK(fails(ON "key A\n", "s:5: there is no key A"));
+	CHECK(fails(ON "key +\n", "s:5: there is no key +"));
+	CHECK(fails(ON "key a 5000\n", "s:5: 5000 is not a number up to 1000"));
+	CHECK(fails(ON "type \"\x7f\"\n", "s:5: there is no key for '\x7f'"));
 	CHECK(run(ON "key a 3\nkey b\nkey backspace\ntype \"c 1,2.\"\nexpect \"> AAAC 1,2.\"\n"));
-	// Too short a hold is the machine's; the menu's Escape at once.
-	CHECK(run(ON "hold ctrl+alt+del 1900\nabsent \"demobox menu\"\nhold ctrl+alt+del 2100\n"
-		"expect \"demobox menu\"\nkey esc\nabsent \"demobox menu\"\n"));
+	// Too short a hold is the machine's; set-up's Escape at once.
+	CHECK(run(ON "hold ctrl+alt+del 1900\nabsent \"demobox set-up\"\nhold ctrl+alt+del 2100\n"
+		"expect \"demobox set-up\"\nkey esc\nabsent \"demobox set-up\"\n"));
 }
 
 // The terminal, its host, and what it has not.
 static void test_terminal(void) {
 	CHECK(fails("machine terminal\nsend \"a\\x\"\n", "s:2: send: \\ is followed by one of erna\\"));
-	CHECK(fails(ON "send x\n", "s:4: send: demobox has no host"));
+	CHECK(fails(ON "send x\n", "s:5: send: demobox has no host"));
 	CHECK(fails("machine terminal\ncard\ndisk A ONE 160\n", "s:3: disk: terminal has no drives"));
 	CHECK(run("machine terminal\nmode 800x600\nsend \"a\\\\b\\e[2Cc\"\nexpect \"a\\b  c\"\nexpect \"800x600\"\n"));
 	CHECK(run("machine terminal\nexpect \"on the host\"\n"));
@@ -104,17 +105,17 @@ static void test_terminal(void) {
 
 // The demo machine's speaker: tones, silence, and the file.
 static void test_sound(void) {
-	CHECK(fails(ON "tone 440\n", "s:4: tone: the wrong number of words after it"));
-	CHECK(fails(ON "tone 440 100\n", "s:4: no tone of 440 Hz in 100 ms"));
-	CHECK(fails(ON "record ../x\n", "s:4: record: a name, not a path: ../x"));
-	CHECK(fails(ON_DISK "key a\nkey return\nsilence 100\n", "s:7: a sound after 10 ms"));
+	CHECK(fails(ON "tone 440\n", "s:5: tone: the wrong number of words after it"));
+	CHECK(fails(ON "tone 440 100\n", "s:5: no tone of 440 Hz in 100 ms"));
+	CHECK(fails(ON "record ../x\n", "s:5: record: a name, not a path: ../x"));
+	CHECK(fails(ON_DISK "key a\nkey return\nsilence 100\n", "s:8: a sound after 10 ms"));
 	CHECK(run(ON_DISK "silence 300\nkey a\nrun 100\nsilence 300\nkey return\ntone 523 100\ntone 1047 400\nrun 300\n"
 		"silence 1000\n"));
 	// Only the tone itself will do.
-	CHECK(fails(ON_DISK "key a\nkey return\ntone 554 500\n", "s:7: no tone of 554 Hz in 500 ms"));
-	CHECK(fails(ON_DISK "key a\nkey return\ntone 262 500\n", "s:7: no tone of 262 Hz in 500 ms"));
-	// Cut short by a reset.
-	CHECK(run(ON_DISK "key a\nkey return\nhold ctrl+alt+del 2100\nkey w\nsilence 500\n"));
+	CHECK(fails(ON_DISK "key a\nkey return\ntone 554 500\n", "s:8: no tone of 554 Hz in 500 ms"));
+	CHECK(fails(ON_DISK "key a\nkey return\ntone 262 500\n", "s:8: no tone of 262 Hz in 500 ms"));
+	// Cut short by a reset (set-up's Machine tab).
+	CHECK(run(ON_DISK "key a\nkey return\nhold ctrl+alt+del 2100\nkey tab 4\nkey return\nkey esc\nsilence 500\n"));
 
 	// A second of it: a file of so many frames, silent or not.
 	CHECK(run(ON_DISK "record one\nkey a\nkey return\nrun 880\nrecord two\nrun 1000\n"));
@@ -189,7 +190,7 @@ static void test_picture(void) {
 		CHECK_EQ(ftell(f), n + (long)(3 * modes[i].w * modes[i].h));
 		fclose(f);
 	}
-	// The status line's last row is its background, the menu's box is blue.
+	// The status line's last row is its background; set-up covers the rest.
 	CHECK(run(ON "shot size\n"));
 	uint16_t status = picture_pixel(900, 24 * 24 + 1), under = picture_pixel(900, 13 * 24 + 1);
 	CHECK(status != 0);

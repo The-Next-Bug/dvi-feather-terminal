@@ -62,65 +62,49 @@ static const uint8_t logo_fgs[PALETTE_HUES] = {
 };
 
 const settings_field_t settings_fields[SETTINGS_FIELDS] = {
-	{"Columns", SETTINGS_CHOICES_COLUMNS, SETTINGS_PAGE_BIOS},
-	{"Backspace sends", SETTINGS_CHOICES_BACKSPACE, SETTINGS_PAGE_BIOS},
-	{"Local echo", SETTINGS_CHOICES_OFF_ON, SETTINGS_PAGE_BIOS},
-	{"Baud rate", SETTINGS_CHOICES_BAUD, SETTINGS_PAGE_MAIN},
-	{"Data/parity/stop", SETTINGS_CHOICES_FRAMING, SETTINGS_PAGE_MAIN},
-	{"New line (LNM)", SETTINGS_CHOICES_OFF_ON, SETTINGS_PAGE_BIOS},
-	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}, SETTINGS_PAGE_BIOS},
-	{"Palette", 2, {0, 1}, {"color", "mono"}, SETTINGS_PAGE_BIOS},
-	{"Mode", SETTINGS_CHOICES_MODE, SETTINGS_PAGE_BIOS},
+	{"Columns", SETTINGS_CHOICES_COLUMNS},
+	{"Backspace sends", SETTINGS_CHOICES_BACKSPACE},
+	{"Local echo", SETTINGS_CHOICES_OFF_ON},
+	{"Baud rate", SETTINGS_CHOICES_BAUD},
+	{"Data/parity/stop", SETTINGS_CHOICES_FRAMING},
+	{"New line (LNM)", SETTINGS_CHOICES_OFF_ON},
+	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}},
+	{"Palette", 2, {0, 1}, {"color", "mono"}},
+	{"Mode", SETTINGS_CHOICES_MODE},
 	{"Status line", 5, {1, 0, SETTINGS_STATUS_DEBUG, SETTINGS_STATUS_DEBUG_USB, SETTINGS_STATUS_DEBUG_SERIAL},
-		{"shown", "hidden", "debug", "debug usb", "debug serial"}, SETTINGS_PAGE_BIOS},
-	{"Blank after", 6, {0, 1, 5, 10, 30, 60}, {"never", "1 min", "5 min", "10 min", "30 min", "60 min"},
-		SETTINGS_PAGE_BIOS},
-	{"Terminal type", SETTINGS_CHOICES_TERM_TYPE, SETTINGS_PAGE_BIOS},
+		{"shown", "hidden", "debug", "debug usb", "debug serial"}},
+	{"Blank after", 6, {0, 1, 5, 10, 30, 60}, {"never", "1 min", "5 min", "10 min", "30 min", "60 min"}},
+	{"Terminal type", SETTINGS_CHOICES_TERM_TYPE},
 	{"Status line clock", 3, {SETTINGS_CLOCK_24H, SETTINGS_CLOCK_12H, SETTINGS_CLOCK_OFF},
-		{"24 h", "12 h", "off"}, SETTINGS_PAGE_BIOS},
-	{"Seconds", 2, {0, 1}, {"off", "on"}, SETTINGS_PAGE_BIOS},
+		{"24 h", "12 h", "off"}},
+	{"Seconds", 2, {0, 1}, {"off", "on"}},
 	{"Date", 3, {SETTINGS_DATE_NONE, SETTINGS_DATE_ISO, SETTINGS_DATE_SHORT},
-		{"off", "2026-10-22", "Thu 22 Oct"}, SETTINGS_PAGE_BIOS},
+		{"off", "2026-10-22", "Thu 22 Oct"}},
 	{"Bell", SETTINGS_BELL_MAX + 1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
-		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, SETTINGS_PAGE_BIOS},
-	{"USB log", 2, {SETTINGS_USB_LOG_OFF, SETTINGS_USB_LOG_SD}, {"off", "SD card USBLOG.TXT"}, SETTINGS_PAGE_BIOS},
+		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}},
+	{"USB log", 2, {SETTINGS_USB_LOG_OFF, SETTINGS_USB_LOG_SD}, {"off", "SD card USBLOG.TXT"}},
 	{"Sound chip", SETTINGS_SOUND_MAX + 1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
-		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, SETTINGS_PAGE_BIOS},
-	{"Sound DAC", 2, {1, 0}, {"fitted", "not fitted"}, SETTINGS_PAGE_BIOS},
+		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}},
+	{"Sound DAC", 2, {1, 0}, {"fitted", "not fitted"}},
 	{"Stereo", 3, {SETTINGS_STEREO_MONO, SETTINGS_STEREO_ABC, SETTINGS_STEREO_ACB},
-		{"mono", "ABC", "ACB"}, SETTINGS_PAGE_BIOS},
-	{"Flow control", SETTINGS_CHOICES_FLOW, SETTINGS_PAGE_MAIN},
+		{"mono", "ABC", "ACB"}},
+	{"Flow control", SETTINGS_CHOICES_FLOW},
 	{"Display", 6, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400,
 		SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
-		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_BIOS},
+		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}},
 	{"Display before", 7, {SETTINGS_DISPLAY_NONE, SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800,
 		SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400, SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
-		{"none", "1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_NONE},
+		{"none", "1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}},
 	{"Printer on TTY2", 2, {SETTINGS_PRINTER_OFF, SETTINGS_PRINTER_IPP},
-		{"off", "IPP (AT+PRINT)"}, SETTINGS_PAGE_PRINTER},
-	{"IPP sends", SETTINGS_CHOICES_IPP_SENDS, SETTINGS_PAGE_PRINTER},
-	{"Job ends after", SETTINGS_CHOICES_JOB_IDLE, SETTINGS_PAGE_PRINTER},
-	{"Telnet", 3, {SETTINGS_TELNET_OFF, SETTINGS_TELNET_AUTO, SETTINGS_TELNET_ON}, {"off", "auto", "on"},
-		SETTINGS_PAGE_TELNET},
-	{"Port", 2, {SETTINGS_PORT_SERIAL, SETTINGS_PORT_WIFI}, {"serial", "WiFi modem"},
-		WIFI_MODEM ? SETTINGS_PAGE_MAIN : SETTINGS_PAGE_NONE},
-	{"Character set", SETTINGS_CHOICES_CHARSET, SETTINGS_PAGE_BIOS},
-	{"Protocol", 2, {SETTINGS_PROTO_TELNET, SETTINGS_PROTO_SSH}, {"telnet", "SSH"}, SETTINGS_PAGE_TELNET},
-	{"Z80 speed", SETTINGS_CHOICES_SPEED, SETTINGS_PAGE_BIOS},
+		{"off", "IPP (AT+PRINT)"}},
+	{"IPP sends", SETTINGS_CHOICES_IPP_SENDS},
+	{"Job ends after", SETTINGS_CHOICES_JOB_IDLE},
+	{"Telnet", 3, {SETTINGS_TELNET_OFF, SETTINGS_TELNET_AUTO, SETTINGS_TELNET_ON}, {"off", "auto", "on"}},
+	{"Port", 2, {SETTINGS_PORT_SERIAL, SETTINGS_PORT_WIFI}, {"serial", "WiFi modem"}},
+	{"Character set", SETTINGS_CHOICES_CHARSET},
+	{"Protocol", 2, {SETTINGS_PROTO_TELNET, SETTINGS_PROTO_SSH}, {"telnet", "SSH"}},
+	{"Z80 speed", SETTINGS_CHOICES_SPEED},
 };
-
-// SET-UP's rows: the line's settings (the Port first, in WIFI_MODEM
-// builds); the rest are the set-up frame's (bd o62.5).
-static const uint8_t main_rows[SETTINGS_MAIN_FIELDS] = {
-#if WIFI_MODEM
-	offsetof(settings_t, port),
-#endif
-	offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
-};
-
-unsigned settings_main_field(unsigned row) {
-	return row < SETTINGS_MAIN_FIELDS ? main_rows[row] : SETTINGS_FIELDS;
-}
 
 bool settings_wifi(const settings_t *s) {
 	return WIFI_MODEM && s->port == SETTINGS_PORT_WIFI;

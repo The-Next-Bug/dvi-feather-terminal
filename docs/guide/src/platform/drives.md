@@ -1,73 +1,72 @@
-# The drives panel
+# Drives and disks
 
 Every machine's disks are image files on the SD card, put into its drives
-and taken out by the same panel, or by the same jobs on [set-up's Storage
-tab](setup.md#the-storage-tab). What differs from machine to machine (its
-drives, the formats of its images, its built-in disks) is on its own page:
-[the Z80 CP/M machine's](../cpm/drives.md), [the TRS-80's](../trs80/disks.md).
+and taken out on [set-up's Storage tab](setup.md#the-storage-tab) (**F12**,
+or **Ctrl+Alt+Del** held for 2 seconds in the test programs, then the
+Storage tab). What differs from machine to machine (its drives, the formats
+of its images, its built-in disks) is on its own page: [the Z80 CP/M
+machine's](../cpm/drives.md), [the TRS-80's](../trs80/disks.md).
 
-Sources: `src/ui/drivepanel.c` (the panel), `src/disks/` (the images, the
-drive sets, formatting the card).
-
-## Opening it
-
-The released firmwares no longer open it: the terminal's and the TRS-80's
-drives are on [set-up's Storage tab](setup.md#the-storage-tab) (**F12**,
-then **B**), with the same jobs as rows; what follows is what those rows do.
-A firmware whose set-up has no Storage tab (the demo machine, in the source)
-opens the panel by **D** in its menu (**F12**), or on its start screen when
-there is nothing to start from; with no disks on the card it opens on its
-[Disks page](#the-disks-page), and **Esc** goes back to the menu.
+Sources: `src/ui/w_storage.c` (the Storage tab), `src/ui/drivepanel.c` (the
+drives' logic under it), `src/disks/` (the images, the drive sets,
+formatting the card).
 
 ## The drives
 
-![The drives panel](../images/generated/drivepanel.png)
+![The Storage tab over the demo machine](../images/generated/demobox-roms.png)
 
-| Key | Action |
-|---|---|
-| Up, Down | select a drive (or the Set row) |
-| Left, Right, Space | pick a disk image from the card for it; `none` takes the disk out |
-| Return | put the choices in, and keep them for the next start |
-| **S** | save the drives as a named set (type a name of up to 8 letters and digits; an existing name is replaced) |
-| **R**, Delete | remove the set shown (after **Y**) |
-| Tab | the Disks page (below) |
-| **C** | look at the card again (below) |
-| Esc | back to the menu |
+Each drive has a row: **Left** and **Right** pick one of the images on the
+card it takes, or `none`, and a `*` marks a pick not in yet. **Return** (or
+**F10**) puts the picks in, and keeps them for the next start. Leaving with
+**Esc** asks first; **N** puts the picks back as they were.
 
-Nothing is reset: the machine's system finds a new disk the next time it
-looks, as with a real floppy. Do not change a drive a program is using.
+Nothing is reset for a floppy: the machine's system finds a new disk the
+next time it looks, as with a real one. Do not change a drive a program is
+using. A drive the machine cannot have changed under it (a fixed disk on a
+machine that has one) makes the machine start again when set-up closes.
 Which images are in which drives is kept in `DRIVES.CFG` in the machine's
 directory on the card.
 
-## The Disks page
+## The disks on the card
 
-Tab in the panel switches to a list of every disk image on the card, with
-its format and the drive it is in; Tab again goes back to the drives.
+**Disks on the card >** lists every disk image on the card, one at a time
+on its **Disk** row (Left and Right), with its format and the drive it is
+in.
 
-![The Disks page](../images/generated/diskspanel.png)
+![The disks on the card](../images/generated/demobox-disks.png)
 
-| Key | Action |
-|---|---|
-| Up, Down, Page Up, Page Down, Home, End | select a disk (the list scrolls; `^` and `v` show there are more above or below) |
-| **R** | rename the disk: type its new name (up to 8 letters and digits), Return. A disk in a drive stays there under the new name, and the drive sets naming it are changed to match |
-| **N** | make a new blank disk: type its name, Return, pick the format with Left and Right, Return. A large one takes a while; the panel shows how far it is |
-| **D**, Delete | delete the disk and everything on it (after **Y**). A disk in a drive is taken out first; drive sets naming it leave it out from then on |
-| **W** | write-protect the disk, or not, as the notch of a real floppy (the TRS-80's DMK images only) |
-| **I** | install the machine's built-in disks on the card. If some are there already it asks first: **Y** replaces them, losing changes to them, **N** only adds those missing, Esc cancels |
-| **F** | [format the card](#formatting-the-card-f) |
-| **C** | look at the card again, put in or changed since; also on the drives' page. It may be another card, with other disks under the running system, so the machine may have to start again. Cards are better changed [with the power off](storage.md#the-sd-card) |
-| Esc | back to the menu |
+- **Rename to**: type the new name (up to 8 letters and digits), Return. A
+  disk in a drive stays there under the new name, and the drive sets naming
+  it are changed to match.
+- **Delete it**: the disk and everything on it, after **Y**. A disk in a
+  drive is taken out first; drive sets naming it leave it out from then on.
+  Deleting a disk the system is using is like pulling out a floppy: the
+  system reports errors on that drive until another disk is put in.
+- **Write protection**: as the notch of a real floppy (the TRS-80's DMK
+  images only).
+- **Blank disk's format** and **New blank disk**: type a name, Return. A
+  large one takes a while; it shows how far it is.
 
-Deleting a disk the system is using is like pulling out a floppy: the
-system reports errors on that drive until another disk is put in.
+What is done to the disks is done at once and stays, saved or not.
 
-## Formatting the card (F)
+## The card
 
-**F** on the [Disks page](#the-disks-page), for a new card or one the
-firmware cannot read ("no FAT file system"). **Everything on the card is
-lost**, not only the machine's disks, so it asks you to type `FORMAT` and
-Return first (Esc or anything else leaves the card alone). A running
-machine is stopped when the menu closes.
+**The card >** says what was found (**SD card**), and has:
+
+- **Install the built-in disks**: the machine's own disks put on the card;
+  those on the card already are kept.
+- **Format the card**: see [below](#formatting-the-card).
+- **Look at the card again**: after a card was put in or changed. It may be
+  another card, with other disks under the running system, so the machine
+  may have to start again. Cards are better changed [with the power
+  off](storage.md#the-sd-card).
+
+## Formatting the card
+
+For a new card or one the firmware cannot read ("no FAT file system").
+**Everything on the card is lost**, not only the machine's disks, so it
+asks first (**Y**; anything else leaves the card alone). A running machine
+starts again when set-up closes.
 
 The format follows the card's size: up to 2 GB FAT16 (FAT12 on the
 smallest), FAT32 above it (4 KB clusters below 4 GB, 32 KB up to 64 GB,
@@ -75,14 +74,18 @@ smallest), FAT32 above it (4 KB clusters below 4 GB, 32 KB up to 64 GB,
 (64 KB up to 2 GB), as the SD Association lays cards out.
 Cards over 32 GB get FAT32 rather than exFAT, which the firmware does not
 read; PCs read FAT32 cards of any size. A large card takes up to a
-minute; the panel shows how far it is. Then **I** puts the built-in disks
-on it.
+minute; it shows how far it is. Then **Install the built-in disks** puts
+the machine's disks on it.
 
 ## Drive sets
 
-The Set row above the first drive steps through named sets of disks, each
-filling in every drive; Return puts them in. It shows the set the drives
-match.
+The **Set** row above the first drive steps through named sets of disks,
+each filling in every drive; Return puts them in. It shows the set the
+drives match, or `modified` once they are changed: Return then saves them
+over it, after **Y**. **Save as new set** saves the drives under a new name
+(up to 8 letters and digits; it asks before replacing a set of that name),
+**Remove the set** takes the set shown off the card (after **Y**; its disks
+stay).
 
 Sets are files in the machine's directory on the card, `SETS/NAME.SET`, one
 line a drive as in `DRIVES.CFG` (the drive's name, `=`, the image's name
@@ -94,7 +97,8 @@ B=CPM32
 E=HD8
 ```
 
-Drives left out are empty; a disk not on the card is left out (the panel
-says how many). A machine's built-in disks may come with sets of their own,
-written when they are installed if they are missing; after that they are
-yours to change or remove. At most 16 sets.
+Drives left out are empty; a disk not on the card is left out (the Set row
+says how many). A machine with ROMs keeps them in its sets too, as
+`ROM.<SLOT>=` lines. A machine's built-in disks may come with sets of their
+own, written when they are installed if they are missing; after that they
+are yours to change or remove. At most 16 sets.

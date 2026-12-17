@@ -2,8 +2,8 @@
 
 A machine is a firmware of its own on the [platform](../platform/index.md):
 an emulated computer that has the board's display, keyboard, SD card and
-sound as its hardware, and the platform's start screen, menu, drives panel,
-ROM panel and firmware update around it. The [TRS-80](../trs80/overview.md)
+sound as its hardware, and the platform's start screen, set-up (its Storage
+tab for the drives and ROMs) and firmware update around it. The [TRS-80](../trs80/overview.md)
 is one; `demobox` ([Building from source](building.md#demobox)) is the
 shortest example, a made-up machine with nothing of a real one in it, to
 copy from. The Z80 CP/M machine came first and is built differently: it
@@ -18,7 +18,7 @@ has SET-UP and a start screen of its own, not the shell (see
 | its picture | the machine's library, `src/gfx` | its video memory as scanlines, through the guest composers | [Displays: graphics for machines](../platform/displays.md#graphics-for-machines) |
 | its disks | `drives_init` | the directory on the card, the formats, the drives | [A program's disks and ROMs](building.md#a-programs-disks-and-roms) |
 | its ROMs | `romslots` | the slots, their default files | [A program's disks and ROMs](building.md#a-programs-disks-and-roms), [ROMs](../platform/roms.md) |
-| the shell | `shell_machine_t` | the start screen, the menu, the drives and ROM panels, reset and cold boot | [A machine in the shell](building.md#a-machine-in-the-shell) |
+| the shell | `shell_machine_t` | the start screen, the card, the ROMs' screen, reset and cold boot; its drives and ROMs on set-up's Storage tab | [A machine in the shell](building.md#a-machine-in-the-shell) |
 | its settings | `bios_config_t` (`src/bios-ui`) | set-up's Machine tab, kept in the settings store every firmware shares, in a section of its own | [A machine in the shell](building.md#a-machine-in-the-shell) |
 | its sound | `src/sound/speaker.h` | a speaker or a small DAC, as samples | [A machine's speaker](building.md#a-machines-speaker) |
 | the program | `apps/<name>/` | `main.c`: `system_start`, the main loop, the board | [A program's start-up](building.md#a-programs-start-up) |

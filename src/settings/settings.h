@@ -264,13 +264,9 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_USB_LOG_SD 1 // appended to the SD card's USBLOG.TXT (src/system/usblog.c)
 
 // The settings, in settings_t order, with the values each can take (the
-// first choice need not be the default), their names and the SET-UP page
-// they were on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
-// settings_main_field's order), one of its panels, or none: the set-up
-// frame's (bd o62.5), whose widgets show them. The terminal's SET-UP page
-// and panels are gone (bd o62.5.3): the pages only group the fields now.
+// first choice need not be the default) and their names. The set-up frame's
+// widgets show them now (bd o62.5); the old SET-UP page and panels are gone.
 #define SETTINGS_FIELDS 31
-#define SETTINGS_MAIN_FIELDS (3 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
 
 // Choice lists that the set-up frame's widgets show too (the terminal's,
@@ -300,29 +296,17 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_CHOICES_SPEED 8, {SETTINGS_SPEED_FREE, 2, 4, 6, 8, 10, 12, 15}, \
 	{"free running", "2 MHz", "4 MHz", "6 MHz", "8 MHz", "10 MHz", "12 MHz", "15 MHz"}
 
-#define SETTINGS_PAGE_MAIN 0
-// 1 was the Clock and sound panel's.
-#define SETTINGS_PAGE_NONE 2  // kept, not shown (display_was)
-#define SETTINGS_PAGE_PRINTER 3 // the Printer panel's (gone: the Line tab's)
-#define SETTINGS_PAGE_TELNET 4  // the Telnet panel's (gone: the Line tab's and the call window's)
-#define SETTINGS_PAGE_BIOS 5    // the set-up frame's (its widgets'), on no page of SET-UP's
-
 typedef struct {
 	const char *name;
 	uint8_t n_choices;
 	uint8_t values[SETTINGS_MAX_CHOICES];
 	const char *labels[SETTINGS_MAX_CHOICES];
-	uint8_t page; // SETTINGS_PAGE_*
 } settings_field_t;
 
 // What a field shows for value: "" for none of its choices.
 const char *settings_field_label(const settings_field_t *f, uint8_t value);
 
 extern const settings_field_t settings_fields[SETTINGS_FIELDS];
-
-// The field shown on SET-UP's row (< SETTINGS_MAIN_FIELDS): the line's,
-// the Port first (WIFI_MODEM), Flow control under Data/parity/stop.
-unsigned settings_main_field(unsigned row);
 
 // A field's value in s (i < SETTINGS_FIELDS).
 static inline uint8_t *settings_field(settings_t *s, unsigned i) {

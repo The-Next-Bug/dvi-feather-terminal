@@ -12,12 +12,13 @@
 // The fixed disk counts how often the machine was started from it, the
 // floppy keeps notes typed on the keyboard, the last NOTES of them. So a
 // disk changed, a reset, a cold boot and the machine standing still under
-// the menu all show. A key typed clicks, a note written plays a short tune.
+// set-up all show. A key typed clicks, a note written plays a short tune.
 //
 // Portable C, host-tested (test_demobox); main.c is the board's side.
 
 #include <stdint.h>
 
+#include "bios.h"
 #include "drives.h"
 #include "gfx.h"
 #include "hidkeys.h"
@@ -34,6 +35,10 @@ enum { DEMOBOX_UNIT_FLOPPY = 0, DEMOBOX_UNIT_HARD = 0x80 };
 
 extern const drives_config_t demobox_disks;   // for drives_init
 extern const shell_machine_t demobox_machine; // for shell_config_t
+// Its set-up (shell_config_t's bios, bd o62.12.1): the platform's widgets,
+// the Storage tab (its drives and ROMs) and the Machine tab (reset, cold
+// boot). Nothing of its own is saved: the store gets the platform's sections.
+extern const bios_config_t demobox_bios;
 
 // Switch it on: once its ROMs are loaded (romslots_load). clock_us: the platform's clock.
 void demobox_start(uint64_t (*clock_us)(void));

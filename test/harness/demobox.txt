@@ -1,6 +1,7 @@
 # The demo machine (apps/demobox) as its user meets it: its ROMs from a USB
-# stick to an empty card, then the machine, its notes, the menu, a reset and
-# a cold boot, a restart. Run by ctest; the guide has some of its pictures.
+# stick to an empty card through set-up's Storage tab, then the machine, its
+# notes, set-up over it, a reset and a cold boot from the Machine tab, another
+# ROM picked, a restart. Run by ctest; the guide has some of its pictures.
 machine demobox
 card
 disk A ONE 160
@@ -10,27 +11,39 @@ expect "The machine starts in 10 s."
 shot demobox-start
 key return
 expect "The machine cannot start without its ROMs."
+expect " B  set-up: its Storage tab installs the disks and ROMs, picks and copies ROMs"
+absent " M  "
 shot demobox-no-rom
 
-# The ROMs, from a stick put in now
-key m
+# The ROMs, from a stick put in now, on set-up's Storage tab (nothing is
+# saved on a new board: it says so)
+key b
+expect "No settings saved yet"
+key tab
+key tab
+key tab
+expect " Storage "
 expect "missing"
-key c
-expect "No USB stick: plug one in"
 stick BOX11.ROM=ROMS/BOX11.ROM OPTION.ROM=ROMS/OPTION.ROM
-wait "ROMS" 100
+key up
+key up
 key return
+expect "ROMs from a USB stick"
+expect "On the stick             [ROMS/]"
 key return
-expect "Copied BOX11.ROM to /DEMOBOX on the card"
-expect "USB stick mounted"
+key right
+expect "On the stick             [BOX11.ROM"
+key return
+expect "Copied BOX11.ROM to /DEMOBOX on the card."
 shot demobox-copy
-key down
+key right
+expect "On the stick             [OPTION.ROM"
 key return
 expect "Copied OPTION.ROM"
 unplug
 key esc
-expect "8000-87FF"
-key esc
+key f10
+absent "demobox set-up"
 
 # It runs, and keeps its note on the disk
 expect "from its ROM, version 1.1."
@@ -52,27 +65,59 @@ type "not yet written"
 run 2000
 shot demobox
 
-# The menu: time stands still under it, and it is silent
+# Set-up over it: time stands still under it, and it is silent; the
+# Machine tab resets it, or boots it cold
 hold ctrl+alt+del 2100
 silence 500
-expect "The machine stands still"
-shot demobox-menu
-key w
+expect "demobox set-up"
+key tab
+key tab
+key tab
+key tab
+expect "Reset the machine"
+shot demobox-setup
+key return
+expect "Done: the machine resets when set-up closes."
+key esc
+absent "demobox set-up"
 expect "Resets since the cold boot: 1; cold boots: 1"
 expect "NOT YET WRITTEN"
 hold ctrl+alt+del 2100
-key c
+key tab
+key tab
+key tab
+key tab
+key down
+key return
+expect "Done: the machine boots cold when set-up closes."
+key esc
 expect "Resets since the cold boot: 0; cold boots: 2"
 absent "NOT YET WRITTEN"
 expect "HELLO, FROM THE HOST."
 
-# The ROM panel: another version
+# The ROM rows: the main slot's file; then the Exit tab's restart
 hold ctrl+alt+del 2100
-key m
-expect "DEMOBOX"
+key tab
+key tab
+key tab
+expect "BOX11.ROM"
 shot demobox-roms
+key up
+key up
+key up
+key return
+expect "Rename to"
+shot demobox-disks
 key esc
-key r
+key shift+tab
+key shift+tab
+key shift+tab
+key shift+tab
+expect "Restart the board"
+key down
+key down
+key down
+key return
 
 # After the restart the card is as it was
 expect "The machine starts in"

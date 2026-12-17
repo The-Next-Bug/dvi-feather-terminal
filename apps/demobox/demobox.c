@@ -3,8 +3,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bios_store.h"
+#include "bios_widgets.h"
+#include "dvt_macros.h"
 #include "font.h"
 #include "runner.h"
+#include "w_storage.h"
 
 // ---- its ROMs, rom_gen.py's: the main one where it starts, and option
 // ROMs, looked for through the rest of their address space as a PC does
@@ -412,7 +416,7 @@ static void boot(void) {
 	snprintf(text, sizeof text, "Resets since the cold boot: %lu; cold boots: %lu", (unsigned long)resets,
 		(unsigned long)cold_boots);
 	put_line(1, STARTS_ROW, text, TEXT);
-	put_line(1, HELP_ROW, "Type a note, Return writes it on the floppy. Ctrl+Alt+Del for 2 s: the menu.", DIM);
+	put_line(1, HELP_ROW, "Type a note, Return writes it on the floppy. Ctrl+Alt+Del for 2 s: set-up.", DIM);
 	hard_start();
 	notes_read();
 	draw_note();
@@ -467,4 +471,45 @@ const shell_machine_t demobox_machine = {
 	.reset = reset,
 	.cold_boot = cold_boot,
 	.roms = &roms,
+};
+
+// ---- its set-up (bd o62.12.1): the platform's widgets, the Storage tab for
+// its drives and ROMs, and its reset and cold boot on the Machine tab. It
+// has no settings of its own, so no section of its own either.
+
+enum { ACTION_RESET, ACTION_COLD_BOOT };
+
+static const bios_field_t machine_fields[] = {
+	{.kind = BIOS_FIELD_ACTION, .name = "Reset the machine", .id = ACTION_RESET,
+		.help = "As its reset button, when set-up closes: a note being typed stays."},
+	{.kind = BIOS_FIELD_ACTION, .name = "Cold boot", .id = ACTION_COLD_BOOT,
+		.help = "As from power-on, its ROMs loaded again, when set-up closes."},
+};
+
+static void machine_action(bios_t *b, const bios_widget_t *w, uint8_t id) {
+	(void)w;
+	bios_after(b, id == ACTION_COLD_BOOT ? BIOS_AFTER_COLD_BOOT : BIOS_AFTER_RESET);
+	bios_message(b, id == ACTION_COLD_BOOT ? "Done: the machine boots cold when set-up closes."
+		: "Done: the machine resets when set-up closes.");
+}
+
+static const bios_widget_t machine_widget = {
+	.title = "The demo machine",
+	.tab = BIOS_TAB_MACHINE,
+	.pane = {.fields = machine_fields, .n = COUNT(machine_fields)},
+	.action = machine_action,
+};
+
+static const bios_widget_t *const widgets[] = {
+	BIOS_PLATFORM_WIDGETS,
+	&bios_storage_widget, // its drives and ROMs (the shell's card)
+	&machine_widget,
+};
+
+const bios_config_t demobox_bios = {
+	.title = "demobox set-up",
+	.widgets = widgets,
+	.n = COUNT(widgets),
+	.save = bios_store_bound_save,
+	.clear_all = true,
 };

@@ -382,7 +382,7 @@ static void mode_box_draw(unsigned seconds) {
 	mode_box_clear();
 	screen_frame(&screen, MODE_BOX_TOP, MODE_BOX_ROWS, "Video mode", PALETTE_TEXT, PALETTE_BACKGROUND,
 		settings_colors(&settings).status_bg);
-	snprintf(text, sizeof text, " %s: a key keeps it until a restart, M or F1-F6 tries another.",
+	snprintf(text, sizeof text, " %s: a key keeps it until a restart; M, F1-F6: another.",
 		mode_text(mode, sizeof mode));
 	screen_puts(&screen, PANEL_LEFT, MODE_BOX_TOP + 1, text, PALETTE_TEXT, PALETTE_BACKGROUND);
 	snprintf(text, sizeof text, " Back to the last one in %u s.", seconds);

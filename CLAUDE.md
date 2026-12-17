@@ -273,8 +273,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the old one-page layout byte for byte (older firmware reads it); text
   blocks (printer target, telnet host/type) sit at the page's end; page 1
   (WIFI_MODEM builds, 512-byte record) holds the network and SSH texts.
-  The pages (`settings_field_t.page`, `main_rows`) only group the fields
-  now: the terminal's SET-UP page and panels are gone (bd o62.5.3); a
+  The terminal's SET-UP page and panels are gone (bd o62.5.3), and with
+  them the fields' page grouping (o62.12.1); a
   choice list set-up's widgets show too is a `SETTINGS_CHOICES_*` macro in
   settings.h. The terminal reads every row from the DVTB store at start
   (its line by `BIOS_MOVED_LINE`, its own by `terminal_bios_to_settings`)
@@ -329,9 +329,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   Ctrl+Alt+Del held 2 s). Panels share the key decoder (bios-ui's
   `bios_keys.c`, still named `panel_keys_*`) and `src/ui/panel.c`'s row
   drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
-  asks (the shell's keys), Tab to a host; `panelrows.c` is a whole list of rows with its keys (new
-  panels use it). The rules for set-up screens (flash written only by the
-  main page's save) are at the top of `panel.h`, bd c0e.12.
+  asks (the shell's keys), Tab to a host. The rules for set-up screens
+  (flash written only by the frame's save) are at the top of `bios.h`.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
   "Hardware constraints" below. Debug with SET-UP's USB log setting
   (0:/USBLOG.TXT gets usbkbd's events and TinyUSB's TU_LOG1 lines, so a
@@ -378,7 +377,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   8's format numbers), with its drives as slots: label (the key in
   DRIVES.CFG and the sets), formats taken, the machine's unit number,
   fixed or not; `diskcard` is the card they are on (one FATFS; the CP/M machine's
-  and the shell's); `drivepanel` is every program's mount panel,
+  and the shell's); `drivepanel` is the drives' logic under the Storage tab (its own screen
+  only the tests' and docgen's now),
   with hooks (`drivepanel_program_t`) for its built-in disks and formatting
   the card. Callers ask for sectors by track, side, number and
   attributes, never file offsets (a richer image may come behind them).
@@ -418,24 +418,20 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the guest starts, let go only before an update's commit or a restart;
   its ROMs are loaded then, and it does not start without those it needs
   (`SHELL_ROMS`).
-  Run the machine only when `shell_poll` returned `SHELL_GUEST`. A
-  program's settings (V) are a table for `src/ui/optionpanel.c`, kept in a
-  `system_record_t` of its own (append-only as the terminal's); rows the
-  terminal has too point at `settings_fields`, so a choice added there must be
-  looked at for `without`.
+  Run the machine only when `shell_poll` returned `SHELL_GUEST`. The
+  menu (only with `bios_in_menu`: the TRS-80's) has B, W, C, a page, U, R;
+  otherwise the escape opens set-up, and a machine's drives and ROMs are its
+  Storage tab's (the old option, drive and ROM panels went, bd o62.12.1).
   A program's own page (`shell_page_t`, the TRS-80's keyboard on K) covers
   every row above the status line and has the raw key events, Esc too;
-  F12 or Pause goes back to the menu. Its own panels (`shell_panel_t`;
-  no firmware has one since the TRS-80's P and N went, bd o62.8.4) decode
-  their bytes; what they change outside `options` the shell tracks through
-  `changed` and `put_back`. The TRS-80's line, printer and network are
+  F12 or Pause goes back to the menu. The TRS-80's line, printer and network are
   set-up's Line tab's (`BIOS_MOVED_LINE`, its use in TRS80_M4 03, bd
   o62.8.4), taken into use when the frame closes (`shell_config_t.bios_closed`);
   its old record (`model4_settings`) is only read, for the use on upgrade.
-- **Saving settings** (rules at the top of `panel.h`, bd c0e.12.3): only the
-  main page writes flash, the set-up frame or the shell's menu, by F10 or
-  S; left with changes it asks. So a network joined from a panel goes by the
-  settings as edited, saved or not, never by `settings`. The terminal's call
+- **Saving settings** (rules at the top of `bios.h`, bd c0e.12.3): only the
+  set-up frame writes flash, by F10 or its Exit tab; left with changes it
+  asks. So a network joined from a sub-pane goes by the settings as edited,
+  saved or not, never by `settings`. The terminal's call
   window (F11) is a dialog (`bios_dialog_open`): what is typed there is for
   that call only, never saved.
 - **SET-UP's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
@@ -466,8 +462,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   composes as `video.c` does (change both); docgen uses it too.
 - **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
   ROMs by slot (default file and address, size, needed), the user's
-  choices in ROMS.CFG on the card, never in flash; `rompanel` changes them,
-  its `rombrowser` copies ROM files from a USB stick (never disk images).
+  choices in ROMS.CFG on the card, never in flash; set-up's Storage tab
+  (`w_storage.c`) changes them and copies ROM files from a USB stick
+  (never disk images).
   A short file is padded (FFh), a long one runs on into later addresses,
   later slots win; a slot has a named file or none, never one found by
   its checksum (user, 2026-12-13).
@@ -485,7 +482,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **WiFi modem** (`WIFI_MODEM`, frankless only; requires PSRAM_BANKS):
   `src/modem/` (start-up, carrier, firmware container and ESP flashing),
   `src/system/wifimodem.c` (the board's modem for every program: start-up,
-  set-up's WiFi network page's work and the TRS-80's Modem panel, ZIMODEM.ZMI;
+  set-up's WiFi network page's work, ZIMODEM.ZMI;
   the terminal and the TRS-80 share it), `apps/terminal/modem_glue.c` (HWINFO); while it owns the line
   (`modem_owns_line`) nothing else may use the UART. Guide:
   `terminal/wifi-modem.md`, its wiring `platform/wifi-modem.md`; design notes in `docs/ideas/`. Zimodem

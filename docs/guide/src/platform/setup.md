@@ -44,7 +44,7 @@ A tab with nothing on it for the firmware or the board is left out.
 | Display | the [display mode](displays.md#changing-the-display-mode), the colors and palette, [blank after](displays.md#screen-blanking), the status line: shown, hidden, or one of the firmware's debug lines |
 | Clock & Sound | the date and time, set at once (the clock chip too, where the board has one), and the status line's clock: 24 h, 12 h or off, the seconds, the date. On a board with a DAC, the bell's level, the sound chip's, whether the DAC is fitted, and the sound chip's stereo layout; a new level beeps |
 | Line | the serial line, the WiFi modem and the printer (see [below](#the-line-tab)) |
-| Storage | a machine's drives, its ROMs and sets of them, the disks on the card and the card itself ([the drives panel](drives.md) and [the ROM panel](roms.md) in one); see [below](#the-storage-tab) |
+| Storage | a machine's drives, its ROMs and sets of them, the disks on the card and the card itself ([drives and disks](drives.md), [ROMs](roms.md)); see [below](#the-storage-tab) |
 | Machine | the firmware's own settings |
 | Diagnostics | the USB log (`USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log)), the hardware found |
 | Exit | save and leave, leave without saving, the defaults, restart the board, **Clear all saved settings**, [update the firmware](firmware-update.md); a firmware's own actions (the terminal's demo screen) |
@@ -94,9 +94,8 @@ sub-page shows it not started, and its actions say so.
 
 ## The Storage tab
 
-The jobs of [the drives panel](drives.md) and the ROM panel, on rows. The
-terminal (in both modes) and the TRS-80 change their drives and ROMs only
-here; their menus no longer have the old panels.
+A machine's [drives and disks](drives.md) and its [ROMs](roms.md), on rows.
+Every firmware with drives or ROMs changes them only here.
 
 | Row | |
 |---|---|
@@ -107,7 +106,7 @@ here; their menus no longer have the old panels.
 | Remove the set | the set shown off the card, after **Y**; its disks stay |
 | Disks on the card > | **Disk** (Left and Right pick one; the drive it is in is shown), its format, **Rename to** (type the new name, Return), **Delete it** (after **Y**; a drive it is in is left empty), **Write protection** (the TRS-80's DMK images only), **Blank disk's format** and **New blank disk** (type a name, Return) |
 | ROMs from a USB stick > | a machine with ROMs only: ROM files copied from a stick to the card |
-| The card > | **SD card** (what was found), **Install the built-in disks** (those on the card already are kept), **Format the card** (after **Y**: everything on it goes; see [Formatting the card](drives.md#formatting-the-card-f)), **Look at the card again** (after a card was put in or changed) |
+| The card > | **SD card** (what was found), **Install the built-in disks** (those on the card already are kept), **Format the card** (after **Y**: everything on it goes; see [Formatting the card](drives.md#formatting-the-card)), **Look at the card again** (after a card was put in or changed) |
 
 **Return** on a Set, Drive or ROM row, or **F10**, puts every pick in.
 Leaving with **Esc** asks first, and **N** puts the picks back as they were.

@@ -40,7 +40,7 @@ power is better off](start.md)). The start screen's `SD card` line says what was
 
 A large card takes some seconds; set-up shows how far it is. It then says
 `Formatted`, and the card is ready for the next step. [Formatting the
-card](../platform/drives.md#formatting-the-card-f) has the details of the format.
+card](../platform/drives.md#formatting-the-card) has the details of the format.
 
 ## 3. Install the built-in disks
 

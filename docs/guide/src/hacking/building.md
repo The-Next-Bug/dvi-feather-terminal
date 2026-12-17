@@ -131,10 +131,11 @@ sector, and its format is told by its size, so no two formats may have
 the same size. Mounting, new and renamed images, `DRIVES.CFG` and the
 drive sets then work in that directory as they do in `/DISKS80`.
 
-The mount panel (`src/ui/drivepanel.h`) is the same for every program:
-its keys are on [The drives panel](../platform/drives.md). It offers each drive the images it takes, and after a change
+The drives' logic (`src/ui/drivepanel.h`) is the same for every program,
+under set-up's Storage tab (`src/ui/w_storage.c`; its keys are on [Drives
+and disks](../platform/drives.md)). It offers each drive the images it takes, and after a change
 to a fixed drive tells the program to restart the machine. A program with
-built-in disks gives the panel hooks to install them and to format the card
+built-in disks gives it hooks to install them and to format the card
 (`drivepanel_program_t`; the CP/M machine's are in `src/ui/cpmboot.c`,
 those for the card in `src/disks/diskcard.c`).
 
@@ -146,13 +147,13 @@ decides what to do.
 
 Disks can be built in, compressed in flash: `src/disks/diskimg_gen.py --list`
 makes the table, `diskimg_install_all` (`src/disks/diskimg.h`) writes them to
-the card, and two hooks of the mount panel (`builtin`, `install`) give it
-its **I**.
+the card, and two hooks of the drives' logic (`builtin`, `install`) give the
+Storage tab its **Install the built-in disks**.
 
 Or the description says that the images are DMKs (`.dmk`), which keep each
 track as a floppy controller writes it. Then the header tells an image's
-tracks and sides, the geometries are the blank disks the panel can make,
-the panel's **W** sets and takes off the image's write protection, and the
+tracks and sides, the geometries are the blank disks the Storage tab can make,
+its **Write protection** row sets and takes off the image's, and the
 machine's controller reads and writes pieces of a track itself
 (`drives_dmk_read`). An image whose file ends before its last track, as
 some emulators make them, is not mounted: `tools/trs80disk.py convert`
@@ -164,8 +165,8 @@ card, in the program's directory. The machine describes its ROM slots
 file it has by default (or none), whether the machine needs it, and
 whether it starts off. It gives the memory that stands for the address
 space ROMs can be in, and `romslots_load` fills it. The user may pick
-another file or none, another address, or turn a slot off, in the [ROM
-panel](../platform/roms.md#the-rom-panel). Only the file a slot names is loaded, none is ever
+another file or none, or turn a slot off, on the Storage tab's [ROM
+rows](../platform/roms.md#the-rom-rows). Only the file a slot names is loaded, none is ever
 looked for; the ROMs a machine knows for a slot by size and CRC-32
 (`src/disks/romfile.h`) only tell the user what a file is.
 
@@ -186,28 +187,25 @@ address (hex) it has its own; a slot that is off has `OFF`. Without
 ### A machine in the shell
 
 A program whose guest is an emulated machine with disks gives the shell
-(`src/ui/shell.h`) a `shell_machine_t`: the mount panel's titles and
-built-in disks, and the functions that reset the machine and, if that is
-something else, start it as from power-on. The SD card is then the
-shell's. It mounts the card, and the drives as saved, just before the
-guest starts, keeps it mounted while the machine runs, and flushes what
-the machine wrote. The escape's menu has more entries:
+(`src/ui/shell.h`) a `shell_machine_t`: its built-in disks, and the
+functions that reset the machine and, if that is something else, start it
+as from power-on. The SD card is then the shell's. It mounts the card, and
+the drives as saved, just before the guest starts, keeps it mounted while
+the machine runs, and flushes what the machine wrote. The drives and ROMs
+are set-up's Storage tab's (`bios_storage_widget`, `src/ui/w_storage.h`),
+given in the program's `bios_config_t`. The escape's menu has:
 
 | Key | Does |
 |---|---|
-| **D** | the mount panel: the disks on the drives, new, renamed and deleted ones, formatting the card |
 | **B** | the set-up frame (`bios`, a `bios_config_t`, with `bios_in_menu`: the TRS-80's) |
-| **V** | the program's old settings panel (only where it has rows on it: `options`, an `optionpanel_program_t`) |
-| **M** | the [ROM panel](../platform/roms.md#the-rom-panel) (only where the program has ROM slots) |
 | **W** | resets the machine |
 | **C** | a cold boot (only where the program has one) |
-| **F10**, **S** | saves the settings and goes back to the guest (with **V**) |
 | **U** | the firmware update |
 | **R** | restarts the board |
 
-The boards have no card detect: after a card was put in or changed, **C** in
-the mount panel looks at it again. For a machine without drives the ROM panel
-and the firmware update do when they are opened.
+A program without `bios_in_menu` (demobox) opens set-up instead of the menu,
+and its reset and cold boot are rows of its own on the Machine tab
+(`bios_after`).
 
 For a machine whose keyboard has no such keys (`hot_keys`; the TRS-80)
 F11 is the reset and F12 or Pause the menu, without the escape.
@@ -229,25 +227,12 @@ every row but the status line, feeding it its key bytes from the main loop
 call window, a widget's rows in a box (`bios_dialog_open`,
 `setupflow_config_t.call`).
 
-A program's old settings (`src/ui/optionpanel.h`, for a guest without disks too)
-are a table of choices and a byte for each, which it keeps in a record of its
-own (`system_record_t`). A choice is in effect at once; the one that is the
-video mode changes with Return and is kept only by a key. A row the terminal
-has too points at its entry in `settings_fields`, without the choices the
-program does not take, so that names and choices cannot differ. The menu
-saves, as set-up does: after changes it says `not saved yet`, and
-leaving it, also by **W** or **C**, asks `Save the changes?`. **N** puts them
-back.
+The rules every set-up screen keeps, whatever the firmware, are at the top
+of `src/bios-ui/bios.h`.
 
-Such a screen is a list of rows (`src/ui/panelrows.h`): the program says what
-each row is (a choice, a text, a secret, an action, or one of its own), and
-the list moves the selection, steps and types the values, and draws them.
-The TRS-80's panels are made of the same rows. The rules every
-set-up screen keeps, whatever the firmware, are at the top of `src/ui/panel.h`.
-
-A new disk in a fixed drive (a hard disk), **C** in the mount panel with one mounted,
-replaced built-in disks and a formatted card all need the machine to start
-again: the menu says so, and resets it when it closes. Before an update is
+A new disk in a fixed drive (a hard disk), the card looked at again with one
+mounted, replaced built-in disks and a formatted card all need the machine
+to start again: set-up says so, and resets it when it closes. Before an update is
 installed or the board restarts, everything written is flushed, the disks
 are closed and the card unmounted. Leaving the update without installing
 leaves the disks as they were.
@@ -258,11 +243,12 @@ guest starts. While the file of a needed one, or one the user picked, is
 not on the card, the machine does not start: a screen says what is
 missing, and which versions of it are known, with their sizes and CRC-32s.
 (A slot that may be empty is, if only its default file is missing.) **C** or **Return**
-there looks at the card again, **M** opens the ROM panel, **U** is the
+there looks at the card again, **B** opens set-up (its Storage tab picks
+and copies ROMs), **U** is the
 firmware update and **R** restarts the board. Once started, the machine
 no longer needs the ROM files: a card changed later may lack them.
 
-The machine stands still while the menu or a panel is open: the program
+The machine stands still while the menu or set-up is open: the program
 runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
 `src/disks/diskcard.c`, which the CP/M machine uses too;
 `diskcard_problem` says why there is none. The shell knows the board only
@@ -290,10 +276,10 @@ clock starts again at 0 needs to do nothing; one that is reset sets the
 level back to 0 itself. On a board without a DAC the same calls do
 nothing audible and need no `#if`. `demobox` is the example.
 
-### The ROM panel
+### The ROMs' user side
 
-The user's side of the ROM slots, the panel and copying ROMs from a USB
-stick, is the platform's [ROMs](../platform/roms.md) page.
+The user's side of the ROM slots, the Storage tab's ROM rows and copying ROMs
+from a USB stick, is the platform's [ROMs](../platform/roms.md) page.
 
 ### keyview
 
@@ -391,12 +377,11 @@ shell (`src/ui/shell.c`, with the board behind it in
 `src/system/shell_board.c`), which keyview and gfxtest share and any
 program with a guest can use: the program gives its titles, the guest's
 key handler, what to draw when the guest starts, and what to do when the
-menu or a panel covers some of the guest's rows (keyview keeps them
+menu or set-up covers some of the guest's rows (keyview keeps them
 and puts them back; gfxtest shows them as text rows over its picture),
 and, if it has one, how to show its logo first (`logo` and `logo_end`;
-the TRS-80 shows the terminal's with `video_splash`), and panels of its
-own in the menu (`shell_panel_t`, with `changed` and `put_back` for what
-they change: the TRS-80's serial port and WiFi modem).
+the TRS-80 shows the terminal's with `video_splash`), and a page of its own
+in the menu (`shell_page_t`: the TRS-80's keyboard).
 For an emulated machine with disks it does more:
 [A machine in the shell](#a-machine-in-the-shell).
 
@@ -462,7 +447,8 @@ PROGRAMS=demobox scripts/build.sh
 
 writes `demobox.uf2` and, in `build/<target>/demobox-roms`, its ROMs.
 It needs `BOX11.ROM` in a directory `/DEMOBOX` on the SD card; any of them
-can be picked in the ROM panel once they are there:
+can be picked on set-up's Storage tab once they are there (its **ROMs from
+a USB stick** copies them from a stick):
 
 | File | |
 |---|---|
@@ -479,7 +465,8 @@ addresses; the main one moved away from 8000h, or another kind of file
 there, leaves the machine without a program, which it says.
 
 It has a floppy drive (A, 160 KB) and a hard disk (HD0, 5 MB), both empty
-at first: **D** in the menu, then **N** on the Disks page, makes disks.
+at first: **Disks on the card >** on set-up's Storage tab makes disks
+(**Ctrl+Alt+Del** held for 2 seconds opens set-up).
 Its screen, as the [harness](tests.md#a-machine-run-by-a-script) draws it:
 
 ![The demo machine](../images/generated/demobox.png)
@@ -489,7 +476,7 @@ It shows:
 - the first lines of its ROM, and the option ROM's line with the address it
   was found at;
 - how long it has run since the last reset (the time stands still under
-  the menu), and the resets and cold boots. A reset keeps a note being
+  set-up), and the resets and cold boots (the Machine tab's rows). A reset keeps a note being
   typed, a cold boot does not;
 - how often it was started from the disk in HD0, counted on that disk.
   Changing that disk resets the machine;
@@ -499,14 +486,15 @@ It shows:
 
 On a board with a DAC its [speaker](#a-machines-speaker) clicks for each
 character typed and plays four notes when a note is written. They stop
-under the menu and go on after it; a reset ends them.
+under set-up and go on after it; a reset ends them.
 
 The bottom line has the ROM and its file, core 1's longest line and late
 lines as in gfxtest, the part of core 0's time the sound takes (with a
 DAC), and how many bytes of core 0's stack have been used so far: 2048 are
 set aside for it, and the 2048 below them are free. It
-starts, updates and has its menu as gfxtest does, uses the terminal's
-saved Display mode, and is not in CI or the release ZIP.
+starts, updates and opens set-up as gfxtest does (with the Storage tab, and
+a Machine tab for the reset and the cold boot), saves to the settings record
+every firmware shares, and is not in CI or the release ZIP.
 
 ### trs80
 

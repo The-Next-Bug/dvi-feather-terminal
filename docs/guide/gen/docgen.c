@@ -39,8 +39,6 @@
 #define TERM_ROWS (SCREEN_ROWS - 1)
 #define STATUS_ROW (SCREEN_ROWS - 1)
 // The rows SET-UP's page had, which the Drives panel's picture keeps.
-#define SETUP_ROWS 20
-#define SETUP_TOP (TERM_ROWS - SETUP_ROWS)
 #define BUILD "v0.11.0"
 
 static const char *out_dir;
@@ -313,16 +311,6 @@ static void cpm_status(void) {
 	draw_status(text);
 }
 
-static void shot_drivepanel(const drivepanel_t *p, const char *name) {
-	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
-		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-	drivepanel_draw(p, &screen, SETUP_TOP + SETUP_ROWS - DRIVEPANEL_ROWS, PALETTE_TEXT, PALETTE_BACKGROUND,
-		colors.status_bg);
-	cpm_status();
-	write_ppm(name, false);
-}
-
 static void panel_keys(drivepanel_t *p, const char *keys, drivepanel_action_t want) {
 	drivepanel_action_t a = DRIVEPANEL_NONE;
 	for (const char *k = keys; *k; ++k) {
@@ -335,16 +323,12 @@ static void panel_keys(drivepanel_t *p, const char *keys, drivepanel_action_t wa
 	}
 }
 
-// The install's picture, part of the way through a large disk.
-static void install_show(const drivepanel_t *p) {
-	if (p->message && strcmp(p->message, "Writing CPM32: 40%") == 0) {
-		shot_drivepanel(p, "card-install.ppm");
-	}
-}
-
+// The start screen on a new card, and once the card is formatted and the
+// built-in disks are on it (through the drives' logic, as set-up's Storage
+// tab does it).
 static void shot_card(void) {
 	static drivepanel_t p;
-	static const drivepanel_progress_t progress = {NULL, install_show};
+	static const drivepanel_progress_t progress = {NULL, NULL};
 	drivepanel_program_t program = cpm_drivepanel;
 	program.card = card_format_text;
 	program.format = card_format;
@@ -358,7 +342,6 @@ static void shot_card(void) {
 
 	drivepanel_open(&p, &program);
 	panel_keys(&p, "fFORMAT", DRIVEPANEL_REDRAW);
-	shot_drivepanel(&p, "card-format.ppm");
 	panel_keys(&p, "\r", DRIVEPANEL_FORMAT);
 	start_cpm();
 	drivepanel_format(&p, &progress);
@@ -368,15 +351,6 @@ static void shot_card(void) {
 		fprintf(stderr, "docgen: the built-in disks: %s\n", p.message);
 		exit(1);
 	}
-	start_cpm();
-	cpmboot_init(&boot_config, 0);
-	shot_drivepanel(&p, "diskspanel.ppm");
-
-	// The CP/M 3 set picked on the Set row.
-	drivepanel_open(&p, &program);
-	panel_keys(&p, "\x1b[A\x1b[C", DRIVEPANEL_REDRAW);
-	shot_drivepanel(&p, "drivepanel.ppm");
-
 	start_cpm();
 	cpmboot_init(&boot_config, 0);
 	cpm_status();

@@ -16,7 +16,7 @@
 - [SD card and USB sticks](platform/storage.md)
 - [The serial port](platform/serial.md)
 - [WiFi modem](platform/wifi-modem.md)
-- [The drives panel](platform/drives.md)
+- [Drives and disks](platform/drives.md)
 - [ROMs](platform/roms.md)
 - [Firmware updates](platform/firmware-update.md)
 - [Troubleshooting](platform/troubleshooting.md)

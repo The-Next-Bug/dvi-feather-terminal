@@ -20,7 +20,7 @@ clock and the sound, is in this part too.
 
 1. Wire an SD card (see [Boards](../start/boards.md)) and put in a card
    with a FAT file system (cards up to 32 GB usually come that way;
-   otherwise the next step can [format it](../platform/drives.md#formatting-the-card-f)).
+   otherwise the next step can [format it](../platform/drives.md#formatting-the-card)).
 2. Press **F12**, then **B** for set-up; on its Machine tab set Mode to
    *CP/M machine* and press **F10**. The board restarts into
    its [start screen](start.md).

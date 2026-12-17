@@ -96,26 +96,10 @@ static void test_text_key(void) {
 	EXPECT(t, "abc");
 }
 
-static void test_step_choice(void) {
-	settings_t v;
-	settings_defaults(&v);
-	unsigned f = offsetof(settings_t, colors);
-	const settings_field_t *it = &settings_fields[f];
-	v.colors = it->values[0];
-	panel_step_value(it, &v.colors, -1);
-	CHECK_EQ(v.colors, it->values[it->n_choices - 1]); // round
-	panel_step_value(it, &v.colors, 1);
-	CHECK_EQ(v.colors, it->values[0]);
-	v.colors = 0xEE; // none of them
-	panel_step_value(it, &v.colors, 1);
-	CHECK_EQ(v.colors, it->values[0]);
-}
-
 int main(void) {
 	RUN(test_cursor_keys);
 	RUN(test_editing_keys);
 	RUN(test_escape);
 	RUN(test_text_key);
-	RUN(test_step_choice);
 	return tests_done();
 }

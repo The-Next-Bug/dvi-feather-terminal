@@ -47,7 +47,7 @@ settings.
   one panel, the built-in disks of each machine installed from flash, ROMs
   and files copied from USB sticks. See
   [SD card and USB sticks](platform/storage.md) and
-  [The drives panel](platform/drives.md).
+  [Drives and disks](platform/drives.md).
 - **Serial port and WiFi modem**: a 3.3 V UART with RTS/CTS, and on the
   Frankless an ESP module running Zimodem on it. See
   [The serial port](platform/serial.md) and [WiFi modem](platform/wifi-modem.md).
@@ -83,7 +83,7 @@ settings.
 - **Getting started**: the boards and flashing.
 - **The platform**: what every firmware on the board shares: the displays
   and the graphics machines draw with, the USB keyboard, the SD card and USB sticks, the serial port and WiFi modem
-  wiring, the drives panel, ROMs, firmware updates, troubleshooting.
+  wiring, drives and disks, ROMs, firmware updates, troubleshooting.
 - **Machines**: the emulated computers, each with its own pages:
   - **The Z80 CP/M machine** (the main firmware): how it starts, SET-UP,
     its console (the terminal), disks, CP/M, a help page for each tool on

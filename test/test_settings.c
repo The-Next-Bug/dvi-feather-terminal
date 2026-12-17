@@ -207,47 +207,6 @@ static void test_clock_settings(void) {
 	CHECK_EQ(out.clock, SETTINGS_CLOCK_12H);
 	CHECK_EQ(out.clock_seconds, 1);
 	CHECK_EQ(out.clock_date, SETTINGS_DATE_SHORT);
-	// Which page each is on: the set-up frame's (bd o62.5), shown by its
-	// widgets, a panel's, none, or SET-UP's own rows, each on one row.
-	static const uint8_t frame_fields[] = {offsetof(settings_t, columns), offsetof(settings_t, colors),
-		offsetof(settings_t, palette), offsetof(settings_t, status_line), offsetof(settings_t, blank_after),
-		offsetof(settings_t, clock), offsetof(settings_t, clock_seconds), offsetof(settings_t, clock_date),
-		offsetof(settings_t, bell), offsetof(settings_t, usb_log), offsetof(settings_t, sound_level),
-		offsetof(settings_t, sound_dac), offsetof(settings_t, sound_stereo), offsetof(settings_t, display),
-		// the terminal widget's (apps/terminal/terminal_bios.c)
-		offsetof(settings_t, backspace), offsetof(settings_t, local_echo), offsetof(settings_t, newline),
-		offsetof(settings_t, mode), offsetof(settings_t, term_type), offsetof(settings_t, charset),
-		offsetof(settings_t, cpu_speed)};
-	unsigned main = 0;
-	for (unsigned f = 0; f < SETTINGS_FIELDS; ++f) {
-		bool frame = memchr(frame_fields, (int)f, sizeof frame_fields) != NULL;
-		bool hidden = f == offsetof(settings_t, display_was);
-		bool printer = f >= offsetof(settings_t, printer) && f <= offsetof(settings_t, printer_idle);
-		bool telnet = f == offsetof(settings_t, telnet) || f == offsetof(settings_t, call_proto);
-		CHECK_EQ(settings_fields[f].page, frame ? SETTINGS_PAGE_BIOS : hidden ? SETTINGS_PAGE_NONE
-			: printer ? SETTINGS_PAGE_PRINTER : telnet ? SETTINGS_PAGE_TELNET : SETTINGS_PAGE_MAIN);
-		hidden = hidden || printer || telnet || frame; // not on SET-UP's rows
-		main += !hidden;
-		// Each main-page field on one row.
-		unsigned rows = 0;
-		for (unsigned row = 0; row < SETTINGS_MAIN_FIELDS; ++row) {
-			rows += settings_main_field(row) == f;
-		}
-		CHECK_EQ(rows, hidden ? 0u : 1u);
-	}
-	CHECK_EQ(main, SETTINGS_MAIN_FIELDS);
-	// The rows' order: the line's settings (the Port first in WIFI_MODEM
-	// builds, which the tests are), Flow control under Data/parity/stop.
-	static const uint8_t order[] = {
-#if WIFI_MODEM
-		offsetof(settings_t, port),
-#endif
-		offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow)};
-	CHECK_EQ(sizeof order, SETTINGS_MAIN_FIELDS);
-	for (unsigned row = 0; row < sizeof order; ++row) {
-		CHECK_EQ(settings_main_field(row), order[row]);
-	}
-	CHECK_EQ(settings_main_field(SETTINGS_MAIN_FIELDS), SETTINGS_FIELDS); // past the rows
 }
 
 // Display (bd cpx.6): the build's default (1024x600 on the host) unless
@@ -300,7 +259,6 @@ static void test_display_setting(void) {
 		CHECK(i < 2 ? !fixed : fixed && strcmp(fixed, f->labels[i]) == 0);
 		CHECK_EQ(out.columns, 132); // kept for a wider mode
 	}
-	CHECK_EQ(f->page, SETTINGS_PAGE_BIOS);
 	// The mode before an unconfirmed change: none unless saved, kept
 	// through a record, not shown.
 	settings_defaults(&in);
@@ -313,7 +271,6 @@ static void test_display_setting(void) {
 	settings_encode(&in, 6, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.display_was, SETTINGS_DISPLAY_NONE);
-	CHECK_EQ(settings_fields[offsetof(settings_t, display_was)].page, SETTINGS_PAGE_NONE);
 }
 
 // Bell: level 3 unless saved; records from before it (15 bytes) get that,
