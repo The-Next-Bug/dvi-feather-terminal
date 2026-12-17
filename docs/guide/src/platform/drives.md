@@ -11,14 +11,13 @@ drive sets, formatting the card).
 
 ## Opening it
 
-**D** in the TRS-80's menu (**F12**). Its start screen has it too when
-there is nothing to start from. With no disks on the card it opens on its
-[Disks page](#the-disks-page). **Esc** goes back to the menu, and the
-machine goes on where it was.
-
-The terminal's CP/M mode has no such panel: its drives are on [set-up's
-Storage tab](setup.md#the-storage-tab) (**F12**, then **B**), with the same
-jobs as rows. The TRS-80's set-up has that tab too.
+The released firmwares no longer open it: the terminal's and the TRS-80's
+drives are on [set-up's Storage tab](setup.md#the-storage-tab) (**F12**,
+then **B**), with the same jobs as rows; what follows is what those rows do.
+A firmware whose set-up has no Storage tab (the demo machine, in the source)
+opens the panel by **D** in its menu (**F12**), or on its start screen when
+there is nothing to start from; with no disks on the card it opens on its
+[Disks page](#the-disks-page), and **Esc** goes back to the menu.
 
 ## The drives
 

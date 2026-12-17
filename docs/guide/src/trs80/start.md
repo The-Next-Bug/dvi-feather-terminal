@@ -40,25 +40,25 @@ is missing:
 
 ![The start screen on a new card](../images/generated/trs80-no-roms.png)
 
-**D** opens the [drives panel](../platform/drives.md), and **I** there installs the built-in disks,
+**B** opens [set-up](settings.md#set-up), before the ROMs are in place: on
+its Storage tab, **The card**, **Install the built-in disks** installs
 LS-DOS, LDOS and GAMES, with both ROMs, `MODEL4.ROM` and `MODEL3.ROM`, into
-`/TRS80`, and puts LS-DOS into drive 0:
+`/TRS80`, writes the [drive sets](disks.md#the-built-in-disks) and puts
+LS-DOS into drive 0:
 
-![The disks after I](../images/generated/trs80-drives.png)
+![The disks installed](../images/generated/trs80-drives.png)
 
-**B** there opens [set-up](settings.md#set-up) already, before the ROMs
-are in place; **Esc** comes back to this screen.
-
-**Esc** leaves the drives panel. With no settings saved yet on the board,
-set-up opens first, saying so: **F10** saves them, **Esc** leaves them as
-they are (the defaults). Then the machine starts from drive 0. LS-DOS asks
+With no settings saved yet on the board, set-up says so: **F10** saves them
+and **Esc** leaves them as they are (the defaults); either way the machine
+then starts from drive 0. (A card that has the ROMs already skips this
+screen: set-up then opens by itself before the machine starts.) LS-DOS asks
 for the date, as `12/15/91` (years up to 2011, `11`), and the time, which
 Return passes over; then `LS-DOS Ready`. `DIR` lists the disk in drive 0.
 
 A card prepared on a PC works as well: the ROM as `/TRS80/MODEL4.ROM`
 (14,336 bytes; the Model 4's has CRC-32 1a92d54d, the Model III's
-bddbf843), the disks beside it. **M** picks another ROM file, or copies one
-from a USB stick.
+bddbf843), the disks beside it. The Storage tab's ROM row picks another ROM
+file, and **ROMs from a USB stick** copies one from a stick.
 
 ## Starting and stopping
 

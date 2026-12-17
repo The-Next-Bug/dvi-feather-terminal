@@ -343,6 +343,18 @@ static bool has_roms(void) {
 	return cfg->machine && cfg->machine->roms;
 }
 
+// Set-up has the Storage tab (w_storage.h): the drives, the disks, the card
+// and the ROMs are there, so the old D and M screens are not offered (bd
+// o62.8.3).
+static bool storage_in_bios(void) {
+	for (unsigned i = 0; cfg->bios && i < cfg->bios->n; ++i) {
+		if (cfg->bios->widgets[i] == &bios_storage_widget) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // The ROMs known for the slots without one, as many as fit from row to
 // above the keys.
 static void roms_draw_known(unsigned row) {
@@ -368,9 +380,10 @@ static void roms_draw_known(unsigned row) {
 }
 
 // Whether the program has built-in disks to install, which may bring its ROMs
-// along (the TRS-80's do): D on the ROMs' screen.
+// along (the TRS-80's do): D on the ROMs' screen, where set-up has no
+// Storage tab for them.
 static bool can_install(void) {
-	return cfg->machine && cfg->machine->disks.install && drives_count();
+	return cfg->machine && cfg->machine->disks.install && drives_count() && !storage_in_bios();
 }
 
 // Over the guest's whole screen, if other ROMs were picked while it ran.
@@ -378,9 +391,13 @@ static void roms_open(void) {
 	const char *keys[6];
 	unsigned n = 0;
 	keys[n++] = " C or Return  look again, after changing the card";
-	keys[n++] = " M  pick ROM files, or copy them from a USB stick";
-	if (cfg->bios) {
-		keys[n++] = " B  set-up: display, clock, the machine, its storage";
+	if (storage_in_bios()) {
+		keys[n++] = " B  set-up: its Storage tab installs the disks and ROMs, picks and copies ROMs";
+	} else {
+		keys[n++] = " M  pick ROM files, or copy them from a USB stick";
+		if (cfg->bios) {
+			keys[n++] = " B  set-up: display, clock, the machine, its storage";
+		}
 	}
 	if (can_install()) {
 		keys[n++] = " D  the drives: I installs the built-in disks, and ROMs where it has them";
@@ -469,7 +486,7 @@ static bool options_changed(void) {
 // the note.
 static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	unsigned n = 0;
-	if (cfg->machine && drives_count()) {
+	if (cfg->machine && drives_count() && !storage_in_bios()) {
 		lines[n++] = " D  the disks: mount, make, rename and delete them, format the card";
 	}
 	if (cfg->bios && cfg->bios_in_menu) {
@@ -481,7 +498,7 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 		lines[n++] = options;
 	}
 	if (cfg->machine) {
-		if (cfg->machine->roms) {
+		if (cfg->machine->roms && !storage_in_bios()) {
 			lines[n++] = " M  the ROMs: pick their files and addresses, copy files from a USB stick";
 		}
 		lines[n++] = cfg->machine->hot_keys ? " W  reset the machine (F11 does without the menu)" : " W  reset the machine";
@@ -929,7 +946,7 @@ static void roms_service(panel_key_t key, uint8_t c) {
 		fw_open();
 	} else if (c == 'r' || c == 'R') {
 		restart();
-	} else if (c == 'm' || c == 'M') {
+	} else if ((c == 'm' || c == 'M') && !storage_in_bios()) {
 		rom_panel_open();
 	} else if ((c == 'd' || c == 'D') && can_install()) {
 		disks_open();
@@ -966,7 +983,7 @@ static void menu_service(panel_key_t key, uint8_t c) {
 		restart();
 		return;
 	case 'd':
-		if (m && drives_count()) {
+		if (m && drives_count() && !storage_in_bios()) {
 			disks_open();
 			return;
 		}
@@ -985,7 +1002,7 @@ static void menu_service(panel_key_t key, uint8_t c) {
 		}
 		break;
 	case 'm':
-		if (has_roms()) {
+		if (has_roms() && !storage_in_bios()) {
 			rom_panel_open();
 			return;
 		}

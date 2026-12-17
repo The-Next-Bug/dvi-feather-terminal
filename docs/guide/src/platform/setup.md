@@ -50,9 +50,9 @@ A tab with nothing on it for the firmware or the board is left out.
 
 ## The Storage tab
 
-The jobs of [the drives panel](drives.md), on rows. The terminal has it in
-CP/M mode only, and the Z80 CP/M machine's drives are changed only here; the
-TRS-80 has the drives panel in its menu as well.
+The jobs of [the drives panel](drives.md) and the ROM panel, on rows. The
+terminal (in both modes) and the TRS-80 change their drives and ROMs only
+here; their menus no longer have the old panels.
 
 | Row | |
 |---|---|

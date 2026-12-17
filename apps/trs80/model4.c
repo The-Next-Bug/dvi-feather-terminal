@@ -1,6 +1,7 @@
 #include "model4.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "bios_widgets.h"
 #include "palette.h"
@@ -44,8 +45,42 @@ static bool is_builtin(const char *name) {
 	return diskimg_has(trs80_disks_list, trs80_disks_count, name);
 }
 
+// The sets Install writes (bd o62.8.3): each DOS in drive 0, the games
+// beside LDOS (an LDOS data disk), each with the Model 4's ROM, so picking a
+// set on the Storage tab starts the machine as it should.
+static const struct {
+	const char *set, *drive0, *drive1;
+} sets[] = {
+	{"LSDOS", "LSDOS", NULL},
+	{"LDOS", "LDOS", NULL},
+	{"GAMES", "LDOS", "GAMES"},
+};
+
+// The sets written, each where it is not on the card yet (or replace).
+static void write_sets(bool replace, drives_installed_t *done) {
+	romslot_choice_t choices[ROMSLOTS_MAX];
+	romslots_defaults(choices);
+	snprintf(choices[0].file, sizeof choices[0].file, "MODEL4.ROM");
+	choices[0].on = true;
+	for (unsigned i = 0; i < sizeof sets / sizeof sets[0]; ++i) {
+		char images[DRIVES][DRIVES_NAME_MAX + 1] = {{0}};
+		if (!replace && drives_set_read(sets[i].set, images)) {
+			continue;
+		}
+		memset(images, 0, sizeof images);
+		strcpy(images[0], sets[i].drive0);
+		if (sets[i].drive1) {
+			strcpy(images[1], sets[i].drive1);
+		}
+		if (!drives_set_write(sets[i].set, images) || !romslots_set_write(sets[i].set, choices)) {
+			++done->failed;
+		}
+	}
+}
+
 static drives_installed_t install(bool replace, uint8_t *buf, drives_step_t step, void *ctx) {
-	const drives_installed_t done = diskimg_install_all(trs80_disks_list, trs80_disks_count, replace, buf, step, ctx);
+	drives_installed_t done = diskimg_install_all(trs80_disks_list, trs80_disks_count, replace, buf, step, ctx);
+	write_sets(replace, &done);
 	if (drives_mount_defaults()) {
 		drives_save_config();
 	}

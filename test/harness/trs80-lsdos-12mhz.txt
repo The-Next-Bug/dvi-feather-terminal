@@ -18,14 +18,21 @@ key right 4
 expect "[12 MHz]"
 key f10
 wait "Cass ?" 3000
+# The built-in disks, installed by set-up's Storage tab (The card), put
+# LS-DOS in drive 0; F11 resets the machine
 hold ctrl+alt+del 2100
-key d
-key tab
-key i
+key b
+key tab 3
+key end
+key return
+expect "Install the built-in disks"
+key return
 run 2000
 expect "Installed: 3 disks written, 0 already there"
 key esc
+expect "Drive 0                  [LSDOS]"
 key esc
+absent "TRS-80 set-up"
 run 500
 key f11
 wait "Date MM/DD/YY ?" 6000

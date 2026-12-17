@@ -5,7 +5,10 @@ on the SD card, in its directory beside its disks (`/TRS80`). The firmware
 does not look for them: each of the machine's ROM slots names its file, the
 machine's own by default, and the ROM panel changes that. A machine that
 needs a ROM does not start without it; its start screen says which is
-missing, and **M** there opens the panel.
+missing. On the TRS-80 the ROMs are on [set-up's Storage
+tab](setup.md#the-storage-tab) (**B** on that screen): a ROM row per slot,
+and **ROMs from a USB stick**. The ROM panel below, **M** on that screen and
+in the menu, is for a firmware whose set-up has no Storage tab.
 
 Sources: `src/disks/romslots.c` (the slots, `ROMS.CFG`), `src/ui/rompanel.c`
 (the panel), `src/ui/rombrowser.c` (copying from a stick).
