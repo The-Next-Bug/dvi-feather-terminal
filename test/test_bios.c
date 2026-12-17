@@ -144,7 +144,7 @@ static bool tool_poll(bios_t *bb, const bios_widget_t *w) {
 
 static void tool_action(bios_t *bb, const bios_widget_t *w, uint8_t id) {
 	if (id == 2) {
-		bios_ask(bb, w, "Really do it? Y / N", 3);
+		bios_ask(bb, w, "Really do it, with all the words a question this long has, over everything there? Y / N", 3);
 	} else if (id == 3) {
 		++tool_yes;
 	}
@@ -439,11 +439,21 @@ static void test_bios_widget_hooks(void) {
 	char text[SCREEN_MAX_COLS + 1];
 	row_text(BIOS_PANE_TOP + 1, text);
 	CHECK(strncmp(text + 2, "A long line", 11) == 0); // no name before it
+	// Too long for the pane at 80 columns: wrapped at a space, the rest on
+	// the next row, the rows below it moved down
+	CHECK(!shows("from its left"));
+	row_text(BIOS_PANE_TOP + 2, text);
+	CHECK(strncmp(text + 2, "left", 4) == 0);
+	CHECK_EQ(row_of("Ask me"), BIOS_PANE_TOP + 3);
 	bios_poll(&b);
 	CHECK_EQ(tool_polls, 1u); // nothing more to do
 
 	keys("\r");
-	CHECK(shows("Really do it? Y / N"));
+	// Too long for the message line: cut short, its answer keys kept
+	CHECK(shows("Really do it, with all"));
+	CHECK(shows("...? Y / N"));
+	row_text(BIOS_MESSAGE_ROW, text);
+	CHECK(strcmp(text + 72, "? Y / N ") == 0); // to the last column but one
 	keys("n");
 	CHECK(!shows("Really do it?"));
 	CHECK_EQ(tool_yes, 0u);

@@ -64,14 +64,57 @@ static const bios_pane_t *level_pane(const bios_t *b) {
 	return b->level[b->depth].pane;
 }
 
+static bool value_text(const bios_t *b, const bios_line_t *l, const bios_field_t *f, bool selected, char *text,
+	size_t n);
+
+// Where a line of text wrapped at spaces into width columns ends: *n its
+// length; returns the next line's start.
+static const char *wrap_line(const char *text, unsigned width, size_t *n) {
+	*n = strlen(text);
+	if (*n > width) {
+		*n = width;
+		while (*n && text[*n] != ' ') {
+			--*n;
+		}
+		if (!*n) {
+			*n = width;
+		}
+	}
+	text += *n;
+	while (*text == ' ') {
+		++text;
+	}
+	return text;
+}
+
+// The lines a BIOS_WIDE row's text takes in the pane, wrapped (at least one).
+static unsigned wide_lines(const bios_t *b, const bios_line_t *l, const bios_field_t *f) {
+	char text[SCREEN_MAX_COLS + 1];
+	value_text(b, l, f, false, text, sizeof text);
+	const unsigned width = bios_pane_width(b);
+	unsigned lines = 0;
+	for (const char *t = text; *t || !lines; ++lines) {
+		size_t n;
+		t = wrap_line(t, width, &n);
+	}
+	return lines;
+}
+
 static void add_pane(const bios_t *b, unsigned wi, const bios_pane_t *pane, bios_line_t *lines, unsigned *n) {
 	const bios_widget_t *w = widget(b, wi);
 	if (*n < BIOS_LINES_MAX) {
 		lines[(*n)++] = (bios_line_t){.kind = BIOS_LINE_TITLE, .widget = (uint8_t)wi};
 	}
 	for (unsigned i = 0; i < pane->n && *n < BIOS_LINES_MAX; ++i) {
-		if (field_shown(b, w, &pane->fields[i])) {
-			lines[(*n)++] = (bios_line_t){.kind = BIOS_LINE_FIELD, .widget = (uint8_t)wi, .field = (uint8_t)i};
+		const bios_field_t *f = &pane->fields[i];
+		if (!field_shown(b, w, f)) {
+			continue;
+		}
+		bios_line_t l = {.kind = BIOS_LINE_FIELD, .widget = (uint8_t)wi, .field = (uint8_t)i};
+		const unsigned parts = f->kind == BIOS_FIELD_INFO && (f->flags & BIOS_WIDE) ? wide_lines(b, &l, f) : 1;
+		for (unsigned p = 0; p < parts && *n < BIOS_LINES_MAX; ++p) {
+			l.part = (uint8_t)p;
+			lines[(*n)++] = l;
 		}
 	}
 }
@@ -969,7 +1012,18 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 	char value[SCREEN_MAX_COLS + 1];
 	const bool dim = value_text(b, l, f, selected, value, sizeof value);
 	if (f->kind == BIOS_FIELD_INFO && (f->flags & BIOS_WIDE)) {
-		put_text(b, 2, row, value, width, fg, bg, 0);
+		const char *t = value;
+		size_t n = 0;
+		for (unsigned p = 0; p <= l->part && *t; ++p) {
+			const char *next = wrap_line(t, width, &n);
+			if (p < l->part) {
+				t = next;
+				n = 0;
+			}
+		}
+		for (size_t i = 0; i < n; ++i) {
+			screen_put(s, 2 + (unsigned)i, row, (uint8_t)t[i], fg, bg);
+		}
 		return;
 	}
 	const unsigned value_col = BIOS_VALUE_COL;
@@ -1000,23 +1054,12 @@ static unsigned wrap(const bios_t *b, const char *text, unsigned col, unsigned w
 	uint8_t fg, bool *cut) {
 	screen_t *s = b ? b->host.screen : NULL;
 	while (*text && row <= last) {
-		size_t n = strlen(text);
-		if (n > width) {
-			n = width;
-			while (n && text[n] != ' ') {
-				--n;
-			}
-			if (!n) {
-				n = width;
-			}
-		}
+		size_t n;
+		const char *next = wrap_line(text, width, &n);
 		for (size_t i = 0; s && i < n; ++i) {
 			screen_put(s, col + (unsigned)i, row, (uint8_t)text[i], fg, b->host.bg);
 		}
-		text += n;
-		while (*text == ' ') {
-			++text;
-		}
+		text = next;
 		++row;
 	}
 	*cut |= *text != '\0';
@@ -1113,7 +1156,21 @@ static void draw_message(const bios_t *b) {
 		: b->message ? b->message
 		: bios_changed(b) ? "Changed: F10 saves, Esc asks."
 		: "";
-	put_text(b, 1, BIOS_MESSAGE_ROW, text, s->cols - 2u, h->fg, h->bg, b->asking ? SCREEN_ATTR_BOLD : 0);
+	const unsigned width = s->cols - 2u;
+	const uint8_t attr = b->asking ? SCREEN_ATTR_BOLD : 0;
+	const size_t len = strlen(text);
+	const char *keys = b->asking ? strrchr(text, '?') : NULL;
+	if (len > width && keys && (size_t)(text + len - keys) + 4 < width) {
+		// Too long a question: its start cut short ("..."), its answer
+		// keys (from its last '?') kept in view.
+		const unsigned tail = (unsigned)(text + len - keys);
+		const unsigned head = width - tail - 3;
+		put_text(b, 1, BIOS_MESSAGE_ROW, text, head, h->fg, h->bg, attr);
+		put_text(b, 1 + head, BIOS_MESSAGE_ROW, "...", 3, h->fg, h->bg, attr);
+		put_text(b, 4 + head, BIOS_MESSAGE_ROW, keys, tail, h->fg, h->bg, attr);
+		return;
+	}
+	put_text(b, 1, BIOS_MESSAGE_ROW, text, width, h->fg, h->bg, attr);
 }
 
 static void draw_all(bios_t *b) {

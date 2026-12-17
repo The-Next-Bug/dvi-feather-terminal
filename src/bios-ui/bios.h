@@ -113,7 +113,7 @@ typedef enum {
 #define BIOS_RESTARTS 0x01 // takes effect only after a restart: a save with it changed restarts the board
 #define BIOS_LIVE 0x02     // shown at once: the widget's apply after each change
 #define BIOS_SPACES 0x04   // a text that takes spaces
-#define BIOS_WIDE 0x08     // an info row without its name: its text across the pane
+#define BIOS_WIDE 0x08     // an info row without its name: its text across the pane, wrapped
 #define BIOS_ENTER 0x10    // a choice or text row whose Return is the widget's action(id) (the display mode's try)
 #define BIOS_SHOWS 0x20    // an action row with a value: the widget's info(id) (the clock's Date and Time)
 
@@ -291,6 +291,7 @@ typedef struct {
 	uint8_t kind;   // BIOS_LINE_*
 	uint8_t widget; // in the config's list; n: the Exit tab's
 	uint8_t field;  // in the pane
+	uint8_t part;   // a BIOS_WIDE row's text wrapped: its line (0 the first)
 } bios_line_t;
 #define BIOS_LINE_TITLE 0
 #define BIOS_LINE_FIELD 1
