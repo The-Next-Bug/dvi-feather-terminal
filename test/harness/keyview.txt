@@ -147,7 +147,8 @@ key y
 expect "The machine starts in"
 
 # The Display tab (bd o62.2.1): the colors at once; a mode applied and
-# kept, then one not kept in time; a mode not applied is not saved
+# kept, then one not kept in time; the mode shown at once, Left and Right
+# going on to the next one while it asks
 # (still nothing saved: set-up first)
 key return
 expect "No settings saved yet"
@@ -164,30 +165,24 @@ shot keyview-display
 key down
 key right
 expect "[green]"
-key up
-key right
-expect "[640x480] not applied"
-expect "Apply now"
 shot keyview-display-green
-key return
-absent "Display: 640x480"
-key f10
-expect "Display mode: Apply now, or set it back, before saving."
-expect "keyview set-up"
-key down
-key return
+key up
+key left
+run 1000
+expect "Display: 1024x600"
+expect "Back to 800x600 in"
+key right
+key right
 run 1000
 expect "Display: 640x480"
 expect "Back to 800x600 in"
 expect "on the host  640x480"
 shot keyview-display-ask
-key space
+key return
 expect "Kept: F10 saves it."
 absent "Display: 640x480"
-absent "Apply now"
 key right
-key down
-key return
+run 1000
 expect "Display: 720x400"
 run 21000
 expect "No key came: back in the mode before."

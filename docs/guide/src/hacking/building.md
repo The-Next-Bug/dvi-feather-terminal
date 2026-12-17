@@ -337,10 +337,9 @@ defaults and **F10** saves and leaves. It has the **Main** tab (the
 firmware, its version and board, the date and time, a summary of the
 hardware), **Display** (the display mode, Colors,
 Palette, Blank after and Status line, with the debug lines where the board
-has them; the colors show at once, a new mode only by **Apply now**, the
-row that comes under it, then kept if a key comes within 20 seconds, as
-SET-UP's Video panel does: set-up does not save until a new mode is
-applied or set back; on the board itself keyview changes the colors and
+has them; every row shows at once, a new mode too, which is then kept if a
+key other than Left or Right comes within 20 seconds (those go on to the
+next mode), else the one before comes back; on the board itself keyview changes the colors and
 the mode, the status line and blanking are only values so far, bd o62.9),
 **Clock & Sound** (the Date and Time, set at once on
 **Return** and written to the RTC chip as SET-UP's Clock panel does, which

@@ -52,7 +52,7 @@ leaves it as it is, **F10** saves.
 | Tab | |
 |---|---|
 | Main | the firmware, its version and board; the date and time; the hardware found |
-| Display | the display mode (Return tries it: it is kept only if a key is pressed within 20 s, as [the terminal's](../platform/displays.md#changing-the-display-mode); without a picture, just wait), the colors, the palette, blank after, the status line: shown, hidden, or debug |
+| Display | the display mode, shown as soon as Left or Right picks it: another key within 20 s keeps it, Left and Right go on to the next one, and with no key the one before comes back (without a picture, just wait; as [the terminal's](../platform/displays.md#changing-the-display-mode)), the colors, the palette, blank after, the status line: shown, hidden, or debug |
 | Clock & Sound | the date and time, and the status line's clock. The sound's rows are not shown: the TRS-80 makes no sound yet (they stay as another firmware set them) |
 | Storage | the drives, the ROM and sets of them, as [the disks' panel](disks.md) has them |
 | Machine | the Model 4's own, below |

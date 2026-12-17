@@ -161,7 +161,7 @@ itself), and never writes its own version.
 
 | Platform widget | Rows | Hardware | Today |
 |---|---|---|---|
-| Display | Display mode (with the firmware's `without` mask; Apply now tries a new one), Colors, Palette, Blank after, Status line (shown, hidden, the board's debug lines) | HSTX, PLL_SYS, status line | videopanel + model4 V rows |
+| Display | Display mode (with the firmware's `without` mask; a new one shown at once, then kept by a key (user, 2026-12-17)), Colors, Palette, Blank after, Status line (shown, hidden, the board's debug lines) | HSTX, PLL_SYS, status line | videopanel + model4 V rows |
 | Clock | Date, Time, status clock format, seconds, date | RTC (PCF8523, DS3231) or soft clock | clockpanel (top half) |
 | Sound | Bell level, Sound chip level, DAC fitted, Stereo | I2S DAC, mixer | clockpanel (bottom half) |
 | Line (section 2b) | what is on the line (serial or the WiFi modem), how it runs, the modem's network, what the machine sees on it, the printer | UART0, CTS/RTS, ESP32-C3, Zimodem | SET-UP main rows, printpanel, modempanel, model4 P |
@@ -726,7 +726,7 @@ Updated as each ticket lands.
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Display mode | V Display; TRS-80 V (no 720x400: `display_without`); gfxtest M (its own, below) | Display, Display; Apply now tries it | 01 | o62.2.1 | done |
+| Display mode | V Display; TRS-80 V (no 720x400: `display_without`); gfxtest M (its own, below) | Display, Display; shown at once, kept by a key | 01 | o62.2.1 | done |
 | Colors | V Colors; TRS-80 V | Display, Display | 02 | o62.2.1 | done |
 | Palette | V Palette (the TRS-80 has none) | Display, Display | 03 | o62.2.1 | done |
 | Blank after | V Blank after; TRS-80 V | Display, Display | 04 | o62.2.1 | done; on the boards since o62.9 (`src/system/bios_board.c`) |

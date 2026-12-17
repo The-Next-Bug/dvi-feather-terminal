@@ -24,21 +24,22 @@ expect "RTC"
 expect "USB"
 shot tour-main
 
-# Display: the mode, then a new one with its Apply now row
+# Display: the mode, then a new one, shown at once and asked about; Left
+# goes back to the one before, with nothing to ask
 key tab
 expect "Display mode"
 expect "Colors"
 expect "Palette"
 expect "Blank after"
 expect "Status line"
-absent "Apply now"
 shot tour-display
 key right
-expect "not applied"
-expect "Apply now"
+run 500
+expect "Press any key to keep it."
 shot tour-display-apply
 key left
-absent "Apply now"
+run 500
+absent "Press any key"
 key up
 key right
 key right

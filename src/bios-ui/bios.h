@@ -180,8 +180,7 @@ struct bios_widget {
 	// Whether a choice row offers value (NULL: all its choices): Left,
 	// Right and Space pass over the others.
 	bool (*offered)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, uint8_t value);
-	// Before a save: false refuses it (a display mode not applied), nothing
-	// saved; the widget's bios_message says why.
+	// Before a save: false refuses it, nothing saved; the widget's bios_message says why.
 	bool (*before_save)(bios_t *b, const bios_widget_t *w);
 	// While it holds the frame (bios_hold): every key (key, with its byte c
 	// for PANEL_KEY_BYTE) and the time (key PANEL_KEY_NONE); true: draw
