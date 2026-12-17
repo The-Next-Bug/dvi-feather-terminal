@@ -80,16 +80,15 @@ expect "Flow control"
 expect "Use                      [demo bytes]"
 shot tour-line
 key right
-key down
-key right
-key down
-key right
 expect "Modem                    [managed]"
+expect "WiFi network"
+key down 3
+key right
 expect "IPP sends"
 expect "Job ends after"
 expect "Last job"
 shot tour-line-printer
-key up 2
+key up 3
 key left
 expect "Mode                     [serial port]"
 

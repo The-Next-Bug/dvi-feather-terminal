@@ -46,6 +46,17 @@ typedef struct {
 	bool modem;    // a Zimodem on the line: the Modem row, and the printer's where a use prints
 } bios_line_mode_t;
 
+// The Line widget's managed modem while its Network sub-pane is open
+// (w_line.c, bd o62.3.2; WIFI_MODEM builds).
+typedef struct {
+	bool open;      // the sub-pane
+	uint8_t work;   // an action's work for the poll (its id), 0: none
+	bool sent;      // a network was given to the module since set-up opened
+	uint32_t shown; // what the pane shows of the modem (a hash): drawn again when it changes
+	char text[96];  // the update's check: what the file is, or why not
+	char question[128];
+} bios_line_modem_t;
+
 // The firmware update while its pane is open: one at a time.
 typedef struct {
 	fwpanel_t flow;

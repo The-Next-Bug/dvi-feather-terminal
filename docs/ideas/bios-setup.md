@@ -776,9 +776,9 @@ Updated as each ticket lands.
 | Baud rate | main row; TRS-80 P | Line | 02 | o62.3.1 | done (keyview) |
 | Data/parity/stop | main row; TRS-80 P | Line | 03 | o62.3.1 | done (keyview) |
 | Flow control | main row; TRS-80 P | Line | 04 | o62.3.1 | done (keyview) |
-| Network (SSID), Password | Modem panel; TRS-80 N | Line: Network sub-pane | 20, 21 | o62.3.2 | keyview (a faked modem) |
-| Addressing, IP, mask, gateway, DNS | Modem panel | Line: Network | 22-26 | o62.3.2 | keyview |
-| Reset modem, Defaults, Update modem firmware | Modem panel | Line: Network's actions | - | o62.3.2 | keyview |
+| Network (SSID), Password | Modem panel; TRS-80 N | Line: WiFi network sub-pane | 20, 21 | o62.3.2; o62.9.4 (hooks) | done (keyview; the harness's faked modem; WIFI_MODEM builds only) |
+| Addressing, IP, mask, gateway, DNS | Modem panel | Line: WiFi network | 22-26 | o62.3.2; o62.9.4 | done (keyview; WIFI_MODEM builds only) |
+| Join, Reset modem, Defaults, Update modem firmware; the modem's state | Modem panel | Line: WiFi network's actions and info rows (no signal: Zimodem's start-up does not report one) | - | o62.3.2; o62.9.4 (wifimodem.c) | done (keyview; the firmwares with o62.5.3, o62.8.4) |
 | IPP sends | P; TRS-80 P | Line: Printer | 10 | o62.3.3 | done (keyview) |
 | Job ends after | P; TRS-80 P | Line: Printer | 11 | o62.3.3 | done (keyview) |
 | Printer target | P; TRS-80 P | Line: Printer | 12 | o62.3.3 | done (keyview) |

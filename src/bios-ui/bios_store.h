@@ -83,7 +83,8 @@ const char *bios_store_bound_fault(void);
 // old panels until they move (o62.5.3, o62.8.4), and keyview takes it too.
 #define BIOS_MOVED_PLATFORM 0x0f
 // line_mode, line_modem, port, baud, framing, flow, printer_text,
-// printer_idle, printer_target (bd o62.3.1). From an old record: the mode
+// printer_idle, printer_target (bd o62.3.1); in WIFI_MODEM builds also
+// wifi_ssid, wifi_password, wifi_addressing, wifi_address (bd o62.3.2). From an old record: the mode
 // is the WiFi modem when port was, the CP/M printer was on (printer) or a
 // host was dialed (telnet_host); managed when port was the WiFi modem.
 #define BIOS_MOVED_LINE 0x10

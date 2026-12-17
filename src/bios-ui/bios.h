@@ -206,6 +206,32 @@ struct bios_widget {
 #define BIOS_HW_NAME_MAX 18
 #define BIOS_HW_TEXT_MAX 128
 
+// The managed WiFi modem's network, as the Line widget's Network sub-pane has
+// it (edited, saved or not), for the board's modem hooks.
+typedef struct {
+	const char *ssid;     // "": the module keeps its own
+	const char *password;
+	bool fixed;           // a static address: address[]
+	const uint8_t (*address)[4]; // the IP address, subnet mask, gateway, DNS server (SETTINGS_ADDR_*)
+} bios_network_t;
+
+// The managed WiFi modem as the board sees it now (its strings the board's,
+// until the next call; NULL or "": not known).
+typedef struct {
+	bool started;        // the firmware started it (it does, from the board's start, in the modem's mode)
+	bool busy;           // its start-up, a join or a firmware write has the line: other work waits
+	const char *state;   // its step: "ready", "joining the network", ...
+	bool joined;         // on a network: ssid, ip
+	const char *ssid;
+	const char *ip;
+	bool fixed;          // a static address
+	const char *version; // Zimodem's
+	const char *module;  // what is fitted: "ESP32-C3 (xhc3f)"
+	const char *problem; // its start-up's last problem
+	const char *message; // how the last work went, as it goes ("Updated: Zimodem 4.0.3")
+	uint32_t done, total; // writing its firmware: bytes; total 0 when not
+} bios_modem_t;
+
 // The board, as the platform's widgets see it (bd o62.2: each widget adds
 // what it needs). Filled in by the driver (the shell); the RP2350's
 // hardware behind it is bd o62.9, the harness fakes it.
@@ -250,9 +276,25 @@ typedef struct {
 	// The Line widget's (w_line.c), each NULL where the board has none.
 	bool (*managed_modem)(void); // the WiFi modem the firmware starts and flashes (WIFI_MODEM boards)
 	bool (*rtscts)(void);        // the serial port's CTS and RTS pins
-	// The printer's last job, as a line ("2 KB, printed"); NULL or
-	// returning NULL: none yet, and its row is left out.
-	const char *(*print_job)(void);
+	// The printer's last job, as a line ("2 KB, printed") into text; NULL or
+	// returning false: none yet, and its row is left out.
+	bool (*print_job)(char *text, size_t n);
+	// The managed modem's (the Network sub-pane, bd o62.3.2), where
+	// managed_modem says the board has it; modem NULL: none of them. Each
+	// returns NULL once its work is started (the state says how it goes), or
+	// why it was not. The network given is the edited one, saved or not.
+	void (*modem)(bios_modem_t *m);                          // its state now
+	const char *(*modem_join)(const bios_network_t *n);      // join it
+	const char *(*modem_reset)(const bios_network_t *n);     // reset the module, then set it up with n
+	const char *(*modem_defaults)(const bios_network_t *n);  // its factory settings, then ours and n
+	// Find ZIMODEM.ZMI (the card, then a stick) and check all of it: true, it
+	// is for the module and what it is into text ("SD card: Zimodem 4.0.3
+	// for xhc3f"); false, why not into text. Slow: from a poll.
+	bool (*modem_update_check)(char *text, size_t n);
+	const char *(*modem_update)(void); // write the file checked last into the module
+	// Set-up left without saving: a module given another network than
+	// saved joins saved again.
+	void (*modem_put_back)(const bios_network_t *saved);
 } bios_board_t;
 
 // A firmware's set-up.

@@ -61,14 +61,36 @@ the TRS-80 still set the line on their own pages (the terminal's
 | Row | |
 |---|---|
 | Mode | **serial port**: a plain serial port, bytes in and out; **WiFi modem**: a [Zimodem](wifi-modem.md) on the line, which also dials out (telnet, SSH) and prints. Saving a new one restarts the board |
-| Modem | the WiFi modem's mode only: **bare**, a Zimodem wired to the serial port's pins only, set up on the modem itself; or **managed**, the board's own, which the firmware starts and updates (the frankless). On a board without one it is fixed at bare, saying `no managed modem`. Saving a new one restarts the board |
+| Modem | the WiFi modem's mode only: **bare**, a Zimodem wired to the serial port's pins only, set up on the modem itself; or **managed**, the board's own, which the firmware starts and updates (the frankless; choosing the WiFi modem's mode there picks it). On a board without one it is fixed at bare, saying `no managed modem`. Saving a new one restarts the board |
 | Baud rate, Data/parity/stop, Flow control | the line. Under the managed modem they are fixed at 921600 8N1 RTS/CTS, and say so. RTS/CTS is offered only where the board has the pins (not on the Adalogger Feathers, whose clock takes them) |
+| WiFi network | the managed modem only: a sub-page with its network, its state and its work (below) |
 | Use | what the machine puts on the line, from its own list: only the uses the mode gives (printing and dialing out need the WiFi modem). Under it, what the machine sees |
 | IPP sends, Job ends after, Printer | the WiFi modem's mode, for a use that prints: as on the [Printer panel](../cpm/printing.md#the-printer-panel) |
 | Last job | the printer's last job, once there was one |
 
 The line's settings are the board's, the same for every firmware; the use
 is each machine's own.
+
+### The WiFi network
+
+Return on **WiFi network** opens the managed modem's sub-page (the
+frankless; the [Modem panel](../terminal/wifi-modem.md)'s jobs, until the
+firmwares move here). The firmware keeps the network for the module and
+gives it to it at each start; the actions below act at once, by the network
+as edited, saved or not: **F10** keeps it, and leaving without saving gives
+the module the saved one again. keyview does not start the modem: there the
+sub-page shows it not started, and its actions say so.
+
+| Row | |
+|---|---|
+| Network, Password | the WiFi network's name and passphrase (shown as stars). An empty name: the module keeps the one it has |
+| Addressing | **DHCP**, the network gives the modem its address; or **static**: then IP address, Subnet mask, Gateway and DNS server (kept under DHCP too, shown only under static) |
+| Join the network | gives the module the network above now. A static one is checked first: the mask, the address on its subnet, the gateway beside it, a DNS server |
+| Reset the modem | resets the module and sets it up again; the line is the modem's meanwhile |
+| Modem defaults | the module's factory settings, then ours and the network above (asked first) |
+| Update its firmware | looks for `ZIMODEM.ZMI` at the root of the SD card, then a USB stick, checks all of it (for the module fitted), says what it is and asks, then writes it, with a progress bar; the module starts again and its version is compared with the file's. Do not power off meanwhile |
+| Modem, Joined, Its address, Firmware, Module | the module's state, as it changes: what it is doing, the network it is on and its address (static or DHCP), Zimodem's version, the module fitted |
+| Problem | its start-up's last problem, when there is one |
 
 ## The Storage tab
 

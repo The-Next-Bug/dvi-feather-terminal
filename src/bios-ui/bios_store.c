@@ -275,6 +275,12 @@ void bios_store_from_settings(const settings_t *s, unsigned moved) {
 		bios_serial.printer_text = s->printer_text;
 		bios_serial.printer_idle = s->printer_idle;
 		memcpy(bios_serial.printer_target, s->printer_target, sizeof bios_serial.printer_target);
+#if WIFI_MODEM
+		memcpy(bios_serial.ssid, s->wifi_ssid, sizeof bios_serial.ssid);
+		memcpy(bios_serial.password, s->wifi_password, sizeof bios_serial.password);
+		bios_serial.addressing = s->wifi_addressing;
+		memcpy(bios_serial.address, s->wifi_address, sizeof bios_serial.address);
+#endif
 	}
 }
 
@@ -311,5 +317,11 @@ void bios_store_to_settings(settings_t *s, unsigned moved) {
 		s->printer_text = bios_serial.printer_text;
 		s->printer_idle = bios_serial.printer_idle;
 		settings_set_target(s, bios_serial.printer_target);
+#if WIFI_MODEM
+		settings_set_wifi_ssid(s, bios_serial.ssid);
+		settings_set_wifi_password(s, bios_serial.password);
+		s->wifi_addressing = bios_serial.addressing;
+		memcpy(s->wifi_address, bios_serial.address, sizeof s->wifi_address);
+#endif
 	}
 }

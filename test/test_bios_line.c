@@ -1,9 +1,10 @@
-// The Line widget (src/bios-ui/w_line.c, bd o62.3.1, o62.3.3, o62.3.4): the
+// The Line widget (src/bios-ui/w_line.c, bd o62.3.1 - o62.3.4): the
 // line's modes and what each shows, the modem's kind fixed by the board, the
 // managed modem fixing the line, RTS/CTS where the board has the pins, the
 // machine's uses offered by the mode, the printer's rows by the use, a use's
-// own widget; its section in the store, the use in the machine's, and the
-// old settings both ways.
+// own widget; the managed modem's Network sub-pane over a faked modem; its
+// section in the store, the use in the machine's, and the old settings both
+// ways.
 #include "test.h"
 
 #include <stddef.h>
@@ -18,6 +19,7 @@
 #include "screen.h"
 #include "settings.h"
 #include "bios_test.h"
+#include "ipv4.h"
 
 // ---- made-up boards
 
@@ -27,12 +29,78 @@ static bool yes(void) {
 	return true;
 }
 
-static const char *last_job(void) {
-	return job;
+static bool last_job(char *text, size_t n) {
+	snprintf(text, n, "%s", job ? job : "");
+	return job != NULL;
+}
+
+// The managed modem, faked: what the hooks were given, and what it says.
+typedef struct {
+	bios_modem_t state;
+	unsigned joins, resets, defaults, checks, updates, put_backs;
+	char ssid[SETTINGS_SSID_MAX + 1], password[SETTINGS_PASSWORD_MAX + 1];
+	bool fixed;
+	uint8_t ip[4];
+	bool file_ok;       // ZIMODEM.ZMI found and for the module
+	const char *refuse; // the next join's answer
+} fake_modem_t;
+static fake_modem_t fm;
+
+static void fm_given(const bios_network_t *n) {
+	snprintf(fm.ssid, sizeof fm.ssid, "%s", n->ssid);
+	snprintf(fm.password, sizeof fm.password, "%s", n->password);
+	fm.fixed = n->fixed;
+	memcpy(fm.ip, n->address[SETTINGS_ADDR_IP], 4);
+}
+
+static void fm_state(bios_modem_t *m) {
+	*m = fm.state;
+}
+
+static const char *fm_join(const bios_network_t *n) {
+	if (fm.refuse) {
+		return fm.refuse;
+	}
+	++fm.joins;
+	fm_given(n);
+	return NULL;
+}
+
+static const char *fm_reset(const bios_network_t *n) {
+	++fm.resets;
+	fm_given(n);
+	return NULL;
+}
+
+static const char *fm_defaults(const bios_network_t *n) {
+	++fm.defaults;
+	fm_given(n);
+	return NULL;
+}
+
+static bool fm_check(char *text, size_t n) {
+	++fm.checks;
+	snprintf(text, n, "%s", fm.file_ok ? "SD card: Zimodem 4.1 for xhc3f"
+		: "ZIMODEM.ZMI on the SD card: for an ESP8266, not on this board");
+	return fm.file_ok;
+}
+
+static const char *fm_update(void) {
+	++fm.updates;
+	fm.state.total = 1000;
+	fm.state.done = 0;
+	return NULL;
+}
+
+static void fm_put_back(const bios_network_t *n) {
+	++fm.put_backs;
+	fm_given(n);
 }
 
 // The frankless: the managed modem, RTS/CTS, a printer that took a job.
-static const bios_board_t full_board = {.managed_modem = yes, .rtscts = yes, .print_job = last_job};
+static const bios_board_t full_board = {.managed_modem = yes, .rtscts = yes, .print_job = last_job,
+	.modem = fm_state, .modem_join = fm_join, .modem_reset = fm_reset, .modem_defaults = fm_defaults,
+	.modem_update_check = fm_check, .modem_update = fm_update, .modem_put_back = fm_put_back};
 // The Sock: RTS/CTS, no managed modem.
 static const bios_board_t sock_board = {.rtscts = yes};
 // The Adalogger Feathers: neither.
@@ -92,6 +160,8 @@ static void open_on(const bios_board_t *board) {
 	bios_serial_defaults(&bios_serial);
 	own = (own_t){0};
 	job = "1234 bytes, printed";
+	fm = (fake_modem_t){.state = {.started = true, .state = "ready", .joined = true, .ssid = "home", .ip = "192.168.1.77",
+		.version = "4.0.3", .module = "ESP32-C3 (xhc3f)"}};
 	open_with(&config, board);
 }
 
@@ -139,8 +209,11 @@ static void test_line_modem(void) {
 	keys(RIGHT);
 	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_MODEM);
 	CHECK(shows("Mode                     [WiFi modem]"));
-	CHECK(shows("Modem                    [bare]"));
+	// the board's managed modem, chosen with the mode
+	CHECK(shows("Modem                    [managed]"));
 	CHECK(shows("restarts the board"));
+	keys(DOWN LEFT);
+	CHECK(shows("Modem                    [bare]"));
 	CHECK(!shows("IPP sends"));
 	select_row("Use");
 	keys(RIGHT);
@@ -189,18 +262,20 @@ static void test_line_no_job(void) {
 // stored values stay for when it counts again.
 static void test_line_managed(void) {
 	open_on(&full_board);
-	keys(RIGHT DOWN RIGHT);
+	keys(RIGHT DOWN);
 	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_MANAGED);
 	CHECK(shows("Modem                    [managed]"));
 	CHECK(shows("Baud rate                921600 (managed modem)"));
 	CHECK(shows("Data/parity/stop         8N1 (managed modem)"));
 	CHECK(shows("Flow control             RTS/CTS (managed modem)"));
 	keys(DOWN); // past the fixed rows
+	CHECK(selected("WiFi network"));
+	keys(DOWN);
 	CHECK(selected("Use"));
 	CHECK_EQ(bios_serial.baud, SETTINGS_BAUD_DEFAULT);
 	CHECK_EQ(bios_serial.flow, SETTINGS_FLOW_NONE);
 	// Bare: the line the user's again
-	keys(UP LEFT);
+	keys(UP UP LEFT);
 	CHECK(shows("Baud rate                [115200]"));
 }
 
@@ -329,6 +404,246 @@ static void test_line_defaults_put_back(void) {
 	CHECK(memcmp(&bios_serial, &d, sizeof d) == 0);
 }
 
+// ---- the managed modem's Network sub-pane
+
+#define RETURN "\r"
+
+// Into the sub-pane, the WiFi modem's mode chosen (managed with it).
+static void open_network(void) {
+	open_on(&full_board);
+	keys(RIGHT);
+	select_row("WiFi network");
+	keys(RETURN);
+}
+
+// Its rows: the network, the addresses only under static, the actions, the
+// modem's state; not there without the managed modem or the board's hooks.
+static void test_line_network_rows(void) {
+	open_network();
+	CHECK(shows("WiFi modem"));
+	CHECK(shows("Network                  [_]"));
+	CHECK(shows("Password                 []"));
+	CHECK(shows("Addressing               [DHCP]"));
+	CHECK(!shows("IP address"));
+	CHECK(shows("Join the network"));
+	CHECK(shows("Reset the modem"));
+	CHECK(shows("Modem defaults"));
+	CHECK(shows("Update its firmware"));
+	CHECK(shows("Modem                    ready"));
+	CHECK(shows("Joined                   home"));
+	CHECK(shows("Its address              192.168.1.77 (DHCP)"));
+	CHECK(shows("Firmware                 Zimodem 4.0.3"));
+	CHECK(shows("Module                   ESP32-C3 (xhc3f)"));
+	CHECK(!shows("Problem"));
+	keys("my net" DOWN "secret");
+	CHECK(strcmp(bios_serial.ssid, "my net") == 0);
+	CHECK(strcmp(bios_serial.password, "secret") == 0);
+	CHECK(shows("[my net]"));
+	CHECK(shows("Password                 [******_]"));
+	keys(DOWN RIGHT);
+	CHECK_EQ(bios_serial.addressing, SETTINGS_ADDRESSING_STATIC);
+	CHECK(shows("IP address               [0.0.0.0]"));
+	CHECK(shows("Subnet mask"));
+	CHECK(shows("Gateway"));
+	CHECK(shows("DNS server"));
+	keys(DOWN "10.1.2.3" RETURN);
+	CHECK_EQ(bios_serial.address[SETTINGS_ADDR_IP][0], 10);
+	CHECK_EQ(bios_serial.address[SETTINGS_ADDR_IP][3], 3);
+	// DHCP: the addresses kept, not shown
+	keys(UP LEFT);
+	CHECK(!shows("IP address"));
+	CHECK_EQ(bios_serial.address[SETTINGS_ADDR_IP][0], 10);
+	// The modem's problem and how its work went, when there are
+	fm.state.problem = "no answer at 921600";
+	fm.state.message = "Updated: Zimodem 4.1";
+	bios_draw(&b);
+	CHECK(shows("Problem                  no answer at 921600"));
+	CHECK(shows("Updated: Zimodem 4.1"));
+	fm.state = (bios_modem_t){0};
+	bios_draw(&b);
+	CHECK(shows("Modem                    not started"));
+	CHECK(shows("Joined                   -"));
+	CHECK(!shows("Its address"));
+	CHECK(shows("Firmware                 not known yet"));
+	CHECK(!shows("Module "));
+	// Not on the Line tab with a bare modem, a board without one, or one
+	// that does not show it
+	escape();
+	CHECK(shows("WiFi network"));
+	select_row("Modem");
+	keys(LEFT);
+	CHECK(!shows("WiFi network"));
+	open_on(&sock_board);
+	keys(RIGHT);
+	CHECK(!shows("WiFi network"));
+	static const bios_board_t no_hooks = {.managed_modem = yes, .rtscts = yes};
+	open_on(&no_hooks);
+	keys(RIGHT);
+	CHECK(shows("Modem                    [managed]"));
+	CHECK(!shows("WiFi network"));
+}
+
+// Join: the network as edited, by the poll, saved or not; a static one only
+// once it is sound; the board's refusal said; left unsaved, the saved one
+// given back.
+static void test_line_network_join(void) {
+	open_network();
+	keys("my net" DOWN "secret");
+	select_row("Join the network");
+	keys(RETURN);
+	CHECK_EQ(fm.joins, 0u); // on a key: only noted
+	bios_poll(&b);
+	CHECK_EQ(fm.joins, 1u);
+	CHECK(strcmp(fm.ssid, "my net") == 0);
+	CHECK(strcmp(fm.password, "secret") == 0);
+	CHECK(!fm.fixed);
+	CHECK(shows("Joining the network: F10 keeps it, leaving unsaved goes back."));
+	bios_poll(&b);
+	CHECK_EQ(fm.joins, 1u);
+	// Static: not with the addresses unset
+	select_row("Addressing");
+	keys(RIGHT);
+	select_row("Join the network");
+	keys(RETURN);
+	bios_poll(&b);
+	CHECK_EQ(fm.joins, 1u);
+	CHECK(b.message != NULL);
+	select_row("IP address");
+	keys("192.168.1.20" RETURN DOWN "255.255.255.0" RETURN DOWN "192.168.1.1" RETURN DOWN "192.168.1.1" RETURN);
+	select_row("Join the network");
+	keys(RETURN);
+	bios_poll(&b);
+	CHECK_EQ(fm.joins, 2u);
+	CHECK(fm.fixed);
+	CHECK_EQ(fm.ip[0], 192);
+	CHECK_EQ(fm.ip[3], 20);
+	// Refused by the board: why
+	fm.refuse = "Zimodem cannot take a quote in the password.";
+	keys(RETURN);
+	bios_poll(&b);
+	CHECK_EQ(fm.joins, 2u);
+	CHECK(shows("Zimodem cannot take a quote in the password."));
+	// Left without saving: the saved network (none) given back
+	escape();
+	escape();
+	CHECK(shows("Save the changes?"));
+	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(fm.put_backs, 1u);
+	CHECK_EQ(fm.ssid[0], '\0');
+	CHECK(!fm.fixed);
+	// Nothing given: nothing to give back
+	open_network();
+	escape();
+	escape();
+	keys("n");
+	CHECK_EQ(fm.put_backs, 0u);
+	// The same network as saved: joining needs no save
+	open_network();
+	select_row("Join the network");
+	keys(RETURN);
+	bios_poll(&b);
+	CHECK(shows("The module keeps its own network."));
+}
+
+// Reset and Defaults (asked first), by the poll, with the network as edited.
+static void test_line_network_reset_defaults(void) {
+	open_network();
+	keys("lab");
+	select_row("Reset the modem");
+	keys(RETURN);
+	bios_poll(&b);
+	CHECK_EQ(fm.resets, 1u);
+	CHECK(strcmp(fm.ssid, "lab") == 0);
+	CHECK(shows("Resetting it"));
+	keys(DOWN RETURN);
+	CHECK(shows("factory settings, then ours and this network? Y / N"));
+	keys("n");
+	bios_poll(&b);
+	CHECK_EQ(fm.defaults, 0u);
+	keys(RETURN "y");
+	CHECK_EQ(fm.defaults, 0u);
+	bios_poll(&b);
+	CHECK_EQ(fm.defaults, 1u);
+	CHECK(shows("Its factory settings, then ours"));
+}
+
+// The firmware update: the file looked for and checked by the poll, asked,
+// written with its progress shown as the modem's state changes; a file for
+// another module, and a busy modem, refused.
+static void test_line_network_update(void) {
+	open_network();
+	select_row("Update its firmware");
+	keys(RETURN);
+	CHECK(shows("Looking for ZIMODEM.ZMI"));
+	CHECK_EQ(fm.checks, 0u);
+	bios_poll(&b);
+	CHECK_EQ(fm.checks, 1u);
+	CHECK(shows("for an ESP8266, not on this board"));
+	CHECK_EQ(fm.updates, 0u);
+	fm.file_ok = true;
+	keys(RETURN);
+	bios_poll(&b);
+	CHECK(shows("SD card: Zimodem 4.1 for xhc3f. Write it into the module? Y / N"));
+	keys("n");
+	bios_poll(&b);
+	CHECK_EQ(fm.updates, 0u);
+	keys(RETURN);
+	bios_poll(&b);
+	keys("y");
+	bios_poll(&b);
+	CHECK_EQ(fm.updates, 1u);
+	CHECK(shows("[........................................]   0%"));
+	fm.state.done = 500;
+	fm.state.busy = true;
+	bios_poll(&b); // the state changed: drawn again
+	CHECK(shows("[####################....................]  50%"));
+	fm.state.done = 0;
+	fm.state.total = 0;
+	fm.state.busy = false;
+	fm.state.version = "4.1";
+	fm.state.message = "Updated: Zimodem 4.1";
+	bios_poll(&b);
+	CHECK(shows("Updated: Zimodem 4.1"));
+	CHECK(shows("Firmware                 Zimodem 4.1"));
+	// A write that failed says so
+	fm.state.message = "Not written: the module stopped answering at 512 KB";
+	bios_poll(&b);
+	CHECK(shows("Not written: the module stopped answering at 512 KB"));
+	// Busy: not now
+	fm.state.busy = true;
+	keys(RETURN);
+	CHECK(shows("The modem is busy"));
+	bios_poll(&b);
+	CHECK_EQ(fm.checks, 3u);
+}
+
+// The WiFi modem's mode starts at the managed modem where the board has one;
+// a put back or the defaults do not change the Modem row.
+static void test_line_mode_managed(void) {
+	open_on(&sock_board);
+	keys(RIGHT);
+	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
+	// A bare one saved: leaving the mode and coming back picks managed, put
+	// back it is bare again
+	bios_serial_defaults(&bios_serial);
+	bios_serial.mode = SETTINGS_LINE_MODEM;
+	open_with(&config, &full_board);
+	CHECK(shows("Modem                    [bare]"));
+	keys(LEFT);
+	CHECK(!shows("Modem "));
+	keys(RIGHT);
+	CHECK(shows("Modem                    [managed]"));
+	keys(LEFT);
+	escape();
+	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
+	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_MODEM);
+	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
+	// F9: the defaults' bare
+	open_with(&config, &full_board);
+	keys(F9);
+	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
+}
+
 // ---- the store
 
 static uint8_t flash[SETTINGS_STORE_SLOTS][SETTINGS_RECORD_MAX];
@@ -353,9 +668,10 @@ static void test_line_store(void) {
 	CHECK(bios_store_init(&s, &config) == NULL);
 	CHECK_EQ(s.schema.n, 2);
 	CHECK_EQ(s.sections[0].tag, SETTINGS_SECTION_LINE);
-	CHECK_EQ(s.sections[0].n, 8);
+	CHECK_EQ(s.sections[0].n, 15);
 	static const uint16_t keys_wanted[] = {BIOS_LINE_MODE, BIOS_LINE_MODEM, BIOS_LINE_BAUD, BIOS_LINE_FRAMING,
-		BIOS_LINE_FLOW, BIOS_LINE_IPP_SENDS, BIOS_LINE_JOB_IDLE, BIOS_LINE_TARGET};
+		BIOS_LINE_FLOW, BIOS_LINE_SSID, BIOS_LINE_PASSWORD, BIOS_LINE_ADDRESSING, BIOS_LINE_IP, BIOS_LINE_MASK,
+		BIOS_LINE_GATEWAY, BIOS_LINE_DNS, BIOS_LINE_IPP_SENDS, BIOS_LINE_JOB_IDLE, BIOS_LINE_TARGET};
 	for (unsigned i = 0; i < COUNT(keys_wanted) && i < s.sections[0].n; ++i) {
 		CHECK_EQ(s.sections[0].fields[i].key, keys_wanted[i]);
 	}
@@ -369,7 +685,9 @@ static void test_line_store(void) {
 	CHECK(!bios_store_load(&s, &slots));
 	bios_serial = (bios_serial_t){.mode = SETTINGS_LINE_MODEM, .baud = 12, .framing = 7,
 		.flow = SETTINGS_FLOW_XONXOFF, .modem = SETTINGS_LINE_MODEM_MANAGED, .printer_text = 0,
-		.printer_idle = 120, .printer_target = "host:631/x", .use = 2};
+		.printer_idle = 120, .printer_target = "host:631/x", .ssid = "my net", .password = "pass word",
+		.addressing = SETTINGS_ADDRESSING_STATIC, .address = {{10, 0, 0, 5}, {255, 0, 0, 0}, {10, 0, 0, 1}, {10, 0, 0, 2}},
+		.use = 2};
 	const bios_serial_t saved = bios_serial;
 	CHECK(bios_store_save(&s, &slots));
 	bios_serial_defaults(&bios_serial);
@@ -404,7 +722,15 @@ static void test_line_to_settings(void) {
 	bios_serial = (bios_serial_t){.mode = SETTINGS_LINE_MODEM, .baud = 10, .framing = 3,
 		.flow = SETTINGS_FLOW_RTSCTS, .modem = SETTINGS_LINE_MODEM_MANAGED, .printer_text = 0,
 		.printer_idle = 5, .printer_target = "pr:631/ipp"};
+	snprintf(bios_serial.ssid, sizeof bios_serial.ssid, "my net");
+	snprintf(bios_serial.password, sizeof bios_serial.password, "pw");
+	bios_serial.addressing = SETTINGS_ADDRESSING_STATIC;
+	bios_serial.address[SETTINGS_ADDR_DNS][0] = 9;
 	bios_store_to_settings(&s, BIOS_MOVED_LINE);
+	CHECK(strcmp(s.wifi_ssid, "my net") == 0);
+	CHECK(strcmp(s.wifi_password, "pw") == 0);
+	CHECK_EQ(s.wifi_addressing, SETTINGS_ADDRESSING_STATIC);
+	CHECK_EQ(s.wifi_address[SETTINGS_ADDR_DNS][0], 9);
 	CHECK_EQ(s.line_mode, SETTINGS_LINE_MODEM);
 	CHECK_EQ(s.line_modem, SETTINGS_LINE_MODEM_MANAGED);
 	CHECK_EQ(s.port, SETTINGS_PORT_WIFI);
@@ -442,8 +768,16 @@ static void test_line_from_settings(void) {
 	s.printer_text = 0;
 	s.printer_idle = 60;
 	settings_set_target(&s, "a:1/b");
+	settings_set_wifi_ssid(&s, "home");
+	settings_set_wifi_password(&s, "pass word");
+	s.wifi_addressing = SETTINGS_ADDRESSING_STATIC;
+	s.wifi_address[SETTINGS_ADDR_GATEWAY][1] = 168;
 	bios_serial_defaults(&bios_serial);
 	bios_store_from_settings(&s, BIOS_MOVED_LINE);
+	CHECK(strcmp(bios_serial.ssid, "home") == 0);
+	CHECK(strcmp(bios_serial.password, "pass word") == 0);
+	CHECK_EQ(bios_serial.addressing, SETTINGS_ADDRESSING_STATIC);
+	CHECK_EQ(bios_serial.address[SETTINGS_ADDR_GATEWAY][1], 168);
 	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_SERIAL); // nothing on the modem
 	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
 	CHECK_EQ(bios_serial.baud, 11);
@@ -493,6 +827,11 @@ int main(void) {
 	RUN(test_line_no_uses);
 	RUN(test_line_use_opened);
 	RUN(test_line_defaults_put_back);
+	RUN(test_line_network_rows);
+	RUN(test_line_network_join);
+	RUN(test_line_network_reset_defaults);
+	RUN(test_line_network_update);
+	RUN(test_line_mode_managed);
 	RUN(test_line_store);
 	RUN(test_line_to_settings);
 	RUN(test_line_from_settings);

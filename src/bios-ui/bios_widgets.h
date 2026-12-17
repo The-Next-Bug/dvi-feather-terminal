@@ -80,7 +80,11 @@ extern const bios_widget_t bios_sound_widget;
 //   Baud, Framing, Flow  the line; fixed at 921600 8N1 RTS/CTS under the
 //                   managed modem; RTS/CTS offered only where the board has
 //                   the pins
-//   (the Network sub-pane goes here: o62.3.2)
+//   Network         (the managed modem) a sub-pane: Network, Password,
+//                   Addressing and the four static addresses (WIFI_MODEM
+//                   builds only, else not in the struct and not stored), the
+//                   modem's state, Join, Reset, Defaults, its firmware's
+//                   update (bios_board_t's modem hooks)
 //   Use             the machine's uses (bios_config_t.line) the mode gives;
 //                   kept in the machine's section (BIOS_MACHINE)
 //   What it sees    the use's text
@@ -96,6 +100,14 @@ typedef struct {
 	uint8_t printer_text; // IPP: 1 text (AT+PRINTA), 0 raw (AT+PRINTR)
 	uint8_t printer_idle; // seconds without a byte that end a job
 	char printer_target[SETTINGS_TARGET_MAX + 1]; // host:port/path
+#if WIFI_MODEM
+	// The managed modem's network: only builds with it keep it (a build
+	// without drops the keys when it saves, as settings_t has them).
+	char ssid[SETTINGS_SSID_MAX + 1];
+	char password[SETTINGS_PASSWORD_MAX + 1];
+	uint8_t addressing; // SETTINGS_ADDRESSING_*
+	uint8_t address[SETTINGS_ADDRESSES][4]; // SETTINGS_ADDR_*: static's, kept under DHCP too
+#endif
 	// Not in the LINE section: the machine's, under its own key
 	// (bios_line_uses_t.key); here as the Use row edits it with the rest.
 	uint8_t use; // in the machine's list
@@ -108,7 +120,14 @@ typedef struct {
 #define BIOS_LINE_IPP_SENDS 0x10
 #define BIOS_LINE_JOB_IDLE 0x11
 #define BIOS_LINE_TARGET 0x12
-// 0x20-0x26: the network (o62.3.2).
+// The managed modem's network (bd o62.3.2; WIFI_MODEM builds).
+#define BIOS_LINE_SSID 0x20
+#define BIOS_LINE_PASSWORD 0x21
+#define BIOS_LINE_ADDRESSING 0x22
+#define BIOS_LINE_IP 0x23 // then the subnet mask, gateway, DNS server: 0x23 + SETTINGS_ADDR_*
+#define BIOS_LINE_MASK 0x24
+#define BIOS_LINE_GATEWAY 0x25
+#define BIOS_LINE_DNS 0x26
 extern bios_serial_t bios_serial;
 void bios_serial_defaults(bios_serial_t *s);
 extern const bios_widget_t bios_line_widget;

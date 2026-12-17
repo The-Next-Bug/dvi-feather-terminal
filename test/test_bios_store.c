@@ -89,7 +89,7 @@ static void test_bios_store_platform(void) {
 	CHECK(s.longest <= SETTINGS_BODY_MAX);
 	static const uint16_t tags[] = {SETTINGS_SECTION_DISPLAY, SETTINGS_SECTION_CLOCK, SETTINGS_SECTION_SOUND,
 		SETTINGS_SECTION_LINE, SETTINGS_SECTION_DIAG, SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW)};
-	static const uint8_t fields[] = {5, 3, 4, 8, 1, 0}; // no uses: the Line's not stored
+	static const uint8_t fields[] = {5, 3, 4, 15, 1, 0}; // no uses: the Line's not stored; the network's (WIFI_MODEM)
 	CHECK_EQ(s.schema.n, COUNT(tags));
 	for (unsigned i = 0; i < COUNT(tags) && i < s.schema.n; ++i) {
 		CHECK_EQ(s.sections[i].tag, tags[i]);

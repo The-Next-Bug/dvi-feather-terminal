@@ -11,6 +11,7 @@
 #include "diskcard.h"
 #include "diskio_ram.h"
 #include "ff.h"
+#include "ipv4.h"
 #include "mixer.h"
 #include "palette.h"
 #include "panel.h"
@@ -324,8 +325,167 @@ static bool line_rtscts(void) {
 	return profile.rtscts;
 }
 
-static const char *print_job(void) {
-	return "1234 bytes, printed";
+static bool print_job(char *text, size_t n) {
+	snprintf(text, n, "1234 bytes, printed");
+	return true;
+}
+
+// The managed modem, faked (bd o62.3.2) on a board that has it: started with
+// the board, on no network; a join, reset or its defaults keep it busy a
+// while (simulated time), then it is on the network given. Its firmware from
+// ZIMODEM.ZMI on the card or the stick, a text file standing for one
+// (test/harness/files/ZMI*.ZMI): "harness-zmi VERSION", then "badflash" for
+// one whose writing fails half-way; written in 4 s.
+#define FAKE_ZMI "harness-zmi "
+#define FAKE_ZMI_BYTES (1024u * 1024u)
+
+static struct {
+	char ssid[SETTINGS_SSID_MAX + 1]; // the network it was given
+	char ip[IPV4_TEXT_MAX + 1];
+	bool fixed;
+	uint64_t busy_until; // a join, reset or defaults: until then
+	const char *step;    // ... doing this
+	char version[24];
+	char message[96];
+	char zmi_version[24]; // the file checked last
+	bool zmi_bad;
+	uint64_t flash_from;  // writing it since then; 0: not
+} fake_modem = {.version = "4.0.3"};
+
+static void fake_modem_reset(void) {
+	memset(&fake_modem, 0, sizeof fake_modem);
+	snprintf(fake_modem.version, sizeof fake_modem.version, "4.0.3");
+}
+
+static void fake_modem_busy(const char *step, uint32_t ms, const bios_network_t *n) {
+	fake_modem.step = step;
+	fake_modem.busy_until = now_us + ms * 1000ull;
+	if (n) {
+		snprintf(fake_modem.ssid, sizeof fake_modem.ssid, "%s", n->ssid);
+		fake_modem.fixed = n->fixed;
+		if (n->fixed) {
+			ipv4_format(n->address[SETTINGS_ADDR_IP], fake_modem.ip);
+		} else {
+			snprintf(fake_modem.ip, sizeof fake_modem.ip, "192.168.1.77");
+		}
+	}
+}
+
+// The write, as time goes: done, or failed half-way.
+static void fake_modem_flash(uint32_t *done, uint32_t *total) {
+	*done = *total = 0;
+	if (!fake_modem.flash_from) {
+		return;
+	}
+	const uint64_t took = now_us - fake_modem.flash_from;
+	*total = FAKE_ZMI_BYTES;
+	*done = took >= 4000000u ? FAKE_ZMI_BYTES : (uint32_t)(took * FAKE_ZMI_BYTES / 4000000u);
+	if (fake_modem.zmi_bad && *done >= FAKE_ZMI_BYTES / 2) {
+		fake_modem.flash_from = 0;
+		snprintf(fake_modem.message, sizeof fake_modem.message, "Not written: the module stopped answering at %u KB",
+			FAKE_ZMI_BYTES / 2 / 1024);
+		fake_modem_busy("starting", 1000, NULL);
+		*done = *total = 0;
+	} else if (*done == FAKE_ZMI_BYTES) {
+		fake_modem.flash_from = 0;
+		snprintf(fake_modem.version, sizeof fake_modem.version, "%s", fake_modem.zmi_version);
+		snprintf(fake_modem.message, sizeof fake_modem.message, "Updated: Zimodem %s", fake_modem.zmi_version);
+		fake_modem_busy("starting", 1000, NULL);
+		*done = *total = 0;
+	}
+}
+
+static void fake_modem_state(bios_modem_t *m) {
+	uint32_t done, total;
+	fake_modem_flash(&done, &total);
+	const bool busy = total || now_us < fake_modem.busy_until;
+	*m = (bios_modem_t){
+		.started = true,
+		.busy = busy,
+		.state = total ? "writing its firmware" : busy ? fake_modem.step : "ready",
+		.joined = !busy && fake_modem.ssid[0],
+		.ssid = fake_modem.ssid,
+		.ip = fake_modem.ip,
+		.fixed = fake_modem.fixed,
+		.version = fake_modem.version,
+		.module = "ESP32-C3 (xhc3f)",
+		.message = fake_modem.message,
+		.done = done,
+		.total = total,
+	};
+}
+
+static const char *fake_modem_ready(void) {
+	bios_modem_t m;
+	fake_modem_state(&m);
+	return m.busy ? "Wait for the modem's start-up first." : NULL;
+}
+
+static const char *fake_modem_join(const bios_network_t *n) {
+	if (strchr(n->ssid, '"') || strchr(n->ssid, ',') || strchr(n->password, '"')) {
+		return "Zimodem cannot take a comma or quote in the name, a quote in the password.";
+	}
+	fake_modem.message[0] = '\0';
+	fake_modem_busy("joining the network", 2000, n);
+	return NULL;
+}
+
+static const char *fake_modem_reset_it(const bios_network_t *n) {
+	if (fake_modem.flash_from) {
+		return fake_modem_ready();
+	}
+	fake_modem.message[0] = '\0';
+	fake_modem_busy("resetting", 1000, n);
+	return NULL;
+}
+
+static const char *fake_modem_defaults(const bios_network_t *n) {
+	if (fake_modem.flash_from) {
+		return fake_modem_ready();
+	}
+	fake_modem.message[0] = '\0';
+	fake_modem_busy("its factory settings", 3000, n);
+	return NULL;
+}
+
+static bool fake_modem_check(char *text, size_t n) {
+	static const char *const paths[] = {"0:/ZIMODEM.ZMI", "1:/ZIMODEM.ZMI"};
+	static const char *const names[] = {"SD card", "USB stick"};
+	for (unsigned v = 0; v < 2; ++v) {
+		FIL f;
+		if (f_open(&f, paths[v], FA_READ) != FR_OK) {
+			continue;
+		}
+		char file[80] = "", flags[16] = "";
+		UINT got = 0;
+		f_read(&f, file, sizeof file - 1, &got);
+		f_close(&f);
+		file[got] = '\0';
+		if (strncmp(file, FAKE_ZMI, strlen(FAKE_ZMI)) != 0 ||
+			sscanf(file + strlen(FAKE_ZMI), "%23s %15s", fake_modem.zmi_version, flags) < 1) {
+			snprintf(text, n, "ZIMODEM.ZMI on the %s: not a firmware container; not used", names[v]);
+			return false;
+		}
+		fake_modem.zmi_bad = strcmp(flags, "badflash") == 0;
+		snprintf(text, n, "%s: Zimodem %s for xhc3f", names[v], fake_modem.zmi_version);
+		return true;
+	}
+	snprintf(text, n, "No ZIMODEM.ZMI on the SD card or a USB stick.");
+	return false;
+}
+
+static const char *fake_modem_update(void) {
+	const char *busy = fake_modem_ready();
+	if (busy) {
+		return busy;
+	}
+	fake_modem.message[0] = '\0';
+	fake_modem.flash_from = now_us ? now_us : 1;
+	return NULL;
+}
+
+static void fake_modem_put_back(const bios_network_t *saved) {
+	fake_modem_busy("joining the network", 2000, saved);
 }
 
 static const bios_board_t host_bios = {
@@ -335,6 +495,9 @@ static const bios_board_t host_bios = {
 	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell,
 	.status_debug = look_debug, .usb_log = look_usb_log,
 	.managed_modem = line_modem, .rtscts = line_rtscts, .print_job = print_job,
+	.modem = fake_modem_state, .modem_join = fake_modem_join, .modem_reset = fake_modem_reset_it,
+	.modem_defaults = fake_modem_defaults, .modem_update_check = fake_modem_check, .modem_update = fake_modem_update,
+	.modem_put_back = fake_modem_put_back,
 };
 
 const bios_board_t *harness_bios_board(void) {
@@ -1041,6 +1204,7 @@ static bool do_board(char **words, unsigned n) {
 	for (unsigned i = 0; i < sizeof profiles / sizeof profiles[0]; ++i) {
 		if (strcmp(words[0], profiles[i].name) == 0) {
 			profile = profiles[i];
+			fake_modem_reset();
 			snprintf(identity.board, sizeof identity.board, "%s", strcmp(profile.name, "sock") == 0
 				? "pico2-dvi-sock" : strcmp(profile.name, "adalogger") == 0 ? "feather-rp2350-hstx-adalogger"
 				: profile.name);
