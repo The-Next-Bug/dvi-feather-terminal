@@ -249,17 +249,32 @@ static inline bool settings_display_only_80(uint8_t display) {
 // The settings, in settings_t order, with the values each can take (the
 // first choice need not be the default), their names and the SET-UP page
 // they are on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
-// settings_main_field's order) or its Clock panel (clockpanel.h).
+// settings_main_field's order), one of its panels, or none: the set-up
+// frame's (bd o62.5), whose widgets show them.
 #define SETTINGS_FIELDS 31
 #define SETTINGS_MAIN_FIELDS (10 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
 
+// Choice lists that the set-up frame's widgets show too (the terminal's,
+// apps/terminal/terminal_bios.c): count, values, labels, written once here
+// for settings_fields[] and the widget's bios_choice_t, so the two cannot
+// drift apart.
+#define SETTINGS_CHOICES_COLUMNS 2, {80, 132}, {"80", "132"}
+#define SETTINGS_CHOICES_BACKSPACE 2, {0x7f, 0x08}, {"DEL", "BS"}
+#define SETTINGS_CHOICES_OFF_ON 2, {0, 1}, {"off", "on"}
+#define SETTINGS_CHOICES_MODE 2, {SETTINGS_MODE_TERMINAL, SETTINGS_MODE_CPM}, {"terminal", "CP/M machine"}
+#define SETTINGS_CHOICES_TERM_TYPE 3, {SETTINGS_TERM_VT100, SETTINGS_TERM_VT52, SETTINGS_TERM_ADM3A}, \
+	{"VT100", "VT52", "ADM-3A"}
+#define SETTINGS_CHOICES_CHARSET 2, {SETTINGS_CHARSET_UTF8, SETTINGS_CHARSET_LATIN1}, {"UTF-8", "Latin-1"}
+#define SETTINGS_CHOICES_SPEED 8, {SETTINGS_SPEED_FREE, 2, 4, 6, 8, 10, 12, 15}, \
+	{"free running", "2 MHz", "4 MHz", "6 MHz", "8 MHz", "10 MHz", "12 MHz", "15 MHz"}
+
 #define SETTINGS_PAGE_MAIN 0
-#define SETTINGS_PAGE_CLOCK 1 // the Clock and sound panel (clockpanel.h)
+// 1 was the Clock and sound panel's.
 #define SETTINGS_PAGE_NONE 2  // kept, not shown (display_was)
 #define SETTINGS_PAGE_PRINTER 3 // the Printer panel (printpanel.h)
 #define SETTINGS_PAGE_TELNET 4  // the Telnet panel (telnetpanel.h)
-#define SETTINGS_PAGE_VIDEO 5   // the Video panel (videopanel.h)
+#define SETTINGS_PAGE_BIOS 5    // the set-up frame's (its widgets'), on no page of SET-UP's
 
 typedef struct {
 	const char *name;

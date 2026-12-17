@@ -207,32 +207,29 @@ static void test_clock_settings(void) {
 	CHECK_EQ(out.clock, SETTINGS_CLOCK_12H);
 	CHECK_EQ(out.clock_seconds, 1);
 	CHECK_EQ(out.clock_date, SETTINGS_DATE_SHORT);
-	// They are not SET-UP's rows: those are the main page's fields, in
-	// order but Flow control after Data/parity/stop, USB log last; the clock's, Bell and the sound's are the
-	// Clock and sound panel's.
+	// Which page each is on: the set-up frame's (bd o62.5), shown by its
+	// widgets, a panel's, none, or SET-UP's own rows, each on one row.
+	static const uint8_t frame_fields[] = {offsetof(settings_t, columns), offsetof(settings_t, colors),
+		offsetof(settings_t, palette), offsetof(settings_t, status_line), offsetof(settings_t, blank_after),
+		offsetof(settings_t, clock), offsetof(settings_t, clock_seconds), offsetof(settings_t, clock_date),
+		offsetof(settings_t, bell), offsetof(settings_t, usb_log), offsetof(settings_t, sound_level),
+		offsetof(settings_t, sound_dac), offsetof(settings_t, sound_stereo), offsetof(settings_t, display)};
 	unsigned main = 0;
 	for (unsigned f = 0; f < SETTINGS_FIELDS; ++f) {
-		bool panel = (f >= offsetof(settings_t, clock) && f <= offsetof(settings_t, bell))
-			|| (f >= offsetof(settings_t, sound_level) && f <= offsetof(settings_t, sound_stereo));
+		bool frame = memchr(frame_fields, (int)f, sizeof frame_fields) != NULL;
 		bool hidden = f == offsetof(settings_t, display_was);
-		bool video = f == offsetof(settings_t, columns) || f == offsetof(settings_t, colors) ||
-			f == offsetof(settings_t, palette) || f == offsetof(settings_t, blank_after) ||
-			f == offsetof(settings_t, display);
 		bool printer = f >= offsetof(settings_t, printer) && f <= offsetof(settings_t, printer_idle);
 		bool telnet = f == offsetof(settings_t, telnet) || f == offsetof(settings_t, call_proto);
-		CHECK_EQ(settings_fields[f].page, panel ? SETTINGS_PAGE_CLOCK : hidden ? SETTINGS_PAGE_NONE
-			: printer ? SETTINGS_PAGE_PRINTER : telnet ? SETTINGS_PAGE_TELNET
-			: video ? SETTINGS_PAGE_VIDEO : SETTINGS_PAGE_MAIN);
-		// The set-up frame's now (bd o62.5): on no page of SET-UP's.
-		bool frame = f == offsetof(settings_t, status_line) || f == offsetof(settings_t, usb_log);
-		hidden = hidden || printer || telnet || video || frame; // not on SET-UP's rows
-		main += !panel && !hidden;
+		CHECK_EQ(settings_fields[f].page, frame ? SETTINGS_PAGE_BIOS : hidden ? SETTINGS_PAGE_NONE
+			: printer ? SETTINGS_PAGE_PRINTER : telnet ? SETTINGS_PAGE_TELNET : SETTINGS_PAGE_MAIN);
+		hidden = hidden || printer || telnet || frame; // not on SET-UP's rows
+		main += !hidden;
 		// Each main-page field on one row.
 		unsigned rows = 0;
 		for (unsigned row = 0; row < SETTINGS_MAIN_FIELDS; ++row) {
 			rows += settings_main_field(row) == f;
 		}
-		CHECK_EQ(rows, panel || hidden ? 0u : 1u);
+		CHECK_EQ(rows, hidden ? 0u : 1u);
 	}
 	CHECK_EQ(main, SETTINGS_MAIN_FIELDS);
 	// The rows' order: the line's settings together (the Port first in
@@ -302,7 +299,7 @@ static void test_display_setting(void) {
 		CHECK(i < 2 ? !fixed : fixed && strcmp(fixed, f->labels[i]) == 0);
 		CHECK_EQ(out.columns, 132); // kept for a wider mode
 	}
-	CHECK_EQ(f->page, SETTINGS_PAGE_VIDEO);
+	CHECK_EQ(f->page, SETTINGS_PAGE_BIOS);
 	// The mode before an unconfirmed change: none unless saved, kept
 	// through a record, not shown.
 	settings_defaults(&in);
