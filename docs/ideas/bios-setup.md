@@ -94,6 +94,9 @@ when you press Return.
 
 ### 1b. The TRS-80: the shell's menu
 
+(As it was before o62.8. Since o62.8.4 and o62.8.6 the menu has only B,
+W, C, K, U and R: V, D, M, P, N and the menu's save are set-up's tabs now.)
+
 - **Start screen** (10 s): the logo, then the hardware found and a
   countdown. U is the update, any other key starts the machine. A missing
   ROM gives the ROM screen (C/Return to look again, M ROMs, U, R).
@@ -771,18 +774,18 @@ Updated as each ticket lands.
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Port / line mode | main row Port (WIFI_MODEM); TRS-80 P | Line: Mode | 01 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
-| Modem kind (managed, bare) | none (managed is WIFI_MODEM) | Line: Modem | 05 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
-| Baud rate | main row; TRS-80 P | Line | 02 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
-| Data/parity/stop | main row; TRS-80 P | Line | 03 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
-| Flow control | main row; TRS-80 P | Line | 04 | o62.3.1; o62.5.3 | done (keyview, the terminal) |
-| Network (SSID), Password | Modem panel; TRS-80 N | Line: WiFi network sub-pane | 20, 21 | o62.3.2; o62.9.4 (hooks); o62.5.3 | done (keyview, the terminal; the harness's faked modem; WIFI_MODEM builds only) |
-| Addressing, IP, mask, gateway, DNS | Modem panel | Line: WiFi network | 22-26 | o62.3.2; o62.9.4; o62.5.3 | done (keyview, the terminal; WIFI_MODEM builds only) |
-| Join, Reset modem, Defaults, Update modem firmware; the modem's state | Modem panel | Line: WiFi network's actions and info rows (no signal: Zimodem's start-up does not report one) | - | o62.3.2; o62.9.4 (wifimodem.c) | done (keyview, the terminal; the TRS-80 with o62.8.4) |
-| IPP sends | P; TRS-80 P | Line: Printer | 10 | o62.3.3; o62.5.3 | done (keyview, the terminal) |
-| Job ends after | P; TRS-80 P | Line: Printer | 11 | o62.3.3; o62.5.3 | done (keyview, the terminal) |
-| Printer target | P; TRS-80 P | Line: Printer | 12 | o62.3.3; o62.5.3 | done (keyview, the terminal) |
-| Line use | Printer on TTY2 (P); TRS-80 Serial port use (P) | Line: Use, from the machine's `line_use_t` list | Z80_CPM 09, TRS80_M4 03, KEYVIEW 01 | o62.3.4 (keyview's demo uses); o62.5, o62.8 (the machines' lists) | done (keyview's demo uses; the terminal's, o62.5.3; the TRS-80's with o62.8) |
+| Port / line mode | main row Port (WIFI_MODEM); TRS-80 P | Line: Mode | 01 | o62.3.1; o62.5.3 | done (keyview, the terminal, the TRS-80: o62.8.4) |
+| Modem kind (managed, bare) | none (managed is WIFI_MODEM) | Line: Modem | 05 | o62.3.1; o62.5.3 | done (keyview, the terminal, the TRS-80: o62.8.4) |
+| Baud rate | main row; TRS-80 P | Line | 02 | o62.3.1; o62.5.3 | done (keyview, the terminal, the TRS-80: o62.8.4) |
+| Data/parity/stop | main row; TRS-80 P | Line | 03 | o62.3.1; o62.5.3 | done (keyview, the terminal, the TRS-80: o62.8.4) |
+| Flow control | main row; TRS-80 P | Line | 04 | o62.3.1; o62.5.3 | done (keyview, the terminal, the TRS-80: o62.8.4) |
+| Network (SSID), Password | Modem panel; TRS-80 N | Line: WiFi network sub-pane | 20, 21 | o62.3.2; o62.9.4 (hooks); o62.5.3 | done (keyview, the terminal, the TRS-80; the harness's faked modem; WIFI_MODEM builds only) |
+| Addressing, IP, mask, gateway, DNS | Modem panel | Line: WiFi network | 22-26 | o62.3.2; o62.9.4; o62.5.3 | done (keyview, the terminal, the TRS-80; WIFI_MODEM builds only) |
+| Join, Reset modem, Defaults, Update modem firmware; the modem's state | Modem panel | Line: WiFi network's actions and info rows (no signal: Zimodem's start-up does not report one) | - | o62.3.2; o62.9.4 (wifimodem.c) | done (keyview, the terminal, the TRS-80) |
+| IPP sends | P; TRS-80 P | Line: Printer | 10 | o62.3.3; o62.5.3 | done (keyview, the terminal, the TRS-80: o62.8.4) |
+| Job ends after | P; TRS-80 P | Line: Printer | 11 | o62.3.3; o62.5.3 | done (keyview, the terminal, the TRS-80: o62.8.4) |
+| Printer target | P; TRS-80 P | Line: Printer | 12 | o62.3.3; o62.5.3 | done (keyview, the terminal, the TRS-80: o62.8.4) |
+| Line use | Printer on TTY2 (P); TRS-80 Serial port use (P) | Line: Use, from the machine's `line_use_t` list | Z80_CPM 09, TRS80_M4 03, KEYVIEW 01 | o62.3.4 (keyview's demo uses); o62.5, o62.8 (the machines' lists) | done (keyview's demo uses; the terminal's, o62.5.3; the TRS-80's, o62.8.4: RS-232, printer) |
 
 ### Platform: Storage (on the card, not in the record)
 
@@ -821,7 +824,8 @@ Updated as each ticket lands.
 | Picture | V | TRS-80, Machine | 01 | o62.8 | machine |
 | Z80 speed | V | TRS-80, Machine | 02 | o62.8 | machine |
 | Its copies of Display, Colors, Status line, Blank after | V (its own record) | the platform's Display: one value for every firmware | DISPLAY | o62.7, o62.8 | machine (the copies go) |
-| Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | machine |
+| Serial port use (RS-232, printer) | P (its own record) | the Line: Use | 03 | o62.8.4 | done: its old record read once for it (an empty store, one saved before the Line, or one another firmware saved), never written again; P and N gone with it |
+| Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | still the menu's K (o62.8.6: the menu keeps it, with W and C) |
 | Reset, cold boot | W, C; F11 | TRS-80, Machine | - | o62.8 | machine |
 | Clock, Palette, sound, USB log, debug lines, hardware list | none (missing today, section 1b) | the platform's widgets | - | o62.8 | gained by taking them |
 | gfxtest's video mode | M (kept by a key, its GFXT record) | gfxtest, Machine | GFXTEST 01 | o62.8 | machine |

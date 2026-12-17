@@ -490,7 +490,7 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 		lines[n++] = " D  the disks: mount, make, rename and delete them, format the card";
 	}
 	if (cfg->bios && cfg->bios_in_menu) {
-		lines[n++] = " B  set-up: display, clock, sound, diagnostics, the machine, its storage";
+		lines[n++] = " B  set-up: display, clock, sound, the serial line, the machine, its storage";
 	}
 	if (cfg->options && cfg->options->n) {
 		static char options[COLS + 1];

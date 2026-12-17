@@ -425,12 +425,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
   looked at for `without`.
   A program's own page (`shell_page_t`, the TRS-80's keyboard on K) covers
   every row above the status line and has the raw key events, Esc too;
-  F12 or Pause goes back to the menu. Its own panels (`shell_panel_t`, the
-  TRS-80's P serial port and printer, N WiFi modem) decode their bytes;
-  what they change outside `options` the shell tracks through `changed`
-  and `put_back`. The line, printer and network settings are the
-  platform's (the terminal's `settings_t`): the TRS-80 edits them and its
-  save writes the terminal's record too (a new Port restarts the board).
+  F12 or Pause goes back to the menu. Its own panels (`shell_panel_t`;
+  no firmware has one since the TRS-80's P and N went, bd o62.8.4) decode
+  their bytes; what they change outside `options` the shell tracks through
+  `changed` and `put_back`. The TRS-80's line, printer and network are
+  set-up's Line tab's (`BIOS_MOVED_LINE`, its use in TRS80_M4 03, bd
+  o62.8.4), taken into use when the frame closes (`shell_config_t.bios_closed`);
+  its old record (`model4_settings`) is only read, for the use on upgrade.
 - **Saving settings** (rules at the top of `panel.h`, bd c0e.12.3): only the
   main page writes flash, the set-up frame or the shell's menu, by F10 or
   S; left with changes it asks. So a network joined from a panel goes by the

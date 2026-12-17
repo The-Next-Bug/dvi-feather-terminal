@@ -219,8 +219,10 @@ A program moving to the set-up frame (bd o62) lists the platform's widgets
 settings store from now on) and to the shell, and its board is
 `system_bios_board` (`src/system/bios_board.h`), which keeps its
 `settings_t` in step with set-up. The TRS-80 (`apps/trs80/model4_bios.c`)
-is the example. Until the frame has everything, the menu stays beside it
-(`bios_in_menu`) for the panels not moved yet. The terminal, which has no
+is the example. Its menu stays beside the frame (`bios_in_menu`) for what
+set-up has not (its keyboard page, W and C as quick keys); what only set-up
+takes in when it closes, as the line, a program reads in the shell's
+`bios_closed`. The terminal, which has no
 shell, opens the same frame with F12: `src/ui/setupflow.c` hosts it over
 every row but the status line, feeding it its key bytes from the main loop
 (`setupflow_config_t.bios`; `apps/terminal/terminal_bios.c`), and its F11
