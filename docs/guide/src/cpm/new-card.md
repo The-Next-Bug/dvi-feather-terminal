@@ -7,10 +7,11 @@ own](../platform/storage.md#the-sd-card).
 
 Everything here is on [set-up's Storage
 tab](../platform/setup.md#the-storage-tab) (**F12**, then **B**, then Tab to
-Storage), which is there in CP/M mode:
-set **Mode** to *CP/M machine* on [set-up's Machine tab](../terminal/setup.md#the-machine-tab)
-(F12, then B) and press F10, and the board
-restarts into the [start screen](start.md).
+Storage), in terminal mode too: the disks can be installed and put in the
+drives before the machine first starts. To start it, set **Mode** to *CP/M
+machine* on [set-up's Machine tab](../terminal/setup.md#the-machine-tab) (F12,
+then B) and press F10, and the board restarts into the [start
+screen](start.md).
 
 ## 1. Look at the card
 

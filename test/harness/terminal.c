@@ -16,7 +16,11 @@
 #include "bios_store.h"
 #include "datetime.h"
 #include "demo.h"
+#include "cpmboot.h"
+#include "cpmdisks.h"
 #include "diskcard.h"
+#include "drives.h"
+#include "w_storage.h"
 #include "ff.h"
 #include "harness.h"
 #include "palette.h"
@@ -152,7 +156,22 @@ static void bios_closed(void) {
 	}
 	shown = settings;
 	setupflow_width(&settings);
+	diskcard_unmount(); // bios_opening's
 }
+
+// The card for the Storage tab while the frame is open, as main.c's in
+// terminal mode.
+static void bios_opening(void) {
+	if (harness_card_in()) {
+		diskcard_mount();
+	}
+}
+
+static const char *card_info(void) {
+	return harness_card_in() ? "the host's card" : NULL;
+}
+
+static cpmboot_config_t cpm_start = {.card_info = card_info};
 
 static void demo(unsigned cols, const char *what) {
 	char status[SCREEN_MAX_COLS + 1], mode[24];
@@ -199,6 +218,9 @@ static void printer_last(char *text, size_t size) {
 static const firmware_id_t identity = {.name = "dvi_terminal", .version = "v0", .board = "host"};
 
 static bool fw_mount(char *info, size_t n) {
+	if (diskcard_mounted()) {
+		return true; // set-up's
+	}
 	if (harness_card_in() && f_mount(diskcard_fs(), "", 1) == FR_OK) {
 		return true;
 	}
@@ -315,7 +337,7 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 		.apply = apply, .demo = demo, .sound_present = chip_present, .sound_attach = chip_attach,
 		.sound_write = chip_write, .sound_read = chip_read, .printer_last = printer_last, .telnet = &calls,
 		.bios = &terminal_bios, .hardware = harness_hardware, .firmware = &firmware, .stick = harness_stick_in,
-		.bios_closed = bios_closed, .clear_settings = clear_settings,
+		.bios_closed = bios_closed, .bios_opening = bios_opening, .clear_settings = clear_settings,
 	};
 	screen = the_screen;
 	mix = the_mix;
@@ -339,6 +361,9 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	}
 	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM);
 	terminal_bios_init(&settings, false, setupflow_width);
+	drives_init(&cpm_disks);
+	cpmboot_card(&cpm_start);
+	bios_storage_init(&cpm_drivepanel, NULL);
 	terminal_bios_to_settings(&settings);
 	const bios_board_t *board = harness_bios_board();
 	board->video_mode(settings.display);

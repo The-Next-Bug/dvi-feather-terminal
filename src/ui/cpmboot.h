@@ -33,6 +33,11 @@ typedef struct {
 	void (*write)(const char *text); // to the console (\r\n line ends)
 } cpmboot_config_t;
 
+// The machine's card (diskcard.h) set up, nothing mounted: for set-up's
+// Storage tab in terminal mode, where the machine does not run. config stays
+// in use.
+void cpmboot_card(const cpmboot_config_t *config);
+
 // Mount the card and the drives, and show the start screen. config stays in
 // use; now_ms: a millisecond clock.
 void cpmboot_init(const cpmboot_config_t *config, uint32_t now_ms);
@@ -54,7 +59,7 @@ bool cpmboot_poll(int key, uint32_t now_ms);
 void cpmboot_stopped(const char *reason);
 
 // The Drives panel for the CP/M machine (drivepanel_open), once cpmboot_init
-// ran.
+// or cpmboot_card ran.
 extern const drivepanel_program_t cpm_drivepanel;
 
 #endif

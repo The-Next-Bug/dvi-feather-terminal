@@ -125,9 +125,9 @@ typedef struct {
 	bool (*stick)(void);
 	// The frame closed, its rows put back: what it changed in the program's
 	// own widgets into settings (the platform's are in use already, through
-	// the board's hooks). SET-UP sets the width from them afterwards. NULL:
-	// nothing.
+	// the board's hooks), and the width set (setupflow_width). NULL: nothing.
 	void (*bios_closed)(void);
+	void (*bios_opening)(void); // before the frame opens (NULL: nothing)
 	void (*clear_settings)(void); // erase every saved setting (the frame's Clear all)
 	// The WiFi modem's panel, the program's own, and what opens it, before
 	// it is drawn (NULL: none).

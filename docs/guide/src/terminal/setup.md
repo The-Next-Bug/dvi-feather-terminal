@@ -95,7 +95,7 @@ has:
 | Main | the firmware, its version and board; the date and time; the hardware found |
 | Display | the [display mode](../platform/displays.md#changing-the-display-mode), [Colors and Palette](colors.md), [Blank after](../platform/displays.md#screen-blanking), the [Status line](status-line.md): shown, hidden, or its debug lines |
 | Clock & Sound | the [clock](clock.md) and the status line's clock; the [bell and the sound chip](sound.md) on a board with a DAC |
-| Storage | CP/M mode only: the machine's [drives, the disks on the card and the card](../platform/setup.md#the-storage-tab) (drive sets, Install the built-in disks, Format the card); the CP/M machine has no ROM rows |
+| Storage | in both modes: the CP/M machine's [drives, the disks on the card and the card](../platform/setup.md#the-storage-tab) (drive sets, Install the built-in disks, Format the card); the CP/M machine has no ROM rows |
 | Machine | the [Mode, the Z80's speed and the terminal's settings](#the-machine-tab); in CP/M mode Reset the machine |
 | Diagnostics | the USB log, the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives |
 | Exit | save, leave, the defaults, restart the board (the last resort when the terminal is stuck; CP/M drives are written back first), Clear all saved settings, [update the firmware](../platform/firmware-update.md) |

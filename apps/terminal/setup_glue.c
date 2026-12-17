@@ -12,6 +12,7 @@
 #include "audio.h"
 #include "bell.h"
 #include "bios_board.h"
+#include "cpmboot.h"
 #include "board.h"
 #include "demo.h"
 #include "diskcard.h"
@@ -33,8 +34,10 @@
 
 // ---- the card and the stick. In CP/M mode the monitor keeps the card
 // mounted (with the drives' images open); in terminal mode the card is
-// mounted only while a panel needs it, by itself: no drives, no monitor
-// (diskcard.h). The stick (volume 1) is usbmsc.c's, mounted in both modes.
+// mounted only while set-up's frame is open (its Storage tab: the drives as
+// CP/M mode will have them), or by what needs it meanwhile (the USB log, an
+// update from SET-UP's page). The stick (volume 1) is usbmsc.c's, mounted in
+// both modes.
 
 bool fw_stick(void) {
 	return usbmsc_status().mounted;
@@ -49,6 +52,9 @@ bool fw_mount(char *info, size_t n) {
 		diskcard_found(info, n);
 		return false;
 	}
+	if (diskcard_mounted()) {
+		return true; // set-up's, with the drives
+	}
 	FRESULT r = f_mount(diskcard_fs(), "", 1);
 	if (r == FR_OK) {
 		return true;
@@ -62,11 +68,11 @@ bool fw_mount(char *info, size_t n) {
 }
 
 void fw_unmount(bool commit) {
-	if (cpm.on && !commit) {
-		return; // the monitor's
+	if ((cpm.on || diskcard_mounted()) && !commit) {
+		return; // the monitor's, or set-up's
 	}
 	// The stick stays mounted: the rename left its file system in sync.
-	if (cpm.on) {
+	if (cpm.on || diskcard_mounted()) {
 		diskcard_unmount(); // also closes what XLS/XPIP had open on the stick
 	} else {
 		f_unmount("");
@@ -128,6 +134,16 @@ static void bios_closed(void) {
 	}
 	default_columns = settings_columns(&settings);
 	setupflow_width(&settings);
+	if (!cpm.on) {
+		diskcard_unmount(); // bios_opening's; the USB log mounts it again
+	}
+}
+
+// In terminal mode the card for the Storage tab, while the frame is open.
+static void bios_opening(void) {
+	if (!cpm.on) {
+		diskcard_mount();
+	}
 }
 
 static const setupflow_config_t config = {
@@ -158,6 +174,7 @@ static const setupflow_config_t config = {
 	.keyboards = usbkbd_count,
 	.stick = fw_stick,
 	.bios_closed = bios_closed,
+	.bios_opening = bios_opening,
 	.clear_settings = system_settings_clear,
 #if WIFI_MODEM
 	.modem = &modem_panel,
@@ -169,9 +186,10 @@ static const setupflow_config_t config = {
 void setup_glue_init(void) {
 	setupflow_init(&config, cpm.on ? &machine : NULL);
 	terminal_bios_init(&settings, cpm.on, setupflow_width);
-	if (cpm.on) {
-		bios_storage_init(&cpm_drivepanel, crash_heartbeat); // set-up's Storage tab
+	if (!cpm.on) {
+		cpmboot_card(&cpm_start); // in CP/M mode cpmboot_init's
 	}
+	bios_storage_init(&cpm_drivepanel, crash_heartbeat); // set-up's Storage tab, in both modes
 }
 
 void setup_feed(const uint8_t *data, size_t len) {

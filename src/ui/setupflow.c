@@ -439,6 +439,9 @@ static void open_bios(const char *message) {
 	if (c->hardware_look) {
 		c->hardware_look();
 	}
+	if (c->bios_opening) {
+		c->bios_opening();
+	}
 	bios_board_info = c->bios_board ? *c->bios_board : (bios_board_t){0};
 	bios_board_info.firmware = c->firmware ? c->firmware->running : NULL;
 	bios_board_info.update = c->firmware;

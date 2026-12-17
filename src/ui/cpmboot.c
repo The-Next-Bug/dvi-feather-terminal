@@ -147,11 +147,15 @@ bool cpmboot_poll(int key, uint32_t now_ms) {
 	return false;
 }
 
-void cpmboot_init(const cpmboot_config_t *config, uint32_t now_ms) {
+void cpmboot_card(const cpmboot_config_t *config) {
 	cfg = config;
-	up = false;
 	card_config.card_pins = config->card_pins;
 	diskcard_init(&card_config);
+}
+
+void cpmboot_init(const cpmboot_config_t *config, uint32_t now_ms) {
+	cpmboot_card(config);
+	up = false;
 	diskcard_mount();
 	cpmboot_show(now_ms);
 }
