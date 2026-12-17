@@ -326,9 +326,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Keys**: `hidkeys` (boot report -> key events) -> `vtkeys` (bytes,
   repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
   mode); `keyroute` splits events between a guest and its menu (keyview's
-  Ctrl+Alt+Del held 2 s). Panels share the key decoder (bios-ui's
-  `bios_keys.c`, still named `panel_keys_*`) and `src/ui/panel.c`'s row
-  drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
+  Ctrl+Alt+Del held 2 s). Set-up and the boxes left (drivepanel,
+  fwpanel, the shell's menu) share the key decoder (bios-ui's `bios_keys.c`,
+  `bios_keys_*`); the boxes also `src/ui/panel.c`'s row drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
   asks (the shell's keys), Tab to a host. The rules for set-up screens
   (flash written only by the frame's save) are at the top of `bios.h`.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see

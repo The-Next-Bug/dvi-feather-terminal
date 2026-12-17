@@ -28,7 +28,7 @@ static inline bios_event_t keys(const char *bytes) {
 
 static inline bios_event_t escape(void) {
 	keys("\x1b");
-	now += PANEL_ESC_TIMEOUT_MS;
+	now += BIOS_ESC_TIMEOUT_MS;
 	return bios_tick(&b, now);
 }
 

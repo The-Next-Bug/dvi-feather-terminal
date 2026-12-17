@@ -201,28 +201,28 @@ static drivepanel_action_t start_card_job(drivepanel_t *p, uint8_t c) {
 	return DRIVEPANEL_REDRAW;
 }
 
-static drivepanel_action_t disks_cursor_key(drivepanel_t *p, panel_key_t key) {
+static drivepanel_action_t disks_cursor_key(drivepanel_t *p, bios_key_t key) {
 	unsigned last = p->n_images ? p->n_images - 1 : 0;
 	switch (key) {
-	case PANEL_KEY_UP:
+	case BIOS_KEY_UP:
 		p->disk = p->disk ? p->disk - 1 : 0;
 		break;
-	case PANEL_KEY_DOWN:
+	case BIOS_KEY_DOWN:
 		p->disk = p->disk < last ? p->disk + 1 : last;
 		break;
-	case PANEL_KEY_PAGE_UP:
+	case BIOS_KEY_PAGE_UP:
 		p->disk = p->disk > DRIVEPANEL_DISK_ROWS ? p->disk - DRIVEPANEL_DISK_ROWS : 0;
 		break;
-	case PANEL_KEY_PAGE_DOWN:
+	case BIOS_KEY_PAGE_DOWN:
 		p->disk = p->disk + DRIVEPANEL_DISK_ROWS < last ? p->disk + DRIVEPANEL_DISK_ROWS : last;
 		break;
-	case PANEL_KEY_HOME:
+	case BIOS_KEY_HOME:
 		p->disk = 0;
 		break;
-	case PANEL_KEY_END:
+	case BIOS_KEY_END:
 		p->disk = last;
 		break;
-	case PANEL_KEY_DELETE:
+	case BIOS_KEY_DELETE:
 		start_disk_prompt(p, DRIVEPANEL_PROMPT_DELETE);
 		break;
 	default:
@@ -300,9 +300,9 @@ static void start_remove(drivepanel_t *p) {
 	p->prompt = DRIVEPANEL_PROMPT_REMOVE;
 }
 
-static drivepanel_action_t cursor_key(drivepanel_t *p, panel_key_t key) {
+static drivepanel_action_t cursor_key(drivepanel_t *p, bios_key_t key) {
 	switch (key) {
-	case PANEL_KEY_UP: // the Set row, then the drives, round
+	case BIOS_KEY_UP: // the Set row, then the drives, round
 		if (p->on_set) {
 			p->on_set = false;
 			p->drive = drives_count() - 1;
@@ -312,7 +312,7 @@ static drivepanel_action_t cursor_key(drivepanel_t *p, panel_key_t key) {
 			--p->drive;
 		}
 		return DRIVEPANEL_REDRAW;
-	case PANEL_KEY_DOWN:
+	case BIOS_KEY_DOWN:
 		if (p->on_set) {
 			p->on_set = false;
 			p->drive = 0;
@@ -322,15 +322,15 @@ static drivepanel_action_t cursor_key(drivepanel_t *p, panel_key_t key) {
 			++p->drive;
 		}
 		return DRIVEPANEL_REDRAW;
-	case PANEL_KEY_RIGHT:
-	case PANEL_KEY_LEFT:
+	case BIOS_KEY_RIGHT:
+	case BIOS_KEY_LEFT:
 		if (p->on_set) {
-			step_set(p, key == PANEL_KEY_RIGHT ? 1 : -1);
+			step_set(p, key == BIOS_KEY_RIGHT ? 1 : -1);
 		} else {
-			step(p, key == PANEL_KEY_RIGHT ? 1 : -1);
+			step(p, key == BIOS_KEY_RIGHT ? 1 : -1);
 		}
 		return DRIVEPANEL_REDRAW;
-	case PANEL_KEY_DELETE:
+	case BIOS_KEY_DELETE:
 		start_remove(p);
 		return DRIVEPANEL_REDRAW;
 	default:
@@ -418,15 +418,15 @@ drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms
 	bool had_message = p->message != NULL;
 	p->message = NULL;
 	drivepanel_action_t action = DRIVEPANEL_NONE;
-	panel_key_t key = panel_keys_input(&p->keys, c, now_ms);
-	if (key == PANEL_KEY_ESCAPE) {
+	bios_key_t key = bios_keys_input(&p->keys, c, now_ms);
+	if (key == BIOS_KEY_ESCAPE) {
 		return escape(p);
 	}
-	if (p->prompt == DRIVEPANEL_PROMPT_FORMAT && (key == PANEL_KEY_LEFT || key == PANEL_KEY_RIGHT)) {
-		step_format(p, key == PANEL_KEY_RIGHT ? 1 : -1);
+	if (p->prompt == DRIVEPANEL_PROMPT_FORMAT && (key == BIOS_KEY_LEFT || key == BIOS_KEY_RIGHT)) {
+		step_format(p, key == BIOS_KEY_RIGHT ? 1 : -1);
 		return DRIVEPANEL_REDRAW;
 	}
-	if (key != PANEL_KEY_BYTE) {
+	if (key != BIOS_KEY_BYTE) {
 		action = p->prompt      ? DRIVEPANEL_NONE
 			: p->disks_page ? disks_cursor_key(p, key)
 			: cursor_key(p, key);
@@ -469,7 +469,7 @@ drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms
 }
 
 drivepanel_action_t drivepanel_tick(drivepanel_t *p, uint32_t now_ms) {
-	return panel_keys_tick(&p->keys, now_ms) ? escape(p) : DRIVEPANEL_NONE;
+	return bios_keys_tick(&p->keys, now_ms) ? escape(p) : DRIVEPANEL_NONE;
 }
 
 unsigned drivepanel_apply(drivepanel_t *p, bool *failed) {

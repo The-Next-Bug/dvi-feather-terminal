@@ -48,7 +48,7 @@
 #include "sdformat.h"
 
 #define DRIVEPANEL_ROWS (DRIVES + 7) // in a box: the title line, the Set row, the drives, message, 2 help lines, the bottom line
-#define DRIVEPANEL_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
+#define DRIVEPANEL_ESC_TIMEOUT_MS BIOS_ESC_TIMEOUT_MS
 
 typedef enum {
 	DRIVEPANEL_NONE,
@@ -134,7 +134,7 @@ typedef struct {
 	drives_format_t new_format; // the new disk's
 	bool replace;        // drivepanel_install: also the disks on the card
 	bool restart;        // the disks changed under the machine: restart it
-	panel_keys_t keys;   // the key decoder
+	bios_keys_t keys;   // the key decoder
 	const char *message;
 	char message_buf[76]; // as wide as the box
 } drivepanel_t;

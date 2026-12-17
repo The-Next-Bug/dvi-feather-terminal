@@ -189,10 +189,10 @@ struct bios_widget {
 	// Before a save: false refuses it, nothing saved; the widget's bios_message says why.
 	bool (*before_save)(bios_t *b, const bios_widget_t *w);
 	// While it holds the frame (bios_hold): every key (key, with its byte c
-	// for PANEL_KEY_BYTE) and the time (key PANEL_KEY_NONE); true: draw
+	// for BIOS_KEY_BYTE) and the time (key BIOS_KEY_NONE); true: draw
 	// again. draw_held draws over the frame meanwhile (bios_selected_row:
 	// where the row it is about is).
-	bool (*held)(bios_t *b, const bios_widget_t *w, panel_key_t key, uint8_t c, uint32_t now_ms);
+	bool (*held)(bios_t *b, const bios_widget_t *w, bios_key_t key, uint8_t c, uint32_t now_ms);
 	void (*draw_held)(const bios_t *b, const bios_widget_t *w);
 	// A BIOS_FIELD_LIST row's next (step 1) or previous (-1) choice.
 	void (*step)(bios_t *b, const bios_widget_t *w, const bios_field_t *f, int step);
@@ -391,7 +391,7 @@ struct bios {
 	uint8_t after; // BIOS_AFTER_*
 	bool dialog;   // bios_dialog_open's: a box over the screen, not the frame
 	bool closing;  // a dialog's bios_close: the key's event is BIOS_EVENT_CLOSE
-	panel_keys_t keys;
+	bios_keys_t keys;
 };
 
 // Open over the host's screen: the working structs as they are now are what

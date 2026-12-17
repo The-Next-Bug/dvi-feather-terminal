@@ -1099,7 +1099,7 @@ static bool do_key(char **words, unsigned n) {
 		press(keys, n_keys, PRESS_MS);
 	}
 	if (keys[n_keys - 1] == 0x29) {
-		run_ms(PANEL_ESC_TIMEOUT_MS); // an Escape alone, not a sequence's start
+		run_ms(BIOS_ESC_TIMEOUT_MS); // an Escape alone, not a sequence's start
 	}
 	return true;
 }

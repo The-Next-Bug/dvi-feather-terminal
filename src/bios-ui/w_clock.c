@@ -180,20 +180,20 @@ static bool typed(uint32_t now, uint32_t *secs) {
 	return datetime_to_secs(&t, secs);
 }
 
-static bool held(bios_t *b, const bios_widget_t *w, panel_key_t key, uint8_t c, uint32_t now_ms) {
+static bool held(bios_t *b, const bios_widget_t *w, bios_key_t key, uint8_t c, uint32_t now_ms) {
 	(void)w;
 	(void)now_ms;
 	uint32_t secs;
 	switch (key) {
-	case PANEL_KEY_LEFT:
-	case PANEL_KEY_RIGHT:
-		move_cursor(key == PANEL_KEY_RIGHT ? 1 : -1);
+	case BIOS_KEY_LEFT:
+	case BIOS_KEY_RIGHT:
+		move_cursor(key == BIOS_KEY_RIGHT ? 1 : -1);
 		return true;
-	case PANEL_KEY_ESCAPE:
+	case BIOS_KEY_ESCAPE:
 		bios_release(b);
 		bios_message(b, "The clock is as it was.");
 		return true;
-	case PANEL_KEY_BYTE:
+	case BIOS_KEY_BYTE:
 		break;
 	default:
 		return false;

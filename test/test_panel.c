@@ -9,20 +9,20 @@
 // The keys a string of bytes decodes to, all at time 0, as letters: b a
 // byte, e Escape, u d r l the arrows, h Home, f End, i Insert, x Delete, p
 // Page Up, n Page Down, g F1, s F9, t F10, z Shift+Tab, o another sequence;
-// nothing for PANEL_KEY_NONE.
-static const char *keys(panel_keys_t *k, const char *bytes) {
+// nothing for BIOS_KEY_NONE.
+static const char *keys(bios_keys_t *k, const char *bytes) {
 	static char out[64];
 	static const char letter[] = {
-		[PANEL_KEY_BYTE] = 'b', [PANEL_KEY_ESCAPE] = 'e', [PANEL_KEY_UP] = 'u', [PANEL_KEY_DOWN] = 'd',
-		[PANEL_KEY_RIGHT] = 'r', [PANEL_KEY_LEFT] = 'l', [PANEL_KEY_HOME] = 'h', [PANEL_KEY_END] = 'f',
-		[PANEL_KEY_INSERT] = 'i', [PANEL_KEY_DELETE] = 'x', [PANEL_KEY_PAGE_UP] = 'p',
-		[PANEL_KEY_PAGE_DOWN] = 'n', [PANEL_KEY_F1] = 'g', [PANEL_KEY_F9] = 's', [PANEL_KEY_F10] = 't', [PANEL_KEY_BACKTAB] = 'z',
-		[PANEL_KEY_OTHER] = 'o',
+		[BIOS_KEY_BYTE] = 'b', [BIOS_KEY_ESCAPE] = 'e', [BIOS_KEY_UP] = 'u', [BIOS_KEY_DOWN] = 'd',
+		[BIOS_KEY_RIGHT] = 'r', [BIOS_KEY_LEFT] = 'l', [BIOS_KEY_HOME] = 'h', [BIOS_KEY_END] = 'f',
+		[BIOS_KEY_INSERT] = 'i', [BIOS_KEY_DELETE] = 'x', [BIOS_KEY_PAGE_UP] = 'p',
+		[BIOS_KEY_PAGE_DOWN] = 'n', [BIOS_KEY_F1] = 'g', [BIOS_KEY_F9] = 's', [BIOS_KEY_F10] = 't', [BIOS_KEY_BACKTAB] = 'z',
+		[BIOS_KEY_OTHER] = 'o',
 	};
 	size_t n = 0;
 	for (const char *c = bytes; *c && n < sizeof out - 1; ++c) {
-		panel_key_t key = panel_keys_input(k, (uint8_t)*c, 0);
-		if (key != PANEL_KEY_NONE) {
+		bios_key_t key = bios_keys_input(k, (uint8_t)*c, 0);
+		if (key != BIOS_KEY_NONE) {
 			out[n++] = letter[key];
 		}
 	}
@@ -39,7 +39,7 @@ static const char *keys(panel_keys_t *k, const char *bytes) {
 } while (0)
 
 static void test_cursor_keys(void) {
-	panel_keys_t k = {0};
+	bios_keys_t k = {0};
 	EXPECT(keys(&k, "\x1b[A\x1b[B\x1b[C\x1b[D"), "udrl");
 	EXPECT(keys(&k, "\x1bOA\x1bOD"), "ul"); // DECCKM's form
 	EXPECT(keys(&k, "\x1b[1;5A"), "u");     // with a modifier parameter
@@ -47,7 +47,7 @@ static void test_cursor_keys(void) {
 }
 
 static void test_editing_keys(void) {
-	panel_keys_t k = {0};
+	bios_keys_t k = {0};
 	EXPECT(keys(&k, "\x1b[1~\x1b[7~\x1b[H\x1bOH"), "hhhh");
 	EXPECT(keys(&k, "\x1b[4~\x1b[8~\x1b[F\x1bOF"), "ffff");
 	EXPECT(keys(&k, "\x1b[2~\x1b[3~\x1b[5~\x1b[6~"), "ixpn");
@@ -61,24 +61,24 @@ static void test_editing_keys(void) {
 }
 
 static void test_escape(void) {
-	panel_keys_t k = {0};
+	bios_keys_t k = {0};
 	// ESC and a byte that starts no sequence: Escape, the byte dropped
 	// (Alt+x).
 	EXPECT(keys(&k, "\x1bx"), "e");
 	EXPECT(keys(&k, "\x1b\x1b"), "e");
 	// A lone ESC waits for the timeout.
-	CHECK_EQ(panel_keys_input(&k, 0x1b, 1000), PANEL_KEY_NONE);
-	CHECK(!panel_keys_tick(&k, 1000 + PANEL_ESC_TIMEOUT_MS - 1));
-	CHECK(panel_keys_tick(&k, 1000 + PANEL_ESC_TIMEOUT_MS));
-	CHECK(!panel_keys_tick(&k, 5000)); // once
+	CHECK_EQ(bios_keys_input(&k, 0x1b, 1000), BIOS_KEY_NONE);
+	CHECK(!bios_keys_tick(&k, 1000 + BIOS_ESC_TIMEOUT_MS - 1));
+	CHECK(bios_keys_tick(&k, 1000 + BIOS_ESC_TIMEOUT_MS));
+	CHECK(!bios_keys_tick(&k, 5000)); // once
 	// Inside a sequence the timeout does nothing.
-	CHECK_EQ(panel_keys_input(&k, 0x1b, 0), PANEL_KEY_NONE);
-	CHECK_EQ(panel_keys_input(&k, '[', 0), PANEL_KEY_NONE);
-	CHECK(!panel_keys_tick(&k, 1000));
-	CHECK_EQ(panel_keys_input(&k, 'A', 1000), PANEL_KEY_UP);
+	CHECK_EQ(bios_keys_input(&k, 0x1b, 0), BIOS_KEY_NONE);
+	CHECK_EQ(bios_keys_input(&k, '[', 0), BIOS_KEY_NONE);
+	CHECK(!bios_keys_tick(&k, 1000));
+	CHECK_EQ(bios_keys_input(&k, 'A', 1000), BIOS_KEY_UP);
 	// A reset forgets a sequence begun.
 	keys(&k, "\x1b[");
-	panel_keys_reset(&k);
+	bios_keys_reset(&k);
 	EXPECT(keys(&k, "A"), "b");
 }
 

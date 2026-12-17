@@ -161,10 +161,10 @@ static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 	bios_hold(b, w);
 }
 
-static bool held(bios_t *b, const bios_widget_t *w, panel_key_t k, uint8_t c, uint32_t now_ms) {
+static bool held(bios_t *b, const bios_widget_t *w, bios_key_t k, uint8_t c, uint32_t now_ms) {
 	(void)w;
 	(void)c;
-	const bool key = k != PANEL_KEY_NONE; // any key keeps it, and does nothing else
+	const bool key = k != BIOS_KEY_NONE; // any key keeps it, and does nothing else
 	if (!disp.started) {
 		disp.started = true;
 		displayask_open(&disp.ask, bios_choice_label(&modes, disp.in_use), bios_choice_label(&modes, disp.before),

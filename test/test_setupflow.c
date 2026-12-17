@@ -211,7 +211,7 @@ static void keys(const char *text) {
 static void key(const char *text) {
 	keys(text);
 	setupflow_poll();
-	now += PANEL_ESC_TIMEOUT_MS;
+	now += BIOS_ESC_TIMEOUT_MS;
 	setupflow_poll();
 }
 

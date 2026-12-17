@@ -44,7 +44,7 @@ static const bios_widget_t exit_widget = {
 // ---- the widgets and what is on a view
 
 static void draw_all(bios_t *b);
-static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c);
+static bios_event_t key_event(bios_t *b, bios_key_t key, uint8_t c);
 static unsigned split_col(const screen_t *s);
 
 // A dialog's box (bios_dialog_open): from this column to as many from the
@@ -215,28 +215,28 @@ static unsigned dialog_top(unsigned n) {
 
 // A view of read-only rows (the hardware list) longer than the pane: the
 // keys that would move the selection move the view. False: not one of them.
-static bool scroll(bios_t *b, unsigned n, panel_key_t key) {
+static bool scroll(bios_t *b, unsigned n, bios_key_t key) {
 	uint8_t *top = &b->level[b->depth].top;
 	const unsigned rows = rows_shown(b, n);
 	const unsigned last = n > rows ? n - rows : 0;
 	unsigned t = *top;
 	switch (key) {
-	case PANEL_KEY_UP:
+	case BIOS_KEY_UP:
 		t = t ? t - 1 : 0;
 		break;
-	case PANEL_KEY_DOWN:
+	case BIOS_KEY_DOWN:
 		t = t < last ? t + 1 : last;
 		break;
-	case PANEL_KEY_PAGE_UP:
+	case BIOS_KEY_PAGE_UP:
 		t = t > rows ? t - rows : 0;
 		break;
-	case PANEL_KEY_PAGE_DOWN:
+	case BIOS_KEY_PAGE_DOWN:
 		t = t + rows < last ? t + rows : last;
 		break;
-	case PANEL_KEY_HOME:
+	case BIOS_KEY_HOME:
 		t = 0;
 		break;
-	case PANEL_KEY_END:
+	case BIOS_KEY_END:
 		t = last;
 		break;
 	default:
@@ -742,9 +742,9 @@ static bios_event_t enter(bios_t *b, const bios_line_t *l, const bios_field_t *f
 	return BIOS_EVENT_NONE;
 }
 
-static bios_event_t answer(bios_t *b, panel_key_t key, uint8_t c) {
-	const bool yes = key == PANEL_KEY_BYTE && (c == 'y' || c == 'Y');
-	const bool no = key == PANEL_KEY_BYTE && (c == 'n' || c == 'N');
+static bios_event_t answer(bios_t *b, bios_key_t key, uint8_t c) {
+	const bool yes = key == BIOS_KEY_BYTE && (c == 'y' || c == 'Y');
+	const bool no = key == BIOS_KEY_BYTE && (c == 'n' || c == 'N');
 	const bios_ask_t asked = b->asking;
 	if (asked == BIOS_ASK_WIDGET && yes) {
 		b->asking = BIOS_ASK_NONE;
@@ -755,7 +755,7 @@ static bios_event_t answer(bios_t *b, panel_key_t key, uint8_t c) {
 		settle(b);
 		return BIOS_EVENT_NONE;
 	}
-	if (key == PANEL_KEY_ESCAPE || (no && asked != BIOS_ASK_SAVE)) {
+	if (key == BIOS_KEY_ESCAPE || (no && asked != BIOS_ASK_SAVE)) {
 		b->asking = BIOS_ASK_NONE;
 		return BIOS_EVENT_NONE;
 	}
@@ -778,7 +778,7 @@ static bios_event_t answer(bios_t *b, panel_key_t key, uint8_t c) {
 	return BIOS_EVENT_CLEAR_ALL;
 }
 
-static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
+static bios_event_t key_event(bios_t *b, bios_key_t key, uint8_t c) {
 	b->message = NULL;
 	if (b->help) {
 		b->help = NULL; // any key closes F1's box, and does nothing else
@@ -796,8 +796,8 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 	if (f && !selectable(b, l)) {
 		f = NULL; // nothing on this view can be changed
 	}
-	const bool tab = key == PANEL_KEY_BYTE && c == '\t';
-	if (key == PANEL_KEY_ESCAPE) {
+	const bool tab = key == BIOS_KEY_BYTE && c == '\t';
+	if (key == BIOS_KEY_ESCAPE) {
 		if (b->editing) {
 			b->editing = false;
 		} else if (b->depth) {
@@ -809,11 +809,11 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 		return BIOS_EVENT_NONE;
 	}
 	// A dialog has no tabs, and nothing to save or set to its defaults.
-	if (b->dialog && (tab || key == PANEL_KEY_BACKTAB || key == PANEL_KEY_F9 || key == PANEL_KEY_F10)) {
+	if (b->dialog && (tab || key == BIOS_KEY_BACKTAB || key == BIOS_KEY_F9 || key == BIOS_KEY_F10)) {
 		return BIOS_EVENT_NONE;
 	}
-	if (tab || key == PANEL_KEY_BACKTAB || key == PANEL_KEY_UP || key == PANEL_KEY_DOWN || key == PANEL_KEY_HOME ||
-		key == PANEL_KEY_END || key == PANEL_KEY_F10) {
+	if (tab || key == BIOS_KEY_BACKTAB || key == BIOS_KEY_UP || key == BIOS_KEY_DOWN || key == BIOS_KEY_HOME ||
+		key == BIOS_KEY_END || key == BIOS_KEY_F10) {
 		if (!edit_end(b)) {
 			return BIOS_EVENT_NONE;
 		}
@@ -822,49 +822,49 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 		return BIOS_EVENT_NONE;
 	}
 	switch (key) {
-	case PANEL_KEY_F1:
+	case BIOS_KEY_F1:
 		b->help = l ? line_field(b, l) : NULL;
 		if (b->help && !b->help->help) {
 			b->help = NULL;
 			b->message = "No help for this row.";
 		}
 		return BIOS_EVENT_NONE;
-	case PANEL_KEY_BACKTAB:
+	case BIOS_KEY_BACKTAB:
 		tab_step(b, -1);
 		return BIOS_EVENT_NONE;
-	case PANEL_KEY_UP:
-	case PANEL_KEY_DOWN:
+	case BIOS_KEY_UP:
+	case BIOS_KEY_DOWN:
 		if (n) {
-			*line = (uint8_t)next_selectable(b, lines, n, (*line + n + (key == PANEL_KEY_UP ? n - 1 : 1)) % n,
-				key == PANEL_KEY_UP ? -1 : 1);
+			*line = (uint8_t)next_selectable(b, lines, n, (*line + n + (key == BIOS_KEY_UP ? n - 1 : 1)) % n,
+				key == BIOS_KEY_UP ? -1 : 1);
 			remember(b, lines, n);
 		}
 		return BIOS_EVENT_NONE;
-	case PANEL_KEY_HOME:
-	case PANEL_KEY_END:
+	case BIOS_KEY_HOME:
+	case BIOS_KEY_END:
 		if (n) {
-			*line = (uint8_t)next_selectable(b, lines, n, key == PANEL_KEY_HOME ? 0 : n - 1,
-				key == PANEL_KEY_HOME ? 1 : -1);
+			*line = (uint8_t)next_selectable(b, lines, n, key == BIOS_KEY_HOME ? 0 : n - 1,
+				key == BIOS_KEY_HOME ? 1 : -1);
 			remember(b, lines, n);
 		}
 		return BIOS_EVENT_NONE;
-	case PANEL_KEY_F9:
+	case BIOS_KEY_F9:
 		b->editing = false;
 		defaults(b);
 		return BIOS_EVENT_NONE;
-	case PANEL_KEY_F10:
+	case BIOS_KEY_F10:
 		return save(b);
-	case PANEL_KEY_LEFT:
-	case PANEL_KEY_RIGHT:
+	case BIOS_KEY_LEFT:
+	case BIOS_KEY_RIGHT:
 		if (f && f->kind == BIOS_FIELD_CHOICE && f->choice) {
-			choice_step(b, w, f, key == PANEL_KEY_LEFT ? -1 : 1);
+			choice_step(b, w, f, key == BIOS_KEY_LEFT ? -1 : 1);
 			changed_row(b, w, f);
 		} else if (f && f->kind == BIOS_FIELD_LIST && w->step) {
-			w->step(b, w, f, key == PANEL_KEY_LEFT ? -1 : 1);
+			w->step(b, w, f, key == BIOS_KEY_LEFT ? -1 : 1);
 			settle(b);
 		}
 		return BIOS_EVENT_NONE;
-	case PANEL_KEY_BYTE:
+	case BIOS_KEY_BYTE:
 		break;
 	default:
 		return BIOS_EVENT_NONE;
@@ -911,7 +911,7 @@ static bios_event_t done(bios_t *b, bios_event_t event) {
 }
 
 // A key or the time for the widget holding the frame.
-static bios_event_t held(bios_t *b, panel_key_t key, uint8_t c, uint32_t now_ms) {
+static bios_event_t held(bios_t *b, bios_key_t key, uint8_t c, uint32_t now_ms) {
 	const bios_widget_t *w = b->holder;
 	if (w->held && w->held(b, w, key, c, now_ms)) {
 		settle(b);
@@ -923,19 +923,19 @@ static bios_event_t held(bios_t *b, panel_key_t key, uint8_t c, uint32_t now_ms)
 }
 
 bios_event_t bios_input(bios_t *b, uint8_t c, uint32_t now_ms) {
-	panel_key_t key = panel_keys_input(&b->keys, c, now_ms);
+	bios_key_t key = bios_keys_input(&b->keys, c, now_ms);
 	if (b->holder) {
 		return held(b, key, c, now_ms);
 	}
-	return key == PANEL_KEY_NONE ? BIOS_EVENT_NONE : done(b, key_event(b, key, c));
+	return key == BIOS_KEY_NONE ? BIOS_EVENT_NONE : done(b, key_event(b, key, c));
 }
 
 bios_event_t bios_tick(bios_t *b, uint32_t now_ms) {
-	const bool escape = panel_keys_tick(&b->keys, now_ms);
+	const bool escape = bios_keys_tick(&b->keys, now_ms);
 	if (b->holder) {
-		return held(b, escape ? PANEL_KEY_ESCAPE : PANEL_KEY_NONE, 0x1b, now_ms);
+		return held(b, escape ? BIOS_KEY_ESCAPE : BIOS_KEY_NONE, 0x1b, now_ms);
 	}
-	return escape ? done(b, key_event(b, PANEL_KEY_ESCAPE, 0x1b)) : BIOS_EVENT_NONE;
+	return escape ? done(b, key_event(b, BIOS_KEY_ESCAPE, 0x1b)) : BIOS_EVENT_NONE;
 }
 
 bios_event_t bios_poll(bios_t *b) {
@@ -954,11 +954,11 @@ bios_event_t bios_poll(bios_t *b) {
 }
 
 bios_event_t bios_escape(bios_t *b) {
-	panel_keys_reset(&b->keys);
+	bios_keys_reset(&b->keys);
 	if (b->holder) {
-		return held(b, PANEL_KEY_ESCAPE, 0x1b, 0);
+		return held(b, BIOS_KEY_ESCAPE, 0x1b, 0);
 	}
-	return done(b, key_event(b, PANEL_KEY_ESCAPE, 0x1b));
+	return done(b, key_event(b, BIOS_KEY_ESCAPE, 0x1b));
 }
 
 // ---- drawing

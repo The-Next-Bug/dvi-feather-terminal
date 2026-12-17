@@ -258,7 +258,7 @@ static void key(uint8_t usage) {
 	event(usage, true);
 	event(usage, false);
 	mode = shell_poll();
-	clock_ms += PANEL_ESC_TIMEOUT_MS;
+	clock_ms += BIOS_ESC_TIMEOUT_MS;
 	mode = shell_poll();
 }
 

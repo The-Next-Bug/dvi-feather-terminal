@@ -41,7 +41,7 @@ static vtkeys_t menu_keys;
 static const vtkeys_modes_t menu_modes = {.backtab = true}; // ANSI, cursor keys ESC [ x: what SET-UP takes
 static uint8_t menu_bytes[64];
 static unsigned menu_head, menu_tail; // the next to read, the next to write
-static panel_keys_t menu_decoder;
+static bios_keys_t menu_decoder;
 static bool menu_requested; // the escape fired, or a hot key
 static bool menu_dismissed; // the hot key again
 static bool reset_requested; // a hot key's
@@ -640,41 +640,41 @@ static void bios_service(uint32_t now) {
 	}
 }
 
-// ---- the shell side's keys: PANEL_KEY_BYTE with its byte, or another
-// key (PANEL_KEY_NONE: none); on the start screen any key counts
+// ---- the shell side's keys: BIOS_KEY_BYTE with its byte, or another
+// key (BIOS_KEY_NONE: none); on the start screen any key counts
 
-static bool is_update_key(panel_key_t key, uint8_t c) {
-	return key == PANEL_KEY_BYTE && (c == 'u' || c == 'U');
+static bool is_update_key(bios_key_t key, uint8_t c) {
+	return key == BIOS_KEY_BYTE && (c == 'u' || c == 'U');
 }
 
 // The logo over the start screen (shown in the first pass, as the program's
 // video has started by then): taken off by a key or its time. True: the key
 // was only for that.
-static bool logo_service(panel_key_t key, uint8_t c) {
+static bool logo_service(bios_key_t key, uint8_t c) {
 	if (logo == LOGO_DUE) {
 		logo = cfg->logo() ? LOGO_ON : LOGO_NONE;
 		logo_until = plat->now() + SHELL_LOGO_MS;
 		start_draw_status();
 	}
-	if (logo != LOGO_ON || (key == PANEL_KEY_NONE && (int32_t)(plat->now() - logo_until) < 0)) {
+	if (logo != LOGO_ON || (key == BIOS_KEY_NONE && (int32_t)(plat->now() - logo_until) < 0)) {
 		return false;
 	}
 	logo = LOGO_NONE;
 	cfg->logo_end();
 	start_draw_status();
-	return key != PANEL_KEY_NONE && !is_update_key(key, c);
+	return key != BIOS_KEY_NONE && !is_update_key(key, c);
 }
 
-static void start_service(panel_key_t key, uint8_t c) {
+static void start_service(bios_key_t key, uint8_t c) {
 	if (logo != LOGO_NONE && logo_service(key, c)) {
-		key = PANEL_KEY_NONE; // the screen, its countdown going on
+		key = BIOS_KEY_NONE; // the screen, its countdown going on
 	}
 	if (is_update_key(key, c)) {
 		fw_open();
 		return;
 	}
 	uint32_t now = plat->now();
-	if (key != PANEL_KEY_NONE || (int32_t)(now - start_deadline) >= 0) {
+	if (key != BIOS_KEY_NONE || (int32_t)(now - start_deadline) >= 0) {
 		guest_open(true);
 		return;
 	}
@@ -703,9 +703,9 @@ static void restart(void) {
 	plat->restart();
 }
 
-static void roms_service(panel_key_t key, uint8_t c) {
+static void roms_service(bios_key_t key, uint8_t c) {
 	start_poll_status();
-	if (key != PANEL_KEY_BYTE) {
+	if (key != BIOS_KEY_BYTE) {
 		return;
 	}
 	if (c == 'u' || c == 'U') {
@@ -719,13 +719,13 @@ static void roms_service(panel_key_t key, uint8_t c) {
 	}
 }
 
-static void menu_service(panel_key_t key, uint8_t c) {
+static void menu_service(bios_key_t key, uint8_t c) {
 	const shell_machine_t *m = cfg->machine;
-	if (key == PANEL_KEY_ESCAPE || (key == PANEL_KEY_BYTE && panel_is_enter(c))) {
+	if (key == BIOS_KEY_ESCAPE || (key == BIOS_KEY_BYTE && panel_is_enter(c))) {
 		menu_close(NULL);
 		return;
 	}
-	if (key != PANEL_KEY_BYTE) {
+	if (key != BIOS_KEY_BYTE) {
 		return;
 	}
 	switch (c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c) {
@@ -766,11 +766,11 @@ static void menu_service(panel_key_t key, uint8_t c) {
 // Keys for the firmware panel and its work, from the main loop (never
 // inside the USB stack). Leaving it, or a failure's key, goes back to where
 // it was opened: the menu, or the start screen with its countdown restarted.
-static void fw_service(panel_key_t key, uint8_t c) {
-	if (key != PANEL_KEY_NONE) {
+static void fw_service(bios_key_t key, uint8_t c) {
+	if (key != BIOS_KEY_NONE) {
 		// The panel takes bytes: Escape as ESC, other keys as nothing.
-		uint8_t byte = key == PANEL_KEY_BYTE ? (uint8_t)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c)
-			: key == PANEL_KEY_ESCAPE ? 0x1b : 0;
+		uint8_t byte = key == BIOS_KEY_BYTE ? (uint8_t)(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c)
+			: key == BIOS_KEY_ESCAPE ? 0x1b : 0;
 		fwpanel_action_t a = fwpanel_input(&fw, byte);
 		if (a == FWPANEL_CANCEL) {
 			fwpanel_close(&fw, &fw_platform);
@@ -801,16 +801,16 @@ static bool menu_byte(uint8_t *c) {
 }
 
 // The shell side's next key: its bytes through the decoder; a lone ESC
-// once its timeout is over. PANEL_KEY_NONE: none.
-static panel_key_t menu_key(uint8_t *c, uint32_t now) {
+// once its timeout is over. BIOS_KEY_NONE: none.
+static bios_key_t menu_key(uint8_t *c, uint32_t now) {
 	while (menu_byte(c)) {
-		panel_key_t key = panel_keys_input(&menu_decoder, *c, now);
-		if (key != PANEL_KEY_NONE) {
+		bios_key_t key = bios_keys_input(&menu_decoder, *c, now);
+		if (key != BIOS_KEY_NONE) {
 			return key;
 		}
 	}
 	*c = 0;
-	return panel_keys_tick(&menu_decoder, now) ? PANEL_KEY_ESCAPE : PANEL_KEY_NONE;
+	return bios_keys_tick(&menu_decoder, now) ? BIOS_KEY_ESCAPE : BIOS_KEY_NONE;
 }
 
 void shell_init(const shell_config_t *config, const shell_platform_t *platform) {
@@ -855,7 +855,7 @@ shell_mode_t shell_poll(void) {
 	}
 	menu_dismissed = false;
 	uint8_t c = 0;
-	panel_key_t key = PANEL_KEY_NONE;
+	bios_key_t key = BIOS_KEY_NONE;
 	if (keyroute_menu_open(&route)) {
 		vtkeys_tick(&menu_keys, &menu_modes, now); // a held key repeats
 		if (mode != SHELL_PAGE && mode != SHELL_BIOS) { // they decode their own
