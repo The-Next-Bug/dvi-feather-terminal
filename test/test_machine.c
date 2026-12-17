@@ -852,7 +852,7 @@ static void test_start_format(void) {
 	CHECK_EQ(panel_keys(p, "fformat\r"), DRIVEPANEL_FORMAT);
 	drivepanel_format(p, &card_progress);
 	CHECK(shows >= 1); // says so before the wait
-	CHECK(panel_row_has(p, CARD_MESSAGE, "Formatted: I installs the built-in disks"));
+	CHECK(panel_row_has(p, CARD_MESSAGE, "Formatted: the built-in disks can be installed now"));
 	CHECK(panel_row_has(p, 1, "No disks on the card: I installs the built-in ones"));
 	cpmboot_show(5000); // SET-UP closes
 	CHECK(boot_has("RAM, 64 MB, FAT16"));

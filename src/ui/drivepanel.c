@@ -704,7 +704,7 @@ void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress) {
 	p->restart = true;
 	reopen(p);
 	snprintf(p->message_buf, sizeof p->message_buf, "%s", !ok ? "The card could not be formatted"
-		: p->program->builtin ? "Formatted: I installs the built-in disks" : "Formatted");
+		: p->program->builtin ? "Formatted: the built-in disks can be installed now" : "Formatted");
 }
 
 void drivepanel_drives_text(char *text, size_t n) {

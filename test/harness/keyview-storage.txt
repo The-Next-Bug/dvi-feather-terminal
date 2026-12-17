@@ -260,7 +260,7 @@ key down
 key return
 expect "Format the card? Everything on it goes. Y / N"
 key y
-expect "Formatted: I installs the built-in disks"
+expect "Formatted: the built-in disks can be installed now"
 key esc
 expect "Set                      [no sets]"
 expect "Drive 0                  [none]"
