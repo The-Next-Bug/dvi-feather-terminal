@@ -4,6 +4,7 @@
 card has no `/TRS80/MODEL4.ROM`, or another file there. **D**, then **I**
 installs the ROMs with the built-in disks; **M** picks another file, or
 copies one from a USB stick ([Getting started](start.md#the-first-start)).
+**B** opens set-up meanwhile.
 
 **It starts in BASIC (`Cass ?`) instead of a system.** Drive 0 was empty
 when the machine started: put a system's disk there (**F12**, **D**) and

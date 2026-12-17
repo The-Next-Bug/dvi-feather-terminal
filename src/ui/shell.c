@@ -35,6 +35,7 @@ static bios_board_t bios_board_info;
 
 static void panel_open(shell_mode_t panel);
 static void bios_start(void);
+static void bios_first(void);
 static void menu_open(void);
 static bool menu_byte(uint8_t *c);
 
@@ -336,7 +337,7 @@ static void start_open(void) {
 // ---- a machine's ROMs (romslots.h), and the screen while one is missing
 
 #define ROMS_LIST_ROW 6   // after the card's line: what was found, then what would do
-#define ROMS_KEYS_ROW 18  // and the four rows below it
+#define ROMS_KEYS_ROW 18  // and the five rows below it
 
 static bool has_roms(void) {
 	return cfg->machine && cfg->machine->roms;
@@ -374,10 +375,13 @@ static bool can_install(void) {
 
 // Over the guest's whole screen, if other ROMs were picked while it ran.
 static void roms_open(void) {
-	const char *keys[5];
+	const char *keys[6];
 	unsigned n = 0;
 	keys[n++] = " C or Return  look again, after changing the card";
 	keys[n++] = " M  pick ROM files, or copy them from a USB stick";
+	if (cfg->bios) {
+		keys[n++] = " B  set-up: display, clock, the machine, its storage";
+	}
 	if (can_install()) {
 		keys[n++] = " D  the drives: I installs the built-in disks, and ROMs where it has them";
 	}
@@ -432,10 +436,7 @@ static void guest_open(bool look) {
 	if (!started && cfg->bios && cfg->bios_unsaved && !first_setup) {
 		// Nothing saved: set-up first (bd o62.7.4), its card and ROMs as
 		// the guest would have them; the guest starts when it closes.
-		first_setup = true;
-		bios_start();
-		bios_message(&bios, "No settings saved yet: set them up and save (F10).");
-		bios_draw(&bios);
+		bios_first();
 		return;
 	}
 	guest_mode();
@@ -794,7 +795,9 @@ static bool bios_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[
 static void bios_start(void) {
 	mode = SHELL_BIOS;
 	keyroute_menu(&route, true, plat->now()); // the escape did already
-	cover(0, BIOS_ROWS);
+	if (started) { // before, the rows are the shell's own
+		cover(0, BIOS_ROWS);
+	}
 	bios_board_info = plat->bios ? *plat->bios : (bios_board_t){0};
 	bios_board_info.firmware = plat->firmware;
 	bios_board_info.update = &fw_platform;
@@ -806,13 +809,22 @@ static void bios_start(void) {
 		.dim = PALETTE_DIM, .bar_fg = cfg->box_fg, .bar_bg = cfg->box_bg, .board = &bios_board_info});
 }
 
+// Set-up before the guest has started: once only (not again when the ROMs
+// are found), saying so where nothing is saved.
+static void bios_first(void) {
+	first_setup = true;
+	bios_start();
+	if (cfg->bios_unsaved) {
+		bios_message(&bios, "No settings saved yet: set them up and save (F10).");
+		bios_draw(&bios);
+	}
+}
+
 static void bios_event(bios_event_t e) {
 	if ((e == BIOS_EVENT_CLOSE || e == BIOS_EVENT_RESET || e == BIOS_EVENT_COLD_BOOT) && !started) {
-		// The first set-up over: the rows it covered back (the program's
-		// cover kept them), then the guest starts as from power-on.
-		if (cfg->uncover) {
-			cfg->uncover();
-		}
+		// Set-up before the guest started (the first one, or from the ROMs'
+		// screen) is over: the guest starts as from power-on, or the ROMs'
+		// screen again if one is still missing.
 		guest_open(false);
 	} else if (e == BIOS_EVENT_COLD_BOOT && cfg->machine) {
 		guest_open(false); // its ROMs again (their screen if a needed one is missing), and a cold boot
@@ -921,6 +933,8 @@ static void roms_service(panel_key_t key, uint8_t c) {
 		rom_panel_open();
 	} else if ((c == 'd' || c == 'D') && can_install()) {
 		disks_open();
+	} else if ((c == 'b' || c == 'B') && cfg->bios) {
+		bios_first(); // closed, the ROMs are looked for again (bios_event)
 	} else if (c == 'c' || c == 'C' || panel_is_enter(c)) {
 		guest_open(true);
 	}

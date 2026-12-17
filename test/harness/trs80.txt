@@ -9,7 +9,18 @@ key return
 expect "The machine cannot start without its ROMs."
 expect "MODEL4.ROM"
 expect "Model III"
+expect " B  set-up"
 shot trs80-no-rom
+# Set-up from there, on a new card: Esc comes back to the ROMs' screen, and
+# it does not open again by itself once the ROM is found
+key b
+expect "TRS-80 set-up"
+expect "No settings saved yet"
+key tab
+expect "Display mode"
+key esc
+absent "TRS-80 set-up"
+expect "The machine cannot start without its ROMs."
 key m
 key c
 stick TEST.ROM=ROMS/MODEL4.ROM
@@ -19,10 +30,6 @@ key return
 expect "Copied MODEL4.ROM to /TRS80 on the card"
 unplug
 key esc
-key esc
-# Nothing saved on a new board: set-up first, once the ROM is there (bd
-# o62.7.4); Esc leaves it as it is, and the machine starts
-expect "No settings saved yet"
 key esc
 
 expect "TRS-80 TEST ROM"

@@ -46,7 +46,12 @@ LS-DOS, LDOS and GAMES, with both ROMs, `MODEL4.ROM` and `MODEL3.ROM`, into
 
 ![The disks after I](../images/generated/trs80-drives.png)
 
-**Esc** leaves the panel, and the machine starts from drive 0. LS-DOS asks
+**B** there opens [set-up](settings.md#set-up) already, before the ROMs
+are in place; **Esc** comes back to this screen.
+
+**Esc** leaves the drives panel. With no settings saved yet on the board,
+set-up opens first, saying so: **F10** saves them, **Esc** leaves them as
+they are (the defaults). Then the machine starts from drive 0. LS-DOS asks
 for the date, as `12/15/91` (years up to 2011, `11`), and the time, which
 Return passes over; then `LS-DOS Ready`. `DIR` lists the disk in drive 0.
 
