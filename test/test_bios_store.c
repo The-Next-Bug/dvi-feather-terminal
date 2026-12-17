@@ -322,6 +322,10 @@ static void test_bios_store_two_firmwares(void) {
 
 	bios_store_defaults(&keyview_bios);
 	CHECK(bios_store_bind(&keyview_bios, &slots));
+	// Which sections the record held: the other's, not the Line keyview
+	// has (system_start then takes the line from the old record).
+	CHECK(bios_store_bound_found(SETTINGS_SECTION_DISPLAY));
+	CHECK(!bios_store_bound_found(SETTINGS_SECTION_LINE));
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
 	CHECK_EQ(bios_display.colors, 3);
 	CHECK_EQ(bios_diag.usb_log, SETTINGS_USB_LOG_SD);
@@ -333,6 +337,8 @@ static void test_bios_store_two_firmwares(void) {
 	// then reads its machine's defaults, the platform's values as they were.
 	CHECK(keyview_bios.save(NULL));
 	CHECK_EQ(machine_section(), SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW));
+	CHECK(bios_store_bind(&keyview_bios, &slots));
+	CHECK(bios_store_bound_found(SETTINGS_SECTION_LINE));
 	one.speed = 2;
 	CHECK(bios_store_load(&o, &slots));
 	CHECK_EQ(one.speed, 4);

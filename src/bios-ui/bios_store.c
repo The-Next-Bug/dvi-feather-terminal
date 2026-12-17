@@ -239,6 +239,15 @@ const char *bios_store_bound_fault(void) {
 	return bound_slots ? bound.fault : NULL;
 }
 
+bool bios_store_bound_found(uint16_t tag) {
+	for (unsigned i = 0; bound_slots && i < bound.schema.n && i < 32; ++i) {
+		if (bound.schema.sections[i].tag == tag) {
+			return (settings_store_found >> i) & 1u;
+		}
+	}
+	return false;
+}
+
 void bios_store_from_settings(const settings_t *s, unsigned moved) {
 	if (moved & BIOS_MOVED_DISPLAY) {
 		bios_display.display = s->display;

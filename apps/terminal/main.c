@@ -282,7 +282,8 @@ int main(void) {
 	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")",
 		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem,
 		.bios = &terminal_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
-		.bios_from_record = terminal_bios_from_record}, &start);
+		.bios_from_record = terminal_bios_from_record, .bios_line_from_record = terminal_bios_line_from_record},
+		&start);
 	settings = start.settings;
 	terminal_bios_to_settings(&settings); // the terminal's rows are the store's (or the old record's, seeded)
 	size_t psram = start.psram;

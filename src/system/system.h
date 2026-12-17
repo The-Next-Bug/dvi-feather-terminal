@@ -72,6 +72,12 @@ typedef struct {
 	// the program's own widgets theirs. So an upgrade keeps them, until the
 	// first save puts them in the store. NULL: the store's defaults.
 	void (*bios_from_record)(const settings_t *s);
+	// With the store saved by a build from before the Line widget (no LINE
+	// section in it: bios_store_bound_found) and bios_moved naming the line:
+	// the Line widget takes the old record's line (bios_store_from_settings,
+	// BIOS_MOVED_LINE), and this, if not NULL, gives the program's line rows
+	// theirs (its use, its call's defaults). The rest stays as saved.
+	void (*bios_line_from_record)(const settings_t *s);
 } system_config_t;
 
 typedef struct {

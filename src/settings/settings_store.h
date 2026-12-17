@@ -109,6 +109,12 @@ int settings_store_newest(const uint8_t *const slots[SETTINGS_STORE_SLOTS], sett
 // Every section's defaults, then a valid body's fields.
 void settings_store_decode(const settings_schema_t *schema, const uint8_t *body, unsigned len);
 
+// The sections the last decode (or load) found in the record: bit i for the
+// schema's section i (at most 32). A section a firmware wrote before it had
+// that section is missing, and its values are the defaults: the caller may
+// take them from elsewhere (an older record).
+extern uint32_t settings_store_found;
+
 // A whole record of the schema's structs into rec (SETTINGS_RECORD_MAX
 // bytes, erased after it); false if it does not fit.
 bool settings_store_encode(const settings_schema_t *schema, uint32_t seq, uint8_t *rec);

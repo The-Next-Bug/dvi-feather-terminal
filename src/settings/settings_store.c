@@ -166,7 +166,10 @@ static void section_apply(const settings_section_t *sec, const uint8_t *p, unsig
 	}
 }
 
+uint32_t settings_store_found;
+
 void settings_store_decode(const settings_schema_t *schema, const uint8_t *body, unsigned len) {
+	settings_store_found = 0;
 	for (unsigned i = 0; i < schema->n; ++i) {
 		const settings_section_t *sec = &schema->sections[i];
 		if (sec->defaults) {
@@ -178,6 +181,7 @@ void settings_store_decode(const settings_schema_t *schema, const uint8_t *body,
 		for (unsigned i = 0; i < schema->n && (it.tag & SETTINGS_LIST) && !seen(body, at, it.tag); ++i) {
 			if (schema->sections[i].tag == it.tag) {
 				section_apply(&schema->sections[i], body + at + SETTINGS_ITEM_HEADER, it.length);
+				settings_store_found |= i < 32 ? 1u << i : 0;
 				break;
 			}
 		}

@@ -71,6 +71,10 @@ bool bios_store_bound_save(bios_t *b);
 // What is wrong with the bound config's tables, or NULL.
 const char *bios_store_bound_fault(void);
 
+// Whether the bound store's record held the section tag when it was read
+// (bios_store_bind): false for one a firmware saved before it had it.
+bool bios_store_bound_found(uint16_t tag);
+
 // ---- the old settings, while the firmwares move (bd o62.7.5, until
 // o62.12.2): which of the platform's sections a firmware has moved, whose
 // values it then takes from the store into its settings_t, for the code that

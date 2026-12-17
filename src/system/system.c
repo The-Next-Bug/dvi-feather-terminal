@@ -143,6 +143,14 @@ void system_start(const system_config_t *config, system_start_t *start) {
 		if (!start->bios_saved && start->record_found && config->bios_from_record) {
 			bios_store_from_settings(&start->settings, config->bios_moved);
 			config->bios_from_record(&start->settings);
+		} else if (start->bios_saved && start->record_found && (config->bios_moved & BIOS_MOVED_LINE) &&
+			!bios_store_bound_found(SETTINGS_SECTION_LINE)) {
+			// Saved by a build before the Line widget: the line is still
+			// the old record's (bd o62.5.3).
+			bios_store_from_settings(&start->settings, BIOS_MOVED_LINE);
+			if (config->bios_line_from_record) {
+				config->bios_line_from_record(&start->settings);
+			}
 		}
 		bios_store_to_settings(&start->settings, config->bios_moved);
 	}

@@ -522,6 +522,10 @@ void terminal_bios_from_record(const settings_t *s) {
 	for (unsigned i = 0; i < sizeof terminal_bios_values; ++i) {
 		v[i] = ((const uint8_t *)s)[setting_of[i]];
 	}
+	terminal_bios_line_from_record(s);
+}
+
+void terminal_bios_line_from_record(const settings_t *s) {
 	terminal_call_t *h = &terminal_bios_host;
 	h->telnet = s->telnet;
 	h->proto = s->call_proto;

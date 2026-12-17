@@ -367,6 +367,9 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	if (!saved && found) {
 		bios_store_from_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
 		terminal_bios_from_record(&settings);
+	} else if (saved && found && !bios_store_bound_found(SETTINGS_SECTION_LINE)) {
+		bios_store_from_settings(&settings, BIOS_MOVED_LINE); // saved before the Line widget
+		terminal_bios_line_from_record(&settings);
 	}
 	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
 	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .cpm = false, .width = setupflow_width,

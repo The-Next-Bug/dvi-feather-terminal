@@ -114,6 +114,10 @@ void terminal_bios_to_settings(settings_t *s);
 // keeps them.
 void terminal_bios_from_record(const settings_t *s);
 
+// Only its line rows' (the use, the call's defaults): for a store saved
+// before the Line widget (system_config_t.bios_line_from_record).
+void terminal_bios_line_from_record(const settings_t *s);
+
 // Whether the user, password and host can go into ATDS"user:password@host":
 // Zimodem splits at the first '@' and the user's first ':', refuses a comma,
 // and a quote ends the text. A user is needed.
