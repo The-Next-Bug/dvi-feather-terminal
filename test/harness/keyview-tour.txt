@@ -24,8 +24,8 @@ expect "RTC"
 expect "USB"
 shot tour-main
 
-# Display: the mode, then a new one, shown at once and asked about; Left
-# goes back to the one before, with nothing to ask
+# Display: the mode, then a new one, shown by Return and asked about;
+# without a key it goes back to the one before
 key tab
 expect "Display mode"
 expect "Colors"
@@ -34,11 +34,13 @@ expect "Blank after"
 expect "Status line"
 shot tour-display
 key right
+expect "Return: show it"
+key return
 run 500
 expect "Press any key to keep it."
 shot tour-display-apply
-key left
-run 500
+run 21000
+expect "No key came"
 absent "Press any key"
 key up
 key right

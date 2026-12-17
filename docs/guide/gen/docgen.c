@@ -249,7 +249,7 @@ static void shot_bios(void) {
 	write_ppm("terminal-setup-display.ppm", false);
 	// The Machine tab (Shift+Tab twice from Display without a clock: Exit,
 	// Diagnostics, Machine), in CP/M mode at Z80 speed.
-	terminal_bios_init(&settings, false);
+	terminal_bios_init(&settings, false, NULL);
 	terminal_bios_values.mode = SETTINGS_MODE_CPM;
 	terminal_bios_values.speed = 4;
 	bios_input(&bios, '\t', 0); // Machine

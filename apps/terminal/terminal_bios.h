@@ -40,11 +40,12 @@ typedef struct {
 extern const bios_config_t terminal_bios;
 extern terminal_bios_t terminal_bios_values;
 
-// The program's settings, read for what fixes a row (the display mode), and
-// whether the CP/M machine runs (cpm: its reset row); set before the frame
-// opens. The Storage widget is the program's to start (bios_storage_init)
-// in CP/M mode.
-void terminal_bios_init(const settings_t *settings, bool cpm);
+// The program's settings, read for what fixes a row (the display mode),
+// whether the CP/M machine runs (cpm: its reset row), and width, which sets
+// the terminal's width as Columns changes (setupflow_width); set before the
+// frame opens. The Storage widget is the program's to start
+// (bios_storage_init).
+void terminal_bios_init(const settings_t *settings, bool cpm, void (*width)(const settings_t *s));
 
 // The widget's values into the program's settings_t, after the store was
 // read and whenever the frame closes.

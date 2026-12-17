@@ -48,22 +48,18 @@ always, but 80 columns. The startup logo does not fit and is left out.
 
 ## Changing the display mode
 
-**Display mode** on [set-up](setup.md)'s Display tab changes the mode as
-soon as Left or Right picks one, without a restart, and asks whether to
-keep it:
+**Display mode** on [set-up](setup.md)'s Display tab: Left and Right (or
+Space) pick a mode, its row saying `Return: show it`; **Return** then changes
+the output to it, without a restart, and asks whether to keep it:
 
 ![The prompt after changing the display mode](../images/generated/display-prompt.png)
 
-- Return, or any key but Left and Right, keeps the new mode (the key goes
-  nowhere else); set-up's **F10** saves it.
-- Left and Right while it asks go on to the next mode, shown at once; the 20
-  seconds start again. Stepping back to the mode set-up opened with asks
-  nothing.
+- Any key keeps the new mode (the key goes nowhere else); set-up's **F10**
+  saves it.
 - Without a key within 20 seconds (say the monitor shows nothing in the new
-  mode), the mode from before the first step is back.
-- The picture goes away once more for a moment, about 3 seconds in: the signal
-  starts a second time, for capture devices and monitors that missed the
-  first.
+  mode), the mode before is back.
+- A mode picked but not shown is not saved: **F10** says to press Return (or
+  set it back) first, and saves nothing until then.
 - Nothing is saved before **F10**, so leaving set-up without saving, or
   switching the board off and on, comes back to the saved mode.
 - What is on the screen stays, and the machine goes on afterwards. In the

@@ -40,8 +40,8 @@ MB flash; o62.7.3), never the terminal's old record.
 | # | Steps | Expected |
 |---|---|---|
 | A1 | First start of keyview, never saved before. | Starts in **800x600** with the default colors, **not** the terminal's 1024x600 and amber. Set-up's Display shows `[800x600]`. |
-| A2 | Display: Right to 1024x600 (shown at once); Right again (the next mode, the question starts again); Left back to 1024x600; Return within 20 s. Colors green. Palette and Blank after changed. Status line: debug. **F10**. | Each mode shows as it is picked; back at the one set-up opened with, no question; the one kept by Return stays; set-up closes; no error message. |
-| A2b | Display: Right, then no key for 20 s. | The mode before comes back, "No key came". |
+| A2 | Display: Right to 1024x600, Right again, Space (nothing changes on the monitor); F10; Left back to 1024x600, Return, then Space within 20 s. Colors green. Palette and Blank after changed. Status line: debug. **F10**. | Left/Right/Space only pick ("Return: show it"); the first F10 refuses ("Return shows it (or set it back) before saving"); Return changes the output once, with no second blank 3 s later; Space keeps it and does not step; set-up closes; no error message. |
+| A2b | Display: Right, Return, then no key for 20 s. | The mode before comes back, "No key came". |
 | A3 | Power off, then on. | Starts **in 1024x600, green**; set-up shows every value from A2. |
 | A4 | Clock & Sound: Status line clock, Seconds and Date format changed; on the frankless also Bell, Sound chip, DAC and Stereo. Diagnostics: USB log on. F10, then power cycle. | All come back. On the frankless the bell's level is heard as set. On the boards, Blank after, Status line, USB log and the clock format are only stored for now (o62.9): their effect is not checked here. |
 | A5 | Change Colors, then Esc → **N** (do not save). Power cycle. | The colors from A2, not the discarded ones. |

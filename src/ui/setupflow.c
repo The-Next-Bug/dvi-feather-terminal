@@ -481,19 +481,26 @@ static int bios_queue_input(uint8_t c, uint32_t now_ms) {
 	return 0;
 }
 
-// The frame closed, the rows back and the program's settings up to date: the
-// width the settings give (Columns, the display mode, the terminal type)
-// against the one they gave when SET-UP opened. Where it changed and differs
-// from the width shown then, it is set, clearing the screen as DECCOLM does
-// (from 640x480 back to 1024x600, 132 columns again); otherwise the width the
-// host set stands.
-static void bios_width(void) {
+void setupflow_width(const settings_t *s) {
 	const setupflow_config_t *c = setupflow.config;
-	const settings_t *s = c->settings;
-	term_set_max_columns(c->term, settings_display_only_80(s->display) ? 80 : 132);
-	const unsigned cols = settings_columns(s);
-	if (cols != settings_columns(&setupflow.ui.opened) && cols != setupflow.cols) {
-		term_set_columns(c->term, cols);
+	const unsigned max = settings_display_only_80(s->display) ? 80 : 132;
+	term_set_max_columns(c->term, max);
+	unsigned cols = settings_columns(s);
+	if (cols == settings_columns(&setupflow.ui.opened)) {
+		cols = setupflow.cols; // the host's
+	}
+	cols = cols < max ? cols : max;
+	if (cols == c->screen->cols) {
+		return;
+	}
+	term_set_columns(c->term, cols); // clears, as DECCOLM
+	if (setupflow.active) {
+		c->screen->cursor_visible = false;
+		// What was under set-up is gone with it: cleared when it closes.
+		screen_stash_drop(c->stash, STASH_TAG);
+		if (setupflow.panel == SETUPFLOW_BIOS) {
+			bios_draw(&setupflow_bios);
+		}
 	}
 }
 
@@ -507,9 +514,8 @@ static void bios_event(bios_event_t e) {
 	case BIOS_EVENT_COLD_BOOT:
 		leave(false, e != BIOS_EVENT_CLOSE);
 		if (c->bios_closed) {
-			c->bios_closed();
+			c->bios_closed(); // which sets the width (setupflow_width)
 		}
-		bios_width();
 		break;
 	case BIOS_EVENT_CLEAR_ALL:
 		if (c->clear_settings) {

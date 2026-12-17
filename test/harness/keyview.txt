@@ -168,20 +168,29 @@ expect "[green]"
 shot keyview-display-green
 key up
 key left
+expect "Return: show it"
+expect "on the host  800x600"
+key f10
+expect "Display mode: Return shows it (or set it back) before saving."
+key return
 run 1000
 expect "Display: 1024x600"
 expect "Back to 800x600 in"
+key space
+expect "Kept: F10 saves it."
 key right
 key right
+key return
 run 1000
 expect "Display: 640x480"
-expect "Back to 800x600 in"
+expect "Back to 1024x600 in"
 expect "on the host  640x480"
 shot keyview-display-ask
 key return
 expect "Kept: F10 saves it."
 absent "Display: 640x480"
 key right
+key return
 run 1000
 expect "Display: 720x400"
 run 21000

@@ -127,6 +127,7 @@ static void bios_closed(void) {
 		apply_settings(&settings); // the terminal's modes, the Z80's speed
 	}
 	default_columns = settings_columns(&settings);
+	setupflow_width(&settings);
 }
 
 static const setupflow_config_t config = {
@@ -167,7 +168,7 @@ static const setupflow_config_t config = {
 
 void setup_glue_init(void) {
 	setupflow_init(&config, cpm.on ? &machine : NULL);
-	terminal_bios_init(&settings, cpm.on);
+	terminal_bios_init(&settings, cpm.on, setupflow_width);
 	if (cpm.on) {
 		bios_storage_init(&cpm_drivepanel, crash_heartbeat); // set-up's Storage tab
 	}

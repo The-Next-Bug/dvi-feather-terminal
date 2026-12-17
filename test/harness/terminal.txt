@@ -302,14 +302,29 @@ absent "SET-UP"
 type "one"
 absent "oonnee"
 
-# 132 columns, the frame's Machine tab: set as it closes, without a restart;
-# the alternate screen under SET-UP there has no room to be kept
+# 132 columns, the frame's Machine tab: set at once (the screen cleared, as
+# DECCOLM), back if left unsaved; the alternate screen under SET-UP there has
+# no room to be kept
+send "\e[2J\e[24;1HBELOW THE FRAME"
 key f12
 key b
 key shift+tab 3
 expect "The terminal"
 expect "Columns"
 expect "[80]"
+key down
+key right
+expect "[132]"
+expect "132 x 24"
+key esc
+expect "Save the changes?"
+key n
+absent "DVI Terminal set-up"
+expect "80 x 24"
+absent "BELOW THE FRAME"
+key f12
+key b
+key shift+tab 3
 key down
 key right
 expect "[132]"
@@ -330,19 +345,19 @@ expect "MAIN"
 shot terminal-132
 
 # A display mode with room for 80 columns only: the first 80 of the 132 shown
-# while the frame is open, without clearing. Left or Right shows a mode at
-# once; without a key the old one is back
+# while the frame is open, without clearing. Return shows the mode Left or
+# Right picked; without a key the old one is back
 send "\e[2J\e[1;1HTOP LEFT\e[1;123HTOP RIGHT\e[20;1HUNDER LEFT\e[20;121HUNDER RIGHT"
 run 100
 key f12
 key b
 key tab
 expect "[1024x600]"
-key right
-expect "800x600  132 x 24"
-expect "Press any key to keep it"
-key right
+key right 2
+expect "1024x600  132 x 24"
+key return
 expect "640x480  80 x 24"
+expect "Press any key to keep it"
 shot terminal-mode
 run 20500
 expect "1024x600  132 x 24"
@@ -363,6 +378,7 @@ key b
 key tab
 key right 2
 key return
+key return
 expect "640x480  80 x 24"
 absent "Press any key"
 key esc
@@ -380,6 +396,7 @@ key f12
 key b
 key tab
 key right 2
+key return
 key return
 key f10
 run 100
@@ -407,6 +424,7 @@ key f12
 key b
 key tab
 key left 2
+key return
 key return
 expect "1024x600"
 key f10

@@ -21,6 +21,7 @@ terminal_bios_t terminal_bios_values;
 static terminal_bios_t opened;
 static const settings_t *program;
 static bool machine; // CP/M mode, running
+static void (*set_width)(const settings_t *s);
 
 enum { ACTION_RESET };
 
@@ -51,8 +52,8 @@ static const bios_field_t fields[] = {
 		.choice = &speeds,
 		.help = "The CP/M machine's Z80: free running, or held to a speed. Set as set-up closes."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Columns", .offset = AT(columns), .key = TERMINAL_BIOS_COLUMNS,
-		.choice = &columns,
-		.help = "Set as set-up closes, clearing the screen as the host's DECCOLM does. "
+		.flags = BIOS_LIVE, .choice = &columns,
+		.help = "Set at once, clearing the screen as the host's DECCOLM does. "
 			"The ADM-3A and the modes with room for 80 only keep 80."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Terminal type", .offset = AT(type), .key = TERMINAL_BIOS_TYPE,
 		.choice = &types,
@@ -118,6 +119,17 @@ static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 	}
 }
 
+// A row shown as it changes (Columns, or every row put back): the width.
+static void apply(bios_t *b, const bios_widget_t *w) {
+	(void)b;
+	(void)w;
+	if (program && set_width) {
+		settings_t v = *program;
+		terminal_bios_to_settings(&v);
+		set_width(&v);
+	}
+}
+
 static const bios_widget_t terminal_widget = {
 	.title = "The terminal",
 	.tab = BIOS_TAB_MACHINE,
@@ -130,6 +142,7 @@ static const bios_widget_t terminal_widget = {
 	.fixed = fixed,
 	.shown = shown,
 	.action = action,
+	.apply = apply,
 };
 
 static const bios_widget_t *const widgets[] = {
@@ -138,9 +151,10 @@ static const bios_widget_t *const widgets[] = {
 	&terminal_widget,
 };
 
-void terminal_bios_init(const settings_t *settings, bool cpm) {
+void terminal_bios_init(const settings_t *settings, bool cpm, void (*width)(const settings_t *s)) {
 	program = settings;
 	machine = cpm;
+	set_width = width;
 }
 
 void terminal_bios_to_settings(settings_t *s) {

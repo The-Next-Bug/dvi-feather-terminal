@@ -598,8 +598,14 @@ static void test_display_put_back(void) {
 static void test_display_try_keep(void) {
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
 	CHECK(!shows("Apply now"));
-	keys(RIGHT);
+	keys(RIGHT); // picked, not shown yet
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_800);
+	CHECK_EQ(shown_board.mode_calls, 0u);
+	CHECK(shows("Return: show it"));
+	CHECK(bios_changed(&b));
+	CHECK_EQ(keys(F10), BIOS_EVENT_NONE); // not saved while not shown
+	CHECK(shows("Return shows it (or set it back) before saving"));
+	keys("\r");
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
 	CHECK_EQ(shown_board.mode_calls, 1u);
 	bios_tick(&b, now);
@@ -608,11 +614,12 @@ static void test_display_try_keep(void) {
 	now += 1500;
 	bios_tick(&b, now);
 	CHECK(shows("in 19 s"));
-	keys(DOWN); // any key but Left and Right keeps it, and does nothing else
+	keys(" "); // any key keeps it, and does nothing else: Space too
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_800);
+	CHECK_EQ(shown_board.mode_calls, 1u);
 	CHECK(shows("Kept: F10 saves it."));
 	CHECK(!shows("Display: 800x600"));
 	CHECK(selected("Display mode"));
-	CHECK(!shows("not applied"));
 	now += 30000;
 	bios_tick(&b, now);
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
@@ -625,6 +632,7 @@ static void test_display_try_back(void) {
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
 	keys(LEFT); // 720x576, round
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
+	keys("\r");
 	bios_tick(&b, now);
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_720X576);
 	now += DISPLAYASK_MS;
@@ -637,39 +645,29 @@ static void test_display_try_back(void) {
 	CHECK_EQ(escape(), BIOS_EVENT_CLOSE);
 }
 
-// Left and Right during the question go on through the modes, each shown;
-// without a key the one before the first comes back. Back at that one, no
-// question. A mode kept is put back on leaving without saving.
+// Left and Right only pick, however many; Return on the mode in use says
+// so. A mode kept is put back on leaving without saving.
 static void test_display_steps(void) {
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
 	keys(RIGHT);
-	bios_tick(&b, now);
 	keys(RIGHT);
-	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_640X480);
-	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_640X480);
-	bios_tick(&b, now);
-	CHECK(shows("Display: 640x480"));
-	CHECK(shows("Back to 1024x600"));
 	keys(" ");
-	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_720X400);
-	now += DISPLAYASK_MS;
-	bios_tick(&b, now); // the question starts again
-	now += DISPLAYASK_MS;
-	bios_tick(&b, now);
-	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_1024);
+	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X400);
+	CHECK_EQ(shown_board.mode_calls, 0u);
+	keys(LEFT);
+	keys(LEFT);
+	keys(LEFT);
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_1024);
-
-	keys(RIGHT);
-	bios_tick(&b, now);
-	keys(LEFT); // back at 1024x600: nothing to ask
-	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_1024);
-	bios_tick(&b, now);
-	CHECK(!shows("Display: "));
+	CHECK(!shows("Return: show it"));
+	keys("\r");
+	CHECK(shows("In use already."));
+	CHECK_EQ(shown_board.mode_calls, 0u);
 	CHECK(!bios_changed(&b));
 	CHECK_EQ(escape(), BIOS_EVENT_CLOSE);
 
 	open_display(SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_1024, 0, true);
 	keys(RIGHT);
+	keys("\r");
 	bios_tick(&b, now);
 	keys("\r");
 	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_800);
@@ -686,14 +684,13 @@ static void test_display_without(void) {
 	CHECK(shows("[720x400] uses 720x480"));
 	keys(LEFT);
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_640X480);
-	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_640X480);
-	keys(RIGHT); // during the question: on, past 720x400, to 720x480, the mode before
+	keys(RIGHT); // past 720x400, to 720x480, the mode in use
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X480);
-	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_720X480);
-	bios_tick(&b, now);
-	CHECK(!shows("Display: "));
+	CHECK(!shows("Return: show it"));
 	keys(RIGHT);
 	CHECK_EQ(bios_display.display, SETTINGS_DISPLAY_720X576);
+	keys("\r");
+	CHECK_EQ(shown_board.mode, SETTINGS_DISPLAY_720X576);
 }
 
 // A board that cannot change the mode while running keeps it for the next

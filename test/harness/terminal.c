@@ -151,6 +151,7 @@ static void bios_closed(void) {
 		apply(&settings);
 	}
 	shown = settings;
+	setupflow_width(&settings);
 }
 
 static void demo(unsigned cols, const char *what) {
@@ -337,7 +338,7 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 		terminal_bios_from_record(&settings);
 	}
 	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM);
-	terminal_bios_init(&settings, false);
+	terminal_bios_init(&settings, false, setupflow_width);
 	terminal_bios_to_settings(&settings);
 	const bios_board_t *board = harness_bios_board();
 	board->video_mode(settings.display);

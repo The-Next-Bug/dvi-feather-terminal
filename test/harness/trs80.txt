@@ -159,13 +159,16 @@ key esc
 run 200
 expect "The machine stands still"
 
-# A display mode, shown at once, is kept only by a key (Left and Right
-# would go on to the next one)
+# A display mode, picked by Left and Right, shown by Return, is kept only by
+# a key
 hold ctrl+alt+del 2100
 key b
 key tab
 expect "[1024x600]"
 key right
+expect "Return: show it"
+absent "Press any key"
+key return
 run 1000
 expect "Display: 800x600"
 expect "Press any key to keep it."
@@ -174,9 +177,10 @@ run 21000
 expect "No key came: back in the mode before."
 expect "[1024x600]"
 key right
+key return
 run 1000
 expect "Press any key to keep it."
-key return
+key space
 expect "Kept: F10 saves it."
 key f10
 absent "TRS-80 set-up"

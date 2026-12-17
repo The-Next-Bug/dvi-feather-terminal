@@ -116,7 +116,7 @@ again brings the saved 132 columns back the same way.
 |---|---|
 | Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
 | Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M mode)` and is skipped |
-| Columns | 80 or 132 at power-on, and after F11 in CP/M mode. With Terminal type ADM-3A, or a display mode with room for 80 columns only, it shows `80` with the reason and is skipped |
+| Columns | 80 or 132 at power-on, and after F11 in CP/M mode; the screen changes width at once, cleared. With Terminal type ADM-3A, or a display mode with room for 80 columns only, it shows `80` with the reason and is skipped |
 | Terminal type | VT100, VT52 or ADM-3A at power-on and after a reset; see [Terminal types](terminal-types.md). Changing to or from ADM-3A clears the screen |
 | Character set | UTF-8 or Latin-1: what the host's bytes from 80h mean, for the VT100 in terminal mode; see [Character set](charset.md#utf-8). With the VT52, the ADM-3A or in CP/M mode it shows `Latin-1` with the reason and is skipped |
 | Backspace sends | what Backspace sends at power-on and after a reset (DECBKM); BS suits vttest and CP/M software |
@@ -124,9 +124,10 @@ again brings the saved 132 columns back the same way.
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
 | Reset the machine | CP/M mode only: Return, and the machine [starts again](../cpm/start.md#starting-again) from drive A when set-up closes, as **F11** does without set-up |
 
-They are in use as set-up closes, after its **F10** (a new Mode restarts the
-board first): a new width clears the screen as the host's DECCOLM does, a
-new terminal type resets the terminal. An upgrade from firmware before set-up
+Columns is in use at once: a new width clears the screen as the host's
+DECCOLM does (leaving set-up without saving puts the width back, cleared
+again). The others are in use as set-up closes, after its **F10** (a new
+Mode restarts the board first): a new terminal type resets the terminal. An upgrade from firmware before set-up
 keeps the values the old SET-UP saved.
 
 ## The Modem panel

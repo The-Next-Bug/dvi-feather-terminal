@@ -204,6 +204,14 @@ void setupflow_poll(void);
 void setupflow_draw(void);
 void setupflow_main(const char *message);
 
+// The terminal's width for settings s, while SET-UP or its frame is open or
+// as it closes: the width they give (Columns, the display mode, the terminal
+// type) if that differs from the one they gave when SET-UP opened, else the
+// width the host had set then, where the display mode has room for it. A new
+// width clears the screen, as DECCOLM does, and what set-up covers with it;
+// the frame is drawn again at once.
+void setupflow_width(const settings_t *s);
+
 // The firmware platform's show.
 void setupflow_show_firmware(const fwpanel_t *p);
 
