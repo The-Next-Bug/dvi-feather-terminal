@@ -1,5 +1,5 @@
-# Build the firmware programs (apps/: the terminal, the TRS-80, hstx_test;
-# extras such as keyview only when named, so not here), and the WiFi modem's (Zimodem),
+# Build the firmware programs (apps/: the terminal, the TRS-80, hstx_test,
+# keyview; extras such as gfxtest only when named, so not here), and the WiFi modem's (Zimodem),
 # on GitHub Actions (bd c8q) from the same scripts as a local build. The toolchain comes from
 # scripts/setup-toolchain.sh at toolchain.env's pinned versions and is
 # cached in .toolchain/ (keyed on toolchain.env and pico-sdk's commit,

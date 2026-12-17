@@ -8,7 +8,7 @@ local build. Its runners install the pinned toolchain with
 |---|---|
 | `disks` | the built-in CP/M disk images, once (`scripts/disks.sh`): `test` and `build` wait for it and compile its output in (`DISKIMG_DIR`) instead of each making them |
 | `test` | the host tests (JUnit report) and lint over them |
-| `build` | the firmware programs for each target (a matrix of the six boards), lint; keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. The extras (keyview, gfxtest, demobox) are not built: `PROGRAMS=keyview` locally |
+| `build` | the firmware programs for each target (a matrix of the six boards), lint; keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. keyview too (set-up's test bed); the extras (gfxtest, demobox) are not built: `PROGRAMS=gfxtest` locally |
 | `zimodem`, `zimodem-xhc3f` | the WiFi modem's firmware for the ESP-12F and the XH-C3F (`scripts/build-zimodem.sh`), with its own cached toolchain |
 | `docs` | this guide (`scripts/docs.sh`) |
 | `package` | the release ZIPs: the terminal's and the TRS-80's |

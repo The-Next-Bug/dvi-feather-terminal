@@ -69,13 +69,14 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest) and [demobox](#demobox)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [gfxtest](#gfxtest) and [demobox](#demobox)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
 pins: the first program to try on a new board) and the [TRS-80](#trs80),
-`trs80`; `keyview`, `gfxtest` and `demobox` (below) only when asked for.
+`trs80`, and [keyview](#keyview), the set-up's test bed; `gfxtest` and
+`demobox` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -293,19 +294,19 @@ stick, is the platform's [ROMs](../platform/roms.md) page.
 on the platform the terminal is built on: it shows each key event as a
 line (the time, down or up, the HID usage and its name, the modifiers
 after it), the keys held and the lock LEDs on the bottom line. Caps, Num
-and Scroll Lock toggle the keyboard's LEDs. It reads the terminal's saved
-Display, Colors and Palette and never writes the settings, so the
-terminal finds them as it left them.
+and Scroll Lock toggle the keyboard's LEDs. Its settings are the set-up's
+(below), in the record every firmware shares; it never writes the
+terminal's own.
 
-It is not in the default build, nor in CI's or the release ZIP. Build it
-for a board by naming it:
+While it is the set-up's test bed it is in the default build and CI's
+(so its UF2 never lags behind the frame the TRS-80 has), but not in the
+release ZIP. To build only it:
 
 ```bash
 TARGET=frankless PROGRAMS=keyview scripts/build.sh
 ```
 
-which writes `build/frankless/keyview.uf2` (`PROGRAMS="dvi_terminal
-keyview"` builds both). To put it on the board, copy it to the SD card or
+which writes `build/frankless/keyview.uf2`. To put it on the board, copy it to the SD card or
 a USB stick as `FIRMWARE.UF2` and use SET-UP's U, or use BOOTSEL.
 
 It starts with a screen for 10 seconds: U there installs `FIRMWARE.UF2`

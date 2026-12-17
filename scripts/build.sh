@@ -9,7 +9,7 @@
 #   TARGET          board: boards/<TARGET>.h (default: pico2-dvi-sock)
 #   PROGRAMS        programs to build, space separated (default: every
 #                   program the board can run but the extras, dvt_program
-#                   EXTRA, such as keyview: PROGRAMS=keyview; an unknown
+#                   EXTRA, such as gfxtest: PROGRAMS=gfxtest; an unknown
 #                   name, or one the board lacks a feature for, is an error)
 #   EXPERIMENTAL    1 to build a board in boards/experimental/ (untested,
 #                   not built by CI: boards/experimental/README.md)

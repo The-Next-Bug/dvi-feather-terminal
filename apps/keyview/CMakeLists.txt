@@ -4,10 +4,11 @@
 # and the SRAM check are proven on. Its start screen installs FIRMWARE.UF2
 # (bd c0e.1.8: fwpanel, fatfs, the stick). Its keys go to the event list
 # or its menu (bd c0e.6.4: keyroute.c, the menu's through vtkeys.c and
-# panel.c), the menu opened by Ctrl+Alt+Del held. Not in the default build (EXTRA,
-# bd c0e.1.9): PROGRAMS=keyview scripts/build.sh; not in the release ZIP
-# (user, 2026-12-08: only the terminal is packaged).
-dvt_program(keyview SOURCES keyview.c keyview_bios.c keyview_storage.c COLD_CODE EXTRA)
+# panel.c), the menu opened by Ctrl+Alt+Del held. In the default build while
+# it is the set-up frame's test bed (user, 2026-12-17: a stale keyview.uf2
+# missed a change the TRS-80 had; it was an EXTRA, bd c0e.1.9); not in the
+# release ZIP (user, 2026-12-08: package.sh names its programs).
+dvt_program(keyview SOURCES keyview.c keyview_bios.c keyview_storage.c COLD_CODE)
 target_compile_definitions(keyview PRIVATE
   KEYVIEW_BOARD="${PICO_BOARD}"
   # Nothing prints floating point.
