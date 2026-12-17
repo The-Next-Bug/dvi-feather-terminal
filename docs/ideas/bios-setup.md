@@ -639,8 +639,11 @@ its own section (09 for Z80_CPM, 03 for TRS80_M4).
 **KEYVIEW `C003`:** no fields yet; the section is written empty (4 bytes),
 so the record says who wrote it.
 
-**GFXTEST `C004`** (9 bytes): 01 the video mode a key kept, a `video_mode_t` (its
-GFXT record's `mode`).
+**GFXTEST `C004`:** no fields; the section is written empty (4 bytes), so
+the record says who wrote it. (Planned: 01 the video mode a key kept. Dropped
+in o62.11: the Display widget's mode is every firmware's, and a second,
+gfxtest's own, mode would fight it: set-up would show one mode while the
+output had the other. A mode M or F1-F6 keeps lasts until a restart.)
 
 ### An example
 
@@ -828,7 +831,7 @@ Updated as each ticket lands.
 | Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | still the menu's K (o62.8.6: the menu keeps it, with W and C) |
 | Reset, cold boot | W, C; F11 | TRS-80, Machine | - | o62.8 | machine |
 | Clock, Palette, sound, USB log, debug lines, hardware list | none (missing today, section 1b) | the platform's widgets | - | o62.8 | gained by taking them |
-| gfxtest's video mode | M (kept by a key, its GFXT record) | gfxtest, Machine | GFXTEST 01 | o62.8 | machine |
+| gfxtest's video mode | M (kept by a key, its GFXT record) | the platform's Display: M and F1-F6 only try a mode, until a restart | DISPLAY 01 | o62.11 | done: GFXTEST is written empty; the GFXT record is not read |
 
 ## 3. The frame (all firmwares)
 

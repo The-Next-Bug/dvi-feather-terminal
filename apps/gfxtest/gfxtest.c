@@ -6,34 +6,39 @@
 // stays a text row over the picture (video_set_text_rows), with core 1's
 // time per line (video_stats), so each mode's cost can be read on the
 // board. The last page, Mystify (mystify.h, bd c0e.5.6), has the whole
-// screen: its status line only shows while the menu is open.
+// screen: its status line only shows while set-up is open.
 //
-// It starts in the mode last kept here, at first in the terminal's saved
-// Display mode. On the pages M goes
-// through every mode of the video driver (video_mode.h) and F1-F6 pick one
-// (bd c0e.5.4). A key keeps it, saved in gfxtest's own flash sectors (bd
-// c0e.2, never in the terminal's); without one within MODE_KEEP_MS the
-// last mode a key kept comes back, as the monitor may not show the new one.
+// It starts in set-up's Display mode, every firmware's (bd o62.11). On the
+// pages M goes through every mode of the video driver (video_mode.h) and
+// F1-F6 pick one (bd c0e.5.4): a key keeps it until a restart; without one
+// within MODE_KEEP_MS the last mode a key kept comes back, as the monitor
+// may not show the new one. Only set-up's Display row keeps a mode for good:
+// a mode tried here is never saved, so the other firmwares do not start in
+// it.
 //
 // The pages are the guest in the platform's shell (shell.h, bd c0e.3.4),
 // as keyview's event list is: their keys (1-9, Left/Right, Space), a
 // start screen whose U installs FIRMWARE.UF2 (the way back to the
-// terminal without a PC), and
-// on the pages Ctrl+Alt+Del held for 2 s for the menu: the update, a
-// restart, back. The menu and the firmware panel are text rows over the
-// picture.
+// terminal without a PC), and on the pages Ctrl+Alt+Del held for 2 s for
+// set-up (bios-ui's frame, bd o62.11): the platform's widgets, saved in the
+// settings store every firmware shares, the update and a restart on its Exit
+// tab. Set-up is text rows over the picture.
 #include <stdio.h>
 #include <string.h>
 
 #include "pico/stdlib.h"
 
+#include "bios_board.h"
+#include "bios_store.h"
+#include "bios_widgets.h"
 #include "crash.h"
 #include "font.h"
 #include "gfx.h"
 #include "gfx_lines.h"
 #include "hstx_dvi.h"
+#include "dvt_macros.h"
+#include "machine_tag.h"
 #include "mystify.h"
-#include "nvflash.h"
 #include "palette.h"
 #include "panel.h"
 #include "raster.h"
@@ -360,19 +365,7 @@ static void draw_status(uint32_t now) {
 // ---- the video mode ----
 
 static int mode_requested = -1;
-static video_mode_t mode_kept;  // the last one a key kept
-
-// What gfxtest keeps in flash. Append only.
-static struct {
-	uint8_t mode; // a video_mode_t; anything else: none kept yet
-} saved = {.mode = 0xff};
-static const system_record_t saved_record = {.pair = NVFLASH_PAIR_GFXTEST,
-	.kind = {.magic = {'G', 'F', 'X', 'T'}, .version = 1}, .data = &saved, .len = sizeof saved};
-
-// The mode to start in: the saved one, or -1 for the Display setting's.
-static int mode_saved(void) {
-	return saved.mode < VIDEO_MODES ? saved.mode : -1;
-}
+static video_mode_t mode_kept;  // the last one a key kept (or set-up's Display showed)
 static bool mode_asking;        // the box is up
 static bool mode_keep;          // a key came
 static uint32_t mode_deadline;
@@ -389,7 +382,7 @@ static void mode_box_draw(unsigned seconds) {
 	mode_box_clear();
 	screen_frame(&screen, MODE_BOX_TOP, MODE_BOX_ROWS, "Video mode", PALETTE_TEXT, PALETTE_BACKGROUND,
 		settings_colors(&settings).status_bg);
-	snprintf(text, sizeof text, " %s: any key keeps it, M or F1-F6 tries another.",
+	snprintf(text, sizeof text, " %s: a key keeps it until a restart, M or F1-F6 tries another.",
 		mode_text(mode, sizeof mode));
 	screen_puts(&screen, PANEL_LEFT, MODE_BOX_TOP + 1, text, PALETTE_TEXT, PALETTE_BACKGROUND);
 	snprintf(text, sizeof text, " Back to the last one in %u s.", seconds);
@@ -432,9 +425,7 @@ static void mode_service(uint32_t now) {
 	}
 	int32_t left = (int32_t)(mode_deadline - now);
 	if (mode_keep) {
-		mode_kept = video_mode();
-		saved.mode = (uint8_t)mode_kept;
-		system_record_store(); // failed: only not there next time
+		mode_kept = video_mode(); // not saved: set-up's Display keeps a mode for good
 		mode_done();
 	} else if (left <= 0) {
 		mode_done();
@@ -488,26 +479,74 @@ static void pages_uncover(void) {
 	video_set_text_rows(page_text_rows());
 }
 
+// ---- set-up (bd o62.11): the platform's widgets, nothing of its own
+
+static const bios_widget_t *const widgets[] = {
+	BIOS_PLATFORM_WIDGETS,
+};
+
+// Its section (GFXTEST, C004h) is written empty, so the record says who wrote
+// it: the mode is the Display widget's, every firmware's.
+static const bios_config_t gfxtest_bios = {
+	.title = "gfxtest set-up",
+	.widgets = widgets,
+	.n = COUNT(widgets),
+	.save = bios_store_bound_save,
+	.clear_all = true,
+	.machine = MACHINE_TAG_GFXTEST,
+};
+
+static bool setup_changed_mode; // set-up's Display showed another mode: the page placed again after it
+
+// Set-up changed the display (bios_board.h's changed): the palette is shown
+// already; a new mode is the one kept, its page placed once set-up closes.
+static void setup_changed(void) {
+	if (video_mode() != mode_kept) {
+		mode_kept = video_mode();
+		setup_changed_mode = true;
+	}
+}
+
 static shell_config_t shell = {
 	.screen = &screen,
 	.title = "gfxtest: guest video composers on " GFXTEST_BOARD,
-	.menu_title = "gfxtest menu",
-	.menu_note = " On the pages: 1-9, Left/Right, Space; M or F1-F6 change the video mode.",
 	.starts_now = "Any other key starts the test pages now.",
 	.countdown = "The test pages start in %u s.",
 	.guest_key = on_key,
 	.guest_start = pages_start,
 	.cover = pages_cover,
 	.uncover = pages_uncover,
+	.bios = &gfxtest_bios,
 };
 
+static system_bios_t bios_program = {
+	.settings = &settings,
+	.moved = BIOS_MOVED_PLATFORM,
+	.changed = setup_changed,
+};
+
+// An empty store, the terminal's old record there (an upgrade, bd o62.11):
+// the platform's values are taken from it (system_start), as gfxtest always
+// started with the terminal's Display; nothing of its own. Its old GFXT
+// record (NVFLASH_PAIR_GFXTEST) is not read: a mode kept there was gfxtest's
+// alone, and the Display is every firmware's now.
+static void from_record(const settings_t *s) {
+	(void)s;
+}
+
+// A key while the screen is blanked only wakes it.
+static void on_usb_key(void *ctx, const key_event_t *ev) {
+	if (!ev->down || !system_wake()) {
+		shell_usb_key(ctx, ev);
+	}
+}
+
 int main(void) {
-	// The board up as the terminal brings it up (system.h), with the
-	// terminal's saved Display, Colors and Palette: the mode the monitor
-	// already takes, unless another was kept here. The terminal's settings
-	// are never written here.
+	// The board up as the terminal brings it up (system.h), with the settings
+	// store's Display, Colors and Palette: the mode the monitor already takes.
 	system_start_t start;
-	system_start(&(system_config_t){.name = "gfxtest", .record = &saved_record, .video_mode = mode_saved}, &start);
+	system_start(&(system_config_t){.name = "gfxtest", .rtc = system_rtc, .bios = &gfxtest_bios,
+		.bios_moved = BIOS_MOVED_PLATFORM, .bios_from_record = from_record}, &start);
 	settings = start.settings;
 	mode_kept = video_mode();
 	system_show_palette(&settings);
@@ -515,9 +554,15 @@ int main(void) {
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
 	shell.previous_crash = start.previous_crash;
+	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	shell.box_bg = settings_colors(&settings).status_bg;
-	shell_init(&shell, &shell_board);
-	usbkbd_init(shell_usb_key, NULL);
+	shell.box_fg = settings_colors(&settings).status_fg;
+	static shell_platform_t board;
+	board = shell_board;
+	board.bios = &system_bios_board;
+	system_bios_init(&bios_program);
+	shell_init(&shell, &board);
+	usbkbd_init(on_usb_key, NULL);
 	video_start(&screen);
 
 	for (;;) {
@@ -527,6 +572,10 @@ int main(void) {
 			status_at = 0; // a hang report was over the status line
 		}
 		shell_mode_t mode = shell_poll();
+		if (mode == SHELL_GUEST && setup_changed_mode) {
+			setup_changed_mode = false;
+			page_requested = (int)page; // placed for the new size
+		}
 		if (mode == SHELL_GUEST) {
 			mode_service(to_ms_since_boot(get_absolute_time()));
 		}

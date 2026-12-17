@@ -103,7 +103,8 @@ and passphrase and the SSH login, in plain text.
 Another program over the same libraries reads the terminal's record for
 the Display and colors but never writes it. Its own settings are a record
 of another kind in its own pair of sectors (`system_record_t` in
-`src/system/system.h`; gfxtest keeps its video mode so).
+`src/system/system.h`; the TRS-80 keeps its old settings so until they
+move to the settings record every firmware shares).
 
 ## Which firmware an image is
 

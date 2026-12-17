@@ -427,22 +427,25 @@ bottom line stays the screen's text over the picture: the page, and core
 ("core 1"), with the lines it was late for ("late", which should stay 0).
 Mystify has no bottom line: it shows while the menu is open.
 
-It first starts in the terminal's saved Display mode. **M** on the pages goes to
-the next of the video driver's modes and **F1**-**F6** pick one: 800x600,
-1024x600 (both 60 Hz), 640x480 (60 Hz), 720x400 (70 Hz), 720x480 (59.94
-Hz), 720x576 (50 Hz). The signal stops for half a second and the monitor
-locks to the new one, or does not: a box asks for a key, and without one
-within 15 seconds the last mode a key kept comes back. A
-kept mode is saved, apart from the terminal's settings, and gfxtest starts
-in it from then on.
-The pages are scaled to fit each mode, and the text is 80 columns of
-Terminus 8x16 in the 640 and 720 wide ones.
+It starts in set-up's Display mode, the one every firmware shares. **M** on
+the pages goes to the next of the video driver's modes and **F1**-**F6**
+pick one: 800x600, 1024x600 (both 60 Hz), 640x480 (60 Hz), 720x400 (70 Hz),
+720x480 (59.94 Hz), 720x576 (50 Hz). The signal stops for half a second and
+the monitor locks to the new one, or does not: a box asks for a key, and
+without one within 15 seconds the last mode a key kept comes back. A mode
+kept so lasts until a restart and is never saved, so the other firmwares do
+not start in it; set-up's Display row keeps one for good, for every
+firmware. The pages are scaled to fit each mode, and the text is 80 columns
+of Terminus 8x16 in the 640 and 720 wide ones.
 
-It starts, and has a menu, as keyview does: a start screen for 10 seconds
-whose U installs `FIRMWARE.UF2` (the way back to the terminal), and **Ctrl+Alt+Del** held for 2 seconds on the pages
-for the menu (U, R, Esc), drawn as text rows over the picture: the
-picture shows above and below its box. Build it
-with `PROGRAMS=gfxtest` (not in CI or the release ZIP).
+It starts as keyview does: a start screen for 10 seconds whose U installs
+`FIRMWARE.UF2` (the way back to the terminal), and **Ctrl+Alt+Del** held for
+2 seconds on the pages opens [set-up](../platform/setup.md) with the
+platform's tabs (no Line, Storage or Machine tab: it has no serial line,
+disks or settings of its own), drawn as text rows over the picture. Its
+settings are the settings record every firmware shares; a mode an older
+gfxtest kept in its own record is not taken over. Build it with
+`PROGRAMS=gfxtest` (not in CI or the release ZIP).
 
 ### demobox
 
