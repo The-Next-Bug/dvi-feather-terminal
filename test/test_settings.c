@@ -223,7 +223,9 @@ static void test_clock_settings(void) {
 		CHECK_EQ(settings_fields[f].page, panel ? SETTINGS_PAGE_CLOCK : hidden ? SETTINGS_PAGE_NONE
 			: printer ? SETTINGS_PAGE_PRINTER : telnet ? SETTINGS_PAGE_TELNET
 			: video ? SETTINGS_PAGE_VIDEO : SETTINGS_PAGE_MAIN);
-		hidden = hidden || printer || telnet || video; // not on SET-UP's rows
+		// The set-up frame's now (bd o62.5): on no page of SET-UP's.
+		bool frame = f == offsetof(settings_t, status_line) || f == offsetof(settings_t, usb_log);
+		hidden = hidden || printer || telnet || video || frame; // not on SET-UP's rows
 		main += !panel && !hidden;
 		// Each main-page field on one row.
 		unsigned rows = 0;
@@ -241,14 +243,12 @@ static void test_clock_settings(void) {
 #endif
 		offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
 		offsetof(settings_t, newline), offsetof(settings_t, mode),
-		offsetof(settings_t, cpu_speed), offsetof(settings_t, status_line), offsetof(settings_t, term_type),
-		offsetof(settings_t, charset),
-		offsetof(settings_t, usb_log)};
+		offsetof(settings_t, cpu_speed), offsetof(settings_t, term_type), offsetof(settings_t, charset)};
 	CHECK_EQ(sizeof order, SETTINGS_MAIN_FIELDS);
 	for (unsigned row = 0; row < sizeof order; ++row) {
 		CHECK_EQ(settings_main_field(row), order[row]);
 	}
-	CHECK_EQ(settings_main_field(SETTINGS_MAIN_FIELDS - 1), offsetof(settings_t, usb_log));
+	CHECK_EQ(settings_main_field(SETTINGS_MAIN_FIELDS - 1), offsetof(settings_t, charset));
 	CHECK_EQ(settings_main_field(SETTINGS_MAIN_FIELDS), SETTINGS_FIELDS); // past the rows
 }
 

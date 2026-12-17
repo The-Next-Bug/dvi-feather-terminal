@@ -53,7 +53,7 @@ static bool store_write(void *ctx, unsigned slot, const uint8_t *rec) {
 
 const settings_slots_t harness_store_slots = {.read = store_read, .write = store_write};
 
-static void store_clear(void) {
+void harness_store_clear(void) {
 	memset(store_flash, 0xff, sizeof store_flash);
 }
 
@@ -124,7 +124,7 @@ static const shell_panel_t *const trs80_panels[] = {&model4_serial_panel};
 
 // Clear all: the store and its old record.
 static void trs80_clear(void) {
-	store_clear();
+	harness_store_clear();
 	memset(trs80_flash, 0xff, sizeof trs80_flash);
 }
 
@@ -135,7 +135,7 @@ static bool trs80_power_on(bool new_board) {
 	settings_defaults(&terminal);
 	if (new_board) {
 		memset(trs80_flash, 0xff, sizeof trs80_flash);
-		store_clear();
+		harness_store_clear();
 	}
 	// A new board in the script's mode, as the monitor had it.
 	const uint8_t mode = harness_display();
@@ -201,7 +201,9 @@ static const optionpanel_program_t trs80_options = {
 static const harness_machine_t trs80 = TRS80_MACHINE("trs80", trs80_switch_on);
 static const harness_machine_t trs80_64 = TRS80_MACHINE("trs80-64k", trs80_64_switch_on);
 
-static const harness_machine_t terminal = {.name = "terminal", .program = &terminal_program, .files = "."};
+static const harness_machine_t terminal = {
+	.name = "terminal", .program = &terminal_program, .files = ".", .bios_changed = terminal_bios_changed,
+};
 
 // keyview (apps/keyview), the set-up frame's test bed (bd o62.1): its key
 // events as lines in the screen's rows, as keyview.c draws them, and its
@@ -221,7 +223,7 @@ static void keyview_head(void) {
 // Display shown.
 static bool keyview_power_on(bool new_board) {
 	if (new_board) {
-		store_clear();
+		harness_store_clear();
 	}
 	const bool saved = bios_store_bind(&keyview_bios, &harness_store_slots);
 	const bios_board_t *board = harness_bios_board();
@@ -264,7 +266,7 @@ static const harness_machine_t keyview = {
 	.machine = &keyview_machine, // its demo drives and ROMs (keyview_storage.h)
 	.disks = &keyview_disks,
 	.power_on = keyview_power_on,
-	.clear_settings = store_clear,
+	.clear_settings = harness_store_clear,
 	.start = keyview_switch_on,
 	.run = keyview_run,
 	.key = keyview_key,

@@ -220,7 +220,10 @@ settings store from now on) and to the shell, and its board is
 `system_bios_board` (`src/system/bios_board.h`), which keeps its
 `settings_t` in step with set-up. The TRS-80 (`apps/trs80/model4_bios.c`)
 is the example. Until the frame has everything, the menu stays beside it
-(`bios_in_menu`) for the panels not moved yet.
+(`bios_in_menu`) for the panels not moved yet. The terminal, which has no
+shell, opens the same frame from SET-UP's page (**B**): `src/ui/setupflow.c`
+hosts it over every row but the status line, feeding it its key bytes from
+the main loop (`setupflow_config_t.bios`; `apps/terminal/terminal_bios.c`).
 
 A program's old settings (`src/ui/optionpanel.h`, for a guest without disks too)
 are a table of choices and a byte for each, which it keeps in a record of its
@@ -235,7 +238,7 @@ back.
 Such a screen is a list of rows (`src/ui/panelrows.h`): the program says what
 each row is (a choice, a text, a secret, an action, or one of its own), and
 the list moves the selection, steps and types the values, and draws them.
-SET-UP's own page and its Video panel are made of the same rows. The rules every
+SET-UP's own page is made of the same rows. The rules every
 set-up screen keeps, whatever the firmware, are at the top of `src/ui/panel.h`.
 
 A new disk in a fixed drive (a hard disk), **C** in the mount panel with one mounted,
@@ -307,10 +310,11 @@ TARGET=frankless PROGRAMS=keyview scripts/build.sh
 ```
 
 which writes `build/frankless/keyview.uf2`. To put it on the board, copy it to the SD card or
-a USB stick as `FIRMWARE.UF2` and use SET-UP's U, or use BOOTSEL.
+a USB stick as `FIRMWARE.UF2` and use set-up's **Update the firmware**
+(Exit tab), or use BOOTSEL.
 
 It starts with a screen for 10 seconds: U there installs `FIRMWARE.UF2`
-from the SD card or a USB stick, as SET-UP's U does; any other key starts
+from the SD card or a USB stick, as set-up's update does; any other key starts
 keyview at once. That is the way back to the terminal without a PC: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
 restart and press U. The bottom line says how many keyboards it sees and
 whether a stick is mounted, so U is seen before the time runs out; N or
@@ -343,7 +347,7 @@ key other than Left or Right comes within 20 seconds (those go on to the
 next mode), else the one before comes back; on the board itself keyview changes the colors and
 the mode, the status line and blanking are only values so far, bd o62.9),
 **Clock & Sound** (the Date and Time, set at once on
-**Return** and written to the RTC chip as SET-UP's Clock panel does, which
+**Return** and written to the RTC chip, which
 chip keeps them, or none on the Sock, and the status line's clock; the
 Sound's levels, heard at once, on a board with a DAC only),
 **Storage** (a demo machine's drives and ROMs on the card, in `/KEYVIEW`:

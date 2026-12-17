@@ -2,7 +2,8 @@
 
 **My monitor shows nothing.**
 Wait out the 10-second logo; check the monitor takes 1024x600 at 60 Hz, or
-switch to 800x600 in SET-UP's Video panel (V, Display). See
+switch to 800x600 on [set-up](../platform/setup.md)'s Display tab (in the
+terminal: F12, then B). See
 [Troubleshooting](../platform/troubleshooting.md#no-picture).
 
 **Which TERM should the host use?**
@@ -39,6 +40,6 @@ it while CP/M runs.
 Yes, both over USB and from the SD card.
 
 **The board seems hung.**
-SET-UP's **R** restarts it. A crash shows `PANIC`, `HARD FAULT` or `STUCK`
+**Restart the board** on set-up's Exit tab restarts it. A crash shows `PANIC`, `HARD FAULT` or `STUCK`
 on the status line and the board restarts by itself after 20 seconds; see
 [Troubleshooting](../platform/troubleshooting.md#crash-reports).

@@ -56,9 +56,11 @@ unit_test(palette dvt_screen)
 unit_test(raster dvt_render dvt_ui)
 # The user guide's screenshots and settings tables (docs/guide/gen/docgen.c,
 # run by scripts/docs.sh; bd 1ay): built with the tests, not one of them.
-add_executable(docgen ${CMAKE_CURRENT_LIST_DIR}/../docs/guide/gen/docgen.c diskio_ram.c picture.c)
+add_executable(docgen ${CMAKE_CURRENT_LIST_DIR}/../docs/guide/gen/docgen.c diskio_ram.c picture.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
 target_link_libraries(docgen dvt_ui dvt_term dvt_render dvt_settings dvt_clock dvt_screen)
-target_include_directories(docgen PRIVATE ${SRC} ${SRC}/video ${CMAKE_CURRENT_LIST_DIR})
+target_include_directories(docgen PRIVATE ${SRC} ${SRC}/video ${CMAKE_CURRENT_LIST_DIR}
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
 target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(runner dvt_runner)
@@ -163,10 +165,11 @@ add_dependencies(test_demobox demobox_roms)
 add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_bios.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
   TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms" HARNESS_FILES="${CMAKE_CURRENT_LIST_DIR}/harness/files")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)

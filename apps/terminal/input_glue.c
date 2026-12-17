@@ -31,9 +31,6 @@ static bool key_wakes(void) {
 static void send_key(void *ctx, const uint8_t *data, size_t len) {
 	(void)ctx;
 	key_pressed = true;
-	if (keys_held) {
-		return;
-	}
 	if (key_wakes()) {
 		return;
 	}
@@ -120,7 +117,9 @@ void keyboard_poll(void) {
 		modes.newline_mode = term.newline_mode;
 		modes.backspace_bs = term.backspace_bs;
 		if (setupflow.active || (cpm.on && !cpm.running)) {
-			// VT100 keys for SET-UP or the start screen
+			// VT100 keys for SET-UP or the start screen; Shift+Tab the
+			// set-up frame's previous tab
+			modes.backtab = setupflow.active;
 		} else if (term.personality == TERM_ADM3A) {
 			modes.adm3a = true;
 		} else {

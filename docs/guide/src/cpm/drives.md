@@ -81,7 +81,7 @@ fits: a 4 MB hard disk with an 8 MB PSRAM (an 8 MB one with
 16 MB); the start screen says which.
 
 It is fast and wears nothing, but it starts blank at power-on and every
-restart (a Mode change, SET-UP's R, a firmware update) and is lost at
+restart (a Mode change, set-up's restart, a firmware update) and is lost at
 power-off: copy what you want to keep to a card image (`PIP`). It keeps its
 files while the board runs, also when unmounted or after **F11**.
 `DRIVES.CFG` and the sets can name it like any image (a `RAMDISK.DSK` on

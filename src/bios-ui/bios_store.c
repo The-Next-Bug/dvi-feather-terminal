@@ -221,6 +221,30 @@ const char *bios_store_bound_fault(void) {
 	return bound_slots ? bound.fault : NULL;
 }
 
+void bios_store_from_settings(const settings_t *s, unsigned moved) {
+	if (moved & BIOS_MOVED_DISPLAY) {
+		bios_display.display = s->display;
+		bios_display.colors = s->colors;
+		bios_display.palette = s->palette;
+		bios_display.blank_after = s->blank_after;
+		bios_display.status_line = s->status_line;
+	}
+	if (moved & BIOS_MOVED_CLOCK) {
+		bios_clock.clock = s->clock;
+		bios_clock.seconds = s->clock_seconds;
+		bios_clock.date = s->clock_date;
+	}
+	if (moved & BIOS_MOVED_SOUND) {
+		bios_sound.bell = s->bell;
+		bios_sound.chip = s->sound_level;
+		bios_sound.dac = s->sound_dac;
+		bios_sound.stereo = s->sound_stereo;
+	}
+	if (moved & BIOS_MOVED_DIAG) {
+		bios_diag.usb_log = s->usb_log;
+	}
+}
+
 void bios_store_to_settings(settings_t *s, unsigned moved) {
 	if (moved & BIOS_MOVED_DISPLAY) {
 		s->display = bios_display.display;

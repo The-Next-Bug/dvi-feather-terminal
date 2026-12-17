@@ -11,9 +11,7 @@
 //
 //   machine NAME           which one: the first line ("terminal": the
 //                          terminal itself, with a made-up host)
-//   mode WxH [WxH]         the video mode (1024x600 if not given); the
-//                          terminal: the one before, if firmware before bd
-//                          c0e.12.1 saved it and has not asked yet
+//   mode WxH               the video mode (1024x600 if not given)
 //   board NAME             what set-up's widgets find fitted (host, sock:
 //                          no RTC chip and no DAC, frankless); before the
 //                          machine is on
@@ -128,11 +126,15 @@ void harness_mode(unsigned w, unsigned h);
 // The settings store's two slots, in RAM, every machine's (as on a board):
 // kept across a restart; a new board erases them, as does Clear all.
 extern const settings_slots_t harness_store_slots;
+void harness_store_clear(void); // erased, as on a new board
+
+// The terminal's frame changed a platform value (terminal.c): its settings
+// follow, as bios_board.c makes them on a board.
+void terminal_bios_changed(void);
 
 // The same as a Display setting (SETTINGS_DISPLAY_*), and the one it is in.
 void harness_set_display(uint8_t display);
 uint8_t harness_display(void);
-uint8_t harness_display_was(void); // mode's second, or SETTINGS_DISPLAY_NONE
 
 // The screen the shell draws in (a text machine's too).
 screen_t *harness_screen(void);

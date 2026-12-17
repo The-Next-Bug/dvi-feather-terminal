@@ -251,7 +251,7 @@ static inline bool settings_display_only_80(uint8_t display) {
 // they are on: SET-UP's own rows (SETTINGS_MAIN_FIELDS of them, in
 // settings_main_field's order) or its Clock panel (clockpanel.h).
 #define SETTINGS_FIELDS 31
-#define SETTINGS_MAIN_FIELDS (12 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
+#define SETTINGS_MAIN_FIELDS (10 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
 
 #define SETTINGS_PAGE_MAIN 0

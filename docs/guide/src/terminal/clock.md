@@ -1,5 +1,8 @@
 # Clock
 
+Sources: `src/rtc/` (the chips), `src/clock/datetime.c` (the formats),
+`src/bios-ui/w_clock.c` (set-up's rows).
+
 ## Where the time comes from
 
 - **Boards with a real-time clock chip**: the Frankless's DS3231M (with a
@@ -17,24 +20,26 @@
 
 Once the time is real (read from the chip, or set since power-on), the
 status line ends in it, `14:05` by default, the colon blinking in step with
-the second. SET-UP's Clock and sound panel (**C**) chooses the format:
+the second. The Clock & Sound tab of [set-up](../platform/setup.md)
+(SET-UP's **B**) chooses the format:
 
 | Setting | Choices |
 |---|---|
 | Status line clock | 24 h, 12 h, off |
 | Seconds | off, on |
-| Date | off, `2026-10-22`, `Thu 22 Oct` |
+| Date before it | off, `2026-10-22`, `Thu 22 Oct` |
 
 At its widest (`Thu 22 Oct  1:45:30 PM`) the clock takes 24 columns, and
 the end of the terminal's status line gives way to it.
 
 ## Setting it
 
-In the Clock and sound panel, type the date and time over the Date and
-Time rows (Left/Right move the cursor, Backspace goes back) and press
-Return: the clock is set, and the chip with it, so it survives power-off.
-Without a chip the panel says the time lasts only until power-off.
-The other rows are settings, saved by SET-UP's [F10 or S](setup.md#saving).
+On set-up's Clock & Sound tab, Return on Date or Time lets you type over it
+(digits, Left/Right); Return again sets the clock, and the chip with it, so
+it survives power-off. That is done at once: leaving set-up without saving
+does not undo it. Without a chip, **Kept by** says the time is lost at
+power-off. The other rows are settings, saved by set-up's
+[F10](../platform/setup.md#saving); the TRS-80 shares them.
 
 Under CP/M 3, `DATE` shows the time and `DATE SET` sets it, the chip's
 too. Programs read it from the machine's clock ports (41h/42h; see

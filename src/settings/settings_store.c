@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "crc32.h"
+#include "scratch.h"
 
 static const uint8_t magic[4] = {'D', 'V', 'T', 'B'};
 
@@ -268,14 +269,22 @@ bool settings_store_load(const settings_schema_t *schema, const settings_slots_t
 	return newest >= 0;
 }
 
+// The record is built in the scratch buffer (scratch.h): not on core 0's
+// small stack, and no SRAM of its own (a save comes from set-up's F10, never
+// while a disk is installed or the firmware staged).
+_Static_assert(SETTINGS_RECORD_MAX <= SCRATCH_SIZE, "a record fits the scratch buffer");
+
 bool settings_store_save(const settings_schema_t *schema, const settings_slots_t *slots) {
-	static uint8_t rec[SETTINGS_RECORD_MAX]; // not on the stack: core 0's is small
+	uint8_t *rec = scratch_acquire();
+	if (!rec) {
+		return false;
+	}
 	const uint8_t *s[SETTINGS_STORE_SLOTS];
 	both(slots, s);
 	settings_store_target_t next;
 	settings_store_newest(s, &next);
-	if (!settings_store_encode(schema, next.seq, rec) || !slots->write(slots->ctx, next.slot, rec)) {
-		return false;
-	}
-	return memcmp(slots->read(slots->ctx, next.slot), rec, SETTINGS_RECORD_MAX) == 0;
+	bool ok = settings_store_encode(schema, next.seq, rec) && slots->write(slots->ctx, next.slot, rec);
+	ok = ok && memcmp(slots->read(slots->ctx, next.slot), rec, SETTINGS_RECORD_MAX) == 0;
+	scratch_release(rec);
+	return ok;
 }

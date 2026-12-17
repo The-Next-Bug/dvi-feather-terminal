@@ -11,13 +11,13 @@
 // says so, and leaving it (Escape, the SET-UP key, M) asks first.
 //
 // Keys arrive as the bytes a VT100 keyboard sends (from the USB keyboard or
-// from the host): the rows' (panelrows.h), F10 or S saves, Escape leaves, T
-// shows the demo screen, R reboots the board without saving, U opens the
-// firmware update (fwpanel.h), V the Video panel (videopanel.h), C the Clock
-// panel (clockpanel.h), P the Printer panel (printpanel.h), H the
-// hardware found (hwlist.h), Return on the Port row, with the WiFi modem saved and chosen, the Modem panel
-// (WIFI_MODEM builds), and with_machine D opens the Drives panel and W leaves
-// and starts the machine again. A lone ESC is only known to be the
+// from the host): the rows' (panelrows.h), F10 or S saves, Escape leaves, B
+// opens the set-up frame (bios.h: the display, the clock and sound, the
+// diagnostics, the hardware, the firmware update, the restart; bd o62.5), T
+// shows the demo screen, P the Printer panel (printpanel.h), Return on the
+// Port row, with the WiFi modem saved and chosen, the Modem panel (WIFI_MODEM
+// builds), and with_machine D opens the Drives panel and W leaves and starts
+// the machine again. A lone ESC is only known to be the
 // Escape key once SETUP_ESC_TIMEOUT_MS pass without the rest of a sequence
 // (setup_tick).
 
@@ -31,10 +31,11 @@
 #define SETUP_ITEMS SETTINGS_MAIN_FIELDS // rows: settings_main_field gives each one's field
 // In a box (screen_frame): the top line with the title, the settings, a
 // gap where "Not saved yet" shows, the message, two help rows, the bottom
-// line. The panels opened from
-// it are drawn over its rows: none may be higher, so WIFI_MODEM builds have
-// one more in the gap for the Modem panel.
-#define SETUP_ROWS (SETUP_ITEMS + 2 + PANEL_FOOT_ROWS + WIFI_MODEM)
+// line. The panels opened from it are drawn over its rows: none may be
+// higher (the Modem panel's 20 in WIFI_MODEM builds, the Drives panel's 15),
+// so it has more gap than its rows need.
+#define SETUP_ROWS (18 + 2 * WIFI_MODEM)
+_Static_assert(SETUP_ITEMS + 2 + PANEL_FOOT_ROWS <= SETUP_ROWS, "SET-UP's rows fit");
 #define SETUP_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
 
 typedef enum {
@@ -45,15 +46,11 @@ typedef enum {
 	SETUP_RESET, // W (with_machine): leave, and the machine starts again
 	SETUP_DRIVES,  // D (with_machine): the Drives panel (drivepanel.h)
 	SETUP_DEMO,    // T: show the demo screen (demo.h) until a key
-	SETUP_REBOOT,  // R: restart the board (unsaved changes are dropped)
-	SETUP_FIRMWARE, // U: the firmware update panel (fwpanel.h)
-	SETUP_VIDEO,    // V: the Video panel (videopanel.h)
-	SETUP_CLOCK,    // C: the Clock and sound panel (clockpanel.h)
+	SETUP_BIOS,    // B: the set-up frame (setupflow.h)
 	SETUP_PRINTER,  // P: the Printer panel (printpanel.h)
 	SETUP_TELNET,   // N, terminal mode only: the Telnet panel (telnetpanel.h)
 	SETUP_MODEM,    // Return on the Port row while the WiFi modem is in use: the Modem panel
 	SETUP_DIAL,     // leave without saving, for the Telnet panel's call by values (setup_dial)
-	SETUP_HARDWARE, // H: the hardware found (hwlist.h)
 	SETUP_HOST,     // back from that question: the Telnet panel at its host
 } setup_action_t;
 

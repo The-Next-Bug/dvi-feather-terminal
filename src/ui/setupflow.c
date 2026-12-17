@@ -11,26 +11,20 @@
 #include "tune.h"
 
 #define STASH_TAG 'S'
-#define ASK_NO_KEY "No key came: back in the display mode before"
 
 setupflow_t setupflow;
+bios_t setupflow_bios;
+static bios_board_t bios_board_info;
 
-static_assert(VIDEOPANEL_ROWS <= SETUP_ROWS, "the Video panel fits SET-UP's rows");
-static_assert(CLOCKPANEL_ROWS <= SETUP_ROWS, "the Clock panel fits SET-UP's rows");
 static_assert(PRINTPANEL_ROWS <= SETUP_ROWS, "the Printer panel fits SET-UP's rows");
 static_assert(TELNETPANEL_ROWS <= SETUP_ROWS, "the Telnet panel fits SET-UP's rows");
 static_assert(DRIVEPANEL_ROWS <= SETUP_ROWS, "the Drives panel fits SET-UP's rows");
-static_assert(FWPANEL_ROWS <= SETUP_ROWS, "the firmware panel fits SET-UP's rows");
-static_assert(DISPLAYASK_TOP >= SETUPFLOW_TOP, "the display mode's question is over SET-UP's rows");
+static_assert(BIOS_ROWS == SCREEN_ROWS - 1, "the frame covers every row but the status line");
 
 static_assert(SETUP_NONE == 0 && SETUP_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
-static_assert(VIDEOPANEL_NONE == 0 && VIDEOPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
-static_assert(CLOCKPANEL_NONE == 0 && CLOCKPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 static_assert(PRINTPANEL_NONE == 0 && PRINTPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 static_assert(TELNETPANEL_NONE == 0 && TELNETPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 static_assert(DRIVEPANEL_NONE == 0 && DRIVEPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
-static_assert(FWPANEL_NONE == 0 && FWPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
-static_assert(DISPLAYASK_NONE == 0 && DISPLAYASK_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 
 #define LATER(action) (1u << (action))
 #define ALL_LATER 0xffffffffu
@@ -42,12 +36,6 @@ static const setupflow_panel_t *open_panel(void) {
 	return panel_of(setupflow.panel);
 }
 
-// What drawing it needs: the box in the status line's color of the edited
-// settings, as setupflow_poll shows their palette.
-static const settings_t *edited(void) {
-	return setupflow.panel == SETUPFLOW_VIDEO || setupflow.panel == SETUPFLOW_ASK ? &setupflow.video.values : &setupflow.ui.values;
-}
-
 void setupflow_draw(void) {
 	const setupflow_panel_t *p = open_panel();
 	screen_t *s = setupflow.config->screen;
@@ -55,7 +43,7 @@ void setupflow_draw(void) {
 		screen_clear_line(s, SETUPFLOW_TOP + r - p->rows, PALETTE_TEXT, PALETTE_BACKGROUND);
 	}
 	p->draw(s, SETUPFLOW_TOP + SETUP_ROWS - p->rows, PALETTE_TEXT, PALETTE_BACKGROUND,
-		settings_colors(edited()).status_bg);
+		settings_colors(setupflow.config->settings).status_bg);
 }
 
 static void show_panel(setupflow_id_t panel) {
@@ -87,11 +75,10 @@ static void keep(const settings_t *from, uint8_t page) {
 	}
 }
 
-// ---- the sounds: the demo's tune, and the chime for a new Sound chip level
-// or Stereo. The Z80 is stopped while SET-UP is open, so they borrow its
-// chip, attached meanwhile in terminal mode, in the edited Stereo (the
+// ---- the demo's tune. The Z80 is stopped while SET-UP is open, so it
+// borrows its chip, attached meanwhile in terminal mode, its stereo off (the
 // program's AY_STEREO_REG set aside); its registers are put back when the
-// piece ends (the chime), the demo ends or SET-UP closes.
+// demo ends or SET-UP closes.
 
 static tune_t tune;
 static uint8_t chip_saved[AY_STEREO_REG + 1];
@@ -124,58 +111,42 @@ static void give_chip_back(void) {
 	setupflow.config->sound_attach(setupflow.machine != NULL);
 }
 
-// The edited Colors and Palette seen, and the sound levels heard (in the
-// Clock and sound panel while it is open): a new Bell at once, the chip's
-// level on whatever it plays. Back from the panel without them: quietly.
-static void preview(void) {
-	const setupflow_config_t *c = setupflow.config;
-	c->palette(edited());
-	const bool in_panel = setupflow.panel == SETUPFLOW_CLOCK;
-	const settings_t *v = in_panel ? &setupflow.clock.values : &setupflow.ui.values;
-	if (v->bell != setupflow.bell_heard) {
-		setupflow.bell_heard = v->bell;
-		c->bell_level(v->bell);
-		if (in_panel) {
-			c->bell();
-		}
-	}
-	if (v->sound_level != setupflow.sound_heard) {
-		setupflow.sound_heard = v->sound_level;
-		c->sound_level(v->sound_level);
-		if (in_panel && v->sound_level != 0) {
-			play(TUNE_CHIME); // heard at the new level
-		}
-	}
-	if (v->sound_stereo != setupflow.stereo_heard) {
-		setupflow.stereo_heard = v->sound_stereo;
-		c->sound_stereo(v->sound_stereo);
-		if (in_panel && v->sound_level != 0) {
-			play(TUNE_CHIME); // on A: from the left in ABC and ACB
-		}
-	}
-	if (chip_borrowed && !tune_poll(&tune, c->now())) {
+// The tune over: the chip given back.
+static void tune_poll_end(void) {
+	if (chip_borrowed && !tune_poll(&tune, setupflow.config->now())) {
 		give_chip_back();
 	}
 }
 
-static void set_display(uint8_t display) {
-	const setupflow_config_t *c = setupflow.config;
-	const bool only_80 = settings_display_only_80(display);
-	setupflow.display = display;
-	c->set_display(display);
-	term_set_max_columns(c->term, only_80 ? 80 : 132);
-	term_show_columns(c->term, only_80 ? 80 : setupflow.cols);
+// ---- opening and closing
+
+// Save rows top .. top + rows - 1 (none saved before) and take their
+// reversal off.
+static void cover_rows(unsigned top, unsigned rows) {
+	screen_t *s = setupflow.config->screen;
+	setupflow.cover_top = (uint8_t)top;
+	setupflow.cover_rows = (uint8_t)rows;
+	screen_stash_push(setupflow.config->stash, s, STASH_TAG, top, rows);
+	setupflow.saved_reverse = s->reverse_rows;
+	screen_set_reverse_rows(s, s->reverse_rows & ~(((1u << rows) - 1) << top));
+	s->cursor_visible = false;
 }
 
-// ---- opening and closing
+// The rows saved put back (or, where there was no room, cleared), and their
+// reversal.
+static void uncover(void) {
+	screen_t *s = setupflow.config->screen;
+	if (!screen_stash_pop(setupflow.config->stash, s, STASH_TAG, PALETTE_TEXT, PALETTE_BACKGROUND)) {
+		for (unsigned r = 0; r < setupflow.cover_rows; ++r) { // not saved: no room
+			screen_clear_line(s, setupflow.cover_top + r, PALETTE_TEXT, PALETTE_BACKGROUND);
+		}
+	}
+	screen_set_reverse_rows(s, setupflow.saved_reverse);
+}
 
 // Save the rows under SET-UP and draw it there.
 static void cover(void) {
-	screen_t *s = setupflow.config->screen;
-	screen_stash_push(setupflow.config->stash, s, STASH_TAG, SETUPFLOW_TOP, SETUP_ROWS);
-	setupflow.saved_reverse = s->reverse_rows;
-	screen_set_reverse_rows(s, s->reverse_rows & ~(((1u << SETUP_ROWS) - 1) << SETUPFLOW_TOP));
-	s->cursor_visible = false;
+	cover_rows(SETUPFLOW_TOP, SETUP_ROWS);
 	show_panel(SETUPFLOW_MAIN);
 }
 
@@ -191,22 +162,16 @@ void setupflow_open(bool from_host) {
 	current.backspace = t->backspace_bs ? 0x08 : 0x7f;
 	current.term_type = t->personality == TERM_ADM3A ? SETTINGS_TERM_ADM3A
 		: t->vt100.vt52 ? SETTINGS_TERM_VT52 : SETTINGS_TERM_VT100;
-	// Where something else makes it 80, the saved choice stands.
-	if (!settings_field_fixed(&current, offsetof(settings_t, columns))) {
-		current.columns = c->screen->cols;
-	}
+	// Columns is the set-up frame's (terminal_bios.c): the saved choice
+	// stands, whatever width the host set.
 	// CP/M mode keeps LNM off (apply): the saved choice stands.
 	if (!setupflow.machine) {
 		current.newline = t->newline_mode;
 	}
 	setup_open(&setupflow.ui, &current);
-	setupflow.display = current.display;
 	setupflow.cols = c->screen->cols;
 	setupflow.ui.with_machine = setupflow.machine != NULL;
 	setupflow.ui.no_rtscts = c->no_rtscts;
-	setupflow.bell_heard = current.bell;
-	setupflow.sound_heard = current.sound_level;
-	setupflow.stereo_heard = current.sound_stereo;
 	setupflow.active = true;
 	setupflow.from_host = from_host;
 	setupflow.leave = false;
@@ -215,45 +180,25 @@ void setupflow_open(bool from_host) {
 	cover();
 }
 
-static void close_firmware(void) {
-	if (setupflow.panel == SETUPFLOW_FIRMWARE) {
-		fwpanel_close(&setupflow.fw, setupflow.config->firmware);
-	}
-}
-
 // Close it: the rows put back; with apply, the edited settings in use from
-// now, and the width if it differs (which clears the screen, as DECCOLM
-// does); without, the saved display mode. reset: the machine starts
-// again.
+// now, and the width if the page changed it (a terminal type that is 80
+// columns only; it clears the screen, as DECCOLM does). reset: the machine
+// starts again.
 static void leave(bool apply, bool reset) {
 	const setupflow_config_t *c = setupflow.config;
 	screen_t *s = c->screen;
-	if (!apply && setupflow.display != c->settings->display) {
-		set_display(c->settings->display);
-	}
-	if (!screen_stash_pop(c->stash, s, STASH_TAG, PALETTE_TEXT, PALETTE_BACKGROUND)) {
-		for (unsigned r = 0; r < SETUP_ROWS; ++r) { // not saved: no room
-			screen_clear_line(s, SETUPFLOW_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-		}
-	}
-	screen_set_reverse_rows(s, setupflow.saved_reverse);
+	uncover();
 	s->cursor_visible = setupflow.saved_cursor;
-	close_firmware();
-	give_chip_back(); // a chime still sounding
+	give_chip_back(); // the demo's tune still sounding
 	setupflow.active = setupflow.leave = false;
 	setupflow.panel = SETUPFLOW_MAIN;
 	setupflow.work = 0;
 	if (apply) {
 		c->apply(&setupflow.ui.values);
 		const unsigned cols = settings_columns(&setupflow.ui.values);
-		if (cols != setupflow.cols) {
+		if (cols != settings_columns(&setupflow.ui.opened) && cols != c->screen->cols) {
 			term_set_columns(c->term, cols);
 		}
-	} else { // back from the preview
-		c->palette(c->settings);
-		c->bell_level(c->settings->bell);
-		c->sound_level(c->settings->sound_level);
-		c->sound_stereo(c->settings->sound_stereo);
 	}
 	if (setupflow.machine) {
 		setupflow.machine->closed(reset, setupflow.drives_changed, setupflow.drives_restart);
@@ -263,7 +208,12 @@ static void leave(bool apply, bool reset) {
 // Restart the board from power-on (boot logo, settings read again): say so,
 // write back the drives' buffers.
 static void restart(void) {
-	setupflow_main("Restarting...");
+	if (setupflow.panel == SETUPFLOW_BIOS) {
+		bios_message(&setupflow_bios, "Restarting...");
+		bios_draw(&setupflow_bios);
+	} else {
+		setupflow_main("Restarting...");
+	}
 	setupflow.config->show();
 	if (setupflow.machine) {
 		drives_flush();
@@ -288,7 +238,6 @@ static void way_out(setup_action_t action) {
 
 // The SET-UP key: what the open panel changed is dropped, as with its Escape.
 static void setup_key_leaves(void) {
-	close_firmware();
 	setupflow.leave = false;
 	way_out(setup_leave(&setupflow.ui));
 }
@@ -316,102 +265,6 @@ static bool save_and_leave(void) {
 	}
 	leave(true, reset);
 	return true;
-}
-
-// ---- the Video panel
-
-static void video_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
-	videopanel_draw(&setupflow.video, s, top, fg, bg, border);
-}
-
-static int video_input(uint8_t c, uint32_t now_ms) {
-	return videopanel_input(&setupflow.video, c, now_ms);
-}
-
-static int video_tick(uint32_t now_ms) {
-	return videopanel_tick(&setupflow.video, now_ms);
-}
-
-// Return changes to a new Display first, and asks whether to keep it.
-static void ask_display(void) {
-	const uint8_t display = setupflow.video.values.display;
-	const uint32_t now = setupflow.config->now();
-	setupflow.ask_previous = setupflow.display;
-	set_display(display);
-	displayask_open(&setupflow.ask, settings_display_name(display), settings_display_name(setupflow.ask_previous),
-		now);
-	displayask_poll(&setupflow.ask, false, now); // the seconds
-	panel_keys_reset(&setupflow.ui.rows.keys);
-	show_panel(SETUPFLOW_ASK);
-}
-
-static void video_run(int action) {
-	if (action == VIDEOPANEL_APPLY) {
-		if (setupflow.video.values.display != setupflow.display) {
-			ask_display();
-			return;
-		}
-		videopanel_keep(&setupflow.video, &setupflow.ui.values);
-	}
-	setupflow_main(NULL);
-}
-
-// ---- its question whether to keep the display mode
-
-static void ask_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
-	(void)top;
-	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
-		screen_clear_line(s, SETUPFLOW_TOP + r, fg, bg);
-	}
-	displayask_draw(&setupflow.ask, s, fg, bg, border);
-}
-
-// Any key, once it is whole: none of its bytes are left for the panel.
-static int ask_input(uint8_t c, uint32_t now_ms) {
-	return panel_keys_input(&setupflow.ui.rows.keys, c, now_ms) == PANEL_KEY_NONE ? DISPLAYASK_NONE : DISPLAYASK_KEEP;
-}
-
-static int ask_tick(uint32_t now_ms) {
-	return displayask_poll(&setupflow.ask, panel_keys_tick(&setupflow.ui.rows.keys, now_ms), now_ms);
-}
-
-static void ask_run(int action) {
-	if (action == DISPLAYASK_KEEP) {
-		video_run(VIDEOPANEL_APPLY);
-		return;
-	}
-	set_display(setupflow.ask_previous);
-	setupflow.video.values.display = setupflow.display;
-	setupflow.video.rows.message = ASK_NO_KEY;
-	show_panel(SETUPFLOW_VIDEO);
-}
-
-// ---- the Clock and sound panel
-
-static void clock_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
-	clockpanel_draw(&setupflow.clock, s, top, fg, bg, border);
-}
-
-static int clock_input(uint8_t c, uint32_t now_ms) {
-	return clockpanel_input(&setupflow.clock, c, now_ms);
-}
-
-static int clock_tick(uint32_t now_ms) {
-	return clockpanel_tick(&setupflow.clock, now_ms, setupflow.config->time());
-}
-
-static void clock_run(int action) {
-	if (action == CLOCKPANEL_CANCEL) {
-		setupflow_main(NULL);
-		return;
-	}
-	uint32_t secs;
-	const bool set = clockpanel_time(&setupflow.clock, &secs);
-	if (set) {
-		setupflow.config->set_time(secs);
-	}
-	keep(&setupflow.clock.values, SETTINGS_PAGE_CLOCK);
-	setupflow_main(set ? "Clock set" : NULL);
 }
 
 // ---- the Printer panel
@@ -544,96 +397,7 @@ static void drives_run(int action) {
 	setupflow_draw();
 }
 
-// ---- the firmware update
-
-static void fw_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
-	fwpanel_draw(&setupflow.fw, s, top, fg, bg, border);
-}
-
-static int fw_input(uint8_t c, uint32_t now_ms) {
-	(void)now_ms;
-	return fwpanel_input(&setupflow.fw, c);
-}
-
-static int fw_tick(uint32_t now_ms) {
-	(void)now_ms;
-	return FWPANEL_NONE;
-}
-
-// The long steps hold up the main loop. The commit leaves the screen as this
-// last drew it: core 1 keeps showing it from RAM while the flash is
-// rewritten.
-void setupflow_show_firmware(const fwpanel_t *p) {
-	(void)p;
-	draw_now();
-}
-
-static void fw_run(int action) {
-	if (action == FWPANEL_CANCEL) {
-		close_firmware();
-		setupflow_main(NULL);
-		return;
-	}
-	fwpanel_run(&setupflow.fw, setupflow.config->firmware); // staging ends in the restart
-	setupflow_draw();
-}
-
-// ---- the hardware found
-
-#define HARDWARE_OVER 2 // its only action but SETUPFLOW_REDRAW
-#define HARDWARE_SHOWN (SETUP_ROWS - 3)
-
-static void hardware_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
-	screen_frame(s, top, SETUP_ROWS, "SET-UP  Hardware", fg, bg, border);
-	hwlist_draw_page(s, setupflow.config->hardware, &setupflow.hardware_first, top + 1, HARDWARE_SHOWN, fg, bg);
-	screen_puts(s, PANEL_LEFT + 1, top + SETUP_ROWS - 2, "Up/Down, Page Up/Page Down, Home/End scroll   Esc back", fg, bg);
-	setupflow.hardware_next = setupflow.config->now() + HWLIST_REFRESH_MS;
-}
-
-// The end is found when it is drawn (hwlist_draw_page).
-static int hardware_input(uint8_t c, uint32_t now_ms) {
-	unsigned *first = &setupflow.hardware_first;
-	const unsigned page = HARDWARE_SHOWN - 1;
-	switch (panel_keys_input(&setupflow.ui.rows.keys, c, now_ms)) {
-	case PANEL_KEY_ESCAPE:
-		return HARDWARE_OVER;
-	case PANEL_KEY_UP:
-		*first -= *first > 0;
-		break;
-	case PANEL_KEY_DOWN:
-		++*first;
-		break;
-	case PANEL_KEY_PAGE_UP:
-		*first -= *first < page ? *first : page;
-		break;
-	case PANEL_KEY_PAGE_DOWN:
-		*first += page;
-		break;
-	case PANEL_KEY_HOME:
-		*first = 0;
-		break;
-	case PANEL_KEY_END:
-		*first = UINT_MAX;
-		break;
-	default:
-		return 0;
-	}
-	return SETUPFLOW_REDRAW;
-}
-
-static int hardware_tick(uint32_t now_ms) {
-	if (panel_keys_tick(&setupflow.ui.rows.keys, now_ms)) {
-		return HARDWARE_OVER;
-	}
-	return (int32_t)(now_ms - setupflow.hardware_next) < 0 ? 0 : SETUPFLOW_REDRAW;
-}
-
-static void hardware_run(int action) {
-	(void)action;
-	setupflow_main(NULL);
-}
-
-// ---- the demo, in the edited palette, alternating widths until a key. The
+// ---- the demo, alternating widths until a key. The
 // terminal's screen is not kept (a copy would cost 13 KB of SRAM): it comes
 // back cleared, at its width, as after DECCOLM, under SET-UP again.
 
@@ -675,9 +439,143 @@ static void open_demo(void) {
 	setupflow.demo_cols = setupflow.config->screen->cols;
 	setupflow.demo_switch = setupflow.config->now() + SETUPFLOW_DEMO_MS;
 	show_panel(SETUPFLOW_DEMO);
-	if (setupflow.ui.values.sound_level != 0) {
+	if (setupflow.config->settings->sound_level != 0) {
 		play(TUNE_KOROBEINIKI);
 	}
+}
+
+// ---- the set-up frame (bios.h), over every row but the status line. Its
+// bytes wait in a queue for the main loop (setupflow_poll), where it runs:
+// its saves write flash, its widgets touch the card.
+
+// The firmware update's show (bios_board_t.update's, the widget draws).
+void setupflow_show_firmware(const fwpanel_t *p) {
+	(void)p;
+	draw_now();
+}
+
+static void bios_show(void) {
+	setupflow.config->show();
+}
+
+static void open_bios(const char *message) {
+	const setupflow_config_t *c = setupflow.config;
+	if (!c->bios) {
+		return;
+	}
+	// The page's rows back first: the frame saves the screen as the
+	// terminal has it.
+	uncover();
+	cover_rows(0, BIOS_ROWS);
+	setupflow.bios_head = setupflow.bios_tail = 0;
+	setupflow.panel = SETUPFLOW_BIOS;
+	setupflow.work = 0;
+	if (c->hardware_look) {
+		c->hardware_look();
+	}
+	bios_board_info = c->bios_board ? *c->bios_board : (bios_board_t){0};
+	bios_board_info.firmware = c->firmware ? c->firmware->running : NULL;
+	bios_board_info.update = c->firmware;
+	bios_board_info.show = bios_show;
+	bios_board_info.hardware = c->hardware;
+	bios_board_info.keyboards = c->keyboards;
+	bios_board_info.stick = c->stick;
+	const settings_colors_t colors = settings_colors(c->settings);
+	bios_open(&setupflow_bios, c->bios, &(bios_host_t){.screen = c->screen, .fg = PALETTE_TEXT,
+		.bg = PALETTE_BACKGROUND, .dim = PALETTE_DIM, .bar_fg = colors.status_fg, .bar_bg = colors.status_bg,
+		.board = &bios_board_info});
+	if (message) {
+		bios_message(&setupflow_bios, message);
+		bios_draw(&setupflow_bios);
+	}
+}
+
+void setupflow_open_bios(const char *message) {
+	if (!setupflow.active) {
+		setupflow_open(false);
+	}
+	open_bios(message);
+}
+
+static void bios_draw_panel(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
+	(void)s;
+	(void)top;
+	(void)fg;
+	(void)bg;
+	(void)border;
+	bios_draw(&setupflow_bios);
+}
+
+// Queued: the frame runs from the main loop.
+static int bios_queue_input(uint8_t c, uint32_t now_ms) {
+	(void)now_ms;
+	if (setupflow.bios_head - setupflow.bios_tail < SETUPFLOW_BIOS_QUEUE) {
+		setupflow.bios_queue[setupflow.bios_head++ % SETUPFLOW_BIOS_QUEUE] = c;
+	}
+	return 0;
+}
+
+// The frame closed, the rows back and the program's settings up to date: the
+// width the settings give (Columns, the display mode, the terminal type)
+// against the one they gave when SET-UP opened. Where it changed and differs
+// from the width shown then, it is set, clearing the screen as DECCOLM does
+// (from 640x480 back to 1024x600, 132 columns again); otherwise the width the
+// host set stands.
+static void bios_width(void) {
+	const setupflow_config_t *c = setupflow.config;
+	const settings_t *s = c->settings;
+	term_set_max_columns(c->term, settings_display_only_80(s->display) ? 80 : 132);
+	const unsigned cols = settings_columns(s);
+	if (cols != settings_columns(&setupflow.ui.opened) && cols != setupflow.cols) {
+		term_set_columns(c->term, cols);
+	}
+}
+
+// What the frame's event asks for: closed (the machine reset or not), or
+// the board restarted.
+static void bios_event(bios_event_t e) {
+	const setupflow_config_t *c = setupflow.config;
+	switch (e) {
+	case BIOS_EVENT_CLOSE:
+	case BIOS_EVENT_RESET:
+	case BIOS_EVENT_COLD_BOOT:
+		leave(false, e != BIOS_EVENT_CLOSE);
+		if (c->bios_closed) {
+			c->bios_closed();
+		}
+		bios_width();
+		break;
+	case BIOS_EVENT_CLEAR_ALL:
+		if (c->clear_settings) {
+			c->clear_settings();
+		}
+		restart();
+		break;
+	case BIOS_EVENT_RESTART:
+		restart();
+		break;
+	default:
+		break;
+	}
+}
+
+// Each main-loop pass: the bytes waiting, the time, the widgets' slow work.
+static int bios_tick_panel(uint32_t now_ms) {
+	while (setupflow.active && setupflow.panel == SETUPFLOW_BIOS && setupflow.bios_tail != setupflow.bios_head) {
+		const uint8_t c = setupflow.bios_queue[setupflow.bios_tail++ % SETUPFLOW_BIOS_QUEUE];
+		bios_event(bios_input(&setupflow_bios, c, now_ms));
+	}
+	if (setupflow.active && setupflow.panel == SETUPFLOW_BIOS) {
+		bios_event(bios_tick(&setupflow_bios, now_ms));
+	}
+	if (setupflow.active && setupflow.panel == SETUPFLOW_BIOS) {
+		bios_event(bios_poll(&setupflow_bios));
+	}
+	return 0;
+}
+
+static void bios_run(int action) {
+	(void)action;
 }
 
 // ---- SET-UP's own page
@@ -727,19 +625,11 @@ static void main_run(int action) {
 		leave(false, true);
 		modem_unsaved();
 		break;
-	case SETUP_REBOOT:
-		restart(); // the last resort when the terminal is stuck
-		break;
 	case SETUP_DEMO:
 		open_demo();
 		break;
-	case SETUP_VIDEO:
-		videopanel_open(&setupflow.video, v, setupflow.display);
-		show_panel(SETUPFLOW_VIDEO);
-		break;
-	case SETUP_CLOCK:
-		clockpanel_open(&setupflow.clock, v, c->time(), c->time_kept(), c->has_dac);
-		show_panel(SETUPFLOW_CLOCK);
+	case SETUP_BIOS:
+		open_bios(NULL);
 		break;
 	case SETUP_PRINTER:
 		printpanel_open(&setupflow.print, v);
@@ -758,18 +648,6 @@ static void main_run(int action) {
 		drivepanel_open(&setupflow.drives, setupflow.machine->drives);
 		show_panel(SETUPFLOW_DRIVES);
 		break;
-	case SETUP_HARDWARE:
-		if (setupflow.config->hardware_look) {
-			setupflow.config->hardware_look();
-		}
-		setupflow.hardware_first = 0;
-		show_panel(SETUPFLOW_HARDWARE);
-		break;
-	case SETUP_FIRMWARE:
-		fwpanel_open(&setupflow.fw);
-		show_panel(SETUPFLOW_FIRMWARE);
-		setupflow.work = FWPANEL_WORK; // the search
-		break;
 	default:
 		break;
 	}
@@ -779,16 +657,12 @@ static void main_run(int action) {
 
 static const setupflow_panel_t panels[SETUPFLOW_PANELS] = {
 	[SETUPFLOW_MAIN] = {SETUP_ROWS, ALL_LATER, main_draw, main_input, main_tick, main_run},
-	[SETUPFLOW_VIDEO] = {VIDEOPANEL_ROWS, LATER(VIDEOPANEL_APPLY), video_draw, video_input, video_tick, video_run},
-	[SETUPFLOW_CLOCK] = {CLOCKPANEL_ROWS, LATER(CLOCKPANEL_APPLY), clock_draw, clock_input, clock_tick, clock_run},
 	[SETUPFLOW_PRINTER] = {PRINTPANEL_ROWS, 0, print_draw, print_input, print_tick, print_run},
 	[SETUPFLOW_TELNET] = {TELNETPANEL_ROWS, ALL_LATER, telnet_draw, telnet_input, telnet_tick, telnet_run},
 	[SETUPFLOW_DRIVES] = {DRIVEPANEL_ROWS, ALL_LATER & ~LATER(DRIVEPANEL_CANCEL), drives_draw, drives_input,
 		drives_tick, drives_run},
-	[SETUPFLOW_FIRMWARE] = {FWPANEL_ROWS, ALL_LATER, fw_draw, fw_input, fw_tick, fw_run},
-	[SETUPFLOW_HARDWARE] = {SETUP_ROWS, ALL_LATER, hardware_draw, hardware_input, hardware_tick, hardware_run},
 	[SETUPFLOW_DEMO] = {0, ALL_LATER, demo_draw_screen, demo_input, demo_tick, demo_run},
-	[SETUPFLOW_ASK] = {0, ALL_LATER, ask_draw, ask_input, ask_tick, ask_run},
+	[SETUPFLOW_BIOS] = {0, 0, bios_draw_panel, bios_queue_input, bios_tick_panel, bios_run},
 };
 
 static const setupflow_panel_t *panel_of(setupflow_id_t id) {
@@ -815,8 +689,6 @@ void setupflow_setup_key(void) {
 		setupflow.request = SETUPFLOW_OPEN;
 	} else if (setupflow.panel == SETUPFLOW_DEMO) {
 		setupflow.work = DEMO_OVER; // back to SET-UP, like any key
-	} else if (setupflow.panel == SETUPFLOW_ASK) {
-		setupflow.work = DISPLAYASK_KEEP; // likewise
 	} else {
 		setupflow.leave = true;
 	}
@@ -825,8 +697,6 @@ void setupflow_setup_key(void) {
 void setupflow_dial_key(void) {
 	if (!setupflow.active) {
 		setupflow.request = SETUPFLOW_DIAL;
-	} else if (setupflow.panel == SETUPFLOW_ASK) {
-		setupflow.work = DISPLAYASK_KEEP;
 	}
 }
 
@@ -843,7 +713,12 @@ void setupflow_poll(void) {
 	if (!setupflow.active) {
 		return;
 	}
-	preview();
+	tune_poll_end();
+	if (setupflow.leave && setupflow.panel == SETUPFLOW_BIOS) {
+		setupflow.leave = false;
+		bios_event(bios_escape(&setupflow_bios)); // the SET-UP key: as Esc there
+		return;
+	}
 	if (setupflow.leave) {
 		setup_key_leaves();
 		return;

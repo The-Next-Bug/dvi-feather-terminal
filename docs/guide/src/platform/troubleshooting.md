@@ -4,12 +4,11 @@ What follows holds for every firmware: the display, the keyboard, USB
 sticks and crashes. The [TRS-80](../trs80/troubleshooting.md) has a page of
 its own for the machine itself.
 
-The tools for finding out more are the Z80 CP/M machine's for now: its
-status line's `debug usb` and `debug serial` lines and the USB log are
-SET-UP settings. The TRS-80's status line has only its `debug` line, and it
-has no USB log. The two firmwares set up quite differently today; bringing
-them together, these tools included, is planned
-([Adding a machine](../hacking/machines.md#what-is-not-shared-yet)).
+The tools for finding out more are [set-up](setup.md)'s, in every
+firmware: the status line's debug lines (Display tab: the Z80 CP/M
+machine's `debug`, `debug usb` and `debug serial`, the TRS-80's `debug`),
+the USB log (Diagnostics tab) and the hardware found (Diagnostics tab, and
+Main's summary).
 
 ## No picture
 
@@ -40,7 +39,7 @@ them together, these tools included, is planned
   on the hub.
 - Up to three hubs are supported (the Frankless's own counts; a third is
   experimental, not yet tried on hardware). A fourth
-  shows in SET-UP's **H**, in the `USB devices` row, as `0 (hub n port p) setting up`
+  shows in set-up's hardware list (Diagnostics), in the `USB devices` row, as `0 (hub n port p) setting up`
   for about 20 s, while devices plugged in meanwhile wait; then its port
   is turned off and the row says `1 refused (too many)`.
   Unplugging it and plugging it in again tries it again.
@@ -71,7 +70,7 @@ status line shows the events.
 
 ## The USB log
 
-With the terminal's SET-UP **USB log** set to `SD card USBLOG.TXT` (and saved), the USB
+With **USB log** on [set-up](setup.md)'s Diagnostics tab set to `SD card USBLOG.TXT` (and saved), the USB
 host keeps a log in `USBLOG.TXT` in the SD card's root, created if it is
 not there. Every few seconds the USB events, TinyUSB's own error messages
 and any restart (with the devices it saw) are added, each line with the
@@ -104,6 +103,7 @@ that has hung shows a light that stays on or stays off.
 
 ## Starting over
 
-- **R** in SET-UP, or in the TRS-80's menu, restarts the board, as at power-on.
+- **Restart the board** on set-up's Exit tab, or **R** in the TRS-80's
+  menu, restarts the board, as at power-on.
 - To flash afresh, use BOOTSEL ([Flashing](../start/flashing.md)); the
   settings are kept.

@@ -9,7 +9,7 @@ it again, and the sample documents.
 
 | Program | Terminal |
 |---|---|
-| `WS.COM` | VT100, 132 columns: set Columns to 132 in SET-UP's Video panel (V) first (or send `ESC [ ? 3 h`); WordStar cannot switch the screen itself |
+| `WS.COM` | VT100, 132 columns: set Columns to 132 on set-up's Machine tab first (or send `ESC [ ? 3 h`); WordStar cannot switch the screen itself |
 | `WS80.COM` | VT100, 80 columns |
 | `WSADM.COM` | ADM-3A (Terminal type ADM-3A), 80 columns |
 

@@ -13,6 +13,7 @@ set(TERMINAL_SOURCES
   setup_glue.c
   status.c
   telnet_glue.c
+  terminal_bios.c
 )
 # No stdio: the UART belongs to the terminal (serial.c).
 # FIRMWARE.UF2: the name SET-UP's firmware update looks for (8.3: no long

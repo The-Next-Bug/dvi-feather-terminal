@@ -1,10 +1,20 @@
 # SET-UP
 
-SET-UP is a panel over the bottom of the screen for the settings kept in
-flash. The selected setting is marked `>` and its name is bold; each
-setting's current choice is shown in reverse video.
+SET-UP is a panel over the bottom of the screen for the terminal's own
+settings and its serial line. The selected setting is marked `>` and its
+name is bold; each setting's current choice is shown in reverse video.
+
+The board's settings, the display, the clock, the sound and the
+diagnostics, are in [set-up](../platform/setup.md), the screen every
+firmware shares: **B** opens it from here. So are the hardware list, the
+firmware update and the board's restart.
 
 ![SET-UP](../images/generated/setup.png)
+
+Sources: `src/ui/setup.c` (the page), `src/ui/setupflow.c` (opening,
+saving, its panels and set-up over the terminal), `apps/terminal/setup_glue.c`
+(the board behind them), `apps/terminal/terminal_bios.c` (the terminal's
+set-up).
 
 ## Opening it
 
@@ -23,24 +33,20 @@ setting's current choice is shown in reverse video.
 |---|---|
 | Up, Down | select a setting |
 | Left, Right, Space | change it |
-| **F10**, **S** | save to flash, apply and leave (a new width clears the screen, as the host's DECCOLM does) |
+| **F10**, **S** | save to flash, apply and leave (a terminal type with 80 columns only clears a wider screen, as the host's DECCOLM does) |
 | **Esc**, F12, Pause | leave; with changes that are not saved it [asks first](#saving) |
 | **Return** | on the Port row, with the WiFi modem: the [Modem panel](#the-modem-panel) |
-| **T** | show the [demo screen](../platform/displays.md) in the edited colors until a key |
-| **R** | restart the board, as at power-on (unsaved changes are dropped; CP/M drives are written back first): the last resort when the terminal is stuck |
-| **U** | [update the firmware](../platform/firmware-update.md) from `FIRMWARE.UF2` on the SD card or a USB stick |
-| **V** | the [Video panel](#the-video-panel): the display mode, the width, the colors, blanking. |
-| **C** | the [Clock and sound panel](#the-clock-and-sound-panel) |
+| **B** | [set-up](#set-up): the display, the clock and sound, the diagnostics and hardware list, the firmware update, the restart. With changes on this page not saved, it says to save or undo them first |
+| **T** | show the [demo screen](../platform/displays.md) until a key |
 | **P** | the Printer panel: the Z80 machine's printer through a WiFi modem; see [Printing](../cpm/printing.md#the-printer-panel) |
 | **N** | terminal mode: the Telnet panel, for a host reached through a WiFi modem; see [Telnet](telnet.md#the-telnet-panel) |
-| **H** | the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives. Up, Down, Page Up, Page Down, Home and End scroll it (`^` and `v` show there is more), Esc goes back |
 | **D** | CP/M mode: the [Drives panel](../platform/drives.md#the-drives-panel) |
 | **W** | CP/M mode: leave and [reset the machine](../cpm/start.md#starting-again), as F11 does; it asks as Esc does |
 
 ## Saving
 
 Nothing is written to flash before **F10** or **S** on this page. The panels
-opened from it (V, C, P, N) hand their choices back with Return, and Esc
+opened from it (P, N) hand their choices back with Return, and Esc
 drops what was changed in them. While something is not saved, the page says
 `Not saved yet`, and leaving it asks:
 
@@ -49,11 +55,10 @@ drops what was changed in them. While something is not saved, the page says
 **Y** saves and leaves, **N** leaves with everything as it was, and Esc (or
 F12 again) goes back to the page. F12 in one of the panels drops that
 panel's changes first. A new Mode or Port restarts the board when it is
-saved; its row, the page and the question say so. **R** and a firmware update
-restart without saving.
+saved; its row, the page and the question say so.
 
 At once, and not undone by leaving: what is kept on the SD card (the
-[Drives panel](../platform/drives.md#the-drives-panel)), and the clock's time.
+[Drives panel](../platform/drives.md#the-drives-panel)).
 Likewise the WiFi module is on a network as soon as the Modem panel joins it;
 leaving SET-UP without saving (Esc, N, W) resets the module and it joins the
 saved network again (unless none is saved: the module then keeps its own).
@@ -72,61 +77,42 @@ saved network again (unless none is saved: the module then keeps its own).
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
 | Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
 | Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz; applied as soon as SET-UP saves. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M machine only)` and is skipped |
-| Status line | shown, hidden (row 24 stays blank), or the [debug lines](status-line.md#debug-lines) |
 | Terminal type | VT100, VT52 or ADM-3A at power-on and after a reset; see [Terminal types](terminal-types.md). Changing to or from ADM-3A clears the screen |
 | Character set | UTF-8 or Latin-1: what the host's bytes from 80h mean, for the VT100 in terminal mode; see [Character set](charset.md#utf-8). With the VT52, the ADM-3A or in CP/M mode it shows `Latin-1` with the reason and is skipped |
-| USB log | keep a log of the USB host in `USBLOG.TXT` on the SD card; see [Troubleshooting](../platform/troubleshooting.md#the-usb-log) |
 
-The panel opens with the width, Backspace mode and LNM currently in use,
-so F10 alone makes a switch the host made (DECCOLM, DECBKM, LNM) the
-power-on default; without it, leaving asks nothing about them. While SET-UP is open the whole screen shows the edited
-Colors and Palette; leaving without saving puts the old ones back.
+The Status line and the USB log are set-up's now (its Display and
+Diagnostics tabs).
+
+The panel opens with the Backspace mode and LNM currently in use, so F10
+alone makes a switch the host made (DECBKM, LNM) the power-on default;
+without it, leaving asks nothing about them. The width the host set
+(DECCOLM) stays until a reset; the power-on width is set-up's Columns.
 
 **T** does not keep the terminal's screen (there is no memory for a copy),
 so SET-UP comes back over a cleared screen, as after a width change.
 
-## The Video panel
+## Set-up
 
-**V** opens the video settings:
+**B** opens [set-up](../platform/setup.md) over every row but the status
+line; the keys, its tabs and saving are described there. In the terminal it
+has:
 
-![The Video panel](../images/generated/videopanel.png)
+| Tab | |
+|---|---|
+| Main | the firmware, its version and board; the date and time; the hardware found |
+| Display | the [display mode](../platform/displays.md#changing-the-display-mode), [Colors and Palette](colors.md), [Blank after](../platform/displays.md#screen-blanking), the [Status line](status-line.md): shown, hidden, or its debug lines |
+| Clock & Sound | the [clock](clock.md) and the status line's clock; the [bell and the sound chip](sound.md) on a board with a DAC |
+| Machine | the terminal's **Columns**: 80 or 132 at power-on, and after F11 in CP/M mode. A new width is set as set-up closes, clearing the screen as the host's DECCOLM does. With Terminal type ADM-3A, or a display mode with room for 80 columns only, it shows `80` with the reason and cannot be changed |
+| Diagnostics | the USB log, the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives |
+| Exit | save, leave, the defaults, restart the board (the last resort when the terminal is stuck; CP/M drives are written back first), Clear all saved settings, [update the firmware](../platform/firmware-update.md) |
 
-{{#include ../generated/settings-video.md}}
-
-- **Display**: the [display mode](../platform/displays.md). Return changes to a
-  new one, without a restart, and
-  [asks whether to keep it](../platform/displays.md#changing-the-display-mode);
-  without a key the panel is back, in the old mode.
-- **Columns**: the width at power-on, and after F11 in CP/M mode. With
-  Terminal type ADM-3A it shows `80 (ADM-3A)` and is skipped: the ADM-3A
-  has 80 columns only. So have the Display modes smaller than 800x600,
-  whose name it then shows.
-- **Colors**, **Palette**: see [Colors and palettes](colors.md). Two
-  preview rows under Palette show the default text, bold, the status line
-  and the 16 ANSI colors as text and as backgrounds.
-- **Blank after**: the [screen blanking](../platform/displays.md#screen-blanking)
-  time.
-- Return takes the choices back to SET-UP, whose F10 or S [saves them](#saving)
-  with the other settings; Esc goes back without them.
-
-## The Clock and sound panel
-
-**C** opens a second panel for the clock and the sound:
-
-![The Clock and sound panel](../images/generated/clockpanel.png)
-
-{{#include ../generated/settings-panel.md}}
-
-- **Date** and **Time** show the clock as it runs; typing digits over them
-  (Left/Right move the cursor, Backspace goes back) and Return sets the
-  clock, and the real-time clock chip with it. See [Clock](clock.md).
-- **Status line clock**, **Seconds** and **Date** choose what the status
-  line shows; the row under them shows the result.
-- **Bell**, **Sound chip**, **Stereo** and **Sound DAC**: see
-  [Bell and sound](sound.md). A new Bell level beeps, a new Sound chip
-  level or Stereo layout plays a chime.
-- Return takes the choices back to SET-UP, whose F10 or S [saves them](#saving)
-  with the other settings; Esc goes back without them.
+Its settings are saved by its own **F10**, apart from this page's, in the
+record every firmware shares: the TRS-80 finds the same display, clock and
+sound. Closing set-up goes back to the terminal, not to this page. A
+display mode with room for 80 columns only, picked while the terminal is
+132 wide, shows the first 80 while set-up is open; the terminal is then 80
+wide, cleared as after the host's DECCOLM. Saving a mode with room for 132
+again brings the saved 132 columns back the same way.
 
 ## The Modem panel
 
@@ -167,14 +153,15 @@ wait):
   (from `ATI13` at the start-up, or found by a flash), the ESP8266's last
   reset cause, and the last thing that went wrong.
 
-Every start in WiFi modem mode (power-on, R, a crash) resets the module
+Every start in WiFi modem mode (power-on, a restart, a crash) resets the module
 and sets it up; the status line says `WiFi modem: ...` meanwhile, and the
 serial port is the modem's until it is done. The wiring, the start-up's
 steps and what goes wrong: [WiFi modem](wifi-modem.md).
 
 ## Settings in flash
 
-The settings live in two flash sectors used in turn, each save with a
-sequence number and a checksum, so a save cut short by a power loss keeps
-the previous settings. Flashing new firmware keeps them. A save holds up
-the terminal for 30-50 ms (the flash erase); the picture stays.
+This page's settings live in two flash sectors used in turn, each save with
+a sequence number and a checksum, so a save cut short by a power loss keeps
+the previous settings; set-up's are kept the same way in a record of their
+own. Flashing new firmware keeps them. A save holds up the terminal for
+30-50 ms (the flash erase); the picture stays.

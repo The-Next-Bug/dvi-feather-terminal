@@ -36,10 +36,11 @@
 
 #include "audio.h"
 #include "bell.h"
+#include "bios_board.h"
+#include "bios_store.h"
 #include "board.h"
 #include "diag.h"
 #include "diskcard.h"
-#include "displayask.h"
 #include "extram.h"
 #include "palette.h"
 #include "rtc.h"
@@ -48,6 +49,7 @@
 #include "system.h"
 #include "term_build.h"
 #include "terminal.h"
+#include "terminal_bios.h"
 #include "usbkbd.h"
 #include "video.h"
 
@@ -70,7 +72,6 @@ static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];
 screen_stash_t stash;
 bool term_started;
 bool key_pressed;
-bool keys_held;
 
 settings_t settings;
 settings_colors_t colors;
@@ -145,61 +146,39 @@ bool settings_store(const settings_t *s) {
 	return true;
 }
 
-// SET-UP asks itself whether to keep a new Display (setupflow.h). Firmware
-// before bd c0e.12.1 restarted into it, the old mode saved as display_was,
-// and the start after that asks (displayask.h) instead of showing the logo:
-// so for a record of its, as when it was updated or switched off before a
-// key. The signal first goes off for this long, then comes on as after a
-// wake: with a second start 3 s later (video.c). A capture device mostly
-// missed the new mode when it started once, and the prompt ran out unseen.
-#define DISPLAY_GAP_MS 1000
-
-// The prompt until a key (true: kept) or the time is up (the old mode back);
-// either way saved, without display_was. False too when no change is waiting.
-static bool display_confirm(void) {
-	uint8_t previous = settings.display_was;
-	if (previous == SETTINGS_DISPLAY_NONE) {
-		return false;
+// Set-up's frame (terminal_bios.c, bd o62.5) changed something through the
+// board's hooks (bios_board.h): `settings` has it already. The status line
+// and SET-UP's colors follow; a Display mode with room for 80 columns only
+// shows the first 80 of a wider terminal until the frame closes
+// (setup_glue.c's bios_closed).
+static void terminal_changed(void) {
+	colors = settings_colors(&settings);
+	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
+	if (!term_started) {
+		return;
 	}
-	settings_t now = settings;
-	now.display_was = SETTINGS_DISPLAY_NONE;
-	if (previous == settings.display) {
-		settings_store(&now); // nothing to ask: just clear it
-		return false;
-	}
-	keys_held = true;
-	key_pressed = false;
-	displayask_t ask;
-	displayask_open(&ask, settings_display_name(settings.display), settings_display_name(previous), to_ms_since_boot(get_absolute_time()));
-	absolute_time_t on = make_timeout_time_ms(DISPLAY_GAP_MS);
-	video_set_blank(true);
-	displayask_action_t answer;
-	while ((answer = displayask_poll(&ask, key_pressed, to_ms_since_boot(get_absolute_time()))) < DISPLAYASK_KEEP) {
-		if (time_reached(on)) {
-			video_set_blank(false);
+	const unsigned cols = settings_display_only_80(settings.display) ? 80 : setupflow.active ? setupflow.cols
+		: term.screen->cols;
+	if (cols != term.screen->cols) {
+		term_show_columns(&term, cols);
+		if (setupflow.active && setupflow.panel == SETUPFLOW_BIOS) {
+			bios_draw(&setupflow_bios); // at the width shown
 		}
-		if (answer == DISPLAYASK_REDRAW) {
-			displayask_draw(&ask, &screen, PALETTE_TEXT, PALETTE_BACKGROUND, colors.status_bg);
-			video_update(&screen);
-		}
-		keyboard_poll();
-		serial_poll();
-		diag_poll();
 	}
-	keys_held = false;
-	video_set_blank(false); // a key during the gap
-	if (answer == DISPLAYASK_KEEP) {
-		key_pressed = false;
-		settings_store(&now); // kept
-		return true;
-	}
-	now.display = previous;
-	if (!settings_store(&now)) {
-		settings.display = previous; // asked again at the next start
-	}
-	video_set_mode(system_display_mode(previous));
-	return false;
 }
+
+// The debug lines its status line has (status.c).
+static bool status_debug(uint8_t debug) {
+	return debug == SETTINGS_STATUS_DEBUG || debug == SETTINGS_STATUS_DEBUG_USB
+		|| debug == SETTINGS_STATUS_DEBUG_SERIAL;
+}
+
+static system_bios_t bios_program = {
+	.settings = &settings,
+	.moved = BIOS_MOVED_PLATFORM,
+	.changed = terminal_changed,
+	.status_debug = status_debug,
+};
 
 // The logo's status line: the build, and the WiFi modem while it starts
 // (bd xir.17.2), so a long start-up does not look like a hang. Redrawn when
@@ -306,8 +285,12 @@ int main(void) {
 	// and PSRAM timed for them, the RTC, the audio, UART0 at the saved line.
 	system_start_t start;
 	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")",
-		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem}, &start);
+		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem,
+		.bios = &terminal_bios, .bios_moved = BIOS_MOVED_PLATFORM, .bios_from_record = terminal_bios_from_record},
+		&start);
 	settings = start.settings;
+	terminal_bios_init(&settings);
+	terminal_bios_to_settings(&settings); // Columns is the store's (or the old record's, seeded)
 	size_t psram = start.psram;
 	const char *previous_crash = start.previous_crash;
 	colors = settings_colors(&settings);
@@ -328,7 +311,7 @@ int main(void) {
 
 	uint8_t buf[256];
 	size_t pending = 0;
-	bool input = display_confirm(); // instead of the logo after a Display change
+	bool input = false;
 #if STARTUP_LOGO
 	if (!input) {
 		input = show_logo(buf, sizeof buf, &pending);
@@ -346,6 +329,11 @@ int main(void) {
 	term_set_stash(&term, &stash);
 	term_set_max_columns(&term, settings_display_only_80(settings.display) ? 80 : 132);
 	apply_settings(&settings);
+	// The USB log's card: in CP/M mode the monitor mounts it, in terminal
+	// mode nothing else does, so the log does (as apply_settings).
+	bios_program.log_fs = diskcard_fs();
+	bios_program.log_mount = !cpm.on;
+	system_bios_init(&bios_program);
 	term_set_reply(&term, send_reply, NULL);
 	setup_glue_init();
 	term_started = true;

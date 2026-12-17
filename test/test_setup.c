@@ -2,12 +2,9 @@
 #include <string.h>
 
 #include "setup.h"
-#include "clockpanel.h"
 #include "printpanel.h"
 #include "modempanel.h"
 #include "telnetpanel.h"
-#include "videopanel.h"
-#include "datetime.h"
 #include "font.h"
 #include "palette.h"
 #include "test.h"
@@ -76,7 +73,7 @@ static void test_down_selects_next_setting(void) {
 	}
 	CHECK_EQ(u.rows.line, 0); // round to the first
 	send("\x1b[A", 0);
-	CHECK_EQ(u.rows.line, SETUP_ITEMS - 1);
+	CHECK_EQ(u.rows.line, SETUP_ITEMS - 2); // the last, Character set, is fixed in CP/M mode
 }
 
 #define F10 "\x1b[21~"
@@ -253,8 +250,9 @@ static void test_draw_marks_current_choice(void) {
 	CHECK(row_contains(&s, baud + 1, "< 8N1 >"));
 	CHECK(row_contains(&s, baud + 2, "  Flow control")); // the line's settings together
 	CHECK(row_contains(&s, baud + 2, " none   RTS/CTS   XON/XOFF ")); // short lists: all
-	CHECK(row_contains(&s, top + SETUP_ROWS - 3, "F10 or S save"));
-	for (unsigned r = top; r < top + SETUP_ROWS; ++r) { // the Video panel's
+	CHECK(row_contains(&s, top + SETUP_ROWS - 3, "B set-up"));
+	CHECK(row_contains(&s, top + SETUP_ROWS - 2, "F10/S save"));
+	for (unsigned r = top; r < top + SETUP_ROWS; ++r) { // the set-up frame's
 		CHECK(!row_contains(&s, r, "Columns") && !row_contains(&s, r, "Palette"));
 	}
 	// " BS " is drawn reversed, " DEL " normal.
@@ -306,159 +304,6 @@ static void test_speed_row(void) {
 	CHECK(row_contains(&s, mode + 2, "> Z80 speed") && row_contains(&s, mode + 2, "< 15 MHz >"));
 }
 
-// ---- the Video panel (videopanel.h, bd c0e.7) ----
-
-static videopanel_t vp;
-
-static videopanel_action_t video_send(const char *keys) {
-	videopanel_action_t last = VIDEOPANEL_NONE;
-	for (const char *k = keys; *k; ++k) {
-		videopanel_action_t a = videopanel_input(&vp, (uint8_t)*k, 0);
-		if (a != VIDEOPANEL_NONE) {
-			last = a;
-		}
-	}
-	return last;
-}
-
-// The Video panel with SET-UP's edited settings v, 1024x600 in use.
-static void video_open(const settings_t *v) {
-	videopanel_open(&vp, v, SETTINGS_DISPLAY_1024);
-}
-
-static void video_select(unsigned f) {
-	vp.rows.line = 0;
-	while (videopanel_field(vp.rows.line) != f) {
-		++vp.rows.line;
-	}
-}
-
-// V opens it, in either mode. SET-UP's page has none of its rows.
-static void test_video_key(void) {
-	for (int machine = 0; machine <= 1; ++machine) {
-		open_with(80);
-		u.with_machine = machine;
-		CHECK_EQ(send("v", 0), SETUP_VIDEO);
-		CHECK_EQ(send("V", 0), SETUP_VIDEO);
-		static screen_t s;
-		screen_init(&s, 80, FG, BG);
-		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, SCREEN_ROWS - 3, "V video"));
-		for (unsigned row = 0; row < SCREEN_ROWS; ++row) {
-			CHECK(!row_contains(&s, row, "Display"));
-		}
-	}
-}
-
-// Its rows step their choices; Return keeps them, and only them, in
-// SET-UP's settings; Escape is the owner's to drop them.
-static void test_video_panel(void) {
-	settings_t v;
-	settings_defaults(&v);
-	video_open(&v);
-	CHECK(!videopanel_keep(&vp, &v)); // nothing changed
-	CHECK_EQ(videopanel_field(vp.rows.line), offsetof(settings_t, display));
-	CHECK_EQ(video_send("\x1b[B "), VIDEOPANEL_REDRAW);
-	CHECK_EQ(vp.values.columns, 132);
-	video_send("\x1b[B\x1b[D"); // Colors: white -> blue (wraps)
-	video_send("\x1b[B\x1b[C"); // Palette: mono
-	video_send("\x1b[B\x1b[C"); // Blank after: 1 min
-	video_send("\x1b[B"); // round to Display
-	CHECK_EQ(vp.rows.line, 0);
-	CHECK_EQ(video_send("\x1b[A"), VIDEOPANEL_REDRAW);
-	CHECK_EQ(vp.rows.line, VIDEOPANEL_LINES - 1);
-	CHECK_EQ(video_send("x"), VIDEOPANEL_NONE);
-	CHECK_EQ(video_send("\r"), VIDEOPANEL_APPLY);
-	v.baud = 4; // not the panel's
-	CHECK(videopanel_keep(&vp, &v));
-	CHECK(v.columns == 132 && v.colors == 3 && v.palette == 1 && v.blank_after == 1);
-	CHECK_EQ(v.display, SETTINGS_DISPLAY_1024);
-	CHECK_EQ(v.baud, 4);
-	CHECK_EQ(video_send("\x1b"), VIDEOPANEL_NONE);
-	CHECK_EQ(videopanel_tick(&vp, VIDEOPANEL_ESC_TIMEOUT_MS), VIDEOPANEL_CANCEL);
-
-	static screen_t s;
-	screen_init(&s, 80, FG, BG);
-	video_open(&v);
-	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, 0, " SET-UP  Video "));
-	CHECK(row_contains(&s, 1, "> Display") && row_contains(&s, 1, "< 1024x600 >"));
-	CHECK(row_contains(&s, 2, "  Columns") && row_contains(&s, 2, " 80   132 "));
-	CHECK(row_contains(&s, 3, "white   green   amber   blue"));
-	CHECK(row_contains(&s, 7, "Blank after") && row_contains(&s, 7, "< 1 min >"));
-	CHECK(row_contains(&s, VIDEOPANEL_ROWS - 2, "Esc back"));
-	CHECK_EQ(screen_glyph(&s, 79, VIDEOPANEL_ROWS - 2), GLYPH_DEC_GRAPHICS('x')); // inside the box
-	CHECK_EQ(screen_glyph(&s, 0, VIDEOPANEL_ROWS - 1), GLYPH_DEC_GRAPHICS('m'));
-	video_send(" ");
-	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, 1, "< 800x600 >") && row_contains(&s, 1, "Return changes to it"));
-	CHECK(VIDEOPANEL_ROWS <= SETUP_ROWS && MODEMPANEL_ROWS <= SETUP_ROWS && CLOCKPANEL_ROWS <= SETUP_ROWS);
-}
-
-// Under Colors and Palette, two rows preview the choice: default text,
-// bold, status line, and each ANSI color as text (first row) and as a
-// background (second row, same column).
-static void test_colors_preview(void) {
-	static screen_t s;
-	screen_init(&s, 80, RGB222(2, 2, 2), 0);
-	settings_t v;
-	settings_defaults(&v);
-	video_open(&v);
-	const unsigned palette = 4;
-	const unsigned preview = palette + 1; // under Palette
-	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, palette - 1, "Colors"));
-	CHECK(row_contains(&s, palette, "Palette"));
-	CHECK(row_contains(&s, preview, " Text Bold  Status "));
-	CHECK(row_contains(&s, preview, "0 1 2 3 4 5 6 7 8 9 A B C D E F"));
-	CHECK(row_contains(&s, preview + 1, "0 1 2 3 4 5 6 7 8 9 A B C D E F"));
-
-	unsigned text_col = 0, digits = 0;
-	for (unsigned c = 0; c < 80; ++c) {
-		if (!text_col && screen_glyph(&s, c, preview) == 'T') {
-			text_col = c;
-		}
-		if (!digits && screen_glyph(&s, c, preview) == '0') {
-			digits = c;
-		}
-	}
-	// Palette indices: the palette on screen shows what they look like.
-	uint8_t fg, bg;
-	screen_colors(&s, text_col, preview, &fg, &bg);
-	CHECK_EQ(fg, PALETTE_TEXT);
-	CHECK_EQ(bg, PALETTE_BACKGROUND);
-	screen_colors(&s, text_col + 5, preview, &fg, &bg); // "Bold"
-	CHECK_EQ(fg, PALETTE_BOLD_TEXT);
-	CHECK(screen_attr(&s, text_col + 5, preview) & SCREEN_ATTR_BOLD);
-	unsigned status_col = text_col + 12; // " Status "
-	screen_colors(&s, status_col, preview, &fg, &bg);
-	CHECK(fg == PALETTE_BOLD_TEXT && bg == PALETTE_BLUE); // white, color
-	for (unsigned i = 0; i < 16; ++i) {
-		unsigned col = digits + 2 * i;
-		screen_colors(&s, col, preview, &fg, &bg);
-		CHECK_EQ(fg, i); // as text
-		CHECK_EQ(bg, PALETTE_BACKGROUND);
-		screen_colors(&s, col, preview + 1, &fg, &bg);
-		CHECK_EQ(bg, i); // as background
-		CHECK(fg != bg);
-		screen_colors(&s, col + 1, preview + 1, &fg, &bg);
-		CHECK_EQ(bg, PALETTE_BACKGROUND); // spaced out with the default background
-	}
-
-	// Colors -> blue and Palette -> mono: the samples keep their indices
-	// (the owner shows the edited palette); the status sample follows.
-	video_select(offsetof(settings_t, colors));
-	video_send("\x1b[D"); // white -> blue (wraps)
-	video_send("\x1b[B "); // Palette: mono
-	CHECK_EQ(vp.values.colors, 3);
-	CHECK_EQ(vp.values.palette, 1);
-	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
-	screen_colors(&s, digits + 2, preview, &fg, &bg); // red as text
-	CHECK(fg == 1 && bg == PALETTE_BACKGROUND);
-	screen_colors(&s, status_col, preview, &fg, &bg);
-	CHECK(fg == PALETTE_BACKGROUND && bg == PALETTE_TEXT);
-}
-
 static void test_reset_key(void) {
 	open_with(80);
 	CHECK_EQ(send("w", 0), SETUP_NONE); // terminal mode: not offered
@@ -474,7 +319,8 @@ static void test_reset_key(void) {
 	for (unsigned c = 0; c < 80; ++c) {
 		help[c] = (char)screen_glyph(&s, c, SCREEN_ROWS - 3);
 	}
-	CHECK(strstr(help, "R reboot  V video  C clock  P printer  D drives  W reset") != NULL);
+	CHECK(strstr(help, "T demo  P printer  D drives  W reset") != NULL);
+	CHECK_EQ(screen_glyph(&s, 79, SCREEN_ROWS - 3), GLYPH_DEC_GRAPHICS('x')); // inside the box
 }
 
 // T shows the demo screen, in either mode.
@@ -488,56 +334,30 @@ static void test_demo_key(void) {
 	CHECK(row_contains(&s, SCREEN_ROWS - 3, "T demo"));
 }
 
-// R reboots, in either mode; the help line says so and still fits 80
-// columns.
-static void test_reboot_key(void) {
+// B opens the set-up frame, in either mode; with changes on the page it says
+// to save or undo them first (the frame saves only its own).
+static void test_bios_key(void) {
 	for (int machine = 0; machine <= 1; ++machine) {
 		open_with(80);
 		u.with_machine = machine;
-		CHECK_EQ(send("r", 0), SETUP_REBOOT);
-		CHECK_EQ(send("R", 0), SETUP_REBOOT);
+		CHECK_EQ(send("b", 0), SETUP_BIOS);
+		CHECK_EQ(send("B", 0), SETUP_BIOS);
 		screen_t s;
 		screen_init(&s, 80, FG, BG);
 		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, SCREEN_ROWS - 3, "R reboot"));
-		CHECK(row_contains(&s, SCREEN_ROWS - 4, "F10 or S save"));
-		CHECK(row_contains(&s, SCREEN_ROWS - 4, "Esc leave"));
+		CHECK(row_contains(&s, SCREEN_ROWS - 4, "B set-up: display, clock, sound, hardware, update, restart"));
 		// Inside the box: the right-hand line is still there.
 		CHECK_EQ(screen_glyph(&s, 79, SCREEN_ROWS - 3), GLYPH_DEC_GRAPHICS('x'));
 	}
-	// Alt+R (ESC r) is still the Escape key, not a reboot.
 	open_with(80);
-	CHECK_EQ(send("\x1br", 0), SETUP_CANCEL);
-}
-
-// U opens the firmware update, in either mode; the help line says so.
-static void test_firmware_key(void) {
-	for (int machine = 0; machine <= 1; ++machine) {
-		open_with(80);
-		u.with_machine = machine;
-		CHECK_EQ(send("u", 0), SETUP_FIRMWARE);
-		CHECK_EQ(send("U", 0), SETUP_FIRMWARE);
-		static screen_t s;
-		screen_init(&s, 80, FG, BG);
-		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, SCREEN_ROWS - 3, "U update"));
-	}
-}
-
-// C opens the Clock panel, in either mode; the help line says so.
-static void test_clock_key(void) {
-	for (int machine = 0; machine <= 1; ++machine) {
-		open_with(80);
-		u.with_machine = machine;
-		CHECK_EQ(send("c", 0), SETUP_CLOCK);
-		CHECK_EQ(send("C", 0), SETUP_CLOCK);
-		static screen_t s;
-		screen_init(&s, 80, FG, BG);
-		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, SCREEN_ROWS - 3, "C clock"));
-		// SET-UP's own rows stop before the clock's settings.
-		CHECK(!row_contains(&s, SCREEN_ROWS - 1 - SETUP_ROWS + 1 + SETUP_ITEMS, "Status line clock"));
-	}
+	send(" ", 0); // Backspace sends: changed
+	CHECK_EQ(send("b", 0), SETUP_REDRAW);
+	CHECK(u.rows.message && strstr(u.rows.message, "Save (F10) or undo the changes here first"));
+	send(" ", 0); // back as it was
+	CHECK_EQ(send("b", 0), SETUP_BIOS);
+	// Alt+B (ESC b) is still the Escape key.
+	open_with(80);
+	CHECK_EQ(send("\x1b" "b", 0), SETUP_CANCEL);
 }
 
 // ---- the Printer panel (printpanel.h, bd wt6.5) ----
@@ -757,205 +577,6 @@ static void test_ssh_panel(void) {
 	CHECK_EQ(tp.rows.line, TELNETPANEL_TYPE);
 }
 
-// USB log is SET-UP's last row: off unless saved, or the SD card.
-static void test_usb_log_row(void) {
-	static screen_t s;
-	screen_init(&s, 80, FG, BG);
-	const unsigned top = SCREEN_ROWS - 1 - SETUP_ROWS;
-	open_with(80);
-	send("\x1b[A", 0); // round to the last row
-	CHECK_EQ(u.rows.line, SETUP_ITEMS - 1);
-	CHECK_EQ(u.values.usb_log, SETTINGS_USB_LOG_OFF);
-	send(" ", 0);
-	CHECK_EQ(u.values.usb_log, SETTINGS_USB_LOG_SD);
-	setup_draw(&u, &s, top, "", FG, BG, BORDER);
-	const unsigned row = top + SETUP_ITEMS;
-	CHECK(row_contains(&s, row, "> USB log") && row_contains(&s, row, "SD card USBLOG.TXT"));
-	send(" ", 0);
-	CHECK_EQ(u.values.usb_log, SETTINGS_USB_LOG_OFF);
-}
-
-// ---- the Clock panel (clockpanel.h, bd 1ls.6.4) ----
-
-static clockpanel_t cp;
-
-static clockpanel_action_t clock_send(const char *keys) {
-	clockpanel_action_t last = CLOCKPANEL_NONE;
-	for (const char *k = keys; *k; ++k) {
-		clockpanel_action_t a = clockpanel_input(&cp, (uint8_t)*k, 0);
-		if (a != CLOCKPANEL_NONE) {
-			last = a;
-		}
-	}
-	return last;
-}
-
-static uint32_t secs_at(unsigned y, unsigned mo, unsigned d, unsigned h, unsigned mi, unsigned sec) {
-	datetime_t t = {(uint16_t)y, (uint8_t)mo, (uint8_t)d, (uint8_t)h, (uint8_t)mi, (uint8_t)sec, 0};
-	uint32_t secs = 0;
-	CHECK(datetime_to_secs(&t, &secs));
-	return secs;
-}
-
-static void clock_open_at(uint32_t secs) {
-	settings_t v;
-	settings_defaults(&v);
-	clockpanel_open(&cp, &v, secs, true, true);
-}
-
-// The sound rows under the clock's: Bell, Sound chip, Stereo, Sound DAC.
-// The DAC not fitted fixes the first three at off (skipped); without a DAC
-// on the board all four are.
-static void test_clock_panel_sound(void) {
-	static screen_t s;
-	screen_init(&s, 80, FG, BG);
-	const unsigned top = SCREEN_ROWS - 1 - CLOCKPANEL_ROWS;
-	clock_open_at(0);
-	CHECK_EQ(clock_send("\x1b[A"), CLOCKPANEL_REDRAW); // Up from Date: Sound DAC
-	CHECK_EQ(cp.rows.line, (unsigned)CLOCKPANEL_LINES - 1);
-	CHECK_EQ(clock_send("\x1b[A "), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.sound_stereo, SETTINGS_STEREO_ABC);
-	CHECK_EQ(clock_send("\x1b[A "), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.sound_level, SETTINGS_SOUND_DEFAULT + 1);
-	CHECK_EQ(clock_send("\x1b[A\x1b[C"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.bell, SETTINGS_BELL_DEFAULT + 1);
-	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top, "SET-UP  Clock and sound"));
-	CHECK(row_contains(&s, top + 9, "> Bell") && row_contains(&s, top + 9, " off   1   2   3"));
-	CHECK(row_contains(&s, top + 10, "Sound chip") && row_contains(&s, top + 10, "9   10"));
-	CHECK(row_contains(&s, top + 11, "Stereo") && row_contains(&s, top + 11, " mono   ABC   ACB"));
-	CHECK(row_contains(&s, top + 12, "Sound DAC") && row_contains(&s, top + 12, " fitted   not fitted"));
-	// Not fitted: Bell, Sound chip and Stereo off, skipped.
-	CHECK_EQ(clock_send("\x1b[B\x1b[B\x1b[B "), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.sound_dac, 0);
-	CHECK_EQ(clock_send("\x1b[A"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.rows.line, 4u); // Date's format
-	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top + 9, " off  (the DAC is not fitted)"));
-	CHECK(row_contains(&s, top + 10, " off  (the DAC is not fitted)"));
-	CHECK(row_contains(&s, top + 11, " mono  (the DAC is not fitted)"));
-	CHECK_EQ(cp.values.bell, SETTINGS_BELL_DEFAULT + 1); // kept for when it is
-	// No DAC on the board: all three.
-	settings_t v;
-	settings_defaults(&v);
-	clockpanel_open(&cp, &v, 0, true, false);
-	CHECK_EQ(clock_send("\x1b[A"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.rows.line, 4u);
-	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top + 9, " off  (no DAC on this board)"));
-	CHECK(row_contains(&s, top + 12, " not fitted  (no DAC on this board)"));
-}
-
-// Date and Time follow the clock until typed in; Return then sets nothing.
-static void test_clock_panel_follows(void) {
-	uint32_t now = secs_at(2026, 10, 22, 13, 45, 30);
-	clock_open_at(now);
-	CHECK(strcmp(cp.date, "2026-10-22") == 0);
-	CHECK(strcmp(cp.time, "13:45:30") == 0);
-	CHECK_EQ(clockpanel_tick(&cp, 0, now), CLOCKPANEL_NONE);
-	CHECK_EQ(clockpanel_tick(&cp, 0, now + 31), CLOCKPANEL_REDRAW);
-	CHECK(strcmp(cp.time, "13:46:01") == 0);
-	CHECK_EQ(clock_send("\r"), CLOCKPANEL_APPLY);
-	uint32_t secs;
-	CHECK(!clockpanel_time(&cp, &secs));
-
-	static screen_t s;
-	screen_init(&s, 80, FG, BG);
-	const unsigned top = SCREEN_ROWS - 1 - CLOCKPANEL_ROWS;
-	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top, "SET-UP  Clock"));
-	CHECK(row_contains(&s, top + 1, "> Date") && row_contains(&s, top + 1, "2026-10-22"));
-	CHECK(row_contains(&s, top + 2, "Time") && row_contains(&s, top + 2, "13:46:01"));
-	CHECK(row_contains(&s, top + 4, "Status line clock") && row_contains(&s, top + 4, "24 h   12 h   off"));
-	CHECK(row_contains(&s, top + 7, "Status line shows  13:46")); // the default format
-	// Without an RTC the title says it lasts until power-off.
-	settings_t v;
-	settings_defaults(&v);
-	clockpanel_open(&cp, &v, now, false, true);
-	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top, "no RTC"));
-}
-
-// Digits overwrite the one under the cursor, skipping the separators;
-// Return sets the clock to them.
-static void test_clock_panel_typing(void) {
-	clock_open_at(secs_at(2026, 10, 22, 13, 45, 30));
-	CHECK_EQ(clock_send("20251231"), CLOCKPANEL_REDRAW);
-	CHECK(strcmp(cp.date, "2025-12-31") == 0);
-	CHECK(cp.edited);
-	CHECK_EQ(clockpanel_tick(&cp, 0, secs_at(2026, 10, 22, 13, 50, 0)), CLOCKPANEL_NONE); // stays as typed
-	CHECK(strcmp(cp.date, "2025-12-31") == 0);
-	// Down to Time; Right twice skips the colon.
-	CHECK_EQ(clock_send("\x1b[B23"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.cursor, 3u);
-	CHECK_EQ(clock_send("59"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(clock_send("\x7f\x7f"), CLOCKPANEL_REDRAW); // Backspace twice: back on 59's 5
-	CHECK_EQ(clock_send("5958"), CLOCKPANEL_REDRAW);
-	CHECK(strcmp(cp.time, "23:59:58") == 0);
-	CHECK_EQ(clock_send("7"), CLOCKPANEL_REDRAW); // at the end: the last digit again
-	CHECK(strcmp(cp.time, "23:59:57") == 0);
-	CHECK_EQ(clock_send("\x1b[D\x1b[D\x1b[D"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.cursor, 3u);
-	CHECK_EQ(clock_send("\r"), CLOCKPANEL_APPLY);
-	uint32_t secs;
-	CHECK(clockpanel_time(&cp, &secs));
-	CHECK_EQ(secs, secs_at(2025, 12, 31, 23, 59, 57));
-
-	// Not a date: Return stays, with a message.
-	clock_open_at(secs_at(2026, 10, 22, 13, 45, 30));
-	CHECK_EQ(clock_send("20260230\r"), CLOCKPANEL_REDRAW);
-	CHECK(cp.rows.message != NULL);
-	CHECK(!clockpanel_time(&cp, &secs));
-	CHECK_EQ(clock_send("\x1b[D2"), CLOCKPANEL_REDRAW); // the 3 of 30 made a 2
-	CHECK(strcmp(cp.date, "2026-02-20") == 0);
-	CHECK(cp.rows.message == NULL);
-	CHECK_EQ(clock_send("\r"), CLOCKPANEL_APPLY);
-}
-
-// The status line rows step through the clock settings' choices, and the
-// sample shows what they give.
-static void test_clock_panel_format(void) {
-	uint32_t now = secs_at(2026, 10, 22, 13, 45, 30);
-	clock_open_at(now);
-	CHECK_EQ(clock_send("\x1b[B\x1b[B\x1b[C"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.clock, SETTINGS_CLOCK_12H);
-	CHECK_EQ(clock_send("\x1b[B "), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.clock_seconds, 1);
-	CHECK_EQ(clock_send("\x1b[B  "), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.clock_date, SETTINGS_DATE_SHORT);
-	static screen_t s;
-	screen_init(&s, 80, FG, BG);
-	const unsigned top = SCREEN_ROWS - 1 - CLOCKPANEL_ROWS;
-	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top + 7, "Thu 22 Oct  1:45:30 PM"));
-	// Down past the sound rows wraps to Date; Up from Date to the last row
-	// (Sound DAC), then up to Date's format.
-	CHECK_EQ(clock_send("\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.rows.line, (unsigned)CLOCKPANEL_DATE);
-	CHECK_EQ(clock_send("\x1b[A"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.rows.line, (unsigned)CLOCKPANEL_LINES - 1);
-	CHECK_EQ(clock_send("\x1b[A\x1b[A\x1b[A\x1b[A\x1b[D"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.clock_date, SETTINGS_DATE_ISO);
-	// Off: the sample says so; Space on Date does nothing.
-	CHECK_EQ(clock_send("\x1b[A\x1b[A "), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.values.clock, SETTINGS_CLOCK_OFF);
-	clockpanel_draw(&cp, &s, top, FG, BG, BORDER);
-	CHECK(row_contains(&s, top + 7, "no clock"));
-	CHECK_EQ(clock_send("\x1b[A\x1b[A"), CLOCKPANEL_REDRAW);
-	CHECK_EQ(cp.rows.line, (unsigned)CLOCKPANEL_DATE);
-	CHECK_EQ(clock_send(" "), CLOCKPANEL_NONE);
-	CHECK(!cp.edited);
-}
-
-static void test_clock_panel_escape(void) {
-	clock_open_at(1000);
-	CHECK_EQ(clockpanel_input(&cp, 0x1b, 50), CLOCKPANEL_NONE);
-	CHECK_EQ(clockpanel_tick(&cp, 100, 1000), CLOCKPANEL_NONE);
-	CHECK_EQ(clockpanel_tick(&cp, 150, 1000), CLOCKPANEL_CANCEL);
-	clock_open_at(1000);
-	CHECK_EQ(clock_send("\x1bx"), CLOCKPANEL_CANCEL);
-}
-
 static void test_mode_setting(void) {
 	open_with(80);
 	CHECK_EQ(u.values.mode, SETTINGS_MODE_TERMINAL);
@@ -964,40 +585,6 @@ static void test_mode_setting(void) {
 	}
 	CHECK_EQ(send(" ", 0), SETUP_REDRAW);
 	CHECK_EQ(u.values.mode, SETTINGS_MODE_CPM);
-}
-
-static void test_status_line_setting(void) {
-	open_with(80);
-	CHECK_EQ(u.values.status_line, 1);
-	setup_select(&u, offsetof(settings_t, status_line));
-	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.status_line, 0);
-	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.status_line, SETTINGS_STATUS_DEBUG);
-	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.status_line, SETTINGS_STATUS_DEBUG_USB);
-	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.status_line, SETTINGS_STATUS_DEBUG_SERIAL);
-	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.status_line, 1);
-}
-
-static void test_blank_after_setting(void) {
-	settings_t v;
-	settings_defaults(&v);
-	video_open(&v);
-	CHECK_EQ(vp.values.blank_after, 0);
-	video_select(offsetof(settings_t, blank_after));
-	CHECK_EQ(video_send("\x1b[C"), VIDEOPANEL_REDRAW);
-	CHECK_EQ(vp.values.blank_after, 1);
-	video_send("\x1b[D\x1b[D"); // wraps
-	CHECK_EQ(vp.values.blank_after, 60);
-	// More choices than fit inline: just the current one, as "< 60 min >".
-	static screen_t scr;
-	screen_init(&scr, 80, FG, BG);
-	videopanel_draw(&vp, &scr, 0, FG, BG, BORDER);
-	CHECK(row_contains(&scr, 7, "> Blank after")); // under the preview rows
-	CHECK(row_contains(&scr, 7, "< 60 min >"));
 }
 
 // Flow control, under Data/parity/stop: none, RTS/CTS, XON/XOFF; a board
@@ -1097,48 +684,26 @@ static void test_port_row(void) {
 	CHECK(setup_restarts(&u));
 }
 
-// The ADM-3A is 80 columns only: Columns shows 80 and what fixes it, is
-// skipped by Up/Down and cannot change, and its own value is kept (dmt.39).
+// The ADM-3A is 80 columns only: Columns is fixed at 80 with what fixes it,
+// and its own value is kept (dmt.39); so is a Display with room for 80 only.
+// (The row itself is the set-up frame's now.)
 static void test_columns_fixed_by_adm3a(void) {
-	static screen_t s;
-	screen_init(&s, 80, FG, BG);
 	settings_t v;
 	settings_defaults(&v);
 	v.columns = 132;
 	v.term_type = SETTINGS_TERM_ADM3A;
-	video_open(&v);
-	for (unsigned i = 0; i < 2 * VIDEOPANEL_LINES; ++i) {
-		video_send(i < VIDEOPANEL_LINES ? "\x1b[B" : "\x1b[A");
-		CHECK(videopanel_field(vp.rows.line) != offsetof(settings_t, columns));
-	}
-	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, 2, "  Columns"));
-	CHECK(row_contains(&s, 2, " 80  (ADM-3A)")); // where 132 would be
-	CHECK(!row_contains(&s, 2, "132"));
-	char line[81];
-	for (unsigned c = 0; c < 80; ++c) {
-		line[c] = (char)screen_glyph(&s, c, 2);
-	}
-	line[80] = 0;
-	unsigned at80 = (unsigned)(strstr(line, " 80 ") - line) + 1;
-	uint8_t fg, bg;
-	screen_colors(&s, at80, 2, &fg, &bg);
-	CHECK(fg == BG && bg == FG); // the value in use, reversed
-	videopanel_keep(&vp, &v);
+	const char *why = settings_field_fixed(&v, offsetof(settings_t, columns));
+	CHECK(why && strcmp(why, "ADM-3A") == 0);
+	CHECK_EQ(settings_columns(&v), 80u);
+	CHECK_EQ(settings_in_use(&v).columns, 80);
 	CHECK_EQ(v.columns, 132); // kept
-	// Live: a Display with room for 80 only fixes it, another frees it.
 	v.term_type = SETTINGS_TERM_VT100;
-	video_open(&v);
-	video_send("\x1b[D"); // round to the last, 720x576
-	CHECK(settings_display_only_80(vp.values.display));
-	videopanel_draw(&vp, &s, 0, FG, BG, BORDER);
-	CHECK(row_contains(&s, 2, " 80  (720x576)"));
-	video_send("\x1b[B");
-	CHECK_EQ(videopanel_field(vp.rows.line), offsetof(settings_t, colors)); // past Columns
-	video_send("\x1b[A\x1b[C\x1b[B"); // 1024x600 again
-	CHECK_EQ(videopanel_field(vp.rows.line), offsetof(settings_t, columns));
-	video_send(" ");
-	CHECK_EQ(vp.values.columns, 80);
+	CHECK(!settings_field_fixed(&v, offsetof(settings_t, columns)));
+	CHECK_EQ(settings_columns(&v), 132u);
+	v.display = SETTINGS_DISPLAY_720X576;
+	why = settings_field_fixed(&v, offsetof(settings_t, columns));
+	CHECK(why && strcmp(why, "720x576") == 0);
+	CHECK_EQ(settings_columns(&v), 80u);
 }
 
 // The panel is a box in the border color; the selected setting's name is
@@ -1425,25 +990,12 @@ int main(void) {
 	RUN(test_modem_panel);
 	RUN(test_modem_panel_static);
 	RUN(test_speed_row);
-	RUN(test_video_key);
-	RUN(test_video_panel);
-	RUN(test_colors_preview);
 	RUN(test_reset_key);
 	RUN(test_demo_key);
-	RUN(test_reboot_key);
-	RUN(test_firmware_key);
-	RUN(test_usb_log_row);
-	RUN(test_clock_key);
-	RUN(test_clock_panel_follows);
-	RUN(test_clock_panel_typing);
-	RUN(test_clock_panel_format);
-	RUN(test_clock_panel_sound);
-	RUN(test_clock_panel_escape);
+	RUN(test_bios_key);
 	RUN(test_printer_panel);
 	RUN(test_telnet_panel);
 	RUN(test_ssh_panel);
 	RUN(test_mode_setting);
-	RUN(test_status_line_setting);
-	RUN(test_blank_after_setting);
 	return tests_done();
 }

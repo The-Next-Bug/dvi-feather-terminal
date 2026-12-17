@@ -2,17 +2,16 @@
 #define SETUPFLOW_H
 
 // SET-UP as it runs (bd c0e.12.6): what connects its main page (setup.h) and
-// the panels over the same rows (Video, Clock and sound, Printer, Telnet,
-// Modem, Drives, the hardware, the firmware update) and the demo with the terminal under
-// it: opening and closing, the rows and the cursor put back, saving, the
-// restart a setting needs, what is seen and heard of a setting being edited.
+// the panels over the same rows (Printer, Telnet, Modem, Drives) and the demo
+// with the terminal under it: opening and closing, the rows and the cursor
+// put back, saving, the restart a setting needs.
 //
-// A new Display is tried, not restarted into (bd c0e.12.1): at the Video
-// panel's Return the mode changes and displayask.h asks, over SET-UP's rows. A
-// key lets the Return go on; without one the mode before is back, and the
-// panel. Flash has it only once SET-UP's page saves;
-// left without saving, the saved mode is back. The terminal's screen stays
-// as it is meanwhile, its columns past 80 unseen where there is no room.
+// The set-up frame (bios.h, bd o62.5) is one of them too: B on the page opens
+// it over every row but the status line, its bytes taken in a queue and fed
+// to it from the main loop (its saves write flash). The display, the clock,
+// the sound, the diagnostics, the hardware list, the firmware update and the
+// restart are its now; the page keeps the line until the Line widget comes
+// (o62.5.3). Closing it leaves SET-UP.
 //
 // Portable C: the board is a setupflow_config_t (the terminal's is
 // apps/terminal/setup_glue.c), so the host harness runs the same
@@ -31,8 +30,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "clockpanel.h"
-#include "displayask.h"
+#include "bios.h"
 #include "drivepanel.h"
 #include "fwpanel.h"
 #include "hwlist.h"
@@ -42,31 +40,27 @@
 #include "setup.h"
 #include "telnetpanel.h"
 #include "term.h"
-#include "videopanel.h"
 
 #define SETUPFLOW_TOP (SCREEN_ROWS - 1 - SETUP_ROWS) // the first of SET-UP's rows, above the status line
 // The saved rows' size (screen_stash_init) for both who keep some: the main
 // screen while the alternate one is up (the terminal's rows at up to 132
-// columns), and the rows under SET-UP. At 80 columns both fit at once; at
-// 132, SET-UP over the alternate screen has no room and leaves its rows
-// blank.
+// columns), and the rows under SET-UP or the frame. At 80 columns both fit
+// at once; at 132, SET-UP over the alternate screen has no room and leaves
+// its rows blank.
 #define SETUPFLOW_STASH_MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SETUPFLOW_STASH_BYTES SETUPFLOW_STASH_MAX(SCREEN_STASH_BYTES(SCREEN_ROWS - 1, 132), \
-	SCREEN_STASH_BYTES(SCREEN_ROWS - 1 + SETUP_ROWS, 80))
+	SCREEN_STASH_BYTES(SCREEN_ROWS - 1 + BIOS_ROWS, 80))
+#define SETUPFLOW_BIOS_QUEUE 64 // the frame's key bytes, until the main loop (a power of two)
 #define SETUPFLOW_DEMO_MS 5000 // at each of the demo's widths
 
 typedef enum {
 	SETUPFLOW_MAIN, // SET-UP's own page
-	SETUPFLOW_VIDEO,
-	SETUPFLOW_CLOCK,
 	SETUPFLOW_PRINTER,
 	SETUPFLOW_TELNET,
 	SETUPFLOW_MODEM,
 	SETUPFLOW_DRIVES,
-	SETUPFLOW_FIRMWARE,
-	SETUPFLOW_HARDWARE, // the hardware found, until Escape
 	SETUPFLOW_DEMO, // the whole screen, until a key
-	SETUPFLOW_ASK,  // the Video panel's: whether to keep the display mode
+	SETUPFLOW_BIOS, // the set-up frame: every row but the status line
 	SETUPFLOW_PANELS
 } setupflow_id_t;
 
@@ -105,11 +99,7 @@ typedef struct {
 	screen_stash_t *stash; // for the rows under SET-UP
 	const char *title;     // after "SET-UP" on its first line
 	const settings_t *settings; // as saved (store changes them)
-	// Show this Display setting's mode, the screen rendered for it. At first,
-	// and whenever SET-UP is closed, it is the saved one.
-	void (*set_display)(uint8_t display);
 	bool no_rtscts;         // the board has no CTS/RTS pins
-	bool has_dac;           // it has a DAC
 	uint32_t (*now)(void);  // a millisecond clock
 	void (*show)(void);     // show the screen now, during long work
 	void (*busy)(void);     // called during long work (the hang check)
@@ -118,26 +108,30 @@ typedef struct {
 	void (*apply)(const settings_t *s); // use them, the width apart
 	// The demo screen at that width, what on its status line.
 	void (*demo)(unsigned cols, const char *what);
-	// What an edited setting looks and sounds like, before it is saved.
-	void (*palette)(const settings_t *s); // each pass
-	void (*bell_level)(uint8_t level);
-	void (*bell)(void);
-	void (*sound_level)(uint8_t level);
-	void (*sound_stereo)(uint8_t layout);
-	// The sound chip, for the demo's tune and the chime.
+	// The sound chip, for the demo's tune.
 	bool (*sound_present)(void);
 	void (*sound_attach)(bool on);
 	void (*sound_write)(uint8_t reg, uint8_t value);
 	uint8_t (*sound_read)(uint8_t reg);
-	// The clock; kept: the board keeps it over power-off.
-	uint32_t (*time)(void);
-	void (*set_time)(uint32_t secs);
-	bool (*time_kept)(void);
 	void (*printer_last)(char *text, size_t size); // what the last job did
 	const setupflow_telnet_t *telnet;
-	hwlist_fn hardware; // the rows of H
-	void (*hardware_look)(void); // before they are first shown (NULL: nothing)
-	const fwpanel_platform_t *firmware; // its show: setupflow_show_firmware
+	// The set-up frame (NULL: none, and B does nothing): the firmware's
+	// widgets, the board's hooks (bios_board.h), and what fills in the rest
+	// of bios_board_t: the hardware list, the firmware update (its show:
+	// setupflow_show_firmware), the keyboards and the stick.
+	const bios_config_t *bios;
+	const bios_board_t *bios_board;
+	hwlist_fn hardware;
+	void (*hardware_look)(void); // before the list is first shown (NULL: nothing)
+	const fwpanel_platform_t *firmware;
+	unsigned (*keyboards)(void);
+	bool (*stick)(void);
+	// The frame closed, its rows put back: what it changed in the program's
+	// own widgets into settings (the platform's are in use already, through
+	// the board's hooks). SET-UP sets the width from them afterwards. NULL:
+	// nothing.
+	void (*bios_closed)(void);
+	void (*clear_settings)(void); // erase every saved setting (the frame's Clear all)
 	// The WiFi modem's panel, the program's own, and what opens it, before
 	// it is drawn (NULL: none).
 	const setupflow_panel_t *modem;
@@ -163,29 +157,26 @@ typedef struct {
 	uint8_t bell_heard, sound_heard, stereo_heard; // the levels and the layout last set
 	bool drives_changed, drives_restart; // since it was opened
 	bool telnet_direct;  // the Telnet panel opened by F11: leaving it leaves SET-UP too
-	uint8_t display; // the mode in use
-	displayask_t ask;
-	uint8_t ask_previous; // the mode before the question
+	uint8_t cover_top, cover_rows; // the rows saved under it (the page's, or the frame's)
 	unsigned cols;      // the terminal's width, though fewer may show
 	unsigned demo_cols;
 	uint32_t demo_switch; // ms: when the demo changes its width
-	uint32_t hardware_next; // ms: when the hardware is listed again
-	unsigned hardware_first; // the row of the list on top
+	// The frame's key bytes, from the USB stack to the main loop.
+	uint8_t bios_queue[SETUPFLOW_BIOS_QUEUE];
+	unsigned bios_head, bios_tail;
 	// The open panel's.
 	union {
-		videopanel_t video;
-		clockpanel_t clock;
 		struct {
 			printpanel_t print;
 			char print_last[64]; // what its last line shows
 		};
 		telnetpanel_t telnet;
 		drivepanel_t drives;
-		fwpanel_t fw;
 	};
 } setupflow_t;
 
 extern setupflow_t setupflow;
+extern bios_t setupflow_bios; // the frame, while SETUPFLOW_BIOS is open
 
 // Closed, for this terminal. machine: CP/M mode, NULL in terminal mode.
 // Both stay in use.
@@ -193,6 +184,10 @@ void setupflow_init(const setupflow_config_t *config, const setupflow_machine_t 
 
 // Open it with the modes as they are now, whatever set them.
 void setupflow_open(bool from_host);
+
+// Open it at the set-up frame, saying message there (NULL: nothing); from
+// the main loop.
+void setupflow_open_bios(const char *message);
 
 // Key bytes while it is open.
 void setupflow_feed(const uint8_t *data, size_t len);

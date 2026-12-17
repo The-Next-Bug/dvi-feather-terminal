@@ -130,7 +130,7 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	nvflash_init();
 	const uint8_t *slots[SETTINGS_SLOTS];
 	pair_slots(NVFLASH_PAIR_TERMINAL, slots);
-	settings_load(slots, &start->settings, &save_target);
+	start->record_found = settings_load(slots, &start->settings, &save_target);
 	const settings_t *s = &start->settings;
 
 	if (config->record) {
@@ -140,6 +140,10 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	// still in its boot-time setup, before video_init.
 	if (config->bios) {
 		start->bios_saved = bios_store_bind(config->bios, &system_settings_slots);
+		if (!start->bios_saved && start->record_found && config->bios_from_record) {
+			bios_store_from_settings(&start->settings, config->bios_moved);
+			config->bios_from_record(&start->settings);
+		}
 		bios_store_to_settings(&start->settings, config->bios_moved);
 	}
 	int mode = config->video_mode ? config->video_mode() : -1;

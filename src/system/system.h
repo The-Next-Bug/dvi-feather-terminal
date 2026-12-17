@@ -66,6 +66,12 @@ typedef struct {
 	// replace the old record's in start's settings.
 	const bios_config_t *bios;
 	unsigned bios_moved;
+	// With the store empty but the old record there (the program's own
+	// settings from before the move, bd o62.5.1): the moved sections' widgets
+	// take its values (bios_store_from_settings), and this, if not NULL, gives
+	// the program's own widgets theirs. So an upgrade keeps them, until the
+	// first save puts them in the store. NULL: the store's defaults.
+	void (*bios_from_record)(const settings_t *s);
 } system_config_t;
 
 typedef struct {
@@ -73,6 +79,7 @@ typedef struct {
 	size_t psram;                // the PSRAM's size (PSRAM_BANKS builds), 0: none
 	const char *previous_crash;  // the report the last run ended with (crash.h), or NULL
 	bool bios_saved;             // config.bios: the store held a valid record (else its defaults)
+	bool record_found;           // the old record held a valid record (settings: else the defaults)
 } system_start_t;
 
 // Bring the board up: the pins that must be set first (early_pins.h; the

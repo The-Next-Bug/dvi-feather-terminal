@@ -45,7 +45,6 @@ extern term_t term;
 extern screen_stash_t stash;
 extern bool term_started;
 extern bool key_pressed; // before the terminal started: ends the logo and demo
-extern bool keys_held;   // keys only set key_pressed, going nowhere (main.c's Display prompt)
 
 extern settings_t settings;          // as saved in flash
 extern settings_colors_t colors;   // in use: the status line's

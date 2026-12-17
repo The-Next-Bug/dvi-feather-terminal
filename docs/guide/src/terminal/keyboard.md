@@ -39,6 +39,6 @@ always gets the VT100's keys.
 ## Checking a keyboard
 
 The [status line](status-line.md) shows `kbd` while a keyboard is
-attached. Its **debug serial** choice (SET-UP's Status line) also shows
+attached. Its **debug serial** choice (the Status line on set-up's Display tab) also shows
 the last key sent (`key ESC [A`, `key ^C`, ...), so a keyboard can be
 checked without a host.

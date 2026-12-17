@@ -10,6 +10,7 @@
 # The platform
 
 - [Overview](platform/index.md)
+- [Set-up](platform/setup.md)
 - [Displays](platform/displays.md)
 - [USB keyboards and hubs](platform/keyboard.md)
 - [SD card and USB sticks](platform/storage.md)

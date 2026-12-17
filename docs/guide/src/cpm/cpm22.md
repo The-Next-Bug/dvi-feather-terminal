@@ -77,5 +77,5 @@ and keyboard.
 ## Time
 
 CP/M 2.2 has no clock commands, but programs can read the machine's clock
-(ports 41h/42h). Set the time in SET-UP's
-[Clock and sound panel](../terminal/setup.md#the-clock-and-sound-panel).
+(ports 41h/42h). Set the time on set-up's Clock & Sound tab (SET-UP's
+**B**; see [Clock](../terminal/clock.md#setting-it)).

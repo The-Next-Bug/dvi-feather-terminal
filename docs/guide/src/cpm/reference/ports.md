@@ -776,7 +776,7 @@ L3-L0: the level, 0 (silent) to 15. M = 1: follow the envelope instead.
 | write | – | – | – | – | – | – | SET | SET |
 | read | 0 | 0 | USE | USE | 0 | 0 | SET | SET |
 
-- **SET** (bits 0-1): what was written: 0 SET-UP's Stereo setting, 1 mono
+- **SET** (bits 0-1): what was written: 0 set-up's Stereo setting, 1 mono
   (A, B and C in both ears), 2 ABC (A left, B center, C right), 3 ACB (A
   left, C center, B right).
 - **USE** (bits 4-5, read only): the layout in use, 1-3 as above.
@@ -784,7 +784,7 @@ L3-L0: the level, 0 (silent) to 15. M = 1: follow the envelope instead.
 So reading FFh (older firmware, or a real chip) means no stereo.
 
 A machine reset writes 00h to registers 00h-10h: silence, and the layout
-back to SET-UP's. Without a DAC (or with Sound DAC set to not fitted) the
+back to set-up's. Without a DAC (or with Sound DAC set to not fitted) the
 ports read FFh, as with no chip. To find the chip, write FFh to register
 01h and read it back: it keeps four bits there, so it reads 0Fh (AYTEST
 also checks register 02h with 5Ah).

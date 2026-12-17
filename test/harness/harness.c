@@ -192,6 +192,13 @@ static void look_changed(void) {
 	}
 }
 
+// As bios_board.c's set_mode: the program is told (a guest's picture, the
+// terminal's 80 of 132 columns).
+static void look_video_mode(uint8_t display) {
+	harness_set_display(display);
+	look_changed();
+}
+
 static void look_colors(uint8_t colors, uint8_t palette) {
 	look.hue = colors;
 	look.mono = palette;
@@ -297,7 +304,7 @@ static void sound_bell(void) {
 }
 
 static const bios_board_t host_bios = {
-	.colors = look_colors, .video_mode = harness_set_display, .video_mode_in_use = harness_display,
+	.colors = look_colors, .video_mode = look_video_mode, .video_mode_in_use = harness_display,
 	.status_line = look_status, .blank_after = look_blank,
 	.time = clock_now, .set_time = clock_set, .clock_chip = clock_chip, .clock_format = clock_format,
 	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell,
@@ -451,12 +458,6 @@ uint8_t harness_display(void) {
 		++i;
 	}
 	return field->values[i];
-}
-
-static uint8_t display_was = SETTINGS_DISPLAY_NONE;
-
-uint8_t harness_display_was(void) {
-	return display_was;
 }
 
 static void machine_start(void) {
@@ -994,21 +995,15 @@ static bool do_mode(char **words, unsigned n) {
 	if (on) {
 		return fail("mode: only before the machine is switched on");
 	}
-	display_was = SETTINGS_DISPLAY_NONE;
-	for (unsigned w = 0; w < n; ++w) {
-		unsigned i = 0;
-		while (i < field->n_choices && strcmp(words[w], field->labels[i]) != 0) {
-			++i;
-		}
-		if (i == field->n_choices) {
-			return fail("there is no mode %s", words[w]);
-		}
-		if (w) {
-			display_was = field->values[i];
-		} else {
-			harness_set_display(field->values[i]);
-		}
+	(void)n;
+	unsigned i = 0;
+	while (i < field->n_choices && strcmp(words[0], field->labels[i]) != 0) {
+		++i;
 	}
+	if (i == field->n_choices) {
+		return fail("there is no mode %s", words[0]);
+	}
+	harness_set_display(field->values[i]);
 	return true;
 }
 
@@ -1163,7 +1158,7 @@ static const struct {
 	bool (*run)(char **words, unsigned n);
 } commands[] = {
 	{"machine", 1, 1, false, do_machine},
-	{"mode", 1, 2, false, do_mode},
+	{"mode", 1, 1, false, do_mode},
 	{"board", 1, 1, false, do_board},
 	{"card", 0, WORDS_MAX, false, do_card},
 	{"nocard", 0, 0, false, do_nocard},
@@ -1258,7 +1253,6 @@ bool harness_run(const char *script, const harness_options_t *o) {
 	machine = NULL;
 	error_text[0] = '\0';
 	power_off();
-	display_was = SETTINGS_DISPLAY_NONE;
 	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	now_us = 1000000;
 	frames = 0;

@@ -112,18 +112,15 @@ static setup_action_t letter(setup_t *u, uint8_t c) {
 		return u->with_machine ? SETUP_DRIVES : SETUP_NONE;
 	case 't':
 		return SETUP_DEMO;
-	case 'r':
-		return SETUP_REBOOT; // in both modes: the last resort
-	case 'u':
-		return SETUP_FIRMWARE;
-	case 'v':
-		return SETUP_VIDEO;
-	case 'c':
-		return SETUP_CLOCK;
+	case 'b':
+		// The frame saves only its own: what is changed here first.
+		if (setup_changed(u)) {
+			u->rows.message = "Save (F10) or undo the changes here first";
+			return SETUP_REDRAW;
+		}
+		return SETUP_BIOS;
 	case 'p':
 		return SETUP_PRINTER;
-	case 'h':
-		return SETUP_HARDWARE;
 	case 'n':
 		return u->with_machine ? SETUP_NONE : SETUP_TELNET; // for terminal mode's host
 	default:
@@ -175,7 +172,8 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 		: restarts ? "Save the changes and restart the board? Y / N, Esc: back"
 		: u->leaving == SETUP_DIAL ? "Save the changes before dialing? Y / N, Esc: back"
 		: PANEL_ASK_SAVE;
-	panel_foot_draw(s, top, SETUP_ROWS, message, "Up/Down select  Left/Right change  F10 or S save  Esc leave  H hardware",
-		u->with_machine ? "T demo  U update  R reboot  V video  C clock  P printer  D drives  W reset"
-		: "T demo  U update  R reboot  V video  C clock & sound  P printer  N telnet", fg, bg);
+	panel_foot_draw(s, top, SETUP_ROWS, message,
+		"B set-up: display, clock, sound, hardware, update, restart",
+		u->with_machine ? "Arrows  F10/S save  Esc leave  T demo  P printer  D drives  W reset"
+		: "Arrows  F10/S save  Esc leave  T demo  P printer  N telnet", fg, bg);
 }

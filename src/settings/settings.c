@@ -128,8 +128,7 @@ static const uint8_t main_rows[SETTINGS_MAIN_FIELDS] = {
 #endif
 	offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
 	offsetof(settings_t, newline), offsetof(settings_t, mode),
-	offsetof(settings_t, cpu_speed), offsetof(settings_t, status_line), offsetof(settings_t, term_type),
-	offsetof(settings_t, charset), offsetof(settings_t, usb_log),
+	offsetof(settings_t, cpu_speed), offsetof(settings_t, term_type), offsetof(settings_t, charset),
 };
 
 unsigned settings_main_field(unsigned row) {

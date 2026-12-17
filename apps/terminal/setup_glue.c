@@ -11,6 +11,7 @@
 
 #include "audio.h"
 #include "bell.h"
+#include "bios_board.h"
 #include "board.h"
 #include "demo.h"
 #include "diskcard.h"
@@ -24,6 +25,7 @@
 #include "system.h"
 #include "term_build.h"
 #include "terminal.h"
+#include "terminal_bios.h"
 #include "usbkbd.h"
 #include "usbmsc.h"
 #include "video.h"
@@ -98,15 +100,6 @@ static void restart(void) {
 	}
 }
 
-static void set_display(uint8_t display) {
-	video_set_mode(system_display_mode(display));
-}
-
-static bool time_kept(void) {
-	rtc_state_t st = rtc_state();
-	return st != RTC_NONE && st != RTC_MISSING;
-}
-
 // The demo screen at cols, with `what` on its status line.
 void draw_demo(unsigned cols, const char *what) {
 	cols = raster_layouts() > RASTER_132 ? cols : 80;
@@ -128,15 +121,22 @@ static void closed(bool reset, bool changed, bool restart) {
 
 static const setupflow_machine_t machine = {.drives = &cpm_drivepanel, .closed = closed};
 
+// The set-up frame closed (setupflow.h): a Display mode kept with room for
+// 80 columns only, while the terminal was wider, makes it 80 wide (cleared,
+// as DECCOLM), as SET-UP's save did; the frame showed its first 80 meanwhile
+// (terminal_changed).
+static void bios_closed(void) {
+	terminal_bios_to_settings(&settings);
+	default_columns = settings_columns(&settings);
+}
+
 static const setupflow_config_t config = {
 	.screen = &screen,
 	.term = &term,
 	.stash = &stash,
 	.title = "DVI Terminal build " TERM_BUILD_ID,
 	.settings = &settings,
-	.set_display = set_display,
 	.no_rtscts = !BOARD_HAS_RTSCTS,
-	.has_dac = BOARD_AUDIO_I2S != 0,
 	.now = now_ms,
 	.show = show,
 	.busy = crash_heartbeat,
@@ -144,23 +144,21 @@ static const setupflow_config_t config = {
 	.store = settings_store,
 	.apply = apply_settings,
 	.demo = draw_demo,
-	.palette = system_show_palette,
-	.bell_level = bell_set_level,
-	.bell = bell_ring,
-	.sound_level = audio_set_ay_level,
-	.sound_stereo = audio_set_stereo,
 	.sound_present = bell_present,
 	.sound_attach = audio_attach_ay,
 	.sound_write = audio_ay_write,
 	.sound_read = audio_ay_read,
-	.time = rtc_now,
-	.set_time = rtc_set,
-	.time_kept = time_kept,
 	.printer_last = printer_last_job,
 	.telnet = &telnet_calls,
+	.bios = &terminal_bios,
+	.bios_board = &system_bios_board,
 	.hardware = hardware_row,
 	.hardware_look = hardware_look,
 	.firmware = &firmware,
+	.keyboards = usbkbd_count,
+	.stick = fw_stick,
+	.bios_closed = bios_closed,
+	.clear_settings = system_settings_clear,
 #if WIFI_MODEM
 	.modem = &modem_panel,
 	.modem_open = modem_panel_open,

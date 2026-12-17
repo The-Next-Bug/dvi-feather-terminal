@@ -84,4 +84,8 @@ const char *bios_store_bound_fault(void);
 // bios_diag) into s.
 void bios_store_to_settings(settings_t *s, unsigned moved);
 
+// The other way: the moved sections' widgets take s's values (an old
+// record's, carried over into the store, system_config_t.bios_from_record).
+void bios_store_from_settings(const settings_t *s, unsigned moved);
+
 #endif

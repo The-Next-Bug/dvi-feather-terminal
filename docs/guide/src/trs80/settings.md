@@ -1,7 +1,7 @@
 # Menu and set-up
 
-The TRS-80's settings are in **set-up**, the same screen every firmware on
-the board is moving to: tabs across the top, the rows on the left, help for
+The TRS-80's settings are in [set-up](../platform/setup.md), the same
+screen every firmware on the board is moving to: tabs across the top, the rows on the left, help for
 the selected row on the right. The menu still has what has not moved there
 yet: the serial port and printer, the WiFi modem, the keyboard page and the
 disks' and ROMs' own panels.
@@ -33,16 +33,10 @@ Machine tab), `src/bios-ui/` (set-up and the board's tabs),
 
 ## Set-up
 
-**B** in the menu opens it. **Tab** and **Shift+Tab** go from tab to tab,
-Up and Down pick a row, Left, Right or Space change it, at once where they
-can. **F1** shows a row's whole help, **F9** puts every setting back to its
-default, **F10** saves and leaves; **Esc** leaves, asking first if
-something changed. The Exit tab has the same, a restart, and **Clear all
-saved settings** (every firmware's).
-
-The settings are kept in flash in one record that every firmware on the
-board shares: the display, the clock and the sound are the board's, the
-same whichever firmware runs; the TRS-80's own (Picture, Z80 speed) are
+**B** in the menu opens it (or on the start screen, while a ROM is
+missing). Its keys, its tabs and saving are [set-up's](../platform/setup.md),
+as in every firmware: the display, the clock and the sound are the board's,
+the same whichever firmware runs; the TRS-80's own (Picture, Z80 speed) are
 kept beside them. A new board, or one whose settings were cleared, opens
 set-up before the machine starts, saying that nothing is saved yet: **Esc**
 leaves it as it is, **F10** saves.
@@ -52,7 +46,7 @@ leaves it as it is, **F10** saves.
 | Tab | |
 |---|---|
 | Main | the firmware, its version and board; the date and time; the hardware found |
-| Display | the display mode, shown as soon as Left or Right picks it: another key within 20 s keeps it, Left and Right go on to the next one, and with no key the one before comes back (without a picture, just wait; as [the terminal's](../platform/displays.md#changing-the-display-mode)), the colors, the palette, blank after, the status line: shown, hidden, or debug |
+| Display | the [display mode](../platform/displays.md#changing-the-display-mode) (without a picture, just wait: the one before comes back), the colors, the palette, blank after, the status line: shown, hidden, or debug |
 | Clock & Sound | the date and time, and the status line's clock. The sound's rows are not shown: the TRS-80 makes no sound yet (they stay as another firmware set them) |
 | Storage | the drives, the ROM and sets of them, as [the disks' panel](disks.md) has them |
 | Machine | the Model 4's own, below |

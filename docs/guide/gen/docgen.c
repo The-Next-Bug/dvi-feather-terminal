@@ -6,7 +6,8 @@
 //
 // Usage: docgen OUTDIR
 // Writes OUTDIR/<name>.ppm (binary PPM, 24-bit; docs.sh makes PNGs) and
-// OUTDIR/settings-main.md, settings-panel.md (Markdown tables).
+// OUTDIR/settings-main.md, settings-printer.md, settings-telnet.md (Markdown
+// tables).
 //
 // The status line is status.c's (RP2350 code), rebuilt here in its format.
 
@@ -17,7 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "clockpanel.h"
+#include "bios.h"
 #include "cpmboot.h"
 #include "cpmdisks.h"
 #include "diskcard.h"
@@ -37,7 +38,7 @@
 #include "setup.h"
 #include "telnetpanel.h"
 #include "term.h"
-#include "videopanel.h"
+#include "terminal_bios.h"
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
 #define STATUS_ROW (SCREEN_ROWS - 1)
@@ -143,19 +144,11 @@ static void settings_table(const char *name, unsigned page) {
 	fclose(f);
 }
 
-// SET-UP's main rows and the Video panel's, in the order they appear.
+// SET-UP's main rows, in the order they appear.
 static void setup_rows_table(void) {
 	FILE *f = open_table("settings-main.md");
 	for (unsigned row = 0; row < SETTINGS_MAIN_FIELDS; ++row) {
 		settings_row(f, settings_main_field(row));
-	}
-	fclose(f);
-}
-
-static void video_rows_table(void) {
-	FILE *f = open_table("settings-video.md");
-	for (unsigned line = 0; line < VIDEOPANEL_LINES; ++line) {
-		settings_row(f, videopanel_field(line));
 	}
 	fclose(f);
 }
@@ -187,32 +180,6 @@ static void shot_setup(void) {
 	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
 		colors.status_bg);
 	write_ppm("setup-ask.ppm", false);
-}
-
-static void shot_videopanel(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
-	start_terminal(80);
-	videopanel_t p;
-	videopanel_open(&p, &settings, settings.display);
-	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
-		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-	videopanel_draw(&p, &screen, SETUP_TOP + SETUP_ROWS - VIDEOPANEL_ROWS, PALETTE_TEXT, PALETTE_BACKGROUND,
-		colors.status_bg);
-	write_ppm("videopanel.ppm", false);
-}
-
-static void shot_clockpanel(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
-	start_terminal(80);
-	clockpanel_t p;
-	clockpanel_open(&p, &settings, sample_time(), true, true);
-	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
-		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
-	clockpanel_draw(&p, &screen, SETUP_TOP + SETUP_ROWS - CLOCKPANEL_ROWS, PALETTE_TEXT, PALETTE_BACKGROUND,
-		colors.status_bg);
-	write_ppm("clockpanel.ppm", false);
 }
 
 static void shot_printpanel(void) {
@@ -259,13 +226,34 @@ static void shot_terminal(const char *name, unsigned hue, bool mono) {
 	settings_defaults(&settings);
 }
 
-// The question after a new Display mode, over SET-UP's rows (setupflow.c).
+// The terminal's set-up frame (terminal_bios.c, B on SET-UP's page; bd o62.5)
+// at its Display tab, as the board shows it: the rows the firmware's own.
+static bios_t bios;
+
+static void open_bios(void) {
+	start_terminal(80);
+	for (unsigned i = 0; i < terminal_bios.n; ++i) { // as with nothing saved
+		const bios_widget_t *w = terminal_bios.widgets[i];
+		if (w->defaults && w->work) {
+			w->defaults(w->work);
+		}
+	}
+	bios_open(&bios, &terminal_bios, &(bios_host_t){.screen = &screen, .fg = PALETTE_TEXT,
+		.bg = PALETTE_BACKGROUND, .dim = PALETTE_DIM, .bar_fg = colors.status_fg, .bar_bg = colors.status_bg});
+	bios_input(&bios, '\t', 0); // the Display tab
+}
+
+static void shot_bios(void) {
+	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	open_bios();
+	write_ppm("terminal-setup-display.ppm", false);
+}
+
+// The question after a new Display mode, over the set-up frame's rows
+// (w_display.c, displayask.h).
 static void shot_display_prompt(void) {
 	raster_set_size(RASTER_WIDTH_800, RASTER_MAX_HEIGHT);
-	start_terminal(80);
-	for (unsigned r = 0; r < SETUP_ROWS; ++r) {
-		screen_clear_line(&screen, SETUP_TOP + r, PALETTE_TEXT, PALETTE_BACKGROUND);
-	}
+	open_bios();
 	displayask_t ask;
 	displayask_open(&ask, "800x600", "1024x600", 0);
 	displayask_poll(&ask, false, 8000);
@@ -455,8 +443,6 @@ int main(int argc, char **argv) {
 	out_dir = argv[1];
 	settings_defaults(&settings);
 	setup_rows_table();
-	settings_table("settings-panel.md", SETTINGS_PAGE_CLOCK);
-	video_rows_table();
 	settings_table("settings-printer.md", SETTINGS_PAGE_PRINTER);
 	settings_table("settings-telnet.md", SETTINGS_PAGE_TELNET);
 	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 80, "demo-1024-80.ppm");
@@ -468,8 +454,7 @@ int main(int argc, char **argv) {
 	shot_terminal("terminal-green.ppm", 1, true);
 	shot_terminal("terminal-amber.ppm", 2, true);
 	shot_setup();
-	shot_videopanel();
-	shot_clockpanel();
+	shot_bios();
 	shot_printpanel();
 	shot_telnetpanel();
 	shot_display_prompt();
