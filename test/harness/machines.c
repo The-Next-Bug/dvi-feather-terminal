@@ -91,50 +91,12 @@ static void trs80_pass(uint32_t max_us) {
 	trs80_picture_update();
 }
 
-static uint8_t trs80_flash[MODEL4_SETTINGS];
-// The platform's settings (the terminal's old record), which P's panel
-// changes: in use, and as saved; with the Serial port.
-static settings_t trs80_platform, trs80_platform_flash;
-
-static bool trs80_save(void) {
-	memcpy(trs80_flash, model4_settings, sizeof trs80_flash);
-	trs80_platform_flash = trs80_platform;
-	return true;
-}
-
-static bool trs80_platform_changed(void) {
-	return memcmp(&trs80_platform, &trs80_platform_flash, sizeof trs80_platform) != 0 ||
-		model4_settings[MODEL4_SERIAL] != trs80_flash[MODEL4_SERIAL];
-}
-
-static void trs80_platform_put_back(void) {
-	trs80_platform = trs80_platform_flash;
-	model4_settings[MODEL4_SERIAL] = trs80_flash[MODEL4_SERIAL];
-}
-
-static uint8_t trs80_box_bg(void) {
-	return settings_colors(&trs80_platform).status_bg;
-}
-
-static const model4_serial_program_t trs80_serial = {
-	.platform = &trs80_platform, .changed = trs80_changed, .box_bg = trs80_box_bg,
-};
-
-static const shell_panel_t *const trs80_panels[] = {&model4_serial_panel};
-
-// Clear all: the store and its old record.
-static void trs80_clear(void) {
-	harness_store_clear();
-	memset(trs80_flash, 0xff, sizeof trs80_flash);
-}
-
 // Its set-up (model4_bios.c) and the settings store, as main.c has them: read
-// at the start; the board's display as set there.
+// at the start; the board's display as set there. The old records (the
+// terminal's and its own) are not the harness's: a board with nothing saved
+// starts from the defaults (test_model4_bios has the carrying over).
 static bool trs80_power_on(bool new_board) {
-	settings_t terminal;
-	settings_defaults(&terminal);
 	if (new_board) {
-		memset(trs80_flash, 0xff, sizeof trs80_flash);
 		harness_store_clear();
 	}
 	// A new board in the script's mode, as the monitor had it.
@@ -144,33 +106,12 @@ static bool trs80_power_on(bool new_board) {
 		bios_display.display = mode;
 	}
 	model4_bios_changed = trs80_changed;
-	memcpy(model4_settings, trs80_flash, sizeof trs80_flash);
-	model4_settings_check();
-	memcpy(trs80_flash, model4_settings, sizeof trs80_flash); // checked: as a save would leave it
-	static bool platform_saved;
-	if (new_board || !platform_saved) {
-		trs80_platform_flash = terminal;
-		platform_saved = true;
-	}
-	trs80_platform = trs80_platform_flash;
-	model4_serial_init(&trs80_serial);
 	const bios_board_t *board = harness_bios_board();
 	board->video_mode(model4_display(bios_display.display));
 	board->colors(bios_display.colors, bios_display.palette);
 	board->status_line(bios_display.status_line);
 	return saved;
 }
-
-static const optionpanel_program_t trs80_options = {
-	.title = MODEL4_OPTIONS_TITLE,
-	.menu = MODEL4_OPTIONS_MENU,
-	.fields = model4_fields,
-	.n = MODEL4_OPTIONS,
-	.values = model4_settings,
-	.display = MODEL4_SETTINGS, // none: the Display is set-up's
-	.changed = trs80_changed,
-	.save = trs80_save,
-};
 
 // As its RAM is BOARD_TRS80_RAM_KB.
 #define TRS80_MACHINE(NAME, START) { \
@@ -181,17 +122,13 @@ static const optionpanel_program_t trs80_options = {
 	.start = START, \
 	.video = trs80_guest, \
 	.status = model4_status_shown, \
-	.options = &trs80_options, \
 	.page = &model4_keys_page, \
-	.panels = trs80_panels, \
-	.n_panels = 1, \
-	.changed = trs80_platform_changed, \
-	.put_back = trs80_platform_put_back, \
 	.power_on = trs80_power_on, \
-	.clear_settings = trs80_clear, \
+	.clear_settings = harness_store_clear, \
 	.bios = &model4_bios, \
 	.bios_in_menu = true, \
 	.bios_changed = trs80_changed, \
+	.bios_closed = trs80_changed, \
 	.run = trs80_pass, \
 	.key = trs80_key, \
 	.character = trs80_picture_char, \

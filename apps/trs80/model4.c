@@ -101,20 +101,6 @@ const drives_config_t model4_disks = {
 
 uint8_t model4_settings[MODEL4_SETTINGS] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
-static const settings_field_t serial_field = {"Serial port", 2, {MODEL4_SERIAL_RS232, MODEL4_SERIAL_PRINTER},
-	{"RS-232 (ports E8-EB)", "printer: IPP via Zimodem"}, SETTINGS_PAGE_NONE};
-// Only the Serial port is left in the old record (MODEL4_SERIAL); its other
-// entries are never read.
-const optionpanel_field_t model4_fields[MODEL4_SETTINGS] = {
-	[MODEL4_SERIAL] = {&serial_field, 0},
-};
-
-void model4_settings_check(void) {
-	if (!optionpanel_offered(&model4_fields[MODEL4_SERIAL], model4_settings[MODEL4_SERIAL])) {
-		model4_settings[MODEL4_SERIAL] = MODEL4_SERIAL_RS232;
-	}
-}
-
 uint8_t model4_display(uint8_t display) {
 	return display == SETTINGS_DISPLAY_720X400 ? SETTINGS_DISPLAY_720X480 : display;
 }
@@ -125,8 +111,12 @@ bool model4_status_shown(unsigned h, unsigned row_h) {
 
 static const model4_io_t *io; // model4_start's
 
+bool model4_printing(void) {
+	return bios_serial.mode == SETTINGS_LINE_MODEM && bios_serial.use == MODEL4_SERIAL_PRINTER;
+}
+
 void model4_apply(unsigned h, unsigned row_h) {
-	const bool printer = model4_settings[MODEL4_SERIAL] == MODEL4_SERIAL_PRINTER;
+	const bool printer = model4_printing();
 	trs80_set_serial(io && !printer ? io->serial : NULL);
 	trs80_set_printer(io && printer ? io->printer : NULL);
 	const uint8_t mhz = model4_bios_values.speed;

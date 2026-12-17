@@ -22,7 +22,7 @@ wait "Cass ?" 3000
 # LS-DOS in drive 0; F11 resets the machine
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 key end
 key return
 expect "Install the built-in disks"

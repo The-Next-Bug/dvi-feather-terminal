@@ -149,8 +149,9 @@ typedef struct {
 	void (*close)(void);
 } shell_page_t;
 
-// A panel of the program's own, from its menu (bd k3o.17), such as the
-// TRS-80's serial port and its WiFi modem: over the guest's rows, its box
+// A panel of the program's own, from its menu (bd k3o.17; the TRS-80's
+// serial port and WiFi modem were, until set-up's Line tab took them, bd
+// o62.8.4): over the guest's rows, its box
 // as tall as rows and ending above the status line. It decodes its own key
 // bytes (panelrows.h); what it changes the program keeps in the settings that
 // shell_config_t's changed and put_back are about, so that the menu's save
@@ -202,10 +203,9 @@ typedef struct {
 	const optionpanel_program_t *options;
 	const shell_page_t *page; // its page in the menu; NULL: none
 	// Its own panels, a menu line each, after the page's (n_panels at most
-	// SHELL_PANELS_MAX). Settings they change besides options' values (the
-	// platform's, shared with the other firmwares, bd k3o.17): whether they
-	// differ from what is saved, and as saved again (an answer No); options'
-	// save keeps them too. NULL: none.
+	// SHELL_PANELS_MAX). Settings they change besides options' values:
+	// whether they differ from what is saved, and as saved again (an answer
+	// No); options' save keeps them too. NULL: none.
 	const shell_panel_t *const *panels;
 	unsigned n_panels;
 	bool (*changed)(void);
@@ -220,9 +220,14 @@ typedef struct {
 	void (*logo_end)(void);
 	// Its set-up frame, opened by the escape in place of the menu (NULL:
 	// the menu); with bios_in_menu, by the menu's B instead, the menu
-	// staying for what has not moved to the frame yet (bd o62.8).
+	// staying for what the frame has not (the TRS-80's keyboard page, bd
+	// o62.8).
 	const bios_config_t *bios;
 	bool bios_in_menu;
+	// The frame closed, saved or not (its values as they are now in use):
+	// what the program takes from them only then, such as its serial line
+	// (NULL: nothing). Before the guest starts or goes on.
+	void (*bios_closed)(void);
 	// No settings were saved (the store held no record: system_start_t's
 	// bios_saved false; a new board, or Clear all): the frame opens before
 	// the guest starts, saying so, and the guest starts when it closes (bd

@@ -115,6 +115,7 @@ typedef struct {
 	void (*uncover)(void);
 	const bios_config_t *bios; // its set-up frame in place of the menu (shell_config_t's)
 	bool bios_in_menu;         // or the menu's B (shell_config_t's)
+	void (*bios_closed)(void); // the frame closed (shell_config_t's)
 	// The set-up frame's board changed the display (colors, status line):
 	// the machine's picture made again (NULL: nothing to do).
 	void (*bios_changed)(void);

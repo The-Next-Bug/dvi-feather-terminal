@@ -8,8 +8,8 @@ hardware flow control on most. What goes over it is the firmware's:
   connected to;
 - in CP/M mode, the Z80's [second serial port](../cpm/reference/ports.md#second-serial-port-02h-03h)
   (TTY2) and its [printer](../cpm/printing.md);
-- in the TRS-80, its RS-232 port or its printer, as its Serial port
-  setting says ([Serial port and printer](../trs80/serial.md));
+- in the TRS-80, its RS-232 port or its printer, as the line's use on
+  set-up's Line tab says ([Serial port and printer](../trs80/serial.md));
 - on a board wired for one, the [WiFi modem](wifi-modem.md), which then
   has the port to itself.
 

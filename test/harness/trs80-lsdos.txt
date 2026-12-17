@@ -17,7 +17,7 @@ key esc
 wait "Cass ?" 3000
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 key end
 key return
 expect "Install the built-in disks"
@@ -69,7 +69,7 @@ expect "Heads = 2   Density = DOUBLE"
 # tab's drive row
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 key home
 key down 2
 key left 2
@@ -88,7 +88,7 @@ key return
 run 3000
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 key home
 key down 2
 key right 2
@@ -119,7 +119,7 @@ wait "Backup complete" 120000
 run 1000
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 key home
 key down 2
 key left
@@ -145,7 +145,7 @@ wait "LSDOS631  12/13/91" 5000
 # Without a disk the ROM goes on to BASIC
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 key home
 key down
 key left

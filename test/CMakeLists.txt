@@ -167,11 +167,18 @@ add_custom_target(demobox_roms
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/rom_gen.py ${CMAKE_BINARY_DIR}/demobox-roms
   VERBATIM)
 add_dependencies(test_demobox demobox_roms)
+# The TRS-80's set-up config (apps/trs80/model4_bios.c, bd o62.8.4): its
+# line's uses, carried over from the old records. dvt_trs80 first, as in the
+# harness.
+unit_test(model4_bios dvt_trs80 dvt_trs80_disks dvt_ui)
+target_sources(test_model4_bios PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_bios.c)
+target_include_directories(test_model4_bios PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
 # The harness (test/harness, bd c0e.10.4): any machine in the shell run by a
 # script; its tests, and the command with the machines' own scripts.
 add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_bios.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
@@ -195,6 +202,8 @@ target_link_libraries(harness harness_lib)
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
+# Its Line tab (bd o62.8.4): the RS-232 port and the printer.
+add_test(NAME harness_trs80_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-line.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal_storage COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-storage.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-line.txt ${CMAKE_BINARY_DIR}/harness-out)

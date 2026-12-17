@@ -25,7 +25,7 @@ absent " M  pick ROM files"
 # The ROM copied from a stick by set-up's Storage tab (ROMs from a USB
 # stick); its ROM row finds it, and leaving set-up the machine starts
 key b
-key tab 3
+key tab 4
 expect "The Model 4's ROM        [MODEL4.ROM] missing"
 stick TEST.ROM=ROMS/MODEL4.ROM
 key end
@@ -69,7 +69,7 @@ shot trs80-menu
 absent " D  the disks"
 absent " M  the ROMs"
 key b
-key tab 3
+key tab 4
 expect "Set                      [no sets]"
 key end
 key return
@@ -164,34 +164,15 @@ absent "TRS-80 set-up"
 run 100
 shot trs80-white-to-green
 
-# P: the serial port and printer, not moved to set-up yet (bd o62.8.4);
-# asked about on the menu's way out
+# The serial line is set-up's Line tab's (bd o62.8.4, trs80-line.txt): the
+# menu has no panels of its own for it, nor its own save
 hold ctrl+alt+del 2100
-key p
-expect "TRS-80  Serial port and printer"
-expect "Ports E8h-EBh; the rate and framing"
-expect "Last print job: none since power-on"
-key right
-expect "Port F8h prints through a Zimodem"
-key return
-expect "A printer needs a target: host:port/path"
-key down 7
-type "printer:631/ipp/print"
-key return
-absent "TRS-80  Serial port and printer"
-expect "F10 or S  save the settings: not saved yet"
-key esc
-expect "Save the changes? Y / N, Esc: back"
-key n
-run 100
-key f12
-absent "not saved yet"
-key p
-expect "Ports E8h-EBh; the rate and framing"
-expect "(none)"
+absent " P  the serial port"
+absent " N  the WiFi modem"
+absent " F10 or S"
+expect " K  "
 key esc
 run 200
-expect "The machine stands still"
 
 # A display mode, picked by Left and Right, shown by Return, is kept only by
 # a key

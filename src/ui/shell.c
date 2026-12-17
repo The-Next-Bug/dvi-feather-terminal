@@ -838,6 +838,9 @@ static void bios_first(void) {
 }
 
 static void bios_event(bios_event_t e) {
+	if ((e == BIOS_EVENT_CLOSE || e == BIOS_EVENT_RESET || e == BIOS_EVENT_COLD_BOOT) && cfg->bios_closed) {
+		cfg->bios_closed();
+	}
 	if ((e == BIOS_EVENT_CLOSE || e == BIOS_EVENT_RESET || e == BIOS_EVENT_COLD_BOOT) && !started) {
 		// Set-up before the guest started (the first one, or from the ROMs'
 		// screen) is over: the guest starts as from power-on, or the ROMs'

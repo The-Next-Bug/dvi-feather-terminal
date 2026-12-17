@@ -43,7 +43,7 @@ A tab with nothing on it for the firmware or the board is left out.
 | Main | the firmware, its version and board; the date and time; a summary of the hardware found |
 | Display | the [display mode](displays.md#changing-the-display-mode), the colors and palette, [blank after](displays.md#screen-blanking), the status line: shown, hidden, or one of the firmware's debug lines |
 | Clock & Sound | the date and time, set at once (the clock chip too, where the board has one), and the status line's clock: 24 h, 12 h or off, the seconds, the date. On a board with a DAC, the bell's level, the sound chip's, whether the DAC is fitted, and the sound chip's stereo layout; a new level beeps |
-| Line | the serial line, the WiFi modem and the printer; not in the TRS-80 yet (see [below](#the-line-tab)) |
+| Line | the serial line, the WiFi modem and the printer (see [below](#the-line-tab)) |
 | Storage | a machine's drives, its ROMs and sets of them, the disks on the card and the card itself ([the drives panel](drives.md) and [the ROM panel](roms.md) in one); see [below](#the-storage-tab) |
 | Machine | the firmware's own settings |
 | Diagnostics | the USB log (`USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log)), the hardware found |
@@ -54,9 +54,9 @@ A tab with nothing on it for the firmware or the board is left out.
 The serial line as one chain: what is on the port, how the line runs, and
 what the machine does with it. The terminal has it
 ([its uses](../terminal/setup.md#the-line-tab): the terminal's host, or in
-CP/M mode TTY2's serial port and printer), and keyview (the set-up test bed,
-with two demo uses); the TRS-80 still sets the line on its own
-[P and N panels](../trs80/serial.md) until it moves to it.
+CP/M mode TTY2's serial port and printer), the TRS-80 ([its
+uses](../trs80/serial.md#the-line-tab): its RS-232 port or its printer), and
+keyview (the set-up test bed, with two demo uses).
 
 | Row | |
 |---|---|
@@ -75,7 +75,7 @@ is each machine's own.
 
 Return on **WiFi network** opens the managed modem's sub-page (the
 frankless; the [WiFi modem](../terminal/wifi-modem.md)'s network and jobs,
-which the TRS-80 still has on its Modem panel). The firmware keeps the network for the module and
+the TRS-80's too). The firmware keeps the network for the module and
 gives it to it at each start; the actions below act at once, by the network
 as edited, saved or not: **F10** keeps it, and leaving without saving gives
 the module the saved one again. keyview does not start the modem: there the

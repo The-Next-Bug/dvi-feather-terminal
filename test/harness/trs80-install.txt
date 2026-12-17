@@ -15,7 +15,7 @@ absent " M  pick ROM files"
 key b
 # Nothing saved on a new board: set-up says so (bd o62.7.4)
 expect "No settings saved yet"
-key tab 3
+key tab 4
 expect "The Model 4's ROM        [MODEL4.ROM] missing"
 key end
 key return

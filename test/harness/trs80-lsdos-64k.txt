@@ -12,7 +12,7 @@ key esc
 wait "Cass ?" 3000
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 key end
 key return
 expect "Install the built-in disks"

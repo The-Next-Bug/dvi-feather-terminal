@@ -1,13 +1,13 @@
-// The board's serial line for the TRS-80 (bd k3o.17, k3o.18), as its Serial
-// port setting has it (model4.h): the RS-232 port on the terminal UART, at
-// the rates the program sets, or the printer, through a Zimodem on that line
-// (src/printer's print jobs, as the terminal's printer_glue.c has them for
-// the CP/M machine's TTY2). The line starts as the terminal's settings have
-// it (its rate, flow control and Port); the printer's target, kind and idle
-// time are the terminal's too (its SET-UP's Printer panel), and P's panel
-// (model4_serial.c) changes them. With the Port the WiFi modem, the line
-// stays at the modem's rate whatever the program sets, and while the modem
-// starts or is flashed (wifimodem.h) the line is its own.
+// The board's serial line for the TRS-80 (bd k3o.17, k3o.18), as set-up's
+// Line tab has it (bd o62.8.4; its use, model4_printing): the RS-232 port on
+// the terminal UART, at the rates the program sets, or the printer, through a
+// Zimodem on that line (src/printer's print jobs, as the terminal's
+// printer_glue.c has them for the CP/M machine's TTY2). The line starts as
+// the platform's settings have it (its rate, framing, flow control and Port);
+// the printer's target, kind and idle time are the platform's too. With the
+// managed WiFi modem (Port WIFI), the line stays at the modem's rate whatever
+// the program sets, and while the modem starts or is flashed (wifimodem.h)
+// the line is its own.
 //
 // Cold (in flash, ld/): it runs from the main loop and the Z80's ports, at
 // the line's rate at most, never on core 1 or while the flash is written.
@@ -108,9 +108,9 @@ static bool line_changed(void) {
 	return a->baud != b->baud || a->framing != b->framing || a->flow != b->flow || a->port != b->port;
 }
 
-void serial_glue_apply(uint8_t use) {
+void serial_glue_apply(bool printer) {
 	printjob_config_t cfg = {
-		.kind = use == MODEL4_SERIAL_PRINTER ? PRINTJOB_IPP : PRINTJOB_OFF,
+		.kind = printer ? PRINTJOB_IPP : PRINTJOB_OFF,
 		.text = terminal->printer_text != 0,
 		.idle_s = terminal->printer_idle,
 	};
@@ -133,7 +133,8 @@ void serial_glue_poll(void) {
 	}
 }
 
-const char *serial_glue_last_job(void) {
+// How the last print job went: NULL, none yet.
+static const char *last_job(void) {
 	static char text[64];
 	if (!job.jobs) {
 		return NULL;
@@ -147,7 +148,7 @@ const char *serial_glue_last_job(void) {
 }
 
 bool serial_glue_print_job(char *text, size_t n) {
-	const char *last = serial_glue_last_job();
+	const char *last = last_job();
 	snprintf(text, n, "%s", last ? last : "");
 	return last != NULL;
 }

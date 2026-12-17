@@ -13,7 +13,7 @@ key b
 # Nothing saved on a new board: set-up says so
 expect "No settings saved yet"
 shot trs80-setup-first
-key tab 3
+key tab 4
 key end
 key return
 expect "Install the built-in disks"
@@ -62,16 +62,19 @@ run 200
 absent "TRS-80 set-up"
 key f12
 expect "The machine stands still"
-key p
-expect "TRS-80  Serial port and printer"
+key b
+key tab 3
+expect "Use                      [RS-232 (ports E8h-EBh)]"
 shot trs80-serial
 key esc
 run 200
+absent "TRS-80 set-up"
 
 # The set GAMES: LDOS in drive 0 instead of LS-DOS, GAMES in drive 1; the
 # menu's W resets the machine
+key f12
 key b
-key tab 3
+key tab 4
 key home
 key right
 expect "Set                      [GAMES] *"

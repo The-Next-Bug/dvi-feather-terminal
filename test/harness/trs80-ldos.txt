@@ -15,7 +15,7 @@ key esc
 wait "Cass ?" 3000
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 expect "Drives and ROMs"
 key end
 key return
@@ -81,7 +81,7 @@ run 1000
 # menu's W resets the machine
 hold ctrl+alt+del 2100
 key b
-key tab 3
+key tab 4
 key home
 key down 2
 key left

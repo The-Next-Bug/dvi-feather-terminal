@@ -1,0 +1,105 @@
+# The TRS-80's serial line on set-up's Line tab (bd o62.8.4), on the
+# frankless (the managed WiFi modem), opened from the ROMs' screen of a new
+# card (the machine is not needed): on the serial port only the RS-232 use
+# is offered; on the WiFi modem the printer, with its rows; left unsaved it
+# goes back, saved (a new mode restarts the board) the use comes back from
+# the TRS-80's own section, the line from the LINE section.
+machine trs80
+board frankless
+card
+
+key return
+expect "The machine cannot start without its ROMs."
+key b
+expect "TRS-80 set-up"
+key tab 3
+expect " Line "
+expect "Serial line"
+
+# A serial port: the line's rows and the RS-232 use
+expect "Mode                     [serial port]"
+expect "Baud rate                [115200]"
+expect "Data/parity/stop         [8N1]"
+expect "Flow control             [none]"
+expect "Use                      [RS-232 (ports E8h-EBh)]"
+expect "The RS-232 board (ports E8h-EBh), at the rate above"
+absent "Modem  "
+absent "IPP sends"
+shot trs80-line-serial
+key down 4
+expect "Use                      [RS-232 (ports E8h-EBh)]"
+key right
+# the printer needs the modem: not offered
+expect "Use                      [RS-232 (ports E8h-EBh)]"
+absent "IPP sends"
+
+# The WiFi modem: managed on this board, the line fixed; the printer now
+key home
+key right
+expect "Mode                     [WiFi modem]"
+expect "Modem                    [managed]"
+expect "Baud rate                921600 (managed modem)"
+expect "WiFi network             >"
+expect "Use                      [RS-232 (ports E8h-EBh)]"
+key end
+expect "What the machine puts"
+key right
+expect "Use                      [printer (port F8h)]"
+expect "The printer port (F8h), printed through the modem's"
+expect "IPP sends                [text (AT+PRINTA)]"
+expect "Job ends after           [30 s idle]"
+expect "Printer                  []"
+expect "Last job                 1234 bytes, printed"
+key down 3
+type "printer:631/ipp/print"
+expect "Printer                  [printer:631/ipp/print_]"
+shot trs80-line-printer
+
+# Left without saving: all of it goes back
+key esc
+expect "Save the changes? Y / N, Esc: back"
+key n
+absent "TRS-80 set-up"
+expect "The machine cannot start without its ROMs."
+key b
+key tab 3
+expect "Mode                     [serial port]"
+expect "Use                      [RS-232 (ports E8h-EBh)]"
+
+# Saved: the new mode restarts the board
+key right
+key end
+key right
+expect "Use                      [printer (port F8h)]"
+key down 3
+type "printer:631/ipp/print"
+key f10
+run 100
+expect "The machine starts in"
+
+# After the restart: the use, the mode and the printer as saved
+key return
+expect "The machine cannot start without its ROMs."
+key b
+expect "TRS-80 set-up"
+absent "No settings saved yet"
+key tab 3
+expect "Mode                     [WiFi modem]"
+expect "Modem                    [managed]"
+expect "Use                      [printer (port F8h)]"
+expect "Printer                  [printer:631/ipp/print]"
+
+# Back to the RS-232 use, saved without a restart (the mode is the same)
+key end
+key up 3
+key left
+expect "Use                      [RS-232 (ports E8h-EBh)]"
+absent "IPP sends"
+key f10
+absent "TRS-80 set-up"
+expect "The machine cannot start without its ROMs."
+key b
+key tab 3
+expect "Use                      [RS-232 (ports E8h-EBh)]"
+key esc
+absent "TRS-80 set-up"

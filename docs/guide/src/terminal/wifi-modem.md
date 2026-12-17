@@ -17,8 +17,8 @@ The module, its wiring and its Zimodem build are on the platform's
 [WiFi modem](../platform/wifi-modem.md) page; this page is what the
 terminal does with it. The terminal's network and the modem's work are
 on set-up's Line tab, its [WiFi network](../platform/setup.md#the-wifi-network)
-page. The TRS-80 has the same start-up and a Modem panel
-(**N** in its menu: [its serial port](../trs80/serial.md#the-wifi-modem)).
+page. The TRS-80 has the same start-up and the same page
+([its serial port](../trs80/serial.md#the-wifi-modem)).
 
 *Sources: `src/modem/modem.c` (the start-up), `src/modem/carrier.c` (DCD
 and DTR), `src/bios-ui/w_line.c` (the Line tab and its WiFi network
