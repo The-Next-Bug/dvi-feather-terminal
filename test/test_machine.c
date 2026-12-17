@@ -817,7 +817,7 @@ static void test_start_format(void) {
 	machine_init(&host_platform);
 	start_screen(0);
 	CHECK(boot_has("RAM, 64 MB, no FAT file system on it"));
-	CHECK(boot_has("No FAT file system on the card: F12, D, F formats it"));
+	CHECK(boot_has("No FAT file system on the card: F12, B: Storage, The card formats it"));
 	CHECK(!cpmboot_poll('\r', 0) && !cpmboot_poll(CPMBOOT_NO_KEY, CPMBOOT_WAIT_MS)); // nothing to boot
 	CHECK_EQ(screen_len, 0);
 	drivepanel_t *p = &card_panel;
@@ -856,7 +856,7 @@ static void test_start_format(void) {
 	CHECK(panel_row_has(p, 1, "No disks on the card: I installs the built-in ones"));
 	cpmboot_show(5000); // SET-UP closes
 	CHECK(boot_has("RAM, 64 MB, FAT16"));
-	CHECK(boot_has("No disks on the card: F12, D, I installs the built-in ones"));
+	CHECK(boot_has("No disks on the card: F12, B: Storage, The card installs the built-in ones"));
 
 	// Formatted again with disks on it: they are gone, and so is drive A
 	// and what ran from it.
@@ -874,7 +874,7 @@ static void test_start_format(void) {
 	CHECK(!fat_file_exists("/DISKS80/CPM22.DSK"));
 	clear_screen();
 	cpmboot_stopped("The card or its disks changed");
-	CHECK(strstr(screen, "*** The card or its disks changed\r\n    No disks on the card: F12, D, I") != NULL);
+	CHECK(strstr(screen, "*** The card or its disks changed\r\n    No disks on the card: F12, B: Storage, The card") != NULL);
 	CHECK(strstr(screen, "F11 resets the machine, F12 is SET-UP\r\n") != NULL);
 	CHECK(lines_fit());
 }
@@ -908,7 +908,7 @@ static void test_start_late_card(void) {
 	drivepanel_look_again(&card_panel);
 	CHECK(panel_row_has(&card_panel, CARD_MESSAGE, "SD card: RAM, 64 MB, FAT32"));
 	cpmboot_show(5000);
-	CHECK(boot_has("RAM, 64 MB, FAT32") && boot_has("No disks on the card: F12, D, I"));
+	CHECK(boot_has("RAM, 64 MB, FAT32") && boot_has("No disks on the card: F12, B: Storage, The card"));
 
 	// One that answers but cannot be read is not to be formatted.
 	drives_unmount_all();
@@ -939,7 +939,7 @@ static void test_start_fresh_card(void) {
 	machine_init(&host_platform);
 	start_screen(0);
 	CHECK(boot_has("RAM, 64 MB, FAT32"));
-	CHECK(boot_has("No disks on the card: F12, D, I installs the built-in ones (CP/M and more)"));
+	CHECK(boot_has("No disks on the card: F12, B: Storage, The card installs the built-in ones"));
 
 	clear_screen();
 	busies = 0;
@@ -1180,10 +1180,10 @@ static void test_start_boot(void) {
 	boot_config.crash = "PANIC test";
 	cpmboot_show(0);
 	boot_config.crash = NULL;
-	CHECK(boot_has("No disk in drive A: F12, D mounts one") && boot_has("The last run ended with: PANIC test"));
+	CHECK(boot_has("No disk in drive A: F12, B: Storage mounts one") && boot_has("The last run ended with: PANIC test"));
 	clear_screen();
 	cpmboot_stopped("System halted");
-	CHECK(strstr(screen, "*** System halted\r\n    No disk in drive A: F12, D mounts one\r\n    F11 resets") != NULL);
+	CHECK(strstr(screen, "*** System halted\r\n    No disk in drive A: F12, B: Storage mounts one\r\n    F11 resets") != NULL);
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
 	clear_screen();
 	cpmboot_stopped("System halted");

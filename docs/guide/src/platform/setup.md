@@ -43,10 +43,39 @@ A tab with nothing on it for the firmware or the board is left out.
 | Main | the firmware, its version and board; the date and time; a summary of the hardware found |
 | Display | the [display mode](displays.md#changing-the-display-mode), the colors and palette, [blank after](displays.md#screen-blanking), the status line: shown, hidden, or one of the firmware's debug lines |
 | Clock & Sound | the date and time, set at once (the clock chip too, where the board has one), and the status line's clock: 24 h, 12 h or off, the seconds, the date. On a board with a DAC, the bell's level, the sound chip's, whether the DAC is fitted, and the sound chip's stereo layout; a new level beeps |
-| Storage | a machine's drives, its ROMs and sets of them ([the drives panel](drives.md) and [the ROM panel](roms.md) in one) |
+| Storage | a machine's drives, its ROMs and sets of them, the disks on the card and the card itself ([the drives panel](drives.md) and [the ROM panel](roms.md) in one); see [below](#the-storage-tab) |
 | Machine | the firmware's own settings |
 | Diagnostics | the USB log (`USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log)), the hardware found |
 | Exit | save and leave, leave without saving, the defaults, restart the board, **Clear all saved settings**, [update the firmware](firmware-update.md) |
+
+## The Storage tab
+
+The jobs of [the drives panel](drives.md), on rows. The terminal has it in
+CP/M mode only, and the Z80 CP/M machine's drives are changed only here; the
+TRS-80 has the drives panel in its menu as well.
+
+| Row | |
+|---|---|
+| Set | the [drive sets](drives.md#drive-sets) on the card: Left and Right pick one, Return puts it in. Once the drives are changed it says `modified`, and Return saves them over it, after **Y** |
+| Drive A, B, ... | each drive's disk: Left and Right pick one of the images on the card it takes, or `none`. A `*` marks a pick not in yet |
+| ROM | a machine with ROMs only: each slot's file (see [ROMs](roms.md)) |
+| Save as new set | type a name (up to 8 letters and digits), Return; it asks before replacing a set of that name |
+| Remove the set | the set shown off the card, after **Y**; its disks stay |
+| Disks on the card > | **Disk** (Left and Right pick one; the drive it is in is shown), its format, **Rename to** (type the new name, Return), **Delete it** (after **Y**; a drive it is in is left empty), **Write protection** (the TRS-80's DMK images only), **Blank disk's format** and **New blank disk** (type a name, Return) |
+| ROMs from a USB stick > | a machine with ROMs only: ROM files copied from a stick to the card |
+| The card > | **SD card** (what was found), **Install the built-in disks** (those on the card already are kept), **Format the card** (after **Y**: everything on it goes; see [Formatting the card](drives.md#formatting-the-card-f)), **Look at the card again** (after a card was put in or changed) |
+
+**Return** on a Set, Drive or ROM row, or **F10**, puts every pick in.
+Leaving with **Esc** asks first, and **N** puts the picks back as they were.
+What is done on the card is done at once and stays, saved or not: disks
+made, renamed, deleted or write-protected, the built-in disks installed, the
+card formatted, sets saved or removed.
+
+A system finds a changed floppy the next time it looks, as with a real one.
+The machine starts again when set-up closes after what it cannot have
+changed under it: the card formatted, the card looked at again (on the
+TRS-80 only with a disk in a fixed drive), a fixed drive's disk changed on a
+machine with one. New ROMs boot it cold.
 
 ## Saving
 

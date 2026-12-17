@@ -273,10 +273,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the old one-page layout byte for byte (older firmware reads it); text
   blocks (printer target, telnet host/type) sit at the page's end; page 1
   (WIFI_MODEM builds, 512-byte record) holds the network and SSH texts.
-  SET-UP's main rows: `SETTINGS_MAIN_FIELDS` (12 + WIFI_MODEM) via
-  settings.c's `main_rows`; other fields live on panels
-  (`settings_field_t.page`). `SETUP_ROWS` must hold the highest panel (the
-  Modem panel, 20 rows: exactly full).
+  SET-UP's main rows are the line's: `SETTINGS_MAIN_FIELDS` (3 + WIFI_MODEM)
+  via settings.c's `main_rows`; other fields live on panels or are the
+  set-up frame's (`settings_field_t.page`, SETTINGS_PAGE_BIOS); a choice
+  list both show is a `SETTINGS_CHOICES_*` macro in settings.h. The
+  terminal's moved rows are read from the DVTB store at start
+  (`terminal_bios_to_settings`): their bytes in this record are no longer
+  read. `SETUP_ROWS` must hold the highest panel (the Modem panel).
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
   settings 0x3f7000-0x3fefff (`NVFLASH_PAIR_*` in nvflash.h: a pair of
@@ -436,21 +439,25 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **SET-UP's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
   opening, closing, saving, restarting, the demo, and a table of panels
   (`setupflow_panel_t`), one open at a time, their states in a union: keep
-  nothing in a panel's state that is needed while it is closed.
-  A new Display (the Video panel only) is tried without a restart (`video_set_mode`;
-  bios-ui's `displayask.c`, shared with optionpanel and the Display widget, asks): `term_show_columns` shows 80
-  of 132 columns meanwhile without clearing. `display_was` is only read at the
-  start, for older firmware's records.
+  nothing in a panel's state that is needed while it is closed. B hosts the
+  set-up frame (`SETUPFLOW_BIOS`, bd o62.5) over every row but the status
+  line, its keys queued for the main loop; the terminal's widgets are
+  `apps/terminal/terminal_bios.c` (the platform's, Storage in CP/M mode,
+  and its own on the Machine tab). A new Display is the Display widget's,
+  shown at once (`video_set_mode`; bios-ui's `displayask.c` asks):
+  `term_show_columns` shows 80 of 132 columns meanwhile without clearing,
+  and setupflow sets the width when the frame closes.
   `setup_glue.c` is only the board behind `setupflow_config_t`;
   `apps/terminal/modem_glue.c` has the Modem panel. Keys arrive inside the
   USB stack: an action that is slow or touches the card, flash or RTC goes
   in the panel's `later`.
 - **CP/M's start and stops** (`src/ui/cpmboot.c`, bd c0e.12.7, .8; portable, cold):
   the start screen boots from A, or says what is missing; there is no monitor
-  or menu: the disks are the Drives panel's (`cpm_drivepanel`), the reset F11's
-  and SET-UP's W, a stop only a notice on the console. The hardware's rows
-  (`hwlist.h`) are the program's: `hardware_row` (HWINFO's records;
-  SET-UP's H too), `shell_board.c`'s and the shell's machine rows.
+  or menu: the disks are set-up's Storage tab's (`cpm_drivepanel` given to
+  `bios_storage_init`), the reset F11's and the Machine tab's, a stop only a
+  notice on the console. The hardware's rows (`hwlist.h`) are the program's:
+  `hardware_row` (HWINFO's records; set-up's hardware list too),
+  `shell_board.c`'s and the shell's machine rows.
 - **Host harness** (`test/harness`, bd c0e.10.4): runs a machine in the
   real shell from a script (keys, card, stick, simulated time), checks
   text and sound (tones, silence, WAVs) and writes the picture the output
@@ -467,7 +474,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
   `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into
-  flash and installed to the card by the Drives panel's I (`cpminstall.c`; starter sets CPM22,
+  flash and installed to the card by the Storage tab's "The card" (`cpminstall.c`; starter sets CPM22,
   CPM3, MPM, WS4). Details: `src/machine/cpm/README.md` and the guide's
   `hacking/building.md#the-cpm-disks`. CP/M 3's BIOS common part must
   stay <= 0300H or GENCPM takes a page off the TPA. MP/M II's XIOS common
@@ -505,13 +512,14 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-14) | `__end__` | Headroom |
+| Build (2026-12-17, set-up frame in the terminal) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007bbc0 | ~15 KB |
-| feather-rp2350-hstx | 0x2007bbe8 | ~15 KB |
-| feather-rp2350-hstx-adalogger | 0x2007c578 | ~12.6 KB (the tightest) |
-| feather-rp2350-hstx-psram | 0x2006418c | ~109 KB |
-| frankless | 0x200689b8 | ~91 KB |
+| pico2-dvi-sock | 0x2007e304 | ~5.4 KB |
+| feather-rp2350-hstx-adalogger | 0x2007ecac | ~2.9 KB (the tightest; bd o62.5.6) |
+| frankless | 0x2006b194 | ~82 KB |
+
+(feather-rp2350-hstx sits with the Sock, the PSRAM Feathers far below; not
+rebuilt for this table.)
 
 That is the terminal; `trs80` ends at 0x20079e4c (Sock) to 0x2007d278
 (frankless, with the WiFi modem), 10-20 KB below the limit with its 128 KB

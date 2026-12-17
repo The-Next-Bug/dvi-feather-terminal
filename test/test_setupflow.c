@@ -5,9 +5,6 @@
 
 #include <string.h>
 
-#include "diskio_ram.h"
-#include "drives.h"
-#include "ff.h"
 #include "palette.h"
 #include "setupflow.h"
 #include "test.h"
@@ -24,7 +21,7 @@ static bool chip_attached, store_fails;
 static unsigned restarts, stores, applies, closes, modem_runs, modem_unsaved;
 static unsigned bios_saves, bios_closes, clears;
 static bool rows_back_at_close; // what the frame covered was back when bios_closed came
-static bool closed_reset, closed_changed, closed_restart;
+static bool closed_reset;
 
 static uint32_t clock_ms(void) {
 	return now;
@@ -153,16 +150,12 @@ static const setupflow_config_t config = {
 	.sound_read = chip_read, .modem = &modem, .modem_open = modem_open, .modem_unsaved = modem_left_unsaved,
 	.bios = &test_bios, .bios_closed = bios_closed, .clear_settings = clear_settings,
 };
-static void closed(bool reset, bool changed, bool disks_gone) {
+static void closed(bool reset) {
 	++closes;
 	closed_reset = reset;
-	closed_changed = changed;
-	closed_restart = disks_gone;
 }
 
-static const drivepanel_program_t drives_text = {.drives_title = "The drives", .disks_title = "The disks",
-	.no_disks = "None yet: N makes one"};
-static const setupflow_machine_t machine = {.drives = &drives_text, .closed = closed};
+static const setupflow_machine_t machine = {.closed = closed};
 
 static void start(const setupflow_machine_t *m) {
 	settings_defaults(&settings);
@@ -283,29 +276,19 @@ static void test_leaving(void) {
 	CHECK(!setupflow.active);
 	CHECK_EQ(settings.newline, 1);
 
-	// W, in CP/M mode.
+	// In CP/M mode the machine is told, without a reset (that is the set-up
+	// frame's now).
 	for (unsigned yes = 0; yes < 2; ++yes) {
 		start(&machine);
 		key(CHANGE);
-		key("w");
+		key("\x1b");
 		CHECK(setupflow.active && shows("Save the changes?"));
 		key(yes ? "y" : "n");
 		CHECK(!setupflow.active);
 		CHECK_EQ(stores, yes);
 		CHECK_EQ(closes, 1);
-		CHECK(closed_reset);
+		CHECK(!closed_reset);
 	}
-	// Not after a save that failed on the way there.
-	start(&machine);
-	key(CHANGE);
-	key("w");
-	store_fails = true;
-	key("y");
-	CHECK(shows("Saving to flash failed") && shows("Not saved yet"));
-	store_fails = false;
-	key("s");
-	CHECK_EQ(closes, 1);
-	CHECK(!closed_reset);
 }
 
 static void test_save_fails(void) {
@@ -528,49 +511,12 @@ static void test_machine(void) {
 	start(&machine);
 	key("n"); // telnet is terminal mode's
 	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
-	key("\x1b");
-	CHECK_EQ(closes, 1);
-	CHECK(!closed_reset && !closed_changed && !closed_restart);
-	start(&machine);
+	key("d"); // the drives and the reset are the set-up frame's
 	key("w");
-	CHECK_EQ(closes, 1);
-	CHECK(closed_reset && !closed_changed && !closed_restart);
-
-	static const drives_geometry_t geometry[] = {DRIVES_GEOMETRY("360 KB floppy", "360", 40, 2, 9, 512, 1, true)};
-	static const drives_slot_t slots[] = {{"A", DRIVES_TAKES(1), .unit = 0}};
-	static const drives_config_t disks = {.dir = "/PC", .ext = "IMG", .drives = 1, .formats = 1, .blank = 0xf6,
-		.geometry = geometry, .slots = slots};
-	static FATFS fs;
-	static uint8_t buf[4096];
-	diskio_ram_init(64u * 1024 * 1024 / 512);
-	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
-	CHECK_EQ(f_mkfs("", &opt, buf, sizeof buf), FR_OK);
-	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
-	drives_init(&disks);
-	CHECK_EQ(drives_create("DOS", 1, buf, sizeof buf, NULL, NULL), DRIVES_OK);
-	start(&machine);
-	key("d");
-	CHECK(shows("The drives"));
+	CHECK(setupflow.active && setupflow.panel == SETUPFLOW_MAIN);
 	key("\x1b");
-	CHECK_EQ(setupflow.panel, SETUPFLOW_MAIN);
-	key("d");
-	key("\x1b[C"); // DOS in A
-	keys("\r");
-	CHECK(drives_name(0) == NULL); // not from inside the USB stack
-	setupflow_poll();
-	CHECK(drives_name(0) && strcmp(drives_name(0), "DOS") == 0);
-	setupflow_setup_key();
-	setupflow_poll();
 	CHECK_EQ(closes, 1);
-	CHECK(!closed_reset && closed_changed && !closed_restart);
-	// Forgotten by the next time.
-	setupflow_open(false);
-	key("\x1b");
-	CHECK_EQ(closes, 2);
-	CHECK(!closed_changed);
-	drives_unmount_all();
-	f_unmount("");
-	diskio_ram_free();
+	CHECK(!closed_reset);
 }
 
 int main(void) {

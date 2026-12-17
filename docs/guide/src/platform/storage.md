@@ -29,8 +29,9 @@ What the firmwares keep on the card:
 was taken out or put in. One taken out, or put back, while a machine runs
 can lead to unexpected results: lost writes, errors on its drives, and with
 another card in its place damaged files. With the machine's system idle and
-nothing being written, **C** in the [drives panel](drives.md) looks at the
-card again.
+nothing being written, **C** in the [drives panel](drives.md), or **Look at
+the card again** on [set-up's Storage tab](setup.md#the-storage-tab), looks
+at the card again.
 
 ## USB sticks
 

@@ -18,17 +18,15 @@ static bios_board_t bios_board_info;
 
 static_assert(PRINTPANEL_ROWS <= SETUP_ROWS, "the Printer panel fits SET-UP's rows");
 static_assert(TELNETPANEL_ROWS <= SETUP_ROWS, "the Telnet panel fits SET-UP's rows");
-static_assert(DRIVEPANEL_ROWS <= SETUP_ROWS, "the Drives panel fits SET-UP's rows");
 static_assert(BIOS_ROWS == SCREEN_ROWS - 1, "the frame covers every row but the status line");
 
 static_assert(SETUP_NONE == 0 && SETUP_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 static_assert(PRINTPANEL_NONE == 0 && PRINTPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 static_assert(TELNETPANEL_NONE == 0 && TELNETPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
-static_assert(DRIVEPANEL_NONE == 0 && DRIVEPANEL_REDRAW == SETUPFLOW_REDRAW, "setupflow_panel_t's actions");
 
 #define LATER(action) (1u << (action))
 #define ALL_LATER 0xffffffffu
-static_assert(SETUP_HOST < 32 && DRIVEPANEL_LOOK_AGAIN < 32, "the actions fit setupflow_panel_t's later");
+static_assert(SETUP_HOST < 32, "the actions fit setupflow_panel_t's later");
 
 static const setupflow_panel_t *panel_of(setupflow_id_t id);
 
@@ -177,7 +175,6 @@ void setupflow_open(bool from_host) {
 	setupflow.active = true;
 	setupflow.from_host = from_host;
 	setupflow.leave = false;
-	setupflow.drives_changed = setupflow.drives_restart = false;
 	setupflow.saved_cursor = c->screen->cursor_visible;
 	cover();
 }
@@ -203,7 +200,7 @@ static void leave(bool apply, bool reset) {
 		}
 	}
 	if (setupflow.machine) {
-		setupflow.machine->closed(reset, setupflow.drives_changed, setupflow.drives_restart);
+		setupflow.machine->closed(reset);
 	}
 }
 
@@ -251,7 +248,6 @@ static bool save_and_leave(void) {
 	const setupflow_config_t *c = setupflow.config;
 	settings_t *v = &setupflow.ui.values;
 	const bool restarts = setup_restarts(&setupflow.ui); // from a clean power-on (the WiFi modem: bd xir.17.3)
-	const bool reset = setupflow.ui.leaving == SETUP_RESET;
 	setupflow.ui.leaving = SETUP_CANCEL;
 	// The erase holds core 0 for tens of ms: say so first.
 	setupflow_main("Saving...");
@@ -265,7 +261,7 @@ static bool save_and_leave(void) {
 		restart();
 		return false;
 	}
-	leave(true, reset);
+	leave(true, false);
 	return true;
 }
 
@@ -365,38 +361,6 @@ static void telnet_run(int action) {
 	} else {
 		leave_telnet(NULL);
 	}
-}
-
-// ---- the Drives panel
-
-static void drives_draw(screen_t *s, unsigned top, uint8_t fg, uint8_t bg, uint8_t border) {
-	drivepanel_draw(&setupflow.drives, s, top, fg, bg, border);
-}
-
-static int drives_input(uint8_t c, uint32_t now_ms) {
-	return drivepanel_input(&setupflow.drives, c, now_ms);
-}
-
-static int drives_tick(uint32_t now_ms) {
-	return drivepanel_tick(&setupflow.drives, now_ms);
-}
-
-// A new disk being written holds up the main loop: the panel shown as it
-// goes.
-static void drives_show(const drivepanel_t *p) {
-	(void)p;
-	draw_now();
-}
-
-static void drives_run(int action) {
-	if (action == DRIVEPANEL_CANCEL) {
-		setupflow_main(NULL);
-		return;
-	}
-	const drivepanel_progress_t progress = {.busy = setupflow.config->busy, .show = drives_show};
-	setupflow.drives_changed |= drivepanel_run(&setupflow.drives, (drivepanel_action_t)action, &progress);
-	setupflow.drives_restart |= setupflow.drives.restart;
-	setupflow_draw();
 }
 
 // ---- the demo, alternating widths until a key. The
@@ -623,10 +587,6 @@ static void main_run(int action) {
 		leave(false, false);
 		modem_unsaved();
 		break;
-	case SETUP_RESET:
-		leave(false, true);
-		modem_unsaved();
-		break;
 	case SETUP_DEMO:
 		open_demo();
 		break;
@@ -646,10 +606,6 @@ static void main_run(int action) {
 			show_panel(SETUPFLOW_MODEM);
 		}
 		break;
-	case SETUP_DRIVES:
-		drivepanel_open(&setupflow.drives, setupflow.machine->drives);
-		show_panel(SETUPFLOW_DRIVES);
-		break;
 	default:
 		break;
 	}
@@ -661,8 +617,6 @@ static const setupflow_panel_t panels[SETUPFLOW_PANELS] = {
 	[SETUPFLOW_MAIN] = {SETUP_ROWS, ALL_LATER, main_draw, main_input, main_tick, main_run},
 	[SETUPFLOW_PRINTER] = {PRINTPANEL_ROWS, 0, print_draw, print_input, print_tick, print_run},
 	[SETUPFLOW_TELNET] = {TELNETPANEL_ROWS, ALL_LATER, telnet_draw, telnet_input, telnet_tick, telnet_run},
-	[SETUPFLOW_DRIVES] = {DRIVEPANEL_ROWS, ALL_LATER & ~LATER(DRIVEPANEL_CANCEL), drives_draw, drives_input,
-		drives_tick, drives_run},
 	[SETUPFLOW_DEMO] = {0, ALL_LATER, demo_draw_screen, demo_input, demo_tick, demo_run},
 	[SETUPFLOW_BIOS] = {0, 0, bios_draw_panel, bios_queue_input, bios_tick_panel, bios_run},
 };

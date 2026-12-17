@@ -159,14 +159,14 @@ static void cpm_reset(uint32_t now) {
 	cpmboot_show(now);
 }
 
-// SET-UP closed: the drives may have changed, the machine's under it.
-void cpm_setup_closed(bool reset, bool restart) {
+// SET-UP closed: the machine under it starts again where set-up asked
+// (its Reset, or the Storage tab's drives changed); the start screen is
+// shown again with the drives as they are now.
+void cpm_setup_closed(bool reset) {
 	if (reset) {
 		cpm.reset_requested = true;
 	} else if (cpmboot_shown()) {
 		cpmboot_show(to_ms_since_boot(get_absolute_time()));
-	} else if (restart && cpm.running) {
-		cpm_stop("The card or its disks changed");
 	}
 }
 

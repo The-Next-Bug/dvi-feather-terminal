@@ -100,10 +100,6 @@ static setup_action_t enter(setup_t *u) {
 // SETUP_NONE: no key of the page's.
 static setup_action_t letter(setup_t *u, uint8_t c) {
 	switch (c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c) {
-	case 'w':
-		return u->with_machine ? leave(u, SETUP_RESET) : SETUP_NONE;
-	case 'd':
-		return u->with_machine ? SETUP_DRIVES : SETUP_NONE;
 	case 't':
 		return SETUP_DEMO;
 	case 'b':
@@ -167,7 +163,8 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 		: u->leaving == SETUP_DIAL ? "Save the changes before dialing? Y / N, Esc: back"
 		: PANEL_ASK_SAVE;
 	panel_foot_draw(s, top, SETUP_ROWS, message,
-		"B set-up: the terminal, display, clock, sound, hardware, update, restart",
-		u->with_machine ? "Arrows  F10/S save  Esc leave  T demo  P printer  D drives  W reset"
+		u->with_machine ? "B set-up: the machine, its drives and reset, display, clock, sound, update"
+		: "B set-up: the terminal, display, clock, sound, hardware, update, restart",
+		u->with_machine ? "Arrows  F10/S save  Esc leave  T demo  P printer"
 		: "Arrows  F10/S save  Esc leave  T demo  P printer  N telnet", fg, bg);
 }

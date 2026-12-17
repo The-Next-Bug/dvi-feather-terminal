@@ -289,8 +289,7 @@ int main(void) {
 		.bios = &terminal_bios, .bios_moved = BIOS_MOVED_PLATFORM, .bios_from_record = terminal_bios_from_record},
 		&start);
 	settings = start.settings;
-	terminal_bios_init(&settings);
-	terminal_bios_to_settings(&settings); // Columns is the store's (or the old record's, seeded)
+	terminal_bios_to_settings(&settings); // the terminal's rows are the store's (or the old record's, seeded)
 	size_t psram = start.psram;
 	const char *previous_crash = start.previous_crash;
 	colors = settings_colors(&settings);

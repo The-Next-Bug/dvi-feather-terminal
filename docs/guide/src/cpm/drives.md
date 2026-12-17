@@ -19,9 +19,10 @@ tracks on every warm boot.
 
 ## Mounting
 
-Disks are put into the drives with the [drives panel](../platform/drives.md),
-**F12** then **D** in SET-UP, while CP/M runs or from the
-[start screen](start.md). [Setting up an SD card](new-card.md) goes through
+Disks are put into the drives on [set-up's Storage
+tab](../platform/setup.md#the-storage-tab): **F12**, then **B**, then Tab to
+Storage, while CP/M runs or from the [start screen](start.md). Each drive's
+row picks its disk with Left and Right; Return or **F10** puts the picks in. [Setting up an SD card](new-card.md) goes through
 the common jobs step by step.
 
 The assignments are kept in `/DISKS80/DRIVES.CFG`. CP/M 2.2 sees a changed
@@ -29,20 +30,19 @@ drive after a warm boot, so type **^C** at the prompt afterwards (as after
 swapping floppies); CP/M 3 sees it at once; under MP/M II type `DSKRESET`.
 Don't change a drive a program is using.
 
-Taking the machine's disks away stops it when SET-UP closes: replacing the
-built-in disks, formatting the card, or having the panel look at the card
-again (**C**), which may be another one. **F11** starts it again. The RAM
-disk is in the panel's list too; it can be neither renamed nor deleted.
+Taking the machine's disks away resets it when set-up closes: formatting
+the card, or having it look at the card again (**Look at the card
+again**), which may be another one. The RAM disk is in the drives' lists
+too; it can be neither renamed nor deleted.
 
-## The built-in disks (I)
+## The built-in disks
 
 The firmware carries these disk images, compressed in flash, to start a
-blank card with. **I** on the panel's [Disks page](../platform/drives.md#the-disks-page)
-writes them to the card and mounts `CPM22` and `Z80TESTS` if drives A and B
-are empty. If some are on the card already it asks first: **Y** replaces
-them, losing changes to them, **N** only adds those missing, Esc cancels.
-After replacing them a running CP/M is stopped when SET-UP closes; **F11**
-boots it again.
+blank card with. **Install the built-in disks** on the Storage tab's **The
+card >** writes them to the card and mounts `CPM22` and `Z80TESTS` if drives
+A and B are empty. Those on the card already are kept, with the changes made
+to them: to get a fresh copy of one, delete it first (see [After a firmware
+update](new-card.md#after-a-firmware-update)).
 
 | Image | Format | Contents |
 |---|---|---|
@@ -65,17 +65,18 @@ missing, for [WordStar's temporary files](wordstar.md#temporary-files-on-h)).
 
 ## Drive sets
 
-The panel's Set row puts a [named set](../platform/drives.md#drive-sets) of
-disks into A-H at once. To switch systems, pick a set, Return, then **F11**
-(reset). The sets are in `/DISKS80/SETS`. Installing the built-in disks
-(**I**) writes four to start with, `CPM22`, `CPM3`, `MPM` and `WS4`, if they
+The Storage tab's Set row puts a [named set](../platform/drives.md#drive-sets) of
+disks into A-H at once. To switch systems, pick a set, Return, then reset
+the machine (the Machine tab's **Reset the machine**, or **F11** after
+set-up). The sets are in `/DISKS80/SETS`. Installing the built-in disks
+writes four to start with, `CPM22`, `CPM3`, `MPM` and `WS4`, if they
 are missing.
 
 ## The RAM disk
 
 On boards with PSRAM (`frankless`, `feather-rp2350-hstx-psram` and its
 Adalogger variant) the PSRAM left over after the Z80's banks is a drive
-image named `RAMDISK`, in the panel's list (also
+image named `RAMDISK`, in the drives' lists (also
 without a card), beside the card's images. It is the largest format that
 fits: a 4 MB hard disk with an 8 MB PSRAM (an 8 MB one with
 16 MB); the start screen says which.
@@ -85,4 +86,4 @@ restart (a Mode change, set-up's restart, a firmware update) and is lost at
 power-off: copy what you want to keep to a card image (`PIP`). It keeps its
 files while the board runs, also when unmounted or after **F11**.
 `DRIVES.CFG` and the sets can name it like any image (a `RAMDISK.DSK` on
-the card is never used, and **N** does not make one).
+the card is never used, and **New blank disk** does not make one).

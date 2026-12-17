@@ -28,6 +28,7 @@
 #include "terminal_bios.h"
 #include "usbkbd.h"
 #include "usbmsc.h"
+#include "w_storage.h"
 #include "video.h"
 
 // ---- the card and the stick. In CP/M mode the monitor keeps the card
@@ -114,12 +115,7 @@ void draw_demo(unsigned cols, const char *what) {
 	demo_draw(&screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
 }
 
-static void closed(bool reset, bool changed, bool restart) {
-	(void)changed; // CP/M's own business: cpm_drivepanel's applied
-	cpm_setup_closed(reset, restart);
-}
-
-static const setupflow_machine_t machine = {.drives = &cpm_drivepanel, .closed = closed};
+static const setupflow_machine_t machine = {.closed = cpm_setup_closed};
 
 // The set-up frame closed (setupflow.h): the terminal widget's values into
 // the settings and, changed, in use (a new terminal type resets the
@@ -171,6 +167,10 @@ static const setupflow_config_t config = {
 
 void setup_glue_init(void) {
 	setupflow_init(&config, cpm.on ? &machine : NULL);
+	terminal_bios_init(&settings, cpm.on);
+	if (cpm.on) {
+		bios_storage_init(&cpm_drivepanel, crash_heartbeat); // set-up's Storage tab
+	}
 }
 
 void setup_feed(const uint8_t *data, size_t len) {

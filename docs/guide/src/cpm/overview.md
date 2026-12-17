@@ -24,9 +24,10 @@ clock and the sound, is in this part too.
 2. Press **F12**, then **B** for set-up; on its Machine tab set Mode to
    *CP/M machine* and press **F10**. The board restarts into
    its [start screen](start.md).
-3. Press **F12**, then **D** for the [Drives panel](../platform/drives.md#the-drives-panel)
-   and **I** to install the built-in disks onto the card. Esc twice goes
-   back to the start screen, which boots CP/M 2.2 from drive A.
+3. Press **F12**, then **B** for set-up, and Tab to its [Storage
+   tab](../platform/setup.md#the-storage-tab); on **The card >**, Return
+   on **Install the built-in disks** writes them onto the card. **F10**
+   goes back to the start screen, which boots CP/M 2.2 from drive A.
 
 [Setting up an SD card](new-card.md) goes through this step by step, with
 pictures, and on to starting the other systems.
@@ -82,7 +83,7 @@ real time.
 | Key | Action |
 |---|---|
 | **F11** | the reset button: reboots from drive A at once (keys typed ahead are dropped; with drive A empty the [start screen](start.md) comes back). It also resets the terminal, as RIS does, clears the screen and returns to the SET-UP width |
-| **F12** | SET-UP; the CPU waits while it is open. **D** opens the [Drives panel](../platform/drives.md#the-drives-panel), **W** resets the machine as F11 does |
+| **F12** | SET-UP; the CPU waits while it is open. Its **B** opens set-up, with the drives on the [Storage tab](../platform/setup.md#the-storage-tab) and **Reset the machine** on the [Machine tab](../terminal/setup.md#the-machine-tab) |
 | **Return** | sends CR alone, as CP/M expects, whatever the New line setting says |
 
 `BYE.COM` and `RESET.COM` on `CPM22` use the hardware control port:

@@ -1,7 +1,7 @@
 # CP/M 3
 
 Banked CP/M 3 (CP/M Plus) is built in: mount `CPM31` on A: and `CPM32` on
-B: in the [Drives panel](../platform/drives.md#the-drives-panel) (or pick the `CPM3`
+B: on set-up's [Storage tab](../platform/setup.md#the-storage-tab) (**F12**, **B**) (or pick the `CPM3`
 [drive set](drives.md#drive-sets)) and boot. Mount `CPM22` on A: again to go back.
 
 ## The system

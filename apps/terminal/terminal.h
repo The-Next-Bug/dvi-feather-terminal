@@ -88,7 +88,7 @@ extern const machine_platform_t cpm_platform;
 extern cpmboot_config_t cpm_start; // main.c gives the texts
 
 void cpm_step(void);
-void cpm_setup_closed(bool reset, bool restart);
+void cpm_setup_closed(bool reset);
 
 // ---- hwinfo_glue.c ----
 

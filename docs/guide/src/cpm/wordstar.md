@@ -28,7 +28,7 @@ Sources: `lib/wordstar` (the files), `src/machine/cpm/ws4/ws4_patch.py`
 
 ## Running it
 
-Installing the [built-in disks](drives.md#the-built-in-disks-i) writes the `WS4` [drive set](drives.md#drive-sets):
+Installing the [built-in disks](drives.md#the-built-in-disks) writes the `WS4` [drive set](drives.md#drive-sets):
 
 | Drive | Disk |
 |---|---|
@@ -37,7 +37,8 @@ Installing the [built-in disks](drives.md#the-built-in-disks-i) writes the `WS4`
 | C: | `WS4` |
 | H: | `RAMDISK` on boards with PSRAM; elsewhere `WSTEMP`, a blank 4 MB disk the install makes |
 
-Pick the set in SET-UP's Drives panel, Return, **F11**, then:
+Pick the set on set-up's [Storage tab](../platform/setup.md#the-storage-tab)
+(**F12**, **B**), Return, **F10**, **F11**, then:
 
 ```
 A>C:WS LETTER.DOC

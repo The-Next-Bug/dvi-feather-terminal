@@ -1,8 +1,10 @@
 // The terminal's set-up (terminal_bios.h, bd o62.5): the platform's widgets,
-// kept in the settings store every firmware shares, and the terminal's own on
-// the Machine tab (Z80_CPM's section, C001): the mode, the Z80's speed, the
-// width and the terminal's power-on modes. The line, the printer and telnet
-// stay on SET-UP's page until the Line widget (o62.5.3).
+// kept in the settings store every firmware shares; in CP/M mode the drives
+// (the Storage widget over the CP/M machine's mount program); and the
+// terminal's own on the Machine tab (Z80_CPM's section, C001): the mode, the
+// Z80's speed, the width and the terminal's power-on modes, and in CP/M mode
+// the machine's reset. The line, the printer and telnet stay on SET-UP's page
+// until the Line widget (o62.5.3).
 #include "terminal_bios.h"
 
 #include <stddef.h>
@@ -13,10 +15,14 @@
 #include "bios_widgets.h"
 #include "dvt_macros.h"
 #include "machine_tag.h"
+#include "w_storage.h"
 
 terminal_bios_t terminal_bios_values;
 static terminal_bios_t opened;
 static const settings_t *program;
+static bool machine; // CP/M mode, running
+
+enum { ACTION_RESET };
 
 // settings_fields' lists (settings.h), so the two cannot drift apart.
 static const bios_choice_t modes = {SETTINGS_CHOICES_MODE};
@@ -64,6 +70,9 @@ static const bios_field_t fields[] = {
 		.choice = &off_on,
 		.help = "At power-on and after a reset: Return sends CR LF, and LF also returns the cursor. "
 			"Not used in CP/M mode."},
+	{.kind = BIOS_FIELD_ACTION, .name = "Reset the machine", .id = ACTION_RESET,
+		.help = "The CP/M machine starts again from drive A when set-up closes (F11 does it without "
+			"set-up)."},
 };
 
 static void defaults(void *work) {
@@ -94,6 +103,21 @@ static const char *fixed(const bios_t *b, const bios_widget_t *w, const bios_fie
 	return why;
 }
 
+// The reset is the running machine's: CP/M mode's only.
+static bool shown(const bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
+	(void)b;
+	(void)w;
+	return f->kind != BIOS_FIELD_ACTION || machine;
+}
+
+static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
+	(void)w;
+	if (id == ACTION_RESET) {
+		bios_after(b, BIOS_AFTER_RESET);
+		bios_message(b, "Done: the machine resets when set-up closes.");
+	}
+}
+
 static const bios_widget_t terminal_widget = {
 	.title = "The terminal",
 	.tab = BIOS_TAB_MACHINE,
@@ -104,15 +128,19 @@ static const bios_widget_t terminal_widget = {
 	.size = sizeof terminal_bios_values,
 	.defaults = defaults,
 	.fixed = fixed,
+	.shown = shown,
+	.action = action,
 };
 
 static const bios_widget_t *const widgets[] = {
 	BIOS_PLATFORM_WIDGETS,
+	&bios_storage_widget, // CP/M mode's drives (bios_storage_init), left out in terminal mode
 	&terminal_widget,
 };
 
-void terminal_bios_init(const settings_t *settings) {
+void terminal_bios_init(const settings_t *settings, bool cpm) {
 	program = settings;
+	machine = cpm;
 }
 
 void terminal_bios_to_settings(settings_t *s) {

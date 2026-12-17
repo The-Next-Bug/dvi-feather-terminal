@@ -1,7 +1,8 @@
 # The drives panel
 
 Every machine's disks are image files on the SD card, put into its drives
-and taken out by the same panel. What differs from machine to machine (its
+and taken out by the same panel, or by the same jobs on [set-up's Storage
+tab](setup.md#the-storage-tab). What differs from machine to machine (its
 drives, the formats of its images, its built-in disks) is on its own page:
 [the Z80 CP/M machine's](../cpm/drives.md), [the TRS-80's](../trs80/disks.md).
 
@@ -10,15 +11,18 @@ drive sets, formatting the card).
 
 ## Opening it
 
-**D** in the machine's menu (**F12**): SET-UP in the terminal's
-CP/M mode, the menu in the TRS-80. The start screen has it too when there
-is nothing to start from. With no disks on the card it opens on its
+**D** in the TRS-80's menu (**F12**). Its start screen has it too when
+there is nothing to start from. With no disks on the card it opens on its
 [Disks page](#the-disks-page). **Esc** goes back to the menu, and the
 machine goes on where it was.
 
+The terminal's CP/M mode has no such panel: its drives are on [set-up's
+Storage tab](setup.md#the-storage-tab) (**F12**, then **B**), with the same
+jobs as rows. The TRS-80's set-up has that tab too.
+
 ## The drives
 
-![The Drives panel of the Z80 CP/M machine](../images/generated/drivepanel.png)
+![The drives panel](../images/generated/drivepanel.png)
 
 | Key | Action |
 |---|---|
@@ -41,7 +45,7 @@ directory on the card.
 Tab in the panel switches to a list of every disk image on the card, with
 its format and the drive it is in; Tab again goes back to the drives.
 
-![The Disks page of the Z80 CP/M machine](../images/generated/diskspanel.png)
+![The Disks page](../images/generated/diskspanel.png)
 
 | Key | Action |
 |---|---|

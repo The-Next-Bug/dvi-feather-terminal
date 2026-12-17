@@ -31,7 +31,6 @@
 #include <stdint.h>
 
 #include "bios.h"
-#include "drivepanel.h"
 #include "fwpanel.h"
 #include "hwlist.h"
 #include "printpanel.h"
@@ -58,7 +57,6 @@ typedef enum {
 	SETUPFLOW_PRINTER,
 	SETUPFLOW_TELNET,
 	SETUPFLOW_MODEM,
-	SETUPFLOW_DRIVES,
 	SETUPFLOW_DEMO, // the whole screen, until a key
 	SETUPFLOW_BIOS, // the set-up frame: every row but the status line
 	SETUPFLOW_PANELS
@@ -86,11 +84,10 @@ typedef struct {
 
 // CP/M mode: the machine stands still while SET-UP is open.
 typedef struct {
-	const drivepanel_program_t *drives;
-	// SET-UP is closed. reset: by W, the machine starts again. changed: the
-	// Drives panel changed the drives or the disks; restart: so that the
-	// machine cannot go on.
-	void (*closed)(bool reset, bool changed, bool restart);
+	// SET-UP is closed. reset: the set-up frame asked for it (its Machine
+	// tab's Reset, or the Storage tab's drives changed), the machine starts
+	// again.
+	void (*closed)(bool reset);
 } setupflow_machine_t;
 
 typedef struct {
@@ -155,7 +152,6 @@ typedef struct {
 	uint32_t saved_reverse;
 	bool saved_cursor;
 	uint8_t bell_heard, sound_heard, stereo_heard; // the levels and the layout last set
-	bool drives_changed, drives_restart; // since it was opened
 	bool telnet_direct;  // the Telnet panel opened by F11: leaving it leaves SET-UP too
 	uint8_t cover_top, cover_rows; // the rows saved under it (the page's, or the frame's)
 	unsigned cols;      // the terminal's width, though fewer may show
@@ -171,7 +167,6 @@ typedef struct {
 			char print_last[64]; // what its last line shows
 		};
 		telnetpanel_t telnet;
-		drivepanel_t drives;
 	};
 } setupflow_t;
 

@@ -43,8 +43,6 @@ typedef enum {
 	SETUP_REDRAW, // the panel changed
 	SETUP_SAVE,   // F10, S, or the question's Y: save values and leave, for what leaving says
 	SETUP_CANCEL, // leave without saving: Escape without changes, or the question's N
-	SETUP_RESET, // W (with_machine): leave, and the machine starts again
-	SETUP_DRIVES,  // D (with_machine): the Drives panel (drivepanel.h)
 	SETUP_DEMO,    // T: show the demo screen (demo.h) until a key
 	SETUP_BIOS,    // B: the set-up frame (setupflow.h)
 	SETUP_PRINTER,  // P: the Printer panel (printpanel.h)
@@ -58,10 +56,10 @@ typedef struct {
 	settings_t values;   // as edited
 	settings_t opened;   // as it was opened: what differs is not saved
 	panel_rows_t rows;   // its message too
-	bool with_machine;   // CP/M mode: D and W, the Z80 machine's (set after setup_open)
+	bool with_machine;   // CP/M mode: no N (telnet is terminal mode's; set after setup_open)
 	bool no_rtscts;      // the board has no CTS/RTS pins: Flow control offers no RTS/CTS
 	bool asking;         // whether to save, on the way out
-	setup_action_t leaving; // what for: SETUP_CANCEL, SETUP_RESET or SETUP_DIAL
+	setup_action_t leaving; // what for: SETUP_CANCEL or SETUP_DIAL
 } setup_t;
 
 // With the settings in use. u must stay where it is.

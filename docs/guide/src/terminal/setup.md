@@ -7,7 +7,8 @@ name is bold; each setting's current choice is shown in reverse video.
 The board's settings, the display, the clock, the sound and the
 diagnostics, are in [set-up](../platform/setup.md), the screen every
 firmware shares: **B** opens it from here. So are the hardware list, the
-firmware update and the board's restart.
+firmware update and the board's restart, and in CP/M mode the machine's
+drives and its reset.
 
 ![SET-UP](../images/generated/setup.png)
 
@@ -36,12 +37,10 @@ set-up).
 | **F10**, **S** | save to flash, apply and leave (a terminal type with 80 columns only clears a wider screen, as the host's DECCOLM does) |
 | **Esc**, F12, Pause | leave; with changes that are not saved it [asks first](#saving) |
 | **Return** | on the Port row, with the WiFi modem: the [Modem panel](#the-modem-panel) |
-| **B** | [set-up](#set-up): the display, the clock and sound, the diagnostics and hardware list, the firmware update, the restart. With changes on this page not saved, it says to save or undo them first |
+| **B** | [set-up](#set-up): the display, the clock and sound, the diagnostics and hardware list, the firmware update, the restart; in CP/M mode the drives and the machine's reset. With changes on this page not saved, it says to save or undo them first |
 | **T** | show the [demo screen](../platform/displays.md) until a key |
 | **P** | the Printer panel: the Z80 machine's printer through a WiFi modem; see [Printing](../cpm/printing.md#the-printer-panel) |
 | **N** | terminal mode: the Telnet panel, for a host reached through a WiFi modem; see [Telnet](telnet.md#the-telnet-panel) |
-| **D** | CP/M mode: the [Drives panel](../platform/drives.md#the-drives-panel) |
-| **W** | CP/M mode: leave and [reset the machine](../cpm/start.md#starting-again), as F11 does; it asks as Esc does |
 
 ## Saving
 
@@ -57,10 +56,8 @@ F12 again) goes back to the page. F12 in one of the panels drops that
 panel's changes first. A new Mode or Port restarts the board when it is
 saved; its row, the page and the question say so.
 
-At once, and not undone by leaving: what is kept on the SD card (the
-[Drives panel](../platform/drives.md#the-drives-panel)).
-Likewise the WiFi module is on a network as soon as the Modem panel joins it;
-leaving SET-UP without saving (Esc, N, W) resets the module and it joins the
+The WiFi module is on a network as soon as the Modem panel joins it;
+leaving SET-UP without saving (Esc, N) resets the module and it joins the
 saved network again (unless none is saved: the module then keeps its own).
 
 ## The settings
@@ -94,7 +91,8 @@ has:
 | Main | the firmware, its version and board; the date and time; the hardware found |
 | Display | the [display mode](../platform/displays.md#changing-the-display-mode), [Colors and Palette](colors.md), [Blank after](../platform/displays.md#screen-blanking), the [Status line](status-line.md): shown, hidden, or its debug lines |
 | Clock & Sound | the [clock](clock.md) and the status line's clock; the [bell and the sound chip](sound.md) on a board with a DAC |
-| Machine | the [Mode, the Z80's speed and the terminal's settings](#the-machine-tab) |
+| Storage | CP/M mode only: the machine's [drives, the disks on the card and the card](../platform/setup.md#the-storage-tab) (drive sets, Install the built-in disks, Format the card); the CP/M machine has no ROM rows |
+| Machine | the [Mode, the Z80's speed and the terminal's settings](#the-machine-tab); in CP/M mode Reset the machine |
 | Diagnostics | the USB log, the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives |
 | Exit | save, leave, the defaults, restart the board (the last resort when the terminal is stuck; CP/M drives are written back first), Clear all saved settings, [update the firmware](../platform/firmware-update.md) |
 
@@ -120,6 +118,7 @@ again brings the saved 132 columns back the same way.
 | Backspace sends | what Backspace sends at power-on and after a reset (DECBKM); BS suits vttest and CP/M software |
 | Local echo | keys typed are shown on the terminal as well as sent |
 | New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
+| Reset the machine | CP/M mode only: Return, and the machine [starts again](../cpm/start.md#starting-again) from drive A when set-up closes, as **F11** does without set-up |
 
 They are in use as set-up closes, after its **F10** (a new Mode restarts the
 board first): a new width clears the screen as the host's DECCOLM does, a

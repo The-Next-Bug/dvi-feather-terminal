@@ -148,23 +148,6 @@ static void test_leaving_asks(void) {
 	setup_leave(&u);
 	CHECK_EQ(send("Y", 4000), SETUP_SAVE);
 	CHECK_EQ(u.leaving, SETUP_CANCEL);
-
-	// W leaves too.
-	open_with(80);
-	u.with_machine = true;
-	u.opened.mode = u.values.mode = SETTINGS_MODE_CPM;
-	send(" ", 0);
-	CHECK_EQ(send("w", 0), SETUP_REDRAW);
-	CHECK(u.asking);
-	CHECK_EQ(send("n", 0), SETUP_RESET);
-	send("w", 0);
-	CHECK_EQ(send("y", 0), SETUP_SAVE);
-	CHECK_EQ(u.leaving, SETUP_RESET);
-	send("w", 0);
-	setup_leave(&u);
-	CHECK_EQ(u.leaving, SETUP_CANCEL);
-	setup_leave(&u);
-	CHECK_EQ(send("n", 0), SETUP_CANCEL);
 }
 
 // To dial, for the Telnet panel: at once, or asked first; N dials too, and
@@ -291,13 +274,14 @@ static void test_draw_marks_current_choice(void) {
 	CHECK_EQ(u.values.flow, SETTINGS_FLOW_XONXOFF);
 }
 
+// The reset and the drives are the set-up frame's (bd o62.5.4): W and D are
+// nothing here, in either mode.
 static void test_reset_key(void) {
 	open_with(80);
-	CHECK_EQ(send("w", 0), SETUP_NONE); // terminal mode: not offered
+	CHECK_EQ(send("w", 0), SETUP_NONE);
 	u.with_machine = true;
-	CHECK_EQ(send("W", 0), SETUP_RESET);
-	CHECK_EQ(send("w", 0), SETUP_RESET);
-	CHECK_EQ(send("D", 0), SETUP_DRIVES);
+	CHECK_EQ(send("W", 0), SETUP_NONE);
+	CHECK_EQ(send("D", 0), SETUP_NONE);
 
 	screen_t s;
 	screen_init(&s, 80, FG, BG);
@@ -306,7 +290,7 @@ static void test_reset_key(void) {
 	for (unsigned c = 0; c < 80; ++c) {
 		help[c] = (char)screen_glyph(&s, c, SCREEN_ROWS - 3);
 	}
-	CHECK(strstr(help, "T demo  P printer  D drives  W reset") != NULL);
+	CHECK(strstr(help, "T demo  P printer") != NULL && !strstr(help, "drives"));
 	CHECK_EQ(screen_glyph(&s, 79, SCREEN_ROWS - 3), GLYPH_DEC_GRAPHICS('x')); // inside the box
 }
 
@@ -332,7 +316,8 @@ static void test_bios_key(void) {
 		screen_t s;
 		screen_init(&s, 80, FG, BG);
 		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, SCREEN_ROWS - 4, "B set-up: the terminal, display, clock, sound, hardware, update, restart"));
+		CHECK(row_contains(&s, SCREEN_ROWS - 4, machine ? "B set-up: the machine, its drives and reset, display"
+			: "B set-up: the terminal, display, clock, sound, hardware, update, restart"));
 		// Inside the box: the right-hand line is still there.
 		CHECK_EQ(screen_glyph(&s, 79, SCREEN_ROWS - 3), GLYPH_DEC_GRAPHICS('x'));
 	}
