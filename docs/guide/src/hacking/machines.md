@@ -34,9 +34,11 @@ has SET-UP and a start screen of its own, not the shell (see
    `sram_check.txt` naming its roots for `scripts/check_sram_only.py`: the
    composer core 1 calls, its interrupt handlers. Its name is its
    [identity](how-it-works.md#which-firmware-an-image-is): never rename it.
-3. **Its settings**: a flash pair of its own (`NVFLASH_PAIR_*` in
-   `src/platform/nvflash.h`: one is free; never move or reuse one) and a
-   table for the option panel. Settings are append-only, as the terminal's.
+3. **Its settings**: its set-up widgets (`bios_config_t`) and a section of
+   its own in the record every firmware shares (a tag in
+   `src/settings/machine_tag.h`; its keys never reused or given another
+   meaning). The flash pairs in `src/platform/nvflash.h` are the shared
+   record's and the old records': never move or reuse one.
 4. **Its disks and ROMs**: a directory on the card (`/TRS80`), the formats,
    built-in disks packed by `src/disks/diskimg_gen.py`, ROM slots. ROMs that
    cannot be shipped are the user's to put on the card.

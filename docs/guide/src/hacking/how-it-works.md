@@ -85,26 +85,32 @@ saved rows. The PSRAM boards keep the Z80's banks and a RAM disk in PSRAM
 
 The firmware (about 1.6 MB, the TRS-80's about 0.9 MB: code, fonts, the logo, the built-in disk
 images, compressed) from the start, the firmware update's staging area in
-the upper half, the settings in the sectors before the last (a pair for
-each firmware, `src/platform/nvflash.h`), and the last left blank (UF2 flashing erases it). The
+the upper half, the settings in the sectors before the last (the pair of
+the record every firmware shares, and the old records' pairs:
+`src/platform/nvflash.h`), and the last left blank (UF2 flashing erases it). The
 [RP2350's memory maps](memory.md) give the
 addresses for each flash size, and the SRAM's and PSRAM's layout.
 
 ## Settings
 
-A record of one byte a setting, with a sequence number and a CRC-32, in
-two flash sectors used in turn; settings are only ever appended, so an
-older record lacks the newer ones, which keep their defaults
-(`src/settings/settings.c` over `record.c`). A record is two flash pages: the first is
-laid out as the one-page record of older firmware (which still reads it),
-the second (in builds with the WiFi modem) holds the WiFi network's name
-and passphrase and the SSH login, in plain text.
+One record every firmware on the board shares, in two flash sectors used
+in turn, with a sequence number and a CRC-32
+(`src/settings/settings_store.c`): sections of tagged items, the
+platform's (the display, the clock, the sound, the serial line) and each
+machine's own, so a firmware keeps what another's section holds and an
+older record lacks only the newer items, which keep their defaults. Set-up
+([its frame](../platform/setup.md), `src/bios-ui`) reads and writes it;
+`settings_t` (`src/settings/settings.h`) is the view of it every firmware
+reads, filled in at the start.
 
-Another program over the same libraries reads the terminal's record for
-the Display and colors but never writes it. Its own settings are a record
-of another kind in its own pair of sectors (`system_record_t` in
-`src/system/system.h`; the TRS-80 keeps its old settings so until they
-move to the settings record every firmware shares).
+Releases up to v0.20.3 kept the settings in records of their own: the
+terminal's (`DVTS`, one byte a setting, `src/settings/settings.c` over
+`record.c`) and the TRS-80's (`system_record_t` in `src/system/system.h`),
+each in its own pair of sectors. They are only read now, at the start of
+a board whose shared record is empty or older than the settings in it, so
+an update from such a release keeps them; the first save in set-up puts
+them in the shared record. Nothing writes the old pairs again, and they
+are never reused; clearing all saved settings erases them.
 
 ## Which firmware an image is
 

@@ -38,9 +38,6 @@ static void look_again(char *text, size_t n) {
 // as with a real floppy swap; CP/M 3 at once. Neither notices another hard
 // disk, as another card has.
 const drivepanel_program_t cpm_drivepanel = {
-	.drives_title = "SET-UP  Drives  (Tab: the disks; CP/M 2.2 sees a change after ^C)",
-	.disks_title = "SET-UP  Disks on the card  (Tab: the drives)",
-	.no_disks = "No disks on the card: I installs the built-in ones (CP/M and more)",
 	.applied = "Done (under CP/M 2.2, ^C at the prompt to use the changed drives)",
 	.card_problem = diskcard_problem,
 	.builtin = cpm_is_builtin,

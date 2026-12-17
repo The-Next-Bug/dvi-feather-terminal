@@ -157,11 +157,9 @@ static void closing(void) {
 }
 
 static const shell_machine_t machine = {
-	.disks = {.drives_title = "The PC's drives", .disks_title = "The PC's disks", .no_disks = "None yet: N makes one"},
 	.reset = reset, .cold_boot = cold_boot, .closing = closing,
 };
 static const shell_machine_t plain_machine = {
-	.disks = {.drives_title = "The PC's drives", .disks_title = "The PC's disks", .no_disks = "None yet: N makes one"},
 	.reset = reset,
 };
 
@@ -180,7 +178,6 @@ static const romslots_config_t roms = {
 	.size = sizeof rom_memory,
 };
 static const shell_machine_t rom_machine = {
-	.disks = {.drives_title = "The PC's drives", .disks_title = "The PC's disks", .no_disks = "None yet: N makes one"},
 	.reset = reset, .cold_boot = cold_boot, .roms = &roms,
 };
 

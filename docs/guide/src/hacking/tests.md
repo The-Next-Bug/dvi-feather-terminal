@@ -16,7 +16,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
 | `keyroute`, `panel` | keys split between a guest and its menu, the escape chord; the panels' key decoder and text editing |
 | `gfx`, `gfx_lines` | a machine's picture: the guest composers, lines drawn scanline by scanline |
-| `settings`, `setupflow`, `displayask` | the settings records, how the terminal's set-up, call window and demo run over the terminal and the CP/M machine, the question after a new display mode |
+| `settings`, `setupflow`, `displayask` | the settings' rules and the terminal's old record as an upgrade reads it, how the terminal's set-up, call window and demo run over the terminal and the CP/M machine, the question after a new display mode |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |
 | `ay` | the AY-3-8910: tones, noise, envelopes, levels, stereo, tunes |
 | `speaker` | a machine's speaker: tones and pulse widths as samples, pauses, two clocks that differ |
@@ -26,7 +26,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `sdformat`, `xfer`, `usbvol` | card formats, port 0Ah's files, which stick is `USB:` |
 | `drives` | disk images described otherwise than CP/M's: other directories, sector sizes, two sides |
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
-| `record` | the settings record every firmware uses |
+| `record` | the old records (releases up to v0.20.3) as an upgrade reads them |
 | `settings_store` | the tagged DVTB record (bd o62.7): the bytes written, unknown and bad items skipped, another machine's section dropped, damaged and old records, torn saves, the sequence's wrap |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
 | `bios_store` | the widgets bound to the settings store (`src/bios-ui/bios_store.c`): the tables a config makes and their checks, keyview's whole set-up saved and read back, sections shared by widgets |

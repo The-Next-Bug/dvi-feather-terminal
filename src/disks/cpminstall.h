@@ -2,8 +2,8 @@
 #define CPMINSTALL_H
 
 // Installing the CP/M machine's built-in disks (diskimg.h) and starter
-// drive sets on the card: the Drives panel's I (src/ui/drivepanel.h, its
-// hooks in cpmboot.c). Portable C (FatFs), host-tested. Cold code.
+// drive sets on the card: set-up's Storage tab (src/ui/drivepanel.h's
+// drivepanel_install, its hooks in cpmboot.c). Portable C (FatFs), host-tested. Cold code.
 
 #include <stdbool.h>
 #include <stdint.h>

@@ -288,8 +288,7 @@ on the platform the terminal is built on: it shows each key event as a
 line (the time, down or up, the HID usage and its name, the modifiers
 after it), the keys held and the lock LEDs on the bottom line. Caps, Num
 and Scroll Lock toggle the keyboard's LEDs. Its settings are the set-up's
-(below), in the record every firmware shares; it never writes the
-terminal's own.
+(below), in the record every firmware shares.
 
 While it is the set-up's test bed it is in the default build and CI's
 (so its UF2 never lags behind the frame the TRS-80 has), but not in the
@@ -358,8 +357,7 @@ restart the board, clear all saved settings (every firmware's, the old
 records too, then a restart), and **Update the firmware**: the update as a
 sub-pane, the same as the start screen's U); the platform's widgets are
 added to it one by one. **F10** writes keyview's settings to flash, to the
-settings record every firmware is moving to (pair 3), never the terminal's
-old record; it
+settings record every firmware shares (pair 3); it
 starts with them, its display mode too. Until the first save it starts with
 the defaults (800x600), not the terminal's settings, and opens set-up before
 the events, saying that nothing is saved yet; Esc leaves it as it is.

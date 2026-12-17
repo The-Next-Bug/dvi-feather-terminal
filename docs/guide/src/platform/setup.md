@@ -136,8 +136,9 @@ short by a power loss keeps the previous settings.
 
 On a board with nothing saved the TRS-80 opens set-up first, saying `No
 settings saved yet`: **Esc** leaves the defaults as they are, **F10** saves
-them. The terminal's settings from before they moved here are carried over
-until the first save in set-up, so an update keeps them.
+them. A board updated from a release that kept the settings elsewhere
+(v0.20.3 and earlier) keeps them: the terminal's settings and the TRS-80's
+are read from there until the first save in set-up puts them here.
 
 **Clear all saved settings** (on the Exit tab, asked twice) erases every
 firmware's settings, the old records too, and restarts the board, which then

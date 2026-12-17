@@ -9,7 +9,8 @@
 #include "record.h"
 #include "screen.h" // RGB222
 
-// The terminal's settings record (record.h).
+// The terminal's old settings record (record.h), read only: for a board
+// upgrading from a release that kept its settings there (bd o62.12.2).
 static const record_kind_t kind = {.magic = {'D', 'V', 'T', 'S'}, .version = 1};
 #define HEADER_SIZE RECORD_HEADER_SIZE
 #define PAYLOAD_MAX (SETTINGS_PAGE0_SIZE - HEADER_SIZE)
@@ -185,12 +186,6 @@ void settings_use(settings_t *s) {
 	}
 }
 
-settings_t settings_in_use(const settings_t *s) {
-	settings_t used = *s;
-	settings_use(&used);
-	return used;
-}
-
 void settings_framing(const settings_t *s, unsigned *data_bits, char *parity, unsigned *stop_bits) {
 	unsigned i = !settings_wifi(s) && s->framing < COUNT(framings) ? s->framing : 0; // the modem: 8N1
 	*data_bits = framings[i].data_bits;
@@ -213,13 +208,6 @@ settings_colors_t settings_colors_of(uint8_t colors, uint8_t palette) {
 
 static uint32_t get32(const uint8_t *p) {
 	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
-
-static void put32(uint8_t *p, uint32_t v) {
-	p[0] = (uint8_t)v;
-	p[1] = (uint8_t)(v >> 8);
-	p[2] = (uint8_t)(v >> 16);
-	p[3] = (uint8_t)(v >> 24);
 }
 
 void settings_defaults(settings_t *s) {
@@ -276,52 +264,6 @@ void settings_set_ssh_password(settings_t *s, const char *password) {
 	set_text(s->ssh_password, SETTINGS_SSH_PASSWORD_MAX, password, true);
 }
 #endif
-
-void settings_encode(const settings_t *s, uint32_t seq, uint8_t out[SETTINGS_RECORD_SIZE]) {
-	record_encode(out, SETTINGS_RECORD_SIZE, &kind, seq, s, FIELD_COUNT);
-	uint8_t *t = out + SETTINGS_TEXT_OFFSET;
-	size_t len = 0;
-	while (len < SETTINGS_TARGET_MAX && s->printer_target[len]) {
-		++len;
-	}
-	t[0] = TEXT_MAGIC;
-	t[1] = (uint8_t)len;
-	memcpy(t + 6, s->printer_target, len);
-	put32(t + 2, crc32_update(0, t + 6, len));
-	uint8_t *u = out + SETTINGS_TEXT2_OFFSET;
-	size_t type_len = strnlen(s->telnet_type, SETTINGS_TYPE_MAX);
-	size_t host_len = strnlen(s->telnet_host, SETTINGS_HOST_MAX);
-	u[0] = TEXT2_MAGIC;
-	u[1] = (uint8_t)(type_len + 1 + host_len);
-	memcpy(u + 6, s->telnet_type, type_len);
-	u[6 + type_len] = '\0';
-	memcpy(u + 7 + type_len, s->telnet_host, host_len);
-	put32(u + 2, crc32_update(0, u + 6, u[1]));
-#if WIFI_MODEM
-	// NUL-separated: the SSID, the password, the SSH user and password.
-	uint8_t *n = out + SETTINGS_NET_OFFSET;
-	const char *parts[] = {s->wifi_ssid, s->wifi_password, s->ssh_user, s->ssh_password};
-	const size_t maxes[] = {SETTINGS_SSID_MAX, SETTINGS_PASSWORD_MAX, SETTINGS_SSH_USER_MAX,
-		SETTINGS_SSH_PASSWORD_MAX};
-	size_t net_len = 0;
-	for (size_t i = 0; i < 4; ++i) {
-		size_t part = strnlen(parts[i], maxes[i]);
-		if (i) {
-			n[6 + net_len++] = '\0';
-		}
-		memcpy(n + 6 + net_len, parts[i], part);
-		net_len += part;
-	}
-	n[0] = NET_MAGIC;
-	n[1] = (uint8_t)net_len;
-	put32(n + 2, crc32_update(0, n + 6, net_len));
-	uint8_t *a = out + SETTINGS_ADDR_OFFSET;
-	a[0] = ADDR_MAGIC;
-	a[5] = s->wifi_addressing;
-	memcpy(a + 6, s->wifi_address, sizeof s->wifi_address);
-	put32(a + 1, crc32_update(0, a + 5, SETTINGS_ADDR_SIZE - 5));
-#endif
-}
 
 // The text block, if the record has a valid one.
 static void decode_texts(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
@@ -420,8 +362,8 @@ bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uin
 	return true;
 }
 
-bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s, settings_target_t *next) {
-	int newest = record_newest(slots, &kind, PAYLOAD_MAX, next);
+bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s) {
+	int newest = record_newest(slots, &kind, PAYLOAD_MAX);
 	uint32_t seq;
 	settings_defaults(s);
 	return newest >= 0 && settings_decode(slots[newest], s, &seq);

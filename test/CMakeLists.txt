@@ -82,6 +82,7 @@ unit_test(vtkeys dvt_term)
 unit_test(blank dvt_input)
 unit_test(keyname dvt_input)
 unit_test(settings dvt_settings)
+target_sources(test_settings PRIVATE old_record.c)
 unit_test(displayask dvt_ui)
 unit_test(setupflow dvt_ui)
 target_sources(test_setupflow PRIVATE diskio_ram.c)
@@ -117,6 +118,7 @@ target_compile_definitions(test_zmi PRIVATE
   ZMI_FILE="${CMAKE_CURRENT_LIST_DIR}/../build/zimodem/ZIMODEM.ZMI"
   ZMI_C3_FILE="${CMAKE_CURRENT_LIST_DIR}/../build/zimodem-xhc3f/ZIMODEM.ZMI")
 unit_test(record dvt_settings)
+target_sources(test_record PRIVATE old_record.c)
 unit_test(settings_store dvt_settings)
 unit_test(uf2 dvt_settings)
 # Also checks the firmware build/pico2-dvi-sock made, if there is one.
@@ -173,7 +175,7 @@ target_sources(test_model4_bios PRIVATE diskio_ram.c ${CMAKE_CURRENT_LIST_DIR}/.
 target_include_directories(test_model4_bios PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
 # The harness (test/harness, bd c0e.10.4): any machine in the shell run by a
 # script; its tests, and the command with the machines' own scripts.
-add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
+add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c old_record.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_bios.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c

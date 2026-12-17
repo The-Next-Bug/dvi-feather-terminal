@@ -29,13 +29,15 @@
 #include "settings_store.h"
 #include "video_mode.h"
 
-// A program's own settings (bd c0e.2), apart from the terminal's, which
-// every program starts with: its pair of flash sectors (nvflash.h's
-// NVFLASH_PAIR_*, not the terminal's) and its kind of record.
+// A program's old record of its own (bd c0e.2), apart from the terminal's,
+// which every program reads: its pair of flash sectors (nvflash.h's
+// NVFLASH_PAIR_*, not the terminal's) and its kind of record. Only read, for
+// a board upgrading from a release that saved it (bd o62.12.2): the settings
+// store has replaced it.
 typedef struct {
 	unsigned pair;
 	record_kind_t kind;
-	void *data; // the program's bytes, in RAM; only ever appended to
+	void *data; // the program's bytes, in RAM
 	uint8_t len;
 } system_record_t;
 
@@ -53,8 +55,8 @@ typedef struct {
 	void (*rtc)(void);                   // system_rtc
 	void (*sound)(const settings_t *s);  // system_sound
 	void (*modem)(void);                 // system_modem
-	// The program's own settings, or NULL: system_start puts what is saved
-	// in record->data, which it leaves alone where nothing is.
+	// The program's old record, or NULL: system_start puts what it holds in
+	// record->data, which it leaves alone where nothing is.
 	const system_record_t *record;
 	// The video mode to start in (a video_mode_t), or -1 for the Display
 	// setting's; called once the records are read. NULL: Display's.
@@ -81,11 +83,11 @@ typedef struct {
 } system_config_t;
 
 typedef struct {
-	settings_t settings;         // as saved (defaults if no record is valid)
+	settings_t settings;         // the old record's (else the defaults), the sections config.bios moved the store's
 	size_t psram;                // the PSRAM's size (PSRAM_BANKS builds), 0: none
 	const char *previous_crash;  // the report the last run ended with (crash.h), or NULL
 	bool bios_saved;             // config.bios: the store held a valid record (else its defaults)
-	bool record_found;           // the old record held a valid record (settings: else the defaults)
+	bool record_found;           // the terminal's old record was there (a board from a release, bd o62.12.2)
 } system_start_t;
 
 // Bring the board up: the pins that must be set first (early_pins.h; the
@@ -135,21 +137,14 @@ void system_show_palette(const settings_t *s);
 // is the modem). Only after system_serial.
 void system_serial_apply(const settings_t *s);
 
-// Save s in flash as the next settings record (the two sectors in turn);
-// false if the write failed.
-bool system_settings_store(const settings_t *s);
-
-// Save the record system_start was given, likewise.
-bool system_record_store(void);
-
 // The settings store's slots (settings_store.h, bd o62.7.2, o62.7.3): the
 // record every firmware on the board shares, in NVFLASH_PAIR_SETTINGS; a 1 KB
 // record each.
 extern const settings_slots_t system_settings_slots;
 
 // Erase every firmware's saved settings (bd o62.7.4): the shared store and
-// the old records, every NVFLASH_PAIR_*. Every firmware then starts from its
-// defaults. Restart afterwards: the settings in RAM are left as they are.
+// the old records, every NVFLASH_PAIR_*, so an old record cannot come back
+// into an emptied store. Every firmware then starts from its defaults. Restart afterwards: the settings in RAM are left as they are.
 void system_settings_clear(void);
 
 // ---- the main loop's services ----

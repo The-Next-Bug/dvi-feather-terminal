@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "crc32.h"
+#include "old_record.h"
 #include "palette.h"
 #include "screen.h"
 #include "settings.h"
@@ -33,7 +34,7 @@ static void test_round_trip(void) {
 		.newline = 1, .colors = 2, .palette = 1, .mode = SETTINGS_MODE_CPM, .blank_after = 30}, out;
 	uint8_t rec[SETTINGS_RECORD_SIZE];
 	uint32_t seq = 0;
-	settings_encode(&in, 0x12345678, rec);
+	old_settings_encode(&in, 0x12345678, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.columns, 132);
 	CHECK_EQ(out.backspace, 0x08);
@@ -57,18 +58,15 @@ static void test_round_trip(void) {
 static void test_erased_flash_gives_defaults(void) {
 	erase_all();
 	settings_t s = {.columns = 0};
-	settings_target_t next;
-	CHECK(!settings_load(slots, &s, &next));
+	CHECK(!settings_load(slots, &s));
 	CHECK_EQ(s.columns, 80);
-	CHECK_EQ(next.slot, 0);
-	CHECK_EQ(next.seq, 1);
 }
 
 static void test_corruption_is_rejected(void) {
 	settings_t in = {.columns = 132}, out;
 	uint8_t rec[SETTINGS_RECORD_SIZE];
 	uint32_t seq;
-	settings_encode(&in, 5, rec);
+	old_settings_encode(&in, 5, rec);
 	for (unsigned i = 0; i < 17; ++i) { // header and the payload byte
 		uint8_t bad[SETTINGS_RECORD_SIZE];
 		memcpy(bad, rec, sizeof bad);
@@ -82,43 +80,36 @@ static void test_corruption_is_rejected(void) {
 	CHECK(!settings_decode(torn, &out, &seq));
 }
 
-static void test_newest_wins_and_next_alternates(void) {
+static void test_newest_wins(void) {
 	erase_all();
 	settings_t s = {.columns = 80};
-	settings_encode(&s, 7, slot_a);
+	old_settings_encode(&s, 7, slot_a);
 	s.columns = 132;
-	settings_encode(&s, 8, slot_b);
-	settings_target_t next;
-	CHECK(settings_load(slots, &s, &next));
+	old_settings_encode(&s, 8, slot_b);
+	CHECK(settings_load(slots, &s));
 	CHECK_EQ(s.columns, 132);
-	CHECK_EQ(next.slot, 0); // the older record's sector
-	CHECK_EQ(next.seq, 9);
 
 	// A save interrupted in slot 0 (erased, nothing written): slot 1 stands.
 	memset(slot_a, 0xff, sizeof slot_a);
-	CHECK(settings_load(slots, &s, &next));
+	CHECK(settings_load(slots, &s));
 	CHECK_EQ(s.columns, 132);
-	CHECK_EQ(next.slot, 0);
 }
 
 static void test_sequence_wraps(void) {
 	erase_all();
 	settings_t s = {.columns = 80};
-	settings_encode(&s, 0xffffffff, slot_a);
+	old_settings_encode(&s, 0xffffffff, slot_a);
 	s.columns = 132;
-	settings_encode(&s, 0, slot_b); // one after 0xffffffff
-	settings_target_t next;
-	CHECK(settings_load(slots, &s, &next));
+	old_settings_encode(&s, 0, slot_b); // one after 0xffffffff
+	CHECK(settings_load(slots, &s));
 	CHECK_EQ(s.columns, 132);
-	CHECK_EQ(next.slot, 0);
-	CHECK_EQ(next.seq, 1);
 }
 
 static void test_bad_value_keeps_default(void) {
 	settings_t s = {.columns = 100, .backspace = 'x', .local_echo = 2}, out;
 	uint8_t rec[SETTINGS_RECORD_SIZE];
 	uint32_t seq;
-	settings_encode(&s, 1, rec);
+	old_settings_encode(&s, 1, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.columns, 80);
 	CHECK_EQ(out.backspace, 0x08);
@@ -161,7 +152,7 @@ static void test_retired_wide80(void) {
 		in.columns = 132;
 		in.blank_after = 5;
 		uint8_t rec[SETTINGS_RECORD_SIZE];
-		settings_encode(&in, 7, rec);
+		old_settings_encode(&in, 7, rec);
 		CHECK_EQ(rec[5], SETTINGS_FIELDS);
 		rec[16 + 11] = old;
 		uint32_t crc = crc_of(rec, SETTINGS_FIELDS);
@@ -189,7 +180,7 @@ static void test_clock_settings(void) {
 	in.baud = 4;
 	in.clock = SETTINGS_CLOCK_12H;
 	uint8_t rec[SETTINGS_RECORD_SIZE];
-	settings_encode(&in, 3, rec);
+	old_settings_encode(&in, 3, rec);
 	rec[5] = 12;
 	uint32_t crc = crc_of(rec, 12);
 	for (unsigned i = 0; i < 4; ++i) {
@@ -202,7 +193,7 @@ static void test_clock_settings(void) {
 
 	in.clock_seconds = 1;
 	in.clock_date = SETTINGS_DATE_SHORT;
-	settings_encode(&in, 4, rec);
+	old_settings_encode(&in, 4, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.clock, SETTINGS_CLOCK_12H);
 	CHECK_EQ(out.clock_seconds, 1);
@@ -221,7 +212,7 @@ static void test_display_setting(void) {
 	CHECK(strcmp(settings_display_name(in.display), "1024x600") == 0);
 	in.display = SETTINGS_DISPLAY_800;
 	CHECK(strcmp(settings_display_name(in.display), "800x600") == 0);
-	settings_encode(&in, 3, rec);
+	old_settings_encode(&in, 3, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.display, SETTINGS_DISPLAY_800);
 	// An older record, without it, with its own CRC.
@@ -233,7 +224,7 @@ static void test_display_setting(void) {
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.display, SETTINGS_DISPLAY_1024);
 	in.display = 9;
-	settings_encode(&in, 4, rec);
+	old_settings_encode(&in, 4, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.display, SETTINGS_DISPLAY_1024);
 	const settings_field_t *f = &settings_fields[offsetof(settings_t, display)];
@@ -246,7 +237,7 @@ static void test_display_setting(void) {
 		settings_defaults(&in);
 		in.columns = 132;
 		in.display = in.display_was = f->values[i];
-		settings_encode(&in, 5, rec);
+		old_settings_encode(&in, 5, rec);
 		CHECK(settings_decode(rec, &out, &seq));
 		CHECK_EQ(out.display, f->values[i]);
 		CHECK_EQ(out.display_was, f->values[i]);
@@ -264,11 +255,11 @@ static void test_display_setting(void) {
 	settings_defaults(&in);
 	CHECK_EQ(in.display_was, SETTINGS_DISPLAY_NONE);
 	in.display_was = SETTINGS_DISPLAY_800;
-	settings_encode(&in, 5, rec);
+	old_settings_encode(&in, 5, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.display_was, SETTINGS_DISPLAY_800);
 	in.display_was = 7;
-	settings_encode(&in, 6, rec);
+	old_settings_encode(&in, 6, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.display_was, SETTINGS_DISPLAY_NONE);
 }
@@ -282,11 +273,11 @@ static void test_bell_setting(void) {
 	settings_defaults(&in);
 	CHECK_EQ(in.bell, SETTINGS_BELL_DEFAULT);
 	in.bell = SETTINGS_BELL_MAX;
-	settings_encode(&in, 1, rec);
+	old_settings_encode(&in, 1, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.bell, SETTINGS_BELL_MAX);
 	in.bell = SETTINGS_BELL_OFF;
-	settings_encode(&in, 1, rec);
+	old_settings_encode(&in, 1, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.bell, SETTINGS_BELL_OFF);
 	rec[5] = 15;
@@ -309,7 +300,7 @@ static void test_sound_settings(void) {
 	CHECK_EQ(in.sound_dac, 1);
 	in.sound_level = SETTINGS_SOUND_MAX;
 	in.sound_dac = 0;
-	settings_encode(&in, 1, rec);
+	old_settings_encode(&in, 1, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.sound_level, SETTINGS_SOUND_MAX);
 	CHECK_EQ(out.sound_dac, 0);
@@ -333,12 +324,12 @@ static void test_flow_setting(void) {
 	CHECK_EQ(in.flow, SETTINGS_FLOW_NONE);
 	for (uint8_t f = SETTINGS_FLOW_RTSCTS; f <= SETTINGS_FLOW_XONXOFF; ++f) {
 		in.flow = f;
-		settings_encode(&in, 3, rec);
+		old_settings_encode(&in, 3, rec);
 		CHECK(settings_decode(rec, &out, &seq));
 		CHECK_EQ(out.flow, f);
 	}
 	// An older record, one byte shorter, with its own CRC.
-	settings_encode(&in, 3, rec);
+	old_settings_encode(&in, 3, rec);
 	rec[5] = 20;
 	uint32_t crc = crc_of(rec, 20);
 	for (unsigned i = 0; i < 4; ++i) {
@@ -348,7 +339,7 @@ static void test_flow_setting(void) {
 	CHECK_EQ(out.flow, SETTINGS_FLOW_NONE);
 	// Out of range: the default.
 	in.flow = 7;
-	settings_encode(&in, 4, rec);
+	old_settings_encode(&in, 4, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.flow, SETTINGS_FLOW_NONE);
 }
@@ -368,14 +359,14 @@ static void test_telnet_settings(void) {
 	settings_set_telnet_type(&in, "vt102");
 	settings_set_telnet_host(&in, "bbs.example.org:2323");
 	settings_set_target(&in, "printer:631/ipp");
-	settings_encode(&in, 3, rec);
+	old_settings_encode(&in, 3, rec);
 	CHECK_EQ(rec[SETTINGS_TEXT2_OFFSET], 'U');
 	CHECK_EQ(rec[SETTINGS_TEXT2_OFFSET + 1], 5 + 1 + 20);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
 	// No type, only a host; then both at their longest.
 	settings_set_telnet_type(&in, "");
-	settings_encode(&in, 4, rec);
+	old_settings_encode(&in, 4, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
 	char long_text[100];
@@ -388,7 +379,7 @@ static void test_telnet_settings(void) {
 	CHECK_EQ(strlen(in.telnet_host), SETTINGS_HOST_MAX);
 	CHECK(strchr(in.telnet_host, ' ') == NULL);
 	settings_set_target(&in, long_text);
-	settings_encode(&in, 5, rec);
+	old_settings_encode(&in, 5, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
 	// A bad CRC: both empty, the printer's target kept.
@@ -399,7 +390,7 @@ static void test_telnet_settings(void) {
 	CHECK(strcmp(out.printer_target, in.printer_target) == 0);
 	CHECK_EQ(out.telnet, SETTINGS_TELNET_AUTO);
 	// Older firmware's record: 26 fields, erased from the payload's end.
-	settings_encode(&in, 6, rec);
+	old_settings_encode(&in, 6, rec);
 	memset(rec + 16 + 26, 0xff, SETTINGS_TEXT_OFFSET - 16 - 26);
 	rec[5] = 26;
 	uint32_t crc = crc_of(rec, 26);
@@ -428,7 +419,7 @@ static void test_printer_settings(void) {
 	in.printer_text = 0;
 	in.printer_idle = 120;
 	settings_set_target(&in, "192.168.1.10:631/ipp/print");
-	settings_encode(&in, 9, rec);
+	old_settings_encode(&in, 9, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
 	CHECK(strcmp(out.printer_target, "192.168.1.10:631/ipp/print") == 0);
@@ -442,7 +433,7 @@ static void test_printer_settings(void) {
 	settings_set_target(&in, long_target);
 	CHECK_EQ(strlen(in.printer_target), SETTINGS_TARGET_MAX);
 	CHECK(strchr(in.printer_target, '\r') == NULL);
-	settings_encode(&in, 10, rec);
+	old_settings_encode(&in, 10, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(strcmp(in.printer_target, out.printer_target) == 0);
 	CHECK_EQ(rec[SETTINGS_PAGE0_SIZE - 1], 'x'); // the text block ends page 0
@@ -452,7 +443,7 @@ static void test_printer_settings(void) {
 	CHECK_EQ(out.printer_target[0], '\0');
 	CHECK_EQ(out.printer_idle, 120);
 	// Older firmware's record: 23 fields, the page's end erased.
-	settings_encode(&in, 11, rec);
+	old_settings_encode(&in, 11, rec);
 	memset(rec + 16 + 23, 0xff, SETTINGS_RECORD_SIZE - 16 - 23);
 	rec[5] = 23;
 	uint32_t crc = crc_of(rec, 23);
@@ -465,12 +456,12 @@ static void test_printer_settings(void) {
 	CHECK_EQ(out.printer_target[0], '\0');
 	// Out of range (2 was raw TCP, dropped): the default.
 	in.printer = 2;
-	settings_encode(&in, 13, rec);
+	old_settings_encode(&in, 13, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.printer, SETTINGS_PRINTER_OFF);
 	in.printer = 9;
 	in.printer_idle = 7;
-	settings_encode(&in, 12, rec);
+	old_settings_encode(&in, 12, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.printer, SETTINGS_PRINTER_OFF);
 	CHECK_EQ(out.printer_idle, SETTINGS_PRINTER_IDLE_DEFAULT);
@@ -484,7 +475,7 @@ static void test_stereo_setting(void) {
 	settings_defaults(&in);
 	CHECK_EQ(in.sound_stereo, SETTINGS_STEREO_MONO);
 	in.sound_stereo = SETTINGS_STEREO_ACB;
-	settings_encode(&in, 1, rec);
+	old_settings_encode(&in, 1, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.sound_stereo, SETTINGS_STEREO_ACB);
 	rec[5] = 19;
@@ -505,7 +496,7 @@ static void test_usb_log_setting(void) {
 	in.usb_log = SETTINGS_USB_LOG_SD;
 	uint8_t rec[SETTINGS_RECORD_SIZE];
 	uint32_t seq;
-	settings_encode(&in, 1, rec);
+	old_settings_encode(&in, 1, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.usb_log, SETTINGS_USB_LOG_SD);
 	rec[5] = 16;
@@ -516,7 +507,7 @@ static void test_usb_log_setting(void) {
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.usb_log, SETTINGS_USB_LOG_OFF);
 	in.usb_log = 7;
-	settings_encode(&in, 2, rec);
+	old_settings_encode(&in, 2, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.usb_log, SETTINGS_USB_LOG_OFF);
 }
@@ -527,12 +518,12 @@ static void test_term_type(void) {
 	CHECK_EQ(in.term_type, SETTINGS_TERM_VT100);
 	in.term_type = SETTINGS_TERM_VT52;
 	uint8_t rec[SETTINGS_RECORD_SIZE];
-	settings_encode(&in, 1, rec);
+	old_settings_encode(&in, 1, rec);
 	uint32_t seq;
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.term_type, SETTINGS_TERM_VT52);
 	in.term_type = SETTINGS_TERM_ADM3A;
-	settings_encode(&in, 2, rec);
+	old_settings_encode(&in, 2, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.term_type, SETTINGS_TERM_ADM3A);
 }
@@ -576,7 +567,9 @@ static void test_charset(void) {
 	s.mode = SETTINGS_MODE_CPM;
 	CHECK(!settings_utf8(&s));
 	CHECK(strcmp(settings_field_fixed(&s, charset), "CP/M") == 0);
-	CHECK_EQ(settings_in_use(&s).charset, SETTINGS_CHARSET_LATIN1);
+	settings_t used = s;
+	settings_use(&used);
+	CHECK_EQ(used.charset, SETTINGS_CHARSET_LATIN1);
 	CHECK_EQ(s.charset, SETTINGS_CHARSET_UTF8); // kept for terminal mode
 	s.mode = SETTINGS_MODE_TERMINAL;
 	s.charset = SETTINGS_CHARSET_LATIN1;
@@ -599,7 +592,7 @@ static void test_cpu_speed(void) {
 	const settings_field_t *f = &settings_fields[speed];
 	for (unsigned i = 0; i < f->n_choices; ++i) {
 		in.cpu_speed = f->values[i];
-		settings_encode(&in, 1, rec);
+		old_settings_encode(&in, 1, rec);
 		CHECK(settings_decode(rec, &out, &seq));
 		CHECK_EQ(out.cpu_speed, f->values[i]);
 		if (i) { // the values are MHz
@@ -614,7 +607,7 @@ static void test_cpu_speed(void) {
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.cpu_speed, SETTINGS_SPEED_FREE);
 	in.cpu_speed = 3;
-	settings_encode(&in, 2, rec);
+	old_settings_encode(&in, 2, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(out.cpu_speed, SETTINGS_SPEED_FREE);
 }
@@ -693,7 +686,7 @@ static void test_wifi_settings(void) {
 	plain = in;
 	settings_set_wifi_ssid(&in, "My Home Net");
 	settings_set_wifi_password(&in, "p@ss word 123");
-	settings_encode(&in, 7, rec);
+	old_settings_encode(&in, 7, rec);
 	CHECK_EQ(rec[SETTINGS_NET_OFFSET], 'N');
 	CHECK_EQ(rec[SETTINGS_NET_OFFSET + 1], 11 + 1 + 13 + 2); // two empty SSH parts
 	CHECK(settings_decode(rec, &out, &seq));
@@ -703,7 +696,7 @@ static void test_wifi_settings(void) {
 	settings_set_ssh_password(&in, "pass: word");
 	CHECK(strcmp(in.ssh_user, "joe") == 0); // no spaces in a user
 	in.call_proto = SETTINGS_PROTO_SSH;
-	settings_encode(&in, 7, rec);
+	old_settings_encode(&in, 7, rec);
 	CHECK_EQ(rec[SETTINGS_NET_OFFSET + 1], 11 + 1 + 13 + 1 + 3 + 1 + 10);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
@@ -711,9 +704,9 @@ static void test_wifi_settings(void) {
 	settings_set_ssh_user(&in, "");
 	settings_set_ssh_password(&in, "");
 	in.call_proto = SETTINGS_PROTO_TELNET;
-	settings_encode(&in, 7, rec);
+	old_settings_encode(&in, 7, rec);
 	// Page 0 does not depend on the network.
-	settings_encode(&plain, 7, rec_plain);
+	old_settings_encode(&plain, 7, rec_plain);
 	CHECK(memcmp(rec, rec_plain, SETTINGS_PAGE0_SIZE) == 0);
 	CHECK_EQ(SETTINGS_NET_OFFSET, SETTINGS_PAGE0_SIZE);
 	// Older firmware's record: page 1 erased.
@@ -724,7 +717,7 @@ static void test_wifi_settings(void) {
 	CHECK(strcmp(out.telnet_host, "bbs.example.org") == 0);
 	CHECK(strcmp(out.printer_target, "printer:631/ipp") == 0);
 	// A torn page 1 (bad CRC): no network, the rest kept.
-	settings_encode(&in, 8, rec);
+	old_settings_encode(&in, 8, rec);
 	rec[SETTINGS_NET_OFFSET + 7] ^= 1;
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK_EQ(seq, 8);
@@ -742,7 +735,7 @@ static void test_wifi_settings(void) {
 	CHECK_EQ(strlen(in.wifi_password), SETTINGS_PASSWORD_MAX);
 	CHECK(strchr(in.wifi_ssid, '\t') == NULL);
 	CHECK_EQ(in.wifi_ssid[3], ' ');
-	settings_encode(&in, 9, rec);
+	old_settings_encode(&in, 9, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(&in, &out, sizeof in) == 0);
 	CHECK_EQ(rec[SETTINGS_ADDR_OFFSET - 1], 0xff); // the longest network block stops short of the addresses
@@ -809,7 +802,7 @@ static void test_wifi_address(void) {
 	static const uint8_t addr[SETTINGS_ADDRESSES][4] = {{192, 168, 1, 77}, {255, 255, 255, 0}, {192, 168, 1, 1},
 		{1, 1, 1, 1}};
 	memcpy(in.wifi_address, addr, sizeof addr);
-	settings_encode(&in, 3, rec);
+	old_settings_encode(&in, 3, rec);
 	CHECK_EQ(rec[SETTINGS_ADDR_OFFSET], 'A');
 	CHECK_EQ(rec[SETTINGS_RECORD_SIZE - 1], 1); // the DNS server's last byte
 	CHECK(settings_decode(rec, &out, &seq));
@@ -827,7 +820,7 @@ static void test_wifi_address(void) {
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(!settings_static_ip(&out));
 	// An addressing value we do not know: DHCP.
-	settings_encode(&in, 4, rec);
+	old_settings_encode(&in, 4, rec);
 	uint8_t *a = rec + SETTINGS_ADDR_OFFSET;
 	a[5] = 7;
 	uint32_t crc = crc32_update(0, a + 5, SETTINGS_ADDR_SIZE - 5);
@@ -838,7 +831,7 @@ static void test_wifi_address(void) {
 	CHECK(!settings_static_ip(&out));
 	// DHCP keeps the static addresses for the next time.
 	in.wifi_addressing = SETTINGS_ADDRESSING_DHCP;
-	settings_encode(&in, 5, rec);
+	old_settings_encode(&in, 5, rec);
 	CHECK(settings_decode(rec, &out, &seq));
 	CHECK(memcmp(out.wifi_address, addr, sizeof addr) == 0);
 }
@@ -847,7 +840,7 @@ int main(void) {
 	RUN(test_round_trip);
 	RUN(test_erased_flash_gives_defaults);
 	RUN(test_corruption_is_rejected);
-	RUN(test_newest_wins_and_next_alternates);
+	RUN(test_newest_wins);
 	RUN(test_sequence_wraps);
 	RUN(test_bad_value_keeps_default);
 	RUN(test_clock_settings);

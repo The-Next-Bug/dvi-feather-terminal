@@ -1,41 +1,37 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
-// Settings kept in flash across power cycles (SET-UP). Portable C (no
-// pico-sdk), host-tested; nvflash.c does the flash access.
+// The settings every firmware reads (settings_t), their choices and the
+// rules between them. Portable C (no pico-sdk), host-tested.
 //
-// Two flash sectors are used in turn: each save erases the sector that does
-// not hold the newest valid record and programs one record (two flash
-// pages, bd xir.17.1) at its start. Power lost during a save leaves the other sector's record,
-// so the previous settings stand.
+// settings_t is the runtime view: system_start fills it from the settings
+// store (settings_store.h; bios_store_to_settings), every firmware's widgets
+// keeping it in step. Releases up to v0.20.3 kept it in a record of their
+// own, which is only read now (bd o62.12.2), once, on a board upgrading from
+// one: an empty store takes its values (system.h's bios_from_record).
+// Nothing writes it any more; set-up's Clear all erases it.
 //
-// Record (little-endian): magic "DVTS", version, payload length, 2 reserved,
-// sequence number (u32), CRC-32 of bytes 0-11 and the payload, payload. The
-// payload is one byte per setting in the order of settings_t; settings are
-// only appended, so an older record just lacks the newer ones (they keep
-// their defaults). The version changes only if the layout ever has to.
+// That record (settings_decode), two flash sectors used in turn, the newest
+// valid one read (record.h; little-endian): magic "DVTS", version, payload
+// length, 2 reserved, sequence number (u32), CRC-32 of bytes 0-11 and the
+// payload, payload. The payload is one byte per setting in the order of
+// settings_t (settings_fields), so the fields up to printer_target keep their
+// places; a record from an older release just lacks the later ones (they
+// keep their defaults).
 //
-// Text settings (the printer's target, bd wt6.4) are in a block of their own
-// at the page's end (SETTINGS_TEXT_OFFSET): 'T', the length, CRC-32 of the
-// text, the text (printable ASCII). Firmware from before it never reads
-// there, and its records leave it erased (0xFF): no block, the default.
-// The telnet texts (bd xir.10) are a second block just before it
-// (SETTINGS_TEXT2_OFFSET): 'U', the length, CRC-32, the terminal type, a
-// NUL, the host.
+// Text blocks at page 0's end: the printer's target (SETTINGS_TEXT_OFFSET):
+// 'T', the length, CRC-32 of the text, the text (printable ASCII); the
+// telnet texts just before it (SETTINGS_TEXT2_OFFSET): 'U', the length,
+// CRC-32, the terminal type, a NUL, the host. Erased (0xFF): no block, the
+// default.
 //
-// The record was one 256-byte page until bd xir.17.1; with the WiFi modem
-// mode (WIFI_MODEM builds) it is two, and
-// the first (SETTINGS_PAGE0_SIZE) keeps that layout byte for byte, so older
-// firmware still reads the record it finds (only its page 0). The second
-// page holds the WiFi network (SETTINGS_NET_OFFSET): 'N', the length,
-// CRC-32, then NUL-separated texts: the SSID, the password, the SSH user
-// and password (bd xir.17.12); parts added
-// later go after them, and a block without them leaves them empty. The
-// page ends with the address block (SETTINGS_ADDR_OFFSET, bd xir.17.8):
-// 'A', CRC-32 of the rest, DHCP or static, then the static address, mask,
-// gateway and DNS server, 4 bytes each; without one, DHCP. A save
-// by older firmware programs page 0 only, so page 1 reads erased: no
-// network, nothing else lost.
+// In WIFI_MODEM builds the record is two pages; page 0 has the layout above
+// (SETTINGS_PAGE0_SIZE). Page 1 holds the WiFi network
+// (SETTINGS_NET_OFFSET): 'N', the length, CRC-32, then NUL-separated texts:
+// the SSID, the password, the SSH user and password (missing ones empty);
+// and at its end the address block (SETTINGS_ADDR_OFFSET): 'A', CRC-32 of
+// the rest, DHCP or static, then the static address, mask, gateway and DNS
+// server, 4 bytes each; without one, DHCP.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -73,9 +69,10 @@
 #define SETTINGS_ADDR_SIZE (1 + 4 + 1 + SETTINGS_ADDRESSES * 4)
 #define SETTINGS_ADDR_OFFSET (SETTINGS_RECORD_SIZE - SETTINGS_ADDR_SIZE)
 #define SETTINGS_NET_TEXT_MAX (SETTINGS_ADDR_OFFSET - SETTINGS_NET_OFFSET - 6)
-#define SETTINGS_SLOTS RECORD_SLOTS         // flash sectors used in turn
+#define SETTINGS_SLOTS RECORD_SLOTS         // flash sectors the old record was saved in, in turn
 
-// One byte per setting; the payload stores them in this order (append only).
+// One byte per setting, up to printer_target in the old record's payload
+// order (append only: the import reads them by their places).
 typedef struct {
 	uint8_t columns;    // power-on width: 80 or 132
 	uint8_t backspace;  // what Backspace sends at power-on/RIS: 0x7f DEL or 0x08 BS (default: CP/M wants it)
@@ -105,7 +102,7 @@ typedef struct {
 	uint8_t sound_stereo;  // SETTINGS_STEREO_*: the AY's channels left and right (bd 1ls.18.9)
 	uint8_t flow;          // SETTINGS_FLOW_*: flow control on the serial line (bd dmt.27)
 	uint8_t display;       // SETTINGS_DISPLAY_*: the DVI mode (bd cpx.6)
-	uint8_t display_was;   // not in SET-UP: the mode before an unconfirmed change, or SETTINGS_DISPLAY_NONE
+	uint8_t display_was;   // the old record's place only (the mode before an unconfirmed change): unused
 	// The printer on TTY2 (SET-UP's Printer panel, bd wt6.4; printjob.h):
 	uint8_t printer;       // SETTINGS_PRINTER_*: off (TTY2 a serial port) or IPP
 	uint8_t printer_text;  // IPP: 1 text (AT+PRINTA), 0 raw (AT+PRINTR)
@@ -263,9 +260,12 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_USB_LOG_OFF 0
 #define SETTINGS_USB_LOG_SD 1 // appended to the SD card's USBLOG.TXT (src/system/usblog.c)
 
-// The settings, in settings_t order, with the values each can take (the
-// first choice need not be the default) and their names. The set-up frame's
-// widgets show them now (bd o62.5); the old SET-UP page and panels are gone.
+// The old record's settings, in settings_t order, with the values each can
+// take (the first choice need not be the default) and their names: the
+// import keeps a byte only if it is one of its field's values, and set-up
+// shows a fixed row's value in use by its label (settings_field_fixed). The
+// set-up frame's widgets have their own lists, some of them from the
+// SETTINGS_CHOICES_* below.
 #define SETTINGS_FIELDS 31
 #define SETTINGS_MAX_CHOICES 13
 
@@ -313,12 +313,6 @@ static inline uint8_t *settings_field(settings_t *s, unsigned i) {
 	return (uint8_t *)s + i;
 }
 
-// The same of a const s, without a copy (settings_t is 400 bytes in
-// WIFI_MODEM builds, core 0's stack 2 KB).
-static inline uint8_t settings_value(const settings_t *s, unsigned i) {
-	return ((const uint8_t *)s)[i];
-}
-
 unsigned settings_baud_rate(const settings_t *s);
 
 // Set the printer's target (cut at SETTINGS_TARGET_MAX, anything but
@@ -356,12 +350,10 @@ bool settings_utf8(const settings_t *s);
 // else the Flow control setting.
 unsigned settings_flow(const settings_t *s);
 
-// s with the values in use for the fields other settings decide (Columns
-// under the ADM-3A, the WiFi modem's Baud rate, Data/parity/stop and Flow
-// control): what
-// SET-UP shows on a fixed row.
-settings_t settings_in_use(const settings_t *s);
-// The same in place: no second settings_t on the stack (set-up's drawing).
+// s, in place, with the values in use for the fields other settings decide
+// (Columns under the ADM-3A, the WiFi modem's Baud rate, Data/parity/stop
+// and Flow control): what set-up shows on a fixed row. In place: no second
+// settings_t on the stack (set-up's drawing).
 void settings_use(settings_t *s);
 
 // Why field i is decided by the other settings and has no effect as it is
@@ -389,14 +381,7 @@ settings_colors_t settings_colors(const settings_t *s);
 // The same from the two values (the Display widget's).
 settings_colors_t settings_colors_of(uint8_t colors, uint8_t palette);
 
-// Where the next save goes and with which sequence number.
-typedef record_target_t settings_target_t;
-
 void settings_defaults(settings_t *s);
-
-// Encode s as record number seq into out (the rest filled with 0xff, as
-// erased flash).
-void settings_encode(const settings_t *s, uint32_t seq, uint8_t out[SETTINGS_RECORD_SIZE]);
 
 // Decode a record: false if it is not a valid record (erased, torn or
 // foreign data). Settings missing from the record, or with values out of
@@ -404,8 +389,7 @@ void settings_encode(const settings_t *s, uint32_t seq, uint8_t out[SETTINGS_REC
 bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uint32_t *seq);
 
 // Load the newest valid record of slots[0..SETTINGS_SLOTS-1] into s
-// (defaults if there is none) and say where the next save goes. Returns
-// whether a record was found.
-bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s, settings_target_t *next);
+// (defaults if there is none). Returns whether a record was found.
+bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s);
 
 #endif

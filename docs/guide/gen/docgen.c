@@ -311,18 +311,6 @@ static void cpm_status(void) {
 	draw_status(text);
 }
 
-static void panel_keys(drivepanel_t *p, const char *keys, drivepanel_action_t want) {
-	drivepanel_action_t a = DRIVEPANEL_NONE;
-	for (const char *k = keys; *k; ++k) {
-		a = drivepanel_input(p, (uint8_t)*k, 0);
-	}
-	if (a != want) {
-		fprintf(stderr, "docgen: the Drives panel answered \"%s\" with %d, not %d: %s\n", keys, (int)a, (int)want,
-			p->message ? p->message : "");
-		exit(1);
-	}
-}
-
 // The start screen on a new card, and once the card is formatted and the
 // built-in disks are on it (through the drives' logic, as set-up's Storage
 // tab does it).
@@ -341,11 +329,8 @@ static void shot_card(void) {
 	write_ppm("card-new.ppm", true);
 
 	drivepanel_open(&p, &program);
-	panel_keys(&p, "fFORMAT", DRIVEPANEL_REDRAW);
-	panel_keys(&p, "\r", DRIVEPANEL_FORMAT);
 	start_cpm();
 	drivepanel_format(&p, &progress);
-	panel_keys(&p, "i", DRIVEPANEL_INSTALL);
 	drivepanel_install(&p, &progress);
 	if (strncmp(p.message, "Installed", 9) != 0) {
 		fprintf(stderr, "docgen: the built-in disks: %s\n", p.message);

@@ -178,7 +178,3 @@ bool nvflash_write_len(unsigned pair, unsigned i, const uint8_t *record, uint32_
 	write_sector(NVFLASH_OFFSET(pair) + i * FLASH_SECTOR_SIZE, record, len);
 	return memcmp(nvflash_sector(pair, i), record, len) == 0;
 }
-
-bool nvflash_write(unsigned pair, unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]) {
-	return nvflash_write_len(pair, i, record, NVFLASH_RECORD_SIZE);
-}

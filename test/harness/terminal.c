@@ -25,6 +25,7 @@
 #include "w_storage.h"
 #include "ff.h"
 #include "harness.h"
+#include "old_record.h"
 #include "palette.h"
 #include "raster.h"
 #include "settings.h"
@@ -47,13 +48,13 @@ static settings_t shown; // whose palette shows
 static bool key_pressed;
 static unsigned setup_requests, bells;
 
-// ---- the flash: the old record (from before set-up), as a board upgraded
+// ---- the flash: the old record (releases up to v0.20.3), as a board upgraded
 // from it has it
 
 static uint8_t flash[SETTINGS_RECORD_SIZE];
 
 static void store(const settings_t *s) {
-	settings_encode(s, 1, flash);
+	old_settings_encode(s, 1, flash);
 	settings = *s;
 }
 

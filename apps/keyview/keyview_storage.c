@@ -150,9 +150,6 @@ static void cold_boot(void) {
 
 const shell_machine_t keyview_machine = {
 	.disks = {
-		.drives_title = "keyview's demo drives",
-		.disks_title = "The disks in " KEYVIEW_DIR,
-		.no_disks = "No disks in " KEYVIEW_DIR ": Install copies the TRS-80's",
 		.builtin = builtin,
 		.install = install,
 	},

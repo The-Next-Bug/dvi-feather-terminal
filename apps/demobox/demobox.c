@@ -463,11 +463,6 @@ void demobox_run(uint32_t max_us) {
 }
 
 const shell_machine_t demobox_machine = {
-	.disks = {
-		.drives_title = "The demo machine's drives",
-		.disks_title = "The demo machine's disks",
-		.no_disks = "No disks in /DEMOBOX yet: N makes one",
-	},
 	.reset = reset,
 	.cold_boot = cold_boot,
 	.roms = &roms,

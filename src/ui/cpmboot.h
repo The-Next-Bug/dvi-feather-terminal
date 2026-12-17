@@ -58,7 +58,7 @@ bool cpmboot_poll(int key, uint32_t now_ms);
 // The CPU stopped: why, and what can be done now, on the console.
 void cpmboot_stopped(const char *reason);
 
-// The Drives panel for the CP/M machine (drivepanel_open), once cpmboot_init
+// The drives' logic for the CP/M machine (drivepanel_open), once cpmboot_init
 // or cpmboot_card ran.
 extern const drivepanel_program_t cpm_drivepanel;
 
