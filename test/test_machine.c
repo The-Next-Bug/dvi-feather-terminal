@@ -527,7 +527,9 @@ static void test_speed(void) {
 		CHECK(khz > mhz[i] * 500 && khz < mhz[i] * 1020);
 		machine_reset();
 		CHECK_EQ(run_ms(100), MACHINE_RUNNING);
-		CHECK(machine_speed_khz() < mhz[i] * 1050);
+		// Behind after a loaded host's pause, the runner catches up 20 ms at
+		// most: up to a fifth more over these 100 ms.
+		CHECK(machine_speed_khz() < mhz[i] * 1250);
 	}
 	machine_set_speed(0);
 	// CP/M works at a set speed, and the benchmark still measures the host.
