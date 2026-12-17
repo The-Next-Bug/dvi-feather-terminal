@@ -10,16 +10,8 @@
 #include "w_storage.h"
 
 static const bios_widget_t *const widgets[] = {
-	&bios_main_widget,
-	&bios_time_widget,
-	&bios_summary_widget,
-	&bios_display_widget,
-	&bios_clock_widget,
-	&bios_sound_widget,
+	BIOS_PLATFORM_WIDGETS,
 	&bios_storage_widget, // its demo drives and ROMs (keyview_storage.h)
-	&bios_diag_widget,
-	&bios_hardware_widget,
-	&bios_firmware_widget,
 };
 
 const bios_config_t keyview_bios = {

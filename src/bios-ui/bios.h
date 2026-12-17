@@ -247,7 +247,7 @@ typedef struct {
 // A firmware's set-up.
 typedef struct {
 	const char *title; // the title bar's: "keyview set-up"
-	const bios_widget_t *const *widgets; // in the order of their tabs, then as listed
+	const bios_widget_t *const *widgets; // each on its tab, in the order listed there
 	unsigned n;
 	// Keep the working structs (flash). False: it failed, and set-up stays
 	// open, saying so.

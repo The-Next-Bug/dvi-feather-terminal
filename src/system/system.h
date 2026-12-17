@@ -105,6 +105,12 @@ void system_serial(const settings_t *s);
 void system_rtc(void);
 void system_sound(const settings_t *s);
 void system_modem(void);
+// Whether system_sound started the audio (the program named it), and its
+// levels and bell then (nothing without it; the audio engine is linked only
+// through system_sound).
+bool system_sound_started(void);
+void system_sound_levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted);
+void system_bell(void);
 
 // Show the palette of s's Colors and Palette settings (from the next
 // frame; nothing if those did not change). From the main loop only: it

@@ -45,6 +45,7 @@ SECTIONS
         *libdvt_disks.a:romfile.c.o(.text* .rodata*)
         *libdvt_disks.a:romslots.c.o(.text* .rodata*)
         *libdvt_screen.a:palette.c.o(.text* .rodata*)
+        *libdvt_settings.a:settings_store.c.o(.text* .rodata*)
         *libdvt_disks.a:xfer.c.o(.text* .rodata*)
         *libdvt_storage.a:sdinfo.c.o(.text* .rodata*)
         *libdvt_storage.a:usbmsc.c.o(.text* .rodata*)

@@ -471,7 +471,10 @@ static unsigned menu_lines(const char *lines[MENU_LINES]) {
 	if (cfg->machine && drives_count()) {
 		lines[n++] = " D  the disks: mount, make, rename and delete them, format the card";
 	}
-	if (cfg->options) {
+	if (cfg->bios && cfg->bios_in_menu) {
+		lines[n++] = " B  set-up: display, clock, sound, diagnostics, the machine, its storage";
+	}
+	if (cfg->options && cfg->options->n) {
 		static char options[COLS + 1];
 		snprintf(options, sizeof options, " V  %s", cfg->options->menu);
 		lines[n++] = options;
@@ -954,8 +957,15 @@ static void menu_service(panel_key_t key, uint8_t c) {
 			return;
 		}
 		break;
+	case 'b':
+		if (cfg->bios && cfg->bios_in_menu) {
+			clear_rows(SHELL_FW_TOP, SHELL_STATUS_ROW - 1); // the menu's box
+			bios_start();
+			return;
+		}
+		break;
 	case 'v':
-		if (cfg->options) {
+		if (cfg->options && cfg->options->n) {
 			options_open();
 			return;
 		}
@@ -1146,7 +1156,7 @@ shell_mode_t shell_poll(void) {
 		reset_requested = false;
 		cfg->machine->reset();
 	}
-	if (menu_requested && cfg->bios) {
+	if (menu_requested && cfg->bios && !cfg->bios_in_menu) {
 		menu_requested = false;
 		bios_start();
 	} else if (menu_requested) {

@@ -37,6 +37,10 @@ static const system_record_t *own; // the program's own settings, and where they
 static record_target_t own_target;
 static uint8_t record[NVFLASH_RECORD_SIZE]; // being saved: in RAM, for the flash ROM routines
 static bool serial_used;
+// The audio's, once system_sound started it: through pointers, so a program
+// without it does not link the engine (bios_board.c reaches it only here).
+static void (*sound_levels)(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted);
+static void (*sound_bell)(void);
 const char *system_name = "?";
 static blank_t blank;
 static bool blanked;
@@ -175,11 +179,36 @@ void system_rtc(void) {
 	rtc_init(); // the I2C clocked from clk_peri, final now
 }
 
+static void levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted) {
+	audio_set_fitted(fitted);
+	bell_set_level(bell);
+	audio_set_ay_level(chip);
+	audio_set_stereo(stereo);
+}
+
 void system_sound(const settings_t *s) {
 	audio_set_fitted(s->sound_dac != 0); // not started at all when not fitted
 	bell_set_level(s->bell);
 	audio_set_ay_level(s->sound_level);
 	bell_init(); // its sample rate from clk_sys, final now
+	sound_levels = levels;
+	sound_bell = bell_ring;
+}
+
+bool system_sound_started(void) {
+	return sound_levels != NULL;
+}
+
+void system_sound_levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted) {
+	if (sound_levels) {
+		sound_levels(bell, chip, stereo, fitted);
+	}
+}
+
+void system_bell(void) {
+	if (sound_bell) {
+		sound_bell();
+	}
 }
 
 void system_serial(const settings_t *s) {

@@ -197,7 +197,9 @@ typedef struct {
 	void (*cover)(unsigned top, unsigned rows);
 	void (*uncover)(void);
 	const shell_machine_t *machine; // NULL: no disks, the card left alone
-	const optionpanel_program_t *options; // its settings, V in the menu; NULL: none
+	// Its settings, V in the menu (none with n 0: then only its save, for
+	// the panels' settings); NULL: none.
+	const optionpanel_program_t *options;
 	const shell_page_t *page; // its page in the menu; NULL: none
 	// Its own panels, a menu line each, after the page's (n_panels at most
 	// SHELL_PANELS_MAX). Settings they change besides options' values (the
@@ -217,8 +219,10 @@ typedef struct {
 	bool (*logo)(void);
 	void (*logo_end)(void);
 	// Its set-up frame, opened by the escape in place of the menu (NULL:
-	// the menu).
+	// the menu); with bios_in_menu, by the menu's B instead, the menu
+	// staying for what has not moved to the frame yet (bd o62.8).
 	const bios_config_t *bios;
+	bool bios_in_menu;
 	// No settings were saved (the store held no record: system_start_t's
 	// bios_saved false; a new board, or Clear all): the frame opens before
 	// the guest starts, saying so, and the guest starts when it closes (bd

@@ -3,8 +3,6 @@
 // nvflash_retime.
 #include "bios_board.h"
 
-#include "audio.h"
-#include "bell.h"
 #include "bios_store.h"
 #include "bios_widgets.h"
 #include "board.h"
@@ -52,7 +50,7 @@ static void colors(uint8_t hue, uint8_t mono) {
 
 static void set_mode(uint8_t display) {
 	video_set_mode(system_display_mode(display));
-	sync();
+	changed(); // a guest's picture is the program's to put back
 }
 
 static uint8_t mode_in_use(void) {
@@ -99,15 +97,14 @@ unsigned system_status_clock(char text[DATETIME_CLOCK_MAX + 1]) {
 
 // ---- Sound
 
+// A program without system_sound has no sound: the widget is left out (its
+// values still kept for the others).
 static bool dac(void) {
-	return BOARD_AUDIO_I2S != 0;
+	return BOARD_AUDIO_I2S != 0 && system_sound_started();
 }
 
 static void levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted) {
-	audio_set_fitted(fitted);
-	bell_set_level(bell);
-	audio_set_ay_level(chip);
-	audio_set_stereo(stereo);
+	system_sound_levels(bell, chip, stereo, fitted);
 	sync();
 }
 
@@ -133,6 +130,6 @@ const bios_board_t system_bios_board = {
 	.clock_format = clock_format,
 	.dac = dac,
 	.levels = levels,
-	.bell = bell_ring,
+	.bell = system_bell, // silent without system_sound
 	.usb_log = usb_log,
 };

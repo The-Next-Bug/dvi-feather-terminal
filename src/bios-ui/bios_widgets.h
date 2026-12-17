@@ -90,4 +90,13 @@ extern const bios_widget_t bios_summary_widget;
 // where the board has one (bios_board_t's update).
 extern const bios_widget_t bios_firmware_widget;
 
+// Every platform widget, for a firmware's bios_config_t: list them all, so a
+// widget added here comes to every firmware, and none drops another's section
+// on save (a widget whose hardware is missing is left out of the screen, its
+// values still kept). The Storage widget (src/ui/w_storage.h) and the
+// machine's own come after.
+#define BIOS_PLATFORM_WIDGETS \
+	&bios_main_widget, &bios_time_widget, &bios_summary_widget, &bios_display_widget, &bios_clock_widget, \
+	&bios_sound_widget, &bios_diag_widget, &bios_hardware_widget, &bios_firmware_widget
+
 #endif
