@@ -6,13 +6,13 @@ picosim for the Pico) with a VT100 terminal as its console, the USB keyboard
 as its keyboard, disk images on a microSD card, and the serial port as its
 second serial port.
 
-SET-UP's **Mode** chooses what the board is:
+[Set-up's](../terminal/setup.md#the-machine-tab) **Mode** (its Machine tab: F12, then B) chooses what the board is:
 
 - *CP/M machine*: the Z80, with the terminal as its console;
 - *terminal* (the default): the [terminal mode](../terminal/index.md),
   the same terminal on its own, connected to a host over the serial port.
 
-Changing Mode saves and restarts the board. What both modes share, SET-UP,
+Saving a new Mode restarts the board. What both modes share, SET-UP,
 the keyboard, the status line, the console's terminal types and colors, the
 clock and the sound, is in this part too.
 
@@ -21,7 +21,8 @@ clock and the sound, is in this part too.
 1. Wire an SD card (see [Boards](../start/boards.md)) and put in a card
    with a FAT file system (cards up to 32 GB usually come that way;
    otherwise the next step can [format it](../platform/drives.md#formatting-the-card-f)).
-2. Set Mode to *CP/M machine* in SET-UP and save. The board restarts into
+2. Press **F12**, then **B** for set-up; on its Machine tab set Mode to
+   *CP/M machine* and press **F10**. The board restarts into
    its [start screen](start.md).
 3. Press **F12**, then **D** for the [Drives panel](../platform/drives.md#the-drives-panel)
    and **I** to install the built-in disks onto the card. Esc twice goes
@@ -55,7 +56,7 @@ A>HWINFO
 
 ## The speed
 
-SET-UP's **Z80 speed** sets how fast the Z80 runs:
+[Set-up's](../terminal/setup.md#the-machine-tab) **Z80 speed** sets how fast the Z80 runs:
 
 - **free running** (the default): in 10 ms slices between the keyboard,
   disk and screen work, at roughly 40-50 MHz of Z80 time on a Pico 2. The

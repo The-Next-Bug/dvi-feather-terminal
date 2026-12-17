@@ -25,11 +25,18 @@ static unsigned row_of(unsigned f) {
 	return row;
 }
 
+// The page has the line's rows only (the rest are the set-up frame's); it
+// opens here at Data/parity/stop, whose Right (CHANGE) and Left (UNDO) are a
+// change that restarts nothing.
+#define CHANGE "\x1b[C"
+#define UNDO "\x1b[D"
+
 static void open_with(unsigned columns) {
 	settings_t s;
 	settings_defaults(&s);
 	s.columns = (uint8_t)columns;
 	setup_open(&u, &s);
+	setup_select(&u, offsetof(settings_t, framing));
 }
 
 static setup_action_t send(const char *keys, uint32_t now) {
@@ -45,35 +52,37 @@ static setup_action_t send(const char *keys, uint32_t now) {
 
 static void test_space_and_arrows_change(void) {
 	open_with(80);
-	CHECK_EQ(u.values.backspace, 0x08); // the first row
+	u.rows.line = 0; // the Port (WIFI_MODEM builds)
+	CHECK_EQ(u.values.port, SETTINGS_PORT_SERIAL);
 	CHECK_EQ(send(" ", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.backspace, 0x7f);
+	CHECK_EQ(u.values.port, SETTINGS_PORT_WIFI);
 	CHECK_EQ(send(" ", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.backspace, 0x08);
+	CHECK_EQ(u.values.port, SETTINGS_PORT_SERIAL);
 	CHECK_EQ(send("\x1b[C", 0), SETUP_REDRAW); // Right, wraps round
-	CHECK_EQ(u.values.backspace, 0x7f);
+	CHECK_EQ(u.values.port, SETTINGS_PORT_WIFI);
 	CHECK_EQ(send("\x1bOD", 0), SETUP_REDRAW); // Left, DECCKM form
-	CHECK_EQ(u.values.backspace, 0x08);
+	CHECK_EQ(u.values.port, SETTINGS_PORT_SERIAL);
 	CHECK_EQ(send("\x1b[D", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.backspace, 0x7f);
+	CHECK_EQ(u.values.port, SETTINGS_PORT_WIFI);
 }
 
 // Down moves to the next setting, whose choices Space then cycles.
 static void test_down_selects_next_setting(void) {
 	open_with(80);
-	u.values.mode = SETTINGS_MODE_CPM; // so that the Z80's speed is a stop
-	u.values.charset = SETTINGS_CHARSET_LATIN1;
+	u.rows.line = 0;
+	const settings_t opened = u.values;
 	CHECK_EQ(send("\x1b[B", 0), SETUP_REDRAW);
 	CHECK_EQ(u.rows.line, 1);
-	send(" ", 0); // Local echo on
-	CHECK_EQ(u.values.local_echo, 1);
-	CHECK_EQ(u.values.backspace, 0x08);
-	for (unsigned i = 1; i < SETUP_ITEMS - 1; ++i) { // all but Character set (CP/M)
+	send(" ", 0); // the Baud rate's next
+	CHECK(u.values.baud != opened.baud);
+	CHECK_EQ(u.values.port, opened.port);
+	for (unsigned i = 1; i < SETUP_ITEMS; ++i) {
 		send("\x1b[B", 0);
 	}
 	CHECK_EQ(u.rows.line, 0); // round to the first
 	send("\x1b[A", 0);
-	CHECK_EQ(u.rows.line, SETUP_ITEMS - 2); // the last, Character set, is fixed in CP/M mode
+	CHECK_EQ(u.rows.line, SETUP_ITEMS - 1); // and back to the last, Flow control
+	CHECK_EQ(settings_main_field(u.rows.line), offsetof(settings_t, flow));
 }
 
 #define F10 "\x1b[21~"
@@ -82,11 +91,11 @@ static void test_down_selects_next_setting(void) {
 static void test_save_keys(void) {
 	open_with(80);
 	CHECK_EQ(send(F10, 0), SETUP_SAVE);
-	send(" ", 0);
+	send(CHANGE, 0);
 	CHECK_EQ(send(F10, 0), SETUP_SAVE);
 	CHECK_EQ(send("s", 0), SETUP_SAVE);
 	CHECK_EQ(send("S", 0), SETUP_SAVE);
-	CHECK_EQ(u.values.backspace, 0x7f);
+	CHECK_EQ(u.values.framing, 1);
 	CHECK_EQ(u.leaving, SETUP_CANCEL);
 	CHECK_EQ(send("\r", 0), SETUP_REDRAW);
 	CHECK(u.rows.message && strstr(u.rows.message, "F10 or S saves"));
@@ -110,9 +119,10 @@ static bool page_shows(const char *text) {
 static void test_leaving_asks(void) {
 	open_with(80);
 	CHECK(!page_shows("Not saved"));
-	send(" ", 0);
+	send(CHANGE, 0);
 	CHECK(setup_changed(&u) && page_shows("Not saved yet: F10 or S saves"));
-	send(" ", 0); // and back: no change
+	CHECK(!page_shows("restarts the board"));
+	send(UNDO, 0); // and back: no change
 	CHECK(!setup_changed(&u) && !page_shows("Not saved"));
 	CHECK_EQ(setup_leave(&u), SETUP_CANCEL);
 
@@ -125,7 +135,7 @@ static void test_leaving_asks(void) {
 	// Neither answer: no key does anything else, the arrows' letters neither.
 	CHECK_EQ(send("v\r \x1b[B" F10 "s", 2000), SETUP_NONE);
 	CHECK(u.asking);
-	CHECK_EQ(u.rows.line, 0);
+	CHECK_EQ(settings_main_field(u.rows.line), offsetof(settings_t, framing));
 	CHECK_EQ(send("\x1b", 3000), SETUP_NONE);
 	CHECK_EQ(setup_tick(&u, 3000 + SETUP_ESC_TIMEOUT_MS), SETUP_REDRAW);
 	CHECK(!u.asking && !page_shows("Save the changes?"));
@@ -180,16 +190,17 @@ static void test_dialing_asks(void) {
 }
 
 // A setting that restarts the board says so: its row, the page, the question.
+// Only the Port does now: the Mode is the set-up frame's.
 static void test_restart_said(void) {
 	open_with(80);
 	CHECK(!setup_restarts(&u) && !page_shows("restarts"));
-	setup_select(&u, offsetof(settings_t, mode));
+	setup_select(&u, offsetof(settings_t, port));
 	send(" ", 0);
 	CHECK(setup_restarts(&u));
 	static screen_t s;
 	screen_init(&s, 80, FG, BG);
 	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
-	CHECK(row_contains(&s, 1 + row_of(offsetof(settings_t, mode)), "restarts the board"));
+	CHECK(row_contains(&s, 1 + row_of(offsetof(settings_t, port)), "restarts; Return: modem"));
 	CHECK(page_shows("F10 or S saves and restarts the board"));
 	setup_leave(&u);
 	CHECK(page_shows("Save the changes and restart the board? Y / N, Esc: back"));
@@ -215,7 +226,7 @@ static void test_other_sequences_are_ignored(void) {
 	open_with(80);
 	CHECK_EQ(send("\x1b[2~", 0), SETUP_NONE); // Insert
 	CHECK_EQ(send("a", 0), SETUP_NONE);
-	CHECK_EQ(u.values.backspace, 0x08);
+	CHECK_EQ(u.values.framing, 0);
 	CHECK_EQ(setup_tick(&u, 10000), SETUP_NONE);
 }
 
@@ -243,10 +254,10 @@ static void test_draw_marks_current_choice(void) {
 	setup_draw(&u, &s, top, "build x", FG, BG, BORDER);
 	CHECK(row_contains(&s, top, "SET-UP"));
 	CHECK(row_contains(&s, top, "build x"));
-	CHECK(row_contains(&s, top + 1, "> Backspace sends"));
-	CHECK(row_contains(&s, top + 2, "  Local echo"));
+	CHECK(row_contains(&s, top + 1, "  Port"));
 	const unsigned baud = top + 1 + row_of(offsetof(settings_t, baud));
 	CHECK(row_contains(&s, baud, "< 115200 >")); // long lists: current only
+	CHECK(row_contains(&s, baud + 1, "> Data/parity/stop"));
 	CHECK(row_contains(&s, baud + 1, "< 8N1 >"));
 	CHECK(row_contains(&s, baud + 2, "  Flow control")); // the line's settings together
 	CHECK(row_contains(&s, baud + 2, " none   RTS/CTS   XON/XOFF ")); // short lists: all
@@ -254,19 +265,21 @@ static void test_draw_marks_current_choice(void) {
 	CHECK(row_contains(&s, top + SETUP_ROWS - 2, "F10/S save"));
 	for (unsigned r = top; r < top + SETUP_ROWS; ++r) { // the set-up frame's
 		CHECK(!row_contains(&s, r, "Columns") && !row_contains(&s, r, "Palette"));
+		CHECK(!row_contains(&s, r, "Backspace") && !row_contains(&s, r, "Mode"));
+		CHECK(!row_contains(&s, r, "Terminal type") && !row_contains(&s, r, "Z80 speed"));
 	}
-	// " BS " is drawn reversed, " DEL " normal.
+	// " serial " is drawn reversed, " WiFi modem " normal.
 	char line[81];
 	for (unsigned c = 0; c < 80; ++c) {
 		line[c] = (char)screen_glyph(&s, c, top + 1);
 	}
 	line[80] = 0;
-	unsigned at_del = (unsigned)(strstr(line, " DEL ") - line) + 1;
-	unsigned at_bs = (unsigned)(strstr(line, " BS ") - line) + 1;
+	unsigned at_wifi = (unsigned)(strstr(line, " WiFi modem ") - line) + 1;
+	unsigned at_serial = (unsigned)(strstr(line, " serial ") - line) + 1;
 	uint8_t fg, bg;
-	screen_colors(&s, at_del, top + 1, &fg, &bg);
+	screen_colors(&s, at_wifi, top + 1, &fg, &bg);
 	CHECK_EQ(fg, FG);
-	screen_colors(&s, at_bs, top + 1, &fg, &bg);
+	screen_colors(&s, at_serial, top + 1, &fg, &bg);
 	CHECK_EQ(fg, BG);
 	CHECK_EQ(bg, FG);
 	// RTS/CTS is not offered on a board without the pins.
@@ -276,32 +289,6 @@ static void test_draw_marks_current_choice(void) {
 	setup_select(&u, offsetof(settings_t, flow));
 	send(" ", 0);
 	CHECK_EQ(u.values.flow, SETTINGS_FLOW_XONXOFF);
-}
-
-// The Z80's speed: shown fixed and skipped in terminal mode, free once Mode
-// is the CP/M machine.
-static void test_speed_row(void) {
-	static screen_t s;
-	screen_init(&s, 80, FG, BG);
-	open_with(80);
-	const unsigned mode = row_of(offsetof(settings_t, mode));
-	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
-	CHECK(row_contains(&s, mode + 2, "Z80 speed"));
-	CHECK(row_contains(&s, mode + 2, " free running  (CP/M machine only)"));
-	setup_select(&u, offsetof(settings_t, mode));
-	CHECK_EQ(u.rows.line, mode);
-	send("\x1b[B", 0);
-	CHECK_EQ(u.rows.line, mode + 2); // past it
-	send("\x1b[A", 0);
-	CHECK_EQ(u.rows.line, mode);
-	send(" \x1b[B", 0); // CP/M machine, then down
-	CHECK_EQ(u.rows.line, mode + 1);
-	send("\x1b[C", 0);
-	CHECK_EQ(u.values.cpu_speed, 2);
-	send("\x1b[D\x1b[D", 0);
-	CHECK_EQ(u.values.cpu_speed, 15);
-	setup_draw(&u, &s, 0, "", FG, BG, BORDER);
-	CHECK(row_contains(&s, mode + 2, "> Z80 speed") && row_contains(&s, mode + 2, "< 15 MHz >"));
 }
 
 static void test_reset_key(void) {
@@ -345,15 +332,15 @@ static void test_bios_key(void) {
 		screen_t s;
 		screen_init(&s, 80, FG, BG);
 		setup_draw(&u, &s, SCREEN_ROWS - 1 - SETUP_ROWS, "", FG, BG, BORDER);
-		CHECK(row_contains(&s, SCREEN_ROWS - 4, "B set-up: display, clock, sound, hardware, update, restart"));
+		CHECK(row_contains(&s, SCREEN_ROWS - 4, "B set-up: the terminal, display, clock, sound, hardware, update, restart"));
 		// Inside the box: the right-hand line is still there.
 		CHECK_EQ(screen_glyph(&s, 79, SCREEN_ROWS - 3), GLYPH_DEC_GRAPHICS('x'));
 	}
 	open_with(80);
-	send(" ", 0); // Backspace sends: changed
+	send(CHANGE, 0);
 	CHECK_EQ(send("b", 0), SETUP_REDRAW);
 	CHECK(u.rows.message && strstr(u.rows.message, "Save (F10) or undo the changes here first"));
-	send(" ", 0); // back as it was
+	send(UNDO, 0); // back as it was
 	CHECK_EQ(send("b", 0), SETUP_BIOS);
 	// Alt+B (ESC b) is still the Escape key.
 	open_with(80);
@@ -577,16 +564,6 @@ static void test_ssh_panel(void) {
 	CHECK_EQ(tp.rows.line, TELNETPANEL_TYPE);
 }
 
-static void test_mode_setting(void) {
-	open_with(80);
-	CHECK_EQ(u.values.mode, SETTINGS_MODE_TERMINAL);
-	for (unsigned i = 0; i < row_of(offsetof(settings_t, mode)); ++i) {
-		send("\x1b[B", 0);
-	}
-	CHECK_EQ(send(" ", 0), SETUP_REDRAW);
-	CHECK_EQ(u.values.mode, SETTINGS_MODE_CPM);
-}
-
 // Flow control, under Data/parity/stop: none, RTS/CTS, XON/XOFF; a board
 // without CTS/RTS pins is not offered RTS/CTS (dmt.27).
 static void test_flow_control_row(void) {
@@ -629,7 +606,7 @@ static void test_port_row(void) {
 	const unsigned port = row_of(offsetof(settings_t, port));
 	const unsigned baud = row_of(offsetof(settings_t, baud));
 	const unsigned flow = row_of(offsetof(settings_t, flow));
-	CHECK_EQ(port, row_of(offsetof(settings_t, local_echo)) + 1);
+	CHECK_EQ(port, 0u); // the first
 	CHECK_EQ(baud, port + 1);
 	open_with(80);
 	CHECK_EQ(u.values.port, SETTINGS_PORT_SERIAL);
@@ -664,8 +641,8 @@ static void test_port_row(void) {
 	CHECK(row_contains(&s, 1 + flow, " RTS/CTS  (WiFi modem)"));
 	CHECK(!row_contains(&s, 1 + flow, "XON/XOFF"));
 	u.rows.line = port;
-	send("\x1b[B", 0); // past Baud rate, Data/parity/stop and Flow control
-	CHECK_EQ(u.rows.line, flow + 1);
+	send("\x1b[B", 0); // past Baud rate, Data/parity/stop and Flow control: round to itself
+	CHECK_EQ(u.rows.line, port);
 	send("\x1b[A", 0);
 	CHECK_EQ(u.rows.line, port);
 	CHECK_EQ(send("\r", 0), SETUP_MODEM);
@@ -712,7 +689,8 @@ static void test_box_and_selection(void) {
 	static screen_t s;
 	screen_init(&s, 80, FG, BG);
 	open_with(80);
-	send("\x1b[B", 0); // Local echo
+	u.rows.line = 0;
+	send("\x1b[B", 0); // Baud rate
 	const unsigned top = SCREEN_ROWS - 1 - SETUP_ROWS, bottom = top + SETUP_ROWS - 1;
 	setup_draw(&u, &s, top, "build x", FG, BG, BORDER);
 	CHECK_EQ(screen_glyph(&s, 0, top), GLYPH_DEC_GRAPHICS('l'));
@@ -730,8 +708,8 @@ static void test_box_and_selection(void) {
 	CHECK(row_contains(&s, top, " SET-UP  build x "));
 	screen_colors(&s, 3, top, &fg, &bg); // the title: text colors
 	CHECK(fg == FG && bg == BG);
-	// "> Local echo" in bold; "Backspace sends" not.
-	CHECK(row_contains(&s, top + 2, "> Local echo"));
+	// "> Baud rate" in bold; "Port" not.
+	CHECK(row_contains(&s, top + 2, "> Baud rate"));
 	CHECK(screen_attr(&s, 4, top + 2) & SCREEN_ATTR_BOLD);
 	CHECK(!(screen_attr(&s, 4, top + 1) & SCREEN_ATTR_BOLD));
 	// A long title stops short of the corner.
@@ -989,13 +967,11 @@ int main(void) {
 	RUN(test_port_row);
 	RUN(test_modem_panel);
 	RUN(test_modem_panel_static);
-	RUN(test_speed_row);
 	RUN(test_reset_key);
 	RUN(test_demo_key);
 	RUN(test_bios_key);
 	RUN(test_printer_panel);
 	RUN(test_telnet_panel);
 	RUN(test_ssh_panel);
-	RUN(test_mode_setting);
 	return tests_done();
 }

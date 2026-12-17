@@ -145,7 +145,11 @@ static void clear_settings(void) {
 
 // As setup_glue.c's.
 static void bios_closed(void) {
+	const settings_t before = settings;
 	terminal_bios_to_settings(&settings);
+	if (memcmp(&before, &settings, sizeof settings) != 0) {
+		apply(&settings);
+	}
 	shown = settings;
 }
 

@@ -38,11 +38,17 @@ type "one"
 key return
 absent "oonnee"
 key f12
-key down
+key b
+key shift+tab 3
+expect "The terminal"
+expect "Z80 speed"
+expect "free running (CP/M mode)"
+key down 5
+expect "Local echo"
 key right
-key return
-expect "F10 or S saves and leaves"
+shot terminal-machine
 key f10
+absent "DVI Terminal set-up"
 absent "SET-UP"
 type "two"
 expect "ttwwoo"
@@ -108,26 +114,43 @@ key y
 absent "DVI Terminal set-up"
 absent "SET-UP"
 
-# SET-UP shows the modes as the host set them, and saves those: LNM
+# The host's LNM stays in use until a reset; the power-on one is set-up's
+# New line, on its Machine tab, in use as set-up closes
 send "\e[20h"
-key f12
-absent "Not saved"
-key f10
+send "\r\nfirst\nsecond"
+expect "second"
+absent " second"
 key f12
 key b
 key shift+tab
 key down 3
 key return
 run 100
-send "first\nsecond"
-expect "second"
-absent " second"
-send "\e[20l"
-key f12
-key f10
+expect "DVI Feather Terminal on the host"
 send "\r\nfirst\nthird"
 run 100
 expect " third"
+key f12
+key b
+key shift+tab 3
+key down 6
+expect "New line (LNM)"
+key right
+key f10
+absent "DVI Terminal set-up"
+send "\r\nfirst\nfourth"
+run 100
+expect "fourth"
+absent " fourth"
+key f12
+key b
+key shift+tab 3
+key down 6
+key left
+key f10
+send "\r\nfirst\nfifth"
+run 100
+expect " fifth"
 
 # The frame's Clock & Sound tab: the time set at once, the bell heard as its
 # level changes; the bell rings at that level afterwards
@@ -270,7 +293,11 @@ run 200
 absent "DVI Terminal set-up"
 absent "SET-UP"
 send "\e[?999~"
-send "\e[B\e[Ds"
+send "b"
+expect "DVI Terminal set-up"
+send "\e[Z\e[Z\e[Z\e[B\e[B\e[B\e[B\e[B\e[D\e[21~"
+run 200
+absent "DVI Terminal set-up"
 absent "SET-UP"
 type "one"
 absent "oonnee"
@@ -283,6 +310,7 @@ key shift+tab 3
 expect "The terminal"
 expect "Columns"
 expect "[80]"
+key down
 key right
 expect "[132]"
 shot terminal-columns

@@ -10,10 +10,6 @@ static bool port_changed(const setup_t *u) {
 	return u->values.port != u->opened.port;
 }
 
-static bool mode_changed(const setup_t *u) {
-	return u->values.mode != (u->with_machine ? SETTINGS_MODE_CPM : SETTINGS_MODE_TERMINAL);
-}
-
 static void row_of(void *ctx, unsigned line, panel_row_t *row) {
 	setup_t *u = ctx;
 	const unsigned f = settings_main_field(line);
@@ -26,8 +22,6 @@ static void row_of(void *ctx, unsigned line, panel_row_t *row) {
 		row->hint = !settings_wifi(&u->values) ? port_changed(u) ? "restarts the board" : NULL
 			: port_changed(u) ? "restarts; Return: modem"
 			: "Return: modem settings";
-	} else if (f == offsetof(settings_t, mode) && mode_changed(u)) {
-		row->hint = "restarts the board";
 	}
 }
 
@@ -51,7 +45,7 @@ bool setup_changed(const setup_t *u) {
 }
 
 bool setup_restarts(const setup_t *u) {
-	return mode_changed(u) || port_changed(u);
+	return port_changed(u); // the Mode is the set-up frame's, which restarts itself
 }
 
 // Leave with action, or ask first.
@@ -173,7 +167,7 @@ void setup_draw(const setup_t *u, screen_t *s, unsigned top, const char *title, 
 		: u->leaving == SETUP_DIAL ? "Save the changes before dialing? Y / N, Esc: back"
 		: PANEL_ASK_SAVE;
 	panel_foot_draw(s, top, SETUP_ROWS, message,
-		"B set-up: display, clock, sound, hardware, update, restart",
+		"B set-up: the terminal, display, clock, sound, hardware, update, restart",
 		u->with_machine ? "Arrows  F10/S save  Esc leave  T demo  P printer  D drives  W reset"
 		: "Arrows  F10/S save  Esc leave  T demo  P printer  N telnet", fg, bg);
 }

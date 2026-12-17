@@ -1,6 +1,7 @@
 // The terminal's set-up (terminal_bios.h, bd o62.5): the platform's widgets,
 // kept in the settings store every firmware shares, and the terminal's own on
-// the Machine tab (Z80_CPM's section, C001). The line, the printer and telnet
+// the Machine tab (Z80_CPM's section, C001): the mode, the Z80's speed, the
+// width and the terminal's power-on modes. The line, the printer and telnet
 // stay on SET-UP's page until the Line widget (o62.5.3).
 #include "terminal_bios.h"
 
@@ -17,36 +18,78 @@ terminal_bios_t terminal_bios_values;
 static terminal_bios_t opened;
 static const settings_t *program;
 
-static const bios_choice_t columns = {2, {80, 132}, {"80", "132"}};
+// settings_fields' lists (settings.h), so the two cannot drift apart.
+static const bios_choice_t modes = {SETTINGS_CHOICES_MODE};
+static const bios_choice_t speeds = {SETTINGS_CHOICES_SPEED};
+static const bios_choice_t columns = {SETTINGS_CHOICES_COLUMNS};
+static const bios_choice_t backspaces = {SETTINGS_CHOICES_BACKSPACE};
+static const bios_choice_t off_on = {SETTINGS_CHOICES_OFF_ON};
+static const bios_choice_t types = {SETTINGS_CHOICES_TERM_TYPE};
+static const bios_choice_t charsets = {SETTINGS_CHOICES_CHARSET};
+
+// Each byte's settings_t field, in terminal_bios_t's order.
+static const uint8_t setting_of[sizeof(terminal_bios_t)] = {
+	offsetof(settings_t, mode), offsetof(settings_t, cpu_speed), offsetof(settings_t, columns),
+	offsetof(settings_t, backspace), offsetof(settings_t, local_echo), offsetof(settings_t, newline),
+	offsetof(settings_t, term_type), offsetof(settings_t, charset),
+};
 
 #define AT(m) BIOS_AT(terminal_bios_t, m)
 
 static const bios_field_t fields[] = {
+	{.kind = BIOS_FIELD_CHOICE, .name = "Mode", .offset = AT(mode), .key = TERMINAL_BIOS_MODE,
+		.flags = BIOS_RESTARTS, .choice = &modes,
+		.help = "A serial terminal, or the console of the Z80 CP/M machine. Saving a new one restarts "
+			"the board."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Z80 speed", .offset = AT(speed), .key = TERMINAL_BIOS_SPEED,
+		.choice = &speeds,
+		.help = "The CP/M machine's Z80: free running, or held to a speed. Set as set-up closes."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Columns", .offset = AT(columns), .key = TERMINAL_BIOS_COLUMNS,
 		.choice = &columns,
 		.help = "Set as set-up closes, clearing the screen as the host's DECCOLM does. "
 			"The ADM-3A and the modes with room for 80 only keep 80."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Terminal type", .offset = AT(type), .key = TERMINAL_BIOS_TYPE,
+		.choice = &types,
+		.help = "At power-on and after a reset. A change resets the terminal as set-up closes; to or "
+			"from the ADM-3A it clears the screen."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Character set", .offset = AT(charset), .key = TERMINAL_BIOS_CHARSET,
+		.choice = &charsets,
+		.help = "What the host's bytes from 80h mean, for the VT100 in terminal mode."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Backspace sends", .offset = AT(backspace),
+		.key = TERMINAL_BIOS_BACKSPACE, .choice = &backspaces,
+		.help = "At power-on and after a reset; the host can switch it (DECBKM) meanwhile."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Local echo", .offset = AT(echo), .key = TERMINAL_BIOS_ECHO,
+		.choice = &off_on, .help = "Show the keys typed, for a host that does not echo them."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "New line (LNM)", .offset = AT(newline), .key = TERMINAL_BIOS_NEWLINE,
+		.choice = &off_on,
+		.help = "At power-on and after a reset: Return sends CR LF, and LF also returns the cursor. "
+			"Not used in CP/M mode."},
 };
 
 static void defaults(void *work) {
 	settings_t d;
 	settings_defaults(&d);
-	*(terminal_bios_t *)work = (terminal_bios_t){.columns = d.columns};
+	terminal_bios_t *t = work;
+	for (unsigned i = 0; i < sizeof *t; ++i) {
+		((uint8_t *)t)[i] = *settings_field(&d, setting_of[i]);
+	}
 }
 
-// What makes it 80 (settings_field_fixed): the terminal type, or the display
-// mode as the frame shows it now.
+// What fixes a row (settings_field_fixed): the terminal type, the mode, or
+// the display mode as the frame shows it now; in_use is the value used then.
 static const char *fixed(const bios_t *b, const bios_widget_t *w, const bios_field_t *f, char *in_use, size_t n) {
 	(void)b;
 	(void)w;
-	if (!program || f->offset != AT(columns)) {
+	if (!program || f->offset >= sizeof(terminal_bios_t)) {
 		return NULL;
 	}
 	settings_t v = *program;
 	terminal_bios_to_settings(&v);
-	const char *why = settings_field_fixed(&v, offsetof(settings_t, columns));
+	const unsigned i = setting_of[f->offset];
+	const char *why = settings_field_fixed(&v, i);
 	if (why) {
-		snprintf(in_use, n, "%u", settings_columns(&v));
+		settings_t used = settings_in_use(&v);
+		snprintf(in_use, n, "%s", settings_field_label(&settings_fields[i], *settings_field(&used, i)));
 	}
 	return why;
 }
@@ -73,11 +116,17 @@ void terminal_bios_init(const settings_t *settings) {
 }
 
 void terminal_bios_to_settings(settings_t *s) {
-	s->columns = terminal_bios_values.columns == 132 ? 132 : 80;
+	const uint8_t *v = (const uint8_t *)&terminal_bios_values;
+	for (unsigned i = 0; i < sizeof terminal_bios_values; ++i) {
+		*settings_field(s, setting_of[i]) = v[i];
+	}
 }
 
 void terminal_bios_from_record(const settings_t *s) {
-	terminal_bios_values.columns = s->columns == 132 ? 132 : 80;
+	uint8_t *v = (uint8_t *)&terminal_bios_values;
+	for (unsigned i = 0; i < sizeof terminal_bios_values; ++i) {
+		v[i] = ((const uint8_t *)s)[setting_of[i]];
+	}
 }
 
 const bios_config_t terminal_bios = {

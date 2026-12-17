@@ -69,24 +69,16 @@ saved network again (unless none is saved: the module then keeps its own).
 
 | Setting | Notes |
 |---|---|
-| Backspace sends | what Backspace sends at power-on and after a reset (DECBKM); BS suits vttest and CP/M software |
-| Local echo | keys typed are shown on the terminal as well as sent |
 | Port | boards with a WiFi modem only (the Frankless): the serial port as a plain serial line, or the WiFi modem wired to it. Saving a new Port restarts the board. With the WiFi modem, Baud rate, Data/parity/stop and Flow control show its fixed line (`921600`, `8N1`, `RTS/CTS`, each marked `(WiFi modem)`) and are skipped, and Return on the Port row opens the modem's settings |
 | Baud rate, Data/parity/stop | the serial line; applied as soon as SET-UP saves |
 | Flow control | see [Connecting a host](host.md#flow-control); RTS/CTS only on boards with the pins |
-| New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
-| Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
-| Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz; applied as soon as SET-UP saves. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M machine only)` and is skipped |
-| Terminal type | VT100, VT52 or ADM-3A at power-on and after a reset; see [Terminal types](terminal-types.md). Changing to or from ADM-3A clears the screen |
-| Character set | UTF-8 or Latin-1: what the host's bytes from 80h mean, for the VT100 in terminal mode; see [Character set](charset.md#utf-8). With the VT52, the ADM-3A or in CP/M mode it shows `Latin-1` with the reason and is skipped |
 
-The Status line and the USB log are set-up's now (its Display and
-Diagnostics tabs).
+The terminal's own settings, the Mode and the Z80's speed are on
+[set-up's Machine tab](#the-machine-tab); the Status line and the USB log on
+its Display and Diagnostics tabs.
 
-The panel opens with the Backspace mode and LNM currently in use, so F10
-alone makes a switch the host made (DECBKM, LNM) the power-on default;
-without it, leaving asks nothing about them. The width the host set
-(DECCOLM) stays until a reset; the power-on width is set-up's Columns.
+What the host switched (DECBKM, DECANM, LNM, DECCOLM) stays in use when this
+page saves, until a reset; the power-on choices are the Machine tab's.
 
 **T** does not keep the terminal's screen (there is no memory for a copy),
 so SET-UP comes back over a cleared screen, as after a width change.
@@ -102,7 +94,7 @@ has:
 | Main | the firmware, its version and board; the date and time; the hardware found |
 | Display | the [display mode](../platform/displays.md#changing-the-display-mode), [Colors and Palette](colors.md), [Blank after](../platform/displays.md#screen-blanking), the [Status line](status-line.md): shown, hidden, or its debug lines |
 | Clock & Sound | the [clock](clock.md) and the status line's clock; the [bell and the sound chip](sound.md) on a board with a DAC |
-| Machine | the terminal's **Columns**: 80 or 132 at power-on, and after F11 in CP/M mode. A new width is set as set-up closes, clearing the screen as the host's DECCOLM does. With Terminal type ADM-3A, or a display mode with room for 80 columns only, it shows `80` with the reason and cannot be changed |
+| Machine | the [Mode, the Z80's speed and the terminal's settings](#the-machine-tab) |
 | Diagnostics | the USB log, the hardware found: the board, its chip and clock, the display mode, the serial line, the card, what is on the USB port, and in CP/M mode the machine's memory, sound and drives |
 | Exit | save, leave, the defaults, restart the board (the last resort when the terminal is stuck; CP/M drives are written back first), Clear all saved settings, [update the firmware](../platform/firmware-update.md) |
 
@@ -113,6 +105,26 @@ display mode with room for 80 columns only, picked while the terminal is
 132 wide, shows the first 80 while set-up is open; the terminal is then 80
 wide, cleared as after the host's DECCOLM. Saving a mode with room for 132
 again brings the saved 132 columns back the same way.
+
+### The Machine tab
+
+![Set-up's Machine tab in CP/M mode](../images/generated/terminal-setup-machine.png)
+
+| Setting | Notes |
+|---|---|
+| Mode | a serial terminal, or the console of the [Z80 CP/M machine](../cpm/overview.md); saving a new mode restarts the board |
+| Z80 speed | CP/M mode: free running, or held to a speed from 2 to 15 MHz. See [The machine's speed](../cpm/overview.md#the-speed). In terminal mode it shows `(CP/M mode)` and is skipped |
+| Columns | 80 or 132 at power-on, and after F11 in CP/M mode. With Terminal type ADM-3A, or a display mode with room for 80 columns only, it shows `80` with the reason and is skipped |
+| Terminal type | VT100, VT52 or ADM-3A at power-on and after a reset; see [Terminal types](terminal-types.md). Changing to or from ADM-3A clears the screen |
+| Character set | UTF-8 or Latin-1: what the host's bytes from 80h mean, for the VT100 in terminal mode; see [Character set](charset.md#utf-8). With the VT52, the ADM-3A or in CP/M mode it shows `Latin-1` with the reason and is skipped |
+| Backspace sends | what Backspace sends at power-on and after a reset (DECBKM); BS suits vttest and CP/M software |
+| Local echo | keys typed are shown on the terminal as well as sent |
+| New line (LNM) | at power-on and after a reset: Return sends CR LF, and LF also returns the cursor. Not used in CP/M mode |
+
+They are in use as set-up closes, after its **F10** (a new Mode restarts the
+board first): a new width clears the screen as the host's DECCOLM does, a
+new terminal type resets the terminal. An upgrade from firmware before set-up
+keeps the values the old SET-UP saved.
 
 ## The Modem panel
 

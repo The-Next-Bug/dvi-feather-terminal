@@ -186,6 +186,10 @@ static void start(const setupflow_machine_t *m) {
 	CHECK(setupflow.active);
 }
 
+// A change on the page that restarts nothing: the Baud rate's next (the
+// first row is the Port, which does).
+#define CHANGE "\x1b[B "
+
 static void keys(const char *text) {
 	setupflow_feed((const uint8_t *)text, strlen(text));
 }
@@ -240,7 +244,7 @@ static void setup_key(void) {
 // key again is back. What an open panel changed is dropped by the key.
 static void test_leaving(void) {
 	start(NULL);
-	key(" ");
+	key(CHANGE);
 	CHECK(shows("Not saved yet"));
 	setup_key();
 	CHECK(setupflow.active && shows("Save the changes? Y / N"));
@@ -256,7 +260,7 @@ static void test_leaving(void) {
 	CHECK_EQ(stores + applies, 0);
 
 	start(NULL);
-	key("\x1b[B "); // Local echo
+	key("\x1b[B\x1b[B "); // Data/parity/stop
 	setup_key();
 	CHECK(setupflow.active && setupflow.panel == SETUPFLOW_MAIN && shows("Save the changes?"));
 	keys("y");
@@ -265,9 +269,11 @@ static void test_leaving(void) {
 	CHECK(!setupflow.active);
 	CHECK_EQ(stores, 1);
 	CHECK_EQ(applies, 1);
-	CHECK_EQ(settings.local_echo, 1);
+	CHECK_EQ(settings.framing, 1);
 
-	// What the host set is saved by F10, but is no change.
+	// What the host set stays in use through the page's F10 (whose apply
+	// sets the terminal's modes), and is no change; it is the set-up frame's
+	// to keep for power-on.
 	start(NULL);
 	key("\x1b");
 	term_puts(&term, "\x1b[20h");
@@ -280,7 +286,7 @@ static void test_leaving(void) {
 	// W, in CP/M mode.
 	for (unsigned yes = 0; yes < 2; ++yes) {
 		start(&machine);
-		key(" ");
+		key(CHANGE);
 		key("w");
 		CHECK(setupflow.active && shows("Save the changes?"));
 		key(yes ? "y" : "n");
@@ -291,7 +297,7 @@ static void test_leaving(void) {
 	}
 	// Not after a save that failed on the way there.
 	start(&machine);
-	key(" ");
+	key(CHANGE);
 	key("w");
 	store_fails = true;
 	key("y");
@@ -314,19 +320,15 @@ static void test_save_fails(void) {
 	CHECK(!setupflow.active);
 }
 
-// What starts from power-on only: the mode and the port.
+// What starts from power-on only, of the page's: the Port (the Mode is the
+// set-up frame's, which restarts by itself).
 static void test_restarts(void) {
 	start(NULL);
-	setupflow.ui.values.mode = SETTINGS_MODE_CPM;
+	setupflow.ui.values.port = SETTINGS_PORT_WIFI;
 	key("s");
 	CHECK_EQ(stores, 1);
 	CHECK_EQ(restarts, 1);
 	CHECK_EQ(applies, 0);
-	CHECK_EQ(settings.display_was, SETTINGS_DISPLAY_NONE);
-	start(NULL);
-	setupflow.ui.values.port = SETTINGS_PORT_WIFI;
-	key("s");
-	CHECK_EQ(restarts, 1);
 	// R is the set-up frame's now (its Exit tab): nothing here.
 	start(NULL);
 	key("r");

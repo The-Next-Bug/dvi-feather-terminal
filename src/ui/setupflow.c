@@ -159,11 +159,13 @@ void setupflow_open(bool from_host) {
 	const setupflow_config_t *c = setupflow.config;
 	const term_t *t = c->term;
 	settings_t current = *c->settings;
+	// The terminal's modes are the set-up frame's (terminal_bios.c), not on
+	// this page; as the host switched them (DECBKM, DECANM, LNM) they stay
+	// in use when the page's save applies the settings, until a reset. The
+	// width the host set stands likewise.
 	current.backspace = t->backspace_bs ? 0x08 : 0x7f;
 	current.term_type = t->personality == TERM_ADM3A ? SETTINGS_TERM_ADM3A
 		: t->vt100.vt52 ? SETTINGS_TERM_VT52 : SETTINGS_TERM_VT100;
-	// Columns is the set-up frame's (terminal_bios.c): the saved choice
-	// stands, whatever width the host set.
 	// CP/M mode keeps LNM off (apply): the saved choice stands.
 	if (!setupflow.machine) {
 		current.newline = t->newline_mode;

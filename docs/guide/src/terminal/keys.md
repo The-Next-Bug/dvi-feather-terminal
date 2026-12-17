@@ -13,7 +13,7 @@ keys.
 - **Alt** with a key sends ESC first (meta).
 - **Tab** 09h, **Esc** 1Bh, **Space** 20h.
 - **Backspace**: BS (08h), Ctrl-Backspace DEL (7Fh); the other way round
-  with DECBKM reset (SET-UP's Backspace sends: DEL).
+  with DECBKM reset (set-up's Backspace sends: DEL).
 - **Return**: CR, or CR LF in New line mode (LNM).
 
 ## VT100 (ANSI mode)

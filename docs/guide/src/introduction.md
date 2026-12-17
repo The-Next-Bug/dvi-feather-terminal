@@ -19,7 +19,7 @@ emulated computer that uses the platform as its hardware:
 - **[The Z80 CP/M machine](cpm/overview.md)** (`dvi-terminal-<version>.zip`):
   an emulated Z80 running CP/M 2.2, banked CP/M 3 or MP/M II from disk
   images on the SD card, with a VT100 terminal as its console. In its
-  [terminal mode](terminal/index.md), chosen in [SET-UP](terminal/setup.md)
+  [terminal mode](terminal/index.md), chosen in [set-up](terminal/setup.md#the-machine-tab)
   and the default, that console is a serial terminal on its own: a VT100
   (or a VT52, or an ADM-3A) on a 3.3 V UART, the monitor its screen and the
   USB keyboard typing to the host.

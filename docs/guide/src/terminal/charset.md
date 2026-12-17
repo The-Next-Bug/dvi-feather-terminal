@@ -23,7 +23,7 @@ and bottom glyph rows are carried into the padding between text rows.
 
 ## UTF-8
 
-SET-UP's **Character set** (UTF-8 by default) decides what the host's
+[Set-up's](setup.md#the-machine-tab) **Character set** (UTF-8 by default) decides what the host's
 bytes from 80h mean: UTF-8, or Latin-1 one byte a character (a VT100's
 8-bit text). UTF-8 is for the VT100 in terminal mode; with the VT52 or
 ADM-3A, in VT52 mode, and in CP/M mode the bytes are Latin-1 as before

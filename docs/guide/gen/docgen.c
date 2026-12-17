@@ -171,11 +171,11 @@ static void shot_setup(void) {
 	saved.mode = SETTINGS_MODE_CPM;
 	setup_open(&u, &saved);
 	u.with_machine = true;
-	setup_select(&u, offsetof(settings_t, cpu_speed));
+	setup_select(&u, offsetof(settings_t, baud));
 	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
 		colors.status_bg);
 	write_ppm("setup.ppm", false);
-	u.values.cpu_speed = 4; // left with a change
+	u.values.baud = 4; // left with a change: 9600
 	setup_leave(&u);
 	setup_draw(&u, &screen, SETUP_TOP, "DVI Terminal build " BUILD, PALETTE_TEXT, PALETTE_BACKGROUND,
 		colors.status_bg);
@@ -247,6 +247,18 @@ static void shot_bios(void) {
 	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
 	open_bios();
 	write_ppm("terminal-setup-display.ppm", false);
+	// The Machine tab (Shift+Tab twice from Display without a clock: Exit,
+	// Diagnostics, Machine), in CP/M mode at Z80 speed.
+	terminal_bios_init(&settings);
+	terminal_bios_values.mode = SETTINGS_MODE_CPM;
+	terminal_bios_values.speed = 4;
+	bios_input(&bios, '\t', 0); // Machine
+	bios_input(&bios, 0x1b, 0); // Down, as the keys send it
+	bios_input(&bios, '[', 0);
+	bios_input(&bios, 'B', 0);
+	write_ppm("terminal-setup-machine.ppm", false);
+	terminal_bios_values.mode = SETTINGS_MODE_TERMINAL;
+	terminal_bios_values.speed = SETTINGS_SPEED_FREE;
 }
 
 // The question after a new Display mode, over the set-up frame's rows

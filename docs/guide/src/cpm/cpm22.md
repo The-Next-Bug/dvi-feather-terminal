@@ -27,7 +27,7 @@ Mount `CPM22` on A: ([installing the built-in disks](drives.md#the-built-in-disk
   the machine has only a Z80.
 - After changing a disk on a drive, type **^C** at the prompt so CP/M logs
   it in again.
-- Return sends CR alone; backspace sends BS by default (SET-UP's Backspace
+- Return sends CR alone; backspace sends BS by default (set-up's Backspace
   sends), which CP/M takes as a rub-out.
 - This project's tools are on the disk too: see [Tools](tools/index.md)
   and [Moving files](moving-files.md).

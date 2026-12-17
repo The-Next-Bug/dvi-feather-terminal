@@ -252,7 +252,7 @@ static inline bool settings_display_only_80(uint8_t display) {
 // settings_main_field's order), one of its panels, or none: the set-up
 // frame's (bd o62.5), whose widgets show them.
 #define SETTINGS_FIELDS 31
-#define SETTINGS_MAIN_FIELDS (10 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
+#define SETTINGS_MAIN_FIELDS (3 + WIFI_MODEM) // the Port row in WIFI_MODEM builds
 #define SETTINGS_MAX_CHOICES 13
 
 // Choice lists that the set-up frame's widgets show too (the terminal's,
@@ -289,9 +289,8 @@ const char *settings_field_label(const settings_field_t *f, uint8_t value);
 
 extern const settings_field_t settings_fields[SETTINGS_FIELDS];
 
-// The field shown on SET-UP's row (< SETTINGS_MAIN_FIELDS): the main
-// page's fields in their order, but Flow control under Data/parity/stop
-// and the Z80's speed under Mode.
+// The field shown on SET-UP's row (< SETTINGS_MAIN_FIELDS): the line's,
+// the Port first (WIFI_MODEM), Flow control under Data/parity/stop.
 unsigned settings_main_field(unsigned row);
 
 // A field's value in s (i < SETTINGS_FIELDS).

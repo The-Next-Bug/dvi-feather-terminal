@@ -121,12 +121,15 @@ static void closed(bool reset, bool changed, bool restart) {
 
 static const setupflow_machine_t machine = {.drives = &cpm_drivepanel, .closed = closed};
 
-// The set-up frame closed (setupflow.h): a Display mode kept with room for
-// 80 columns only, while the terminal was wider, makes it 80 wide (cleared,
-// as DECCOLM), as SET-UP's save did; the frame showed its first 80 meanwhile
-// (terminal_changed).
+// The set-up frame closed (setupflow.h): the terminal widget's values into
+// the settings and, changed, in use (a new terminal type resets the
+// terminal); setupflow sets the width from them afterwards.
 static void bios_closed(void) {
+	const settings_t before = settings;
 	terminal_bios_to_settings(&settings);
+	if (memcmp(&before, &settings, sizeof settings) != 0) {
+		apply_settings(&settings); // the terminal's modes, the Z80's speed
+	}
 	default_columns = settings_columns(&settings);
 }
 

@@ -31,7 +31,7 @@ Put them in `/XFER` on the SD card or a USB stick and use `XPIP`; see
 Type ^C at the prompt. See [Drives](../cpm/drives.md#mounting).
 
 **How fast is the Z80?**
-Roughly 40-50 MHz of Z80 time on a Pico 2, unless SET-UP's **Z80 speed**
+Roughly 40-50 MHz of Z80 time on a Pico 2, unless set-up's **Z80 speed**
 holds it to a real machine's (2 to 15 MHz); see
 [The speed](../cpm/overview.md#the-speed). The status line shows
 it while CP/M runs.

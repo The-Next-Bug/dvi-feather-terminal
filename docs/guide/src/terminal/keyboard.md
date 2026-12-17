@@ -12,7 +12,7 @@ The keys (US layout) send what a VT100 sends; the full tables are in
   first (meta).
 - **Return** sends CR (CR LF with New line mode, LNM, on).
 - **Backspace** sends BS and Ctrl-Backspace DEL, or the other way round
-  (SET-UP's Backspace sends, or the host's DECBKM).
+  (set-up's Backspace sends, or the host's DECBKM).
 - The **cursor keys** follow the cursor key mode (DECCKM): `ESC [ A` or
   `ESC O A`.
 - **F1-F4** are PF1-PF4 (`ESC O P` to `ESC O S`).

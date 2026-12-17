@@ -97,7 +97,8 @@ static void test_terminal(void) {
 	CHECK(run("machine terminal\nmode 800x600\nsend \"a\\\\b\\e[2Cc\"\nexpect \"a\\b  c\"\nexpect \"800x600\"\n"));
 	CHECK(run("machine terminal\nexpect \"on the host\"\n"));
 	// A new board each time.
-	CHECK(run("machine terminal\nkey f12\nkey down\nkey right\nkey f10\ntype \"x\"\nexpect \"xx\"\n"));
+	CHECK(run("machine terminal\nkey f12\nkey b\nkey shift+tab 3\nkey down 5\nkey right\nkey f10\n"
+		"type \"x\"\nexpect \"xx\"\n")); // Local echo on
 	CHECK(run("machine terminal\ntype \"x\"\nabsent \"xx\"\n"));
 }
 

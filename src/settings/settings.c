@@ -63,23 +63,23 @@ static const uint8_t logo_fgs[PALETTE_HUES] = {
 
 const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 	{"Columns", SETTINGS_CHOICES_COLUMNS, SETTINGS_PAGE_BIOS},
-	{"Backspace sends", SETTINGS_CHOICES_BACKSPACE, SETTINGS_PAGE_MAIN},
-	{"Local echo", SETTINGS_CHOICES_OFF_ON, SETTINGS_PAGE_MAIN},
+	{"Backspace sends", SETTINGS_CHOICES_BACKSPACE, SETTINGS_PAGE_BIOS},
+	{"Local echo", SETTINGS_CHOICES_OFF_ON, SETTINGS_PAGE_BIOS},
 	{"Baud rate", 13, {0, 1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11},
 		{"300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "74880", "115200", "230400", "460800",
 			"921600"},
 		SETTINGS_PAGE_MAIN},
 	{"Data/parity/stop", 8, {0, 1, 2, 3, 4, 5, 6, 7},
 		{"8N1", "8E1", "8O1", "8N2", "7E1", "7O1", "7N1", "7N2"}, SETTINGS_PAGE_MAIN},
-	{"New line (LNM)", SETTINGS_CHOICES_OFF_ON, SETTINGS_PAGE_MAIN},
+	{"New line (LNM)", SETTINGS_CHOICES_OFF_ON, SETTINGS_PAGE_BIOS},
 	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}, SETTINGS_PAGE_BIOS},
 	{"Palette", 2, {0, 1}, {"color", "mono"}, SETTINGS_PAGE_BIOS},
-	{"Mode", SETTINGS_CHOICES_MODE, SETTINGS_PAGE_MAIN},
+	{"Mode", SETTINGS_CHOICES_MODE, SETTINGS_PAGE_BIOS},
 	{"Status line", 5, {1, 0, SETTINGS_STATUS_DEBUG, SETTINGS_STATUS_DEBUG_USB, SETTINGS_STATUS_DEBUG_SERIAL},
 		{"shown", "hidden", "debug", "debug usb", "debug serial"}, SETTINGS_PAGE_BIOS},
 	{"Blank after", 6, {0, 1, 5, 10, 30, 60}, {"never", "1 min", "5 min", "10 min", "30 min", "60 min"},
 		SETTINGS_PAGE_BIOS},
-	{"Terminal type", SETTINGS_CHOICES_TERM_TYPE, SETTINGS_PAGE_MAIN},
+	{"Terminal type", SETTINGS_CHOICES_TERM_TYPE, SETTINGS_PAGE_BIOS},
 	{"Status line clock", 3, {SETTINGS_CLOCK_24H, SETTINGS_CLOCK_12H, SETTINGS_CLOCK_OFF},
 		{"24 h", "12 h", "off"}, SETTINGS_PAGE_BIOS},
 	{"Seconds", 2, {0, 1}, {"off", "on"}, SETTINGS_PAGE_BIOS},
@@ -110,21 +110,18 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 		SETTINGS_PAGE_TELNET},
 	{"Port", 2, {SETTINGS_PORT_SERIAL, SETTINGS_PORT_WIFI}, {"serial", "WiFi modem"},
 		WIFI_MODEM ? SETTINGS_PAGE_MAIN : SETTINGS_PAGE_NONE},
-	{"Character set", SETTINGS_CHOICES_CHARSET, SETTINGS_PAGE_MAIN},
+	{"Character set", SETTINGS_CHOICES_CHARSET, SETTINGS_PAGE_BIOS},
 	{"Protocol", 2, {SETTINGS_PROTO_TELNET, SETTINGS_PROTO_SSH}, {"telnet", "SSH"}, SETTINGS_PAGE_TELNET},
-	{"Z80 speed", SETTINGS_CHOICES_SPEED, SETTINGS_PAGE_MAIN},
+	{"Z80 speed", SETTINGS_CHOICES_SPEED, SETTINGS_PAGE_BIOS},
 };
 
-// SET-UP's rows: the line's settings together (the Port first, in
-// WIFI_MODEM builds), then the rest.
+// SET-UP's rows: the line's settings (the Port first, in WIFI_MODEM
+// builds); the rest are the set-up frame's (bd o62.5).
 static const uint8_t main_rows[SETTINGS_MAIN_FIELDS] = {
-	offsetof(settings_t, backspace), offsetof(settings_t, local_echo),
 #if WIFI_MODEM
 	offsetof(settings_t, port),
 #endif
 	offsetof(settings_t, baud), offsetof(settings_t, framing), offsetof(settings_t, flow),
-	offsetof(settings_t, newline), offsetof(settings_t, mode),
-	offsetof(settings_t, cpu_speed), offsetof(settings_t, term_type), offsetof(settings_t, charset),
 };
 
 unsigned settings_main_field(unsigned row) {
@@ -186,7 +183,7 @@ const char *settings_field_fixed(const settings_t *s, unsigned i) {
 		return "CP/M";
 	}
 	if (i == offsetof(settings_t, cpu_speed) && s->mode != SETTINGS_MODE_CPM) {
-		return "CP/M machine only";
+		return "CP/M mode";
 	}
 	return NULL;
 }

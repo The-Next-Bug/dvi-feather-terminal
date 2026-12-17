@@ -1,6 +1,6 @@
 # Terminal types
 
-SET-UP's **Terminal type** picks what the terminal is at power-on and after
+[Set-up's](setup.md#the-machine-tab) **Terminal type** picks what the terminal is at power-on and after
 a reset, in either mode, so CP/M software set up for one of these works on
 the built-in Z80 too. The status line names the type in use.
 

@@ -13,19 +13,35 @@
 #include "settings.h"
 
 // C001's keys (docs/ideas/bios-setup.md): never reused or given another
-// meaning. Those not here yet are still SET-UP's page's, in the old record.
+// meaning. 09 on (the line's use, the host's call) are still SET-UP's, in
+// the old record, until the Line widget (o62.5.3).
+#define TERMINAL_BIOS_MODE 0x01
+#define TERMINAL_BIOS_SPEED 0x02
 #define TERMINAL_BIOS_COLUMNS 0x03
+#define TERMINAL_BIOS_BACKSPACE 0x04
+#define TERMINAL_BIOS_ECHO 0x05
+#define TERMINAL_BIOS_NEWLINE 0x06
+#define TERMINAL_BIOS_TYPE 0x07
+#define TERMINAL_BIOS_CHARSET 0x08
 
-// The terminal widget's values: settings_t's meanings.
+// The terminal widget's values, one byte each with settings_t's meaning, in
+// the keys' order.
 typedef struct {
-	uint8_t columns; // 80 or 132
+	uint8_t mode;      // SETTINGS_MODE_*: a new one restarts the board
+	uint8_t speed;     // cpu_speed
+	uint8_t columns;   // 80 or 132
+	uint8_t backspace; // 0x7f or 0x08
+	uint8_t echo;      // local_echo
+	uint8_t newline;   // LNM
+	uint8_t type;      // term_type
+	uint8_t charset;   // SETTINGS_CHARSET_*
 } terminal_bios_t;
 
 extern const bios_config_t terminal_bios;
 extern terminal_bios_t terminal_bios_values;
 
-// The program's settings, read for what fixes a row (the display mode, the
-// terminal type); set before the frame opens.
+// The program's settings, read for what fixes a row (the display mode);
+// set before the frame opens.
 void terminal_bios_init(const settings_t *settings);
 
 // The widget's values into the program's settings_t, after the store was

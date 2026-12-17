@@ -7,7 +7,8 @@ own](../platform/storage.md#the-sd-card).
 
 Everything here is in SET-UP's
 [Drives panel](../platform/drives.md#the-drives-panel), which is there in CP/M mode:
-set **Mode** to *CP/M machine* in SET-UP and press F10, and the board
+set **Mode** to *CP/M machine* on [set-up's Machine tab](../terminal/setup.md#the-machine-tab)
+(F12, then B) and press F10, and the board
 restarts into the [start screen](start.md).
 
 ## 1. Look at the card
