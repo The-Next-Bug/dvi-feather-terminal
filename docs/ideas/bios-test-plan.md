@@ -115,3 +115,18 @@ For USB trouble, turn on the USB log and send `0:/USBLOG.TXT`.
 | F3 | Esc. Power off, then on, start keyview. | The events show after Esc; at the next start set-up opens first again. |
 | F4 | F10 in that first set-up. Power off, then on. | The events start without set-up. |
 | F5 | Flash the terminal, then the TRS-80, after F1. | Both start with their own defaults (their old records were erased too). |
+
+## The TRS-80 on set-up (o62.8.1, .2, .5)
+
+Flash trs80.uf2 after keyview has saved its settings (A2).
+
+| # | Steps | Expected |
+|---|---|---|
+| T1 | Start the TRS-80. | No set-up first (keyview saved a record); the picture in keyview's mode (720x480 if keyview had 720x400) and color. |
+| T2 | F12: the menu. | A **B set-up** row; no V row. P, N, K, D, M as before. |
+| T3 | B; Machine tab: Z80 speed 4 MHz, Picture as on its tube. | The picture changes at once; F10 saves. |
+| T4 | Display tab: Colors amber, Status line hidden, Blank after 1 min. F10. | Picture and menu amber; status line gone; the screen blanks after a minute, a key wakes it. |
+| T5 | Clock & Sound tab (boards with an RTC: frankless, Adalogger). | Date and time rows; the status line shows the clock at the right. No sound rows (the TRS-80 has no sound). |
+| T6 | Diagnostics: USB log on; F10; plug a keyboard. | USBLOG.TXT grows on the card. |
+| T7 | Power off and on; then flash keyview. | The TRS-80 comes back with T3-T6; keyview shows the same Display, Clock and USB log values (the board's), its own section empty. |
+| T8 | Exit: Clear all, Y, Y; start the TRS-80. | Set-up opens before the machine, "No settings saved yet"; Esc starts the machine. |
