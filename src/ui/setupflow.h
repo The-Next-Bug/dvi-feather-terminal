@@ -109,6 +109,7 @@ typedef struct {
 	bool leave;          // the SET-UP key: as Esc in the frame or the call window
 	bool demo_over;      // a key in the demo: back to the frame
 	bool demo_asked;     // the frame's Exit tab asked for the demo
+	bool redraw;         // the frame drawn again at the next pass (a new width)
 	uint32_t saved_reverse;
 	bool saved_cursor;
 	uint8_t cover_top, cover_rows; // the rows saved under it

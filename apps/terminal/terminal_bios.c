@@ -136,8 +136,8 @@ static const char *fixed(const bios_t *b, const bios_widget_t *w, const bios_fie
 	const unsigned i = setting_of[f->offset];
 	const char *why = settings_field_fixed(&v, i);
 	if (why) {
-		settings_t used = settings_in_use(&v);
-		snprintf(in_use, n, "%s", settings_field_label(&settings_fields[i], *settings_field(&used, i)));
+		settings_use(&v); // in place: one settings_t on the stack, not two (this is deep in a draw)
+		snprintf(in_use, n, "%s", settings_field_label(&settings_fields[i], *settings_field(&v, i)));
 	}
 	return why;
 }

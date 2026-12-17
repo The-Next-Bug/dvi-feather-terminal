@@ -361,6 +361,8 @@ unsigned settings_flow(const settings_t *s);
 // control): what
 // SET-UP shows on a fixed row.
 settings_t settings_in_use(const settings_t *s);
+// The same in place: no second settings_t on the stack (set-up's drawing).
+void settings_use(settings_t *s);
 
 // Why field i is decided by the other settings and has no effect as it is
 // (Columns under the ADM-3A: "ADM-3A", or in a Display mode with room for

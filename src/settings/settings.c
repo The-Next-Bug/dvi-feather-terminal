@@ -166,19 +166,28 @@ const char *settings_field_fixed(const settings_t *s, unsigned i) {
 	return NULL;
 }
 
-settings_t settings_in_use(const settings_t *s) {
-	settings_t used = *s;
-	used.columns = (uint8_t)settings_columns(s);
-	used.flow = (uint8_t)settings_flow(s);
-	used.charset = settings_utf8(s) ? SETTINGS_CHARSET_UTF8 : SETTINGS_CHARSET_LATIN1;
-	if (settings_wifi(s)) {
-		used.framing = 0; // 8N1
+void settings_use(settings_t *s) {
+	// Every value from the settings as they were, then stored.
+	const uint8_t columns = (uint8_t)settings_columns(s);
+	const uint8_t flow = (uint8_t)settings_flow(s);
+	const uint8_t charset = settings_utf8(s) ? SETTINGS_CHARSET_UTF8 : SETTINGS_CHARSET_LATIN1;
+	const bool wifi = settings_wifi(s);
+	s->columns = columns;
+	s->flow = flow;
+	s->charset = charset;
+	if (wifi) {
+		s->framing = 0; // 8N1
 		for (unsigned i = 0; i < COUNT(baud_rates); ++i) {
 			if (baud_rates[i] == SETTINGS_MODEM_BAUD) {
-				used.baud = (uint8_t)i;
+				s->baud = (uint8_t)i;
 			}
 		}
 	}
+}
+
+settings_t settings_in_use(const settings_t *s) {
+	settings_t used = *s;
+	settings_use(&used);
 	return used;
 }
 

@@ -275,9 +275,19 @@ static void send_reply(void *ctx, const uint8_t *data, size_t len) {
 	}
 }
 
-int main(void) {
-	// The board up (system.h): the saved settings, the clocks, the flash
-	// and PSRAM timed for them, the RTC, the audio, UART0 at the saved line.
+// What main keeps of the start-up (system_start_t).
+typedef struct {
+	size_t psram;
+	const char *previous_crash;
+	bool unsaved; // neither the store nor the old record: set-up opens first
+} started_t;
+
+// The board up (system.h): the saved settings, the clocks, the flash and
+// PSRAM timed for them, the RTC, the audio, UART0 at the saved line. A
+// function of its own, not inlined, so system_start_t (a settings_t and
+// more) is off core 0's 2 KB stack before the main loop: set-up's drawing
+// runs on top of main's frame.
+static void __attribute__((noinline)) start_board(started_t *out) {
 	system_start_t start;
 	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")",
 		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem,
@@ -285,9 +295,17 @@ int main(void) {
 		.bios_from_record = terminal_bios_from_record, .bios_line_from_record = terminal_bios_line_from_record},
 		&start);
 	settings = start.settings;
+	out->psram = start.psram;
+	out->previous_crash = start.previous_crash;
+	out->unsaved = !start.bios_saved && !start.record_found;
+}
+
+int main(void) {
+	started_t started;
+	start_board(&started);
 	terminal_bios_to_settings(&settings); // the terminal's rows are the store's (or the old record's, seeded)
-	size_t psram = start.psram;
-	const char *previous_crash = start.previous_crash;
+	size_t psram = started.psram;
+	const char *previous_crash = started.previous_crash;
 	colors = settings_colors(&settings);
 	crash_set_display(&screen, STATUS_ROW, colors.status_fg, colors.status_bg);
 	system_show_palette(&settings);
@@ -395,7 +413,7 @@ int main(void) {
 	}
 	// Nothing saved anywhere (a new board, or after Clear all): set-up first,
 	// as the shell opens it for its guests (bios_unsaved), until a save.
-	if (!start.bios_saved && !start.record_found) {
+	if (started.unsaved) {
 		setupflow_open_bios(BIOS_UNSAVED_MESSAGE);
 	}
 	video_update(&screen);

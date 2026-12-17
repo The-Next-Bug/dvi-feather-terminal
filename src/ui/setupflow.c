@@ -99,7 +99,7 @@ static void open_over(bool from_host, setupflow_id_t panel) {
 	setupflow.opened_cols = settings_columns(c->settings);
 	setupflow.active = true;
 	setupflow.from_host = from_host;
-	setupflow.leave = setupflow.demo_over = setupflow.demo_asked = false;
+	setupflow.leave = setupflow.demo_over = setupflow.demo_asked = setupflow.redraw = false;
 	setupflow.saved_cursor = c->screen->cursor_visible;
 	setupflow.bios_head = setupflow.bios_tail = 0;
 	setupflow.panel = panel;
@@ -260,9 +260,11 @@ void setupflow_width(const settings_t *s) {
 		c->screen->cursor_visible = false;
 		// What was under set-up is gone with it: cleared when it closes.
 		screen_stash_drop(c->stash, STASH_TAG);
-		if (setupflow.panel == SETUPFLOW_BIOS) {
-			bios_draw(&setupflow_bios);
-		}
+		// Drawn by the next pass, not here: this runs inside a key's
+		// handling (the Columns row's apply), and the whole frame's
+		// drawing on top of it took core 0's stack into core 1's (a black
+		// screen on the board).
+		setupflow.redraw = setupflow.panel == SETUPFLOW_BIOS;
 	}
 }
 
@@ -301,9 +303,21 @@ static bool bios_open_now(void) {
 // Each main-loop pass: the bytes waiting, the time, the widgets' slow work;
 // the demo if the frame asked for it.
 static void bios_pass(uint32_t now_ms) {
+	if (setupflow.redraw) {
+		setupflow.redraw = false;
+		if (setupflow.active && setupflow.panel == SETUPFLOW_BIOS) {
+			bios_draw(&setupflow_bios);
+		}
+	}
 	while (bios_open_now() && !setupflow.demo_asked && setupflow.bios_tail != setupflow.bios_head) {
 		const uint8_t c = setupflow.bios_queue[setupflow.bios_tail++ % SETUPFLOW_BIOS_QUEUE];
 		bios_event(bios_input(&setupflow_bios, c, now_ms));
+		if (setupflow.redraw) { // a new width: the frame at it before the next key
+			setupflow.redraw = false;
+			if (bios_open_now() && setupflow.panel == SETUPFLOW_BIOS) {
+				bios_draw(&setupflow_bios);
+			}
+		}
 	}
 	if (bios_open_now() && !setupflow.demo_asked) {
 		bios_event(bios_tick(&setupflow_bios, now_ms));
