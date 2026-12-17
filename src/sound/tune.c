@@ -3,6 +3,7 @@
 #include <stddef.h>
 
 #include "ay8910.h"
+#include "dvt_macros.h"
 
 // Notes: octave * 12 + semitone (C = 0), 0 a rest; lengths in eighths.
 #define N(name, octave) ((octave) * 12 + (name))
@@ -48,8 +49,6 @@ static const note_t bass[] = {
 static const note_t chime[] = {
 	{N(C, 5), 1}, {N(E, 5), 1}, {N(G, 5), 1}, {N(C, 6), 6},
 };
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 typedef struct {
 	const note_t *melody, *bass; // bass NULL: none

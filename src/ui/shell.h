@@ -53,6 +53,11 @@
 // every key event as it comes, Esc too, until F12 or Pause goes back to the
 // menu. The guest stands still meanwhile, as under the menu.
 //
+// A program with a set-up frame (bios.h, bd o62.1; shell_config_t's bios) has
+// that instead of the menu: the escape opens it over every row but the status
+// line, the guest standing still, and it closes back to the guest; its Exit
+// tab's restart is the shell's. The start screen stays as it is.
+//
 // Portable C, host-tested (test_shell): the board is a shell_platform_t,
 // shell_board.h's on the boards. Core 0's, from the main loop; cold code
 // (ld/).
@@ -60,6 +65,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "bios.h"
 #include "drivepanel.h"
 #include "firmware_id.h"
 #include "hwlist.h"
@@ -98,6 +104,12 @@ typedef struct {
 	bool (*stage)(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
 		char *info, size_t n);
 	void (*commit)(void);
+	// The hardware as the set-up frame's widgets see it (bios.h; its
+	// firmware, update and show are the shell's). NULL: none of it.
+	const bios_board_t *bios;
+	// Erase every saved setting, for set-up's Clear all (bd o62.7.4); the
+	// board restarts after it. NULL: only the restart.
+	void (*clear_settings)(void);
 } shell_platform_t;
 
 // A guest that is a machine with disks. The program describes the drives
@@ -170,6 +182,7 @@ typedef struct {
 	const char *countdown;  // with one %u, the seconds left: "keyview starts in %u s."
 	const char *previous_crash; // system_start's: shown on the start screen, or NULL
 	uint8_t box_bg;     // the boxes' frame (settings_colors' status_bg)
+	uint8_t box_fg;     // text on it, in the set-up frame's bars (settings_colors' status_fg)
 	// The guest's key events (inside usbkbd_poll).
 	key_event_fn guest_key;
 	void *guest_ctx;
@@ -184,7 +197,9 @@ typedef struct {
 	void (*cover)(unsigned top, unsigned rows);
 	void (*uncover)(void);
 	const shell_machine_t *machine; // NULL: no disks, the card left alone
-	const optionpanel_program_t *options; // its settings, V in the menu; NULL: none
+	// Its settings, V in the menu (none with n 0: then only its save, for
+	// the panels' settings); NULL: none.
+	const optionpanel_program_t *options;
 	const shell_page_t *page; // its page in the menu; NULL: none
 	// Its own panels, a menu line each, after the page's (n_panels at most
 	// SHELL_PANELS_MAX). Settings they change besides options' values (the
@@ -203,6 +218,16 @@ typedef struct {
 	// low for it), and the start screen shows at once. logo_end takes it off.
 	bool (*logo)(void);
 	void (*logo_end)(void);
+	// Its set-up frame, opened by the escape in place of the menu (NULL:
+	// the menu); with bios_in_menu, by the menu's B instead, the menu
+	// staying for what has not moved to the frame yet (bd o62.8).
+	const bios_config_t *bios;
+	bool bios_in_menu;
+	// No settings were saved (the store held no record: system_start_t's
+	// bios_saved false; a new board, or Clear all): the frame opens before
+	// the guest starts, saying so, and the guest starts when it closes (bd
+	// o62.7.4). Again at each start, until it saves.
+	bool bios_unsaved;
 } shell_config_t;
 
 typedef enum {
@@ -216,6 +241,7 @@ typedef enum {
 	SHELL_PAGE,    // the program's page, likewise
 	SHELL_GUEST,  // the guest has the keys
 	SHELL_PANEL,  // one of the program's panels, from the menu
+	SHELL_BIOS,   // the set-up frame over the guest
 } shell_mode_t;
 
 // Set up the key routes (the shell's side first) and show the start

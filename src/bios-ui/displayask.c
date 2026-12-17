@@ -6,8 +6,6 @@
 #include "font.h"
 #include "palette.h"
 
-#define COLS 40
-
 void displayask_open(displayask_t *a, const char *name, const char *previous, uint32_t now_ms) {
 	*a = (displayask_t){.name = name, .previous = previous, .end_ms = now_ms + DISPLAYASK_MS};
 }
@@ -30,12 +28,12 @@ displayask_action_t displayask_poll(displayask_t *a, bool key, uint32_t now_ms) 
 
 // A row of the box: between its corners or sides, fill.
 static void box_row(screen_t *s, unsigned row, uint8_t left, uint8_t fill, uint8_t right, uint8_t border, uint8_t bg) {
-	const unsigned col = (s->cols - COLS) / 2;
+	const unsigned col = (s->cols - DISPLAYASK_COLS) / 2;
 	screen_put(s, col, row, left, border, bg);
-	for (unsigned c = 1; c < COLS - 1; ++c) {
+	for (unsigned c = 1; c < DISPLAYASK_COLS - 1; ++c) {
 		screen_put(s, col + c, row, fill, border, bg);
 	}
-	screen_put(s, col + COLS - 1, row, right, border, bg);
+	screen_put(s, col + DISPLAYASK_COLS - 1, row, right, border, bg);
 }
 
 static void centered(screen_t *s, unsigned row, const char *text, uint8_t fg, uint8_t bg) {
@@ -44,7 +42,7 @@ static void centered(screen_t *s, unsigned row, const char *text, uint8_t fg, ui
 
 void displayask_draw(const displayask_t *a, screen_t *s, uint8_t fg, uint8_t bg, uint8_t border) {
 	const uint8_t line = GLYPH_DEC_GRAPHICS('q'), side = GLYPH_DEC_GRAPHICS('x');
-	char text[COLS - 1];
+	char text[DISPLAYASK_COLS - 1];
 	box_row(s, DISPLAYASK_TOP, GLYPH_DEC_GRAPHICS('l'), line, GLYPH_DEC_GRAPHICS('k'), border, bg);
 	for (unsigned r = 1; r < DISPLAYASK_ROWS - 1; ++r) {
 		box_row(s, DISPLAYASK_TOP + r, side, ' ', side, border, bg);

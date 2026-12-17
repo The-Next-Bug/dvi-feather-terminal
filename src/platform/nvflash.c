@@ -130,12 +130,12 @@ void __no_inline_not_in_flash_func(nvflash_retime)(void) {
 
 // Interrupts off throughout, as in nvflash_erase/program: XIP is off, and
 // some handlers' code is in flash (the USB host's, ld/, bd qur.24).
-static void write_sector(uint32_t offset, const uint8_t *record) {
+static void write_sector(uint32_t offset, const uint8_t *record, uint32_t len) {
 	uint32_t irq = save_and_disable_interrupts();
 	audio_silence(); // the DMA replays its blocks meanwhile
 	nvflash_busy = true;
 	flash_range_erase(offset, FLASH_SECTOR_SIZE);
-	flash_range_program(offset, record, NVFLASH_RECORD_SIZE);
+	flash_range_program(offset, record, len);
 	nvflash_retime();
 	nvflash_busy = false;
 	restore_interrupts(irq);
@@ -170,10 +170,15 @@ void nvflash_program(uint32_t offset, const uint8_t *data, uint32_t len) {
 	restore_interrupts(irq);
 }
 
-bool nvflash_write(unsigned pair, unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]) {
-	if (!usable || pair >= NVFLASH_PAIRS || i >= NVFLASH_SECTORS) {
+bool nvflash_write_len(unsigned pair, unsigned i, const uint8_t *record, uint32_t len) {
+	if (!usable || pair >= NVFLASH_PAIRS || i >= NVFLASH_SECTORS || !len || len % FLASH_PAGE_SIZE ||
+		len > FLASH_SECTOR_SIZE) {
 		return false;
 	}
-	write_sector(NVFLASH_OFFSET(pair) + i * FLASH_SECTOR_SIZE, record);
-	return memcmp(nvflash_sector(pair, i), record, NVFLASH_RECORD_SIZE) == 0;
+	write_sector(NVFLASH_OFFSET(pair) + i * FLASH_SECTOR_SIZE, record, len);
+	return memcmp(nvflash_sector(pair, i), record, len) == 0;
+}
+
+bool nvflash_write(unsigned pair, unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]) {
+	return nvflash_write_len(pair, i, record, NVFLASH_RECORD_SIZE);
 }

@@ -10,4 +10,5 @@ add_library(dvt_sound STATIC
   tune.c
 )
 target_include_directories(dvt_sound PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(dvt_sound PRIVATE dvt_common) # dvt_macros.h
 dvt_compile_options(dvt_sound)

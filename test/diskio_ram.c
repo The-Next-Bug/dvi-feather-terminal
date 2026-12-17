@@ -125,6 +125,10 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, LBA_t sector, UINT count) {
 	return RES_OK;
 }
 
+// sdformat.c's, where the test has dvt_disks; tests without it (the
+// TRS-80's must not have dvt_machine) get this one, always NULL.
+__attribute__((weak)) void (*sdformat_wrote)(unsigned count);
+
 DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
 	if (!present(pdrv)) {
 		return RES_NOTRDY;
@@ -133,6 +137,9 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
 		return RES_PARERR;
 	}
 	memcpy(drive[pdrv].ram + sector * 512, buff, count * 512u);
+	if (sdformat_wrote) {
+		sdformat_wrote(count); // a format's progress, as diskio.c
+	}
 	if (count > max_write) {
 		max_write = count;
 	}

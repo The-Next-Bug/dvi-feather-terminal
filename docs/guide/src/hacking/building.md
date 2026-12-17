@@ -69,13 +69,14 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [keyview](#keyview), [gfxtest](#gfxtest) and [demobox](#demobox)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [gfxtest](#gfxtest) and [demobox](#demobox)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
 pins: the first program to try on a new board) and the [TRS-80](#trs80),
-`trs80`; `keyview`, `gfxtest` and `demobox` (below) only when asked for.
+`trs80`, and [keyview](#keyview), the set-up's test bed; `gfxtest` and
+`demobox` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -195,7 +196,8 @@ the machine wrote. The escape's menu has more entries:
 | Key | Does |
 |---|---|
 | **D** | the mount panel: the disks on the drives, new, renamed and deleted ones, formatting the card |
-| **V** | the program's settings (only where it has any: `options`, an `optionpanel_program_t`) |
+| **B** | the set-up frame (`bios`, a `bios_config_t`, with `bios_in_menu`: the TRS-80's) |
+| **V** | the program's old settings panel (only where it has rows on it: `options`, an `optionpanel_program_t`) |
 | **M** | the [ROM panel](../platform/roms.md#the-rom-panel) (only where the program has ROM slots) |
 | **W** | resets the machine |
 | **C** | a cold boot (only where the program has one) |
@@ -210,7 +212,17 @@ and the firmware update do when they are opened.
 For a machine whose keyboard has no such keys (`hot_keys`; the TRS-80)
 F11 is the reset and F12 or Pause the menu, without the escape.
 
-A program's settings (`src/ui/optionpanel.h`, for a guest without disks too)
+A program moving to the set-up frame (bd o62) lists the platform's widgets
+(`BIOS_PLATFORM_WIDGETS`, `src/bios-ui/bios_widgets.h`) and its own in a
+`bios_config_t`, gives it to `system_start` (`system_config_t.bios`, with
+`bios_moved` saying which of the platform's sections it reads from the
+settings store from now on) and to the shell, and its board is
+`system_bios_board` (`src/system/bios_board.h`), which keeps its
+`settings_t` in step with set-up. The TRS-80 (`apps/trs80/model4_bios.c`)
+is the example. Until the frame has everything, the menu stays beside it
+(`bios_in_menu`) for the panels not moved yet.
+
+A program's old settings (`src/ui/optionpanel.h`, for a guest without disks too)
 are a table of choices and a byte for each, which it keeps in a record of its
 own (`system_record_t`). A choice is in effect at once; the one that is the
 video mode changes with Return and is kept only by a key. A row the terminal
@@ -282,19 +294,19 @@ stick, is the platform's [ROMs](../platform/roms.md) page.
 on the platform the terminal is built on: it shows each key event as a
 line (the time, down or up, the HID usage and its name, the modifiers
 after it), the keys held and the lock LEDs on the bottom line. Caps, Num
-and Scroll Lock toggle the keyboard's LEDs. It reads the terminal's saved
-Display, Colors and Palette and never writes the settings, so the
-terminal finds them as it left them.
+and Scroll Lock toggle the keyboard's LEDs. Its settings are the set-up's
+(below), in the record every firmware shares; it never writes the
+terminal's own.
 
-It is not in the default build, nor in CI's or the release ZIP. Build it
-for a board by naming it:
+While it is the set-up's test bed it is in the default build and CI's
+(so its UF2 never lags behind the frame the TRS-80 has), but not in the
+release ZIP. To build only it:
 
 ```bash
 TARGET=frankless PROGRAMS=keyview scripts/build.sh
 ```
 
-which writes `build/frankless/keyview.uf2` (`PROGRAMS="dvi_terminal
-keyview"` builds both). To put it on the board, copy it to the SD card or
+which writes `build/frankless/keyview.uf2`. To put it on the board, copy it to the SD card or
 a USB stick as `FIRMWARE.UF2` and use SET-UP's U, or use BOOTSEL.
 
 It starts with a screen for 10 seconds: U there installs `FIRMWARE.UF2`
@@ -308,11 +320,55 @@ that is the hardware found: the board, the chip, the PSRAM, the display mode
 and, around a machine with disks, its card and drives.
 
 While the events run, hold **Ctrl+Alt+Del** for 2 seconds for keyview's
-menu: **U** the firmware update as above, **R** restarts the board, **Esc**
-or **Return** goes back to the events where they were. A shorter press is
-an event like any other. The events show what a program behind a menu
-gets from the keyboard: Ctrl, Alt and Del going down, then their ups when
-the menu takes the keys, and nothing of the keys that close it.
+set-up. A shorter press is an event like any other. The events show what
+a program behind its set-up gets from the keyboard: Ctrl, Alt and Del
+going down, then their ups when set-up takes the keys, and nothing of the
+keys that close it.
+
+keyview's set-up is the test bed of the frame every firmware is to share
+(`src/bios-ui`, bd o62; the plan is `docs/ideas/bios-setup.md`): tabs
+across the top, a pane of rows under each, the help for the selected row
+and the keys on the right, as a PC BIOS has it. **Tab** and **Shift+Tab**
+change tabs, **Up** and **Down** rows, **Left**, **Right** and **Space** a
+choice, **Return** runs an action or opens a sub-pane, **Esc** goes back
+(and leaves, asking first if something changed), **F1** shows the
+selected row's whole help in a box (help too long for its column ends in
+"... more: F1"; any key closes the box), **F9** loads the
+defaults and **F10** saves and leaves. It has the **Main** tab (the
+firmware, its version and board, the date and time, a summary of the
+hardware), **Display** (the display mode, Colors,
+Palette, Blank after and Status line, with the debug lines where the board
+has them; every row shows at once, a new mode too, which is then kept if a
+key other than Left or Right comes within 20 seconds (those go on to the
+next mode), else the one before comes back; on the board itself keyview changes the colors and
+the mode, the status line and blanking are only values so far, bd o62.9),
+**Clock & Sound** (the Date and Time, set at once on
+**Return** and written to the RTC chip as SET-UP's Clock panel does, which
+chip keeps them, or none on the Sock, and the status line's clock; the
+Sound's levels, heard at once, on a board with a DAC only),
+**Storage** (a demo machine's drives and ROMs on the card, in `/KEYVIEW`:
+the drive sets, drives 0-3, of which 3 is fixed, the Model 4's ROM slot
+and a second one; Left and Right pick, marked with a *, and **Return** or
+**F10** puts the picks in; once the drives or ROMs differ from the set in
+use, Set says modified and **Return** there saves them over it; **Save as
+new set** takes a name, and **Return** saves; sub-panes for the disks on the card, ROM files
+from a USB stick, and the card: **Install** copies `LDOS.DMK`,
+`LSDOS.DMK` and `MODEL4.ROM` from the TRS-80's `/TRS80` and writes the
+sets LDOS and LSDOS with that ROM, and **Format** erases the card; when
+set-up closes, a line among the events says the machine would reset (a
+disk in the fixed drive changed) or boot cold (its ROMs changed)),
+**Diagnostics** (the USB log, and the hardware found, as the start screen
+lists it, in a sub-pane that Up and Down scroll) and
+**Exit** (save, discard, defaults,
+restart the board, clear all saved settings (every firmware's, the old
+records too, then a restart), and **Update the firmware**: the update as a
+sub-pane, the same as the start screen's U); the platform's widgets are
+added to it one by one. **F10** writes keyview's settings to flash, to the
+settings record every firmware is moving to (pair 3), never the terminal's
+old record; it
+starts with them, its display mode too. Until the first save it starts with
+the defaults (800x600), not the terminal's settings, and opens set-up before
+the events, saying that nothing is saved yet; Esc leaves it as it is.
 
 The keys are routed by `src/input/keyroute.c`, which a program that runs
 a guest (an emulated machine) shares: it gives the key events either to

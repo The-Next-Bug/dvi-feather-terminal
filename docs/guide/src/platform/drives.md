@@ -71,8 +71,9 @@ smallest), FAT32 above it (4 KB clusters below 4 GB, 32 KB up to 64 GB,
 64 KB beyond), in one partition with the clusters on 4 MB boundaries
 (64 KB up to 2 GB), as the SD Association lays cards out.
 Cards over 32 GB get FAT32 rather than exFAT, which the firmware does not
-read; PCs read FAT32 cards of any size. A large card takes some seconds.
-Then **I** puts the built-in disks on it.
+read; PCs read FAT32 cards of any size. A large card takes up to a
+minute; the panel shows how far it is. Then **I** puts the built-in disks
+on it.
 
 ## Drive sets
 

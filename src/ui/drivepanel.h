@@ -45,6 +45,7 @@
 #include "drives.h"
 #include "panel.h"
 #include "screen.h"
+#include "sdformat.h"
 
 #define DRIVEPANEL_ROWS (DRIVES + 7) // in a box: the title line, the Set row, the drives, message, 2 help lines, the bottom line
 #define DRIVEPANEL_ESC_TIMEOUT_MS PANEL_ESC_TIMEOUT_MS
@@ -99,9 +100,9 @@ typedef struct {
 	drives_installed_t (*install)(bool replace, uint8_t *buf, drives_step_t step, void *ctx);
 	// Formatting the card (card NULL: no F): "SDHC, 7.4 GB, as FAT32", say,
 	// into text, false if there is none; and doing it, leaving the card
-	// mounted and the drives empty. False: it failed.
+	// mounted and the drives empty, step told how far it is. False: it failed.
 	bool (*card)(char *text, size_t n);
-	bool (*format)(uint8_t *buf);
+	bool (*format)(uint8_t *buf, sdformat_step_t step, void *ctx);
 	// Looking at the card again, put in or changed since (NULL: no C): mount
 	// it, and the drives as saved on it, what was found into text.
 	void (*look_again)(char *text, size_t n);
@@ -144,6 +145,14 @@ void drivepanel_open(drivepanel_t *p, const drivepanel_program_t *program);
 drivepanel_action_t drivepanel_input(drivepanel_t *p, uint8_t c, uint32_t now_ms);
 drivepanel_action_t drivepanel_tick(drivepanel_t *p, uint32_t now_ms);
 
+// As Left/Right have them (for another set-up over the same panel state,
+// the Storage widget, bd o62.4): a drive's next image (dir 1) or previous
+// (-1), past those it does not take or another drive has; and the next or
+// previous set's images for the drives (p->set the set shown, p->message
+// what of it is missing).
+void drivepanel_step_drive(drivepanel_t *p, unsigned drive, int dir);
+void drivepanel_step_set(drivepanel_t *p, int dir);
+
 // Mount the changed drives and save the assignments. Returns the number of
 // drives changed; *failed is set if one could not be mounted, p->restart
 // if a fixed one changed: the machine must then start again from its reset.
@@ -171,7 +180,9 @@ typedef struct {
 } drivepanel_progress_t;
 void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progress);
 
-// Install the program's built-in disks, or format the card. Both read the
+// Install the program's built-in disks, or format the card (a minute on a
+// large one: busy and show as for a blank disk, "Formatting the card: N%").
+// Both read the
 // panel again as it now is (choices not mounted yet are lost) and set
 // p->restart when disks the machine may be using were replaced or are gone.
 void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress);

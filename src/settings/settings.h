@@ -347,14 +347,16 @@ void settings_framing(const settings_t *s, unsigned *data_bits, char *parity, un
 
 // What the Colors and Palette settings give besides the palette table
 // (palette_build(table, s->colors, s->palette)): the status line's palette
-// indices (white in color: bright white on blue; otherwise the text
-// colors reversed) and the logo's hue.
+// indices (in color: bold text on blue, or with a phosphor's hue on a dark
+// shade of it; in mono the text colors reversed) and the logo's hue.
 typedef struct {
 	uint8_t status_fg, status_bg; // palette indices: the status line and the SET-UP panel
 	uint8_t logo_fg;              // RGB222 text color, for splash_tint
 } settings_colors_t;
 
 settings_colors_t settings_colors(const settings_t *s);
+// The same from the two values (the Display widget's).
+settings_colors_t settings_colors_of(uint8_t colors, uint8_t palette);
 
 // Where the next save goes and with which sequence number.
 typedef record_target_t settings_target_t;

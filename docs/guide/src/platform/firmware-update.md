@@ -3,8 +3,10 @@
 Every firmware can install a new one from an SD card or a USB stick,
 without a PC: a newer version of itself, or another firmware for the board.
 
-Sources: `src/ui/fwpanel.c` (the panel), `src/settings/uf2.c` (checking the
-file), `src/platform/fwupdate.c` (installing it).
+Sources: `src/bios-ui/fwflow.c` (the steps), `src/ui/fwpanel.c` (the
+panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
+`src/settings/uf2.c` (checking the file), `src/platform/fwupdate.c`
+(installing it).
 
 1. Copy the new firmware for your board to the root of the SD card or a
    USB stick as `FIRMWARE.UF2` (8.3 names only). The release ZIP has it as
@@ -21,8 +23,8 @@ file), `src/platform/fwupdate.c` (installing it).
    1. writes the image to the upper half of the flash, beside the running
       firmware, and reads it back (the progress bar). Any problem up to
       here leaves the board as it was;
-   2. renames the file to `FIRMWARE.OLD` on the card or stick it came from,
-      so it is not installed twice, and closes the disks;
+   2. closes the disks, and leaves `FIRMWARE.UF2` where it is, so the same
+      card or stick updates the next board (delete it once you are done);
    3. copies the image over the running firmware (a few seconds; the screen
       says not to power off) and restarts with it.
 

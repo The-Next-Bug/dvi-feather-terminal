@@ -7,8 +7,10 @@
 
 #include <stddef.h>
 
-// "RP2350A at 384 MHz, 4 MB flash, quad reads at 96 MHz"
+// "RP2350A at 384 MHz"
 void boardinfo_cpu(char *text, size_t n);
+// "4 MB, quad reads 96 MHz"
+void boardinfo_flash(char *text, size_t n);
 // "DVI 1024x600 at 60 Hz (reduced blanking)"
 void boardinfo_video(char *text, size_t n);
 

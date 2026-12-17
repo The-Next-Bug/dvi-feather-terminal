@@ -17,7 +17,8 @@
 // (video_set_mode), and a look at it.
 #define DISPLAYASK_MS 20000
 
-// The rows of its box.
+// Its box's size.
+#define DISPLAYASK_COLS 40
 #define DISPLAYASK_ROWS 6
 #define DISPLAYASK_TOP ((SCREEN_ROWS - 1 - DISPLAYASK_ROWS) / 2)
 

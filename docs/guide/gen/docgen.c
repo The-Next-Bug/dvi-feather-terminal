@@ -320,7 +320,9 @@ static const cpmboot_config_t boot_config = {.screen = &screen, .title = "DVI Fe
 	.hardware = hardware, .card_info = card_info};
 
 // FAT32, as that card gets: the RAM card is too small for it by itself.
-static bool card_format(uint8_t *buf) {
+static bool card_format(uint8_t *buf, sdformat_step_t step, void *ctx) {
+	(void)step;
+	(void)ctx;
 	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
 	drives_unmount_all();
 	f_unmount("");

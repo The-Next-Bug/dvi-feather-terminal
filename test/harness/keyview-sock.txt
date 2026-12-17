@@ -1,0 +1,66 @@
+# keyview's set-up on a Pico 2 with the DVI Sock (bd o62.2): no RTC chip and
+# no DAC: no Sound (nothing sounds there, the bell included). The clock is the CPU's, from 1.1.2026 at each start, and can be
+# set; what the board lacks is left out or says why.
+machine keyview
+board sock
+
+key return
+# Nothing saved on a new board: set-up opens first (bd o62.7.4); Esc
+# leaves it as it is, and keyview starts.
+expect "No settings saved yet"
+key esc
+expect "keyview: USB key events on the host"
+hold ctrl+alt+del 2100
+expect "keyview set-up"
+expect "Date and time"
+expect "2026-01-01"
+expect "RP2350A at 384 MHz"
+expect "4 MB, quad reads 50 MHz"
+absent "PSRAM"
+expect "RTC                      none"
+shot keyview-sock-main
+key tab
+key tab
+expect " Clock & Sound "
+expect "no RTC: lost at power-off"
+absent "Sound DAC"
+absent "Bell"
+key return
+type "20261216"
+key return
+expect "The clock is set"
+shot keyview-sock-clock
+key esc
+absent "keyview set-up"
+
+# Its hardware list: no PSRAM row
+hold ctrl+alt+del 2100
+key shift+tab
+key shift+tab
+key down
+key return
+expect "Board               pico2_dvi_sock (simulated)"
+expect "Flash               4 MB, quad reads 50 MHz"
+expect "Video               1024x600 at 60 Hz"
+absent "PSRAM"
+shot keyview-sock-hardware
+key esc
+key esc
+absent "keyview set-up"
+
+# The Exit tab: a firmware made for the frankless is not for this board
+card FWFRANK.UF2=/FIRMWARE.UF2
+hold ctrl+alt+del 2100
+key shift+tab
+expect "Clear all saved settings"
+expect "Update the firmware"
+key up
+key return
+expect "harness v1"
+expect "Made for                 frankless"
+expect "Not made for this board: it may not start."
+shot keyview-sock-update
+key esc
+key esc
+key esc
+absent "keyview set-up"

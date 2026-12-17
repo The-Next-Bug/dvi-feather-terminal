@@ -2,7 +2,7 @@
 
 Every firmware drives the DVI/HDMI output in the same modes, chosen by its
 Display setting: SET-UP's [Video panel](../terminal/setup.md#the-video-panel)
-in the Z80 CP/M machine, **V** in the [TRS-80's menu](../trs80/settings.md#settings).
+in the Z80 CP/M machine, the Display tab of the [TRS-80's set-up](../trs80/settings.md#set-up).
 The text layouts below are the Z80 CP/M machine's console; a machine with a
 picture of its own, as the TRS-80, fits it into the same modes
 ([Graphics for machines](#graphics-for-machines)).
@@ -67,6 +67,13 @@ picks the mode. Return changes to it at once, without a restart, and asks whethe
 - What is on the screen stays, and in CP/M mode the program goes on
   afterwards. At 132 columns a mode with room for 80 shows the first 80 while
   it is tried; saving it clears the screen, as any change of the width does.
+
+In the new set-up (the TRS-80's **B**, and keyview's), the Display tab's
+**Display mode** row works the same way, as soon as Left or Right picks a
+mode: while it asks, Left and Right go on to the next mode (the 20 seconds
+start again, and no key still brings back the mode from before the first
+step); stepping back to that mode asks nothing; Return or another key keeps
+the one shown, and **F10** saves it.
 
 A release build starts in 1024x600 until a mode is saved (800x600, the
 safer one with WiFi, is to become the default); a build made

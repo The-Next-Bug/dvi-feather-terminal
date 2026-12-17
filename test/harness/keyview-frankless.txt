@@ -1,0 +1,41 @@
+# keyview's set-up on the frankless (bd o62.2): a DS3231 keeps the time and
+# an I2S DAC sounds the bell and the AY.
+machine keyview
+board frankless
+
+key return
+# Nothing saved on a new board: set-up opens first (bd o62.7.4); Esc
+# leaves it as it is, and keyview starts.
+expect "No settings saved yet"
+key esc
+expect "keyview: USB key events on the host"
+hold ctrl+alt+del 2100
+expect "keyview set-up"
+expect "Date and time"
+expect "16 MB, quad reads 50 MHz"
+expect "8192 KB"
+expect "RTC                      DS3231"
+shot keyview-frankless-main
+key tab
+key tab
+expect " Clock & Sound "
+expect "DS3231"
+expect "Sound DAC"
+shot keyview-frankless-clock
+key esc
+absent "keyview set-up"
+
+# The Exit tab: this firmware's newer version made for this board, installed
+card FWFRANK.UF2=/FIRMWARE.UF2
+hold ctrl+alt+del 2100
+key shift+tab
+expect "Clear all saved settings"
+key up
+key return
+expect "harness v1"
+absent "Not made for this board"
+shot keyview-frankless-update
+key return
+expect "Install harness v1 and restart? Y / N"
+key y
+expect "The machine starts in"

@@ -85,6 +85,13 @@ unit_test(displayask dvt_ui)
 unit_test(setupflow dvt_ui)
 target_sources(test_setupflow PRIVATE diskio_ram.c)
 unit_test(panel dvt_ui)
+unit_test(bios dvt_bios_ui)
+unit_test(bios_widgets dvt_bios_ui)
+# The widgets bound to the settings store, keyview's whole config included
+# (its firmware widget brings FatFs: the RAM volumes).
+unit_test(bios_store dvt_bios_ui dvt_ui)
+target_sources(test_bios_store PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c diskio_ram.c)
+target_include_directories(test_bios_store PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
 unit_test(panelrows dvt_ui)
 unit_test(optionpanel dvt_ui)
 unit_test(splash dvt_render)
@@ -104,6 +111,7 @@ target_compile_definitions(test_zmi PRIVATE
   ZMI_FILE="${CMAKE_CURRENT_LIST_DIR}/../build/zimodem/ZIMODEM.ZMI"
   ZMI_C3_FILE="${CMAKE_CURRENT_LIST_DIR}/../build/zimodem-xhc3f/ZIMODEM.ZMI")
 unit_test(record dvt_settings)
+unit_test(settings_store dvt_settings)
 unit_test(uf2 dvt_settings)
 # Also checks the firmware build/pico2-dvi-sock made, if there is one.
 target_compile_definitions(test_uf2 PRIVATE
@@ -153,12 +161,14 @@ add_dependencies(test_demobox demobox_roms)
 # The harness (test/harness, bd c0e.10.4): any machine in the shell run by a
 # script; its tests, and the command with the machines' own scripts.
 add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/terminal.c picture.c diskio_ram.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_bios.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_serial.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
-  TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms")
+  TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms" HARNESS_FILES="${CMAKE_CURRENT_LIST_DIR}/harness/files")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
 # dvt_trs80 before dvt_ui, which brings dvt_machine: both have z80pack's CPU,
@@ -176,6 +186,13 @@ file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
+add_test(NAME harness_keyview COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview.txt ${CMAKE_BINARY_DIR}/harness-out)
+# keyview's set-up on the boards: what each has fitted (bd o62.2); a tour
+# of every tab and sub-pane (bd o62.2.7); its Storage tab (bd o62.4).
+foreach(_b sock frankless tour storage)
+  add_test(NAME harness_keyview_${_b}
+    COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview-${_b}.txt ${CMAKE_BINARY_DIR}/harness-out)
+endforeach()
 # With the real ROM (lib/trs80-roms).
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
 foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games guide)

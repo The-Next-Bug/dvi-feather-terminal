@@ -8,14 +8,16 @@
 
 // The keys a string of bytes decodes to, all at time 0, as letters: b a
 // byte, e Escape, u d r l the arrows, h Home, f End, i Insert, x Delete, p
-// Page Up, n Page Down, t F10, o another sequence; nothing for PANEL_KEY_NONE.
+// Page Up, n Page Down, g F1, s F9, t F10, z Shift+Tab, o another sequence;
+// nothing for PANEL_KEY_NONE.
 static const char *keys(panel_keys_t *k, const char *bytes) {
 	static char out[64];
 	static const char letter[] = {
 		[PANEL_KEY_BYTE] = 'b', [PANEL_KEY_ESCAPE] = 'e', [PANEL_KEY_UP] = 'u', [PANEL_KEY_DOWN] = 'd',
 		[PANEL_KEY_RIGHT] = 'r', [PANEL_KEY_LEFT] = 'l', [PANEL_KEY_HOME] = 'h', [PANEL_KEY_END] = 'f',
 		[PANEL_KEY_INSERT] = 'i', [PANEL_KEY_DELETE] = 'x', [PANEL_KEY_PAGE_UP] = 'p',
-		[PANEL_KEY_PAGE_DOWN] = 'n', [PANEL_KEY_F10] = 't', [PANEL_KEY_OTHER] = 'o',
+		[PANEL_KEY_PAGE_DOWN] = 'n', [PANEL_KEY_F1] = 'g', [PANEL_KEY_F9] = 's', [PANEL_KEY_F10] = 't', [PANEL_KEY_BACKTAB] = 'z',
+		[PANEL_KEY_OTHER] = 'o',
 	};
 	size_t n = 0;
 	for (const char *c = bytes; *c && n < sizeof out - 1; ++c) {
@@ -50,9 +52,11 @@ static void test_editing_keys(void) {
 	EXPECT(keys(&k, "\x1b[4~\x1b[8~\x1b[F\x1bOF"), "ffff");
 	EXPECT(keys(&k, "\x1b[2~\x1b[3~\x1b[5~\x1b[6~"), "ixpn");
 	EXPECT(keys(&k, "\x1b[3;5~"), "x"); // Ctrl+Delete: only the first parameter counts
-	// Function keys are other sequences: F5's 15 is not Home, F1 not Page Up.
-	EXPECT(keys(&k, "\x1b[15~\x1bOP\x1b[23~"), "ooo");
-	EXPECT(keys(&k, "\x1b[21~\x1b[20~"), "to");
+	// Function keys are other sequences: F5's 15 is not Home, F11's 23 not
+	// anything; F1 is its own (bios.h's help), as PF1 and as ESC [ 11 ~.
+	EXPECT(keys(&k, "\x1b[15~\x1bOP\x1b[23~\x1b[11~"), "ogog");
+	EXPECT(keys(&k, "\x1b[21~\x1b[20~\x1b[19~"), "tso"); // F10, F9 (bios.h), F8
+	EXPECT(keys(&k, "\x1b[Z\t"), "zb"); // Shift+Tab, Tab
 	EXPECT(keys(&k, "\x1b[999~"), "o"); // a parameter past 255 stays 255
 }
 

@@ -23,7 +23,13 @@
 #define NVFLASH_PAIR_TERMINAL 0
 #define NVFLASH_PAIR_GFXTEST 1
 #define NVFLASH_PAIR_TRS80 2
-#define NVFLASH_PAIRS 4 // one more for a guest to come
+// Every firmware's: the settings store's DVTB record (settings_store.h, bd
+// o62.7.3), read and written by all of them. Pairs 0-2 hold the old records
+// (DVTS, a program's own) of the firmwares still keeping settings there, until
+// each has moved to the store; they are then retired, never reused (bd
+// o62.12.2).
+#define NVFLASH_PAIR_SETTINGS 3
+#define NVFLASH_PAIRS 4
 // What nvflash_write programs: the settings record, two flash pages with
 // the WiFi modem mode (its network in the second), else one.
 #if WIFI_MODEM
@@ -57,6 +63,9 @@ const uint8_t *nvflash_sector(unsigned pair, unsigned i);
 // flash is out of XIP mode) to its start. Returns whether it reads back
 // correctly.
 bool nvflash_write(unsigned pair, unsigned i, const uint8_t record[NVFLASH_RECORD_SIZE]);
+// The same for a record of len bytes (whole pages, at most a sector): the
+// settings store's (1 KB, settings_store.h).
+bool nvflash_write_len(unsigned pair, unsigned i, const uint8_t *record, uint32_t len);
 
 // Raw access for the firmware update (fwupdate.c), at offsets from the
 // start of flash. Interrupts on this core are off during each erase and

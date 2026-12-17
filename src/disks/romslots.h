@@ -80,6 +80,18 @@ void romslots_read(romslot_choice_t choices[ROMSLOTS_MAX]);
 // Save them; with all as by default, ROMS.CFG is deleted.
 bool romslots_write(const romslot_choice_t choices[ROMSLOTS_MAX]);
 
+// The ROMs of a drive set (bd o62.4.3): lines in the set file
+// (drives_set_path) after its drives, a slot's as in ROMS.CFG with ROM. before
+// it, every slot's:
+//   ROM.MAIN=MODEL3.ROM,,ON
+// A set without them leaves the ROMs as they are. romslots_set_read: the
+// defaults, then the set's lines; false if the set has none (or cannot be
+// read). romslots_set_write: the set's ROM lines replaced by choices', its
+// drives' lines kept (the file made if it is not there).
+#define ROMSLOTS_SET_PREFIX "ROM."
+bool romslots_set_read(const char *set, romslot_choice_t choices[ROMSLOTS_MAX]);
+bool romslots_set_write(const char *set, const romslot_choice_t choices[ROMSLOTS_MAX]);
+
 // What would be in slot n with that choice: the file, and the length it
 // takes (ROM_NO_ROOM when that file runs past the address space). Reads the
 // file for its checksum.

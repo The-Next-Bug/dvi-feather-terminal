@@ -4,11 +4,10 @@
 #include <string.h>
 
 #include "crc32.h"
+#include "dvt_macros.h"
 #include "palette.h"
 #include "record.h"
 #include "screen.h" // RGB222
-
-#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 // The terminal's settings record (record.h).
 static const record_kind_t kind = {.magic = {'D', 'V', 'T', 'S'}, .version = 1};
@@ -52,6 +51,12 @@ static const struct {
 };
 
 // The text color of each hue, for the logo's tint.
+// The status line's and set-up's bar in color, behind bold text: white's
+// ANSI blue; a phosphor's a dark shade of its hue from xterm's color cube,
+// which stays in color there (its ANSI blue is a shade of the hue): (0, 95,
+// 0), (135, 95, 0), (0, 0, 135).
+static const uint8_t bar_bgs[PALETTE_HUES] = {PALETTE_BLUE, 22, 94, 18};
+
 static const uint8_t logo_fgs[PALETTE_HUES] = {
 	RGB222(2, 2, 2), RGB222(0, 2, 0), RGB222(2, 1, 0), RGB222(0, 1, 3),
 };
@@ -215,11 +220,14 @@ void settings_framing(const settings_t *s, unsigned *data_bits, char *parity, un
 }
 
 settings_colors_t settings_colors(const settings_t *s) {
-	unsigned hue = s->colors < PALETTE_HUES ? s->colors : PALETTE_HUE_WHITE;
-	bool blue_bar = hue == PALETTE_HUE_WHITE && !s->palette;
+	return settings_colors_of(s->colors, s->palette);
+}
+
+settings_colors_t settings_colors_of(uint8_t colors, uint8_t palette) {
+	unsigned hue = colors < PALETTE_HUES ? colors : PALETTE_HUE_WHITE;
 	return (settings_colors_t){
-		.status_fg = blue_bar ? PALETTE_BOLD_TEXT : PALETTE_BACKGROUND,
-		.status_bg = blue_bar ? PALETTE_BLUE : PALETTE_TEXT,
+		.status_fg = palette ? PALETTE_BACKGROUND : PALETTE_BOLD_TEXT,
+		.status_bg = palette ? PALETTE_TEXT : bar_bgs[hue],
 		.logo_fg = logo_fgs[hue],
 	};
 }

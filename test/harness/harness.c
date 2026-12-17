@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "datetime.h"
 #include "diskcard.h"
 #include "diskio_ram.h"
 #include "ff.h"
@@ -79,12 +80,23 @@ static const char *card_info(void) {
 	return card_in ? "SDHC/SDXC, simulated" : NULL;
 }
 
+static const char *const *profile_rows(void);
+
+// The board's rows: the host's one, or a board's as shell_board.c gives them
+// (made up: a name, then its text).
 bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
-	if (i == 0) {
-		strcpy(name, "Board");
-		strcpy(text, "simulated on the host");
+	const char *const *rows = profile_rows();
+	for (unsigned k = 0; k < 2 * i; ++k) {
+		if (!rows[k]) {
+			return false;
+		}
 	}
-	return i == 0;
+	if (!rows[2 * i]) {
+		return false;
+	}
+	snprintf(name, HWLIST_NAME_MAX + 1, "%s", rows[2 * i]);
+	snprintf(text, HWLIST_TEXT_MAX, "%s", rows[2 * i + 1]);
+	return true;
 }
 
 static void show(screen_t *s) {
@@ -98,33 +110,209 @@ void harness_restart(void) {
 	restarting = true; // once the pass is over
 }
 
-static const firmware_id_t identity = {.name = "harness", .version = "v0", .board = "host"};
+// The firmware running: its board is the board profile's (board NAME).
+static firmware_id_t identity = {.flags = FIRMWARE_ID_UPDATES, .name = "harness", .version = "v0", .board = "host"};
+
+// A firmware file, as the update sees it: on the host a text file standing
+// for a UF2 (test/harness/files/FW*.UF2), "harness-uf2 NAME VERSION BOARD",
+// then "noupdates" for a firmware that cannot update itself or "badstage"
+// for one whose writing fails. Staged in four steps; installed, the board
+// restarts.
+#define FAKE_UF2 "harness-uf2 "
 
 static bool check(const char *path, firmware_id_t *id, char *info, size_t n) {
-	(void)path;
-	(void)id;
-	snprintf(info, n, "The host cannot be updated");
-	return false;
+	FIL f;
+	char text[160] = "";
+	UINT got = 0;
+	if (f_open(&f, path, FA_READ) != FR_OK) {
+		snprintf(info, n, "cannot be read");
+		return false;
+	}
+	f_read(&f, text, sizeof text - 1, &got);
+	f_close(&f);
+	text[got] = '\0';
+	char name[sizeof id->name], version[sizeof id->version], board[sizeof id->board], flags[16] = "";
+	if (strncmp(text, FAKE_UF2, strlen(FAKE_UF2)) != 0 ||
+		sscanf(text + strlen(FAKE_UF2), "%23s %31s %39s %15s", name, version, board, flags) < 3) {
+		snprintf(info, n, "not a UF2 file");
+		return false;
+	}
+	*id = (firmware_id_t){.flags = strcmp(flags, "noupdates") == 0 ? 0 : FIRMWARE_ID_UPDATES};
+	snprintf(id->name, sizeof id->name, "%s", name);
+	snprintf(id->version, sizeof id->version, "%s", version);
+	snprintf(id->board, sizeof id->board, "%s", board);
+	return true;
 }
 
 static bool stage(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
 	char *info, size_t n) {
-	(void)path;
-	(void)progress;
-	(void)ctx;
-	(void)info;
-	(void)n;
-	return false;
+	FIL f;
+	char text[160] = "";
+	UINT got = 0;
+	if (f_open(&f, path, FA_READ) == FR_OK) {
+		f_read(&f, text, sizeof text - 1, &got);
+		f_close(&f);
+	}
+	text[got] = '\0';
+	for (uint32_t done = 0; done <= 4; ++done) {
+		if (done == 2 && strstr(text, "badstage")) {
+			snprintf(info, n, "the flash did not take it at 512 KB");
+			return false;
+		}
+		progress(ctx, done * 256 * 1024, 4 * 256 * 1024);
+	}
+	return true;
 }
 
 static void commit(void) {
+	harness_restart();
+}
+
+// Set-up's Clear all: the machine's saved settings erased (its power_on
+// then finds none); the restart is the shell's.
+static void clear_settings(void) {
+	if (machine->clear_settings) {
+		machine->clear_settings();
+	}
+}
+
+// The display as set-up's Display widget changes it (bios_board_t): the
+// picture's colors, its mode, the status line.
+static struct look {
+	uint8_t hue, mono;
+	bool status_hidden;
+	uint8_t blank_after;
+	uint8_t status_debug;
+	bool usb_log;
+} look = {.hue = PALETTE_HUE_WHITE};
+
+static void look_changed(void) {
+	if (machine && machine->bios_changed) {
+		machine->bios_changed();
+	}
+}
+
+static void look_colors(uint8_t colors, uint8_t palette) {
+	look.hue = colors;
+	look.mono = palette;
+	look_changed();
+}
+
+static void look_status(uint8_t line) {
+	look.status_hidden = line == 0;
+	look.status_debug = line > 1 ? line : 0;
+	look_changed();
+}
+
+static void look_blank(uint8_t minutes) {
+	look.blank_after = minutes;
+}
+
+static bool look_debug(uint8_t debug) {
+	(void)debug;
+	return true; // every one
+}
+
+static void look_usb_log(bool on) {
+	look.usb_log = on;
+}
+
+// The board as the script names it (board host|sock|frankless, before the
+// machine is switched on): what set-up's widgets find fitted. The host has
+// everything; the Sock no RTC chip and no DAC; the frankless a DS3231 and a
+// DAC.
+static const char *const host_rows[] = {"Board", "simulated on the host", NULL};
+static const char *const sock_rows[] = {
+	"Board", "pico2_dvi_sock (simulated)",
+	"CPU", "RP2350A at 384 MHz",
+	"Flash", "4 MB, quad reads 50 MHz",
+	"", "",
+	"Video", "1024x600 at 60 Hz, 132 columns of 7x12, the Pico DVI Sock's HSTX pins",
+	NULL,
+};
+static const char *const frankless_rows[] = {
+	"Board", "frankless (simulated)",
+	"CPU", "RP2350B at 384 MHz",
+	"Flash", "16 MB, quad reads 50 MHz",
+	"PSRAM", "8192 KB",
+	"Video", "1024x600 at 60 Hz, 132 columns of 7x12",
+	NULL,
+};
+
+static struct board_profile {
+	const char *name; // the command's, and the firmware's board
+	const char *rtc; // the clock's chip, NULL: none
+	bool dac;
+	const char *const *rows; // the hardware list's: name, text, ..., NULL
+} profile = {"host", "host clock", true, host_rows};
+
+static const struct board_profile profiles[] = {
+	{"host", "host clock", true, host_rows},
+	{"sock", NULL, false, sock_rows},
+	{"frankless", "DS3231", true, frankless_rows},
+};
+
+static const char *const *profile_rows(void) {
+	return profile.rows;
+}
+
+// The board's clock: from 1.1.2026 12:00 at the start, on the simulated
+// time.
+static uint32_t clock_base = DATETIME_DEFAULT_DAYS * DATETIME_DAY + 12 * 3600;
+
+static uint32_t clock_now(void) {
+	return clock_base + (uint32_t)(now_us / 1000000u);
+}
+
+static void clock_set(uint32_t secs) {
+	clock_base = secs - (uint32_t)(now_us / 1000000u);
+}
+
+static const char *clock_chip(void) {
+	return profile.rtc;
+}
+
+static void clock_format(uint8_t clock, uint8_t seconds, uint8_t date) {
+	(void)clock;
+	(void)seconds;
+	(void)date;
+}
+
+// The sound: the bell into the mixer, as the terminal's (terminal.c); the
+// keyview machine has no sound chip to chime on.
+static mixer_t mix;
+
+static bool sound_dac(void) {
+	return profile.dac;
+}
+
+static void sound_levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted) {
+	(void)chip;
+	(void)stereo;
+	mix.bell_amp = fitted ? (int16_t)(bell * 0x800) : 0;
+}
+
+static void sound_bell(void) {
+	mixer_ring(&mix);
+}
+
+static const bios_board_t host_bios = {
+	.colors = look_colors, .video_mode = harness_set_display, .video_mode_in_use = harness_display,
+	.status_line = look_status, .blank_after = look_blank,
+	.time = clock_now, .set_time = clock_set, .clock_chip = clock_chip, .clock_format = clock_format,
+	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell,
+	.status_debug = look_debug, .usb_log = look_usb_log,
+};
+
+const bios_board_t *harness_bios_board(void) {
+	return &host_bios;
 }
 
 static const shell_platform_t host = {
 	.now = harness_ms, .keyboards = keyboards, .stick = harness_stick_in, .card_info = card_info, .card_pins = "the host",
 	.hardware = harness_hardware,
 	.show = show, .busy = busy, .restart = harness_restart, .firmware = &identity, .check = check, .stage = stage,
-	.commit = commit,
+	.commit = commit, .bios = &host_bios, .clear_settings = clear_settings,
 };
 
 // ---- the sound, as audio.c makes it: a block every 8 ms
@@ -135,7 +323,6 @@ static const shell_platform_t host = {
 #define HEARD (HEARD_BLOCKS * BLOCK)
 #define QUIET 16 // of 32767: no sound
 
-static mixer_t mix;
 static uint64_t sound_at; // when the next block is due
 static int16_t heard[HEARD]; // the last blocks, both sides' average, in a ring
 static unsigned blocks; // since the script's start
@@ -235,6 +422,9 @@ static uint32_t status_rows(void) {
 }
 
 static void place_guest(void) {
+	if (!machine->video) {
+		return;
+	}
 	machine->video(&guest, raster_width(), raster_height(), status_rows() ? raster_row_height() : 0);
 }
 
@@ -273,16 +463,23 @@ static void machine_start(void) {
 	machine->start(clock_us);
 	place_guest();
 	mix.speaker = machine->speaker ? machine->speaker() : NULL;
-	text_rows = status_rows();
+	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : status_rows();
 	running = true;
 }
 
 static void machine_cover(unsigned top, unsigned rows) {
-	text_rows = ROWS_STATUS | ROWS(top, rows);
+	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : ROWS_STATUS | ROWS(top, rows);
 }
 
 static void machine_uncover(void) {
-	text_rows = status_rows();
+	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : status_rows();
+	if (machine->uncover) {
+		machine->uncover();
+	}
+}
+
+screen_t *harness_screen(void) {
+	return &screen;
 }
 
 static void draw_status(void) {
@@ -308,17 +505,19 @@ static void power_on(void) {
 	snprintf(menu_title, sizeof menu_title, "%s menu", machine->name);
 	settings_t settings; // a new board's
 	settings_defaults(&settings);
+	look = (struct look){.hue = PALETTE_HUE_WHITE}; // nothing is saved yet: a start shows the defaults
 	config = (shell_config_t){
 		.screen = &screen, .title = title, .menu_title = menu_title,
 		.menu_note = " The machine stands still while this is open.",
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
-		.box_bg = settings_colors(&settings).status_bg, .guest_key = machine->key, .guest_start = machine_start,
+		.box_bg = settings_colors(&settings).status_bg, .box_fg = settings_colors(&settings).status_fg,
+		.bios = machine->bios, .bios_in_menu = machine->bios_in_menu, .guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
 		.options = machine->options, .page = machine->page, .panels = machine->panels,
 		.n_panels = machine->n_panels, .changed = machine->changed, .put_back = machine->put_back,
 	};
 	if (machine->power_on) {
-		machine->power_on(new_board);
+		config.bios_unsaved = !machine->power_on(new_board);
 	}
 	mix.speaker = NULL;
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
@@ -460,12 +659,13 @@ static bool copy_file(const char *word, const char *dir) {
 	const char *equals = strchr(word, '=');
 	snprintf(name, sizeof name, "%.*s", equals ? (int)(equals - word) : (int)strlen(word), word);
 	snprintf(from, sizeof from, "%s/%s", options->files ? options->files : machine->files, name);
-	snprintf(to, sizeof to, "%s/%s", dir, equals ? equals + 1 : word);
+	const bool absolute = equals && equals[1] == '/'; // NAME=/PATH: there, not in the machine's directory
+	snprintf(to, sizeof to, "%s/%s", absolute ? "" : dir, absolute ? equals + 2 : equals ? equals + 1 : word);
 	FILE *in = fopen(from, "rb");
 	if (!in) {
 		return fail("%s: %s", from, strerror(errno));
 	}
-	for (char *slash = to + strlen(dir) + 1; (slash = strchr(slash, '/')) != NULL; ++slash) {
+	for (char *slash = to + (absolute ? 0 : strlen(dir)) + 1; (slash = strchr(slash, '/')) != NULL; ++slash) {
 		*slash = '\0';
 		f_mkdir(to);
 		*slash = '/';
@@ -515,7 +715,7 @@ static bool do_card(char **words, unsigned n) {
 	}
 	const char *dir = ""; // a program's files
 	bool ok = format_volume(0, "", CARD_SECTORS, FM_FAT32, &card_fs);
-	if (!machine->program) {
+	if (!machine->program && machine->disks) { // a machine in the shell with drives
 		if (!on) {
 			drives_init(machine->disks);
 		}
@@ -812,6 +1012,22 @@ static bool do_mode(char **words, unsigned n) {
 	return true;
 }
 
+static bool do_board(char **words, unsigned n) {
+	(void)n;
+	if (on) {
+		return fail("board: only before the machine is switched on");
+	}
+	for (unsigned i = 0; i < sizeof profiles / sizeof profiles[0]; ++i) {
+		if (strcmp(words[0], profiles[i].name) == 0) {
+			profile = profiles[i];
+			snprintf(identity.board, sizeof identity.board, "%s", strcmp(profile.name, "sock") == 0
+				? "pico2-dvi-sock" : profile.name);
+			return true;
+		}
+	}
+	return fail("there is no board %s", words[0]);
+}
+
 static bool do_run(char **words, unsigned n) {
 	uint32_t ms;
 	(void)n;
@@ -855,8 +1071,11 @@ static bool do_shot(char **words, unsigned n) {
 		return fail("shot: a name, not a path: %s", words[0]);
 	}
 	snprintf(path, sizeof path, "%s/%s.ppm", options->out, words[0]);
-	picture_t picture = {.screen = &screen, .guest = running ? &guest : NULL, .text_rows = text_rows,
-		.frame_no = frames, .cursor = true, .hue = PALETTE_HUE_WHITE};
+	picture_t picture = {.screen = &screen, .guest = running && !machine->text ? &guest : NULL, .text_rows = text_rows,
+		.frame_no = frames, .cursor = true, .hue = look.hue, .mono = look.mono};
+	if (look.status_hidden) {
+		picture.text_rows &= ~ROWS_STATUS;
+	}
 	if (machine->program) {
 		machine->program->look(&picture);
 	}
@@ -945,6 +1164,7 @@ static const struct {
 } commands[] = {
 	{"machine", 1, 1, false, do_machine},
 	{"mode", 1, 2, false, do_mode},
+	{"board", 1, 1, false, do_board},
 	{"card", 0, WORDS_MAX, false, do_card},
 	{"nocard", 0, 0, false, do_nocard},
 	{"disk", 2, 3, false, do_disk},

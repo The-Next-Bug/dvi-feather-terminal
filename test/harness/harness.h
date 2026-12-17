@@ -14,6 +14,9 @@
 //   mode WxH [WxH]         the video mode (1024x600 if not given); the
 //                          terminal: the one before, if firmware before bd
 //                          c0e.12.1 saved it and has not asked yet
+//   board NAME             what set-up's widgets find fitted (host, sock:
+//                          no RTC chip and no DAC, frankless); before the
+//                          machine is on
 //   card [FILE...]         an SD card with FILEs in the machine's directory
 //   nocard                 no SD card, as at first
 //   disk DRIVE NAME [FORMAT]  the disk NAME.<ext> on the card in DRIVE; with
@@ -50,11 +53,13 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "bios.h"
 #include "drives.h"
 #include "hidkeys.h"
 #include "mixer.h"
 #include "optionpanel.h"
 #include "picture.h"
+#include "settings_store.h"
 #include "shell.h"
 #include "speaker.h"
 #include "video.h"
@@ -87,7 +92,11 @@ typedef struct {
 	unsigned n_panels;
 	bool (*changed)(void);
 	void (*put_back)(void);
-	void (*power_on)(bool new_board);
+	// Returns whether its set-up's settings were saved (true without a
+	// set-up): false opens set-up before the guest starts (shell.h's
+	// bios_unsaved).
+	bool (*power_on)(bool new_board);
+	void (*clear_settings)(void); // erase what it saved (NULL: nothing)
 	// Its picture for an output of w x h pixels, bottom lines left free for
 	// the status line; after start.
 	void (*video)(video_guest_t *guest, unsigned w, unsigned h, unsigned bottom);
@@ -101,15 +110,32 @@ typedef struct {
 	char (*character)(unsigned col, unsigned row);
 	unsigned cols, rows;
 	speaker_t *(*speaker)(void); // its speaker, after start; NULL if it has none
+	// A program whose guest is text in the screen's rows (keyview): no
+	// picture (video NULL), every row the screen's; uncover: set-up closed,
+	// its rows cleared (NULL: nothing to draw again).
+	bool text;
+	void (*uncover)(void);
+	const bios_config_t *bios; // its set-up frame in place of the menu (shell_config_t's)
+	bool bios_in_menu;         // or the menu's B (shell_config_t's)
+	// The set-up frame's board changed the display (colors, status line):
+	// the machine's picture made again (NULL: nothing to do).
+	void (*bios_changed)(void);
 } harness_machine_t;
 
 // Have the output in this mode, the machine's picture placed for it.
 void harness_mode(unsigned w, unsigned h);
 
+// The settings store's two slots, in RAM, every machine's (as on a board):
+// kept across a restart; a new board erases them, as does Clear all.
+extern const settings_slots_t harness_store_slots;
+
 // The same as a Display setting (SETTINGS_DISPLAY_*), and the one it is in.
 void harness_set_display(uint8_t display);
 uint8_t harness_display(void);
 uint8_t harness_display_was(void); // mode's second, or SETTINGS_DISPLAY_NONE
+
+// The screen the shell draws in (a text machine's too).
+screen_t *harness_screen(void);
 
 // For a program: a millisecond clock, whether a card and a stick are in, and
 // its restart, once its pass is over.
@@ -118,6 +144,9 @@ bool harness_card_in(void);
 bool harness_stick_in(void);
 bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]); // hwlist_fn
 void harness_restart(void);
+// The board set-up's widgets have (bios_board_t): a program applies what it
+// read at its start through it.
+const bios_board_t *harness_bios_board(void);
 
 extern const harness_program_t terminal_program; // terminal.c
 

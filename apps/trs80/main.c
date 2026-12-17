@@ -12,17 +12,22 @@
 // core 1's longest line and the lines it was late for, and how much of core
 // 0's stack was ever used.
 //
-// Its settings (model4.h) are its own record in flash; until one is saved the
-// Display, Colors and Blank after are the terminal's. The serial line, the
-// printer and the WiFi modem's network are the terminal's settings, the
-// platform's: P's panel (model4_serial.c) and N's (the WiFi modem's,
-// wifimodem.h, on WIFI_MODEM boards) change them, and the menu's save keeps
-// them in the terminal's record beside the TRS-80's own.
+// Its settings are in set-up (model4_bios.c, the menu's B; bd o62.8): the
+// platform's widgets (Display, Clock & Sound, Diagnostics, Storage) and its
+// own, kept in the settings store every firmware shares; with nothing saved
+// there, set-up opens before the machine starts. What has not moved there
+// yet (bd o62.8.4): the Serial port's use, in its own old record, and the
+// serial line, the printer and the WiFi modem's network, the terminal's old
+// record: P's panel (model4_serial.c) and N's (the WiFi modem's, wifimodem.h,
+// on WIFI_MODEM boards) change them, and the menu's save keeps them.
 #include <stdio.h>
 #include <string.h>
 
 #include "pico/stdlib.h"
 
+#include "bios_board.h"
+#include "bios_store.h"
+#include "bios_widgets.h"
 #include "board.h"
 #include "crash.h"
 #include "diskcard.h"
@@ -62,6 +67,7 @@ static bool running; // the machine has started
 // the Serial port setting as saved, as V's panel does not have it.
 static settings_t terminal, terminal_saved;
 static uint8_t serial_saved;
+static video_mode_t shown_mode; // the mode the machine's picture was made for
 
 // ---- the status line
 
@@ -78,12 +84,22 @@ static void draw_status(uint32_t now) {
 	model4_status(machine, sizeof machine);
 	const char *printer = serial_glue_status();
 	int n = snprintf(text, sizeof text, " %s%s%s", machine, printer ? "  " : "", printer ? printer : "");
-	if (model4_settings[MODEL4_STATUS] == SETTINGS_STATUS_DEBUG) {
+	char clock[DATETIME_CLOCK_MAX + 1];
+	unsigned clock_cols = 0;
+	if (bios_display.status_line == SETTINGS_STATUS_DEBUG) {
 		snprintf(text + n, sizeof text - (unsigned)n, "  core 1 %u%%  late %lu  stack %u/%u", pct,
 			(unsigned long)st.late, stackwatch_used(), stackwatch_size());
+	} else {
+		clock_cols = system_status_clock(clock); // at the right, a space after it
+		if (clock_cols && (unsigned)n > COLS - clock_cols - 2) {
+			text[COLS - clock_cols - 2] = '\0';
+		}
 	}
 	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
+	if (clock_cols) {
+		screen_puts(&screen, COLS - clock_cols - 1, STATUS_ROW, clock, PALETTE_BACKGROUND, PALETTE_TEXT);
+	}
 }
 
 // ---- the machine in the shell
@@ -107,6 +123,7 @@ static void machine_cover(unsigned top, unsigned rows) {
 
 // Its picture in the output there is; no guest is shown.
 static void show_machine(void) {
+	shown_mode = video_mode();
 	model4_apply(video_height(), raster_row_height());
 	guest = (video_guest_t){.frame = trs80_picture_frame, .line = gfx_cells_line,
 		.ctx = trs80_picture_init(video_width(), video_height())};
@@ -128,12 +145,13 @@ static void machine_start(void) {
 static const system_record_t saved_record = {.pair = NVFLASH_PAIR_TRS80,
 	.kind = {.magic = {'T', 'R', 'S', '8'}, .version = 1}, .data = model4_settings, .len = sizeof model4_settings};
 
-// The board's share: the palette of the text over the picture, and blanking.
+// The board's share: the palette of the text over the picture (set-up's
+// Colors and Palette, the platform's: start.settings, kept in step by
+// bios_board.c).
 static void settings_show(void) {
-	start.settings.colors = model4_settings[MODEL4_COLORS];
 	system_show_palette(&start.settings);
 	shell.box_bg = settings_colors(&start.settings).status_bg;
-	system_set_blank_after(model4_settings[MODEL4_BLANK] * 60000u);
+	shell.box_fg = settings_colors(&start.settings).status_fg;
 }
 
 static void settings_changed(void) {
@@ -142,6 +160,27 @@ static void settings_changed(void) {
 	serial_glue_apply(model4_settings[MODEL4_SERIAL]);
 	status_at = 0;
 }
+
+// Set-up changed something (bios_board.h's changed, model4_bios_changed): in
+// use at once; a new video mode takes the picture off, so it is put back.
+static void setup_changed(void) {
+	settings_changed();
+	if (running && video_mode() != shown_mode) {
+		show_machine();
+	}
+}
+
+static bool status_debug(uint8_t debug) {
+	return debug == SETTINGS_STATUS_DEBUG; // its timing; it has no USB or serial lines of its own
+}
+
+static system_bios_t bios_program = {
+	.settings = &start.settings,
+	.moved = BIOS_MOVED_PLATFORM,
+	.changed = setup_changed,
+	.status_debug = status_debug,
+	.log_fs = NULL, // set in main: the shell's card
+};
 
 // The platform's settings and the Serial port, which V's panel has not.
 static bool platform_changed(void) {
@@ -252,20 +291,14 @@ static bool files_stick(void) {
 
 static const wifimodem_files_t modem_files = {.mount = files_mount, .unmount = files_unmount, .stick = files_stick};
 
-static void display_changed(void) {
-	video_set_mode(system_display_mode(model4_settings[MODEL4_DISPLAY])); // takes the picture off
-	show_machine();
-}
-
 static const optionpanel_program_t options = {
 	.title = MODEL4_OPTIONS_TITLE,
 	.menu = MODEL4_OPTIONS_MENU,
 	.fields = model4_fields,
 	.n = MODEL4_OPTIONS,
 	.values = model4_settings,
-	.display = MODEL4_DISPLAY,
+	.display = MODEL4_SETTINGS, // none: the Display is set-up's
 	.changed = settings_changed,
-	.set_display = display_changed,
 	.save = settings_save,
 };
 
@@ -297,12 +330,14 @@ static shell_config_t shell = {
 	.put_back = platform_put_back,
 	.logo = logo_show,
 	.logo_end = video_splash_end,
+	.bios = &model4_bios,
+	.bios_in_menu = true, // B, beside what has not moved yet (bd o62.8)
 };
 
-// Once both records are read.
+// Once the records are read: the Display setting's mode, as it can use it.
 static int video_mode_wanted(void) {
-	model4_settings_check(&start.settings);
-	return (int)system_display_mode(model4_settings[MODEL4_DISPLAY]);
+	model4_settings_check();
+	return (int)system_display_mode(model4_display(start.settings.display));
 }
 
 // A key while the screen is blanked only wakes it.
@@ -315,7 +350,9 @@ static void on_usb_key(void *ctx, const key_event_t *ev) {
 int main(void) {
 	stackwatch_paint();
 	system_start(&(system_config_t){.name = "trs80", .record = &saved_record, .video_mode = video_mode_wanted,
-		.serial = system_serial, .modem = system_modem}, &start);
+		.serial = system_serial, .modem = system_modem, .rtc = system_rtc, .bios = &model4_bios,
+		.bios_moved = BIOS_MOVED_PLATFORM}, &start);
+	model4_bios_changed = setup_changed;
 	terminal = terminal_saved = start.settings;
 	serial_saved = model4_settings[MODEL4_SERIAL];
 	settings_show();
@@ -328,7 +365,13 @@ int main(void) {
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
 	drives_init(&model4_disks);
 	shell.previous_crash = start.previous_crash;
-	shell_init(&shell, &shell_board);
+	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
+	static shell_platform_t board;
+	board = shell_board;
+	board.bios = &system_bios_board;
+	bios_program.log_fs = diskcard_fs(); // mounted by the shell, for its disks
+	system_bios_init(&bios_program);
+	shell_init(&shell, &board);
 	usbkbd_init(on_usb_key, NULL);
 	video_start(&screen);
 

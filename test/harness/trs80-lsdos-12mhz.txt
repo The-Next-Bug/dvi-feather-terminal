@@ -8,6 +8,15 @@ mode 640x480
 card model4.rom=MODEL4.ROM
 disk 1 BIG 80x2
 key return
+# Nothing saved on a new board: set-up first (bd o62.7.4); its Machine tab
+# has the speed
+expect "No settings saved yet"
+key shift+tab 3
+expect "Z80 speed"
+key down
+key right 4
+expect "[12 MHz]"
+key f10
 wait "Cass ?" 3000
 hold ctrl+alt+del 2100
 key d
@@ -16,13 +25,7 @@ key i
 run 2000
 expect "Installed: 3 disks written, 0 already there"
 key esc
-key v
-key down 4
-key right 4
-expect "< 12 MHz >"
-key return
-run 200
-key s
+key esc
 run 500
 key f11
 wait "Date MM/DD/YY ?" 6000

@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #include "ff.h"
+#include "sdformat.h"
 
 typedef struct {
 	// The card the last mount found, e.g. "SDHC/SDXC, 7.4 GB"; NULL: none.
@@ -56,9 +57,10 @@ void diskcard_found(char *text, size_t n);
 
 // What formatting it would make, "SDHC/SDXC, 7.4 GB, as FAT32", false without
 // a card; and doing that, leaving it mounted again, its drives empty; buf has
-// SCRATCH_SIZE bytes. Both drivepanel_program_t hooks.
+// SCRATCH_SIZE bytes, step (may be NULL) is told how far it is. Both
+// drivepanel_program_t hooks.
 bool diskcard_text(char *text, size_t n);
-bool diskcard_format(uint8_t *buf);
+bool diskcard_format(uint8_t *buf, sdformat_step_t step, void *ctx);
 
 // The volume's file system object, also for a program that mounts the card
 // by itself and has no drives then (the terminal's firmware update in

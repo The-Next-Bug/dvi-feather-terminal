@@ -19,7 +19,7 @@ has SET-UP and a start screen of its own, not the shell (see
 | its disks | `drives_init` | the directory on the card, the formats, the drives | [A program's disks and ROMs](building.md#a-programs-disks-and-roms) |
 | its ROMs | `romslots` | the slots, their default files | [A program's disks and ROMs](building.md#a-programs-disks-and-roms), [ROMs](../platform/roms.md) |
 | the shell | `shell_machine_t` | the start screen, the menu, the drives and ROM panels, reset and cold boot | [A machine in the shell](building.md#a-machine-in-the-shell) |
-| its settings | `optionpanel_program_t`, `system_record_t` | the menu's **V**, kept in a flash pair of its own | [A machine in the shell](building.md#a-machine-in-the-shell) |
+| its settings | `bios_config_t` (`src/bios-ui`) | set-up's Machine tab, kept in the settings store every firmware shares, in a section of its own | [A machine in the shell](building.md#a-machine-in-the-shell) |
 | its sound | `src/sound/speaker.h` | a speaker or a small DAC, as samples | [A machine's speaker](building.md#a-machines-speaker) |
 | the program | `apps/<name>/` | `main.c`: `system_start`, the main loop, the board | [A program's start-up](building.md#a-programs-start-up) |
 
@@ -53,8 +53,8 @@ has SET-UP and a start screen of its own, not the shell (see
 
 ## What is not shared yet
 
-The Z80 CP/M machine and the shell's machines set up differently: SET-UP
-with its panels against the shell's menu, and the TRS-80 lacks some of
-SET-UP's settings, the status line's `debug usb` and `debug serial` and
-the USB log among them. Bringing them together, a common menu tree with the pieces each
-firmware plugs into it, is planned.
+The Z80 CP/M machine and the shell's machines still set up differently:
+SET-UP with its panels, and the set-up frame (`src/bios-ui`) that every
+firmware is moving to, a tab at a time. The TRS-80 has moved its settings
+there (the menu's **B**), but not yet its serial line, printer and WiFi
+modem, which are still the menu's panels; the terminal has not moved yet.

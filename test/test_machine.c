@@ -1319,9 +1319,9 @@ static void test_firmware_panel(void) {
 	CHECK_EQ(f_stat(FWPANEL_FILE, &info), FR_OK);
 	fwpanel_close(&p, &panel_platform);
 
-	// Installed: a progress bar (redrawn as it grows, not per block),
-	// renamed, the card closed for the commit, committed.
-	write_file(FWPANEL_FILE_OLD, "older");
+	// Installed: a progress bar (redrawn as it grows, not per block), the
+	// file left for the next board, the card closed for the commit,
+	// committed.
 	write_file(FWPANEL_FILE, "STAGES");
 	fwpanel_open(&p);
 	fwpanel_run(&p, &panel_platform);
@@ -1334,10 +1334,10 @@ static void test_firmware_panel(void) {
 	CHECK(shown_row(4, "Afterwards, if USB devices do not work, power the board off and on."));
 	CHECK_EQ(commits, 1);
 	CHECK_EQ(panel_commit_unmounts, 1);
-	CHECK_EQ(f_stat(FWPANEL_FILE, &info), FR_NO_FILE);
-	CHECK_EQ(f_stat(FWPANEL_FILE_OLD, &info), FR_OK);
+	CHECK_EQ(f_stat(FWPANEL_FILE, &info), FR_OK);
 	CHECK_EQ(info.fsize, 6);
-	f_unlink(FWPANEL_FILE_OLD);
+	CHECK_EQ(f_stat("/FIRMWARE.OLD", &info), FR_NO_FILE);
+	f_unlink(FWPANEL_FILE);
 }
 
 // What the panel says about the file's firmware (bd c0e.2): a new version
@@ -1450,7 +1450,7 @@ static void test_firmware_panel_stick(void) {
 	CHECK(panel_row(&p, 2, "from the SD card"));
 	fwpanel_close(&p, &panel_platform);
 
-	// Installed from the stick: renamed there, the card's file left alone.
+	// Installed from the stick: both files left as they were.
 	write_file(fwpanel_path(FWPANEL_USB), "STAGES");
 	fwpanel_open(&p);
 	fwpanel_run(&p, &panel_platform);
@@ -1463,12 +1463,12 @@ static void test_firmware_panel_stick(void) {
 	CHECK_EQ(stages, 1);
 	CHECK_EQ(commits, 1);
 	CHECK_EQ(panel_commit_unmounts, 1);
-	CHECK_EQ(f_stat("1:" FWPANEL_FILE, &info), FR_NO_FILE);
-	CHECK_EQ(f_stat("1:" FWPANEL_FILE_OLD, &info), FR_OK);
+	CHECK_EQ(f_stat("1:" FWPANEL_FILE, &info), FR_OK);
 	CHECK_EQ(info.fsize, 6);
+	CHECK_EQ(f_stat("1:/FIRMWARE.OLD", &info), FR_NO_FILE);
 	CHECK_EQ(f_stat(FWPANEL_FILE, &info), FR_OK);
-	CHECK_EQ(f_stat(FWPANEL_FILE_OLD, &info), FR_NO_FILE);
 
+	f_unlink("1:" FWPANEL_FILE);
 	f_unlink(FWPANEL_FILE);
 	panel_stick = false;
 	CHECK_EQ(f_unmount("1:"), FR_OK);

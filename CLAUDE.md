@@ -2,7 +2,7 @@
 
 This file provides instructions and context for AI coding agents working on this project.
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->
+<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:6ffdf896 -->
 ## Beads Issue Tracker
 
 This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
@@ -20,9 +20,9 @@ bd close <id>         # Complete work
 
 - Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
 - Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
+- Use `bd remember` for durable project facts — not per-tool memory files, which fragment across accounts; keep per-operator preferences in your harness's own memory
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
 
 ## Agent Context Profiles
 
@@ -90,8 +90,9 @@ Useful knobs:
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
-- `PROGRAMS="keyview"` builds only the named programs; keyview, gfxtest
-  and demobox are extras, built only when named. `EXPERIMENTAL=1` is
+- `PROGRAMS="keyview"` builds only the named programs; gfxtest and
+  demobox are extras, built only when named (keyview is built by default
+  while it is set-up's test bed, user 2026-12-17). `EXPERIMENTAL=1` is
   needed for `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
 - `DISKIMG_DIR=build/disks/generated` lets test.sh/build.sh skip the
   whole CP/M chain. A stale directory makes test_machine hang (sysgen,
@@ -164,10 +165,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Libraries live under `src/<name>/`, each a static `dvt_<name>` with its
   own CMakeLists.txt, listed in `src/CMakeLists.txt`. Public headers sit
   next to the sources; a header only the library's own files share is
-  `<name>_internal.h`.
+  `<name>_internal.h` (bios-ui's: `bios_internal.h`). Types go in
+  headers, not .c files (user, 2026-12-16); macros more than one file
+  needs (`COUNT`) are `src/common/dvt_macros.h`'s, never defined again.
 - **Portable** (host-tested, no pico-sdk includes): common, clock, rtc's
   `dvt_rtc_chips`, screen, term, render, gfx, input, settings, runner, machine (+
-  `dvt_z80pack`), trs80 (+ `dvt_trs80_z80pack`), disks, ui, sound, printer, modem. **RP2350 only**
+  `dvt_z80pack`), trs80 (+ `dvt_trs80_z80pack`), disks, bios-ui (`dvt_bios_ui`), ui, sound, printer, modem. **RP2350 only**
   (under `if(DVT_FIRMWARE)`): board, platform, usb, storage, video, system
   (the start-up every program calls), rtc's
   `dvt_rtc`. RP2350 libraries link only the SDK's `*_headers` targets;
@@ -255,6 +258,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
 
 ### Persistent state (flash)
 
+- **Two stores while the firmwares move** (bd o62.7.3): the new one,
+  `src/settings/settings_store.c`'s DVTB record of tagged sections, every
+  firmware's, in `NVFLASH_PAIR_SETTINGS` (3); and the old ones below, each
+  firmware's own pair, for what has not moved yet. A setting lives in one of
+  them only: when it moves, its old row goes. In DVTB, **section tags and
+  field keys are never reused or given another meaning** (`machine_tag.h`,
+  the `BIOS_*` keys in `bios_widgets.h`).
 - `src/settings/settings.c`: one record (magic, sequence, CRC-32, one byte
   per setting) in two sectors used in turn; `settings_fields[]` drives
   the record, validation and SET-UP labels. **Settings are append-only**:
@@ -269,9 +279,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   Modem panel, 20 rows: exactly full).
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
-  other firmwares' settings 0x3f7000-0x3fcfff (`NVFLASH_PAIR_*` in
-  nvflash.h: a pair of sectors each, never moved or reused; gfxtest and
-  trs80 have one), the terminal's 0x3fd000-0x3fefff, the last sector blank (UF2's E10 workaround
+  settings 0x3f7000-0x3fefff (`NVFLASH_PAIR_*` in nvflash.h: a pair of
+  sectors each, never moved or reused): from the top the terminal's DVTS
+  (0), gfxtest's (1), the TRS-80's (2), the shared DVTB record (3,
+  0x3f7000-0x3f8fff); pairs 0-2 retire with the old records (o62.12.2).
+  The last sector blank (UF2's E10 workaround
   block erases it). Larger flashes: staging at half the flash, settings
   at the top. New persistent storage comes out of the image's growth room.
 - `src/platform/nvflash.c`: raw erase/program with interrupts off per
@@ -284,9 +296,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   when the file is another firmware or for another board. Never change its
   layout or rename a program. A guest's own settings: `system_record_t`
   (system.h) over `record.c`.
-- Firmware update (SET-UP's U, `src/ui/fwpanel.c`, `src/platform/fwupdate.c`):
+- Firmware update (SET-UP's U, `src/ui/fwpanel.c` over `src/bios-ui/fwflow.c`,
+  bios-ui's `w_firmware.c`, `src/platform/fwupdate.c`):
   FIRMWARE.UF2 from the card or a stick is checked (`src/settings/uf2.c`),
-  staged, CRC-verified, renamed FIRMWARE.OLD, then copied over the image
+  staged, CRC-verified, left on the card for the next board (user,
+  2026-12-15: no FIRMWARE.OLD rename), then copied over the image
   with interrupts off for good, reading nothing from the old image.
 
 ### Subsystems worth knowing before changing them
@@ -309,8 +323,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Keys**: `hidkeys` (boot report -> key events) -> `vtkeys` (bytes,
   repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
   mode); `keyroute` splits events between a guest and its menu (keyview's
-  Ctrl+Alt+Del held 2 s). Panels share `src/ui/panel.c`'s key decoder and
-  row drawing; `panelrows.c` is a whole list of rows with its keys (new
+  Ctrl+Alt+Del held 2 s). Panels share the key decoder (bios-ui's
+  `bios_keys.c`, still named `panel_keys_*`) and `src/ui/panel.c`'s row
+  drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
+  asks (the shell's keys), Tab to a host; `panelrows.c` is a whole list of rows with its keys (new
   panels use it). The rules for set-up screens (flash written only by the
   main page's save) are at the top of `panel.h`, bd c0e.12.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
@@ -366,6 +382,33 @@ and `hacking/source-map.md` first; this section is what they leave out.
   drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
   Mounted files use FatFs's fast seek (a 16-word cluster map each): they
   must not grow or be rewritten while mounted.
+- **bios-ui** (`src/bios-ui`, bd o62; plan `docs/ideas/bios-setup.md`,
+  built glass back: the frame first, the settings store, o62.7, last): the
+  BIOS-style set-up every firmware is to share. `bios.c` is the frame
+  (tabs, panes, help, keys, working structs compared with their copy at
+  opening, F9/F10, the Exit tab), `w_*.c` the platform's widgets; a
+  firmware gives a `bios_config_t` (its widgets) and the shell opens it in
+  place of its menu (`shell_config_t.bios`). A widget's working struct is
+  its store section's (`bios_display_t`, ...: a global in its `w_*.c`) and
+  each stored row carries its key; the hardware only through
+  `bios_board_t` (`shell_platform_t.bios`; the harness fakes it, the
+  RP2350's is `src/system/bios_board.c`, every firmware's, keeping the
+  program's `settings_t` in step). `system_config_t.bios` makes
+  `system_start` load the store; `bios_moved` says which platform sections a
+  firmware has moved (the rest stay in its old record). With nothing saved
+  the shell opens set-up before the guest (`bios_unsaved`); Clear all erases
+  every pair. keyview is its test bed
+  (`apps/keyview/keyview_bios.c`, also the harness's `keyview` machine);
+  it saves to the shared DVTB record (`system_settings_slots`). The
+  store (`src/settings/settings_store.c`, `machine_tag.h`, bd o62.7.1) is
+  portable; `bios_store.c` (o62.7.2) makes its tables from a config's
+  widgets and checks them (`test_bios_store`). keyview starts from the
+  defaults (Display 800x600) until its first save, never from the
+  terminal's record (user, 2026-12-16: the old settings go in the end).
+  The Storage widget is `src/ui/w_storage.c` (o62.4), not bios-ui, since
+  dvt_disks brings dvt_machine along; widgets ask for a reset or cold boot
+  after closing with `bios_after`, and sets carry `ROM.<SLOT>=` lines
+  (drivecfg keeps lines whose key has a dot).
 - **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3, .6; portable, the board in
   `src/system/shell_board.c`): start screen, menu and update around a
   guest program. With a `shell_machine_t` it owns the card: mounted before
@@ -395,7 +438,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   (`setupflow_panel_t`), one open at a time, their states in a union: keep
   nothing in a panel's state that is needed while it is closed.
   A new Display (the Video panel only) is tried without a restart (`video_set_mode`;
-  `displayask.c`, shared with optionpanel, asks): `term_show_columns` shows 80
+  bios-ui's `displayask.c`, shared with optionpanel and the Display widget, asks): `term_show_columns` shows 80
   of 132 columns meanwhile without clearing. `display_was` is only read at the
   start, for older firmware's records.
   `setup_glue.c` is only the board behind `setupflow_config_t`;
@@ -470,9 +513,10 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 | feather-rp2350-hstx-psram | 0x2006418c | ~109 KB |
 | frankless | 0x200689b8 | ~91 KB |
 
-That is the terminal; `trs80` ends at 0x20077620 (Sock) to 0x2007a108
-(frankless, with the WiFi modem), 22-33 KB below the limit with its 128 KB
-of RAM and the serial line's buffers (2026-12-15).
+That is the terminal; `trs80` ends at 0x20079e4c (Sock) to 0x2007d278
+(frankless, with the WiFi modem), 10-20 KB below the limit with its 128 KB
+of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-17,
+bd o62.8.1). Its tightest is the frankless: check it after adding to it.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

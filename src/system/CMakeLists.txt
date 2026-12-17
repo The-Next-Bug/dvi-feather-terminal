@@ -4,9 +4,12 @@
 # card (usblog.c), the board for the shell around a guest program
 # (shell_board.c; the shell is src/ui/shell.c), what the board is, as text
 # (boardinfo.c), how deep core 0's stack
-# went (stackwatch.c), the WiFi modem (wifimodem.c, WIFI_MODEM boards).
-# boardinfo.c, usblog.c, shell_board.c and wifimodem.c are cold code (ld/).
+# went (stackwatch.c), the WiFi modem (wifimodem.c, WIFI_MODEM boards), the
+# board for set-up's widgets (bios_board.c, bd o62.9).
+# bios_board.c, boardinfo.c, usblog.c, shell_board.c and wifimodem.c are cold
+# code (ld/).
 add_library(dvt_system STATIC
+  bios_board.c
   boardinfo.c
   crash.c
   shell_board.c
@@ -18,6 +21,7 @@ add_library(dvt_system STATIC
 target_include_directories(dvt_system PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(dvt_system
   PUBLIC
+    dvt_bios_ui
     dvt_input
     dvt_screen
     dvt_settings

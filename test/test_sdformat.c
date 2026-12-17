@@ -63,6 +63,9 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
 	if (pdrv != 0 || sector + count > disk_sectors) {
 		return RES_PARERR;
 	}
+	if (sdformat_wrote) {
+		sdformat_wrote(count); // as diskio.c
+	}
 	static const uint8_t zero[512];
 	for (UINT i = 0; i < count; ++i) {
 		const uint8_t *src = buff + i * 512;
@@ -137,6 +140,21 @@ static void test_choose(void) {
 	}
 }
 
+// A format's progress: how often, and how far it said it was.
+static struct {
+	unsigned calls;
+	uint32_t done, total;
+	bool backwards;
+} steps;
+
+static void step(void *ctx, uint32_t done, uint32_t total) {
+	CHECK(ctx == &steps);
+	steps.backwards |= done < steps.done || (steps.calls && total != steps.total);
+	steps.done = done;
+	steps.total = total;
+	++steps.calls;
+}
+
 // Format a card of that size, mount it, write a file, read the layout.
 static void format_card(uint32_t sectors, BYTE want_type, uint32_t want_cluster) {
 	static FATFS fs;
@@ -144,7 +162,16 @@ static void format_card(uint32_t sectors, BYTE want_type, uint32_t want_cluster)
 	disk_new(sectors);
 	sdformat_t f;
 	sdformat_choose(sectors, &f);
-	CHECK_EQ(sdformat_run("", &f, work, sizeof work), FR_OK);
+	memset(&steps, 0, sizeof steps);
+	CHECK_EQ(sdformat_run("", &f, work, sizeof work, step, &steps), FR_OK);
+	// Told as it went, never back, ending near its guess (FatFs writes
+	// what was guessed, give or take the root and the MBR's track; a
+	// small FAT16 card's few sectors are less of a guess).
+	CHECK(steps.calls > 2);
+	CHECK(!steps.backwards);
+	CHECK(steps.done < steps.total);
+	CHECK((uint64_t)steps.done * 100 >= (uint64_t)steps.total * (want_type == FS_FAT32 ? 90 : 75));
+	CHECK(sdformat_wrote == NULL); // only while formatting
 	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
 	CHECK_EQ(fs.fs_type, want_type);
 	CHECK_EQ(fs.csize * 512u, want_cluster);
@@ -187,10 +214,10 @@ static void test_reformat(void) {
 	sdformat_t f;
 	disk_new(32 * 2048);
 	sdformat_choose(32 * 2048, &f);
-	CHECK_EQ(sdformat_run("", &f, work, sizeof work), FR_OK);
+	CHECK_EQ(sdformat_run("", &f, work, sizeof work, NULL, NULL), FR_OK);
 	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
 	CHECK_EQ(f_mkdir("/DISKS80"), FR_OK);
-	CHECK_EQ(sdformat_run("", &f, work, sizeof work), FR_OK); // unmounts it
+	CHECK_EQ(sdformat_run("", &f, work, sizeof work, NULL, NULL), FR_OK); // unmounts it
 	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
 	FILINFO info;
 	CHECK_EQ(f_stat("/DISKS80", &info), FR_NO_FILE);
@@ -198,9 +225,9 @@ static void test_reformat(void) {
 
 	// Too small for any FAT: an error, not a crash.
 	disk_new(100);
-	CHECK(sdformat_run("", &f, work, sizeof work) != FR_OK);
+	CHECK(sdformat_run("", &f, work, sizeof work, NULL, NULL) != FR_OK);
 	disk_new(0);
-	CHECK_EQ(sdformat_run("", &f, work, sizeof work), FR_NOT_READY);
+	CHECK_EQ(sdformat_run("", &f, work, sizeof work, NULL, NULL), FR_NOT_READY);
 }
 
 int main(void) {

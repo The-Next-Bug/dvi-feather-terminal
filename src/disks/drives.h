@@ -301,7 +301,14 @@ unsigned drives_sets(char names[][DRIVES_NAME_MAX + 1], unsigned max);
 // out), whether or not they are on the card. False if it cannot be read.
 bool drives_set_read(const char *set, char images[DRIVES][DRIVES_NAME_MAX + 1]);
 
-// Write (create or replace) a set, making the SETS folder if needed.
+// A set file's path: SETS/<SET>.SET in the directory; false if set is no
+// set name. Its text is at most DRIVES_SET_TEXT bytes: the drives' lines,
+// then other parts' (their keys with a dot, as romslots.h's ROM lines).
+#define DRIVES_SET_TEXT 512
+bool drives_set_path(char path[DRIVES_PATH_MAX], const char *set);
+
+// Write (create or replace) a set's drives, making the SETS folder if
+// needed; the other parts' lines a set had are kept.
 bool drives_set_write(const char *set, const char images[DRIVES][DRIVES_NAME_MAX + 1]);
 
 bool drives_set_remove(const char *set);

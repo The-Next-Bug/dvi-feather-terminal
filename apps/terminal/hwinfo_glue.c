@@ -36,8 +36,10 @@
 #define GP(pin) "GP" BOARD_STR(pin)
 
 static size_t cpu_record(uint8_t *buf) {
-	char text[64];
-	boardinfo_cpu(text, sizeof text);
+	char cpu[32], flash[40], text[80];
+	boardinfo_cpu(cpu, sizeof cpu);
+	boardinfo_flash(flash, sizeof flash);
+	snprintf(text, sizeof text, "%s; flash %s", cpu, flash);
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "CPU", text);
 }
 
