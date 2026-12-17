@@ -243,15 +243,19 @@ void setupflow_show_firmware(const fwpanel_t *p) {
 	setupflow.config->show();
 }
 
-void setupflow_width(const settings_t *s) {
-	const setupflow_config_t *c = setupflow.config;
+unsigned setupflow_columns(const settings_t *s) {
 	const unsigned max = settings_display_only_80(s->display) ? 80 : 132;
-	term_set_max_columns(c->term, max);
 	unsigned cols = settings_columns(s);
 	if (cols == setupflow.opened_cols) {
 		cols = setupflow.cols; // the host's
 	}
-	cols = cols < max ? cols : max;
+	return cols < max ? cols : max;
+}
+
+void setupflow_width(const settings_t *s) {
+	const setupflow_config_t *c = setupflow.config;
+	term_set_max_columns(c->term, settings_display_only_80(s->display) ? 80 : 132);
+	const unsigned cols = setupflow_columns(s);
 	if (cols == c->screen->cols) {
 		return;
 	}

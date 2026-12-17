@@ -162,6 +162,11 @@ void setupflow_poll(void);
 // frame is drawn again at once.
 void setupflow_width(const settings_t *s);
 
+// The width the terminal is to have with s (Columns as edited, the host's
+// if Columns is as set-up found it), at most what s's Display mode has room
+// for: what a new Display mode shows while set-up is open.
+unsigned setupflow_columns(const settings_t *s);
+
 // The firmware platform's show.
 void setupflow_show_firmware(const fwpanel_t *p);
 

@@ -226,6 +226,29 @@ key n
 absent "DVI Terminal set-up"
 expect "80 x 24"
 absent "BELOW THE FRAME"
+
+# Columns as edited, not saved yet, stand through a new Display mode with
+# room for them: the mode's try showed 80 (user, 2026-12-17)
+key f12
+key shift+tab 3
+key down
+key right
+expect "[132]"
+expect "1024x600  132 x 24"
+key shift+tab 4
+expect "[1024x600]"
+key right
+key return
+expect "800x600  132 x 24"
+expect "Press any key to keep it"
+key return
+absent "Press any key"
+expect "800x600  132 x 24"
+key esc
+expect "Save the changes?"
+key n
+absent "DVI Terminal set-up"
+expect "1024x600  80 x 24"
 key f12
 key shift+tab 3
 key down

@@ -144,13 +144,20 @@ void terminal_bios_changed(void) {
 	if (!term.screen) {
 		return;
 	}
-	const unsigned cols = settings_display_only_80(settings.display) ? 80 : setupflow.active ? setupflow.cols
-		: term.screen->cols;
+	unsigned cols = term.screen->cols;
+	if (setupflow.active) { // Columns as edited
+		settings_t v = settings;
+		terminal_bios_to_settings(&v);
+		cols = setupflow_columns(&v);
+	} else if (settings_display_only_80(settings.display)) {
+		cols = 80;
+	}
 	if (cols != term.screen->cols) {
 		term_show_columns(&term, cols);
-		if (setupflow.active && setupflow.panel == SETUPFLOW_BIOS) {
-			bios_draw(&setupflow_bios);
-		}
+		// At the width shown, by the next pass: this runs inside a key's
+		// handling (the Display widget's), too deep for the whole frame's
+		// drawing on core 0's stack.
+		setupflow.redraw = setupflow.active && setupflow.panel == SETUPFLOW_BIOS;
 	}
 }
 

@@ -151,13 +151,22 @@ static void terminal_changed(void) {
 	if (!term_started) {
 		return;
 	}
-	const unsigned cols = settings_display_only_80(settings.display) ? 80 : setupflow.active ? setupflow.cols
-		: term.screen->cols;
+	// Columns as edited, not the width set-up found: a new Display mode
+	// kept 132 columns at 80 till the frame closed otherwise.
+	unsigned cols = term.screen->cols;
+	if (setupflow.active) {
+		settings_t v = settings;
+		terminal_bios_to_settings(&v);
+		cols = setupflow_columns(&v);
+	} else if (settings_display_only_80(settings.display)) {
+		cols = 80;
+	}
 	if (cols != term.screen->cols) {
 		term_show_columns(&term, cols);
-		if (setupflow.active && setupflow.panel == SETUPFLOW_BIOS) {
-			bios_draw(&setupflow_bios); // at the width shown
-		}
+		// At the width shown, by the next pass: this runs inside a key's
+		// handling (the Display widget's), too deep for the whole frame's
+		// drawing on core 0's stack.
+		setupflow.redraw = setupflow.active && setupflow.panel == SETUPFLOW_BIOS;
 	}
 }
 
