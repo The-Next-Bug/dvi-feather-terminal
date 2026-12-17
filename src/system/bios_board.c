@@ -117,6 +117,17 @@ static void usb_log(bool on) {
 	sync();
 }
 
+// ---- Line
+
+// The WiFi modem the firmware starts and flashes (WIFI_MODEM: the frankless).
+static bool managed_modem(void) {
+	return WIFI_MODEM != 0;
+}
+
+static bool rtscts(void) {
+	return BOARD_HAS_RTSCTS != 0;
+}
+
 const bios_board_t system_bios_board = {
 	.colors = colors,
 	.video_mode = set_mode,
@@ -132,4 +143,7 @@ const bios_board_t system_bios_board = {
 	.levels = levels,
 	.bell = system_bell, // silent without system_sound
 	.usb_log = usb_log,
+	.managed_modem = managed_modem,
+	.rtscts = rtscts,
+	// print_job: the printer's last job, from the firmware that prints (o62.9).
 };

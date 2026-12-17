@@ -64,3 +64,24 @@ key esc
 key esc
 key esc
 absent "keyview set-up"
+
+# The Line (bd o62.3.1): no managed modem here, so the WiFi modem's mode has
+# a bare one only, saying why, and the line stays the user's
+hold ctrl+alt+del 2100
+key tab 3
+expect "Serial line"
+key right
+expect "Mode                     [WiFi modem]"
+expect "Modem                    bare (no managed modem)"
+expect "Baud rate                [115200]"
+key down
+expect "Baud rate                [115200]"
+key right
+expect "Baud rate                [230400]"
+key down 2
+key right
+expect "Flow control             [RTS/CTS]"
+shot keyview-sock-line
+key esc
+key n
+absent "keyview set-up"

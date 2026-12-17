@@ -39,6 +39,13 @@ typedef struct {
 	bool quiet;
 } bios_sound_heard_t;
 
+// A line mode of the Line widget's (w_line.c's line_modes[], indexed by
+// SETTINGS_LINE_*): what it gives the machine's uses, and its rows.
+typedef struct {
+	uint8_t gives; // LINE_*
+	bool modem;    // a Zimodem on the line: the Modem row, and the printer's where a use prints
+} bios_line_mode_t;
+
 // The firmware update while its pane is open: one at a time.
 typedef struct {
 	fwpanel_t flow;

@@ -20,6 +20,7 @@ hold ctrl+alt+del 2100
 key tab
 key tab
 key tab
+key tab
 expect " Storage "
 expect "Drives and ROMs"
 expect "Set                      [no sets]"
@@ -224,6 +225,7 @@ hold ctrl+alt+del 2100
 key tab
 key tab
 key tab
+key tab
 key down
 key right
 expect "Drive 0                  [none] *"
@@ -232,6 +234,7 @@ expect "Save the changes? Y / N, Esc: back"
 key n
 absent "keyview set-up"
 hold ctrl+alt+del 2100
+key tab
 key tab
 key tab
 key tab
@@ -250,6 +253,7 @@ expect "the machine reset"
 # everything goes, the picks too, the drives are empty, set-up still
 # answers, and the machine resets (its ROMs stay as loaded)
 hold ctrl+alt+del 2100
+key tab
 key tab
 key tab
 key tab

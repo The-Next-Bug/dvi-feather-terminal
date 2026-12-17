@@ -6,6 +6,7 @@
 // its bios_config_t or leaves out, and never makes a copy of its own.
 
 #include "bios.h"
+#include "settings.h"
 
 // Main: the firmware running, its version and board (bios_board_t's
 // firmware). Nothing to change.
@@ -67,6 +68,76 @@ typedef struct {
 extern bios_sound_t bios_sound;
 void bios_sound_defaults(bios_sound_t *s);
 extern const bios_widget_t bios_sound_widget;
+
+// Line (bd o62.3; docs/ideas/bios-setup.md 2b), on its tab: the serial line
+// as one chain, the board's for every firmware: the store's LINE section.
+//
+//   Mode            a plain serial port, or a Zimodem on it, which dials out
+//                   and prints (the line_modes[] table: what each gives)
+//   Modem           (the modem's mode) bare on the port's pins, or the
+//                   board's managed one (WIFI_MODEM boards; else fixed at
+//                   bare, saying why)
+//   Baud, Framing, Flow  the line; fixed at 921600 8N1 RTS/CTS under the
+//                   managed modem; RTS/CTS offered only where the board has
+//                   the pins
+//   (the Network sub-pane goes here: o62.3.2)
+//   Use             the machine's uses (bios_config_t.line) the mode gives;
+//                   kept in the machine's section (BIOS_MACHINE)
+//   What it sees    the use's text
+//   Printer rows    IPP sends, Job ends after, Target, the last job: in the
+//                   modem's mode, for a use that prints
+// Mode and Modem restart the board when saved.
+typedef struct {
+	uint8_t mode;     // SETTINGS_LINE_* (settings.h)
+	uint8_t baud;     // settings_t's: baud_rates' index
+	uint8_t framing;  // settings_t's
+	uint8_t flow;     // SETTINGS_FLOW_*
+	uint8_t modem;    // SETTINGS_LINE_MODEM_*
+	uint8_t printer_text; // IPP: 1 text (AT+PRINTA), 0 raw (AT+PRINTR)
+	uint8_t printer_idle; // seconds without a byte that end a job
+	char printer_target[SETTINGS_TARGET_MAX + 1]; // host:port/path
+	// Not in the LINE section: the machine's, under its own key
+	// (bios_line_uses_t.key); here as the Use row edits it with the rest.
+	uint8_t use; // in the machine's list
+} bios_serial_t;
+#define BIOS_LINE_MODE 0x01
+#define BIOS_LINE_BAUD 0x02
+#define BIOS_LINE_FRAMING 0x03
+#define BIOS_LINE_FLOW 0x04
+#define BIOS_LINE_MODEM 0x05
+#define BIOS_LINE_IPP_SENDS 0x10
+#define BIOS_LINE_JOB_IDLE 0x11
+#define BIOS_LINE_TARGET 0x12
+// 0x20-0x26: the network (o62.3.2).
+extern bios_serial_t bios_serial;
+void bios_serial_defaults(bios_serial_t *s);
+extern const bios_widget_t bios_line_widget;
+
+// What a line mode gives a use (line_use_t.needs).
+#define LINE_BYTES 0x01 // bytes in and out
+#define LINE_DIAL 0x02  // dialing out: AT commands, telnet, SSH
+#define LINE_PRINT 0x04 // printing: Zimodem's AT+PRINT
+
+// One of the machine's ways of putting a device on the line.
+typedef struct {
+	const char *name; // the Use row's: "RS-232 (ports E8h-EBh)"
+	const char *sees; // what the machine sees, shown under it
+	uint8_t needs;    // LINE_*: what the mode must give
+	// Rows of the machine's own for this use (the terminal's call, o62.5): a
+	// widget on the Line tab, listed in the config after the Line widget,
+	// whose present is bios_line_own_shown's; NULL: none.
+	const bios_widget_t *own;
+} line_use_t;
+
+struct bios_line_uses {
+	const line_use_t *uses; // the Use row's values are their indices
+	uint8_t n;              // at most BIOS_CHOICES_MAX
+	uint16_t key;           // the use's key in the machine's section
+};
+
+// For a use's own widget's present: whether own is the chosen use's, and
+// the mode gives that use.
+bool bios_line_own_shown(const bios_t *b, const bios_widget_t *own);
 
 // Diagnostics (bd o62.2.4), on its tab: the USB log; the board's for every
 // firmware: the store's DIAG section.

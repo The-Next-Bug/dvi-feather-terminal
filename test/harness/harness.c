@@ -246,17 +246,28 @@ static const char *const frankless_rows[] = {
 	NULL,
 };
 
+static const char *const adalogger_rows[] = {
+	"Board", "feather-rp2350-hstx-adalogger (simulated)",
+	"CPU", "RP2350A at 336 MHz",
+	"Flash", "8 MB, quad reads 50 MHz",
+	"Video", "1024x600 at 60 Hz, 132 columns of 7x12",
+	NULL,
+};
+
 static struct board_profile {
 	const char *name; // the command's, and the firmware's board
 	const char *rtc; // the clock's chip, NULL: none
 	bool dac;
 	const char *const *rows; // the hardware list's: name, text, ..., NULL
-} profile = {"host", "host clock", true, host_rows};
+	bool modem;  // the managed WiFi modem (WIFI_MODEM)
+	bool rtscts; // the serial port's CTS and RTS pins
+} profile = {"host", "host clock", true, host_rows, true, true};
 
 static const struct board_profile profiles[] = {
-	{"host", "host clock", true, host_rows},
-	{"sock", NULL, false, sock_rows},
-	{"frankless", "DS3231", true, frankless_rows},
+	{"host", "host clock", true, host_rows, true, true},
+	{"sock", NULL, false, sock_rows, false, true},
+	{"frankless", "DS3231", true, frankless_rows, true, true},
+	{"adalogger", "PCF8523", false, adalogger_rows, false, false}, // its RTC on the RTS/CTS pins
 };
 
 static const char *const *profile_rows(void) {
@@ -303,12 +314,27 @@ static void sound_bell(void) {
 	mixer_ring(&mix);
 }
 
+// The line (the Line widget): what the board has, and a printer that took a
+// job.
+static bool line_modem(void) {
+	return profile.modem;
+}
+
+static bool line_rtscts(void) {
+	return profile.rtscts;
+}
+
+static const char *print_job(void) {
+	return "1234 bytes, printed";
+}
+
 static const bios_board_t host_bios = {
 	.colors = look_colors, .video_mode = look_video_mode, .video_mode_in_use = harness_display,
 	.status_line = look_status, .blank_after = look_blank,
 	.time = clock_now, .set_time = clock_set, .clock_chip = clock_chip, .clock_format = clock_format,
 	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell,
 	.status_debug = look_debug, .usb_log = look_usb_log,
+	.managed_modem = line_modem, .rtscts = line_rtscts, .print_job = print_job,
 };
 
 const bios_board_t *harness_bios_board(void) {
@@ -1016,7 +1042,8 @@ static bool do_board(char **words, unsigned n) {
 		if (strcmp(words[0], profiles[i].name) == 0) {
 			profile = profiles[i];
 			snprintf(identity.board, sizeof identity.board, "%s", strcmp(profile.name, "sock") == 0
-				? "pico2-dvi-sock" : profile.name);
+				? "pico2-dvi-sock" : strcmp(profile.name, "adalogger") == 0 ? "feather-rp2350-hstx-adalogger"
+				: profile.name);
 			return true;
 		}
 	}

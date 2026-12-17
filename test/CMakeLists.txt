@@ -89,6 +89,7 @@ target_sources(test_setupflow PRIVATE diskio_ram.c)
 unit_test(panel dvt_ui)
 unit_test(bios dvt_bios_ui)
 unit_test(bios_widgets dvt_bios_ui)
+unit_test(bios_line dvt_bios_ui)
 # The widgets bound to the settings store, keyview's whole config included
 # (its firmware widget brings FatFs: the RAM volumes).
 unit_test(bios_store dvt_bios_ui dvt_ui)
@@ -192,8 +193,9 @@ add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness
 add_test(NAME harness_terminal_storage COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-storage.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_keyview COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview.txt ${CMAKE_BINARY_DIR}/harness-out)
 # keyview's set-up on the boards: what each has fitted (bd o62.2); a tour
-# of every tab and sub-pane (bd o62.2.7); its Storage tab (bd o62.4).
-foreach(_b sock frankless tour storage)
+# of every tab and sub-pane (bd o62.2.7); its Storage tab (bd o62.4); its
+# Line tab (bd o62.3) and the Adalogger Feather, without RTS/CTS.
+foreach(_b sock frankless tour storage line adalogger)
   add_test(NAME harness_keyview_${_b}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview-${_b}.txt ${CMAKE_BINARY_DIR}/harness-out)
 endforeach()

@@ -7,7 +7,8 @@
 //
 // From a bios_config_t, the store's tables (settings_store.h): a section for
 // each widget's section tag, for each field's own one (bios_field_t.section,
-// a row kept in another widget's section) and for the machine's
+// a row kept in another widget's section; a BIOS_MACHINE row's is the
+// machine's, under the key bios_config_t.line gives) and for the machine's
 // (bios_config_t.machine, written even empty), in the order of their tags
 // (the platform's first, the machine's last). In a section, every row with a
 // key, of every widget naming it, sub-panes' rows too, each where it is in
@@ -78,10 +79,17 @@ const char *bios_store_bound_fault(void);
 #define BIOS_MOVED_CLOCK 0x02   // clock, clock_seconds, clock_date
 #define BIOS_MOVED_SOUND 0x04   // bell, sound_level, sound_dac, sound_stereo
 #define BIOS_MOVED_DIAG 0x08    // usb_log
+// The four above. Not the line: the terminal and the TRS-80 keep it in their
+// old panels until they move (o62.5.3, o62.8.4), and keyview takes it too.
 #define BIOS_MOVED_PLATFORM 0x0f
+// line_mode, line_modem, port, baud, framing, flow, printer_text,
+// printer_idle, printer_target (bd o62.3.1). From an old record: the mode
+// is the WiFi modem when port was, the CP/M printer was on (printer) or a
+// host was dialed (telnet_host); managed when port was the WiFi modem.
+#define BIOS_MOVED_LINE 0x10
 
 // The moved sections' values (bios_display, bios_clock, bios_sound,
-// bios_diag) into s.
+// bios_diag, bios_serial) into s.
 void bios_store_to_settings(settings_t *s, unsigned moved);
 
 // The other way: the moved sections' widgets take s's values (an old

@@ -16,7 +16,8 @@ expect "keyview: USB key events on the host"
 key a
 expect "down  04h"
 
-# Set-up: the Main tab, Display, Clock & Sound, Diagnostics, then Exit, round
+# Set-up: the Main tab, Display, Clock & Sound, Line, Storage, Diagnostics,
+# then Exit, round
 hold ctrl+alt+del 2100
 expect "keyview set-up"
 expect " Main "
@@ -31,6 +32,8 @@ key tab
 expect "Display mode"
 key tab
 expect "Status line clock"
+key tab
+expect "Serial line"
 key tab
 expect "Drives and ROMs"
 key tab

@@ -69,6 +69,30 @@ shot tour-clock-date
 key esc
 expect "The clock is as it was."
 
+# Line: the serial port, then the WiFi modem with its printer rows for the
+# printing demo use (keyview-line.txt tests what they do)
+key tab
+expect " Line "
+expect "Mode                     [serial port]"
+expect "Baud rate"
+expect "Data/parity/stop"
+expect "Flow control"
+expect "Use                      [demo bytes]"
+shot tour-line
+key right
+key down
+key right
+key down
+key right
+expect "Modem                    [managed]"
+expect "IPP sends"
+expect "Job ends after"
+expect "Last job"
+shot tour-line-printer
+key up 2
+key left
+expect "Mode                     [serial port]"
+
 # Storage: the drives and ROM slots, and the sub-panes (a set and the
 # disks are keyview-storage.txt's)
 key tab
@@ -138,6 +162,8 @@ shot tour-firmware
 key esc
 expect "Update the firmware"
 
-# Out, nothing changed
+# Out, without the Line's changes
 key esc
+expect "Save the changes?"
+key n
 absent "keyview set-up"

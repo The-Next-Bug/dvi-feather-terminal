@@ -1,0 +1,104 @@
+# keyview's Line tab (bd o62.3.1, o62.3.3, o62.3.4): the serial line's mode,
+# the modem's kind, the line, keyview's two demo uses and the printer's rows,
+# on the frankless (the managed modem), then on the Sock (a bare one only)
+# and the Adalogger Feather (no RTS/CTS pins). Saved, the use is read back
+# from keyview's own section.
+machine keyview
+board frankless
+
+key return
+expect "No settings saved yet"
+key esc
+expect "keyview: USB key events on the host"
+hold ctrl+alt+del 2100
+key tab 3
+expect " Line "
+expect "Serial line"
+
+# A serial port: the line's rows and the uses it gives (bytes only)
+expect "Mode                     [serial port]"
+expect "Baud rate                [115200]"
+expect "Data/parity/stop         [8N1]"
+expect "Flow control             [none]"
+expect "Use                      [demo bytes]"
+expect "Nothing: a demo of a use that takes the line's"
+absent "Modem  "
+absent "IPP sends"
+shot line-serial
+key down 4
+expect "Use                      [demo bytes]"
+key right
+# the printing use needs the modem: not offered
+expect "Use                      [demo bytes]"
+key up 2
+key right
+expect "Data/parity/stop         [8E1]"
+key left
+key down
+key right
+expect "Flow control             [RTS/CTS]"
+key right
+expect "Flow control             [XON/XOFF]"
+key right
+expect "Flow control             [none]"
+
+# The WiFi modem: the Modem row; bare keeps the line the user's
+key up 3
+key right
+expect "Mode                     [WiFi modem]"
+expect "Modem                    [bare]"
+expect "restarts the board."
+key down
+expect "Which Zimodem"
+# managed: the line fixed, saying so
+key right
+expect "Modem                    [managed]"
+expect "Baud rate                921600 (managed modem)"
+expect "Data/parity/stop         8N1 (managed modem)"
+expect "Flow control             RTS/CTS (managed modem)"
+shot line-managed
+# Down goes past the fixed rows to the Use; the printing use offered now
+key down
+expect "What the machine puts"
+key right
+expect "Use                      [demo printer]"
+expect "AT+PRINT, as CP/M's LST: would."
+expect "IPP sends                [text (AT+PRINTA)]"
+expect "Job ends after           [30 s idle]"
+expect "Printer                  []"
+expect "Last job                 1234 bytes, printed"
+key down 3
+type "192.168.1.20:631/ipp/print"
+expect "2.168.1.20:631/ipp/print_]"
+key up
+key right
+expect "[60 s idle]"
+shot line-printer
+
+# Back to the serial port: the printing use goes, the bytes one is chosen
+key up 4
+expect "Mode                     [WiFi modem]"
+key left
+expect "Mode                     [serial port]"
+expect "Use                      [demo bytes]"
+absent "IPP sends"
+# the WiFi modem again, still managed; its printing use
+key right
+key down 2
+key right
+expect "Use                      [demo printer]"
+
+# Saved: the mode restarts the board; all of it, and the use from keyview's
+# own section, comes back
+key f10
+expect "The machine starts in"
+key return
+hold ctrl+alt+del 2100
+key tab 3
+expect "Mode                     [WiFi modem]"
+expect "Modem                    [managed]"
+expect "Use                      [demo printer]"
+expect "Printer                  92.168.1.20:631/ipp/print]"
+expect "Job ends after           [60 s idle]"
+key esc
+absent "keyview set-up"

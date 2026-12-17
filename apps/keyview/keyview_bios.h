@@ -15,6 +15,10 @@ extern const bios_config_t keyview_bios;
 // slots) at its start (system_start does it on a board), slots the record
 // every firmware shares (system_settings_slots, bd o62.7.3; RAM in the
 // harness). The platform's sections are every firmware's; its own section
-// (empty) replaces the last writer's machine section.
+// (KEYVIEW, C003h: the Line's demo use) replaces the last writer's machine
+// section.
+
+// Its section's keys, never reused.
+#define KEYVIEW_LINE_USE 0x01 // the Line widget's Use: keyview_bios.c's demo uses
 
 #endif

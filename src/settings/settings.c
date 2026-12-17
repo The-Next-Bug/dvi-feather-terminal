@@ -39,7 +39,7 @@ _Static_assert(SETTINGS_NET_OFFSET + 6 + NET_LEN_MAX <= SETTINGS_ADDR_OFFSET, "n
 // ubc), its boot text readable on the terminal.
 static const unsigned baud_rates[] = {300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800,
 	921600, 74880};
-#define BAUD_DEFAULT 8 // 115200
+#define BAUD_DEFAULT SETTINGS_BAUD_DEFAULT
 
 static const struct {
 	uint8_t data_bits;
@@ -65,12 +65,8 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 	{"Columns", SETTINGS_CHOICES_COLUMNS, SETTINGS_PAGE_BIOS},
 	{"Backspace sends", SETTINGS_CHOICES_BACKSPACE, SETTINGS_PAGE_BIOS},
 	{"Local echo", SETTINGS_CHOICES_OFF_ON, SETTINGS_PAGE_BIOS},
-	{"Baud rate", 13, {0, 1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11},
-		{"300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "74880", "115200", "230400", "460800",
-			"921600"},
-		SETTINGS_PAGE_MAIN},
-	{"Data/parity/stop", 8, {0, 1, 2, 3, 4, 5, 6, 7},
-		{"8N1", "8E1", "8O1", "8N2", "7E1", "7O1", "7N1", "7N2"}, SETTINGS_PAGE_MAIN},
+	{"Baud rate", SETTINGS_CHOICES_BAUD, SETTINGS_PAGE_MAIN},
+	{"Data/parity/stop", SETTINGS_CHOICES_FRAMING, SETTINGS_PAGE_MAIN},
 	{"New line (LNM)", SETTINGS_CHOICES_OFF_ON, SETTINGS_PAGE_BIOS},
 	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}, SETTINGS_PAGE_BIOS},
 	{"Palette", 2, {0, 1}, {"color", "mono"}, SETTINGS_PAGE_BIOS},
@@ -93,8 +89,7 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 	{"Sound DAC", 2, {1, 0}, {"fitted", "not fitted"}, SETTINGS_PAGE_BIOS},
 	{"Stereo", 3, {SETTINGS_STEREO_MONO, SETTINGS_STEREO_ABC, SETTINGS_STEREO_ACB},
 		{"mono", "ABC", "ACB"}, SETTINGS_PAGE_BIOS},
-	{"Flow control", 3, {SETTINGS_FLOW_NONE, SETTINGS_FLOW_RTSCTS, SETTINGS_FLOW_XONXOFF},
-		{"none", "RTS/CTS", "XON/XOFF"}, SETTINGS_PAGE_MAIN},
+	{"Flow control", SETTINGS_CHOICES_FLOW, SETTINGS_PAGE_MAIN},
 	{"Display", 6, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400,
 		SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
 		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_BIOS},
@@ -103,9 +98,8 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 		{"none", "1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}, SETTINGS_PAGE_NONE},
 	{"Printer on TTY2", 2, {SETTINGS_PRINTER_OFF, SETTINGS_PRINTER_IPP},
 		{"off", "IPP (AT+PRINT)"}, SETTINGS_PAGE_PRINTER},
-	{"IPP sends", 2, {1, 0}, {"text (AT+PRINTA)", "raw (AT+PRINTR)"}, SETTINGS_PAGE_PRINTER},
-	{"Job ends after", 5, {5, 10, 30, 60, 120}, {"5 s idle", "10 s idle", "30 s idle", "60 s idle", "120 s idle"},
-		SETTINGS_PAGE_PRINTER},
+	{"IPP sends", SETTINGS_CHOICES_IPP_SENDS, SETTINGS_PAGE_PRINTER},
+	{"Job ends after", SETTINGS_CHOICES_JOB_IDLE, SETTINGS_PAGE_PRINTER},
 	{"Telnet", 3, {SETTINGS_TELNET_OFF, SETTINGS_TELNET_AUTO, SETTINGS_TELNET_ON}, {"off", "auto", "on"},
 		SETTINGS_PAGE_TELNET},
 	{"Port", 2, {SETTINGS_PORT_SERIAL, SETTINGS_PORT_WIFI}, {"serial", "WiFi modem"},

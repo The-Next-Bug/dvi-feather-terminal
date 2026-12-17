@@ -128,7 +128,24 @@ typedef struct {
 	uint8_t wifi_addressing; // SETTINGS_ADDRESSING_*: the modem's address from DHCP or static (page 1)
 	uint8_t wifi_address[SETTINGS_ADDRESSES][4]; // static: SETTINGS_ADDR_* (kept under DHCP too)
 #endif
+	// The set-up frame's Line widget's (bd o62.3.1; bios_store.h's
+	// BIOS_MOVED_LINE): kept in the settings store's LINE section, never in
+	// this record. At the struct's very end, after every record field, so a
+	// later settings_fields entry never lands on them.
+	uint8_t line_mode;  // SETTINGS_LINE_*: what is on the line
+	uint8_t line_modem; // SETTINGS_LINE_MODEM_*: which Zimodem, in SETTINGS_LINE_MODEM mode
 } settings_t;
+
+// The line's mode (settings_t.line_mode, the Line widget's Mode): a plain
+// serial port, or a Zimodem on it, which dials out and prints. Later modes
+// take new values, never reusing one.
+#define SETTINGS_LINE_SERIAL 0
+#define SETTINGS_LINE_MODEM 1
+// The Zimodem's kind (line_modem): wired to the serial port's pins only, or
+// the board's own, which the firmware starts and flashes (WIFI_MODEM boards):
+// port is SETTINGS_PORT_WIFI exactly then.
+#define SETTINGS_LINE_MODEM_BARE 0
+#define SETTINGS_LINE_MODEM_MANAGED 1
 
 // The WiFi modem's addressing (bd xir.17.8) and the static addresses, in
 // settings_t's wifi_address.
@@ -266,6 +283,19 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_CHOICES_TERM_TYPE 3, {SETTINGS_TERM_VT100, SETTINGS_TERM_VT52, SETTINGS_TERM_ADM3A}, \
 	{"VT100", "VT52", "ADM-3A"}
 #define SETTINGS_CHOICES_CHARSET 2, {SETTINGS_CHARSET_UTF8, SETTINGS_CHARSET_LATIN1}, {"UTF-8", "Latin-1"}
+// The line's (the Line widget's too): Baud rate by rate, the stored values
+// baud_rates' indices (74880 appended last); Data/parity/stop; Flow control;
+// the printer's IPP sends and Job ends after.
+#define SETTINGS_CHOICES_BAUD 13, {0, 1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11}, \
+	{"300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "74880", "115200", "230400", "460800", \
+		"921600"}
+#define SETTINGS_CHOICES_FRAMING 8, {0, 1, 2, 3, 4, 5, 6, 7}, {"8N1", "8E1", "8O1", "8N2", "7E1", "7O1", "7N1", "7N2"}
+#define SETTINGS_CHOICES_FLOW 3, {SETTINGS_FLOW_NONE, SETTINGS_FLOW_RTSCTS, SETTINGS_FLOW_XONXOFF}, \
+	{"none", "RTS/CTS", "XON/XOFF"}
+#define SETTINGS_CHOICES_IPP_SENDS 2, {1, 0}, {"text (AT+PRINTA)", "raw (AT+PRINTR)"}
+#define SETTINGS_CHOICES_JOB_IDLE 5, {5, 10, 30, 60, 120}, \
+	{"5 s idle", "10 s idle", "30 s idle", "60 s idle", "120 s idle"}
+#define SETTINGS_BAUD_DEFAULT 8 // 115200
 #define SETTINGS_CHOICES_SPEED 8, {SETTINGS_SPEED_FREE, 2, 4, 6, 8, 10, 12, 15}, \
 	{"free running", "2 MHz", "4 MHz", "6 MHz", "8 MHz", "10 MHz", "12 MHz", "15 MHz"}
 

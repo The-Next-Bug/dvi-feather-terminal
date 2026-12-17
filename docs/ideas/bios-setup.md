@@ -241,9 +241,18 @@ typedef struct {
 	const char *name;   // "RS-232 (ports E8h-EBh)"
 	const char *sees;   // what the machine sees, shown under the rows
 	uint8_t needs;      // LINE_BYTES, LINE_DIAL, LINE_PRINT: what the mode must give
-	const bios_rows_t *own; // rows of the machine's own for this use, or NULL
+	const bios_widget_t *own; // rows of the machine's own for this use, or NULL
 } line_use_t;
 ```
+
+As built (o62.3.4, 2026-12-17): the firmware gives its list in
+`bios_config_t.line` (`bios_line_uses_t`: the uses and the use's key in its
+machine section). The Use row is the Line widget's, flagged `BIOS_MACHINE`:
+the store binds it to the machine's section under that key, and leaves it
+out where there is no list. A use's own rows are a widget of the machine's
+on the Line tab, listed after the Line widget, shown while its use is chosen
+(`bios_line_own_shown` as its present), so they sit under the Line's rows
+and keep their own working struct.
 
 | Machine | Uses | The machine sees |
 |---|---|---|
@@ -762,18 +771,18 @@ Updated as each ticket lands.
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Port / line mode | main row Port (WIFI_MODEM); TRS-80 P | Line: Mode | 01 | o62.3.1 | keyview |
-| Modem kind (managed, bare) | none (managed is WIFI_MODEM) | Line: Modem | 05 | o62.3.1 | keyview |
-| Baud rate | main row; TRS-80 P | Line | 02 | o62.3.1 | keyview |
-| Data/parity/stop | main row; TRS-80 P | Line | 03 | o62.3.1 | keyview |
-| Flow control | main row; TRS-80 P | Line | 04 | o62.3.1 | keyview |
+| Port / line mode | main row Port (WIFI_MODEM); TRS-80 P | Line: Mode | 01 | o62.3.1 | done (keyview) |
+| Modem kind (managed, bare) | none (managed is WIFI_MODEM) | Line: Modem | 05 | o62.3.1 | done (keyview) |
+| Baud rate | main row; TRS-80 P | Line | 02 | o62.3.1 | done (keyview) |
+| Data/parity/stop | main row; TRS-80 P | Line | 03 | o62.3.1 | done (keyview) |
+| Flow control | main row; TRS-80 P | Line | 04 | o62.3.1 | done (keyview) |
 | Network (SSID), Password | Modem panel; TRS-80 N | Line: Network sub-pane | 20, 21 | o62.3.2 | keyview (a faked modem) |
 | Addressing, IP, mask, gateway, DNS | Modem panel | Line: Network | 22-26 | o62.3.2 | keyview |
 | Reset modem, Defaults, Update modem firmware | Modem panel | Line: Network's actions | - | o62.3.2 | keyview |
-| IPP sends | P; TRS-80 P | Line: Printer | 10 | o62.3.3 | keyview |
-| Job ends after | P; TRS-80 P | Line: Printer | 11 | o62.3.3 | keyview |
-| Printer target | P; TRS-80 P | Line: Printer | 12 | o62.3.3 | keyview |
-| Line use | Printer on TTY2 (P); TRS-80 Serial port use (P) | Line: Use, from the machine's `line_use_t` list | Z80_CPM 09, TRS80_M4 03 | o62.3.4 (keyview's demo uses); o62.5, o62.8 (the machines' lists) | keyview |
+| IPP sends | P; TRS-80 P | Line: Printer | 10 | o62.3.3 | done (keyview) |
+| Job ends after | P; TRS-80 P | Line: Printer | 11 | o62.3.3 | done (keyview) |
+| Printer target | P; TRS-80 P | Line: Printer | 12 | o62.3.3 | done (keyview) |
+| Line use | Printer on TTY2 (P); TRS-80 Serial port use (P) | Line: Use, from the machine's `line_use_t` list | Z80_CPM 09, TRS80_M4 03, KEYVIEW 01 | o62.3.4 (keyview's demo uses); o62.5, o62.8 (the machines' lists) | done (keyview's demo uses; the machines' lists with o62.5, o62.8) |
 
 ### Platform: Storage (on the card, not in the record)
 

@@ -17,7 +17,7 @@ menu or page:
 Sources: `src/bios-ui/` (the frame `bios.c`, the platform's tabs `w_*.c`,
 `bios_store.c`), `src/settings/settings_store.c` (the record),
 `src/system/bios_board.c` (what the rows do on the board), `src/ui/w_storage.c`
-(the Storage tab), each firmware's own tab (`apps/terminal/terminal_bios.c`,
+(the Storage tab), `src/bios-ui/w_line.c` (the Line tab), each firmware's own tab (`apps/terminal/terminal_bios.c`,
 `apps/trs80/model4_bios.c`).
 
 ## Keys
@@ -43,10 +43,32 @@ A tab with nothing on it for the firmware or the board is left out.
 | Main | the firmware, its version and board; the date and time; a summary of the hardware found |
 | Display | the [display mode](displays.md#changing-the-display-mode), the colors and palette, [blank after](displays.md#screen-blanking), the status line: shown, hidden, or one of the firmware's debug lines |
 | Clock & Sound | the date and time, set at once (the clock chip too, where the board has one), and the status line's clock: 24 h, 12 h or off, the seconds, the date. On a board with a DAC, the bell's level, the sound chip's, whether the DAC is fitted, and the sound chip's stereo layout; a new level beeps |
+| Line | the serial line, the WiFi modem and the printer; not in the terminal or the TRS-80 yet (see [below](#the-line-tab)) |
 | Storage | a machine's drives, its ROMs and sets of them, the disks on the card and the card itself ([the drives panel](drives.md) and [the ROM panel](roms.md) in one); see [below](#the-storage-tab) |
 | Machine | the firmware's own settings |
 | Diagnostics | the USB log (`USBLOG.TXT` on the SD card; see [Troubleshooting](troubleshooting.md#the-usb-log)), the hardware found |
 | Exit | save and leave, leave without saving, the defaults, restart the board, **Clear all saved settings**, [update the firmware](firmware-update.md) |
+
+## The Line tab
+
+The serial line as one chain: what is on the port, how the line runs, and
+what the machine does with it. It is built, and shown only by keyview (the
+set-up test bed, which puts two demo uses on it) for now: the terminal and
+the TRS-80 still set the line on their own pages (the terminal's
+[SET-UP](../terminal/setup.md) rows and panels, the TRS-80's
+[P and N panels](../trs80/serial.md)) until they move to it.
+
+| Row | |
+|---|---|
+| Mode | **serial port**: a plain serial port, bytes in and out; **WiFi modem**: a [Zimodem](wifi-modem.md) on the line, which also dials out (telnet, SSH) and prints. Saving a new one restarts the board |
+| Modem | the WiFi modem's mode only: **bare**, a Zimodem wired to the serial port's pins only, set up on the modem itself; or **managed**, the board's own, which the firmware starts and updates (the frankless). On a board without one it is fixed at bare, saying `no managed modem`. Saving a new one restarts the board |
+| Baud rate, Data/parity/stop, Flow control | the line. Under the managed modem they are fixed at 921600 8N1 RTS/CTS, and say so. RTS/CTS is offered only where the board has the pins (not on the Adalogger Feathers, whose clock takes them) |
+| Use | what the machine puts on the line, from its own list: only the uses the mode gives (printing and dialing out need the WiFi modem). Under it, what the machine sees |
+| IPP sends, Job ends after, Printer | the WiFi modem's mode, for a use that prints: as on the [Printer panel](../cpm/printing.md#the-printer-panel) |
+| Last job | the printer's last job, once there was one |
+
+The line's settings are the board's, the same for every firmware; the use
+is each machine's own.
 
 ## The Storage tab
 

@@ -13,8 +13,8 @@
 //                          terminal itself, with a made-up host)
 //   mode WxH               the video mode (1024x600 if not given)
 //   board NAME             what set-up's widgets find fitted (host, sock:
-//                          no RTC chip and no DAC, frankless); before the
-//                          machine is on
+//                          no RTC chip and no DAC, frankless, adalogger: no
+//                          DAC, no RTS/CTS); before the machine is on
 //   card [FILE...]         an SD card with FILEs in the machine's directory
 //   nocard                 no SD card, as at first
 //   disk DRIVE NAME [FORMAT]  the disk NAME.<ext> on the card in DRIVE; with

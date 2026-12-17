@@ -116,6 +116,11 @@ typedef enum {
 #define BIOS_WIDE 0x08     // an info row without its name: its text across the pane, wrapped
 #define BIOS_ENTER 0x10    // a choice or text row whose Return is the widget's action(id) (the display mode's try)
 #define BIOS_SHOWS 0x20    // an action row with a value: the widget's info(id) (the clock's Date and Time)
+// A row kept in the machine's section (bios_config_t.machine) under the key
+// the config's line gives (bios_line_uses_t.key), not its own key and
+// section: the Line widget's Use, whose list and key are each machine's
+// (bd o62.3.4). Without them it is not stored.
+#define BIOS_MACHINE 0x40
 
 typedef struct bios_pane bios_pane_t;
 
@@ -142,6 +147,7 @@ struct bios_pane {
 
 typedef struct bios bios_t;
 typedef struct bios_widget bios_widget_t;
+typedef struct bios_line_uses bios_line_uses_t; // the Line widget's (bios_widgets.h)
 
 // A widget: a pane of rows on a tab, over a working struct. All but title,
 // tab and pane may be NULL or 0 where they do not apply.
@@ -241,6 +247,12 @@ typedef struct {
 	bool (*hardware)(unsigned i, char name[BIOS_HW_NAME_MAX + 1], char text[BIOS_HW_TEXT_MAX]);
 	unsigned (*keyboards)(void); // USB keyboards (NULL: not known)
 	bool (*stick)(void);         // a USB stick mounted
+	// The Line widget's (w_line.c), each NULL where the board has none.
+	bool (*managed_modem)(void); // the WiFi modem the firmware starts and flashes (WIFI_MODEM boards)
+	bool (*rtscts)(void);        // the serial port's CTS and RTS pins
+	// The printer's last job, as a line ("2 KB, printed"); NULL or
+	// returning NULL: none yet, and its row is left out.
+	const char *(*print_job)(void);
 } bios_board_t;
 
 // A firmware's set-up.
@@ -260,6 +272,9 @@ typedef struct {
 	// The Display modes the machine cannot use (bit SETTINGS_DISPLAY_*): not
 	// offered, and one set by another firmware says which it uses instead.
 	uint32_t display_without;
+	// The machine's uses of the serial line, for the Line widget (bd
+	// o62.3.4); NULL: none, and it shows the line and the modem only.
+	const bios_line_uses_t *line;
 } bios_config_t;
 
 // Where and how it draws, from its driver.
