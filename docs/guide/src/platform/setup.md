@@ -36,7 +36,10 @@ Sources: `src/bios-ui/` (the frame `bios.c`, the platform's tabs `w_*.c`,
 
 ## The tabs
 
-A tab with nothing on it for the firmware or the board is left out.
+A tab with nothing on it for the firmware or the board is left out. A row
+that only shows something (a firmware's version, a board's name, how the
+card is formatted) whose text is too long for its place beside the row's
+name has it on the lines under the name, indented, whole.
 
 | Tab | |
 |---|---|

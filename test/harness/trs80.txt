@@ -109,7 +109,8 @@ key down 3
 key return
 expect "WORK is write protected"
 expect "Write protection         on"
-expect "Its format               40 tracks, 2 sides, blank,"
+expect "Its format"
+expect "  40 tracks, 2 sides, blank, protected"
 shot trs80-disks
 key esc
 key esc

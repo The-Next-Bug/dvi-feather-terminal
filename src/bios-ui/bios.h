@@ -103,7 +103,7 @@ typedef enum {
 	BIOS_FIELD_ADDRESS, // uint8_t[4]: an IPv4 address, typed as a.b.c.d
 	BIOS_FIELD_ACTION,  // Return: the widget's action(id)
 	BIOS_FIELD_PANE,    // Return: pane, a sub-pane over the same struct
-	BIOS_FIELD_INFO,    // read only: the widget's info(id)
+	BIOS_FIELD_INFO,    // read only: the widget's info(id); too long beside its name, under it, wrapped
 	// A choice among the widget's own (the images on the card, a slot's ROM
 	// files), not stored: shown as its info(id), Left, Right and Space are its
 	// step, Return its action(id).
@@ -351,7 +351,7 @@ typedef struct {
 	uint8_t kind;   // BIOS_LINE_*
 	uint8_t widget; // in the config's list; n: the Exit tab's
 	uint8_t field;  // in the pane
-	uint8_t part;   // a BIOS_WIDE row's text wrapped: its line (0 the first)
+	uint8_t part;   // an info row's text wrapped: its line (0 the first; a named row's name, then the text's)
 } bios_line_t;
 #define BIOS_LINE_TITLE 0
 #define BIOS_LINE_FIELD 1

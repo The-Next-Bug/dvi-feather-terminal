@@ -20,7 +20,8 @@ panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
    `FIRMWARE.UF2` on both, **S** or **U** picks which to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a
    bootable image that fits), shows its size, which firmware and version it
-   is beside the one running, and how long reading took, and asks. **Y** then:
+   is beside the one running (a long name, version or board on the line
+   under the row's name), and how long reading took, and asks. **Y** then:
    1. writes the image to the upper half of the flash, beside the running
       firmware, and reads it back (the progress bar). Any problem up to
       here leaves the board as it was;

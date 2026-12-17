@@ -201,6 +201,10 @@ target_link_libraries(harness harness_lib)
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_demobox COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/demobox.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80.txt ${CMAKE_BINARY_DIR}/harness-out)
+# Set-up's firmware update at 640x480 (bd o62.14), the harness's files for its
+# stand-in UF2s.
+add_test(NAME harness_trs80_update COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-update.txt
+  ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 # Its Line tab (bd o62.8.4): the RS-232 port and the printer.
 add_test(NAME harness_trs80_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-line.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)

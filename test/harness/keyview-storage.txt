@@ -36,7 +36,8 @@ shot keyview-storage
 key up
 key return
 expect "The card"
-expect "SD card                  SDHC/SDXC"
+expect "SD card"
+expect "  SDHC/SDXC, simulated, as FAT12/16"
 expect "Install the built-in disks"
 key return
 expect "Installed: 1 disk written"

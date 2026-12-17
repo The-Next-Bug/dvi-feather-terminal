@@ -94,17 +94,42 @@ static const char *wrap_line(const char *text, unsigned width, size_t *n) {
 	return text;
 }
 
-// The lines a BIOS_WIDE row's text takes in the pane, wrapped (at least one).
-static unsigned wide_lines(const bios_t *b, const bios_line_t *l, const bios_field_t *f) {
-	char text[SCREEN_MAX_COLS + 1];
-	value_text(b, l, f, false, text, sizeof text);
+// A named info row's text where it does not fit beside the name (a
+// firmware's version, a board's name: bd o62.14) goes under it, this many
+// columns further in than the name, wrapped.
+#define UNDER_INDENT 2
+
+// The columns beside a row's name for its value.
+static unsigned value_width(const bios_t *b) {
 	const unsigned width = bios_pane_width(b);
+	return width + 1 > BIOS_VALUE_COL ? width + 1 - BIOS_VALUE_COL : 0;
+}
+
+// Whether a named info row with this text has it under its name.
+static bool text_under(const bios_t *b, const bios_field_t *f, const char *text) {
+	return f->kind == BIOS_FIELD_INFO && !(f->flags & BIOS_WIDE) && strlen(text) > value_width(b);
+}
+
+// The lines text takes wrapped into width columns (at least one).
+static unsigned wrapped_lines(const char *text, unsigned width) {
 	unsigned lines = 0;
 	for (const char *t = text; *t || !lines; ++lines) {
 		size_t n;
 		t = wrap_line(t, width, &n);
 	}
 	return lines;
+}
+
+// The lines an info row takes in the pane: a BIOS_WIDE row's text wrapped
+// across it; a named one's 1, or with its text under it, 1 and the text's.
+static unsigned info_lines(const bios_t *b, const bios_line_t *l, const bios_field_t *f) {
+	char text[SCREEN_MAX_COLS + 1];
+	value_text(b, l, f, false, text, sizeof text);
+	const unsigned width = bios_pane_width(b);
+	if (f->flags & BIOS_WIDE) {
+		return wrapped_lines(text, width);
+	}
+	return text_under(b, f, text) ? 1 + wrapped_lines(text, width - UNDER_INDENT) : 1;
 }
 
 static void add_pane(const bios_t *b, unsigned wi, const bios_pane_t *pane, bios_line_t *lines, unsigned *n) {
@@ -118,7 +143,7 @@ static void add_pane(const bios_t *b, unsigned wi, const bios_pane_t *pane, bios
 			continue;
 		}
 		bios_line_t l = {.kind = BIOS_LINE_FIELD, .widget = (uint8_t)wi, .field = (uint8_t)i};
-		const unsigned parts = f->kind == BIOS_FIELD_INFO && (f->flags & BIOS_WIDE) ? wide_lines(b, &l, f) : 1;
+		const unsigned parts = f->kind == BIOS_FIELD_INFO ? info_lines(b, &l, f) : 1;
 		for (unsigned p = 0; p < parts && *n < BIOS_LINES_MAX; ++p) {
 			l.part = (uint8_t)p;
 			lines[(*n)++] = l;
@@ -1123,23 +1148,29 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 	const uint8_t fg = selected ? h->bar_fg : h->fg, bg = selected ? h->bar_bg : h->bg;
 	char value[SCREEN_MAX_COLS + 1];
 	const bool dim = value_text(b, l, f, selected, value, sizeof value);
-	if (f->kind == BIOS_FIELD_INFO && (f->flags & BIOS_WIDE)) {
+	const bool under = text_under(b, f, value);
+	if ((f->kind == BIOS_FIELD_INFO && (f->flags & BIOS_WIDE)) || (under && l->part)) {
+		// A wrapped text's line: across the pane, or under the row's name.
+		const unsigned indent = under ? UNDER_INDENT : 0, part = under ? l->part - 1u : l->part;
 		const char *t = value;
 		size_t n = 0;
-		for (unsigned p = 0; p <= l->part && *t; ++p) {
-			const char *next = wrap_line(t, width, &n);
-			if (p < l->part) {
+		for (unsigned p = 0; p <= part && *t; ++p) {
+			const char *next = wrap_line(t, width - indent, &n);
+			if (p < part) {
 				t = next;
 				n = 0;
 			}
 		}
 		for (size_t i = 0; i < n; ++i) {
-			screen_put(s, left + 2 + (unsigned)i, row, (uint8_t)t[i], fg, bg);
+			screen_put(s, left + 2 + indent + (unsigned)i, row, (uint8_t)t[i], fg, bg);
 		}
 		return;
 	}
+	if (under) {
+		value[0] = '\0'; // the name's line: the text is under it
+	}
 	const unsigned value_col = left + BIOS_VALUE_COL;
-	const unsigned value_width = split > value_col + 1 ? split - value_col - 1 : 0;
+	const unsigned value_place = value_width(b);
 	if (selected) {
 		for (unsigned c = left + 1; c < split; ++c) {
 			screen_put(s, c, row, ' ', fg, bg);
@@ -1155,8 +1186,8 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 	size_t len = strlen(value);
 	// A text too long for its place shows its end (where it is typed), a
 	// read-only one its start.
-	const char *shown = len > value_width && f->kind != BIOS_FIELD_INFO ? value + (len - value_width) : value;
-	put_text(b, value_col, row, shown, value_width, dim && !selected ? h->dim : fg, bg, 0);
+	const char *shown = len > value_place && f->kind != BIOS_FIELD_INFO ? value + (len - value_place) : value;
+	put_text(b, value_col, row, shown, value_place, dim && !selected ? h->dim : fg, bg, 0);
 }
 
 // Text wrapped at spaces into width columns from col and row on, no

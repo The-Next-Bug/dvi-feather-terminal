@@ -461,7 +461,10 @@ static void test_line_network_rows(void) {
 	CHECK(shows("Updated: Zimodem 4.1"));
 	fm.state = (bios_modem_t){0};
 	bios_draw(&b);
-	CHECK(shows("Modem                    not started"));
+	// Too long to fit beside its name: the whole text under it (bd o62.14).
+	const int modem_row = row_of("   not started: it starts with the board, in this ");
+	CHECK(modem_row > 0 && row_of(" Modem                     ") == modem_row - 1);
+	CHECK(row_of("   mode    ") == modem_row + 1);
 	CHECK(shows("Joined                   -"));
 	CHECK(!shows("Its address"));
 	CHECK(shows("Firmware                 not known yet"));
