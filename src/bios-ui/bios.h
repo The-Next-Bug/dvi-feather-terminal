@@ -316,6 +316,8 @@ struct bios {
 		uint8_t widget;           // a sub-pane's
 		const bios_pane_t *pane;  // NULL: the tab
 		uint8_t line, top;        // the selected line, the first shown
+		uint8_t sel_widget;       // the selected line's row, found again when
+		const bios_field_t *sel;  // rows come and go (NULL: none yet)
 	} level[BIOS_DEPTH];
 	const char *message; // until the next key
 	bios_ask_t asking;

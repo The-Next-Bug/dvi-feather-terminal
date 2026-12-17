@@ -225,6 +225,16 @@ static bool scroll(bios_t *b, unsigned n, panel_key_t key) {
 }
 
 // The selection kept on a line that can be selected, as rows come and go.
+// The selected line's row kept, to be found again (settle).
+static void remember(bios_t *b, const bios_line_t *lines, unsigned n) {
+	const unsigned line = b->level[b->depth].line;
+	b->level[b->depth].sel = line < n ? line_field(b, &lines[line]) : NULL;
+	b->level[b->depth].sel_widget = line < n ? lines[line].widget : 0;
+}
+
+// The selection after rows came or went: the row it was on, where it still
+// is (rows above it may have come or gone), else the line it was on, or the
+// next one that can be selected.
 static void settle(bios_t *b) {
 	bios_line_t lines[BIOS_LINES_MAX];
 	unsigned n = view(b, lines);
@@ -233,17 +243,26 @@ static void settle(bios_t *b) {
 		*line = 0;
 		return;
 	}
+	const bios_field_t *sel = b->level[b->depth].sel;
+	for (unsigned i = 0; sel && i < n; ++i) {
+		if (lines[i].widget == b->level[b->depth].sel_widget && !lines[i].part && line_field(b, &lines[i]) == sel) {
+			*line = (uint8_t)i;
+			break;
+		}
+	}
 	if (*line >= n) {
 		*line = (uint8_t)(n - 1);
 	}
 	if (!selectable(b, &lines[*line])) {
 		*line = (uint8_t)next_selectable(b, lines, n, *line, 1);
 	}
+	remember(b, lines, n);
 }
 
 static void level_open(bios_t *b) {
 	b->level[b->depth].line = 0;
 	b->level[b->depth].top = 0;
+	b->level[b->depth].sel = NULL;
 	settle(b);
 }
 
@@ -302,6 +321,7 @@ void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
 	for (unsigned i = 0; i < n; ++i) {
 		if (widget(b, lines[i].widget) == w && line_field(b, &lines[i]) == f) {
 			b->level[b->depth].line = (uint8_t)i;
+			remember(b, lines, n);
 			return;
 		}
 	}
@@ -747,6 +767,7 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 		if (n) {
 			*line = (uint8_t)next_selectable(b, lines, n, (*line + n + (key == PANEL_KEY_UP ? n - 1 : 1)) % n,
 				key == PANEL_KEY_UP ? -1 : 1);
+			remember(b, lines, n);
 		}
 		return BIOS_EVENT_NONE;
 	case PANEL_KEY_HOME:
@@ -754,6 +775,7 @@ static bios_event_t key_event(bios_t *b, panel_key_t key, uint8_t c) {
 		if (n) {
 			*line = (uint8_t)next_selectable(b, lines, n, key == PANEL_KEY_HOME ? 0 : n - 1,
 				key == PANEL_KEY_HOME ? 1 : -1);
+			remember(b, lines, n);
 		}
 		return BIOS_EVENT_NONE;
 	case PANEL_KEY_F9:

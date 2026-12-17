@@ -420,6 +420,22 @@ static void test_bios_wide(void) {
 	CHECK(shows("Save changes and exit"));
 }
 
+// A row coming above the selected one while a sub-pane is open: back from
+// it, the selection is still on the row it was on, not on its old line.
+static void test_bios_selection_kept(void) {
+	open_bios(80, false);
+	keys(TAB);
+	select_row("More");
+	const unsigned at = (unsigned)row_of("More");
+	keys("\r");
+	CHECK(shows("Deeper"));
+	demo.mode = 1; // Extra is shown from now on, above More
+	CHECK_EQ(escape(), BIOS_EVENT_NONE);
+	CHECK(shows("Extra"));
+	CHECK_EQ((unsigned)row_of("More"), at + 1);
+	CHECK(selected("More"));
+}
+
 // A widget's sub-pane: told when it opens and closes, its slow work from
 // bios_poll, its question, its wide row; the Exit tab's own rows first.
 static void test_bios_widget_hooks(void) {
@@ -874,6 +890,7 @@ int main(void) {
 	RUN(test_bios_panes);
 	RUN(test_bios_exit);
 	RUN(test_bios_wide);
+	RUN(test_bios_selection_kept);
 	RUN(test_bios_widget_hooks);
 	RUN(test_bios_list);
 	RUN(test_bios_help_key);
