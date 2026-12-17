@@ -3,41 +3,18 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "crc32.h"
 #include "dvt_macros.h"
 #include "palette.h"
-#include "record.h"
 #include "screen.h" // RGB222
 
-// The terminal's old settings record (record.h), read only: for a board
-// upgrading from a release that kept its settings there (bd o62.12.2).
-static const record_kind_t kind = {.magic = {'D', 'V', 'T', 'S'}, .version = 1};
-#define HEADER_SIZE RECORD_HEADER_SIZE
-#define PAYLOAD_MAX (SETTINGS_PAGE0_SIZE - HEADER_SIZE)
-
-#define FIELD_COUNT SETTINGS_FIELDS
 _Static_assert(offsetof(settings_t, printer_target) == SETTINGS_FIELDS, "one byte per setting, then the texts");
-_Static_assert(HEADER_SIZE + SETTINGS_FIELDS <= SETTINGS_TEXT2_OFFSET, "the payload stops short of the text blocks");
 
-#define TEXT_MAGIC 'T'
-#define TEXT2_MAGIC 'U'
-#if WIFI_MODEM
-#define NET_MAGIC 'N'
-// What the network block holds now (it may grow: SETTINGS_NET_TEXT_MAX).
-#define NET_LEN_MAX (SETTINGS_SSID_MAX + 1 + SETTINGS_PASSWORD_MAX + 1 + SETTINGS_SSH_USER_MAX + 1 + SETTINGS_SSH_PASSWORD_MAX)
-_Static_assert(NET_LEN_MAX <= SETTINGS_NET_TEXT_MAX && SETTINGS_NET_TEXT_MAX <= 255, "the network block fits page 1");
-// Blocks before bd xir.17.8 (the first two parts, then the SSH login) ended
-// before the address block.
-_Static_assert(SETTINGS_NET_OFFSET + 6 + NET_LEN_MAX <= SETTINGS_ADDR_OFFSET, "no network block reaches it");
-#define ADDR_MAGIC 'A'
-#endif
-
-// Appended only: the record keeps the index. 230400 and up are for a host
-// with RTS/CTS (the Frankless's Zimodem, ATB): without flow control the
-// terminal falls behind a full-screen burst at these rates.
-// Indexed by the stored value (append only); SET-UP lists them by rate
-// (settings_fields' order). 74880: the ESP8266's boot ROM's rate (bd
-// ubc), its boot text readable on the terminal.
+// Indexed by the stored value (append only: the settings store keeps the
+// index); set-up lists them by rate (settings_fields' order). 230400 and up
+// are for a host with RTS/CTS (the Frankless's Zimodem, ATB): without flow
+// control the terminal falls behind a full-screen burst at these rates.
+// 74880: the ESP8266's boot ROM's rate (bd ubc), its boot text readable on
+// the terminal.
 static const unsigned baud_rates[] = {300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800,
 	921600, 74880};
 #define BAUD_DEFAULT SETTINGS_BAUD_DEFAULT
@@ -93,9 +70,6 @@ const settings_field_t settings_fields[SETTINGS_FIELDS] = {
 	{"Display", 6, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400,
 		SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
 		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}},
-	{"Display before", 7, {SETTINGS_DISPLAY_NONE, SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800,
-		SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400, SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
-		{"none", "1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}},
 	{"Printer on TTY2", 2, {SETTINGS_PRINTER_OFF, SETTINGS_PRINTER_IPP},
 		{"off", "IPP (AT+PRINT)"}},
 	{"IPP sends", SETTINGS_CHOICES_IPP_SENDS},
@@ -206,10 +180,6 @@ settings_colors_t settings_colors_of(uint8_t colors, uint8_t palette) {
 	};
 }
 
-static uint32_t get32(const uint8_t *p) {
-	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
-
 void settings_defaults(settings_t *s) {
 	*s = (settings_t){.columns = 80, .backspace = 0x08, .local_echo = 0, .baud = BAUD_DEFAULT,
 		.framing = 0, .newline = 0, .colors = 0, .palette = 0, .mode = SETTINGS_MODE_TERMINAL,
@@ -217,7 +187,7 @@ void settings_defaults(settings_t *s) {
 		.clock_seconds = 0, .clock_date = SETTINGS_DATE_NONE, .bell = SETTINGS_BELL_DEFAULT,
 		.usb_log = SETTINGS_USB_LOG_OFF, .sound_level = SETTINGS_SOUND_DEFAULT, .sound_dac = 1,
 		.sound_stereo = SETTINGS_STEREO_MONO, .flow = SETTINGS_FLOW_NONE,
-		.display = SETTINGS_DISPLAY_DEFAULT, .display_was = SETTINGS_DISPLAY_NONE,
+		.display = SETTINGS_DISPLAY_DEFAULT,
 		.printer = SETTINGS_PRINTER_OFF, .printer_text = 1, .printer_idle = SETTINGS_PRINTER_IDLE_DEFAULT,
 		.telnet = SETTINGS_TELNET_OFF, .port = SETTINGS_PORT_SERIAL, .charset = SETTINGS_CHARSET_UTF8,
 		.cpu_speed = SETTINGS_SPEED_FREE};
@@ -263,108 +233,8 @@ void settings_set_ssh_user(settings_t *s, const char *user) {
 void settings_set_ssh_password(settings_t *s, const char *password) {
 	set_text(s->ssh_password, SETTINGS_SSH_PASSWORD_MAX, password, true);
 }
-#endif
-
-// The text block, if the record has a valid one.
-static void decode_texts(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
-	const uint8_t *t = rec + SETTINGS_TEXT_OFFSET;
-	unsigned len = t[1];
-	if (t[0] != TEXT_MAGIC || len > SETTINGS_TARGET_MAX || get32(t + 2) != crc32_update(0, t + 6, len)) {
-		return;
-	}
-	char text[SETTINGS_TARGET_MAX + 1];
-	memcpy(text, t + 6, len);
-	text[len] = '\0';
-	settings_set_target(s, text);
-}
-
-// The telnet texts' block, if the record has a valid one: "type\0host".
-static void decode_texts2(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
-	const uint8_t *u = rec + SETTINGS_TEXT2_OFFSET;
-	unsigned len = u[1];
-	if (u[0] != TEXT2_MAGIC || len < 1 || len > SETTINGS_TYPE_MAX + 1 + SETTINGS_HOST_MAX ||
-		get32(u + 2) != crc32_update(0, u + 6, len)) {
-		return;
-	}
-	char text[SETTINGS_TYPE_MAX + 1 + SETTINGS_HOST_MAX + 1];
-	memcpy(text, u + 6, len);
-	text[len] = '\0';
-	size_t type_len = strnlen(text, len);
-	if (type_len > SETTINGS_TYPE_MAX || type_len + 1 + SETTINGS_HOST_MAX < len) {
-		return; // no NUL where it can be: not ours
-	}
-	settings_set_telnet_type(s, text);
-	settings_set_telnet_host(s, type_len < len ? text + type_len + 1 : "");
-}
-
-#if WIFI_MODEM
-// The network block, if page 1 has a valid one: NUL-separated texts, the
-// SSID and the password, then (later) more; missing ones stay empty.
-static void decode_net(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
-	const uint8_t *n = rec + SETTINGS_NET_OFFSET;
-	unsigned len = n[1];
-	if (n[0] != NET_MAGIC || len > SETTINGS_NET_TEXT_MAX || get32(n + 2) != crc32_update(0, n + 6, len)) {
-		return;
-	}
-	char text[SETTINGS_NET_TEXT_MAX + 1];
-	memcpy(text, n + 6, len);
-	text[len] = '\0';
-	// The parts in order; those after the block's end stay empty.
-	const char *part[4] = {"", "", "", ""};
-	size_t at = 0;
-	for (size_t i = 0; i < 4 && at <= len; ++i) {
-		part[i] = text + at;
-		at += strnlen(text + at, len - at) + 1;
-	}
-	settings_set_wifi_ssid(s, part[0]);
-	settings_set_wifi_password(s, part[1]);
-	settings_set_ssh_user(s, part[2]);
-	settings_set_ssh_password(s, part[3]);
-}
-
-// The address block, if page 1 has a valid one (else DHCP).
-static void decode_addr(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s) {
-	const uint8_t *a = rec + SETTINGS_ADDR_OFFSET;
-	if (a[0] != ADDR_MAGIC || get32(a + 1) != crc32_update(0, a + 5, SETTINGS_ADDR_SIZE - 5) ||
-		(a[5] != SETTINGS_ADDRESSING_DHCP && a[5] != SETTINGS_ADDRESSING_STATIC)) {
-		return;
-	}
-	s->wifi_addressing = a[5];
-	memcpy(s->wifi_address, a + 6, sizeof s->wifi_address);
-}
 
 bool settings_static_ip(const settings_t *s) {
 	return s->wifi_addressing == SETTINGS_ADDRESSING_STATIC;
 }
 #endif
-
-bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uint32_t *seq) {
-	unsigned len;
-	const uint8_t *payload = record_decode(rec, &kind, PAYLOAD_MAX, &len, seq);
-	if (!payload) {
-		return false;
-	}
-	settings_defaults(s);
-	uint8_t *fields = (uint8_t *)s;
-	for (unsigned i = 0; i < FIELD_COUNT && i < len; ++i) {
-		for (unsigned v = 0; v < settings_fields[i].n_choices; ++v) {
-			if (payload[i] == settings_fields[i].values[v]) {
-				fields[i] = payload[i];
-			}
-		}
-	}
-	decode_texts(rec, s);
-	decode_texts2(rec, s);
-#if WIFI_MODEM
-	decode_net(rec, s);
-	decode_addr(rec, s);
-#endif
-	return true;
-}
-
-bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s) {
-	int newest = record_newest(slots, &kind, PAYLOAD_MAX);
-	uint32_t seq;
-	settings_defaults(s);
-	return newest >= 0 && settings_decode(slots[newest], s, &seq);
-}

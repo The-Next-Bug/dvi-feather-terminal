@@ -197,7 +197,7 @@ static void settings_changed(void) {
 // keyview's settings (bd o62.7.2, o62.7.5): the settings store's record,
 // every firmware's, read by system_start (its Display mode the one it starts
 // in), all of the platform's sections: so with no record yet, the widgets'
-// defaults (800x600), never the terminal's old record (user, 2026-12-16).
+// defaults (800x600).
 static system_bios_t bios_program = {
 	.settings = &start.settings,
 	.moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,

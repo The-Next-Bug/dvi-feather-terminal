@@ -288,7 +288,7 @@ static void send_reply(void *ctx, const uint8_t *data, size_t len) {
 typedef struct {
 	size_t psram;
 	const char *previous_crash;
-	bool unsaved; // neither the store nor the old record: set-up opens first
+	bool unsaved; // nothing in the store: set-up opens first
 } started_t;
 
 // The board up (system.h): the saved settings, the clocks, the flash and
@@ -300,19 +300,17 @@ static void __attribute__((noinline)) start_board(started_t *out) {
 	system_start_t start;
 	system_start(&(system_config_t){.name = TERM_BUILD_ID " (" TERM_BUILD_COMMIT ")",
 		.serial = system_serial, .rtc = system_rtc, .sound = system_sound, .modem = system_modem,
-		.bios = &terminal_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
-		.bios_from_record = terminal_bios_from_record, .bios_line_from_record = terminal_bios_line_from_record},
-		&start);
+		.bios = &terminal_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
 	settings = start.settings;
 	out->psram = start.psram;
 	out->previous_crash = start.previous_crash;
-	out->unsaved = !start.bios_saved && !start.record_found;
+	out->unsaved = !start.bios_saved;
 }
 
 int main(void) {
 	started_t started;
 	start_board(&started);
-	terminal_bios_to_settings(&settings); // the terminal's rows are the store's (or the old record's, seeded)
+	terminal_bios_to_settings(&settings); // the terminal's rows are the store's
 	size_t psram = started.psram;
 	const char *previous_crash = started.previous_crash;
 	colors = settings_colors(&settings);
@@ -420,8 +418,9 @@ int main(void) {
 			term_write(&term, buf, pending);
 		}
 	}
-	// Nothing saved anywhere (a new board, or after Clear all): set-up first,
-	// as the shell opens it for its guests (bios_unsaved), until a save.
+	// Nothing saved (a new board, one from v0.20.3 or earlier, or after Clear
+	// all): set-up first, as the shell opens it for its guests
+	// (bios_unsaved), until a save.
 	if (started.unsaved) {
 		setupflow_open_bios(BIOS_UNSAVED_MESSAGE);
 	}

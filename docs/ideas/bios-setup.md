@@ -1,6 +1,6 @@
 # Idea: one BIOS-style set-up for every firmware
 
-Status: plan (2026-12-15), no code; the user's answers of 2026-12-15 are in, the settings format in 2c; built glass back in bios-ui (sections 4, 6). Bead: o62. Source: the user's
+Status: plan (2026-12-15), the user's answers of 2026-12-15 are in, the settings format in 2c; built glass back in bios-ui (sections 4, 6). Every firmware is on the frame and the shared store; the old records are no longer read (o62.12.4, 2026-12-17). Bead: o62. Source: the user's
 `setup-problems.md`.
 
 The goal: every firmware on the platform (the terminal with its CP/M
@@ -433,6 +433,11 @@ plan above changes:
   settings and leaves pairs 0-2 alone.
 - **Clear all saved settings** erases pairs 0-3, the old records too: every
   firmware starts from its defaults.
+- **Done (o62.12.2, o62.12.4; user 2026-12-17: a clean break from v0.20.3):**
+  nothing writes pairs 0-2 (o62.12.2) and nothing reads them (o62.12.4): a
+  board from v0.20.3 or earlier starts as a new one, set-up first. They are
+  not erased at the first start; Clear all still erases them with pair 3 (one
+  erase over every pair, no code of their own). Never reused.
 
 ### The format, byte by byte
 
@@ -827,7 +832,7 @@ Updated as each ticket lands.
 | Picture | V | TRS-80, Machine | 01 | o62.8 | machine |
 | Z80 speed | V | TRS-80, Machine | 02 | o62.8 | machine |
 | Its copies of Display, Colors, Status line, Blank after | V (its own record) | the platform's Display: one value for every firmware | DISPLAY | o62.7, o62.8 | machine (the copies go) |
-| Serial port use (RS-232, printer) | P (its own record) | the Line: Use | 03 | o62.8.4 | done: its old record read once for it (an empty store, one saved before the Line, or one another firmware saved), never written again; P and N gone with it |
+| Serial port use (RS-232, printer) | P (its own record) | the Line: Use | 03 | o62.8.4 | done; P and N gone with it. Its old record was read once for it until o62.12.4, which dropped that: the use starts at RS-232 |
 | Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | still the menu's K (o62.8.6: the menu keeps it, with W and C) |
 | Reset, cold boot | W, C; F11 | TRS-80, Machine | - | o62.8 | machine |
 | Clock, Palette, sound, USB log, debug lines, hardware list | none (missing today, section 1b) | the platform's widgets | - | o62.8 | gained by taking them |
@@ -1046,7 +1051,7 @@ epic once all have moved.
 | o62.8 TRS-80 | .1 settings; .2 Machine tab; .3 Storage with ROMs, Install's sets; .4 Line uses; .5 debug, USB log, clock; .6 retire its menu; .7 tests, guide |
 | o62.11 gfxtest | one ticket: GFXT -> C004, its mode, the tour |
 | o62.5 Terminal | .1 settings; .2 Terminal and CP/M widgets; .3 Line uses; .4 Storage, CP/M Install; .5 opening, host bytes, demo; .6 SRAM; .7 retire its SET-UP; .8 tests, guide |
-| o62.12 Clean-up | .1 old panels, the shell's menu; .2 old settings (DVTS, settings_fields, system_record_t); .3 the key decoder into bios-ui; o62.6 the final docs sweep |
+| o62.12 Clean-up | .1 old panels, the shell's menu; .2 old settings written no more; .4 nor read (record.c, system_record_t, the import paths); .3 the key decoder into bios-ui; o62.6 the final docs sweep |
 
 Dependencies are between tickets, never on epics (a blocked parent hides its
 children from bd ready).

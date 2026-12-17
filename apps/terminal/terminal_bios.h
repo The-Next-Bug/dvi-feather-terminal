@@ -109,15 +109,6 @@ void terminal_bios_init(const terminal_bios_board_t *board);
 // modem's mode.
 void terminal_bios_to_settings(settings_t *s);
 
-// The old record's values for the terminal's own rows and the use, while the
-// settings store has none (system_config_t.bios_from_record): an upgrade
-// keeps them.
-void terminal_bios_from_record(const settings_t *s);
-
-// Only its line rows' (the use, the call's defaults): for a store saved
-// before the Line widget (system_config_t.bios_line_from_record).
-void terminal_bios_line_from_record(const settings_t *s);
-
 // Whether the user, password and host can go into ATDS"user:password@host":
 // Zimodem splits at the first '@' and the user's first ':', refuses a comma,
 // and a quote ends the text. A user is needed.

@@ -113,9 +113,8 @@ static void trs80_pass(uint32_t max_us) {
 }
 
 // Its set-up (model4_bios.c) and the settings store, as main.c has them: read
-// at the start; the board's display as set there. The old records (the
-// terminal's and its own) are not the harness's: a board with nothing saved
-// starts from the defaults (test_model4_bios has the carrying over).
+// at the start; the board's display as set there. A board with nothing saved
+// starts from the defaults.
 static bool trs80_power_on(bool new_board) {
 	if (new_board) {
 		harness_store_clear();

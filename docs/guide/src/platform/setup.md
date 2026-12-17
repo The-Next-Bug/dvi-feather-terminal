@@ -137,12 +137,12 @@ beside them. Flashing another firmware or a new version keeps them. Two
 flash sectors are used in turn, each save with a checksum, so a save cut
 short by a power loss keeps the previous settings.
 
-On a board with nothing saved the TRS-80 opens set-up first, saying `No
+On a board with nothing saved every firmware opens set-up first, saying `No
 settings saved yet`: **Esc** leaves the defaults as they are, **F10** saves
-them. A board updated from a release that kept the settings elsewhere
-(v0.20.3 and earlier) keeps them: the terminal's settings and the TRS-80's
-are read from there until the first save in set-up puts them here.
+them. Settings saved by v0.20.3 and earlier, which kept them elsewhere, are
+not carried over: a board updated from such a release starts from the
+defaults, set-up first, as a new one does.
 
 **Clear all saved settings** (on the Exit tab, asked twice) erases every
-firmware's settings, the old records too, and restarts the board, which then
-starts as a new one. Files on the SD card (the drives, the ROMs) stay.
+firmware's settings and restarts the board, which then starts as a new
+one. Files on the SD card (the drives, the ROMs) stay.

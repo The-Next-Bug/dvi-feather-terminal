@@ -74,38 +74,16 @@ static const bios_widget_t machine_widget = {
 	.action = action,
 };
 
-// ---- the line's uses (bios_widgets.h's line_use_t), MODEL4_SERIAL_*
+// ---- the line's uses (bios_widgets.h's line_use_t), MODEL4_USE_*
 
 static const line_use_t uses[] = {
-	[MODEL4_SERIAL_RS232] = {.name = "RS-232 (ports E8h-EBh)", .needs = LINE_BYTES,
+	[MODEL4_USE_RS232] = {.name = "RS-232 (ports E8h-EBh)", .needs = LINE_BYTES,
 		.sees = "The RS-232 board (ports E8h-EBh), at the rate above until a program sets its own. No printer."},
-	[MODEL4_SERIAL_PRINTER] = {.name = "printer (port F8h)", .needs = LINE_PRINT,
+	[MODEL4_USE_PRINTER] = {.name = "printer (port F8h)", .needs = LINE_PRINT,
 		.sees = "The printer port (F8h), printed through the modem's AT+PRINT to the target below. No RS-232."},
 };
 
 static const bios_line_uses_t line = {.uses = uses, .n = COUNT(uses), .key = MODEL4_BIOS_USE};
-
-static bool use_valid(uint8_t serial) {
-	return serial == MODEL4_SERIAL_RS232 || serial == MODEL4_SERIAL_PRINTER;
-}
-
-void model4_bios_use_from_record(uint8_t serial) {
-	if (use_valid(serial)) {
-		bios_serial.use = serial;
-	}
-}
-
-void model4_bios_line_from_record(uint8_t serial) {
-	model4_bios_use_from_record(serial);
-	if (serial == MODEL4_SERIAL_PRINTER) {
-		bios_serial.mode = SETTINGS_LINE_MODEM; // the modem's kind as the old Port had it
-	}
-}
-
-bool model4_bios_use_missing(bool saved) {
-	return saved && bios_store_bound_found(SETTINGS_SECTION_LINE) &&
-		!bios_store_bound_found(SETTINGS_SECTION_MACHINE(MACHINE_TAG_TRS80_M4));
-}
 
 // ---- the config
 

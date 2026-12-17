@@ -95,12 +95,13 @@ static void test_terminal(void) {
 	CHECK(fails("machine terminal\nsend \"a\\x\"\n", "s:2: send: \\ is followed by one of erna\\"));
 	CHECK(fails(ON "send x\n", "s:5: send: demobox has no host"));
 	CHECK(fails("machine terminal\ncard\ndisk A ONE 160\n", "s:3: disk: terminal has no drives"));
-	CHECK(run("machine terminal\nmode 800x600\nsend \"a\\\\b\\e[2Cc\"\nexpect \"a\\b  c\"\nexpect \"800x600\"\n"));
+	// A new board each time, nothing saved: set-up opens first, Esc leaves it.
+	CHECK(run("machine terminal\nmode 800x600\nexpect \"No settings saved yet\"\nkey esc\n"
+		"send \"a\\\\b\\e[2Cc\"\nexpect \"a\\b  c\"\nexpect \"800x600\"\n"));
 	CHECK(run("machine terminal\nexpect \"on the host\"\n"));
-	// A new board each time.
-	CHECK(run("machine terminal\nkey f12\nkey b\nkey shift+tab 3\nkey down 5\nkey right\nkey f10\n"
+	CHECK(run("machine terminal\nkey shift+tab 3\nkey down 5\nkey right\nkey f10\n"
 		"type \"x\"\nexpect \"xx\"\n")); // Local echo on
-	CHECK(run("machine terminal\ntype \"x\"\nabsent \"xx\"\n"));
+	CHECK(run("machine terminal\nkey esc\ntype \"x\"\nabsent \"xx\"\n"));
 }
 
 // The demo machine's speaker: tones, silence, and the file.

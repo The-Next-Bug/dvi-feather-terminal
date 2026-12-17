@@ -64,7 +64,6 @@ SECTIONS
         *libdvt_input.a:usbname.c.o(.text* .rodata*)
         *libdvt_term.a:vtkeys.c.o(.text* .rodata*)
         *libdvt_settings.a:settings.c.o(.text* .rodata*)
-        *libdvt_settings.a:record.c.o(.text* .rodata*)
         *libdvt_term.a:telnet.c.o(.text* .rodata*)
         *libdvt_term.a:dialwatch.c.o(.text* .rodata*)
         *libdvt_term.a:unicode.c.o(.text* .rodata*)

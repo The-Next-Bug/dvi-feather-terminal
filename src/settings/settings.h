@@ -4,75 +4,30 @@
 // The settings every firmware reads (settings_t), their choices and the
 // rules between them. Portable C (no pico-sdk), host-tested.
 //
-// settings_t is the runtime view: system_start fills it from the settings
-// store (settings_store.h; bios_store_to_settings), every firmware's widgets
-// keeping it in step. Releases up to v0.20.3 kept it in a record of their
-// own, which is only read now (bd o62.12.2), once, on a board upgrading from
-// one: an empty store takes its values (system.h's bios_from_record).
-// Nothing writes it any more; set-up's Clear all erases it.
-//
-// That record (settings_decode), two flash sectors used in turn, the newest
-// valid one read (record.h; little-endian): magic "DVTS", version, payload
-// length, 2 reserved, sequence number (u32), CRC-32 of bytes 0-11 and the
-// payload, payload. The payload is one byte per setting in the order of
-// settings_t (settings_fields), so the fields up to printer_target keep their
-// places; a record from an older release just lacks the later ones (they
-// keep their defaults).
-//
-// Text blocks at page 0's end: the printer's target (SETTINGS_TEXT_OFFSET):
-// 'T', the length, CRC-32 of the text, the text (printable ASCII); the
-// telnet texts just before it (SETTINGS_TEXT2_OFFSET): 'U', the length,
-// CRC-32, the terminal type, a NUL, the host. Erased (0xFF): no block, the
-// default.
-//
-// In WIFI_MODEM builds the record is two pages; page 0 has the layout above
-// (SETTINGS_PAGE0_SIZE). Page 1 holds the WiFi network
-// (SETTINGS_NET_OFFSET): 'N', the length, CRC-32, then NUL-separated texts:
-// the SSID, the password, the SSH user and password (missing ones empty);
-// and at its end the address block (SETTINGS_ADDR_OFFSET): 'A', CRC-32 of
-// the rest, DHCP or static, then the static address, mask, gateway and DNS
-// server, 4 bytes each; without one, DHCP.
+// settings_t is the runtime view, never stored as it is: system_start fills
+// it from the settings store (settings_store.h; bios_store_to_settings), every
+// firmware's widgets keeping it in step. Releases up to v0.20.3 kept it in a
+// record of their own, which nothing reads any more (bd o62.12.4): their
+// settings are not carried over.
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#include "record.h"
-
 #ifndef WIFI_MODEM
 #define WIFI_MODEM 0
 #endif
-#define SETTINGS_PAGE0_SIZE 256 // the one-page record's layout: header, payload, text blocks
-#if WIFI_MODEM
-#define SETTINGS_RECORD_SIZE 512 // two flash pages, the network in the second
-#else
-#define SETTINGS_RECORD_SIZE SETTINGS_PAGE0_SIZE // builds without the WiFi modem
-#endif
 #define SETTINGS_TARGET_MAX 63   // the printer's target (= PRINTJOB_TARGET_MAX)
-// The text block: 'T', length, CRC-32 (4), the text.
-#define SETTINGS_TEXT_OFFSET (SETTINGS_PAGE0_SIZE - 6 - SETTINGS_TARGET_MAX)
-#define SETTINGS_TYPE_MAX 40 // telnet's terminal type override (= TELNET_TYPE_MAX)
-#define SETTINGS_HOST_MAX 63 // telnet's host[:port]
-// The second text block: 'U', length, CRC-32 (4), the type, NUL, the host.
-#define SETTINGS_TEXT2_OFFSET (SETTINGS_TEXT_OFFSET - 6 - SETTINGS_TYPE_MAX - 1 - SETTINGS_HOST_MAX)
+#define SETTINGS_TYPE_MAX 40     // telnet's terminal type override (= TELNET_TYPE_MAX)
+#define SETTINGS_HOST_MAX 63     // telnet's host[:port]
 #define SETTINGS_SSID_MAX 32     // a WiFi network's name
 #define SETTINGS_PASSWORD_MAX 63 // a WPA2 passphrase
 #define SETTINGS_SSH_USER_MAX 32
 #define SETTINGS_SSH_PASSWORD_MAX 63
-// The network block in page 1: 'N', length, CRC-32 (4),
-// "ssid\0password\0sshuser\0sshpassword" (the SSH login since bd
-// xir.17.12; an older block has the first two only).
-#define SETTINGS_NET_OFFSET SETTINGS_PAGE0_SIZE
-// The address block, at page 1's end: 'A', CRC-32 (4), addressing (1),
-// SETTINGS_ADDRESSES x 4 bytes.
-#define SETTINGS_ADDRESSES 4
-#define SETTINGS_ADDR_SIZE (1 + 4 + 1 + SETTINGS_ADDRESSES * 4)
-#define SETTINGS_ADDR_OFFSET (SETTINGS_RECORD_SIZE - SETTINGS_ADDR_SIZE)
-#define SETTINGS_NET_TEXT_MAX (SETTINGS_ADDR_OFFSET - SETTINGS_NET_OFFSET - 6)
-#define SETTINGS_SLOTS RECORD_SLOTS         // flash sectors the old record was saved in, in turn
+#define SETTINGS_ADDRESSES 4     // the WiFi modem's static addresses: SETTINGS_ADDR_*
 
-// One byte per setting, up to printer_target in the old record's payload
-// order (append only: the import reads them by their places).
+// One byte per setting up to printer_target, each the place of its entry in
+// settings_fields (settings_field: by offsetof), then the texts.
 typedef struct {
 	uint8_t columns;    // power-on width: 80 or 132
 	uint8_t backspace;  // what Backspace sends at power-on/RIS: 0x7f DEL or 0x08 BS (default: CP/M wants it)
@@ -86,9 +41,8 @@ typedef struct {
 	uint8_t status_line; // 1: shown; 0: row 24 left blank (the text area stays 24 rows);
 	                     // SETTINGS_STATUS_DEBUG(_USB, _SERIAL): video and main-loop timing (USB events, serial counts) instead
 	uint8_t blank_after; // minutes without a key before the screen blanks; 0: never (blank.h)
-	// Payload byte 11 held the retired 80 columns layout (0 centered 8x16,
-	// 1 full width), so term_type's values avoid 1: older records come back
-	// as VT100 (0, or 1 rejected as invalid).
+	// term_type's values skip 1 (the retired 80 columns layout's place):
+	// the settings store keeps them, so none is reused.
 	uint8_t term_type; // SETTINGS_TERM_*: the personality and mode at power-on/RIS
 	// The status line's clock (SET-UP's Clock panel, not its main rows):
 	uint8_t clock;         // SETTINGS_CLOCK_*: 24-hour, 12-hour, or off
@@ -102,7 +56,6 @@ typedef struct {
 	uint8_t sound_stereo;  // SETTINGS_STEREO_*: the AY's channels left and right (bd 1ls.18.9)
 	uint8_t flow;          // SETTINGS_FLOW_*: flow control on the serial line (bd dmt.27)
 	uint8_t display;       // SETTINGS_DISPLAY_*: the DVI mode (bd cpx.6)
-	uint8_t display_was;   // the old record's place only (the mode before an unconfirmed change): unused
 	// The printer on TTY2 (SET-UP's Printer panel, bd wt6.4; printjob.h):
 	uint8_t printer;       // SETTINGS_PRINTER_*: off (TTY2 a serial port) or IPP
 	uint8_t printer_text;  // IPP: 1 text (AT+PRINTA), 0 raw (AT+PRINTR)
@@ -112,23 +65,22 @@ typedef struct {
 	uint8_t charset;       // SETTINGS_CHARSET_*: the host's bytes from 0x80 as UTF-8 or Latin-1 (bd cvc)
 	uint8_t call_proto;    // SETTINGS_PROTO_*: what the Telnet panel dials, telnet or SSH (bd xir.17.12)
 	uint8_t cpu_speed;     // MHz of the Z80 machine (CP/M mode), or SETTINGS_SPEED_FREE (bd c0e.7)
-	// New one-byte settings go above this line. Text settings, in the
-	// record's text blocks, not the payload:
+	// New one-byte settings go above this line (with their settings_fields
+	// entry). The texts:
 	char printer_target[SETTINGS_TARGET_MAX + 1]; // host:port/path, NUL-padded
 	char telnet_type[SETTINGS_TYPE_MAX + 1];      // TTYPE's name; empty: the Terminal type's
 	char telnet_host[SETTINGS_HOST_MAX + 1];      // the last host dialed (F11), host[:port]
 #if WIFI_MODEM
-	char wifi_ssid[SETTINGS_SSID_MAX + 1];        // the WiFi modem's network (page 1)
+	char wifi_ssid[SETTINGS_SSID_MAX + 1];        // the WiFi modem's network
 	char wifi_password[SETTINGS_PASSWORD_MAX + 1]; // its passphrase, plain text
-	char ssh_user[SETTINGS_SSH_USER_MAX + 1];     // the Telnet panel's SSH login (page 1)
+	char ssh_user[SETTINGS_SSH_USER_MAX + 1];     // the call's SSH login
 	char ssh_password[SETTINGS_SSH_PASSWORD_MAX + 1]; // its password, plain text
-	uint8_t wifi_addressing; // SETTINGS_ADDRESSING_*: the modem's address from DHCP or static (page 1)
+	uint8_t wifi_addressing; // SETTINGS_ADDRESSING_*: the modem's address from DHCP or static
 	uint8_t wifi_address[SETTINGS_ADDRESSES][4]; // static: SETTINGS_ADDR_* (kept under DHCP too)
 #endif
 	// The set-up frame's Line widget's (bd o62.3.1; bios_store.h's
-	// BIOS_MOVED_LINE): kept in the settings store's LINE section, never in
-	// this record. At the struct's very end, after every record field, so a
-	// later settings_fields entry never lands on them.
+	// BIOS_MOVED_LINE). After the texts, so no settings_fields entry lands
+	// on them.
 	uint8_t line_mode;  // SETTINGS_LINE_*: what is on the line
 	uint8_t line_modem; // SETTINGS_LINE_MODEM_*: which Zimodem, in SETTINGS_LINE_MODEM mode
 } settings_t;
@@ -182,7 +134,7 @@ typedef struct {
 // The printer (settings_t.printer; printjob.h's PRINTJOB_* values).
 #define SETTINGS_PRINTER_OFF 0
 #define SETTINGS_PRINTER_IPP 1
-// 2 was raw TCP (JetDirect), dropped: such a record comes back as off.
+// 2 was raw TCP (JetDirect), dropped: never reused.
 #define SETTINGS_PRINTER_IDLE_DEFAULT 30
 
 #define SETTINGS_MODE_TERMINAL 0 // a serial terminal on UART0
@@ -208,9 +160,7 @@ typedef struct {
 #define SETTINGS_DATE_ISO 1   // 2026-10-22
 #define SETTINGS_DATE_SHORT 2 // Thu 22 Oct
 
-// The bell's level, 2 dB a step (bell.c). Records from before the levels
-// held off/low/medium/high as 0-3: they come back as levels 0-3, never
-// louder than the default.
+// The bell's level, 2 dB a step (bell.c).
 #define SETTINGS_BELL_OFF 0
 #define SETTINGS_BELL_DEFAULT 3 // safe in headphones
 #define SETTINGS_BELL_MAX 10
@@ -232,14 +182,12 @@ typedef struct {
 #define SETTINGS_FLOW_RTSCTS 1
 #define SETTINGS_FLOW_XONXOFF 2
 
-// The DVI mode (video.c, hstx_dvi.c). SET-UP changes it at once and saves it
-// only after a key was pressed in it (setupflow.h). Firmware before bd
-// c0e.12.1 restarted into it and asked then, the old mode in display_was: a
-// start still asks for such a record, else it is SETTINGS_DISPLAY_NONE. The
+// The DVI mode (video.c, hstx_dvi.c). Set-up's Display widget changes it at
+// once and keeps it only once a key was pressed in it (displayask.h). The
 // default is the build's DVI_MODE (SETTINGS_DISPLAY_DEFAULT).
 #define SETTINGS_DISPLAY_800 0  // 800x600
 #define SETTINGS_DISPLAY_1024 1 // 1024x600
-#define SETTINGS_DISPLAY_NONE 2 // display_was: no change waiting to be kept
+// 2 is never a mode (the old records' "no change waiting").
 // PC and video modes, 80 columns only (bd c0e.5.5):
 #define SETTINGS_DISPLAY_640X480 3 // 60 Hz
 #define SETTINGS_DISPLAY_720X400 4 // 70 Hz
@@ -260,13 +208,12 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_USB_LOG_OFF 0
 #define SETTINGS_USB_LOG_SD 1 // appended to the SD card's USBLOG.TXT (src/system/usblog.c)
 
-// The old record's settings, in settings_t order, with the values each can
-// take (the first choice need not be the default) and their names: the
-// import keeps a byte only if it is one of its field's values, and set-up
-// shows a fixed row's value in use by its label (settings_field_fixed). The
-// set-up frame's widgets have their own lists, some of them from the
-// SETTINGS_CHOICES_* below.
-#define SETTINGS_FIELDS 31
+// The one-byte settings, in settings_t order, with the values each can take
+// (the first choice need not be the default) and their names: set-up shows a
+// fixed row's value in use by its label (settings_field_fixed), and a Display
+// mode by its name. The set-up frame's widgets have their own lists, some of
+// them from the SETTINGS_CHOICES_* below.
+#define SETTINGS_FIELDS 30
 #define SETTINGS_MAX_CHOICES 13
 
 // Choice lists that the set-up frame's widgets show too (the terminal's,
@@ -382,14 +329,5 @@ settings_colors_t settings_colors(const settings_t *s);
 settings_colors_t settings_colors_of(uint8_t colors, uint8_t palette);
 
 void settings_defaults(settings_t *s);
-
-// Decode a record: false if it is not a valid record (erased, torn or
-// foreign data). Settings missing from the record, or with values out of
-// range, are left at their defaults.
-bool settings_decode(const uint8_t rec[SETTINGS_RECORD_SIZE], settings_t *s, uint32_t *seq);
-
-// Load the newest valid record of slots[0..SETTINGS_SLOTS-1] into s
-// (defaults if there is none). Returns whether a record was found.
-bool settings_load(const uint8_t *const slots[SETTINGS_SLOTS], settings_t *s);
 
 #endif

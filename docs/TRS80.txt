@@ -4,8 +4,10 @@ The TRS-80 Model 4 firmware
 A TRS-80 Model 4 (and its Model III mode) on the same boards as the DVI
 terminal: LDOS 5.3.1 and LS-DOS 6.3.1 boot from disk images on an SD card,
 with a disk of games. It is a firmware of its own: flashed, it replaces the
-terminal until the terminal is flashed back. The settings of each are kept
-apart in flash, so neither loses the other's.
+terminal until the terminal is flashed back. The two share the board's
+settings (display, clock, sound, the serial line) and each keeps its own
+beside them, so neither loses the other's. Settings saved by v0.20.3 and
+earlier are not carried over: set-up opens first after such an update.
 
 The user guide's part "The TRS-80 Model 4" has all of this in more detail.
 The guide is in the terminal's ZIP of the same release

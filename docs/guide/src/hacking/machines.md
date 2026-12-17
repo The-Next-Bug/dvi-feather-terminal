@@ -38,7 +38,7 @@ has SET-UP and a start screen of its own, not the shell (see
    its own in the record every firmware shares (a tag in
    `src/settings/machine_tag.h`; its keys never reused or given another
    meaning). The flash pairs in `src/platform/nvflash.h` are the shared
-   record's and the old records': never move or reuse one.
+   record's and the old records' (reserved): never move or reuse one.
 4. **Its disks and ROMs**: a directory on the card (`/TRS80`), the formats,
    built-in disks packed by `src/disks/diskimg_gen.py`, ROM slots. ROMs that
    cannot be shipped are the user's to put on the card.

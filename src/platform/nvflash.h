@@ -17,17 +17,16 @@
 #include <stdint.h>
 
 #define NVFLASH_SECTORS 2 // a pair: a record is saved in each in turn
-// Whose pair is whose, from the top down. Never moved or reused, so that a
-// board changing between firmwares finds each one's settings; every program
-// keeps its hands off all of them (NVFLASH_BOTTOM).
-#define NVFLASH_PAIR_TERMINAL 0
-#define NVFLASH_PAIR_GFXTEST 1
-#define NVFLASH_PAIR_TRS80 2
+// Whose pair is whose, from the top down: the flash map. Never moved or
+// reused; every program keeps its hands off all of them (NVFLASH_BOTTOM).
+// Pairs 0-2 held the old records releases up to v0.20.3 saved (the
+// terminal's DVTS, gfxtest's and the TRS-80's own): never written, read or
+// reused now (bd o62.12.4), only erased with the rest by set-up's Clear all.
+#define NVFLASH_PAIR_TERMINAL 0 // reserved
+#define NVFLASH_PAIR_GFXTEST 1  // reserved
+#define NVFLASH_PAIR_TRS80 2    // reserved
 // Every firmware's: the settings store's DVTB record (settings_store.h, bd
-// o62.7.3), read and written by all of them. Pairs 0-2 hold the old records
-// (the terminal's DVTS, gfxtest's and the TRS-80's own) that releases up to
-// v0.20.3 saved: read once for an upgrade (the terminal's and the TRS-80's),
-// never written, erased by set-up's Clear all, never reused (bd o62.12.2).
+// o62.7.3), read and written by all of them.
 #define NVFLASH_PAIR_SETTINGS 3
 #define NVFLASH_PAIRS 4
 #define NVFLASH_SECTOR_SIZE 4096u

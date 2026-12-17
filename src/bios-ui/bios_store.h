@@ -71,14 +71,9 @@ bool bios_store_bound_save(bios_t *b);
 // What is wrong with the bound config's tables, or NULL.
 const char *bios_store_bound_fault(void);
 
-// Whether the bound store's record held the section tag when it was read
-// (bios_store_bind): false for one a firmware saved before it had it.
-bool bios_store_bound_found(uint16_t tag);
-
-// ---- the old settings, while the firmwares move (bd o62.7.5, until
-// o62.12.2): which of the platform's sections a firmware has moved, whose
-// values it then takes from the store into its settings_t, for the code that
-// reads them there.
+// ---- the platform's sections in settings_t (bd o62.7.5): which of them a
+// firmware's set-up has, whose values it then takes from the store into its
+// settings_t, for the code that reads them there.
 #define BIOS_MOVED_DISPLAY 0x01 // display, colors, palette, blank_after, status_line
 #define BIOS_MOVED_CLOCK 0x02   // clock, clock_seconds, clock_date
 #define BIOS_MOVED_SOUND 0x04   // bell, sound_level, sound_dac, sound_stereo
@@ -88,17 +83,11 @@ bool bios_store_bound_found(uint16_t tag);
 #define BIOS_MOVED_PLATFORM 0x0f
 // line_mode, line_modem, port, baud, framing, flow, printer_text,
 // printer_idle, printer_target (bd o62.3.1); in WIFI_MODEM builds also
-// wifi_ssid, wifi_password, wifi_addressing, wifi_address (bd o62.3.2). From an old record: the mode
-// is the WiFi modem when port was, the CP/M printer was on (printer) or a
-// host was dialed (telnet_host); managed when port was the WiFi modem.
+// wifi_ssid, wifi_password, wifi_addressing, wifi_address (bd o62.3.2).
 #define BIOS_MOVED_LINE 0x10
 
 // The moved sections' values (bios_display, bios_clock, bios_sound,
 // bios_diag, bios_serial) into s.
 void bios_store_to_settings(settings_t *s, unsigned moved);
-
-// The other way: the moved sections' widgets take s's values (an old
-// record's, carried over into the store, system_config_t.bios_from_record).
-void bios_store_from_settings(const settings_t *s, unsigned moved);
 
 #endif

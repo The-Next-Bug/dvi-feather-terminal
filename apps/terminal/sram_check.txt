@@ -3,8 +3,6 @@
 
 # Every platform root the terminal links: one renamed or dropped fails the
 # check instead of going unchecked (audio_irq only on boards with a DAC).
-# The old records are only read now (set-up saves the shared store, bd
-# o62.12.2).
 require fwupdate_commit_image core1_main dma_irq video_init
 require nvflash_retime nvflash_erase nvflash_program nvflash_read
 
