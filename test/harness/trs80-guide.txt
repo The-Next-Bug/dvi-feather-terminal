@@ -1,7 +1,7 @@
 # The guide's pictures of the TRS-80 (docs/guide/src/trs80/, made by
 # scripts/docs.sh): a new card without ROMs, the Drives panel after I,
-# LS-DOS's start, the menu and the settings, then LDOS with GAMES in drive 1:
-# its directory. The ROM is lib/trs80-roms'.
+# set-up on a new board, LS-DOS's start, the menu and set-up's tabs, then
+# LDOS with GAMES in drive 1: its directory. The ROM is lib/trs80-roms'.
 machine trs80
 card
 
@@ -15,6 +15,10 @@ run 3000
 expect "Installed: 3 disks written, 0 already there"
 expect "< LSDOS    > 40 tracks, 1 side, DD  mounted on 0:"
 shot trs80-drives
+key esc
+# Nothing saved on a new board: set-up first, before the machine starts
+expect "No settings saved yet"
+shot trs80-setup-first
 key esc
 wait "Date MM/DD/YY ?" 6000
 run 200
@@ -32,13 +36,22 @@ expect "LSDOS"
 shot trs80-lsdos
 
 key f12
-expect " V  the settings"
+expect " B  set-up"
+absent " V  the settings"
 shot trs80-menu
-key v
-expect "TRS-80 settings"
-shot trs80-settings
+key b
+expect "TRS-80 set-up"
+key tab
+expect "Display mode"
+shot trs80-setup-display
+key shift+tab 4
+expect "TRS-80 Model 4"
+expect "Z80 speed"
+shot trs80-setup-machine
 key esc
 run 200
+absent "TRS-80 set-up"
+key f12
 expect "The machine stands still"
 key p
 expect "TRS-80  Serial port and printer"

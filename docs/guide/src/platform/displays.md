@@ -2,7 +2,7 @@
 
 Every firmware drives the DVI/HDMI output in the same modes, chosen by its
 Display setting: SET-UP's [Video panel](../terminal/setup.md#the-video-panel)
-in the Z80 CP/M machine, **V** in the [TRS-80's menu](../trs80/settings.md#settings).
+in the Z80 CP/M machine, the Display tab of the [TRS-80's set-up](../trs80/settings.md#set-up).
 The text layouts below are the Z80 CP/M machine's console; a machine with a
 picture of its own, as the TRS-80, fits it into the same modes
 ([Graphics for machines](#graphics-for-machines)).

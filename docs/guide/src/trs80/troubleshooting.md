@@ -27,7 +27,7 @@ panel looks at the card again.
 
 **A key types several characters.** The Z80 speed is free running: the ROM
 times the key repeat with loops. Set it to 12 MHz or less
-([Settings](settings.md#settings)).
+([Set-up](settings.md#set-up)).
 
 **Games run too fast.** They time themselves with loops: set the Z80 speed
 to the program's choice.

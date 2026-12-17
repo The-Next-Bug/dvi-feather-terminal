@@ -7,6 +7,9 @@ machine trs80
 card model4.rom=MODEL4.ROM
 
 key return
+# Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
+expect "No settings saved yet"
+key esc
 wait "Cass ?" 3000
 key f12
 expect "K  the keyboard: try which keys the machine sees"

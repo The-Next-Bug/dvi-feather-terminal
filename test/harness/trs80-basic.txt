@@ -4,6 +4,9 @@ machine trs80
 mode 640x480
 card model4.rom=MODEL4.ROM
 key return
+# Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
+expect "No settings saved yet"
+key esc
 wait "Cass ?" 2000
 key return
 wait "Memory Size?" 2000

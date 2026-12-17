@@ -59,6 +59,7 @@
 #include "mixer.h"
 #include "optionpanel.h"
 #include "picture.h"
+#include "settings_store.h"
 #include "shell.h"
 #include "speaker.h"
 #include "video.h"
@@ -115,10 +116,18 @@ typedef struct {
 	bool text;
 	void (*uncover)(void);
 	const bios_config_t *bios; // its set-up frame in place of the menu (shell_config_t's)
+	bool bios_in_menu;         // or the menu's B (shell_config_t's)
+	// The set-up frame's board changed the display (colors, status line):
+	// the machine's picture made again (NULL: nothing to do).
+	void (*bios_changed)(void);
 } harness_machine_t;
 
 // Have the output in this mode, the machine's picture placed for it.
 void harness_mode(unsigned w, unsigned h);
+
+// The settings store's two slots, in RAM, every machine's (as on a board):
+// kept across a restart; a new board erases them, as does Clear all.
+extern const settings_slots_t harness_store_slots;
 
 // The same as a Display setting (SETTINGS_DISPLAY_*), and the one it is in.
 void harness_set_display(uint8_t display);

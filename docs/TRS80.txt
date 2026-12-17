@@ -39,7 +39,7 @@ a USB keyboard.
    on the card, LSDOS in drive 0. Esc leaves the panel and the machine
    starts: LS-DOS asks for the date (as 12/13/91; years up to 2011).
 
-3. F12 opens the menu (D disks, K the keyboard, V settings), F11 is the
+3. F12 opens the menu (D disks, K the keyboard, B set-up), F11 is the
    reset button, Esc is BREAK; Home, Num Lock or Alt is CLEAR.
 
 Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from

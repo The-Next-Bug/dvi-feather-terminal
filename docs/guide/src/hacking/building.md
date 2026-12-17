@@ -195,7 +195,8 @@ the machine wrote. The escape's menu has more entries:
 | Key | Does |
 |---|---|
 | **D** | the mount panel: the disks on the drives, new, renamed and deleted ones, formatting the card |
-| **V** | the program's settings (only where it has any: `options`, an `optionpanel_program_t`) |
+| **B** | the set-up frame (`bios`, a `bios_config_t`, with `bios_in_menu`: the TRS-80's) |
+| **V** | the program's old settings panel (only where it has rows on it: `options`, an `optionpanel_program_t`) |
 | **M** | the [ROM panel](../platform/roms.md#the-rom-panel) (only where the program has ROM slots) |
 | **W** | resets the machine |
 | **C** | a cold boot (only where the program has one) |
@@ -210,7 +211,17 @@ and the firmware update do when they are opened.
 For a machine whose keyboard has no such keys (`hot_keys`; the TRS-80)
 F11 is the reset and F12 or Pause the menu, without the escape.
 
-A program's settings (`src/ui/optionpanel.h`, for a guest without disks too)
+A program moving to the set-up frame (bd o62) lists the platform's widgets
+(`BIOS_PLATFORM_WIDGETS`, `src/bios-ui/bios_widgets.h`) and its own in a
+`bios_config_t`, gives it to `system_start` (`system_config_t.bios`, with
+`bios_moved` saying which of the platform's sections it reads from the
+settings store from now on) and to the shell, and its board is
+`system_bios_board` (`src/system/bios_board.h`), which keeps its
+`settings_t` in step with set-up. The TRS-80 (`apps/trs80/model4_bios.c`)
+is the example. Until the frame has everything, the menu stays beside it
+(`bios_in_menu`) for the panels not moved yet.
+
+A program's old settings (`src/ui/optionpanel.h`, for a guest without disks too)
 are a table of choices and a byte for each, which it keeps in a record of its
 own (`system_record_t`). A choice is in effect at once; the one that is the
 video mode changes with Return and is kept only by a key. A row the terminal

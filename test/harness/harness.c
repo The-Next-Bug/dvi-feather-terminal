@@ -186,14 +186,22 @@ static struct look {
 	bool usb_log;
 } look = {.hue = PALETTE_HUE_WHITE};
 
+static void look_changed(void) {
+	if (machine && machine->bios_changed) {
+		machine->bios_changed();
+	}
+}
+
 static void look_colors(uint8_t colors, uint8_t palette) {
 	look.hue = colors;
 	look.mono = palette;
+	look_changed();
 }
 
 static void look_status(uint8_t line) {
 	look.status_hidden = line == 0;
 	look.status_debug = line > 1 ? line : 0;
+	look_changed();
 }
 
 static void look_blank(uint8_t minutes) {
@@ -503,7 +511,7 @@ static void power_on(void) {
 		.menu_note = " The machine stands still while this is open.",
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
 		.box_bg = settings_colors(&settings).status_bg, .box_fg = settings_colors(&settings).status_fg,
-		.bios = machine->bios, .guest_key = machine->key, .guest_start = machine_start,
+		.bios = machine->bios, .bios_in_menu = machine->bios_in_menu, .guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
 		.options = machine->options, .page = machine->page, .panels = machine->panels,
 		.n_panels = machine->n_panels, .changed = machine->changed, .put_back = machine->put_back,

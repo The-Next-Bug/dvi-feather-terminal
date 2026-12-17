@@ -1,0 +1,89 @@
+// The TRS-80's set-up (model4.h, bd o62.8.1, o62.8.2): the platform's widgets
+// and its own, the Model 4 on the Machine tab: the picture's size and the
+// Z80's speed, kept in the settings store's TRS80_M4 section, and its reset
+// and cold boot. Portable: the harness runs the same.
+#include "model4.h"
+
+#include "bios_store.h"
+#include "bios_widgets.h"
+#include "dvt_macros.h"
+#include "machine_tag.h"
+#include "w_storage.h"
+
+model4_bios_t model4_bios_values;
+static model4_bios_t opened;
+void (*model4_bios_changed)(void);
+
+enum { ACTION_RESET, ACTION_COLD_BOOT };
+
+static const bios_choice_t pictures = {2, {1, 0}, {"stretched", "as on its tube"}};
+static const bios_choice_t speeds = {6, {MODEL4_SPEED_OWN, 2, 4, 8, 12, MODEL4_SPEED_FREE},
+	{"the program's", "2 MHz", "4 MHz", "8 MHz", "12 MHz", "free running"}};
+
+#define AT(m) BIOS_AT(model4_bios_t, m)
+
+static const bios_field_t fields[] = {
+	{.kind = BIOS_FIELD_CHOICE, .name = "Picture", .offset = AT(picture), .key = MODEL4_BIOS_PICTURE,
+		.flags = BIOS_LIVE, .choice = &pictures,
+		.help = "Stretched fills the screen; as on its tube keeps the Model 4's own shape, with borders."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Z80 speed", .offset = AT(speed), .key = MODEL4_BIOS_SPEED,
+		.flags = BIOS_LIVE, .choice = &speeds,
+		.help = "The program's choice is the real machine's: 2 MHz, or 4 MHz when it asks for it. "
+			"Free running is as fast as the board goes, and may not work correctly."},
+	{.kind = BIOS_FIELD_ACTION, .name = "Reset the machine", .id = ACTION_RESET,
+		.help = "The reset button, when set-up closes (F11 does it without set-up)."},
+	{.kind = BIOS_FIELD_ACTION, .name = "Cold boot", .id = ACTION_COLD_BOOT,
+		.help = "The machine as from power-on, its ROM loaded again, when set-up closes."},
+};
+
+void model4_bios_defaults(model4_bios_t *m) {
+	*m = (model4_bios_t){.picture = 1, .speed = MODEL4_SPEED_OWN};
+}
+
+static void defaults(void *work) {
+	model4_bios_defaults(work);
+}
+
+static void apply(bios_t *b, const bios_widget_t *w) {
+	(void)b;
+	(void)w;
+	if (model4_bios_changed) {
+		model4_bios_changed();
+	}
+}
+
+static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
+	(void)w;
+	bios_after(b, id == ACTION_COLD_BOOT ? BIOS_AFTER_COLD_BOOT : BIOS_AFTER_RESET);
+	bios_message(b, id == ACTION_COLD_BOOT ? "Done: the machine boots cold when set-up closes."
+		: "Done: the machine resets when set-up closes.");
+}
+
+static const bios_widget_t machine_widget = {
+	.title = "TRS-80 Model 4",
+	.tab = BIOS_TAB_MACHINE,
+	.pane = {.fields = fields, .n = COUNT(fields)},
+	.section = SETTINGS_SECTION_MACHINE(MACHINE_TAG_TRS80_M4),
+	.work = &model4_bios_values,
+	.opened = &opened,
+	.size = sizeof model4_bios_values,
+	.defaults = defaults,
+	.apply = apply,
+	.action = action,
+};
+
+static const bios_widget_t *const widgets[] = {
+	BIOS_PLATFORM_WIDGETS,
+	&bios_storage_widget, // its drives and ROM (the shell's card)
+	&machine_widget,
+};
+
+const bios_config_t model4_bios = {
+	.title = "TRS-80 set-up",
+	.widgets = widgets,
+	.n = COUNT(widgets),
+	.save = bios_store_bound_save,
+	.clear_all = true,
+	.machine = MACHINE_TAG_TRS80_M4,
+	.display_without = 1u << SETTINGS_DISPLAY_720X400, // too low for its 80x24
+};

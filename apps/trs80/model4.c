@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "bios_widgets.h"
 #include "palette.h"
 #include "romslots.h"
 #include "trs80.h"
@@ -65,45 +66,26 @@ const drives_config_t model4_disks = {
 
 uint8_t model4_settings[MODEL4_SETTINGS] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
-static const settings_field_t picture_field = {"Picture", 2, {1, 0}, {"stretched", "as on its tube"}, SETTINGS_PAGE_NONE};
-static const settings_field_t speed_field = {"Z80 speed", 6, {MODEL4_SPEED_OWN, 2, 4, 8, 12, MODEL4_SPEED_FREE},
-	{"the program's choice, 2 or 4 MHz", "2 MHz", "4 MHz", "8 MHz", "12 MHz", "free running: may not work correctly"},
-	SETTINGS_PAGE_NONE};
 static const settings_field_t serial_field = {"Serial port", 2, {MODEL4_SERIAL_RS232, MODEL4_SERIAL_PRINTER},
 	{"RS-232 (ports E8-EB)", "printer: IPP via Zimodem"}, SETTINGS_PAGE_NONE};
-#define TERMINALS(member) &settings_fields[offsetof(settings_t, member)]
-
+// Only the Serial port is left in the old record (MODEL4_SERIAL); its other
+// entries are never read.
 const optionpanel_field_t model4_fields[MODEL4_SETTINGS] = {
-	[MODEL4_DISPLAY] = {TERMINALS(display), .without = 1u << SETTINGS_DISPLAY_720X400},
-	[MODEL4_STRETCH] = {&picture_field, 0},
-	[MODEL4_COLORS] = {TERMINALS(colors), 0},
-	[MODEL4_STATUS] = {TERMINALS(status_line),
-		.without = 1u << SETTINGS_STATUS_DEBUG_USB | 1u << SETTINGS_STATUS_DEBUG_SERIAL},
-	[MODEL4_SPEED] = {&speed_field, 0},
-	[MODEL4_BLANK] = {TERMINALS(blank_after), 0},
 	[MODEL4_SERIAL] = {&serial_field, 0},
 };
 
-static bool is_choice(unsigned field, uint8_t value) {
-	return optionpanel_offered(&model4_fields[field], value);
-}
-
-void model4_settings_check(const settings_t *terminal) {
-	const uint8_t defaults[MODEL4_SETTINGS] = {
-		[MODEL4_DISPLAY] = terminal->display == SETTINGS_DISPLAY_720X400 ? SETTINGS_DISPLAY_720X480 : terminal->display,
-		[MODEL4_STRETCH] = 1, [MODEL4_COLORS] = terminal->colors,
-		[MODEL4_STATUS] = 1, [MODEL4_SPEED] = MODEL4_SPEED_OWN, [MODEL4_BLANK] = terminal->blank_after,
-		[MODEL4_SERIAL] = MODEL4_SERIAL_RS232,
-	};
-	for (unsigned i = 0; i < MODEL4_SETTINGS; ++i) {
-		if (!is_choice(i, model4_settings[i])) {
-			model4_settings[i] = is_choice(i, defaults[i]) ? defaults[i] : model4_fields[i].field->values[0];
-		}
+void model4_settings_check(void) {
+	if (!optionpanel_offered(&model4_fields[MODEL4_SERIAL], model4_settings[MODEL4_SERIAL])) {
+		model4_settings[MODEL4_SERIAL] = MODEL4_SERIAL_RS232;
 	}
 }
 
+uint8_t model4_display(uint8_t display) {
+	return display == SETTINGS_DISPLAY_720X400 ? SETTINGS_DISPLAY_720X480 : display;
+}
+
 bool model4_status_shown(unsigned h, unsigned row_h) {
-	return model4_settings[MODEL4_STATUS] && trs80_picture_status(h, row_h);
+	return bios_display.status_line && trs80_picture_status(h, row_h);
 }
 
 static const model4_io_t *io; // model4_start's
@@ -112,13 +94,13 @@ void model4_apply(unsigned h, unsigned row_h) {
 	const bool printer = model4_settings[MODEL4_SERIAL] == MODEL4_SERIAL_PRINTER;
 	trs80_set_serial(io && !printer ? io->serial : NULL);
 	trs80_set_printer(io && printer ? io->printer : NULL);
-	const uint8_t mhz = model4_settings[MODEL4_SPEED];
+	const uint8_t mhz = model4_bios_values.speed;
 	trs80_set_speed(mhz == MODEL4_SPEED_OWN ? TRS80_SPEED_OWN : mhz == MODEL4_SPEED_FREE ? TRS80_SPEED_FREE
 		: mhz == 2 ? TRS80_SLOW_KHZ : mhz == 4 ? TRS80_FAST_KHZ : mhz * 1000u);
 	trs80_picture_look(&(trs80_picture_look_t){
-		.color = palette_hue_color(model4_settings[MODEL4_COLORS]),
+		.color = palette_hue_color(bios_display.colors),
 		.bottom = (uint16_t)(model4_status_shown(h, row_h) ? row_h : 0),
-		.stretch = model4_settings[MODEL4_STRETCH] != 0,
+		.stretch = model4_bios_values.picture != 0,
 	});
 }
 

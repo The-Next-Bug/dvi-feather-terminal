@@ -512,9 +512,10 @@ The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 | feather-rp2350-hstx-psram | 0x2006418c | ~109 KB |
 | frankless | 0x200689b8 | ~91 KB |
 
-That is the terminal; `trs80` ends at 0x20077620 (Sock) to 0x2007a108
-(frankless, with the WiFi modem), 22-33 KB below the limit with its 128 KB
-of RAM and the serial line's buffers (2026-12-15).
+That is the terminal; `trs80` ends at 0x20079e4c (Sock) to 0x2007d278
+(frankless, with the WiFi modem), 10-20 KB below the limit with its 128 KB
+of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-17,
+bd o62.8.1). Its tightest is the frankless: check it after adding to it.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

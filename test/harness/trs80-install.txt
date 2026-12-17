@@ -15,6 +15,9 @@ key i
 run 3000
 expect "Installed: 3 disks written, 0 already there"
 key esc
+# Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
+expect "No settings saved yet"
+key esc
 wait "Date MM/DD/YY ?" 6000
 run 200
 type "12/13/91"
