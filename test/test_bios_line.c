@@ -735,7 +735,6 @@ static void test_line_to_settings(void) {
 	CHECK_EQ(s.wifi_addressing, SETTINGS_ADDRESSING_STATIC);
 	CHECK_EQ(s.wifi_address[SETTINGS_ADDR_DNS][0], 9);
 	CHECK_EQ(s.line_mode, SETTINGS_LINE_MODEM);
-	CHECK_EQ(s.line_modem, SETTINGS_LINE_MODEM_MANAGED);
 	CHECK_EQ(s.port, SETTINGS_PORT_WIFI);
 	CHECK_EQ(s.baud, 10);
 	CHECK_EQ(s.framing, 3);

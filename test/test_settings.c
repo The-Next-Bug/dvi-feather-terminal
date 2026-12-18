@@ -87,7 +87,6 @@ static void test_texts(void) {
 // and 800x600 have 80 columns whatever Columns says, which is kept.
 static void test_display_setting(void) {
 	const settings_field_t *f = &settings_fields[offsetof(settings_t, display)];
-	CHECK(strcmp(f->name, "Display") == 0);
 	CHECK_EQ(f->n_choices, 6);
 	CHECK(strcmp(settings_display_name(SETTINGS_DISPLAY_1024), "1024x600") == 0);
 	CHECK(strcmp(settings_display_name(SETTINGS_DISPLAY_800), "800x600") == 0);
@@ -188,14 +187,6 @@ static void test_wifi_port(void) {
 	char parity;
 	settings_framing(&s, &bits, &parity, &stop);
 	CHECK(bits == 8 && parity == 'N' && stop == 1);
-	CHECK(strcmp(settings_field_fixed(&s, offsetof(settings_t, baud)), "WiFi modem") == 0);
-	CHECK(strcmp(settings_field_fixed(&s, offsetof(settings_t, framing)), "WiFi modem") == 0);
-	CHECK(strcmp(settings_field_fixed(&s, offsetof(settings_t, flow)), "WiFi modem") == 0);
-	settings_use(&s);
-	CHECK_EQ(s.flow, SETTINGS_FLOW_RTSCTS);
-	CHECK_EQ(s.framing, 0);
-	CHECK_EQ(settings_baud_rate(&s), SETTINGS_MODEM_BAUD);
-	CHECK(strcmp(settings_field_label(&settings_fields[offsetof(settings_t, baud)], s.baud), "921600") == 0);
 }
 
 static void test_line_and_colors(void) {
@@ -212,9 +203,14 @@ static void test_line_and_colors(void) {
 	CHECK_EQ(settings_baud_rate(&s), 74880);
 	s.baud = 13; // past the list: the default
 	CHECK_EQ(settings_baud_rate(&s), 115200);
-	// SET-UP lists it by rate, between 57600 and 115200.
-	const settings_field_t *f = &settings_fields[offsetof(settings_t, baud)];
+	// Set-up lists it by rate, between 57600 and 115200, each its stored
+	// value's.
+	static const settings_field_t list = {SETTINGS_CHOICES_BAUD}, *f = &list;
 	CHECK_EQ(f->n_choices, 13);
+	for (unsigned i = 0; i < f->n_choices; ++i) {
+		s.baud = f->values[i];
+		CHECK_EQ(settings_baud_rate(&s), atoi(f->labels[i]));
+	}
 	CHECK(strcmp(f->labels[7], "57600") == 0 && strcmp(f->labels[8], "74880") == 0 &&
 		strcmp(f->labels[9], "115200") == 0);
 	CHECK_EQ(f->values[8], 12);
@@ -245,10 +241,11 @@ static void test_line_and_colors(void) {
 	s.colors = 9; // out of range: white
 	s.palette = 0;
 	CHECK_EQ(settings_colors(&s).status_bg, PALETTE_BLUE);
-	// Every field's labels and values line up and the defaults are choices.
+	// The labels and values of the fields shown by name line up and the
+	// defaults are choices.
 	settings_defaults(&s);
 	for (unsigned i = 0; i < SETTINGS_FIELDS; ++i) {
-		bool found = false;
+		bool found = !settings_fields[i].n_choices;
 		for (unsigned c = 0; c < settings_fields[i].n_choices; ++c) {
 			CHECK(settings_fields[i].labels[c] != NULL);
 			found |= settings_fields[i].values[c] == *settings_field(&s, i);

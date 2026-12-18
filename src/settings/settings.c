@@ -10,7 +10,7 @@
 _Static_assert(offsetof(settings_t, printer_target) == SETTINGS_FIELDS, "one byte per setting, then the texts");
 
 // Indexed by the stored value (append only: the settings store keeps the
-// index); set-up lists them by rate (settings_fields' order). 230400 and up
+// index); set-up lists them by rate (SETTINGS_CHOICES_BAUD). 230400 and up
 // are for a host with RTS/CTS (the Frankless's Zimodem, ATB): without flow
 // control the terminal falls behind a full-screen burst at these rates.
 // 74880: the ESP8266's boot ROM's rate (bd ubc), its boot text readable on
@@ -40,45 +40,12 @@ static const uint8_t logo_fgs[PALETTE_HUES] = {
 };
 
 const settings_field_t settings_fields[SETTINGS_FIELDS] = {
-	{"Columns", SETTINGS_CHOICES_COLUMNS},
-	{"Backspace sends", SETTINGS_CHOICES_BACKSPACE},
-	{"Local echo", SETTINGS_CHOICES_OFF_ON},
-	{"Baud rate", SETTINGS_CHOICES_BAUD},
-	{"Data/parity/stop", SETTINGS_CHOICES_FRAMING},
-	{"New line (LNM)", SETTINGS_CHOICES_OFF_ON},
-	{"Colors", 4, {0, 1, 2, 3}, {"white", "green", "amber", "blue"}},
-	{"Palette", 2, {0, 1}, {"color", "mono"}},
-	{"Mode", SETTINGS_CHOICES_MODE},
-	{"Status line", 5, {1, 0, SETTINGS_STATUS_DEBUG, SETTINGS_STATUS_DEBUG_USB, SETTINGS_STATUS_DEBUG_SERIAL},
-		{"shown", "hidden", "debug", "debug usb", "debug serial"}},
-	{"Blank after", 6, {0, 1, 5, 10, 30, 60}, {"never", "1 min", "5 min", "10 min", "30 min", "60 min"}},
-	{"Terminal type", SETTINGS_CHOICES_TERM_TYPE},
-	{"Status line clock", 3, {SETTINGS_CLOCK_24H, SETTINGS_CLOCK_12H, SETTINGS_CLOCK_OFF},
-		{"24 h", "12 h", "off"}},
-	{"Seconds", 2, {0, 1}, {"off", "on"}},
-	{"Date", 3, {SETTINGS_DATE_NONE, SETTINGS_DATE_ISO, SETTINGS_DATE_SHORT},
-		{"off", "2026-10-22", "Thu 22 Oct"}},
-	{"Bell", SETTINGS_BELL_MAX + 1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
-		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}},
-	{"USB log", 2, {SETTINGS_USB_LOG_OFF, SETTINGS_USB_LOG_SD}, {"off", "SD card USBLOG.TXT"}},
-	{"Sound chip", SETTINGS_SOUND_MAX + 1, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
-		{"off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}},
-	{"Sound DAC", 2, {1, 0}, {"fitted", "not fitted"}},
-	{"Stereo", 3, {SETTINGS_STEREO_MONO, SETTINGS_STEREO_ABC, SETTINGS_STEREO_ACB},
-		{"mono", "ABC", "ACB"}},
-	{"Flow control", SETTINGS_CHOICES_FLOW},
-	{"Display", 6, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480, SETTINGS_DISPLAY_720X400,
-		SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
+	[offsetof(settings_t, columns)] = {SETTINGS_CHOICES_COLUMNS},
+	[offsetof(settings_t, display)] = {6, {SETTINGS_DISPLAY_1024, SETTINGS_DISPLAY_800, SETTINGS_DISPLAY_640X480,
+		SETTINGS_DISPLAY_720X400, SETTINGS_DISPLAY_720X480, SETTINGS_DISPLAY_720X576},
 		{"1024x600", "800x600", "640x480", "720x400", "720x480", "720x576"}},
-	{"Printer on TTY2", 2, {SETTINGS_PRINTER_OFF, SETTINGS_PRINTER_IPP},
-		{"off", "IPP (AT+PRINT)"}},
-	{"IPP sends", SETTINGS_CHOICES_IPP_SENDS},
-	{"Job ends after", SETTINGS_CHOICES_JOB_IDLE},
-	{"Telnet", 3, {SETTINGS_TELNET_OFF, SETTINGS_TELNET_AUTO, SETTINGS_TELNET_ON}, {"off", "auto", "on"}},
-	{"Port", 2, {SETTINGS_PORT_SERIAL, SETTINGS_PORT_WIFI}, {"serial", "WiFi modem"}},
-	{"Character set", SETTINGS_CHOICES_CHARSET},
-	{"Protocol", 2, {SETTINGS_PROTO_TELNET, SETTINGS_PROTO_SSH}, {"telnet", "SSH"}},
-	{"Z80 speed", SETTINGS_CHOICES_SPEED},
+	[offsetof(settings_t, charset)] = {SETTINGS_CHOICES_CHARSET},
+	[offsetof(settings_t, cpu_speed)] = {SETTINGS_CHOICES_SPEED},
 };
 
 bool settings_wifi(const settings_t *s) {
@@ -125,10 +92,6 @@ const char *settings_field_fixed(const settings_t *s, unsigned i) {
 	if (i == offsetof(settings_t, columns) && settings_display_only_80(s->display)) {
 		return settings_display_name(s->display);
 	}
-	if ((i == offsetof(settings_t, baud) || i == offsetof(settings_t, framing) || i == offsetof(settings_t, flow)) &&
-		settings_wifi(s)) {
-		return "WiFi modem";
-	}
 	if (i == offsetof(settings_t, charset) && s->term_type != SETTINGS_TERM_VT100) {
 		return s->term_type == SETTINGS_TERM_ADM3A ? "ADM-3A" : "VT52";
 	}
@@ -144,20 +107,9 @@ const char *settings_field_fixed(const settings_t *s, unsigned i) {
 void settings_use(settings_t *s) {
 	// Every value from the settings as they were, then stored.
 	const uint8_t columns = (uint8_t)settings_columns(s);
-	const uint8_t flow = (uint8_t)settings_flow(s);
 	const uint8_t charset = settings_utf8(s) ? SETTINGS_CHARSET_UTF8 : SETTINGS_CHARSET_LATIN1;
-	const bool wifi = settings_wifi(s);
 	s->columns = columns;
-	s->flow = flow;
 	s->charset = charset;
-	if (wifi) {
-		s->framing = 0; // 8N1
-		for (unsigned i = 0; i < COUNT(baud_rates); ++i) {
-			if (baud_rates[i] == SETTINGS_MODEM_BAUD) {
-				s->baud = (uint8_t)i;
-			}
-		}
-	}
 }
 
 void settings_framing(const settings_t *s, unsigned *data_bits, char *parity, unsigned *stop_bits) {

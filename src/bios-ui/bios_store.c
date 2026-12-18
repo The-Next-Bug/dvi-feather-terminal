@@ -263,7 +263,6 @@ void bios_store_to_settings(settings_t *s, unsigned moved) {
 	}
 	if (moved & BIOS_MOVED_LINE) {
 		s->line_mode = bios_serial.mode;
-		s->line_modem = bios_serial.modem;
 		s->port = bios_serial.mode == SETTINGS_LINE_MODEM && bios_serial.modem == SETTINGS_LINE_MODEM_MANAGED
 			? SETTINGS_PORT_WIFI : SETTINGS_PORT_SERIAL;
 		s->baud = bios_serial.baud;
