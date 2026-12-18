@@ -13,7 +13,7 @@ crystal: include one of the SDK's, as the Pico DVI Sock's includes
 | `BOARD_DVI_{CLK,D0,D1,D2}_{P,N}_PIN` | yes | the four TMDS pairs: GP12-19 (the HSTX pins), any order, either polarity (+ and - set separately, so a pair routed crossed is fixed by swapping its two numbers) |
 | `BOARD_DVI_DRIVE_MA`, `BOARD_DVI_SLEW_FAST` | no | pad drive (2, 4, 8, 12 mA) and slew; default 2 mA, limited |
 | `BOARD_UART`, `BOARD_UART_TX_PIN`, `BOARD_UART_RX_PIN` | yes | the terminal's UART (0 or 1) and its pins |
-| `BOARD_UART_CTS_PIN`, `BOARD_UART_RTS_PIN` | no | for RTS/CTS flow control; without them SET-UP offers XON/XOFF only |
+| `BOARD_UART_CTS_PIN`, `BOARD_UART_RTS_PIN` | no | for RTS/CTS flow control; without them set-up offers XON/XOFF only |
 | `BOARD_SD_SPI`, `BOARD_SD_{MISO,CS,SCK,MOSI}_PIN` | yes | the SD card's SPI and pins (CS any GPIO) |
 | `BOARD_USB_VBUS_EN_PIN`, `_LEVEL` | no | a pin that switches on the USB port's 5 V (on first thing at boot) |
 | `PICO_DEFAULT_LED_PIN` | no | the status LED |

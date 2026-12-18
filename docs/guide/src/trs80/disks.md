@@ -13,8 +13,15 @@ Sources: `apps/trs80/model4.c` (the drives and the built-in disks),
 
 **The card**, **Install the built-in disks** on the Storage tab installs
 them, and beside them `MISOSYS.TXT`, the [permission](../hacking/licenses.md)
-they come with, and the ROMs. Disks already on the card are kept, with the
-changes made to them. It also writes three [drive
+they come with, and the ROMs.
+
+**Built-in disks already on the card are replaced, and what was saved on
+them is lost**: programs, files, high scores. Set-up asks first when there
+are any; only **Y** goes on. Keep your work on [disks of your
+own](#new-disks), or rename the disk before (**Disks on the card**): under
+another name it stays. ROM files already there are kept.
+
+It also writes three [drive
 sets](../platform/drives.md#drive-sets), each with the Model 4's ROM, where
 the card has none of that name yet: `LSDOS` (LS-DOS in drive 0), `LDOS` (LDOS
 in drive 0) and `GAMES` (LDOS in drive 0, GAMES in drive 1).
@@ -79,8 +86,9 @@ tools/trs80disk.py convert GAMES.DSK GAMES.DMK
 tools/trs80disk.py info GAMES.DMK
 ```
 
-Then copy the DMK into `/TRS80` on the card (8.3 names), or **C** in the
-panel after putting the card back. It also:
+Then copy the DMK into `/TRS80` on the card (8.3 names). With the card back
+in the board, **The card**, **Look at the card again** on the Storage tab
+finds it (or switch the power off to change the card). The tool also:
 
 - makes blank DMKs: `tools/trs80disk.py blank NEW.DMK --tracks 80 --sides 2`;
 - converts back, DMK to JV1 or JV3 (`--to jv3`), for other emulators,

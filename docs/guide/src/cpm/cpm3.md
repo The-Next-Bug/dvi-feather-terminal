@@ -1,7 +1,7 @@
 # CP/M 3
 
 Banked CP/M 3 (CP/M Plus) is built in: mount `CPM31` on A: and `CPM32` on
-B: on set-up's [Storage tab](../platform/setup.md#the-storage-tab) (**F12**, **B**) (or pick the `CPM3`
+B: on set-up's [Storage tab](../platform/setup.md#the-storage-tab) (**F12**; or pick the `CPM3`
 [drive set](drives.md#drive-sets)) and boot. Mount `CPM22` on A: again to go back.
 
 ## The system
@@ -44,7 +44,7 @@ in user 0 from any user area.
 ## The serial port
 
 CP/M 3 has two character devices: `TTY1`, the screen and keyboard, and
-`TTY2`, the board's serial port at SET-UP's line settings and flow control.
+`TTY2`, the board's serial port at set-up's line settings and flow control.
 AUX: (AUXIN: and AUXOUT:) is `TTY2` from the cold boot:
 
 ```
@@ -59,7 +59,7 @@ as well as the screen (`DEVICE CONOUT:=TTY1` stops it). LST: is `LPT`, the
 printer on ports 05h/06h: see [Printing](printing.md), which takes TTY2
 over (AUX: then gets nothing). `DEVICE LST:=NULL` turns it off.
 
-`TTY2` starts at SET-UP's baud rate, and `DEVICE` can change it (no space
+`TTY2` starts at set-up's baud rate, and `DEVICE` can change it (no space
 before the bracket):
 
 ```
@@ -68,10 +68,10 @@ A>DEVICE TTY2
 ```
 
 The second line shows the rate in use. CP/M 3 knows rates from 50 to
-19200 baud only, so at SET-UP's 38400 and above it shows `NONE`.
+19200 baud only, so at set-up's 38400 and above it shows `NONE`.
 Rates below 134 are too slow for the board's UART and are left as they
-were. Data bits, parity, stop bits and flow control stay SET-UP's. The
-new rate lasts until the machine is reset (**F11**) or SET-UP's settings
+were. Data bits, parity, stop bits and flow control stay set-up's. The
+new rate lasts until the machine is reset (**F11**) or set-up's settings
 are saved, and is never saved itself. While it is in use, the terminal's
 status line and `HWINFO` show it.
 

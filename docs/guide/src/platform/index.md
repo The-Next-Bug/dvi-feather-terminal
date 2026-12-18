@@ -30,7 +30,7 @@ What the platform gives every firmware:
   wiring and its Zimodem build;
 - [Drives and disks](drives.md): putting disk images into a machine's
   drives, making and deleting them, drive sets, formatting the card;
-- [ROMs](roms.md): a machine's ROM files and the panel that chooses them;
+- [ROMs](roms.md): a machine's ROM files, and choosing them;
 - [Firmware updates](firmware-update.md) from the card or a stick;
 - [Troubleshooting](troubleshooting.md): no picture, no keyboard, USB
   sticks, crash reports;

@@ -14,8 +14,8 @@ repeat (REP), and the editing keys. Checked with `vttest` (menus 1-3, 6 and
 Limitations:
 
 - The alternate screen starts blank each time (xterm keeps what was last on
-  it), and `?47` works as `?1047`. SET-UP opened over it at 132 columns has
-  no room to save the rows under its panel: they come back blank (most
+  it), and `?47` works as `?1047`. Set-up opened over it at 132 columns has
+  no room to save the rows under it: they come back blank (most
   programs redraw them on Ctrl-L).
 - Double-width and double-height lines show as normal lines; scrolling is
   jump scrolling only.
@@ -41,7 +41,7 @@ and clear the screen, `ESC =` addresses it, and printing wraps at once in
 the last column. No colors or attributes, no replies, 80 columns only; the
 8th bit of each byte is ignored. The cursor keys send ^K ^J ^L ^H and Home
 ^^; other editing and function keys send nothing. The host cannot open
-SET-UP in this mode; F12 still does. See [VT52 and ADM-3A](vt52-adm3a.md).
+set-up in this mode; F12 still does. See [VT52 and ADM-3A](vt52-adm3a.md).
 
 ## Checking them
 

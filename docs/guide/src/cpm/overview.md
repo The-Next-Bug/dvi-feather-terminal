@@ -6,13 +6,13 @@ picosim for the Pico) with a VT100 terminal as its console, the USB keyboard
 as its keyboard, disk images on a microSD card, and the serial port as its
 second serial port.
 
-[Set-up's](../terminal/setup.md#the-machine-tab) **Mode** (its Machine tab: F12, then B) chooses what the board is:
+[Set-up's](../terminal/setup.md#the-machine-tab) **Mode** (its Machine tab; **F12**) chooses what the board is:
 
 - *CP/M machine*: the Z80, with the terminal as its console;
 - *terminal* (the default): the [terminal mode](../terminal/index.md),
   the same terminal on its own, connected to a host over the serial port.
 
-Saving a new Mode restarts the board. What both modes share, SET-UP,
+Saving a new Mode restarts the board. What both modes share, set-up,
 the keyboard, the status line, the console's terminal types and colors, the
 clock and the sound, is in this part too.
 
@@ -21,10 +21,10 @@ clock and the sound, is in this part too.
 1. Wire an SD card (see [Boards](../start/boards.md)) and put in a card
    with a FAT file system (cards up to 32 GB usually come that way;
    otherwise the next step can [format it](../platform/drives.md#formatting-the-card)).
-2. Press **F12**, then **B** for set-up; on its Machine tab set Mode to
+2. Press **F12** for set-up; on its Machine tab set Mode to
    *CP/M machine* and press **F10**. The board restarts into
    its [start screen](start.md).
-3. Press **F12**, then **B** for set-up, and Tab to its [Storage
+3. Press **F12** for set-up, and Tab to its [Storage
    tab](../platform/setup.md#the-storage-tab); on **The card >**, Return
    on **Install the built-in disks** writes them onto the card. **F10**
    goes back to the start screen, which boots CP/M 2.2 from drive A.
@@ -82,8 +82,8 @@ real time.
 
 | Key | Action |
 |---|---|
-| **F11** | the reset button: reboots from drive A at once (keys typed ahead are dropped; with drive A empty the [start screen](start.md) comes back). It also resets the terminal, as RIS does, clears the screen and returns to the SET-UP width |
-| **F12** | SET-UP; the CPU waits while it is open. Its **B** opens set-up, with the drives on the [Storage tab](../platform/setup.md#the-storage-tab) and **Reset the machine** on the [Machine tab](../terminal/setup.md#the-machine-tab) |
+| **F11** | the reset button: reboots from drive A at once (keys typed ahead are dropped; with drive A empty the [start screen](start.md) comes back). It also resets the terminal, as RIS does, clears the screen and returns to the set-up width |
+| **F12** | set-up; the CPU waits while it is open. The drives are on the [Storage tab](../platform/setup.md#the-storage-tab) and **Reset the machine** on the [Machine tab](../terminal/setup.md#the-machine-tab) |
 | **Return** | sends CR alone, as CP/M expects, whatever the New line setting says |
 
 `BYE.COM` and `RESET.COM` on `CPM22` use the hardware control port:

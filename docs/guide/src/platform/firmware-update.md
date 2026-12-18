@@ -14,10 +14,9 @@ rows in set-up),
    `<target>/FIRMWARE.UF2`.
 2. Put the card or stick in. The stick is the one the status line shows as
    `USB`.
-3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab: **F12**
-   opens set-up, in the terminal in either mode (in terminal mode the card is
-   mounted only for the update) and in the TRS-80, whose start screens open it
-   with **B**, so an update needs no card, ROM or saved settings there. With
+3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab (**F12**).
+   On the TRS-80's start screens **B** opens set-up, so
+   an update needs no disks, ROMs or saved settings there. With
    `FIRMWARE.UF2` on both, it asks which to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a
    bootable image that fits), shows its size, which firmware and version it
@@ -33,9 +32,12 @@ rows in set-up),
       says not to power off) and restarts with it.
 
 The settings are kept (from v0.20.3 and earlier they are not: set-up
-opens first after such an update, with the defaults). So are the disks on the card: to get the new
-firmware's versions of the built-in ones, install them again (**Install the built-in disks** on [set-up's
-Storage tab](setup.md#the-storage-tab); for the Z80 CP/M machine see
+opens first after such an update, with the defaults). So are the disks on the
+card. To get the new firmware's versions of the built-in ones, install them
+again: **Install the built-in disks** on [set-up's Storage
+tab](setup.md#the-storage-tab). **That replaces the built-in disks on the
+card, and what you saved on them is lost**: copy it to a disk of your own
+first (see [The card](drives.md#the-card), and for the Z80 CP/M machine
 [After a firmware update](../cpm/new-card.md#after-a-firmware-update)).
 
 ## Changing to another firmware

@@ -1,7 +1,7 @@
 # Keys sent
 
 What the USB keyboard's keys send (`src/term/vtkeys.c`), by terminal
-type and mode. SET-UP always gets the VT100 ANSI-mode
+type and mode. Set-up always gets the VT100 ANSI-mode
 keys.
 
 ## Characters
@@ -27,7 +27,7 @@ keys.
 | F1-F4 (PF1-PF4) | `ESC O P`, `Q`, `R`, `S` | |
 | F5, F6, F7, F8 | `ESC [ 15 ~`, `17 ~`, `18 ~`, `19 ~` | |
 | F9, F10 | `ESC [ 20 ~`, `21 ~` | |
-| F12, Pause | open SET-UP | |
+| F12, Pause | open set-up | |
 
 The keypad with **Num Lock on** follows the keypad mode:
 
@@ -66,7 +66,7 @@ PC: 8 Up, 2 Down, 4 Left, 6 Right, 7 Home, 1 End, 9 Page Up, 3 Page Down,
 
 | Key | Action |
 |---|---|
-| F12, Pause | SET-UP (nothing sent) |
+| F12, Pause | set-up (nothing sent) |
 | F11 in CP/M mode | the machine's reset (nothing sent) |
 | F11 in terminal mode | the [call window](telnet.md#dialing-f11), to dial or hang up (nothing sent) |
 | any key while the screen is blanked | wakes it (not sent) |

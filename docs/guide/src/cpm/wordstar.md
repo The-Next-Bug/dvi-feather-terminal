@@ -38,7 +38,7 @@ Installing the [built-in disks](drives.md#the-built-in-disks) writes the `WS4` [
 | H: | `RAMDISK` on boards with PSRAM; elsewhere `WSTEMP`, a blank 4 MB disk the install makes |
 
 Pick the set on set-up's [Storage tab](../platform/setup.md#the-storage-tab)
-(**F12**, **B**), Return, **F10**, **F11**, then:
+(**F12**), Return, **F10**, **F11**, then:
 
 ```
 A>C:WS LETTER.DOC

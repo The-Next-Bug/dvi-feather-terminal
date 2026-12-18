@@ -63,8 +63,8 @@ Model 4's ROM slot, on the card in `/KEYVIEW`. When set-up closes, its
 | # | Steps | Expected |
 |---|---|---|
 | B1 | Open set-up, Tab to **Storage**. | Set `[no sets]`, Drives 0-3 `[none]`, `The Model 4's ROM  [MODEL4.ROM] missing`, `A second ROM  [off]`. |
-| B2 | **The card** → **Install the built-in disks**. | A progress message, then `Installed: 3 disks written, 0 already there` (two DMKs and the ROM). |
-| B3 | Install again. | `0 disks written, 3 already there`. |
+| B2 | **The card** → **Install the built-in disks**. | A progress message, then `Installed: 3 disks written` (two DMKs and the ROM). |
+| B3 | Install again. | It asks before replacing the disks; **Y**: `Installed: 2 disks written` (the ROM there is kept). |
 | B4 | Esc back to the main pane. | Set `[none of them]`; the ROM row shows `Model 4` (the ROM recognized), not `missing` or `unknown`. |
 | B5 | On Set, press Right until it shows `[LDOS] *`, then **Return**. | `Done.`; Drive 0 `[LDOS]`; the * marks go away. On a PC afterwards: `/KEYVIEW/DRIVES.CFG` has `0=LDOS`, `/KEYVIEW/ROMS.CFG` has the ROM line, and `/KEYVIEW/SETS/LDOS.SET` and `LSDOS.SET` exist with a `ROM.ROM=MODEL4.ROM,,ON` line. |
 | B6 | Pick the set LSDOS (shows `*`), then Esc → **N**. Reopen set-up. | Drive 0 is still LDOS: the pick was put back. |

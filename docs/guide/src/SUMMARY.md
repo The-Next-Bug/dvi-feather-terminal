@@ -27,7 +27,7 @@
 - [The Z80 CP/M machine](cpm/overview.md)
     - [Setting up an SD card](cpm/new-card.md)
     - [Starting and stopping](cpm/start.md)
-    - [SET-UP](terminal/setup.md)
+    - [Its set-up](terminal/setup.md)
     - [Keyboard](terminal/keyboard.md)
     - [Status line](terminal/status-line.md)
     - [Terminal types](terminal/terminal-types.md)

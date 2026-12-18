@@ -16,6 +16,6 @@ terminal mode's own:
 - [Telnet and SSH](telnet.md): dialing a host through the
   [WiFi modem](wifi-modem.md) with F11.
 
-[SET-UP](setup.md), the [keyboard](keyboard.md), the
+[Set-up](setup.md), the [keyboard](keyboard.md), the
 [status line](status-line.md), the [clock](clock.md) and the
 [bell](sound.md) are the same in both modes.

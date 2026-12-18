@@ -107,7 +107,7 @@ Every firmware with drives or ROMs changes them only here.
 | Remove the set | the set shown off the card, after **Y**; its disks stay |
 | Disks on the card > | **Disk** (Left and Right pick one; the drive it is in is shown), its format, **Rename to** (type the new name, Return), **Delete it** (after **Y**; a drive it is in is left empty), **Write protection** (the TRS-80's DMK images only), **Blank disk's format** and **New blank disk** (type a name, Return) |
 | ROMs from a USB stick > | a machine with ROMs only: ROM files copied from a stick to the card |
-| The card > | **SD card** (what was found), **Install the built-in disks** (those on the card already are kept), **Format the card** (after **Y**: everything on it goes; see [Formatting the card](drives.md#formatting-the-card)), **Look at the card again** (after a card was put in or changed) |
+| The card > | **SD card** (what was found), **Install the built-in disks** (**replaces** those on the card already, and what was saved on them is lost: it asks first; see [The card](drives.md#the-card)), **Format the card** (after **Y**: everything on it goes; see [Formatting the card](drives.md#formatting-the-card)), **Look at the card again** (after a card was put in or changed) |
 
 **Return** on a Set, Drive or ROM row, or **F10**, puts every pick in.
 Leaving with **Esc** asks first, and **N** puts the picks back as they were.
@@ -117,7 +117,7 @@ card formatted, sets saved or removed.
 
 A system finds a changed floppy the next time it looks, as with a real one.
 The machine starts again when set-up closes after what it cannot have
-changed under it: the card formatted, the card looked at again (on the
+changed under it: built-in disks replaced, the card formatted, the card looked at again (on the
 TRS-80 only with a disk in a fixed drive), a fixed drive's disk changed on a
 machine with one. New ROMs boot it cold.
 

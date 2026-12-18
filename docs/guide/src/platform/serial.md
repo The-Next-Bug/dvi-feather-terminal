@@ -40,4 +40,4 @@ it reads as "hold" the board never sends its keys or replies. Without the
 wires use XON/XOFF, which needs none, or no flow control.
 
 The Adalogger Feathers have no RTS/CTS: the FeatherWing's real-time clock
-takes those pins (I2C), so their SET-UP does not offer it.
+takes those pins (I2C), so their set-up does not offer it.

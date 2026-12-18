@@ -3,8 +3,8 @@
 Sources: `src/screen/palette.c` (the tables), `src/bios-ui/w_display.c`
 (set-up's rows).
 
-Two settings on [set-up](../platform/setup.md)'s Display tab (SET-UP's
-**B**) decide how colors look, in every firmware; both apply to everything on
+Two settings on [set-up](../platform/setup.md)'s Display tab
+decide how colors look, in every firmware; both apply to everything on
 the screen at once, text already there included (the screen holds palette
 entries, and only the table that turns them into pixels changes).
 
@@ -16,7 +16,7 @@ entries, and only the table that turns them into pixels changes).
   brightness: black; dark gray; the normal colors; default text; the bright
   colors; bold. 256-color and 24-bit colors stay in color.
 
-The status line, SET-UP's box, set-up's bars and the startup logo match (white keeps the
+The status line, set-up's bars and the startup logo match (white keeps the
 logo's own colors): the status line is bold text on blue with white, and on
 a dark shade of the hue with green, amber and blue.
 

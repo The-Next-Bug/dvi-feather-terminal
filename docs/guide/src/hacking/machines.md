@@ -7,7 +7,7 @@ tab for the drives and ROMs) and firmware update around it. The [TRS-80](../trs8
 is one; `demobox` ([Building from source](building.md#demobox)) is the
 shortest example, a made-up machine with nothing of a real one in it, to
 copy from. The Z80 CP/M machine came first and is built differently: it
-has SET-UP and a start screen of its own, not the shell (see
+has a start screen of its own and opens set-up itself, not through the shell (see
 [What is not shared yet](#what-is-not-shared-yet)).
 
 ## The parts

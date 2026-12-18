@@ -59,7 +59,7 @@ There is no `MOVCPM`: the firmware's build assembles the system for 62K
 ## The serial port
 
 The board's serial port is CP/M's reader and punch (RDR: and PUN:), at
-SET-UP's line settings and flow control:
+set-up's line settings and flow control:
 
 ```
 A>PIP PUN:=REPORT.TXT
@@ -77,5 +77,5 @@ and keyboard.
 ## Time
 
 CP/M 2.2 has no clock commands, but programs can read the machine's clock
-(ports 41h/42h). Set the time on set-up's Clock & Sound tab (SET-UP's
-**B**; see [Clock](../terminal/clock.md#setting-it)).
+(ports 41h/42h). Set the time on set-up's Clock & Sound tab
+(see [Clock](../terminal/clock.md#setting-it)).

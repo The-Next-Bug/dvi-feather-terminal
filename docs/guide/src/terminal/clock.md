@@ -21,7 +21,7 @@ Sources: `src/rtc/` (the chips), `src/clock/datetime.c` (the formats),
 Once the time is real (read from the chip, or set since power-on), the
 status line ends in it, `14:05` by default, the colon blinking in step with
 the second. The Clock & Sound tab of [set-up](../platform/setup.md)
-(SET-UP's **B**) chooses the format:
+chooses the format:
 
 | Setting | Choices |
 |---|---|

@@ -28,12 +28,12 @@ Keys with a special meaning:
 
 | Key | Action |
 |---|---|
-| **F12**, **Pause** | open [SET-UP](setup.md) (nothing is sent) |
+| **F12**, **Pause** | open [set-up](setup.md) (nothing is sent) |
 | **F11** | in CP/M mode: reset the Z80 machine; in terminal mode the [call window](telnet.md#dialing-f11), to dial a host through a WiFi modem or hang up (it sends nothing) |
 | any key while the screen is blanked | wakes it (not sent) |
 
 In VT52 mode and on the ADM-3A the keys send what those terminals send
-(see [Terminal types](terminal-types.md)). SET-UP
+(see [Terminal types](terminal-types.md)). Set-up
 always gets the VT100's keys.
 
 ## Checking a keyboard

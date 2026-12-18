@@ -43,7 +43,7 @@ Good places to start:
 | [Introduction](docs/guide/src/introduction.md) | what the platform and the machines do |
 | [Boards](docs/guide/src/start/boards.md), [Flashing](docs/guide/src/start/flashing.md) | supported boards, their pins, and installing a release |
 | [The platform](docs/guide/src/platform/index.md) | displays, keyboard, SD card and sticks, serial port, drives and disks, firmware updates, troubleshooting |
-| [The Z80 CP/M machine](docs/guide/src/cpm/overview.md) | the CP/M machine; [terminal mode](docs/guide/src/terminal/index.md) and [SET-UP](docs/guide/src/terminal/setup.md) are in its chapter |
+| [The Z80 CP/M machine](docs/guide/src/cpm/overview.md) | the CP/M machine; [terminal mode](docs/guide/src/terminal/index.md) and [its set-up](docs/guide/src/terminal/setup.md) are in its chapter |
 | [The TRS-80 Model 4](docs/guide/src/trs80/overview.md) | the TRS-80 firmware |
 | [Building from source](docs/guide/src/hacking/building.md) | toolchain, scripts and build options |
 | [How it works](docs/guide/src/hacking/how-it-works.md), [Source map](docs/guide/src/hacking/source-map.md) | the design and where each part of it lives |
@@ -59,7 +59,7 @@ Good places to start:
 3. Connect a DVI/HDMI monitor and a USB keyboard (through an OTG adapter
    on the Pico 2 and the Feathers).
    In terminal mode, connect a 3.3 V serial adapter (115200 8N1 on the
-   Pico 2's GP0/GP1); F12 opens SET-UP. For the CP/M machine or the
+   Pico 2's GP0/GP1); F12 opens set-up. For the CP/M machine or the
    TRS-80, add a FAT-formatted microSD card
    ([Setting up an SD card](docs/guide/src/cpm/new-card.md)).
 
