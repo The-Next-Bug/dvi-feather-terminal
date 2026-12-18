@@ -208,6 +208,8 @@ add_test(NAME harness_start_update COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/har
 # Its Line tab (bd o62.8.4): the RS-232 port and the printer.
 add_test(NAME harness_trs80_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-line.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
+# A tour of every tab of its set-up (bd o62.5.8); the TRS-80's is below.
+add_test(NAME harness_terminal_tour COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-tour.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal_storage COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-storage.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_terminal_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-line.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_keyview COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/keyview.txt ${CMAKE_BINARY_DIR}/harness-out)
