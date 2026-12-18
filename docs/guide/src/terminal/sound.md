@@ -23,12 +23,12 @@ itself are set-up's settings, below.
 
 ## Settings
 
-On the Clock & Sound tab of [set-up](../platform/setup.md) (SET-UP's **B**),
+On the Clock & Sound tab of [set-up](../platform/setup.md),
 shown on boards with a DAC:
 
 | Setting | Choices | |
 |---|---|---|
 | Bell | off, 1-10 | how loud BEL beeps, 2 dB a step (default 3, safe in headphones); a beep sounds at each new level |
-| Sound chip | off, 1-10 | the AY's level, 2 dB a step (default 7; at 10, three channels at full volume just reach the DAC's full scale) |
-| Stereo | mono, ABC, ACB | where the AY's channels are heard: all in both ears; A left, B center, C right (as on the ZX Spectrum 128 and Amstrad CPC); or A left, C center, B right. Mono by default: a channel in one ear only tires on headphones |
+| Sound chip | off, 1-10 | the AY's level, 2 dB a step (default 7; at 10, three channels at full volume just reach the DAC's full scale); a short chime plays at each new level |
+| Stereo | mono, ABC, ACB | where the AY's channels are heard: all in both ears; A left, B center, C right (as on the ZX Spectrum 128 and Amstrad CPC); or A left, C center, B right. Mono by default: a channel in one ear only tires on headphones. The chime plays here too, on channel A |
 | Sound DAC | fitted, not fitted | not fitted: no sound at all (the DAC's pins, PIO and DMA are given back), and the AY's ports read FFh as with no chip |

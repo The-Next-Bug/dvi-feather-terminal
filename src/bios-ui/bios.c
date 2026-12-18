@@ -918,6 +918,12 @@ static bios_event_t done(bios_t *b, bios_event_t event) {
 		return event;
 	}
 	levels_leave(b, 0); // set-up is over
+	for (unsigned i = 0; i < b->config->n; ++i) {
+		const bios_widget_t *w = widget(b, i);
+		if (w->close) {
+			w->close(b, w);
+		}
+	}
 	if (event == BIOS_EVENT_CLOSE && (b->after & BIOS_AFTER_COLD_BOOT)) {
 		return BIOS_EVENT_COLD_BOOT;
 	}

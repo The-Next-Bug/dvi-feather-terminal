@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "ay8910.h"
+#include "chiptune.h"
 #include "drives.h"
 #include "palette.h"
 #include "tune.h"
@@ -17,49 +17,6 @@ bios_t setupflow_bios;
 static bios_board_t bios_board_info;
 
 static_assert(BIOS_ROWS == SCREEN_ROWS - 1, "the frame covers every row but the status line");
-
-// ---- the demo's tune. The Z80 is stopped while set-up is open, so it
-// borrows its chip, attached meanwhile in terminal mode, its stereo off (the
-// program's AY_STEREO_REG set aside); its registers are put back when the
-// demo ends or set-up closes.
-
-static tune_t tune;
-static uint8_t chip_saved[AY_STEREO_REG + 1];
-static bool chip_borrowed;
-
-static void play(uint8_t piece) {
-	const setupflow_config_t *c = setupflow.config;
-	if (!c->sound_present()) {
-		return;
-	}
-	if (!chip_borrowed) {
-		for (uint8_t r = 0; r <= AY_STEREO_REG; ++r) {
-			chip_saved[r] = c->sound_read(r);
-		}
-		c->sound_write(AY_STEREO_REG, 0);
-		c->sound_attach(true);
-		chip_borrowed = true;
-	}
-	tune_start(&tune, piece, c->sound_write, c->now());
-}
-
-static void give_chip_back(void) {
-	if (!chip_borrowed) {
-		return;
-	}
-	chip_borrowed = false;
-	for (uint8_t r = 0; r <= AY_STEREO_REG; ++r) {
-		setupflow.config->sound_write(r, chip_saved[r]);
-	}
-	setupflow.config->sound_attach(setupflow.machine != NULL);
-}
-
-// The tune over: the chip given back.
-static void tune_poll_end(void) {
-	if (chip_borrowed && !tune_poll(&tune, setupflow.config->now())) {
-		give_chip_back();
-	}
-}
 
 // ---- opening and closing
 
@@ -89,7 +46,7 @@ static void uncover(void) {
 
 void setupflow_init(const setupflow_config_t *config, const setupflow_machine_t *machine) {
 	setupflow = (setupflow_t){.config = config, .machine = machine};
-	chip_borrowed = false;
+	chiptune_stop();
 }
 
 // Open over the terminal as it is now: the rows above the status line saved.
@@ -172,7 +129,7 @@ static void leave(bool reset) {
 	screen_t *s = c->screen;
 	uncover();
 	s->cursor_visible = setupflow.saved_cursor;
-	give_chip_back(); // the demo's tune still sounding
+	chiptune_stop(); // the demo's tune still sounding
 	setupflow.active = setupflow.leave = false;
 	if (setupflow.machine) {
 		setupflow.machine->closed(reset);
@@ -210,14 +167,16 @@ static void open_demo(void) {
 	setupflow.panel = SETUPFLOW_DEMO;
 	setupflow.demo_over = false;
 	demo_draw();
-	if (setupflow.config->settings->sound_level != 0) {
-		play(TUNE_KOROBEINIKI);
+	const chip_io_t *chip = setupflow.config->settings->sound_level != 0 && bios_board_info.chip
+		? bios_board_info.chip() : NULL;
+	if (chip) {
+		chiptune_play(chip, TUNE_KOROBEINIKI); // in place of a chime still sounding
 	}
 }
 
 // Back to the frame as it was left.
 static void demo_end(void) {
-	give_chip_back();
+	chiptune_stop();
 	setupflow.demo_over = false;
 	term_set_columns(setupflow.config->term, setupflow.cols); // clears; the status line follows
 	cover_rows(0, BIOS_ROWS);
@@ -373,9 +332,9 @@ void setupflow_poll(void) {
 	if (!setupflow.active) {
 		return;
 	}
-	tune_poll_end();
 	const uint32_t now = setupflow.config->now();
 	if (setupflow.panel == SETUPFLOW_DEMO) {
+		chiptune_poll();
 		if (setupflow.demo_over) {
 			demo_end();
 		} else {

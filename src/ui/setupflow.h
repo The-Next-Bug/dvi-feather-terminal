@@ -70,13 +70,8 @@ typedef struct {
 	void (*restart)(void);  // restart the board; does not return there
 	// The demo screen at that width, what on its status line.
 	void (*demo)(unsigned cols, const char *what);
-	// The sound chip, for the demo's tune.
-	bool (*sound_present)(void);
-	void (*sound_attach)(bool on);
-	void (*sound_write)(uint8_t reg, uint8_t value);
-	uint8_t (*sound_read)(uint8_t reg);
 	// The set-up frame: the firmware's widgets, the board's hooks
-	// (bios_board.h), and what fills in the rest of bios_board_t: the
+	// (bios_board.h; its sound chip plays the demo's tune too), and what fills in the rest of bios_board_t: the
 	// hardware list, the firmware update,
 	// the keyboards and the stick.
 	const bios_config_t *bios;

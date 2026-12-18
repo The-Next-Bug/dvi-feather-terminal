@@ -1,3 +1,4 @@
+#include "ay8910.h"
 #include "harness.h"
 
 #include <errno.h>
@@ -296,18 +297,37 @@ static void clock_format(uint8_t clock, uint8_t seconds, uint8_t date) {
 	(void)date;
 }
 
-// The sound: the bell into the mixer, as the terminal's (terminal.c); the
-// keyview machine has no sound chip to chime on.
+// The sound: the bell and the sound chip into the mixer, as audio.c's.
 static mixer_t mix;
+static ay8910_t chip;
 
 static bool sound_dac(void) {
 	return profile.dac;
 }
 
-static void sound_levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted) {
-	(void)chip;
-	(void)stereo;
+static void sound_levels(uint8_t bell, uint8_t level, uint8_t stereo, bool fitted) {
 	mix.bell_amp = fitted ? (int16_t)(bell * 0x800) : 0;
+	mix.ay_gain = fitted ? (uint16_t)(level * 3276) : 0;
+	chip.stereo = stereo;
+}
+
+static bool chip_attach(bool on) {
+	const bool was = mix.ay != NULL;
+	mix.ay = on ? &chip : NULL;
+	return was;
+}
+
+static void chip_write(uint8_t reg, uint8_t value) {
+	ay_write(&chip, reg, value);
+}
+
+static uint8_t chip_read(uint8_t reg) {
+	return ay_read(&chip, reg);
+}
+
+static const chip_io_t *sound_chip(void) {
+	static const chip_io_t io = {.now = harness_ms, .attach = chip_attach, .write = chip_write, .read = chip_read};
+	return profile.dac ? &io : NULL;
 }
 
 static void sound_bell(void) {
@@ -491,7 +511,7 @@ static const bios_board_t host_bios = {
 	.colors = look_colors, .video_mode = look_video_mode, .video_mode_in_use = harness_display,
 	.status_line = look_status, .blank_after = look_blank,
 	.time = clock_now, .set_time = clock_set, .clock_chip = clock_chip, .clock_format = clock_format,
-	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell,
+	.dac = sound_dac, .levels = sound_levels, .bell = sound_bell, .chip = sound_chip,
 	.status_debug = look_debug, .usb_log = look_usb_log,
 	.managed_modem = line_modem, .rtscts = line_rtscts, .print_job = print_job,
 	.modem = fake_modem_state, .modem_join = fake_modem_join, .modem_reset = fake_modem_reset_it,
@@ -682,6 +702,9 @@ static void draw_status(void) {
 static void power_on(void) {
 	const bool new_board = !restarting;
 	running = restarting = false;
+	chiptune_stop(); // the last script's
+	ay_init(&chip, AY_CLOCK_RC2014, MIXER_RATE);
+	mix.ay = NULL;
 	on = true;
 	if (machine->program) {
 		mix.speaker = NULL;

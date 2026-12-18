@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "ay8910.h"
 #include "bios.h"
 #include "bios_widgets.h"
 #include "datetime.h"
@@ -29,6 +30,9 @@ static struct {
 	uint8_t bell, level, stereo;
 	bool fitted;
 	unsigned rings, chimes;
+	uint32_t ms;
+	bool attached;        // the sound chip heard
+	uint8_t regs[AY_STEREO_REG + 1];
 	uint8_t debug;
 	bool usb_log;
 	unsigned rows; // the hardware list's
@@ -69,8 +73,25 @@ static void hw_bell(void) {
 	++hw.rings;
 }
 
-static void hw_chime(void) {
-	++hw.chimes;
+// The sound chip: each chime starts with the mixer's register.
+static uint32_t chip_ms(void) {
+	return hw.ms;
+}
+static bool chip_attach(bool on) {
+	const bool was = hw.attached;
+	hw.attached = on;
+	return was;
+}
+static void chip_write(uint8_t reg, uint8_t value) {
+	hw.chimes += reg == AY_MIXER && value != 0;
+	hw.regs[reg] = value;
+}
+static uint8_t chip_read(uint8_t reg) {
+	return hw.regs[reg];
+}
+static const chip_io_t *hw_sound_chip(void) {
+	static const chip_io_t io = {chip_ms, chip_attach, chip_write, chip_read};
+	return &io;
 }
 
 static void hw_status(uint8_t line) {
@@ -127,7 +148,7 @@ static bool hw_stick(void) {
 static const bios_board_t full_board = {
 	.firmware = &test_firmware,
 	.time = hw_time, .set_time = hw_set_time, .clock_chip = hw_chip, .clock_format = hw_clock_format,
-	.dac = hw_dac, .levels = hw_levels, .bell = hw_bell, .chime = hw_chime,
+	.dac = hw_dac, .levels = hw_levels, .bell = hw_bell, .chip = hw_sound_chip,
 	.status_line = hw_status, .status_debug = hw_debug, .usb_log = hw_usb_log,
 	.hardware = hw_hardware, .keyboards = hw_keyboards, .stick = hw_stick,
 };
@@ -311,13 +332,23 @@ static void test_sound_rows(void) {
 	keys(DOWN LEFT); // Sound chip
 	CHECK_EQ(hw.level, 6);
 	CHECK_EQ(hw.chimes, 1u);
+	CHECK(hw.attached); // heard, with no machine on it
+	bios_poll(&b);
+	CHECK_EQ(hw.regs[AY_AMPLITUDE_A], AY_AMPLITUDE_ENVELOPE);
+	hw.ms += 9 * 80; // over: given back
+	bios_poll(&b);
+	CHECK(!hw.attached);
+	CHECK_EQ(hw.regs[AY_AMPLITUDE_A], 0);
 	keys(DOWN DOWN RIGHT); // Stereo
 	CHECK_EQ(hw.stereo, SETTINGS_STEREO_ABC);
 	CHECK_EQ(hw.chimes, 2u);
 	keys(UP UP LEFT LEFT LEFT LEFT LEFT LEFT); // the chip down to off: no chime at that
 	CHECK_EQ(hw.level, 0);
 	CHECK_EQ(hw.chimes, 7u); // 5 to 1, not 0
+	CHECK(hw.attached); // the last one still sounding: closing ends it
 	CHECK_EQ(keys(F10), BIOS_EVENT_CLOSE);
+	CHECK(!hw.attached);
+	CHECK_EQ(hw.regs[AY_AMPLITUDE_A], 0);
 	CHECK_EQ(bios_sound.bell, 4);
 	CHECK_EQ(bios_sound.chip, 0);
 	CHECK_EQ(bios_sound.stereo, SETTINGS_STEREO_ABC);

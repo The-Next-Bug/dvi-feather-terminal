@@ -387,3 +387,34 @@ key return
 run 100
 expect "DVI Feather Terminal on the host"
 absent "DVI Terminal set-up"
+
+# A new Bell level rings the bell, a new Sound chip level or Stereo plays the
+# chime (C5 E5 G5 C6); set-up left meanwhile ends it
+key f12
+key tab 2
+expect "Sound chip"
+key up 4
+expect "Bell"
+key right
+expect "[4]"
+tone 1000 100
+run 300
+silence 300
+key down
+key right
+expect "[8]"
+tone 523 100
+tone 659 200
+tone 784 200
+tone 1047 200
+run 700
+silence 300
+key down 2
+key right
+expect "[ABC]"
+tone 523 100
+key esc
+expect "Save the changes?"
+key n
+run 50
+silence 300

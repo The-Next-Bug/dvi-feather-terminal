@@ -253,7 +253,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   is reached by none of those.
 - Hot paths stay in SRAM: the Z80 core, machine.c's code, term, vtparse,
   raster, video, screen, sdcard, drives, serial, hcd_rp2040, the audio
-  IRQ and dvt_sound (rendered inside it).
+  IRQ and dvt_sound (rendered inside it; not its tunes).
 
 ### Persistent state (flash)
 
@@ -487,7 +487,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   program at runtime (no pioasm), 32 kHz, two DMA channels each reading a
   1 KB block as a ring (so interrupts off repeat a block rather than run
   through SRAM); `src/sound/` mixes the bell and the AY-3-8910 emulation
-  in the refill IRQ (SRAM, non-const tables).
+  in the refill IRQ (SRAM, non-const tables). `tune.c` and `chiptune.c`
+  (set-up's chime, the demo's tune, on the stopped machine's borrowed chip
+  through `bios_board_t.chip`) run from the main loop, cold.
 - **Speaker** (`src/sound/speaker.c`, bd c0e.9; SRAM code): a machine's
   output level with its time, as samples in a 32 ms ring between the main
   loop and that IRQ (same core, no locks); about 20 ms are kept, corrected
@@ -502,16 +504,16 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-18, the unused code gone, bd o62.12.7) | `__end__` | Headroom |
+| Build (2026-12-18, the tunes in flash, bd o62.15) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007dc98 | ~6.9 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e648 | ~4.4 KB (the tightest; bd o62.5.6) |
-| frankless | 0x2006a820 | ~84 KB |
+| pico2-dvi-sock | 0x2007d860 | ~7.9 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e210 | ~5.5 KB (the tightest; bd o62.5.6) |
+| frankless | 0x2006a028 | ~86 KB |
 
 (feather-rp2350-hstx sits with the Sock, the PSRAM Feathers far below; not
 rebuilt for this table.)
 
-That is the terminal; `trs80` ends at 0x20077cbc (Sock) to 0x2007ab48
+That is the terminal; `trs80` ends at 0x20077d10 (Sock) to 0x2007ab8c
 (frankless, with the WiFi modem), 19-30 KB below the limit with its 128 KB
 of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-18,
 bd o62.12.7). Its tightest is the frankless: check it after adding to it.

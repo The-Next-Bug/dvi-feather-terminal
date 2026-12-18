@@ -10,6 +10,7 @@
 #include "dvt_macros.h"
 #include "machine_tag.h"
 #include "settings.h"
+#include "tune.h"
 
 bios_sound_t bios_sound;
 static bios_sound_t opened;
@@ -84,9 +85,24 @@ static void apply(bios_t *b, const bios_widget_t *w) {
 	if (!quiet && ring && board->bell) {
 		board->bell();
 	}
-	if (!quiet && chime && board->chime) {
-		board->chime();
+	const chip_io_t *io = !quiet && chime && board->chip ? board->chip() : NULL;
+	if (io) {
+		chiptune_play(io, TUNE_CHIME); // at the new level and stereo
 	}
+}
+
+// The chime goes on from pass to pass, whatever tab shows.
+static bool poll(bios_t *b, const bios_widget_t *w) {
+	(void)b;
+	(void)w;
+	chiptune_poll();
+	return false;
+}
+
+static void closing(bios_t *b, const bios_widget_t *w) {
+	(void)b;
+	(void)w;
+	chiptune_stop(); // the machine goes on with its chip as it was
 }
 
 static void put_back(bios_t *b, const bios_widget_t *w) {
@@ -108,5 +124,7 @@ const bios_widget_t bios_sound_widget = {
 	.fixed = fixed,
 	.open = opening,
 	.apply = apply,
+	.poll = poll,
+	.close = closing,
 	.put_back = put_back,
 };

@@ -9,8 +9,6 @@
 #include "pico/stdlib.h"
 #include "hardware/watchdog.h"
 
-#include "audio.h"
-#include "bell.h"
 #include "bios_board.h"
 #include "bios_store.h"
 #include "cpmboot.h"
@@ -157,10 +155,6 @@ static const setupflow_config_t config = {
 	.show = show,
 	.restart = restart,
 	.demo = draw_demo,
-	.sound_present = bell_present,
-	.sound_attach = audio_attach_ay,
-	.sound_write = audio_ay_write,
-	.sound_read = audio_ay_read,
 	.bios = &terminal_bios,
 	.bios_board = &system_bios_board,
 	.hardware = hardware_row,

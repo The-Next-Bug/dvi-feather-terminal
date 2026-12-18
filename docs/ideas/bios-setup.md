@@ -763,7 +763,7 @@ Updated as each ticket lands.
 | Seconds | C | Clock | CLOCK 02 | o62.2.2 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 | Date (before the time) | C | Clock | CLOCK 03 | o62.2.2 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 | Bell | C (the TRS-80 has none) | Sound, Clock & Sound (boards with a DAC) | SOUND 01 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done; the chime is still NULL on the boards; the terminal: moved (o62.5.1, SET-UP's B) |
+| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done, with its chime (`src/sound/chiptune.c`); the terminal: moved (o62.5.1) |
 | Sound DAC | C | Sound | SOUND 03 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 | Stereo | C | Sound | SOUND 04 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 

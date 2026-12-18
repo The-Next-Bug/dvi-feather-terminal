@@ -33,8 +33,8 @@ uint32_t audio_busy_us(void);
 void audio_silence(void);
 
 // The AY on the Z80's ports: CP/M mode attaches it (rendered from then on;
-// detached it costs nothing). No-op without a DAC.
-void audio_attach_ay(bool on);
+// detached it costs nothing). No-op without a DAC. Whether it was before.
+bool audio_attach_ay(bool on);
 // Its registers, for the machine's sound_write/sound_read: without a DAC
 // writes are dropped and reads give 0xFF (no chip).
 void audio_ay_write(uint8_t reg, uint8_t value);

@@ -36,11 +36,10 @@ static void demo(unsigned cols, const char *what) {
 	screen_puts(&screen, 0, 0, what, PALETTE_TEXT, PALETTE_BACKGROUND);
 	(void)cols;
 }
-static bool present(void) {
-	return true;
-}
-static void attach(bool on) {
+static bool attach(bool on) {
+	const bool was = chip_attached;
 	chip_attached = on;
+	return was;
 }
 static void chip_write(uint8_t reg, uint8_t value) {
 	registers[reg] = value;
@@ -48,6 +47,11 @@ static void chip_write(uint8_t reg, uint8_t value) {
 static uint8_t chip_read(uint8_t reg) {
 	return registers[reg];
 }
+static const chip_io_t *chip(void) {
+	static const chip_io_t io = {clock_ms, attach, chip_write, chip_read};
+	return &io;
+}
+static const bios_board_t board = {.chip = chip};
 
 static bool shows(const char *want);
 
@@ -159,8 +163,7 @@ static const bios_config_t call_config = {.title = "Call a host", .widgets = cal
 
 static const setupflow_config_t config = {
 	.screen = &screen, .term = &term, .stash = &stash, .settings = &settings, .now = clock_ms, .show = nothing,
-	.restart = restart, .demo = demo, .sound_present = present, .sound_attach = attach,
-	.sound_write = chip_write, .sound_read = chip_read, .bios = &test_bios, .bios_closed = bios_closed,
+	.restart = restart, .demo = demo, .bios_board = &board, .bios = &test_bios, .bios_closed = bios_closed,
 	.clear_settings = clear_settings, .call = &call_config,
 };
 

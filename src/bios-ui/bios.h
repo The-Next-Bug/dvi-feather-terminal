@@ -53,6 +53,7 @@
 #include <stdint.h>
 
 #include "bios_keys.h"
+#include "chiptune.h"
 #include "firmware_id.h"
 #include "fwflow.h"
 #include "screen.h"
@@ -180,6 +181,8 @@ struct bios_widget {
 	bool (*poll)(bios_t *b, const bios_widget_t *w);
 	// Set-up opened: work is what is in use now.
 	void (*open)(bios_t *b, const bios_widget_t *w);
+	// Set-up is over, however it ended (saved, left, a restart).
+	void (*close)(bios_t *b, const bios_widget_t *w);
 	// A remark after a choice, list or text row's value, the row still
 	// changed as any (NULL or returning NULL: none): "Return tries it".
 	const char *(*note)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f);
@@ -261,7 +264,7 @@ typedef struct {
 	bool (*dac)(void);
 	void (*levels)(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted); // in use now
 	void (*bell)(void);  // ring the bell at its level
-	void (*chime)(void); // a few notes on the sound chip at its level and stereo
+	const chip_io_t *(*chip)(void); // the sound chip, for the chime; NULL or returning NULL: none is heard
 	// Whether the status line can show the debug line SETTINGS_STATUS_DEBUG*
 	// (NULL: none): the Display widget's Status line offers those it can.
 	bool (*status_debug)(uint8_t debug);
