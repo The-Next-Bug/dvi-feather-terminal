@@ -29,7 +29,7 @@ static void test_defaults(void) {
 	CHECK_EQ(s.sound_dac, 1);
 	CHECK_EQ(s.sound_stereo, SETTINGS_STEREO_MONO);
 	CHECK_EQ(s.flow, SETTINGS_FLOW_NONE);
-	CHECK_EQ(s.display, SETTINGS_DISPLAY_1024); // the build's default on the host
+	CHECK_EQ(s.display, SETTINGS_DISPLAY_800); // the build's default on the host
 	CHECK_EQ(s.printer, SETTINGS_PRINTER_OFF);
 	CHECK_EQ(s.printer_text, 1);
 	CHECK_EQ(s.printer_idle, SETTINGS_PRINTER_IDLE_DEFAULT);

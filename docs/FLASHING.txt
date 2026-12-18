@@ -27,8 +27,8 @@ longer supported.
 
    picotool also works: picotool load -x <target>/FIRMWARE.UF2
 
-3. Connect a DVI/HDMI monitor. The display runs at 1024x600 60 Hz; set-up
-   (F12) switches it to 800x600 (its Display tab), and asks to keep the new mode
+3. Connect a DVI/HDMI monitor. The display starts at 800x600 60 Hz; set-up
+   (F12) has other modes (its Display tab), and asks to keep a new one
    (without a key in 20 s, or after a power cycle, it goes back).
    The logo shows for 10 seconds, with the build id on the bottom line,
    then the terminal starts (at once if data arrives on the serial port,

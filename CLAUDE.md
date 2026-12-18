@@ -153,7 +153,7 @@ and docs the same way.
 ## Architecture Overview
 
 A VT100 serial terminal with DVI output on the RP2350 (RP2040 support was
-dropped: out of SRAM). 1024x600p60 (default), 800x600p60 or one of
+dropped: out of SRAM). 800x600p60 (default, bd n0u), 1024x600p60 or one of
 four PC/CEA modes by the Display setting; 80 or 132 columns (80 only in
 those four) x 24 rows plus a status line. A second mode
 turns the screen and keyboard into the console of a Z80 CP/M machine

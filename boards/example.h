@@ -84,8 +84,8 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 // 48 MHz, default 384000 (kHz). Lower for a board unstable at 384 MHz (the
 // Feathers: 336000).
 // #define BOARD_SYS_KHZ 384000
-// Optional: the board's video mode instead of 1024x600, as a CMake setting
-// (not a #define): pico_board_cmake_set(BOARD_DVI_MODE, 800x600).
+// Optional: the board's video mode instead of 800x600, as a CMake setting
+// (not a #define): pico_board_cmake_set(BOARD_DVI_MODE, 1024x600).
 
 // --- Terminal UART ---
 //

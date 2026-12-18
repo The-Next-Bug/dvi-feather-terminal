@@ -1,8 +1,9 @@
 # FAQ
 
 **My monitor shows nothing.**
-Wait out the 10-second logo; check the monitor takes 1024x600 at 60 Hz, or
-switch to 800x600 on [set-up](../platform/setup.md)'s Display tab (**F12**). See
+Wait out the 10-second logo; check the monitor takes 800x600 at 60 Hz, the
+mode a new board starts in; [set-up](../platform/setup.md)'s Display tab
+(**F12**) has the others. See
 [Troubleshooting](../platform/troubleshooting.md#no-picture).
 
 **Which TERM should the host use?**

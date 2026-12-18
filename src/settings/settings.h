@@ -182,7 +182,8 @@ typedef struct {
 
 // The DVI mode (video.c, hstx_dvi.c). Set-up's Display widget changes it at
 // once and keeps it only once a key was pressed in it (displayask.h). The
-// default is the build's DVI_MODE (SETTINGS_DISPLAY_DEFAULT).
+// default is the build's DVI_MODE (SETTINGS_DISPLAY_DEFAULT): 800x600, as
+// 1024x600 disturbs 2.4 GHz WiFi (user, 2026-12-15, bd n0u).
 #define SETTINGS_DISPLAY_800 0  // 800x600
 #define SETTINGS_DISPLAY_1024 1 // 1024x600
 // 2 is never a mode (the old records' "no change waiting").
@@ -192,7 +193,7 @@ typedef struct {
 #define SETTINGS_DISPLAY_720X480 5 // 59.94 Hz (480p)
 #define SETTINGS_DISPLAY_720X576 6 // 50 Hz (576p)
 #ifndef SETTINGS_DISPLAY_DEFAULT
-#define SETTINGS_DISPLAY_DEFAULT SETTINGS_DISPLAY_1024
+#define SETTINGS_DISPLAY_DEFAULT SETTINGS_DISPLAY_800
 #endif
 
 // A SETTINGS_DISPLAY_* mode's name, as SET-UP shows it: "1024x600".
