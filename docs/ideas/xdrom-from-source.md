@@ -1,0 +1,472 @@
+# XDROM, XROM and the XDROM Diagnostic — from source
+
+Status: plan, ready to implement (written 2026-12-18 from a research session;
+every fact below was verified then; updated the same day with the
+diagnostic-boot requirement, decision 4, and the misterblack1 first
+addition, decision 5). A clean session can start at the first addition with
+no other context. Read `CLAUDE.md` first and run `bd prime`.
+
+## What this is
+
+Recreate, from source, three pieces of TRS-80 Model 4 software the repo does
+not yet have as buildable sources:
+
+1. **XDROM v3.33** — Frank Durda, M.A.D. Software, released 1990-05-15. The
+   2 KB "ROM C" (3000H-37FFH) replacement for the gate-array Model 4/4D;
+   needs the Gen 2 ROM A (sum 8F46).
+2. **XROM v3.33** — same author and date; the non-gate-array Model 4
+   variant. Differs from XDROM in exactly 3 unreachable padding bytes.
+3. **XDROM Diagnostic 1.1** — (c) 1989 M.A.D. Software, version 1(1) of
+   1-Apr-89. A 2 KB program assembled to run at 3000H-37FFH, living hidden
+   at 3800H-3FFFH on the XDROM chip (a factory-test jumper flips A11 to
+   reach it).
+
+Deliverables (per the user's decisions below): full **14 KB machine images**
+— `MODEL4G2.ROM` (Gen 2), `XDROM.ROM`, `XROM.ROM`, and `XDROMDIAG.ROM`
+(the Diagnostic in ROM C, booting straight into the diagnostic) — built by
+the repo's own toolchain, verified byte-exact against checked-in reference
+data, and wired into the trs80 app the way `MODEL4.ROM`/`MODEL3.ROM` are;
+plus `DIAG4P.ROM`, the vendored GPL diagnostic (the simple first addition,
+below). Gen 1 stays the vendored `lib/trs80-roms/model4.rom` (now proven
+reproducible from the same data).
+
+## Decisions (user, 2026-12-18)
+
+1. **Image scope**: full 14 KB images; the ROM set includes the Gen 1 and
+   Gen 2 images plus the X/XDROM images. (User: "just more work, not work
+   that is different in kind.")
+2. **Verification**: checked-in reference data plus byte-exact tests, as
+   practical; reference Ira Goldklang's site (trs-80.com) in the
+   license/third-party docs.
+3. **Integration**: wire into the app — build the full 14 KB ROMs and
+   include them in the build and app as the other ROM files are loaded.
+4. **Diagnostic boot** (user, 2026-12-18, follow-up): "For the x/xd rom we
+   should also add a boot diagnostic mode or patch the roms to just
+   automatically boot in diagnostic mode." Resolved as the patched-image
+   route — and it turns out **no patching is needed**: the stock Gen 2 ROM
+   A already routes reset to 3015H and NMI to 3039H (the standard Model 4
+   ROM C entry points; see "How boot reaches ROM C" below), and the
+   Diagnostic is assembled to run at 3000H-37FFH with its cold start at
+   3015H and its NMI entry at 3039H. So `XDROMDIAG.ROM` is Gen 2 ROM A +
+   ROM B + the Diagnostic as ROM C, and it boots into the Diagnostic
+   as-is. An emulator-side "diagnostic mode" toggle (the factory jumper's
+   behaviour) is not needed; it stays a possible follow-up.
+5. **First addition** (user, 2026-12-18): "Add
+   https://github.com/misterblack1/trs80-diagnosticrom to the mix as a
+   simple first addition." → vendor that repo (GPL-2.0, ready-made, no
+   disassembly work) as the project's first work item and wire its Model
+   4P diagnostic in as a selectable boot ROM. It is a *different* ROM from
+   the M.A.D. XDROM Diagnostic 1.1 — both ship, side by side (see "The
+   first addition" under The plan).
+
+Defaults taken (not objected to): image file names `MODEL4G2.ROM`,
+`XDROM.ROM`, `XROM.ROM`, `XDROMDIAG.ROM`, `DIAG4P.ROM` (8.3, beside
+`MODEL4.ROM`/`MODEL3.ROM`); the vendored Gen 1/III files stay untouched;
+the 2 KB Diagnostic image stays a build artifact (what a real XDROM chip
+carries at offset 1800H-1FFFH) — the installed thing is the 14 KB
+`XDROMDIAG.ROM`.
+
+## Sources and provenance
+
+The disassembly data is from Ira Goldklang's www.trs-80.com; the first
+addition's diagnostic ROM comes from its own GitHub repo:
+
+| What | At |
+|---|---|
+| XDROM Diagnostic 1.1 disassembly | https://www.trs-80.com/sub-disassem-rom-xdrom.htm |
+| XROM v3.33 (m134 page, version selector) | https://www.trs-80.com/sub-disassem-rom-m134.htm?v=m4vXROM333 |
+| XDROM v3.33 (same page) | https://www.trs-80.com/sub-disassem-rom-m134.htm?v=m4vXDROM333 |
+| The misterblack1 diagnostic ROM (the first addition — GPL-2.0 source, not a disassembly) | https://github.com/misterblack1/trs80-diagnosticrom, commit 82f372b (2022-10-10) |
+
+The m134 page embeds the complete disassembly of every Model 4 ROM version
+(plus RAM-map rows) as a JavaScript array literal `const disassemblyDataRaw
+= [ ... ];` in its HTML — one fetch carries all versions. Original
+authorship: XDROM/XROM v3.33 Frank Durda (M.A.D. Software); the Diagnostic
+(c) 1989 M.A.D. Software; the Gen 2 ROM A/C and the ROM B portions are
+Tandy's and Microsoft's (the same vintage as the vendored `model4.rom`).
+
+## What is established (all verified 2026-12-18)
+
+### The image layout
+
+`TRS80_ROM_SIZE` is 0x3800 (`src/trs80/trs80.h`): a 14 KB image is
+
+- ROM A: 0000H-1FFFH (8 KB)
+- ROM B: 2000H-2FFFH (4 KB)
+- ROM C: 3000H-37FFH (2 KB)
+
+The trs80 app has one ROM slot at address 0 (`rom_slots` in
+`apps/trs80/model4.c`), so each image is a complete 14 KB file.
+
+### The checksums
+
+16-bit sums per region. The published C checksums of the standard ROMs
+exclude the printer pass-through bytes at 37E8H-37E9H (FF FF there;
+`trs80_memory.c` overwrites them with the printer status at reset — m134
+warns that dump/CRC methods need to account for them):
+
+| Image | A (0000-1FFF) | B (2000-2FFF) | C raw (3000-37FF) | C published |
+|---|---|---|---|---|
+| Gen 1 (m4v10; vendored `model4.rom`) | 9639 | 407C | 178F | 1591 |
+| Gen 2 (m4v20) | 8F46 | 407C | 4ABA | 48BC |
+| XDROM machine | 8F46 | 407C | 5C1A | 5C1A |
+| XROM machine | 8F46 | 407C | 5C1D | 5C1D |
+| Model III (vendored `model3.rom`) | 9639 | 407C | 30F6 | 2EF8 |
+
+Published = raw − 0x1FE for the three standard ROMs (the FF FF
+pass-through pair); the XDROM's published 5C1A/5C1D are the raw sums (its
+37E8H/37E9H are 00 00 on the chip). The A and B sums are raw over the whole
+region and match the published values directly.
+
+### The m134 disassembly data
+
+- Extract with the regex `const disassemblyDataRaw = \[(.*?)\n\t\];`
+  (`re.S`); every non-empty line inside is a JSON array (strip trailing
+  commas).
+- Row types (element [0]): `Q` code row, `R` data row (DEFB/DEFW/DEFM/DEFS),
+  `A`/`B`/`C`/`E` comment/section rows, `F` EQU row. Only Q/R carry bytes.
+- Positional fields (the page's FIELD_ORDER): Q/R are
+  `["x01","x02","x04","x05","x06","x07","x08","x11","x12","x13","x14","x15"]`.
+  Example R row:
+  `["R","4224H","Y","FF","DEFB FFH","","","","<comment>","CNTFLG","DEFB 0FFH","CONTROL KEY FLAG",4032]`
+  — [1] address with H suffix, [2] a flag, [3] space-separated hex byte
+  tokens (possibly elided with `...`), [4] the mnemonic/DEFB text, [-1] the
+  version bitmask.
+- The page's VERSION_BIT table: `m1v10:0, m1v11a:1, m1v11b:2, m1v12:3,
+  m1v13:4, m3v10:5, m3v20:6, m3v30:7, m3v31:8, m3vGerman:9, m4v10:10,
+  m4v20:11, m4vFrench:12, m4vGerman:13, m4vNetwork:14, m4v1AU:15, m4v2AU:17,
+  m4vXDROM333:19, m4vXROM333:20`.
+- Rows also cover RAM (4000H and up) — filter to 0000H-37FFH.
+
+### The reconstruction algorithm (verified)
+
+For a version bit B over a range:
+
+1. Take the Q/R rows whose mask has bit B set and whose address is in range.
+2. Parse row[3]'s hex tokens. Rows elided with `...` were skipped during
+   verification and still gave zero gaps in the ROM regions (every ROM row
+   is explicit) — but the extractor must expand them (the mnemonic text gives
+   the count, e.g. `DEFS 192`) or fail loudly.
+3. Rows whose mask equals B exactly are version-specific: collect them and
+   apply them last (they override).
+4. Other rows: first one wins (skip an address once filled).
+
+Results: zero gaps for all four 14 KB reconstructions, and **the Gen 1
+reconstruction is byte-identical to the vendored `lib/trs80-roms/model4.rom`**
+(0 differences over 14336 bytes) — proof the data is complete and accurate
+across the whole image, so Gen 2, XDROM and XROM are all fully
+reconstructable from it.
+
+### XDROM vs XROM
+
+Identical except the 3 unreachable padding spots below, each documented
+per-version by a row whose mask is exactly that version's bit:
+
+| Address | XDROM | XROM |
+|---|---|---|
+| 31A4H-31A5H | 28 0E | 01 27 |
+| 3527H-3528H | 54 72 | 7D 5B |
+| 37E7H | 04 | 03 |
+
+XDROM-only rows carry mask 524288 (bit 19), XROM-only rows 1048576 (bit 20);
+every other X/XD row shares mask 1572864 (both bits).
+
+### The XDROM chip, and the Diagnostic
+
+The XDROM is an 8 KB chip on the XDROM machine:
+
+- Chip 0000H-0FFFH → CPU 2000H-2FFFH: the ROM B code — verified
+  byte-identical to `model4.rom[2000:3000]` (0 differences).
+- Chip 1000H-17FFH → CPU 3000H-37FFH: the XDROM v3.33 code.
+- Chip 1800H-1FFFH → hidden at CPU 3800H-3FFFH: the XDROM Diagnostic,
+  reached via the factory-test jumper that flips A11.
+
+The XDROM needs the Gen 2 ROM A (8F46) — hence the full 14 KB XDROM.ROM
+image is Gen 2 ROM A + ROM B + the XDROM code.
+
+XDROM Diagnostic 1.1: (c) 1989 M.A.D. Software, version 1(1) of 1-Apr-89;
+assembled to run at 3000H-37FFH; two jumps from ROM A (reset `JP 3015H`, NMI
+`JP 3039H`); the last 145 bytes, 376FH-37FFH, are unprogrammed FFH; no
+published checksum — the xdrom.htm page documents every byte.
+
+### How boot reaches ROM C (the entry mechanism)
+
+Verified in the Gen 1 and Gen 2 reconstructions and in the m134 rows:
+
+- ROM A, both generations: 0000H = `DI / XOR A / JP 3015H` ("Go to the
+  Level II BASIC initialization routine" — the standard ROM C bootstrap
+  entry) and 0066H = `JP 3039H` ("JUMP to DOSIT at 3039H, the disk NMI
+  vector handler"). These are the only ROM A pieces the Diagnostic uses.
+- The standard ROM C's: Gen 2 C 3015H = `JP 3426H` ("Jump to 3426H for
+  Bootstrap"); 3039H = `IN A,(0E4H) / BIT 5,A / JP ...` (polling the NMI
+  latch, port E4H).
+- The XDROM code's: 3015H = `JP 309CH` (power-up INIT: interrupt mode 1,
+  the system stack from TSTK$ (407DH), the interrupt masks, the CRT
+  controller); 3039H = `JP 4049H` — DOSIT **in RAM**, the NMI service
+  vector, seeded from the INITR table by the power-up initialization (the
+  LDIR at 30D0H). The XDROM's NMI entry jumping into RAM is by design, not
+  a data error.
+- The Diagnostic's: cold start 3015H, NMI entry 3039H (`JP 3629H`, the FDC
+  end-of-sector-read handler). The xdrom page: "With the XDROM 3.33 code in
+  place those jumps reach its own 3015H and 3039H; with the Diagnostic in
+  place they reach its cold start 3015H and its NMI entry 3039H. Nothing
+  else of ROM A is used." Interrupts stay disabled for the whole program
+  (no EI); the only NMI it enables is the floppy controller's; it sets its
+  stack at 4000H-40FFH (top 4100H) — RAM in the emulator.
+
+Consequence: the Diagnostic as ROM C boots into itself through the stock
+Gen 2 ROM A with no patch anywhere. On the real XDROM machine the factory
+jumper maps the chip's 1800H-1FFFH into the 3000H-37FFH window to do the
+same thing; the image places the Diagnostic there directly. The same image
+serves the X and XD machines (it replaces all of ROM C, and both use the
+Gen 2 ROM A).
+
+## The plan
+
+### The first addition (do this first): misterblack1's diagnostic ROM
+
+A simple, ready-made addition before the disassembly work (user,
+2026-12-18, decision 5): https://github.com/misterblack1/trs80-diagnosticrom
+— GPL-2.0, by Dave Giller KI3V, Frank IZ8DWF and Adrian Black (commit
+82f372b, 2022-10-10). A modern community diagnostic boot ROM and March
+memory test, one image per machine, each within 2 KB (a 2716 EPROM):
+Model I/III (`trs80m13diag`, 1317 bytes), Model II (`trs80m2diag`, 2013)
+and Model 4P (`trs80m4pdiag`, 1308 — "only tested on a 4P ... expected to
+work on the model 4 and 4D as well (all GA and NGA models)"). **It is not
+the M.A.D. Software XDROM Diagnostic 1.1** — a different ROM by different
+authors; both ship side by side (`DIAG4P.ROM` here, `XDROMDIAG.ROM` from
+the work below).
+
+- **Vendor** as `lib/trs80-diagnosticrom/`: the LICENSE (GPL-2.0),
+  README.md, Makefile, os.mk, make.bat, spt.md, the three `.asm`/`.bin`/
+  `.hex` sets and `inc/`; plus our UPSTREAM.md (repo and commit, GPL-2.0,
+  the three authors, and the build note: upstream assembles with George
+  Phillips' `zmac`, which we do not vendor, so the upstream `.bin`s ship
+  as-is and the `.asm`s are there for reference and rebuilds). Skip
+  `documentation/` (17 MB of demo GIFs and board photos); UPSTREAM.md
+  links upstream instead.
+- **Wrap** the Model 4P image: `DIAG4P.ROM` (14336 bytes) =
+  `trs80m4pdiag.bin` (1308 bytes, `.org 0000h` — it is a boot ROM that
+  runs with no stack and no RAM at all) padded with FFH to 14 KB, built
+  in the CMake chain like the other ROMs and added to the `diskimg_gen.py`
+  entries; `known[]` gains `{"Model 4P Diag", TRS80_ROM_SIZE, <crc32>}`.
+  The M1/III and M2 images stay vendored but unwired (other machines).
+- **Test**: `DIAG4P.ROM` equals the vendored bin plus FF padding (and the
+  bin matches its `.hex`); boot smoke test — the CPU must execute from
+  0000H (DI / IM 1 / the E4H, ECH and F0H writes, then CRTC programming
+  through 88H/89H; the machine has all of those ports — E4H is its NMI
+  latch, 88H/89H its CRTC, F0H the FDC). Expect the screen output to stay
+  invisible and the beeps inaudible in the emulator: the diagnostic writes
+  its text to VBASE 3C00H (where our map puts the Model III's video; the
+  Model 4's video pages are at F800H, `trs80_memory.c`) and beeps through
+  a speaker the TRS-80 app has none of. That is the upstream YMMV, not a
+  byte error; verify execution by trace, and the real payoff is on a bench
+  with a 2716/2732 (the user's side).
+- **Docs**: a `docs/THIRD-PARTY.md` row (GPL-2.0; the text is already
+  packaged — `scripts/package.sh` copies `docs/licenses/GPL-2.0.txt`),
+  the guide's licenses page, and a line on the ROM-set guide page.
+
+### 0. Tracking
+
+Created 2026-12-18: epic **dvi-feather-terminal-v0z** "TRS-80: XDROM, XROM
+and the Diagnostic, from source" (P3, sibling of dvi-feather-terminal-9cf
+"LS-DOS built from source, and patched" and the TRS-80 machine epic k3o),
+with the children below —
+
+| Issue | What | Depends on |
+|---|---|---|
+| v0z.1 (P2) | the first addition above, misterblack1's diagnostic ROM | — (do first) |
+| v0z.2 | step 1, the reference data and the extractor | — |
+| v0z.3 | step 2, the assembly sources | v0z.2 |
+| v0z.4 | step 3, the build | v0z.3 |
+| v0z.5 | step 4, the byte-exact tests | v0z.4 |
+| v0z.6 | step 5, the app integration | v0z.5 |
+| v0z.7 (P4) | step 6, the docs | v0z.6 |
+
+Conservative git policy: no commits or pushes unless asked.
+
+### 1. Reference data and the extractor (`src/trs80/roms/reference/`)
+
+- Fetch the m134 page and the xdrom.htm page (shortcuts: the research
+  session's fetches are cached at
+  `/home/jules/.local/share/opencode/tool-output/tool_28a6f379a0015noW4dYfQg1z7l`
+  (m134 HTML) and `.../tool_28a6e8e5a001wF7Pd65t3xsJ8J` (the Diagnostic
+  page) — they may not persist; the URLs are canonical).
+- `extract.py`: parse `disassemblyDataRaw`, filter to the four versions
+  (m4v10, m4v20, m4vXDROM333, m4vXROM333), apply the reconstruction
+  algorithm, and write the reference images: `m4v10.rom`, `m4v20.rom`,
+  `xdrom333.rom`, `xrom333.rom` (14336 bytes each), plus `xdromdiag.rom`
+  (2048 bytes) from the xdrom.htm page; the `XDROMDIAG.ROM` reference is
+  the Gen 2 image with `xdromdiag.rom` in place of its ROM C (bytes
+  3000H-37FFH). That page is a text disassembly,
+  not JSON: parse address lines, instruction lines with trailing hex,
+  DEFB/DEFM data rows and range rows carefully — an earlier quick parser
+  missed some row formats. Verify full coverage of 3000H-37FFH, the FF tail
+  at 376FH-37FFH, and the entry jumps at 3015H/3039H.
+- Check in the reference rows trimmed to address + bytes only (not the
+  site's comments), per version, plus the images; every file's header
+  credits trs-80.com / Ira Goldklang and the original authors. Follow the
+  `lib/lsdos-src/` precedent (UPSTREAM.md plus a NOTICE-style attribution)
+  and record the takedown policy the way `lib/trs80-roms/UPSTREAM.md` does.
+- Gate: the m4v10 extraction equals the vendored `model4.rom` byte for byte;
+  the four images match the checksum table above.
+
+### 2. The assembly sources (`src/trs80/roms/`)
+
+Annotated Z80 sources that assemble to the reference bytes, with the
+byte-exact test as the gate. Recommended approach: mechanically emit a
+baseline `.asm` from the reference rows (guaranteed correct), then
+hand-annotate and structure it (labels, routine headers, EQU names from the
+disassembly's labels); re-run the byte test after every edit.
+
+- `rom-b.asm` — ROM B (ORG 2000H), shared by every image (407C).
+- `rom-a-gen1.asm` — optional but recommended: Gen 1 ROM A (ORG 0000H,
+  9639); building it and matching the vendored `model4.rom` end to end
+  exercises the whole pipeline. (Gen 1 otherwise stays vendored.)
+- `rom-a-gen2.asm` — Gen 2 ROM A (8F46). Differs from Gen 1 in about 100
+  rows (recheck when transcribing).
+- `rom-c-gen2.asm` — Gen 2 ROM C (raw 4ABA / published 48BC).
+- `xrom.asm` — the XDROM/XROM code (ORG 3000H); the 3 differing padding
+  spots behind an `IF XDROM` conditional; two wrappers define the symbol
+  (`-DXDROM=1` — z80asm supports `-d<symbol>[=<expr>]`; verify IF/ELSE/ENDIF
+  with `-d`/SET symbols early; fallback: two small wrapper `.asm` files that
+  INCLUDE the common part).
+- `xdrom-diag.asm` — the Diagnostic 1.1 (ORG 3000H, the run address; the
+  header documents chip offset 1800H-1FFFH and the jumper).
+- Image sources that INCLUDE the parts at their ORGs (14 KB each: A+B+C
+  contiguous, no gaps): `image-model4g2.asm` (Gen 2 A + B + C),
+  `image-xdrom.asm` (Gen 2 A + B + XDROM code), `image-xrom.asm` (Gen 2
+  A + B + XROM code), and `image-xdromdiag.asm` (Gen 2 A + B + the
+  Diagnostic — boots straight into the diagnostic; no patching, the stock
+  ROM A entries deliver the CPU to its cold start, see above).
+- Every file header: provenance (the three URLs, the authors, the dates, the
+  checksums), derivation notes, and a pointer to `docs/THIRD-PARTY.md`.
+
+### 3. The build (`src/trs80/roms/build.sh`)
+
+Model on `src/machine/cpm/build.sh`: build `lib/z80pack/z80asm` with the host
+CC (`"${CC:-cc}" -O2 -w -o ... lib/z80pack/z80asm/*.c`), assemble each image
+with a listing, check for `^0 error(s)`, and **fail unless the checksums come
+out exact** (gate on the table above, documenting the pass-through-byte
+convention). Notes:
+
+- Do not pass z80asm's `-8` flag: it selects the 8080 instruction set
+  (`instrset(INSTR_8080)`); these are Z80 sources. The cpm build.sh defaults
+  to `-8 -x` for its 8080-mnemonic BIOS sources.
+- Check the flag set against the assembler's usage output (cpm uses
+  `-fb -sn -p0 -l<lis> -o<bin>`; confirm what `-x` does).
+- z80asm supports ORG, DEFB, DEFW, DEFM, DEFS, EQU, SET, IF/ELSE/ENDIF,
+  INCLUDE, MACRO/ENDM, REPT, IRP/IRPC, .PHASE/.DEPHASE.
+- Wire into CMake the way cpm's build.sh is wired (`src/disks/diskimg.cmake`
+  runs it — read that file for the pattern); outputs land in the build dir.
+
+### 4. Tests
+
+Extend `test/` (`scripts/test.sh` = cmake -S test + ctest) with a test that:
+
+- runs the extraction and checks the reference images against the checksum
+  table and the Gen 1 vendored cross-check;
+- byte-compares every built image against its reference;
+- checks the 3 diff bytes per variant, the sizes (14336 / 2048), and the
+  Diagnostic facts (FF tail at 376FH-37FFH, entries at 3015H/3039H).
+
+Follow the existing test style (`test/test_trs80.c`, `test/test_romfile.c`;
+`test/trs80_rom.py` is a Python ROM-builder example).
+
+### 5. App integration
+
+- `src/trs80/CMakeLists.txt`: add `MODEL4G2.ROM=`, `XDROM.ROM=`,
+  `XROM.ROM=`, `XDROMDIAG.ROM=` to the `diskimg_gen.py` command (beside the
+  `MODEL4.ROM=`/`MODEL3.ROM=` entries, ~line 67) and to DEPENDS; they ride
+  compressed in `trs80.uf2` and install to `/TRS80/` with the disks (the
+  Drives panel's I), loadable from the card through the existing single ROM
+  slot.
+- `apps/trs80/model4.c`: add `known[]` entries — `{"Model 4 Gen 2",
+  TRS80_ROM_SIZE, <crc32>}`, `{"XDROM 3.33", ...}`, `{"XROM 3.33", ...}`,
+  `{"XDROM Diagnostic", ...}` (CRC-32 of the built images, computed after
+  the build, test-verified). Keep `write_sets()` writing MODEL4.ROM (the
+  Gen 1 default); the new ROMs are chosen through the ROM slot UI.
+- Boot-smoke-test each new image in the emulator: `XDROMDIAG.ROM` must come
+  up in the Diagnostic itself (its cold start at 3015H, then its menu); if
+  XDROM misbehaves, investigate before assuming the bytes are wrong — they
+  are proven exact against the reference. (What the XDROM changes
+  functionally is not yet studied; hardware checks are the user's.)
+
+### 6. Docs
+
+- `docs/THIRD-PARTY.md`: a new entry — the reference disassembly data and
+  the derived sources, from trs-80.com (Ira Goldklang), original authors
+  Durda/M.A.D. Software and Tandy/Microsoft; the "Vintage software"
+  takedown policy applies (the issue link), following the `lib/lsdos-src` /
+  `lib/misosys` precedent.
+- `docs/guide/src/hacking/licenses.md`: the matching entry.
+- A guide page under `docs/guide/src/trs80/` for the ROM set (what each
+  image is, how to load it); mention it in the storage/settings guide if
+  user-visible.
+- `CLAUDE.md`'s TRS-80 section: a pointer to the new sources dir and images.
+
+## Acceptance criteria
+
+1. `scripts/test.sh` passes, including the new byte-exact tests.
+2. The built `MODEL4G2.ROM`/`XDROM.ROM`/`XROM.ROM` are byte-identical to
+   the reference extractions; checksums: Gen 2 8F46/407C/48BC (published
+   convention), XDROM 8F46/407C/5C1A, XROM 8F46/407C/5C1D.
+3. Gen 1 cross-check: the m4v10 extraction equals the vendored
+   `model4.rom` (and, if built, the Gen 1 source build equals it too).
+4. `XDROMDIAG.ROM`: 14336 bytes, byte-identical to the Gen 2 A + B +
+   Diagnostic reference; the 2 KB Diagnostic artifact has the FF tail at
+   376FH-37FFH and its entries at 3015H/3039H; booting `XDROMDIAG.ROM`
+   lands in the Diagnostic's cold start and shows its menu.
+5. App: the new ROMs appear in the built-in set, install to `/TRS80/`, are
+   selectable, and boot (smoke test).
+6. `scripts/build.sh` (TARGET=pico2-dvi-sock) and `scripts/lint.sh` pass.
+7. Docs updated with the Goldklang attribution; bd issues closed; no
+   commit/push unless asked.
+8. First addition (done first): `lib/trs80-diagnosticrom/` vendored with
+   its UPSTREAM.md; `DIAG4P.ROM` builds (the 1308-byte bin + FF padding,
+   14336 bytes), is listed in `known[]`, installs and is selectable; the
+   boot smoke test shows the CPU executing the diagnostic; the
+   THIRD-PARTY.md row carries the GPL-2.0 attribution.
+
+## Risks, and things to check first
+
+- z80asm's flag set and `-d` symbol behaviour with IF — verify on a toy
+  source before transcribing 14 KB.
+- The Diagnostic page's text formats (the earlier quick parser had gaps).
+- Elided `...` byte rows: none in the ROM regions (verified), but fail
+  loudly if one appears.
+- Whether the emulator runs XDROM correctly (not yet studied; the bytes are
+  proven).
+- The reference data is copyrighted disassembly from trs-80.com — checked in
+  per the user's decision, with attribution and the takedown policy; trimmed
+  to address + bytes to limit the surface.
+- Transcribing Gen 2's ROM A (~8 KB) is the biggest chunk; mechanical
+  emission first, annotation after.
+- The Diagnostic running cleanly in the emulator is untested: it keeps
+  interrupts off (no EI), uses the FDC's NMI (0066H → 3039H → 3629H, port
+  E4H) and its stack at 4000H-40FFH (RAM here); check the xdrom page's
+  memory map for what else it touches (the screen?) when wiring the smoke
+  test.
+- The Diagnostic image is the same for the X and XD machines (one image);
+  smoke-test it on both.
+- The 4P diagnostic in the emulator: its VBASE (3C00H) is not where our
+  Model 4 map puts video (F800H) and the TRS-80 app has no speaker, so
+  expect no visible output and no beeps in the emulator — verify
+  execution by trace instead; upstream tested it on a 4P only.
+
+## Pointers
+
+- Saved fetches (may not persist), under
+  `/home/jules/.local/share/opencode/tool-output/`:
+  `tool_28a6f379a0015noW4dYfQg1z7l` (the m134 HTML, ~16.4k lines),
+  `tool_28a6e8e5a001wF7Pd65t3xsJ8J` (the Diagnostic page).
+- Precedents: bd epic dvi-feather-terminal-9cf and `lib/lsdos-src/`
+  (sources, NOTICE, UPSTREAM.md); `src/machine/cpm/build.sh` and
+  `src/disks/diskimg.cmake`; `lib/trs80-roms/UPSTREAM.md`.
+- Key files: `src/trs80/trs80.h` (TRS80_ROM_SIZE), `apps/trs80/model4.c`
+  (rom_slots, known[], write_sets), `src/trs80/CMakeLists.txt`
+  (diskimg_gen.py), `src/trs80/trs80_memory.c` (the 37E8H-37E9H printer
+  bytes, VIDEO_III 3C00H / VIDEO_4 F800H), `test/` and `scripts/test.sh`.
+- The first addition's upstream: https://github.com/misterblack1/trs80-diagnosticrom
+  (commit 82f372b, 2022-10-10; cloned at /tmp/opencode/trs80-diagnosticrom
+  during planning — ephemeral, re-clone it).
