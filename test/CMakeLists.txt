@@ -258,6 +258,16 @@ add_test(NAME diag4p
 add_test(NAME romref
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_romref.py
     ${CMAKE_CURRENT_LIST_DIR}/../src/trs80/roms/reference)
+# The Model 4 ROM set as the build makes it (bd v0z.4): the romset test
+# (bd v0z.5) byte-compares the four images against the reference images;
+# the harness's smoke tests (bd v0z.6) boot them too, so the harness
+# depends on the src build's trs80_romset target and the default build
+# makes them.
+add_dependencies(harness_lib trs80_romset)
+add_test(NAME romset
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_romset.py
+    ${CMAKE_BINARY_DIR}/src/trs80/roms
+    ${CMAKE_CURRENT_LIST_DIR}/../src/trs80/roms/reference)
 # The CPU exercisers (minutes): test_cpu is always built, optimized and
 # without the sanitizers (they make it ten times slower), and run only with
 # -DCPU_TESTS=ON (scripts/test.sh: CPU_TESTS=1). Its own copies of the

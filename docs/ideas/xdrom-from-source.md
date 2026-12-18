@@ -490,6 +490,26 @@ Extend `test/` (`scripts/test.sh` = cmake -S test + ctest) with a test that:
 Follow the existing test style (`test/test_trs80.c`, `test/test_romfile.c`;
 `test/trs80_rom.py` is a Python ROM-builder example).
 
+  Done 2026-12-18 (bd v0z.5). The first bullet is the `romref` test (bd
+  v0z.2, `test/test_romref.py`): it runs `extract.py` in its hermetic mode
+  — the checked-in rows rebuild the checked-in images, and the published
+  checksums, the Gen 1 cross-check against the vendored `model4.rom`, the
+  XDROM/XROM diff bytes and the Diagnostic's facts all pass. The second
+  and third bullets are the new `romset` test (`test/test_romset.py`): it
+  byte-compares the four images the build made (the build's
+  `src/trs80/roms/`, from v0z.4's build.sh) against the references — every
+  image 14336 bytes; `MODEL4G2.ROM` == `m4v20.rom`, `XDROM.ROM` ==
+  `xdrom333.rom`, `XROM.ROM` == `xrom333.rom`, `XDROMDIAG.ROM` ==
+  `xdromdiag-full.rom` — and keeps the invariants honest: all four share
+  the Gen 2's ROM A and B (the first 12 KB), XDROM and XROM differ at
+  exactly the three padding spots with the table's values, and
+  `XDROMDIAG.ROM`'s ROM C is the 2 KB Diagnostic (`reference/xdromdiag.rom`,
+  2048 bytes) at its run addresses, with its cold start (3015H), NMI entry
+  (3039H) and FF tail (from 376FH). Wired into `test/CMakeLists.txt`
+  beside `romref`; the harness depends on the src build's `trs80_romset`
+  target, so the default build makes the images (the v0z.6 smoke tests
+  boot them). Full suite: 81/81.
+
 ### 5. App integration
 
 - `src/trs80/CMakeLists.txt`: add `MODEL4G2.ROM=`, `XDROM.ROM=`,
