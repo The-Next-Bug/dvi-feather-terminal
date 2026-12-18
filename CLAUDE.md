@@ -220,7 +220,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   -> in CP/M mode the Z80 through the runner (below), by default free
   running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big
   scratch arrays are static. (Scratch Y below it is empty, so 4 KB before
-  it hits anything; main + a panel drawn from the main loop take ~2.5 KB,
+  it hits anything; main + set-up drawn from the main loop take ~2.5 KB,
   installing disks from it ~3 KB.)
 - Video modes have IDs (`src/video/video_mode.h`), all in the Display
   setting (and hstx_test's keys 1-6, gfxtest's M): 640x480, 720x400,
@@ -239,7 +239,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   setup assumes clk_sys <= 150 MHz.
 - Cold code is the exception: `ld/section_copy_to_ram_rodata.incl` keeps
   whole objects' .text/.rodata in flash, run through XIP at 50 MHz after
-  `nvflash_retime()` (FatFs, parts of TinyUSB, the UI panels,
+  `nvflash_retime()` (FatFs, parts of TinyUSB, set-up and the rest of src/ui,
   settings, status.c, telnet, the modem code, ...). A program's own cold
   objects go in `apps/<name>/ld/program_cold.incl`. Patterns name
   `*libdvt_<name>.a:<file>.c.o`; one that places nothing (a renamed file)
@@ -271,8 +271,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   such a board starts as a new one (store empty: `bios_unsaved`, set-up
   first). Pairs 0-2 stay reserved, never reused; Clear all still erases
   them, as part of its one erase over every pair (no code of their own).
-  `settings_t`'s order is free now; `settings_fields[]` follows it (indexed
-  by `offsetof`: labels and choices for set-up's fixed rows and the Display
+  `settings_t`'s order is free now; `settings_fields[]` is indexed by it (by
+  `offsetof`), filled only for set-up's fixed rows and Display's
   names). Display value 2 is never a mode (the old `display_was` none).
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
@@ -502,19 +502,19 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-17, the old records no longer read, bd o62.12.4) | `__end__` | Headroom |
+| Build (2026-12-18, the unused code gone, bd o62.12.7) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007dd40 | ~6.7 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e6f0 | ~4.3 KB (the tightest; bd o62.5.6) |
-| frankless | 0x2006a838 | ~84 KB |
+| pico2-dvi-sock | 0x2007dc98 | ~6.9 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e648 | ~4.4 KB (the tightest; bd o62.5.6) |
+| frankless | 0x2006a820 | ~84 KB |
 
 (feather-rp2350-hstx sits with the Sock, the PSRAM Feathers far below; not
 rebuilt for this table.)
 
-That is the terminal; `trs80` ends at 0x20078194 (Sock) to 0x2007b044
-(frankless, with the WiFi modem), 18-30 KB below the limit with its 128 KB
-of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-17,
-bd o62.12.4). Its tightest is the frankless: check it after adding to it.
+That is the terminal; `trs80` ends at 0x20077cbc (Sock) to 0x2007ab48
+(frankless, with the WiFi modem), 19-30 KB below the limit with its 128 KB
+of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-18,
+bd o62.12.7). Its tightest is the frankless: check it after adding to it.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

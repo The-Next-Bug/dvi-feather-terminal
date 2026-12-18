@@ -12,7 +12,6 @@ shot trs80-no-roms
 key b
 # Nothing saved on a new board: set-up says so
 expect "No settings saved yet"
-shot trs80-setup-first
 key tab 4
 key end
 key return

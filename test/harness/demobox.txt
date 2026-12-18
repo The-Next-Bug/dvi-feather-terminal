@@ -8,12 +8,10 @@ disk A ONE 160
 disk HD0 DISK 5MB
 
 expect "The machine starts in 10 s."
-shot demobox-start
 key return
 expect "The machine cannot start without its ROMs."
 expect " B  set-up: its Storage tab installs the disks and ROMs, picks and copies ROMs"
 absent " M  "
-shot demobox-no-rom
 
 # The ROMs, from a stick put in now, on set-up's Storage tab (nothing is
 # saved on a new board: it says so)
@@ -35,7 +33,6 @@ key right
 expect "On the stick             [BOX11.ROM"
 key return
 expect "Copied BOX11.ROM to /DEMOBOX on the card."
-shot demobox-copy
 key right
 expect "On the stick             [OPTION.ROM"
 key return
@@ -75,7 +72,6 @@ key tab
 key tab
 key tab
 expect "Reset the machine"
-shot demobox-setup
 key return
 expect "Done: the machine resets when set-up closes."
 key esc
