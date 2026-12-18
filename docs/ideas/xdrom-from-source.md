@@ -384,6 +384,50 @@ disassembly's labels); re-run the byte test after every edit.
 - Every file header: provenance (the three URLs, the authors, the dates, the
   checksums), derivation notes, and a pointer to `docs/THIRD-PARTY.md`.
 
+  Done 2026-12-18 (bd v0z.3). What landed: the six parts and the four image
+  sources above, in `src/trs80/roms/`, mechanically emitted from the
+  reference rows by a one-shot tool (`/tmp/opencode/emit_asm.py` — ephemeral,
+  not checked in; the rows are the source of truth and the sources are the
+  checked-in product). Deviations and findings from the sketch:
+
+  - The sources are emitted as-is, not hand-annotated: every code row keeps
+    the site's disassembly text, normalised for z80asm (a letter-leading hex
+    gets a leading zero, `F0H` -> `0F0H`, or it assembles as a symbol and
+    yields 00; the redundant `A,` of CP/OR/XOR/SUB/AND is dropped; the
+    site's `JP HL` becomes `JP (HL)`), and every data row is emitted from
+    the row's bytes, never its text — byte-exactness by construction.
+    Labels/EQU names were not added; the site's text is the annotation, and
+    hand-annotation stays a possible follow-up gated by the byte test.
+  - The site splits one instruction across two rows in every A-region
+    version (`LD BC,043EH` as 0AEE: 01 + 0AEF: 3E 04). The emitter runs a
+    z80asm oracle over every code row (each row assembled on its own, under
+    its own ORG, and compared to the row's bytes); those two rows per part
+    go out as DEFB with the site's text as a comment. That is the only
+    fragment case in the whole set — the B, C, XDROM/XROM and Diagnostic
+    regions are all clean.
+  - `rom-b.asm` ORGs at 2001H: byte 2000H (2D) is the second byte of the
+    `CP 2DH` at 1FFFH, which lives in the ROM A source — the only straddle
+    in the set (the B|C boundary at 2FFF/3000 is clean).
+  - The `IF XDROM` conditional works with `-dXDROM=1`/`-dXDROM=0` (verified
+    on a toy source before transcribing, as the risks section asks); the
+    three padding spots are the only version-specific rows, and they are
+    plain DEFB data rows.
+  - `rom-a-gen1.asm` assembles to the vendored `model4.rom`'s first 8 KB
+    plus the straddling byte at 2000H — the pipeline cross-check the sketch
+    asks for. (The rows-m4v10 data covers the full 14 KB and equals the
+    vendored ROM — v0z.2's gate; Gen 1 itself stays vendored, so no
+    Gen 1 image source is emitted.)
+
+  Verification (ad hoc here; the formal test is v0z.5): every part
+  assembles with 0 errors, and all four images — `image-model4g2.asm`,
+  `image-xdrom.asm` (`-dXDROM=1`), `image-xrom.asm` (`-dXDROM=0`),
+  `image-xdromdiag.asm` — are byte-identical to their references
+  (`reference/m4v20.rom`, `xdrom333.rom`, `xrom333.rom`,
+  `xdromdiag-full.rom`). v0z.4's build assembles them the same way:
+  `z80asm -fb -sn -p0 [-dXDROM=n] -o<bin> image-*.asm` (no `-8`, no `-x`),
+  run from `src/trs80/roms/` — INCLUDE names are relative to the working
+  directory.
+
 ### 3. The build (`src/trs80/roms/build.sh`)
 
 Model on `src/machine/cpm/build.sh`: build `lib/z80pack/z80asm` with the host
