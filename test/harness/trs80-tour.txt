@@ -1,0 +1,136 @@
+# A tour of the TRS-80's set-up (bd o62.8.7): every tab and sub-pane, its rows
+# and a picture of each, on the frankless, which has every part. What the
+# rows do is tested by trs80.txt, -line, -install and -update, the platform's
+# by keyview*.txt. Leaves without saving.
+machine trs80
+board frankless
+card model4.rom=MODEL4.ROM
+disk 1 WORK 40x1
+
+key return
+# Nothing saved on a new board: set-up opens before the machine starts
+expect "No settings saved yet"
+expect "TRS-80 set-up"
+
+# Main
+expect " Main "
+expect "Firmware"
+expect "Date and time"
+expect "CPU"
+expect "RTC"
+shot trs80-tour-main
+
+# Display: 720x400 is not offered (too low for 80x24)
+key tab
+expect "Display mode"
+expect "Colors"
+expect "Palette"
+expect "Blank after"
+expect "Status line"
+absent "720x400"
+shot trs80-tour-display
+
+# Clock & Sound
+key tab
+expect " Clock & Sound "
+expect "Date"
+expect "Kept by"
+expect "Status line clock"
+expect "Seconds"
+expect "Status line shows"
+expect "Bell"
+expect "Sound chip"
+expect "Sound DAC"
+shot trs80-tour-clock
+
+# Line: the WiFi modem's rows and its network
+key tab
+expect " Line "
+expect "Use                      [RS-232 (ports E8h-EBh)]"
+key right
+expect "Modem                    [managed]"
+shot trs80-tour-line
+key down 2
+key return
+expect "Join the network"
+expect "Reset the modem"
+expect "Modem defaults"
+expect "Update its firmware"
+shot trs80-tour-network
+key esc
+key home
+key left
+expect "Mode                     [serial port]"
+
+# Storage: the drives, the ROM, the sub-panes
+key tab
+expect " Storage "
+expect "Set                      [no sets]"
+expect "Drive 0                  [none]"
+expect "Drive 1                  [WORK]"
+expect "Drive 3                  [none]"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "Save as new set"
+shot trs80-tour-storage
+key end
+key return
+expect "Install the built-in disks"
+expect "Format the card"
+expect "Look at the card again"
+shot trs80-tour-card
+key esc
+key up
+key return
+expect "On the stick             - (no USB stick)"
+shot trs80-tour-stick
+key esc
+key up
+key return
+expect "Disk                     [WORK] in 1"
+expect "Rename to"
+expect "Delete it"
+expect "Write protection"
+expect "New blank disk"
+shot trs80-tour-disks
+key esc
+
+# Machine: the Model 4's own
+key tab
+expect "TRS-80 Model 4"
+expect "Picture"
+expect "Z80 speed"
+expect "Keyboard page"
+expect "Reset the machine"
+expect "Cold boot"
+shot trs80-tour-machine
+
+# Diagnostics, and the hardware found with the machine's rows
+key tab
+expect " Diagnostics "
+expect "USB log"
+shot trs80-tour-diag
+key down
+key return
+expect "Board"
+shot trs80-tour-hardware
+key esc
+
+# Exit, and the firmware update's sub-pane
+key tab
+expect "Save changes and exit"
+expect "Discard changes and exit"
+expect "Load defaults"
+expect "Restart the board"
+expect "Clear all saved settings"
+expect "Update the firmware"
+shot trs80-tour-exit
+key end
+key return
+expect "Firmware update"
+shot trs80-tour-firmware
+key esc
+
+# Nothing was changed: it closes without a question, and the machine starts
+key esc
+absent "TRS-80 set-up"
+wait "Cass ?" 3000
