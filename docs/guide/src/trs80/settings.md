@@ -5,7 +5,8 @@ screen every firmware on the board has: tabs across the top, the rows on
 the left, help for the selected row on the right.
 
 **F12** (or **Pause**) opens it over the machine's screen, as does **B** on
-the start screen while a ROM is missing. The machine stands still while it
+the start screen, also while a ROM is missing (the machine starts when it
+closes). The machine stands still while it
 is open, and goes on where it was after **Esc** (or **F12** again).
 
 Sources: `apps/trs80/model4_bios.c` (the Machine tab and the line's uses),

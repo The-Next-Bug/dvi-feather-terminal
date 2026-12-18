@@ -239,7 +239,7 @@ typedef struct {
 	const firmware_id_t *firmware; // the one running (NULL: not known)
 	// The firmware update (w_firmware.c), NULL: none. Its show is the
 	// widget's own.
-	const fwpanel_platform_t *update;
+	const fwflow_platform_t *update;
 	// Put the screen on the display now, during long work in a poll (NULL:
 	// the main loop does).
 	void (*show)(void);

@@ -236,13 +236,6 @@ static void demo_tick(uint32_t now_ms) {
 
 // ---- the frame and the call window, from the main loop
 
-// The firmware update's show (bios_board_t.update's, the widget draws).
-void setupflow_show_firmware(const fwpanel_t *p) {
-	(void)p;
-	bios_draw(&setupflow_bios);
-	setupflow.config->show();
-}
-
 unsigned setupflow_columns(const settings_t *s) {
 	const unsigned max = settings_display_only_80(s->display) ? 80 : 132;
 	unsigned cols = settings_columns(s);

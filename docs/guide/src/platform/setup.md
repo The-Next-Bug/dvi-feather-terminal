@@ -8,7 +8,7 @@ right, as a PC's BIOS set-up has it.
   settings ([what the terminal has on it](../terminal/setup.md)); its
   **F11** in terminal mode opens a call window drawn the same way.
 - the **TRS-80**: **F12** ([what it has on it](../trs80/settings.md)), or
-  **B** on the start screen while a ROM is missing.
+  **B** on the start screen, whatever is missing.
 
 ![Set-up's Display tab](../images/generated/trs80-setup-display.png)
 

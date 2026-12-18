@@ -235,8 +235,9 @@ not on the card, the machine does not start: a screen says what is
 missing, and which versions of it are known, with their sizes and CRC-32s.
 (A slot that may be empty is, if only its default file is missing.) **C** or **Return**
 there looks at the card again, **B** opens set-up (its Storage tab picks
-and copies ROMs), **U** is the
-firmware update and **R** restarts the board. Once started, the machine
+and copies ROMs, its Exit tab has the firmware update) and **R** restarts the
+board. The start screen before it has **B** too, so an update needs neither
+card nor ROM. Once started, the machine
 no longer needs the ROM files: a card changed later may lack them.
 
 The machine stands still while set-up is open: the program
@@ -293,12 +294,12 @@ which writes `build/frankless/keyview.uf2`. To put it on the board, copy it to t
 a USB stick as `FIRMWARE.UF2` and use set-up's **Update the firmware**
 (Exit tab), or use BOOTSEL.
 
-It starts with a screen for 10 seconds: U there installs `FIRMWARE.UF2`
-from the SD card or a USB stick, as set-up's update does; any other key starts
-keyview at once. That is the way back to the terminal without a PC: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
-restart and press U. The bottom line says how many keyboards it sees and
-whether a stick is mounted, so U is seen before the time runs out; N or
-Esc in the update goes back to the start screen, its countdown restarted.
+It starts with a screen for 10 seconds: **B** there opens set-up, whose Exit
+tab installs `FIRMWARE.UF2` from the SD card or a USB stick; any other key
+starts keyview at once, as leaving set-up does. That is the way back to the
+terminal without a PC: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`, restart and
+press B. The bottom line says how many keyboards it sees and whether a stick
+is mounted, under set-up opened from there too.
 If the last run ended in a crash, its report is shown there too. Under
 that is the hardware found: the board, the chip, the PSRAM, the display mode
 and, around a machine with disks, its card and drives.
@@ -346,7 +347,7 @@ lists it, in a sub-pane that Up and Down scroll) and
 **Exit** (save, discard, defaults,
 restart the board, clear all saved settings (every firmware's, the old
 records too, then a restart), and **Update the firmware**: the update as a
-sub-pane, the same as the start screen's U); the platform's widgets are
+sub-pane); the platform's widgets are
 added to it one by one. **F10** writes keyview's settings to flash, to the
 settings record every firmware shares (pair 3); it
 starts with them, its display mode too. Until the first save it starts with
@@ -361,7 +362,7 @@ its modifiers, at once or after a hold, whether the guest sees it too, or
 none). How else set-up opens, at start or by the guest, is up to the
 program.
 
-The start screen, what opens set-up and the firmware update are the platform's
+The start screen and what opens set-up are the platform's
 shell (`src/ui/shell.c`, with the board behind it in
 `src/system/shell_board.c`), which keyview and gfxtest share and any
 program with a guest can use: the program gives its titles, the guest's
@@ -412,8 +413,8 @@ not start in it; set-up's Display row keeps one for good, for every
 firmware. The pages are scaled to fit each mode, and the text is 80 columns
 of Terminus 8x16 in the 640 and 720 wide ones.
 
-It starts as keyview does: a start screen for 10 seconds whose U installs
-`FIRMWARE.UF2` (the way back to the terminal), and **Ctrl+Alt+Del** held for
+It starts as keyview does: a start screen for 10 seconds whose **B** opens
+set-up (the way back to the terminal is the update on its Exit tab), and **Ctrl+Alt+Del** held for
 2 seconds on the pages opens [set-up](../platform/setup.md) with the
 platform's tabs (no Line, Storage or Machine tab: it has no serial line,
 disks or settings of its own), drawn as text rows over the picture. Its

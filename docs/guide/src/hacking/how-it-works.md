@@ -113,7 +113,7 @@ reused; clearing all saved settings erases them with the shared one.
 
 Every program's image holds its name, version and board
 (`src/settings/firmware_id.h`, filled in by `apps/firmware_id.c`). The
-firmware update finds it while it checks a UF2 file, and the panel shows it
+firmware update finds it while it checks a UF2 file, and set-up shows it
 beside the running one's.
 
 ## The USB host

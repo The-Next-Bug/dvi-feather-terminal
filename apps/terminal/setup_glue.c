@@ -79,7 +79,7 @@ void fw_unmount(bool commit) {
 	}
 }
 
-static const fwpanel_platform_t firmware = {
+static const fwflow_platform_t firmware = {
 	.mount = fw_mount,
 	.stick = fw_stick,
 	.check = fwupdate_check,
@@ -87,7 +87,6 @@ static const fwpanel_platform_t firmware = {
 	.stage = fwupdate_stage,
 	.unmount = fw_unmount,
 	.commit = fwupdate_commit,
-	.show = setupflow_show_firmware,
 };
 
 // ---- the rest of the board

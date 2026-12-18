@@ -59,8 +59,8 @@ typedef struct {
 
 // The firmware update while its pane is open: one at a time.
 typedef struct {
-	fwpanel_t flow;
-	fwpanel_platform_t plat; // the board's, shown through the frame
+	fwflow_t flow;
+	fwflow_platform_t plat; // the board's, shown through the frame
 	bios_t *bios;
 	bool open, work;
 	char question[80];
@@ -68,8 +68,8 @@ typedef struct {
 
 // fwflow.c's staging progress callback context.
 typedef struct {
-	fwpanel_t *p;
-	const fwpanel_platform_t *plat;
-} fwpanel_progress_t;
+	fwflow_t *p;
+	const fwflow_platform_t *plat;
+} fwflow_progress_t;
 
 #endif

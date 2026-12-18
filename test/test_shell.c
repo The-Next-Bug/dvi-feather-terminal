@@ -13,7 +13,7 @@
 #include "diskio_ram.h"
 #include "dvt_macros.h"
 #include "ff.h"
-#include "fwpanel.h"
+#include "fwflow.h"
 #include "scratch.h"
 #include "shell.h"
 #include "test.h"
@@ -55,7 +55,7 @@ static void make_card(bool disks) {
 		CHECK_EQ(drives_create("C", HARD, buf, sizeof buf, NULL, NULL), DRIVES_OK);
 	}
 	FIL f;
-	CHECK_EQ(f_open(&f, FWPANEL_FILE, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	CHECK_EQ(f_open(&f, FWFLOW_FILE, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
 	CHECK_EQ(f_close(&f), FR_OK);
 	CHECK_EQ(f_unmount(""), FR_OK);
 }
@@ -656,13 +656,22 @@ static void test_start_update(void) {
 	make_card(true);
 	card_in = true;
 	start(&machine);
-	type("u");
-	CHECK_EQ(mode, SHELL_UPDATE);
+	type("b");
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK_EQ(covered_rows, 0); // no guest to cover
+	CHECK(diskcard_mounted() && shown("keyboards 1") && !shown("It starts in"));
+	clock_ms += 2 * SHELL_START_MS; // no countdown under it
+	keyboards = 2;
+	mode = shell_poll();
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(shown("keyboards 2"));
+	update_pane();
 	CHECK(shown("pc v1"));
-	type("n");
-	CHECK_EQ(mode, SHELL_START);
-	CHECK(diskcard_mounted());
-	key(RETURN);
+	key(ESC);
+	CHECK_EQ(starts, 0);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST); // left: the guest starts
+	CHECK_EQ(starts, 1);
 	CHECK(strcmp(a_at_start, "DOS") == 0);
 
 	// No card while the machine runs: the update says so, and a card put in
@@ -686,7 +695,7 @@ static void test_start_update(void) {
 }
 
 // What was found, on the start screen: a machine's card is looked at once
-// that has been seen, and again for the update and the start.
+// that has been seen, and again for set-up and the start.
 static void test_start_hardware(void) {
 	make_card(true);
 	card_in = true;
@@ -704,17 +713,15 @@ static void test_start_hardware(void) {
 	CHECK(shown("none found (GP4-7)") && shown("none mounted"));
 	make_card(true); // put in now
 	card_in = true;
-	type("u");
-	CHECK_EQ(mode, SHELL_UPDATE);
-	CHECK(shown("pc v1"));
-	type("n");
-	CHECK(shown("A: DOS"));
-	key(RETURN);
+	type("b");
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK(strcmp(a_at_start, "DOS") == 0);
 }
 
-// The logo first, over the start screen: its time, or a key; U under it is
-// the update. Where it does not fit, the start screen at once.
+// The logo first, over the start screen: its time, or a key; B under it is
+// set-up. Where it does not fit, the start screen at once.
 static void test_logo(void) {
 	make_card(true);
 	card_in = true;
@@ -722,13 +729,13 @@ static void test_logo(void) {
 	logos = 0;
 	start(&machine);
 	CHECK(logo_on && logos == 1);
-	CHECK(shown("U: update the firmware") && shown("It starts in 10 s."));
+	CHECK(shown("B: set-up") && shown("It starts in 10 s."));
 	clock_ms += SHELL_LOGO_MS - 1;
 	mode = shell_poll();
 	CHECK(logo_on);
 	clock_ms += 1;
 	mode = shell_poll();
-	CHECK(!logo_on && !shown("U: update the firmware"));
+	CHECK(!logo_on && !shown("B: set-up"));
 	CHECK_EQ(mode, SHELL_START);
 	clock_ms += SHELL_START_MS - SHELL_LOGO_MS;
 	mode = shell_poll();
@@ -745,18 +752,18 @@ static void test_logo(void) {
 	key(RETURN);
 	CHECK_EQ(mode, SHELL_GUEST);
 
-	// U is the update; back from it, the start screen.
+	// B is set-up; back from it, the guest.
 	start(&machine);
-	type("u");
+	type("b");
 	CHECK(!logo_on);
-	CHECK_EQ(mode, SHELL_UPDATE);
-	type("n");
-	CHECK_EQ(mode, SHELL_START);
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK(logo_on == false && logos == 1 + 1 + 1);
 
 	logo_fits = false;
 	start(&machine);
-	CHECK(!logo_on && !shown("U: update the firmware") && shown("It starts in 10 s."));
+	CHECK(!logo_on && !shown("B: set-up") && shown("It starts in 10 s."));
 	with_logo = false;
 }
 
@@ -797,10 +804,12 @@ static void test_machine_roms(void) {
 	CHECK_EQ(starts, 0);
 
 	// The update from here, and back.
-	type("u");
-	CHECK_EQ(mode, SHELL_UPDATE);
+	type("b");
+	update_pane();
 	CHECK(shown("pc v1") && !shown("The BIOS"));
-	type("n");
+	key(ESC);
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
 	CHECK_EQ(mode, SHELL_ROMS);
 	CHECK(shown("The BIOS: /PC/BIOS.ROM"));
 
@@ -816,6 +825,24 @@ static void test_machine_roms(void) {
 	CHECK(!shown("cannot start"));
 	hold_escape();
 	CHECK_EQ(mode, SHELL_BIOS);
+
+	// Cold booted with one gone, it stands still until that is there again,
+	// set-up from there or not.
+	CHECK_EQ(f_unlink("/PC/BIOS.ROM"), FR_OK);
+	setup_row(3);
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK_EQ(cold_boots, 0);
+	type("b");
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_ROMS);
+	diskcard_unmount();
+	put("/PC/BIOS.ROM", bios[1], sizeof bios[1]);
+	type("c");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(cold_boots, 1);
+	CHECK_EQ(starts, 1);
+	hold_escape();
 
 	// Running, it needs them no more.
 	diskio_ram_free();

@@ -19,7 +19,7 @@ set(DVT_WARNING_OPTIONS -Werror)
 # The tests cover the WiFi modem's code (a firmware option, WIFI_MODEM).
 add_compile_definitions(WIFI_MODEM=1)
 # Test-only functions that need a library's internals (raster_glyph_row,
-# fwpanel_path, ...): a firmware build calling one fails to compile.
+# ...): a firmware build calling one fails to compile.
 add_compile_definitions(DVT_TESTING=1)
 add_subdirectory(../src src)
 
@@ -201,6 +201,9 @@ add_test(NAME harness_trs80 COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/tr
 # Set-up's firmware update at 640x480 (bd o62.14), the harness's files for its
 # stand-in UF2s.
 add_test(NAME harness_trs80_update COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-update.txt
+  ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
+# The update from the start screen and the ROMs' screen, with nothing but a stick.
+add_test(NAME harness_start_update COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/start-update.txt
   ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 # Its Line tab (bd o62.8.4): the RS-232 port and the printer.
 add_test(NAME harness_trs80_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-line.txt ${CMAKE_BINARY_DIR}/harness-out)

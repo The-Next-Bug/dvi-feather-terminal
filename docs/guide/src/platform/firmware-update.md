@@ -2,9 +2,10 @@
 
 Every firmware can install a new one from an SD card or a USB stick,
 without a PC: a newer version of itself, or another firmware for the board.
+[Set-up](setup.md) is where, in all of them.
 
-Sources: `src/bios-ui/fwflow.c` (the steps), `src/ui/fwpanel.c` (the
-panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
+Sources: `src/bios-ui/fwflow.c` (the steps), `src/bios-ui/w_firmware.c` (its
+rows in set-up),
 `src/settings/uf2.c` (checking the file), `src/platform/fwupdate.c`
 (installing it).
 
@@ -14,14 +15,15 @@ panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
 2. Put the card or stick in. The stick is the one the status line shows as
    `USB`.
 3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab: **F12**
-   opens it, in the terminal in either mode (in terminal mode the card is
-   mounted only for the update) and in the TRS-80, whose start screen has the
-   update on **U** too. With
-   `FIRMWARE.UF2` on both, **S** or **U** picks which to install.
+   opens set-up, in the terminal in either mode (in terminal mode the card is
+   mounted only for the update) and in the TRS-80, whose start screens open it
+   with **B**, so an update needs no card, ROM or saved settings there. With
+   `FIRMWARE.UF2` on both, it asks which to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a
    bootable image that fits), shows its size, which firmware and version it
    is beside the one running (a long name, version or board on the line
-   under the row's name), and how long reading took, and asks. **Y** then:
+   under the row's name), and how long reading took. **Install it and restart**
+   asks, and **Y** then:
    1. writes the image to the upper half of the flash, beside the running
       firmware, and reads it back (the progress bar). Any problem up to
       here leaves the board as it was;
@@ -38,7 +40,7 @@ Storage tab](setup.md#the-storage-tab); for the Z80 CP/M machine see
 
 ## Changing to another firmware
 
-The same panel installs any firmware for the board, not only a newer
+The same rows install any firmware for the board, not only a newer
 terminal: the [TRS-80](../trs80/overview.md), released beside it in
 `dvi-trs80-<version>.zip`, and the project's own
 [test programs](../hacking/building.md#gfxtest). When the file holds
@@ -51,19 +53,19 @@ own update brings the terminal back the same way, with the terminal's
 
 It also warns, but leaves the choice to you:
 
-- `Made for another board`: the file was built for another board, whose
+- `Not made for this board`: the file was built for another board, whose
   pins may differ.
-- `It cannot update itself`: the program has no such panel (`hstx_test`).
+- `It cannot update itself`: the program has no set-up (`hstx_test`).
   Only BOOTSEL and a PC bring another firmware back from it.
 
 Files from before this was added (v0.19 and older) do not say what they
-are; the panel shows them as `an older build`.
+are; set-up shows them as `an older build`.
 
 ## After an update
 
 A full power cycle after an update (unplug the board, plug it back in) is
 recommended: the USB host (keyboard, sticks) has been seen not working
-after the update's restart until the power was cycled. The panel says so
+after the update's restart until the power was cycled. Set-up says so
 while it installs.
 
 If the power fails during step 3 the board will not start: flash it over

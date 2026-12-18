@@ -20,7 +20,7 @@
 #   DISKIMG_DIR     the CP/M disk images made by scripts/disks.sh (its
 #                   generated/): compiled in instead of made here (CI)
 #   SDCARD          a mounted SD card: each program's card copy (the
-#                   terminal's FIRMWARE.UF2, for SET-UP's U: update the
+#                   terminal's FIRMWARE.UF2, for set-up to update the
 #                   firmware from the card) is copied to its root
 set -euo pipefail
 

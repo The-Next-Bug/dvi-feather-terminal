@@ -1,0 +1,42 @@
+# The firmware update where nothing else is there (bd o62.12.6): no card, no
+# ROM, nothing saved, a USB stick with FIRMWARE.UF2. B on the start screen,
+# then on the ROMs' screen, opens set-up, whose Exit tab finds it and installs
+# it; the start screen's countdown does not run under it.
+machine trs80
+stick FWSAME.UF2=FIRMWARE.UF2
+
+expect "The machine starts in 10 s."
+expect "B  set-up: its Exit tab installs FIRMWARE.UF2"
+expect "USB stick mounted"
+shot start-screen
+key b
+expect "TRS-80 set-up"
+expect "No settings saved yet"
+expect "USB stick mounted"
+key shift+tab
+key up
+key return
+expect "Firmware update"
+expect "on the USB stick"
+expect "Install it and restart"
+run 20000
+expect "Firmware update"
+shot start-update
+key esc
+key esc
+
+# Left: the machine is to start, and its ROMs are missing
+absent "TRS-80 set-up"
+expect "The machine cannot start without its ROMs."
+expect " B  set-up"
+expect "its Exit tab updates the firmware"
+key b
+key shift+tab
+key up
+key return
+expect "on the USB stick"
+key return
+expect "and restart? Y / N"
+key y
+run 100
+expect "The machine starts in 10 s."

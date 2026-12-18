@@ -18,11 +18,10 @@
 //
 // The pages are the guest in the platform's shell (shell.h, bd c0e.3.4),
 // as keyview's event list is: their keys (1-9, Left/Right, Space), a
-// start screen whose U installs FIRMWARE.UF2 (the way back to the
-// terminal without a PC), and on the pages Ctrl+Alt+Del held for 2 s for
+// start screen whose B opens set-up, and on the pages Ctrl+Alt+Del held for 2 s for
 // set-up (bios-ui's frame, bd o62.11): the platform's widgets, saved in the
-// settings store every firmware shares, the update and a restart on its Exit
-// tab. Set-up is text rows over the picture.
+// settings store every firmware shares, the update (the way back to the
+// terminal without a PC) and a restart on its Exit tab. Set-up is text rows over the picture.
 #include <stdio.h>
 #include <string.h>
 
@@ -52,7 +51,7 @@
 #define COLS 80
 #define STATUS_ROW SHELL_STATUS_ROW
 // The text rows over the picture: the status line, and the rows set-up
-// or the firmware panel use while open (the picture shows around them).
+// uses while open.
 #define ROWS_STATUS (1u << STATUS_ROW)
 #define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 

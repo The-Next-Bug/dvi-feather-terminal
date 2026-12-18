@@ -3,7 +3,7 @@
 The machine has four floppy drives, 0 to 3. Their disks are DMK image
 files in `/TRS80` on the SD card, which [set-up's Storage
 tab](../platform/setup.md#the-storage-tab) puts in and takes out: **F12**,
-then Tab to Storage (or **B** on the start screen while a ROM is missing).
+then Tab to Storage (or **B** on the start screen).
 
 Sources: `apps/trs80/model4.c` (the drives and the built-in disks),
 `src/trs80/wd1793.c` (the disk controller), `src/disks/` (the images),

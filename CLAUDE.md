@@ -183,9 +183,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   for build.sh, which runs `scripts/check_sram_only.py` on each program.
 - Programs: `apps/terminal/` (the firmware: `main.c` start-up and main
   loop, `*_glue.c` connecting libraries to the platform, `terminal.h`),
-  `apps/keyview/` (key events on screen; its start screen's U is a way
-  back to the terminal; not packaged), `apps/gfxtest/` (guest video
-  test pages, src/gfx's composers; also starts with U for an update; not
+  `apps/keyview/` (key events on screen; not packaged), `apps/gfxtest/` (guest video
+  test pages, src/gfx's composers; not
   packaged), `apps/trs80/` (the TRS-80: LDOS and LS-DOS boot; packaged on
   its own, bd k3o.11.2), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
   reset; `demobox.c` is portable and tested; not packaged),
@@ -290,12 +289,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   EBh if a read-back matches. Callers silence the audio first
   (`audio_silence`).
 - Firmware identity (`src/settings/firmware_id.h`, bd c0e.2): every image
-  carries name, version, board; uf2.c finds it, fwpanel shows it and says
+  carries name, version, board; uf2.c finds it, set-up shows it and says
   when the file is another firmware or for another board. Never change its
   layout or rename a program. A guest's own settings: a section of the
   store (its tag in `machine_tag.h`).
-- Firmware update (SET-UP's U, `src/ui/fwpanel.c` over `src/bios-ui/fwflow.c`,
-  bios-ui's `w_firmware.c`, `src/platform/fwupdate.c`):
+- Firmware update (only set-up's Exit tab, bd o62.12.6: bios-ui's
+  `w_firmware.c` over `fwflow.c`, `src/platform/fwupdate.c`):
   FIRMWARE.UF2 from the card or a stick is checked (`src/settings/uf2.c`),
   staged, CRC-verified, left on the card for the next board (user,
   2026-12-15: no FIRMWARE.OLD rename), then copied over the image
@@ -321,8 +320,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Keys**: `hidkeys` (boot report -> key events) -> `vtkeys` (bytes,
   repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
   mode); `keyroute` splits events between a guest and its set-up (keyview's
-  Ctrl+Alt+Del held 2 s). Set-up and the box left (fwpanel) share the key decoder (bios-ui's `bios_keys.c`,
-  `bios_keys_*`); the boxes also `src/ui/panel.c`'s row drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
+  Ctrl+Alt+Del held 2 s). Their key decoder is bios-ui's `bios_keys.c`; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
   asks (the shell's keys), Tab to a host. The rules for set-up screens
   (flash written only by the frame's save) are at the top of `bios.h`.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
@@ -406,8 +404,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   after closing with `bios_after`, and sets carry `ROM.<SLOT>=` lines
   (drivecfg keeps lines whose key has a dot).
 - **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3, .6; portable, the board in
-  `src/system/shell_board.c`): start screen, set-up and update around a
-  guest program. With a `shell_machine_t` it owns the card: mounted before
+  `src/system/shell_board.c`): start screen and set-up around a
+  guest program. **B** on the start screen and on the ROMs' opens set-up
+  whatever is missing (card, ROM, saved settings), so an update is always
+  possible; closed there, the guest starts. With a `shell_machine_t` it owns the card: mounted before
   the guest starts, let go only before an update's commit or a restart;
   its ROMs are loaded then, and it does not start without those it needs
   (`SHELL_ROMS`).

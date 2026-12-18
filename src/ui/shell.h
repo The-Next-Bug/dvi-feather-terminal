@@ -6,17 +6,19 @@
 // pages, an emulated machine) has the keyboard most of the time.
 //   - At start, the program's logo if it has one (logo), for the first
 //     SHELL_LOGO_MS, then a screen for the rest of SHELL_START_MS, the boot
-//     window: U, under the logo too, or there
-//     installs FIRMWARE.UF2 from the SD card or a USB stick (the firmware
-//     panel, fwpanel.c), the way back to the terminal without a PC; any
+//     window: B, under the logo too, or there opens the program's set-up
+//     (bios.h, bd o62.1), whatever is missing: no card, no ROM, nothing
+//     saved. Its Exit tab installs FIRMWARE.UF2 from the SD card or a USB
+//     stick, the way back to the terminal without a PC, and the only place
+//     that does (bd o62.12.6); closed, the guest starts. Any
 //     other key, or the time running out, starts the
 //     guest. Under that the hardware found, with a machine's card and
 //     drives. The status line counts keyboards and says whether a stick is
-//     mounted, so U is seen in time; a crash report the last run ended
+//     mounted, under such a set-up too; a crash report the last run ended
 //     with is shown.
 //   - While the guest runs, its escape (Ctrl+Alt+Del held for 2 s,
-//     KEYROUTE_ESCAPE_DEFAULT) opens the program's set-up (bios.h, bd
-//     o62.1) over every row but the status line, the guest standing still;
+//     KEYROUTE_ESCAPE_DEFAULT) opens set-up
+//     over every row but the status line, the guest standing still;
 //     closed, it goes back to the guest. Its Exit tab's restart is the
 //     shell's.
 // The keys go to the guest or to the shell (keyroute.c): the shell's
@@ -34,13 +36,13 @@
 // (w_storage.h: bios_storage_widget in the program's set-up, given the
 // machine's disks here). The boards
 // cannot notice another card by themselves: the Storage tab's "Look at the
-// card again" does, and without drives the update does when it is opened.
+// card again" does, and the update where there are no drives or before the start.
 //
 // A machine whose ROMs the user has to supply (romslots.h, bd c0e.10.3,
 // c0e.10.6) starts only once the files of those it needs are on the card, in
 // the drives' directory. Until then a screen says what is missing; C or
 // Return there looks at the card again, B opens set-up (its Storage tab picks
-// and copies ROMs), U is the update and R the restart. ROMs once loaded stay
+// and copies ROMs, its Exit tab has the update) and R is the restart. ROMs once loaded stay
 // otherwise: a card changed later needs none.
 //
 // A program may have a page of its own (shell_page_t), such as the TRS-80's
@@ -71,7 +73,6 @@
 #define SHELL_START_COUNT_ROW 6
 #define SHELL_START_CRASH_ROW 7 // and the row below it
 #define SHELL_START_HARDWARE_ROW 10 // what was found, to above the status line
-#define SHELL_FW_TOP 8 // the firmware panel's box, to above the status line
 
 // The board, as the shell sees it.
 typedef struct {
@@ -84,7 +85,7 @@ typedef struct {
 	void (*show)(screen_t *s); // show the screen now, during long work
 	void (*busy)(void);        // called during long work (the hang check)
 	void (*restart)(void);     // restart the board; does not return there
-	// The firmware update, as fwpanel_platform_t's.
+	// Set-up's firmware update, as fwflow_platform_t's.
 	const firmware_id_t *firmware;
 	bool (*check)(const char *path, firmware_id_t *id, char *info, size_t n);
 	bool (*stage)(const char *path, void (*progress)(void *ctx, uint32_t done, uint32_t total), void *ctx,
@@ -158,7 +159,7 @@ typedef struct {
 	const shell_page_t *page; // what its set-up's bios_page shows; NULL: none
 	// Its logo at the start (bd k3o.23; NULL: none), over every row above the
 	// status line while the start screen is drawn under it, until
-	// SHELL_LOGO_MS are over or a key: U is the update, as on that screen,
+	// SHELL_LOGO_MS are over or a key: B is set-up, as on that screen,
 	// another key only takes the logo off. Shown from the first shell_poll
 	// (the program's video has started); false: it cannot be (an output too
 	// low for it), and the start screen shows at once. logo_end takes it off.
@@ -177,12 +178,11 @@ typedef struct {
 } shell_config_t;
 
 typedef enum {
-	SHELL_START,  // the start screen: U or the countdown
+	SHELL_START,  // the start screen: B or the countdown
 	SHELL_ROMS,   // a ROM is missing: the machine does not run
-	SHELL_UPDATE, // the firmware panel
 	SHELL_PAGE,   // the program's page, over set-up
 	SHELL_GUEST,  // the guest has the keys
-	SHELL_BIOS,   // the set-up frame over the guest
+	SHELL_BIOS,   // the set-up frame, over the guest or before it starts
 } shell_mode_t;
 
 // Set up the key routes (the shell's side first) and show the start
@@ -193,7 +193,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform);
 void shell_usb_key(void *ctx, const key_event_t *ev);
 
 // Each main-loop pass: the escape's hold, the shell side's keys and the
-// start screen, set-up and the panel; a machine's written data flushed to the
+// start screen and set-up; a machine's written data flushed to the
 // card (drives_poll). Returns what has the keys now.
 shell_mode_t shell_poll(void);
 

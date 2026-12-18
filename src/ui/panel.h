@@ -1,8 +1,7 @@
 #ifndef PANEL_H
 #define PANEL_H
 
-// What the boxes drawn over the screen share (bd 3fc.3): the firmware
-// update's box (fwpanel.c), the shell's menu and the hardware list.
+// What the boxes drawn over the screen share (bd 3fc.3): the hardware list.
 // Portable C, host-tested through them and test_panel.
 //
 // The key decoder is bios-ui's (bios_keys.h). Here: a row's name with the

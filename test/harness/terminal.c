@@ -254,9 +254,9 @@ static void fw_unmount(bool commit) {
 	f_unmount("");
 }
 
-static const fwpanel_platform_t firmware = {
+static const fwflow_platform_t firmware = {
 	.mount = fw_mount, .stick = harness_stick_in, .check = fw_check, .running = &identity, .stage = fw_stage,
-	.unmount = fw_unmount, .commit = nothing, .show = setupflow_show_firmware,
+	.unmount = fw_unmount, .commit = nothing,
 };
 
 // ---- the terminal

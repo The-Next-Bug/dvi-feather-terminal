@@ -3,7 +3,7 @@
 
 // What a firmware image is (bd c0e.2): every program for the RP2350 is the
 // same kind of UF2 file, so each carries its name, version and board, which
-// uf2.c finds in a file and the firmware panel (fwpanel.c) shows before it
+// uf2.c finds in a file and set-up's firmware update (w_firmware.c) shows before it
 // replaces the one running. apps/firmware_id.c defines it, for each program
 // (cmake/program.cmake). Images from before it have none.
 //
@@ -18,7 +18,7 @@
 #define FIRMWARE_ID_MAGIC1 0x31304431u // "1D01"
 #define FIRMWARE_ID_END 0x444e4549u    // "IEND"
 
-#define FIRMWARE_ID_UPDATES 1u // flags: it can install another firmware (fwpanel.c)
+#define FIRMWARE_ID_UPDATES 1u // flags: it can install another firmware (fwflow.h)
 
 typedef struct {
 	uint32_t magic[2];

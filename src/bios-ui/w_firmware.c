@@ -70,7 +70,7 @@ static bool present(const bios_t *b) {
 
 // The long steps hold up the main loop: the pane is shown before each and
 // as the writing goes on.
-static void show(const fwpanel_t *p) {
+static void show(const fwflow_t *p) {
 	(void)p;
 	bios_draw(fw.bios);
 	const bios_board_t *board = bios_board(fw.bios);
@@ -86,10 +86,10 @@ static void pane_open(bios_t *b, const bios_widget_t *w, const bios_pane_t *pane
 		fw.bios = b;
 		fw.plat = *bios_board(b)->update;
 		fw.plat.show = show;
-		fwpanel_open(&fw.flow);
+		fwflow_open(&fw.flow);
 		fw.open = fw.work = true; // the search
 	} else if (fw.open) {
-		fwpanel_close(&fw.flow, &fw.plat);
+		fwflow_close(&fw.flow, &fw.plat);
 		fw.open = fw.work = false;
 	}
 }
@@ -101,27 +101,27 @@ static bool poll(bios_t *b, const bios_widget_t *w) {
 		return false;
 	}
 	fw.work = false;
-	fwpanel_run(&fw.flow, &fw.plat); // staging ends in the restart
+	fwflow_run(&fw.flow, &fw.plat); // staging ends in the restart
 	return true;
 }
 
 static bool another(void) {
-	const fwpanel_t *p = &fw.flow;
+	const fwflow_t *p = &fw.flow;
 	return p->found.name[0] && p->running && strncmp(p->found.name, p->running->name, sizeof p->found.name) != 0;
 }
 
 static bool other_board(void) {
-	const fwpanel_t *p = &fw.flow;
+	const fwflow_t *p = &fw.flow;
 	return p->found.name[0] && p->running && strncmp(p->found.board, p->running->board, sizeof p->found.board) != 0;
 }
 
 static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 	(void)w;
-	fwpanel_action_t a = FWPANEL_NONE;
+	fwflow_action_t a = FWFLOW_NONE;
 	switch (id) {
 	case FW_PICK_SD:
 	case FW_PICK_USB:
-		a = fwpanel_pick(&fw.flow, id == FW_PICK_SD ? FWPANEL_SD : FWPANEL_USB);
+		a = fwflow_pick(&fw.flow, id == FW_PICK_SD ? FWFLOW_SD : FWFLOW_USB);
 		break;
 	case FW_INSTALL:
 		snprintf(fw.question, sizeof fw.question, another() ? "Install %.*s %.*s in place of this firmware and restart? Y / N"
@@ -131,17 +131,17 @@ static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 		bios_ask(b, w, fw.question, FW_INSTALL_YES);
 		break;
 	case FW_INSTALL_YES:
-		a = fwpanel_confirm(&fw.flow);
+		a = fwflow_confirm(&fw.flow);
 		break;
 	case FW_AGAIN:
-		fwpanel_close(&fw.flow, &fw.plat);
-		fwpanel_open(&fw.flow);
-		a = FWPANEL_WORK;
+		fwflow_close(&fw.flow, &fw.plat);
+		fwflow_open(&fw.flow);
+		a = FWFLOW_WORK;
 		break;
 	default:
 		break;
 	}
-	if (a == FWPANEL_WORK) {
+	if (a == FWFLOW_WORK) {
 		fw.work = true;
 	}
 }
@@ -152,33 +152,33 @@ static bool shown(const bios_t *b, const bios_widget_t *w, const bios_field_t *f
 	if (f->kind == BIOS_FIELD_PANE) {
 		return true;
 	}
-	const fwpanel_state_t s = fw.flow.state;
-	const bool asking = s == FWPANEL_ASK;
+	const fwflow_state_t s = fw.flow.state;
+	const bool asking = s == FWFLOW_ASK;
 	switch (f->id) {
 	case FW_RUNNING:
 		return true;
 	case FW_STEP:
 		return !asking;
 	case FW_INFO:
-		return s == FWPANEL_FAILED || (s == FWPANEL_STAGE && fw.flow.note);
+		return s == FWFLOW_FAILED || (s == FWFLOW_STAGE && fw.flow.note);
 	case FW_FILE:
 	case FW_FOUND:
 		return asking;
 	case FW_BOARD:
 		return asking && fw.flow.found.name[0];
 	case FW_WARNING:
-		return asking && fwpanel_warning(&fw.flow)[0];
+		return asking && fwflow_warning(&fw.flow)[0];
 	case FW_ANOTHER:
 		return asking && another();
 	case FW_PROGRESS:
-		return s == FWPANEL_STAGE && (fw.flow.total || fw.flow.note);
+		return s == FWFLOW_STAGE && (fw.flow.total || fw.flow.note);
 	case FW_PICK_SD:
 	case FW_PICK_USB:
-		return s == FWPANEL_PICK;
+		return s == FWFLOW_PICK;
 	case FW_INSTALL:
 		return asking;
 	case FW_AGAIN:
-		return s == FWPANEL_PICK || asking || s == FWPANEL_FAILED;
+		return s == FWFLOW_PICK || asking || s == FWFLOW_FAILED;
 	default:
 		return false;
 	}
@@ -190,7 +190,7 @@ static void id_text(const firmware_id_t *id, char *text, size_t n) {
 
 static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text, size_t n) {
 	(void)w;
-	const fwpanel_t *p = &fw.flow;
+	const fwflow_t *p = &fw.flow;
 	const firmware_id_t *running = bios_board(b)->update->running;
 	text[0] = '\0';
 	switch (id) {
@@ -200,17 +200,13 @@ static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text
 		}
 		break;
 	case FW_STEP:
-		snprintf(text, n, "%s",
-			p->state == FWPANEL_SEARCH ? "Looking on the SD card and the USB stick..."
-			: p->state == FWPANEL_PICK ? "FIRMWARE.UF2 is on both: install which one?"
-			: p->state == FWPANEL_STAGE && !p->note ? "Writing it to flash beside the running firmware..."
-			: p->step ? p->step : "");
+		snprintf(text, n, "%s", p->step ? p->step : "");
 		break;
 	case FW_INFO:
 		snprintf(text, n, "%s", p->info);
 		break;
 	case FW_FILE:
-		snprintf(text, n, "on %s", fwpanel_source_name(p->source));
+		snprintf(text, n, "on %s", fwflow_source_name(p->source));
 		break;
 	case FW_FOUND:
 		if (p->found.name[0]) {
@@ -227,7 +223,7 @@ static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text
 			// Without the board's name, which may not fit (Main has it).
 			snprintf(text, n, "Not made for this board: it may not start.");
 		} else {
-			snprintf(text, n, "%s", fwpanel_warning(p));
+			snprintf(text, n, "%s", fwflow_warning(p));
 		}
 		break;
 	case FW_ANOTHER:

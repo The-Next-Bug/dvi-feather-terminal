@@ -773,7 +773,7 @@ Updated as each ticket lands.
 |---|---|---|---|---|---|
 | USB log | main row (the TRS-80 has none) | Diagnostics, Diagnostics | DIAG 02 | o62.2.4 | done; on the boards since o62.9 (`src/system/bios_board.c`); the terminal: moved (o62.5.1, SET-UP's B) |
 | Hardware list | H; the start screens | Hardware, Diagnostics (Hardware found); Main's summary | - | o62.2.5 | done (board rows; a machine's rows with its move); the terminal: moved (o62.5.1, SET-UP's B) |
-| Firmware update | U (SET-UP, the shell's menu and start screen) | Firmware, Exit (Update the firmware) | - | o62.2.6 | done; the terminal: moved (o62.5.1, SET-UP's B) |
+| Firmware update | U (SET-UP, the shell's menu and start screen) | Firmware, Exit (Update the firmware) | - | o62.2.6 | done; the only place (o62.12.6: the start screens' B opens set-up) |
 | Save, discard, defaults | F10/S, Esc, (none) | the frame: F10, Esc, F9; Exit's rows | - | o62.1 | done |
 | Restart | R | Exit (Restart the board) | - | o62.1 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 | Clear all saved settings | none | Exit | erases pairs 0-3 | o62.1; o62.7 (the erase) | done (o62.7.4: every pair erased) |
@@ -1051,7 +1051,7 @@ epic once all have moved.
 | o62.8 TRS-80 | .1 settings; .2 Machine tab; .3 Storage with ROMs, Install's sets; .4 Line uses; .5 debug, USB log, clock; .6 retire its menu; .7 tests, guide |
 | o62.11 gfxtest | one ticket: GFXT -> C004, its mode, the tour |
 | o62.5 Terminal | .1 settings; .2 Terminal and CP/M widgets; .3 Line uses; .4 Storage, CP/M Install; .5 opening, host bytes, demo; .6 SRAM; .7 retire its SET-UP; .8 tests, guide |
-| o62.12 Clean-up | .1 old panels, the shell's menu; .2 old settings written no more; .4 nor read (record.c, system_record_t, the import paths); .3 the key decoder into bios-ui; o62.6 the final docs sweep |
+| o62.12 Clean-up | .1 old panels, the shell's menu; .2 old settings written no more; .4 nor read (record.c, system_record_t, the import paths); .5 the TRS-80's menu; .6 the update's box; .7 code nothing uses; .3 the key decoder into bios-ui; o62.6 the final docs sweep |
 
 Dependencies are between tickets, never on epics (a blocked parent hides its
 children from bd ready).
