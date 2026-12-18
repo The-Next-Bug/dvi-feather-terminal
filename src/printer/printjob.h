@@ -26,9 +26,8 @@
 // so after a backlog (a printer slow to take the data) they followed the
 // data too closely, went to the printer as data and printed. Only the
 // attention uses +++, for a modem left in an earlier job. A job that cannot
-// be opened, or whose connection is lost, fails: its remaining bytes go to
-// the spool hook (printjob_spool_t, NULL: dropped) and the printer stays
-// ready, so the Z80 never waits on a dead modem. Data with "+++" after a
+// be opened, or whose connection is lost, fails: its remaining bytes are
+// dropped and the printer stays ready, so the Z80 never waits on a dead modem. Data with "+++" after a
 // pause of over a second ends a job early (Zimodem's escape).
 //
 // Raw TCP (JetDirect, port 9100) was tried and dropped (bd wt6): Zimodem's
@@ -70,22 +69,12 @@ typedef struct {
 	                            // so the job's data starts at once; NULL: not wired
 } printjob_io_t;
 
-// The spool (bd wt6.8, not implemented yet): offered each byte of a job the
-// modem cannot take (it failed to open or was lost), and told when that job
-// ends, so it could keep the job and send it later. offer returns false if
-// it did not keep the byte.
-typedef struct {
-	bool (*offer)(void *ctx, uint8_t c);
-	void (*job_end)(void *ctx);
-	void *ctx;
-} printjob_spool_t;
-
 typedef enum {
 	PRINTJOB_IDLE,     // no job
 	PRINTJOB_OPENING,  // taking the modem's attention, opening the job
 	PRINTJOB_PRINTING, // the data goes to the modem
 	PRINTJOB_CLOSING,  // the job's end: Zimodem's OK
-	PRINTJOB_FAILED,   // the job's bytes are dropped (or spooled) until it ends
+	PRINTJOB_FAILED,   // the job's bytes are dropped until it ends
 } printjob_state_t;
 
 typedef enum {
@@ -99,7 +88,6 @@ typedef enum {
 typedef struct {
 	printjob_config_t cfg;
 	const printjob_io_t *io;
-	const printjob_spool_t *spool; // NULL: failed jobs' bytes are dropped
 	printjob_state_t state;
 	uint8_t step;        // the state's step (printjob.c)
 	uint8_t attempts;    // attention attempts
@@ -120,7 +108,7 @@ typedef struct {
 	uint32_t bytes;         // bytes sent to the modem in jobs
 } printjob_t;
 
-void printjob_init(printjob_t *pj, const printjob_io_t *io, const printjob_spool_t *spool);
+void printjob_init(printjob_t *pj, const printjob_io_t *io);
 
 // New settings: a job running is ended first (as printjob_end).
 void printjob_configure(printjob_t *pj, const printjob_config_t *cfg);

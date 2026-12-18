@@ -223,24 +223,6 @@ static bool io_carrier(void) {
 
 static const printjob_io_t io_dcd = {.room = io_room, .put = io_put, .get = io_get, .carrier = io_carrier};
 
-// ---- The spool hook ----
-
-static unsigned spool_bytes, spool_ends;
-
-static bool spool_offer(void *ctx, uint8_t c) {
-	(void)ctx;
-	(void)c;
-	++spool_bytes;
-	return true;
-}
-
-static void spool_end(void *ctx) {
-	(void)ctx;
-	++spool_ends;
-}
-
-static const printjob_spool_t spool = {.offer = spool_offer, .job_end = spool_end};
-
 // ---- Driving it ----
 
 static printjob_t pj;
@@ -250,8 +232,7 @@ static const printjob_io_t *line = &io;
 static void setup(uint8_t kind, bool text, const char *target) {
 	modem_reset();
 	m.now = 10000000; // well after power-on
-	spool_bytes = spool_ends = 0;
-	printjob_init(&pj, line, &spool);
+	printjob_init(&pj, line);
 	printjob_config_t cfg = {.kind = kind, .text = text, .idle_s = 5};
 	snprintf(cfg.target, sizeof cfg.target, "%s", target);
 	printjob_configure(&pj, &cfg);
@@ -330,7 +311,6 @@ static void test_ipp_text_job(void) {
 	CHECK(run_until_idle(10000));
 	CHECK_EQ(m.jobs_done, 2);
 	CHECK(m.done_len == 7 && memcmp(m.done, "again\r\n", 7) == 0);
-	CHECK_EQ(spool_bytes, 0);
 }
 
 // OUT 5,1 stops taking the job's data; Zimodem still ends it after its
@@ -409,8 +389,7 @@ static void test_no_modem(void) {
 	CHECK(run_until_idle(30000));
 	CHECK_EQ(pj.error, PRINTJOB_ERR_NO_MODEM);
 	CHECK_EQ(pj.failed, 1);
-	CHECK_EQ(spool_bytes, strlen(TEXT)); // all of the job went to the spool hook
-	CHECK_EQ(spool_ends, 1);
+	CHECK_EQ(pj.bytes, 0); // all of the job was dropped
 	CHECK(strstr(m.sent, "+++") != NULL); // tried the escape once
 }
 
@@ -421,7 +400,7 @@ static void test_refused(void) {
 	CHECK(run_until_idle(30000));
 	CHECK_EQ(pj.error, PRINTJOB_ERR_REFUSED);
 	CHECK_EQ(m.jobs_done, 0);
-	CHECK_EQ(spool_bytes, strlen(TEXT));
+	CHECK_EQ(pj.bytes, 0);
 	// The next job tries again (and works).
 	m.refuse = NULL;
 	CHECK(print(TEXT));
@@ -438,7 +417,7 @@ static void test_lost(void) {
 	CHECK(print(big));
 	CHECK(run_until_idle(30000));
 	CHECK_EQ(pj.error, PRINTJOB_ERR_LOST);
-	CHECK(spool_bytes > 0);
+	CHECK(pj.bytes < strlen(big)); // the rest was dropped
 }
 
 // With the modem's DCD the data starts once it is active, not after

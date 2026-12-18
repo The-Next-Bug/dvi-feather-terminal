@@ -193,7 +193,7 @@ the loop for seconds, and should poll a key meanwhile if the user may
 want out.
 
 A failed job never holds the port busy: the Z80 does not hang on a dead
-modem or printer. Its bytes are dropped (a spool for them is planned),
+modem or printer. Its bytes are dropped,
 the status line shows `PRN!`, and the next job starts from the
 beginning, attention first.
 

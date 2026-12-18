@@ -99,7 +99,7 @@ const model4_io_t serial_glue_io = {.serial = &rs232, .printer = &printer};
 void serial_glue_init(const settings_t *s) {
 	terminal = s;
 	line_applied = *s; // system_serial's
-	printjob_init(&job, &job_io, NULL); // no spool: a failed job's bytes are dropped
+	printjob_init(&job, &job_io);
 }
 
 // Whether the line's own settings differ from those on the UART.
