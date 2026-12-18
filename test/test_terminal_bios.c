@@ -1,7 +1,7 @@
 // The terminal's set-up config (apps/terminal/terminal_bios.c, bd o62.5.3):
-// the line's uses in each mode, CP/M mode's printer as TTY2's use, the old
-// record's line carried over, and the call window: opened with the Line
-// tab's defaults, dialing what is typed in it, never changing them.
+// the line's uses in each mode, CP/M mode's printer as TTY2's use, and the
+// call window: opened with the Line tab's defaults, dialing what is typed in
+// it, never changing them.
 #include "test.h"
 
 #include <stddef.h>
@@ -171,38 +171,6 @@ static void test_terminal_uses(void) {
 	escape();
 }
 
-// The old record's line and host come over to the store's widgets.
-static void test_from_record(void) {
-	defaults();
-	settings_defaults(&settings);
-	settings.mode = SETTINGS_MODE_CPM;
-	settings.port = SETTINGS_PORT_WIFI;
-	settings.printer = SETTINGS_PRINTER_IPP;
-	settings.telnet = SETTINGS_TELNET_ON;
-	settings.call_proto = SETTINGS_PROTO_SSH;
-	settings_set_telnet_host(&settings, "old.example:2323");
-	settings_set_telnet_type(&settings, "ANSI");
-	settings_set_ssh_user(&settings, "me");
-	bios_store_from_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
-	terminal_bios_from_record(&settings);
-	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_MODEM);
-	CHECK_EQ(terminal_bios_values.mode, SETTINGS_MODE_CPM);
-	CHECK_EQ(bios_serial.use, TERMINAL_USE_PRINTER);
-	CHECK_EQ(terminal_bios_host.telnet, SETTINGS_TELNET_ON);
-	CHECK_EQ(terminal_bios_host.proto, SETTINGS_PROTO_SSH);
-	CHECK(!strcmp(terminal_bios_host.host, "old.example:2323"));
-	CHECK(!strcmp(terminal_bios_host.type, "ANSI"));
-	CHECK(!strcmp(terminal_bios_host.user, "me"));
-	// And back into the settings as the board starts.
-	settings_t s;
-	settings_defaults(&s);
-	bios_store_to_settings(&s, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
-	terminal_bios_to_settings(&s);
-	CHECK_EQ(s.printer, SETTINGS_PRINTER_IPP);
-	CHECK(!strcmp(s.telnet_host, "old.example:2323"));
-	CHECK_EQ(s.telnet, SETTINGS_TELNET_ON);
-}
-
 // The call window: the defaults, edited for the call only.
 static void test_call_window(void) {
 	defaults();
@@ -253,7 +221,6 @@ static void test_call_window(void) {
 int main(void) {
 	RUN(test_printer_use);
 	RUN(test_terminal_uses);
-	RUN(test_from_record);
 	RUN(test_call_window);
 	return tests_done();
 }

@@ -99,8 +99,6 @@ const drives_config_t model4_disks = {
 
 // ---- the settings
 
-uint8_t model4_settings[MODEL4_SETTINGS] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
-
 uint8_t model4_display(uint8_t display) {
 	return display == SETTINGS_DISPLAY_720X400 ? SETTINGS_DISPLAY_720X480 : display;
 }
@@ -112,7 +110,7 @@ bool model4_status_shown(unsigned h, unsigned row_h) {
 static const model4_io_t *io; // model4_start's
 
 bool model4_printing(void) {
-	return bios_serial.mode == SETTINGS_LINE_MODEM && bios_serial.use == MODEL4_SERIAL_PRINTER;
+	return bios_serial.mode == SETTINGS_LINE_MODEM && bios_serial.use == MODEL4_USE_PRINTER;
 }
 
 void model4_apply(unsigned h, unsigned row_h) {

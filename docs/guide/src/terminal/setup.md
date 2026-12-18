@@ -56,9 +56,9 @@ columns back the same way.
 What the host switched (DECBKM, DECANM, LNM, DECCOLM) stays in use when set-up
 saves, until a reset; the power-on choices are the Machine tab's.
 
-An upgrade from firmware before set-up keeps the values the old SET-UP page
-and its panels saved: the line, the printer, the Telnet panel's host and
-the WiFi network come over to the Line tab the first time.
+The values the old SET-UP page and its panels saved (v0.20.3 and earlier)
+are not carried over: after such an update set-up opens first, with the
+defaults, as on a new board.
 
 ## The Line tab
 

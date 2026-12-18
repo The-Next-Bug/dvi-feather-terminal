@@ -5,8 +5,6 @@
 
 #include <assert.h>
 
-#include <string.h>
-
 #include "pico/stdlib.h"
 
 #include "audio.h"
@@ -29,10 +27,6 @@
 #include "usbmsc.h"
 #include "video.h"
 
-static_assert(NVFLASH_SECTORS == SETTINGS_SLOTS && NVFLASH_SECTORS == RECORD_SLOTS,
-	"an old record's slot is a flash sector");
-// The old records' size: the terminal's is the largest (bd o62.12.2).
-#define OLD_RECORD_SIZE SETTINGS_RECORD_SIZE
 static bool serial_used;
 // The audio's, once system_sound started it: through pointers, so a program
 // without it does not link the engine (bios_board.c reaches it only here).
@@ -65,13 +59,6 @@ uint8_t system_display_setting(video_mode_t mode) {
 		: mode == VIDEO_MODE_720X576 ? SETTINGS_DISPLAY_720X576 : SETTINGS_DISPLAY_800;
 }
 
-// The sectors of a pair.
-static void pair_slots(unsigned pair, const uint8_t *slots[RECORD_SLOTS]) {
-	for (unsigned i = 0; i < RECORD_SLOTS; ++i) {
-		slots[i] = nvflash_sector(pair, i);
-	}
-}
-
 // The settings store's slots over a pair (ctx: the pair's number).
 static const uint8_t *store_read(void *ctx, unsigned slot) {
 	return nvflash_sector((unsigned)(uintptr_t)ctx, slot);
@@ -87,20 +74,6 @@ static_assert(SETTINGS_STORE_SLOTS == NVFLASH_SECTORS && SETTINGS_RECORD_MAX <= 
 const settings_slots_t system_settings_slots = {
 	.read = store_read, .write = store_write, .ctx = (void *)(uintptr_t)NVFLASH_PAIR_SETTINGS};
 
-// A program's old record (bd o62.12.2): read once, into its data.
-static void old_record_load(const system_record_t *r) {
-	const uint8_t *slots[RECORD_SLOTS];
-	pair_slots(r->pair, slots);
-	int newest = record_newest(slots, &r->kind, OLD_RECORD_SIZE - RECORD_HEADER_SIZE);
-	if (newest >= 0) {
-		unsigned len;
-		uint32_t seq;
-		const uint8_t *saved = record_decode(slots[newest], &r->kind, OLD_RECORD_SIZE - RECORD_HEADER_SIZE,
-			&len, &seq);
-		memcpy(r->data, saved, len < r->len ? len : r->len);
-	}
-}
-
 void system_start(const system_config_t *config, system_start_t *start) {
 	if (config->name) {
 		system_name = config->name;
@@ -115,32 +88,13 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	diag_init();
 	// Read the settings while the flash is still in its boot-time setup.
 	nvflash_init();
-	// The old records (releases up to v0.20.3), only read: for a board
-	// upgrading from one, whose store is empty or older (bd o62.12.2).
-	const uint8_t *slots[SETTINGS_SLOTS];
-	pair_slots(NVFLASH_PAIR_TERMINAL, slots);
-	start->record_found = settings_load(slots, &start->settings);
+	settings_defaults(&start->settings);
+	start->bios_saved = false;
 	const settings_t *s = &start->settings;
-
-	if (config->record) {
-		old_record_load(config->record);
-	}
 	// The settings store (bd o62.7.5): cold code, read while the flash is
 	// still in its boot-time setup, before video_init.
 	if (config->bios) {
 		start->bios_saved = bios_store_bind(config->bios, &system_settings_slots);
-		if (!start->bios_saved && start->record_found && config->bios_from_record) {
-			bios_store_from_settings(&start->settings, config->bios_moved);
-			config->bios_from_record(&start->settings);
-		} else if (start->bios_saved && start->record_found && (config->bios_moved & BIOS_MOVED_LINE) &&
-			!bios_store_bound_found(SETTINGS_SECTION_LINE)) {
-			// Saved by a build before the Line widget: the line is still
-			// the old record's (bd o62.5.3).
-			bios_store_from_settings(&start->settings, BIOS_MOVED_LINE);
-			if (config->bios_line_from_record) {
-				config->bios_line_from_record(&start->settings);
-			}
-		}
 		bios_store_to_settings(&start->settings, config->bios_moved);
 	}
 	int mode = config->video_mode ? config->video_mode() : -1;

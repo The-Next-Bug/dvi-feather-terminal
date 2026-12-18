@@ -517,27 +517,6 @@ void terminal_bios_to_settings(settings_t *s) {
 			bios_serial.use == TERMINAL_USE_PRINTER ? SETTINGS_PRINTER_IPP : SETTINGS_PRINTER_OFF;
 }
 
-void terminal_bios_from_record(const settings_t *s) {
-	uint8_t *v = (uint8_t *)&terminal_bios_values;
-	for (unsigned i = 0; i < sizeof terminal_bios_values; ++i) {
-		v[i] = ((const uint8_t *)s)[setting_of[i]];
-	}
-	terminal_bios_line_from_record(s);
-}
-
-void terminal_bios_line_from_record(const settings_t *s) {
-	terminal_call_t *h = &terminal_bios_host;
-	h->telnet = s->telnet;
-	h->proto = s->call_proto;
-	snprintf(h->type, sizeof h->type, "%s", s->telnet_type);
-	snprintf(h->host, sizeof h->host, "%s", s->telnet_host);
-#if WIFI_MODEM
-	snprintf(h->user, sizeof h->user, "%s", s->ssh_user);
-	snprintf(h->password, sizeof h->password, "%s", s->ssh_password);
-#endif
-	bios_serial.use = s->printer == SETTINGS_PRINTER_IPP ? TERMINAL_USE_PRINTER : TERMINAL_USE_TTY2;
-}
-
 const bios_config_t terminal_bios = {
 	.title = "DVI Terminal set-up",
 	.widgets = widgets,

@@ -16,6 +16,7 @@
 
 #include "ay8910.h"
 #include "bios_store.h"
+#include "bios_widgets.h"
 #include "datetime.h"
 #include "demo.h"
 #include "cpmboot.h"
@@ -25,7 +26,6 @@
 #include "w_storage.h"
 #include "ff.h"
 #include "harness.h"
-#include "old_record.h"
 #include "palette.h"
 #include "raster.h"
 #include "settings.h"
@@ -47,16 +47,6 @@ static settings_t settings;
 static settings_t shown; // whose palette shows
 static bool key_pressed;
 static unsigned setup_requests, bells;
-
-// ---- the flash: the old record (releases up to v0.20.3), as a board upgraded
-// from it has it
-
-static uint8_t flash[SETTINGS_RECORD_SIZE];
-
-static void store(const settings_t *s) {
-	old_settings_encode(s, 1, flash);
-	settings = *s;
-}
 
 // ---- the host
 
@@ -162,9 +152,8 @@ void terminal_bios_changed(void) {
 	}
 }
 
-// Clear all: every record, the old one too.
+// Clear all: the store.
 static void clear_settings(void) {
-	memset(flash, 0xff, sizeof flash);
 	harness_store_clear();
 }
 
@@ -361,23 +350,15 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	config.screen = screen;
 	config.bios_board = harness_bios_board();
 	setupflow_init(&config, NULL);
-	uint32_t seq;
-	if (new_board) { // its old record in the script's mode, as if it had been saved; the store empty
-		settings_defaults(&settings);
-		settings.display = harness_display();
-		store(&settings);
+	if (new_board) {
 		harness_store_clear();
 	}
-	const bool found = settings_decode(flash, &settings, &seq);
-	// The settings store, as system_start reads it: an empty one takes the
-	// old record's values.
+	// The settings store, as system_start reads it; with nothing saved, a new
+	// board in the script's mode, as the monitor had it.
+	settings_defaults(&settings);
 	const bool saved = bios_store_bind(&terminal_bios, &harness_store_slots);
-	if (!saved && found) {
-		bios_store_from_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
-		terminal_bios_from_record(&settings);
-	} else if (saved && found && !bios_store_bound_found(SETTINGS_SECTION_LINE)) {
-		bios_store_from_settings(&settings, BIOS_MOVED_LINE); // saved before the Line widget
-		terminal_bios_line_from_record(&settings);
+	if (!saved) {
+		bios_display.display = harness_display();
 	}
 	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
 	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .cpm = false, .width = setupflow_width,
@@ -403,8 +384,8 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	chip_stereo(settings.sound_stereo);
 	term = (term_t){0};
 	start_terminal();
-	// As main.c: nothing saved anywhere, set-up first.
-	if (!saved && !found) {
+	// As main.c: nothing saved, set-up first.
+	if (!saved) {
 		setupflow_open_bios(BIOS_UNSAVED_MESSAGE);
 	}
 }

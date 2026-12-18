@@ -17,9 +17,7 @@
 // Storage) and its own, kept in the settings store every firmware shares;
 // with nothing saved there, set-up opens before the machine starts. The
 // Line tab has the serial line, the printer, the WiFi modem's network and
-// the line's use, the RS-232 port or the printer (bd o62.8.4); from a board
-// whose store has not got them yet they come from the old records, the
-// terminal's and the TRS-80's own.
+// the line's use, the RS-232 port or the printer (bd o62.8.4).
 #include <stdio.h>
 #include <string.h>
 
@@ -33,7 +31,6 @@
 #include "diskcard.h"
 #include "gfx.h"
 #include "model4.h"
-#include "nvflash.h"
 #include "palette.h"
 #include "raster.h"
 #include "screen.h"
@@ -135,11 +132,6 @@ static void machine_start(void) {
 
 // ---- the settings
 
-// The old record, read for the line's use only, never written again (bd
-// o62.8.4): set-up's save is the store's.
-static const system_record_t saved_record = {.pair = NVFLASH_PAIR_TRS80,
-	.kind = {.magic = {'T', 'R', 'S', '8'}, .version = 1}, .data = model4_settings, .len = sizeof model4_settings};
-
 // The board's share: the palette of the text over the picture (set-up's
 // Colors and Palette, the platform's: start.settings, kept in step by
 // bios_board.c, as are the line's settings serial_glue.c reads).
@@ -232,16 +224,9 @@ static shell_config_t shell = {
 	.bios_closed = setup_closed,
 };
 
-// Once the records are read: the Display setting's mode, as it can use it.
+// Once the settings are read: the Display setting's mode, as it can use it.
 static int video_mode_wanted(void) {
 	return (int)system_display_mode(model4_display(start.settings.display));
-}
-
-// The store has not got the line yet: it came from the terminal's old record
-// (system_start), the use from the TRS-80's.
-static void line_from_record(const settings_t *s) {
-	(void)s;
-	model4_bios_line_from_record(model4_settings[MODEL4_SERIAL]);
 }
 
 // A key while the screen is blanked only wakes it.
@@ -253,13 +238,9 @@ static void on_usb_key(void *ctx, const key_event_t *ev) {
 
 int main(void) {
 	stackwatch_paint();
-	system_start(&(system_config_t){.name = "trs80", .record = &saved_record, .video_mode = video_mode_wanted,
+	system_start(&(system_config_t){.name = "trs80", .video_mode = video_mode_wanted,
 		.serial = system_serial, .modem = system_modem, .rtc = system_rtc, .bios = &model4_bios,
-		.bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE, .bios_from_record = line_from_record,
-		.bios_line_from_record = line_from_record}, &start);
-	if (model4_bios_use_missing(start.bios_saved)) {
-		model4_bios_use_from_record(model4_settings[MODEL4_SERIAL]); // another firmware's save
-	}
+		.bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
 	model4_bios_changed = setup_changed;
 	settings_show();
 	serial_glue_init(&start.settings);

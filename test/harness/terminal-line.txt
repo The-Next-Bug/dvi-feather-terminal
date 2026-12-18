@@ -4,6 +4,10 @@
 # defaults are set and saved, F11 opens the window with them, what is typed
 # there dials but is never kept; the call is hung up from it.
 machine terminal
+# Nothing saved on a new board: set-up opens first (bd o62.7.4); Esc
+# leaves it as it is.
+expect "No settings saved yet"
+key esc
 key f12
 key tab 3
 expect " Line "

@@ -239,60 +239,6 @@ const char *bios_store_bound_fault(void) {
 	return bound_slots ? bound.fault : NULL;
 }
 
-bool bios_store_bound_found(uint16_t tag) {
-	for (unsigned i = 0; bound_slots && i < bound.schema.n && i < 32; ++i) {
-		if (bound.schema.sections[i].tag == tag) {
-			return (settings_store_found >> i) & 1u;
-		}
-	}
-	return false;
-}
-
-void bios_store_from_settings(const settings_t *s, unsigned moved) {
-	if (moved & BIOS_MOVED_DISPLAY) {
-		bios_display.display = s->display;
-		bios_display.colors = s->colors;
-		bios_display.palette = s->palette;
-		bios_display.blank_after = s->blank_after;
-		bios_display.status_line = s->status_line;
-	}
-	if (moved & BIOS_MOVED_CLOCK) {
-		bios_clock.clock = s->clock;
-		bios_clock.seconds = s->clock_seconds;
-		bios_clock.date = s->clock_date;
-	}
-	if (moved & BIOS_MOVED_SOUND) {
-		bios_sound.bell = s->bell;
-		bios_sound.chip = s->sound_level;
-		bios_sound.dac = s->sound_dac;
-		bios_sound.stereo = s->sound_stereo;
-	}
-	if (moved & BIOS_MOVED_DIAG) {
-		bios_diag.usb_log = s->usb_log;
-	}
-	if (moved & BIOS_MOVED_LINE) {
-		// An old record has no mode: a Zimodem was on the line when the port
-		// was the WiFi modem, the CP/M printer was on or a host was dialed;
-		// the managed one exactly when the port was.
-		const bool wifi = s->port == SETTINGS_PORT_WIFI;
-		bios_serial.mode = wifi || s->printer == SETTINGS_PRINTER_IPP || s->telnet_host[0] ? SETTINGS_LINE_MODEM
-			: SETTINGS_LINE_SERIAL;
-		bios_serial.modem = wifi ? SETTINGS_LINE_MODEM_MANAGED : SETTINGS_LINE_MODEM_BARE;
-		bios_serial.baud = s->baud;
-		bios_serial.framing = s->framing;
-		bios_serial.flow = s->flow;
-		bios_serial.printer_text = s->printer_text;
-		bios_serial.printer_idle = s->printer_idle;
-		memcpy(bios_serial.printer_target, s->printer_target, sizeof bios_serial.printer_target);
-#if WIFI_MODEM
-		memcpy(bios_serial.ssid, s->wifi_ssid, sizeof bios_serial.ssid);
-		memcpy(bios_serial.password, s->wifi_password, sizeof bios_serial.password);
-		bios_serial.addressing = s->wifi_addressing;
-		memcpy(bios_serial.address, s->wifi_address, sizeof bios_serial.address);
-#endif
-	}
-}
-
 void bios_store_to_settings(settings_t *s, unsigned moved) {
 	if (moved & BIOS_MOVED_DISPLAY) {
 		s->display = bios_display.display;

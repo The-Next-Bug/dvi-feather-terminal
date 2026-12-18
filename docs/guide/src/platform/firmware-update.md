@@ -30,7 +30,8 @@ panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
    3. copies the image over the running firmware (a few seconds; the screen
       says not to power off) and restarts with it.
 
-The settings are kept. So are the disks on the card: to get the new
+The settings are kept (from v0.20.3 and earlier they are not: set-up
+opens first after such an update, with the defaults). So are the disks on the card: to get the new
 firmware's versions of the built-in ones, install them again (**Install the built-in disks** on [set-up's
 Storage tab](setup.md#the-storage-tab); for the Z80 CP/M machine see
 [After a firmware update](../cpm/new-card.md#after-a-firmware-update)).

@@ -3,8 +3,8 @@
 // managed modem fixing the line, RTS/CTS where the board has the pins, the
 // machine's uses offered by the mode, the printer's rows by the use, a use's
 // own widget; the managed modem's Network sub-pane over a faked modem; its
-// section in the store, the use in the machine's, and the old settings both
-// ways.
+// section in the store, the use in the machine's, and its values in
+// settings_t.
 #include "test.h"
 
 #include <stddef.h>
@@ -717,7 +717,7 @@ static void test_line_store(void) {
 	CHECK(bios_store_init(&s, &keyed_config) != NULL);
 }
 
-// ---- the old settings
+// ---- the line in settings_t (bios_store_to_settings)
 
 static void test_line_to_settings(void) {
 	settings_t s;
@@ -762,62 +762,6 @@ static void test_line_to_settings(void) {
 	CHECK_EQ(s.printer_target[0], '\0');
 }
 
-static void test_line_from_settings(void) {
-	settings_t s;
-	settings_defaults(&s);
-	s.baud = 11;
-	s.framing = 6;
-	s.flow = SETTINGS_FLOW_XONXOFF;
-	s.printer_text = 0;
-	s.printer_idle = 60;
-	settings_set_target(&s, "a:1/b");
-	settings_set_wifi_ssid(&s, "home");
-	settings_set_wifi_password(&s, "pass word");
-	s.wifi_addressing = SETTINGS_ADDRESSING_STATIC;
-	s.wifi_address[SETTINGS_ADDR_GATEWAY][1] = 168;
-	bios_serial_defaults(&bios_serial);
-	bios_store_from_settings(&s, BIOS_MOVED_LINE);
-	CHECK(strcmp(bios_serial.ssid, "home") == 0);
-	CHECK(strcmp(bios_serial.password, "pass word") == 0);
-	CHECK_EQ(bios_serial.addressing, SETTINGS_ADDRESSING_STATIC);
-	CHECK_EQ(bios_serial.address[SETTINGS_ADDR_GATEWAY][1], 168);
-	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_SERIAL); // nothing on the modem
-	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
-	CHECK_EQ(bios_serial.baud, 11);
-	CHECK_EQ(bios_serial.framing, 6);
-	CHECK_EQ(bios_serial.flow, SETTINGS_FLOW_XONXOFF);
-	CHECK_EQ(bios_serial.printer_text, 0);
-	CHECK_EQ(bios_serial.printer_idle, 60);
-	CHECK(strcmp(bios_serial.printer_target, "a:1/b") == 0);
-	// The CP/M printer on: a bare Zimodem
-	s.printer = SETTINGS_PRINTER_IPP;
-	bios_store_from_settings(&s, BIOS_MOVED_LINE);
-	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_MODEM);
-	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
-	// A host dialed: the same
-	s.printer = SETTINGS_PRINTER_OFF;
-	settings_set_telnet_host(&s, "bbs.example:23");
-	bios_store_from_settings(&s, BIOS_MOVED_LINE);
-	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_MODEM);
-	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
-	// The port the WiFi modem: the managed one
-	settings_set_telnet_host(&s, "");
-	s.port = SETTINGS_PORT_WIFI;
-	bios_store_from_settings(&s, BIOS_MOVED_LINE);
-	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_MODEM);
-	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_MANAGED);
-	// And back: the same port
-	settings_t back;
-	settings_defaults(&back);
-	bios_store_to_settings(&back, BIOS_MOVED_LINE);
-	CHECK_EQ(back.port, SETTINGS_PORT_WIFI);
-	// Not moved: kept
-	bios_serial_defaults(&bios_serial);
-	bios_store_from_settings(&s, BIOS_MOVED_PLATFORM);
-	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_SERIAL);
-	CHECK_EQ(bios_serial.baud, SETTINGS_BAUD_DEFAULT);
-}
-
 int main(void) {
 	RUN(test_line_serial);
 	RUN(test_line_modem);
@@ -837,6 +781,5 @@ int main(void) {
 	RUN(test_line_mode_managed);
 	RUN(test_line_store);
 	RUN(test_line_to_settings);
-	RUN(test_line_from_settings);
 	return tests_done();
 }

@@ -525,15 +525,6 @@ static system_bios_t bios_program = {
 	.changed = setup_changed,
 };
 
-// An empty store, the terminal's old record there (an upgrade, bd o62.11):
-// the platform's values are taken from it (system_start), as gfxtest always
-// started with the terminal's Display; nothing of its own. Its old GFXT
-// record (NVFLASH_PAIR_GFXTEST) is not read: a mode kept there was gfxtest's
-// alone, and the Display is every firmware's now.
-static void from_record(const settings_t *s) {
-	(void)s;
-}
-
 // A key while the screen is blanked only wakes it.
 static void on_usb_key(void *ctx, const key_event_t *ev) {
 	if (!ev->down || !system_wake()) {
@@ -546,7 +537,7 @@ int main(void) {
 	// store's Display, Colors and Palette: the mode the monitor already takes.
 	system_start_t start;
 	system_start(&(system_config_t){.name = "gfxtest", .rtc = system_rtc, .bios = &gfxtest_bios,
-		.bios_moved = BIOS_MOVED_PLATFORM, .bios_from_record = from_record}, &start);
+		.bios_moved = BIOS_MOVED_PLATFORM}, &start);
 	settings = start.settings;
 	mode_kept = video_mode();
 	system_show_palette(&settings);

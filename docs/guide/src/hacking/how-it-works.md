@@ -86,7 +86,7 @@ saved rows. The PSRAM boards keep the Z80's banks and a RAM disk in PSRAM
 The firmware (about 1.6 MB, the TRS-80's about 0.9 MB: code, fonts, the logo, the built-in disk
 images, compressed) from the start, the firmware update's staging area in
 the upper half, the settings in the sectors before the last (the pair of
-the record every firmware shares, and the old records' pairs:
+the record every firmware shares, and the old records' pairs, reserved:
 `src/platform/nvflash.h`), and the last left blank (UF2 flashing erases it). The
 [RP2350's memory maps](memory.md) give the
 addresses for each flash size, and the SRAM's and PSRAM's layout.
@@ -103,14 +103,11 @@ older record lacks only the newer items, which keep their defaults. Set-up
 `settings_t` (`src/settings/settings.h`) is the view of it every firmware
 reads, filled in at the start.
 
-Releases up to v0.20.3 kept the settings in records of their own: the
-terminal's (`DVTS`, one byte a setting, `src/settings/settings.c` over
-`record.c`) and the TRS-80's (`system_record_t` in `src/system/system.h`),
-each in its own pair of sectors. They are only read now, at the start of
-a board whose shared record is empty or older than the settings in it, so
-an update from such a release keeps them; the first save in set-up puts
-them in the shared record. Nothing writes the old pairs again, and they
-are never reused; clearing all saved settings erases them.
+Releases up to v0.20.3 kept the settings in records of their own (the
+terminal's `DVTS`, gfxtest's and the TRS-80's), each in its own pair of
+sectors. Nothing reads them any more: a board updated from such a release
+starts from the defaults, set-up first. Their pairs are never written or
+reused; clearing all saved settings erases them with the shared one.
 
 ## Which firmware an image is
 

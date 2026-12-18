@@ -4,6 +4,10 @@
 # tab and the call window (F11) are terminal-line.txt's. Where the TRS-80 has
 # the same, trs80.txt takes the same steps. Run by ctest.
 machine terminal
+# Nothing saved on a new board: set-up opens first (bd o62.7.4); Esc
+# leaves it as it is.
+expect "No settings saved yet"
+key esc
 type "hello"
 key return
 expect "hello"

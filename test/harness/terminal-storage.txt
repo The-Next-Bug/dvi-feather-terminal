@@ -3,6 +3,10 @@
 # have them
 machine terminal
 card
+# Nothing saved on a new board: set-up opens first (bd o62.7.4); Esc
+# leaves it as it is.
+expect "No settings saved yet"
+key esc
 
 key f12
 key b

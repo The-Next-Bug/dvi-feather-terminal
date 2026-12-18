@@ -266,26 +266,21 @@ and `hacking/source-map.md` first; this section is what they leave out.
   (settings.h) is the runtime view every firmware reads, filled by
   `bios_store_to_settings`; a choice list set-up's widgets share with
   `settings_fields[]` is a `SETTINGS_CHOICES_*` macro there.
-- **The old records** (bd o62.12.2): releases up to v0.20.3 saved the
-  terminal's DVTS (`settings.c` over `record.c`: one byte per setting in
-  `settings_t` order, text blocks at page 0's end, the network in page 1 of
-  WIFI_MODEM builds) and the TRS-80's TRS8 (`model4_settings`, a
-  `system_record_t` in system.h), gfxtest's GFXT too. They are **only read**,
-  once at `system_start`, for a board upgrading from such a release: an
-  empty store takes the terminal's values (`bios_from_record`), a store
-  without a LINE section its line (`bios_line_from_record`), and the TRS-80
-  its use (`model4_bios_use_missing`). Nothing writes pairs 0-2 any more;
-  Clear all erases them so a stale one cannot come back into an empty
-  store. The decode (`settings_decode`, `settings_fields[]`'s values as its
-  validation) and `settings_t`'s order up to `printer_target` must keep
-  reading those records: never reorder them (`display_was` is only the old
-  record's place). The tests write such records with `test/old_record.c`.
+- **The old records are gone** (bd o62.12.4, user 2026-12-17: a clean break
+  from v0.20.3): releases up to v0.20.3 saved the terminal's DVTS, gfxtest's
+  GFXT and the TRS-80's TRS8 in pairs 0-2. Nothing reads or writes them;
+  such a board starts as a new one (store empty: `bios_unsaved`, set-up
+  first). Pairs 0-2 stay reserved, never reused; Clear all still erases
+  them, as part of its one erase over every pair (no code of their own).
+  `settings_t`'s order is free now; `settings_fields[]` follows it (indexed
+  by `offsetof`: labels and choices for set-up's fixed rows and the Display
+  names). Display value 2 is never a mode (the old `display_was` none).
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
   settings 0x3f7000-0x3fefff (`NVFLASH_PAIR_*` in nvflash.h: a pair of
   sectors each, never moved or reused): from the top the terminal's old
   DVTS (0), gfxtest's old GFXT (1), the TRS-80's old TRS8 (2), the shared
-  DVTB record (3, 0x3f7000-0x3f8fff); pairs 0-2 are read only (o62.12.2).
+  DVTB record (3, 0x3f7000-0x3f8fff); pairs 0-2 reserved, unused (o62.12.4).
   The last sector blank (UF2's E10 workaround
   block erases it). Larger flashes: staging at half the flash, settings
   at the top. New persistent storage comes out of the image's growth room.
@@ -406,8 +401,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   store (`src/settings/settings_store.c`, `machine_tag.h`, bd o62.7.1) is
   portable; `bios_store.c` (o62.7.2) makes its tables from a config's
   widgets and checks them (`test_bios_store`). keyview starts from the
-  defaults (Display 800x600) until its first save, never from the
-  terminal's record (user, 2026-12-16: the old settings go in the end).
+  defaults (Display 800x600) until its first save.
   The Storage widget is `src/ui/w_storage.c` (o62.4), not bios-ui, since
   dvt_disks brings dvt_machine along; widgets ask for a reset or cold boot
   after closing with `bios_after`, and sets carry `ROM.<SLOT>=` lines
@@ -426,8 +420,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   every row above the status line and has the raw key events, Esc too;
   F12 or Pause goes back to the menu. The TRS-80's line, printer and network are
   set-up's Line tab's (`BIOS_MOVED_LINE`, its use in TRS80_M4 03, bd
-  o62.8.4), taken into use when the frame closes (`shell_config_t.bios_closed`);
-  its old record (`model4_settings`) is only read, for the use on upgrade.
+  o62.8.4), taken into use when the frame closes (`shell_config_t.bios_closed`).
 - **Saving settings** (rules at the top of `bios.h`, bd c0e.12.3): only the
   set-up frame writes flash, by F10 or its Exit tab; left with changes it
   asks. So a network joined from a sub-pane goes by the settings as edited,
@@ -509,19 +502,19 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-17, the old records only read, bd o62.12.2) | `__end__` | Headroom |
+| Build (2026-12-17, the old records no longer read, bd o62.12.4) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007de34 | ~6.4 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e7e4 | ~4.0 KB (the tightest; bd o62.5.6) |
-| frankless | 0x2006a844 | ~84 KB |
+| pico2-dvi-sock | 0x2007dd40 | ~6.7 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e6f0 | ~4.3 KB (the tightest; bd o62.5.6) |
+| frankless | 0x2006a838 | ~84 KB |
 
 (feather-rp2350-hstx sits with the Sock, the PSRAM Feathers far below; not
 rebuilt for this table.)
 
-That is the terminal; `trs80` ends at 0x200782d8 (Sock) to 0x2007b054
+That is the terminal; `trs80` ends at 0x20078194 (Sock) to 0x2007b044
 (frankless, with the WiFi modem), 18-30 KB below the limit with its 128 KB
 of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-17,
-bd o62.12.2). Its tightest is the frankless: check it after adding to it.
+bd o62.12.4). Its tightest is the frankless: check it after adding to it.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48
