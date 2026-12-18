@@ -221,6 +221,21 @@ foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games guide)
   add_test(NAME harness_trs80_${_t}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
 endforeach()
+# The Model 4P diagnostic (bd v0z.1): DIAG4P.ROM as the firmware builds it,
+# under the name the script copies, with the ROMS.CFG that points the ROM
+# slot at it.
+add_custom_target(trs80_diag4p
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/trs80-diag4p
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/DIAG4P.ROM
+    ${CMAKE_BINARY_DIR}/trs80-diag4p/diag4p.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-diag4p.cfg
+    ${CMAKE_BINARY_DIR}/trs80-diag4p/roms.cfg
+  VERBATIM)
+add_dependencies(trs80_diag4p dvt_trs80_disks)
+add_dependencies(harness_lib trs80_diag4p)
+add_test(NAME harness_trs80_diag4p
+  COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-diag4p.txt ${CMAKE_BINARY_DIR}/harness-out
+    ${CMAKE_BINARY_DIR}/trs80-diag4p)
 unit_test(romfile dvt_disks)
 target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)
@@ -228,6 +243,14 @@ unit_test(usbvol dvt_disks)
 unit_test(sdformat dvt_disks)
 # The converter of TRS-80 disk images (tools/trs80disk.py).
 add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
+# DIAG4P.ROM's bytes (bd v0z.1): the vendored bin, the hex beside it, and
+# the image the build made (src/trs80/DIAG4P.ROM, as the harness's
+# trs80-diag4p boots it).
+add_test(NAME diag4p
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_diag4p.py
+    ${CMAKE_BINARY_DIR}/src/trs80/DIAG4P.ROM
+    ${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-diagnosticrom/trs80m4pdiag.bin
+    ${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-diagnosticrom/trs80m4pdiag.hex)
 # The CPU exercisers (minutes): test_cpu is always built, optimized and
 # without the sanitizers (they make it ten times slower), and run only with
 # -DCPU_TESTS=ON (scripts/test.sh: CPU_TESTS=1). Its own copies of the

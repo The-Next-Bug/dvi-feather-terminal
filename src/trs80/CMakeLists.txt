@@ -36,6 +36,20 @@ add_custom_command(
   COMMENT "Generating the TRS-80's character generator"
   VERBATIM)
 
+# DIAG4P.ROM: misterblack1's Model 4P diagnostic (lib/trs80-diagnosticrom,
+# GPL-2.0; bd v0z.1), its 1308-byte boot ROM padded with FFh to the 14 KB
+# the app loads a ROM as. Built here because the harness's trs80-diag4p
+# boots it from the build tree.
+set(DIAG4P_SRC "${CMAKE_CURRENT_LIST_DIR}/../../lib/trs80-diagnosticrom")
+set(DIAG4P_ROM "${CMAKE_CURRENT_BINARY_DIR}/DIAG4P.ROM")
+add_custom_command(
+  OUTPUT ${DIAG4P_ROM}
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/roms/diag4p_gen.py
+          ${DIAG4P_SRC}/trs80m4pdiag.bin ${DIAG4P_ROM}
+  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/roms/diag4p_gen.py ${DIAG4P_SRC}/trs80m4pdiag.bin
+  COMMENT "Padding the Model 4P diagnostic to DIAG4P.ROM"
+  VERBATIM)
+
 add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
@@ -45,8 +59,9 @@ dvt_compile_options(dvt_trs80)
 # The built-in disks, compressed (src/disks/diskimg.h): LDOS and LS-DOS, as
 # DMK images, GAMES, an LDOS data disk made of Misosys's games, and the
 # notice they come with, which has to stay with them
-# (lib/misosys/UPSTREAM.md); beside them the ROMs (lib/trs80-roms), installed
-# with them and loaded from the card as any other (romslots).
+# (lib/misosys/UPSTREAM.md); beside them the ROMs (lib/trs80-roms, and the
+# Model 4P diagnostic, lib/trs80-diagnosticrom), installed with them and
+# loaded from the card as any other (romslots).
 set(MISOSYS "${CMAKE_CURRENT_LIST_DIR}/../../lib/misosys")
 set(TRS80_ROMS "${CMAKE_CURRENT_LIST_DIR}/../../lib/trs80-roms")
 set(TRS80_DISKS "${CMAKE_CURRENT_BINARY_DIR}/disks")
@@ -65,9 +80,10 @@ add_custom_command(
     LSDOS=${TRS80_DISKS}/lsdos.dmk LDOS=${TRS80_DISKS}/ldos.dmk GAMES=${TRS80_DISKS}/games.dmk
     MISOSYS.TXT=${MISOSYS}/NOTICE.txt
     MODEL4.ROM=${TRS80_ROMS}/model4.rom MODEL3.ROM=${TRS80_ROMS}/model3.rom
+    DIAG4P.ROM=${DIAG4P_ROM}
   DEPENDS ${TRS80DISK} ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas ${MISOSYS}/ultratrek.txt
-    ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom
+    ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom ${DIAG4P_ROM}
   VERBATIM)
 add_library(dvt_trs80_disks STATIC ${TRS80_DISKS}/trs80_disks.c)
 target_include_directories(dvt_trs80_disks PUBLIC ${CMAKE_CURRENT_LIST_DIR})

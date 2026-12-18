@@ -22,6 +22,7 @@ picosim.
 | BASIC on LS-DOS's disk | Microsoft's Model 4 BASIC, licensed to Tandy; Misosys's permission covers only its enhancements, and no license from Microsoft comes with it (`docs/THIRD-PARTY.md`) |
 | LS-DOS 6.3.1's source (`lib/lsdos-src`, in the repository only) | Misosys's notice as above; Pete Cervasio's changes free with his notice kept |
 | The TRS-80's ROMs (`lib/trs80-roms`, installed with its disks) and MODELA/III on LS-DOS's disk | Tandy's and Microsoft's; no license comes with them: abandoned and widely distributed, removed on request (below) |
+| The Model 4P diagnostic (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`, its source in the repository) |
 | FatFs | ChaN's 1-clause BSD license |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |
@@ -35,7 +36,8 @@ picosim.
 `THIRD-PARTY.md` in the release ZIPs lists every third-party component in
 the firmware with its license, and `licenses/` holds the texts: the
 terminal's ZIP all of them, the TRS-80's those of what `trs80.uf2` holds,
-with the ROMs' note as `licenses/TRS-80-ROMs.txt`.
+with the ROMs' notes as `licenses/TRS-80-ROMs.txt` and
+`licenses/TRS-80-Diagnostic.txt`.
 
 ## Vintage software, and how to have something removed
 

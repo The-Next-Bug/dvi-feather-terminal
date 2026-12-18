@@ -117,6 +117,12 @@ The TRS-80's (`apps/trs80`), made from
   the Model 4's and the Model III's ROMs, Tandy's and Microsoft's code. No
   license comes with them; they are included as abandoned and widely
   distributed, and are removed on request (its `UPSTREAM.md`).
+- `DIAG4P.ROM` (`lib/trs80-diagnosticrom`), installed with the disks: the
+  Model 4P diagnostic, a boot ROM and March memory test by Dave Giller KI3V,
+  Frank IZ8DWF and Adrian Black, under GPL-2.0 (`licenses/GPL-2.0.txt`; its
+  complete source, as upstream has it, is in the repository — its
+  `UPSTREAM.md` has the details). Not M.A.D. Software's XDROM Diagnostic,
+  a different ROM by different authors.
 
 In the repository only:
 

@@ -248,20 +248,27 @@ the work below).
 - **Wrap** the Model 4P image: `DIAG4P.ROM` (14336 bytes) =
   `trs80m4pdiag.bin` (1308 bytes, `.org 0000h` — it is a boot ROM that
   runs with no stack and no RAM at all) padded with FFH to 14 KB, built
-  in the CMake chain like the other ROMs and added to the `diskimg_gen.py`
-  entries; `known[]` gains `{"Model 4P Diag", TRS80_ROM_SIZE, <crc32>}`.
+  in the CMake chain like the other ROMs (`src/trs80/roms/diag4p_gen.py`,
+  `src/trs80/CMakeLists.txt`) and added to the `diskimg_gen.py` entries;
+  `known[]` gains `{"Model 4P Diag", TRS80_ROM_SIZE, 0x6818622b}`.
   The M1/III and M2 images stay vendored but unwired (other machines).
+  Done 2026-12-18 (bd v0z.1).
 - **Test**: `DIAG4P.ROM` equals the vendored bin plus FF padding (and the
-  bin matches its `.hex`); boot smoke test — the CPU must execute from
-  0000H (DI / IM 1 / the E4H, ECH and F0H writes, then CRTC programming
-  through 88H/89H; the machine has all of those ports — E4H is its NMI
-  latch, 88H/89H its CRTC, F0H the FDC). Expect the screen output to stay
-  invisible and the beeps inaudible in the emulator: the diagnostic writes
-  its text to VBASE 3C00H (where our map puts the Model III's video; the
-  Model 4's video pages are at F800H, `trs80_memory.c`) and beeps through
-  a speaker the TRS-80 app has none of. That is the upstream YMMV, not a
-  byte error; verify execution by trace, and the real payoff is on a bench
-  with a 2716/2732 (the user's side).
+  bin matches its `.hex`) — `test/test_diag4p.py` (the `diag4p` test),
+  which also checks the CRC against `known[]`. Boot smoke test — the
+  harness's `trs80-diag4p` (`test/harness/trs80-diag4p.txt`, with a
+  `ROMS.CFG` pointing the ROM slot at `DIAG4P.ROM`): the CPU executes
+  from 0000H (DI / IM 1 / the E4H, ECH and F0H writes, then CRTC
+  programming through 88H/89H), and the screen shows the diagnostic's own
+  text. The text is visible after all, not invisible as first thought:
+  the emulator resets to map 0 (`trs80_memory_reset`, xtrs-style), where
+  3C00H is the video, and the diagnostic's VBASE is 3C00H; its 84H writes
+  (the OPREG) the emulator reads as its own maps, and all of them land on
+  map 0 here, so its text stays on screen. The test waits for the banner
+  ("M4P TEST ROM"), the two VRAM tests and the DRAM tests, each announcing
+  itself and ending `--OK--`. The beeps stay inaudible: they go out the
+  cassette port (FFH), which the machine has none of. The real payoff is
+  on a bench with a 2716/2732 (the user's side).
 - **Docs**: a `docs/THIRD-PARTY.md` row (GPL-2.0; the text is already
   packaged — `scripts/package.sh` copies `docs/licenses/GPL-2.0.txt`),
   the guide's licenses page, and a line on the ROM-set guide page.
@@ -449,10 +456,11 @@ Follow the existing test style (`test/test_trs80.c`, `test/test_romfile.c`;
   test.
 - The Diagnostic image is the same for the X and XD machines (one image);
   smoke-test it on both.
-- The 4P diagnostic in the emulator: its VBASE (3C00H) is not where our
-  Model 4 map puts video (F800H) and the TRS-80 app has no speaker, so
-  expect no visible output and no beeps in the emulator — verify
-  execution by trace instead; upstream tested it on a 4P only.
+- The 4P diagnostic in the emulator: its VBASE (3C00H) is where the reset
+  map (map 0) puts video, so its text shows (the harness's `trs80-diag4p`
+  waits for it); only the beeps are inaudible (they go out the cassette
+  port FFH, which the machine has none of). Upstream tested it on a 4P
+  only. Resolved 2026-12-18 (bd v0z.1).
 
 ## Pointers
 

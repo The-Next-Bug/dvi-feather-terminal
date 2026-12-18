@@ -15,6 +15,7 @@ static uint8_t rom[TRS80_ROM_SIZE];
 static const rom_t known[] = {
 	{"Model 4", TRS80_ROM_SIZE, 0x1a92d54d},
 	{"Model III", TRS80_ROM_SIZE, 0xbddbf843},
+	{"Model 4P Diag", TRS80_ROM_SIZE, 0x6818622b},
 };
 static const romslot_t rom_slots[] = {
 	{"ROM", "The Model 4's ROM", 0, TRS80_ROM_SIZE, "MODEL4.ROM", known, sizeof known / sizeof known[0], .needed = true},
