@@ -191,7 +191,6 @@ static void test_dialwatch(void) {
 	CHECK_EQ(dial_feed(&w, "ATD\"host\"\r\r\n"), DIALWATCH_PENDING); // echoed
 	CHECK_EQ(dial_feed(&w, "\r\nNO ANS"), DIALWATCH_PENDING);             // split
 	CHECK_EQ(dial_feed(&w, "WER\r\n"), DIALWATCH_FAILED);
-	CHECK(strcmp(w.result, "NO ANSWER") == 0);
 	CHECK_EQ(dial_feed(&w, "CONNECT\r\n"), DIALWATCH_FAILED); // stays
 
 	dialwatch_init(&w, 0);
@@ -203,13 +202,11 @@ static void test_dialwatch(void) {
 	dialwatch_init(&w, 2);
 	CHECK_EQ(dial_feed(&w, "\r\nOK\r\n\r\nERROR\r\n"), DIALWATCH_PENDING);
 	CHECK_EQ(dial_feed(&w, "\r\nERROR\r\n"), DIALWATCH_FAILED);
-	CHECK(strcmp(w.result, "ERROR") == 0);
 
 	dialwatch_init(&w, 0); // numeric (ATV0); text is not a result
 	CHECK_EQ(dial_feed(&w, "NO CARRIERS here\r\nBUSYBODY\r\n"), DIALWATCH_PENDING);
 	CHECK_EQ(dial_feed(&w, "a line far longer than any result: NO CARRIER\r\n"), DIALWATCH_PENDING);
 	CHECK_EQ(dial_feed(&w, "7\r"), DIALWATCH_FAILED);
-	CHECK(strcmp(w.result, "BUSY") == 0);
 	dialwatch_init(&w, 0);
 	CHECK_EQ(dial_feed(&w, "1\r"), DIALWATCH_CONNECTED);
 }

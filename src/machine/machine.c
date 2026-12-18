@@ -614,13 +614,6 @@ out_func_t *const port_out[256] = {
 	[255] = fpsw_out,
 };
 
-void init_io(void) {
-}
-
-void exit_io(void) {
-	runner_cancel(&m.runner, &m.tick);
-}
-
 // ---- the disk controller's platform functions (sd-fdc.h) ----
 
 BYTE read_sec(int drive, int track, int sector, WORD addr) {
@@ -726,7 +719,6 @@ void machine_init(const machine_platform_t *platform) {
 	memset(bnk0 + ROM_PAGE, 0xff, 0x10000 - ROM_PAGE);
 	memcpy(bnk0 + ROM_PAGE, boot_rom, sizeof boot_rom);
 	init_cpu();
-	init_io();
 	f_value = 0; // z80pack's own speed limit: the runner's is used
 	machine_reset();
 	m.speed_T = T;
@@ -810,39 +802,4 @@ uint32_t __attribute__((cold)) machine_speed_khz(void) {
 		us = wall;
 	}
 	return us ? (uint32_t)(dt * 1000 / us) : 0;
-}
-
-uint32_t __attribute__((cold)) machine_benchmark_khz(uint32_t ms) {
-	BYTE saved[3] = {getmem(0), getmem(1), getmem(2)};
-	WORD saved_pc = PC;
-	BYTE saved_iff = IFF;
-	bool saved_timer = m.tick.queued, saved_halted = m.halted;
-	uint32_t saved_khz = speed_khz;
-
-	timer_out(0);
-	m.halted = false;
-	IFF = 0;
-	machine_set_speed(0);
-	putmem(0, 0xc3); // JP 0000H
-	putmem(1, 0x00);
-	putmem(2, 0x00);
-	PC = 0;
-	Tstates_t t0 = T;
-	uint64_t start = plat->clock_us(), end = start + ms * 1000ull, now;
-	while ((now = plat->clock_us()) < end && machine_run((uint32_t)(end - now)) == MACHINE_RUNNING) {
-	}
-	uint64_t elapsed = plat->clock_us() - start;
-	Tstates_t dt = T - t0;
-
-	putmem(0, saved[0]);
-	putmem(1, saved[1]);
-	putmem(2, saved[2]);
-	PC = saved_pc;
-	IFF = saved_iff;
-	m.halted = saved_halted;
-	if (saved_timer) {
-		timer_out(1);
-	}
-	machine_set_speed(saved_khz);
-	return elapsed ? (uint32_t)(dt * 1000 / elapsed) : 0;
 }

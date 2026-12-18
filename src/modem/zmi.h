@@ -81,7 +81,7 @@ typedef void (*zmi_data_t)(void *ctx, uint32_t address, const uint8_t *data, siz
 typedef void (*zmi_part_t)(void *ctx, uint32_t address, uint32_t length);
 
 typedef struct {
-	zmi_info_t info; // valid once the header is in (zmi_header_done)
+	zmi_info_t info; // valid once the header is in
 	zmi_data_t data;
 	zmi_part_t part;
 	void *ctx;
@@ -114,9 +114,6 @@ zmi_result_t zmi_feed(zmi_reader_t *r, const uint8_t *data, size_t len);
 // The file has ended: ZMI_OK only if it was whole, every check passed and
 // the CRC matches.
 zmi_result_t zmi_finish(zmi_reader_t *r);
-
-// Whether the header has been read (r->info is valid).
-bool zmi_header_done(const zmi_reader_t *r);
 
 // "ESP8266", "ESP32-C3", "?".
 const char *zmi_chip_name(uint8_t chip);

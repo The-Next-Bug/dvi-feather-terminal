@@ -284,7 +284,6 @@ serial_stats_t serial_stats(void) {
 	s.rx_level = rx_head - rx_tail;
 	s.sent = tx_tail; // counts up for good, as a free-running index
 	restore_interrupts(saved);
-	s.tx_level = tx_head - tx_tail;
 	return s;
 }
 

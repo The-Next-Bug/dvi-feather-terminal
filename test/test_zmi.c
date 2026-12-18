@@ -128,7 +128,6 @@ static void test_good(void) {
 	for (size_t step = 0; step <= 3; ++step) {
 		zmi_reader_t r;
 		CHECK_EQ(read_file(&r, step, true), ZMI_OK);
-		CHECK(zmi_header_done(&r));
 		CHECK_EQ(r.info.chip, ZMI_CHIP_ESP8266);
 		CHECK(strcmp(r.info.module, "esp12f") == 0);
 		CHECK(strcmp(r.info.version, "4.0.3-20261119") == 0);
@@ -181,7 +180,6 @@ static void test_damaged(void) {
 	CHECK_EQ(read_file(&r, 0, false), ZMI_TRUNCATED);
 	file_len = 10;
 	CHECK_EQ(read_file(&r, 0, false), ZMI_TRUNCATED);
-	CHECK(!zmi_header_done(&r));
 	file_len = whole + 1;
 	CHECK_EQ(read_file(&r, 0, false), ZMI_TOO_LONG);
 	file_len = whole;

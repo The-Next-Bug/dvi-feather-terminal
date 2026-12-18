@@ -27,7 +27,6 @@ typedef struct {
 	char line[DIALWATCH_LINE_MAX + 1];
 	size_t len;
 	bool overlong; // the line is past line[]: not a result
-	const char *result; // the failing result's text ("NO ANSWER"), else NULL
 } dialwatch_t;
 
 void dialwatch_init(dialwatch_t *w, unsigned skip);

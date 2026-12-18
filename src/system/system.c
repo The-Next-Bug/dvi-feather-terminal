@@ -237,7 +237,3 @@ bool system_wake(void) {
 void system_keep_lit(void) {
 	blank_activity(&blank, now_ms());
 }
-
-bool system_blanked(void) {
-	return blanked;
-}

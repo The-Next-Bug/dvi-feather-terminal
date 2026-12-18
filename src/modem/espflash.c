@@ -157,7 +157,6 @@ void espflash_start(espflash_t *f, uint32_t total, uint32_t flash_size, uint32_t
 	f->flash_size = flash_size;
 	f->attempt = 0;
 	f->problem = NULL;
-	f->error = 0;
 	f->written = 0;
 	f->total = total;
 	f->fill = 0;
@@ -360,7 +359,6 @@ static void reply(espflash_t *f, uint32_t now) {
 	const uint8_t *data = f->rx + 8;
 	unsigned len = size - n; // the data before the status bytes
 	uint8_t status = data[len];
-	f->error = data[len + 1];
 	f->waiting = 0;
 	if (status) {
 		if (f->step == ST_SECINFO) {
@@ -373,7 +371,6 @@ static void reply(espflash_t *f, uint32_t now) {
 		}
 		return;
 	}
-	f->error = 0;
 	switch (f->step) {
 	case ST_SYNC:
 		to_step(f, ST_SETTLE, now);

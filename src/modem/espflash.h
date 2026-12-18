@@ -110,7 +110,6 @@ typedef struct {
 	uint32_t total;    // the image's, as the owner set it (espflash_start)
 	const char *problem;
 	char problem_text[64]; // problem, when it carries a number
-	uint8_t error;     // the ROM's error code for a refused command, 0: none
 } espflash_t;
 
 void espflash_init(espflash_t *f, const espflash_io_t *io);

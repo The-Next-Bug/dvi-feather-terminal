@@ -272,9 +272,4 @@ void machine_set_speed(uint32_t khz);
 // up. 0 before machine_init.
 uint32_t machine_speed_khz(void);
 
-// Measure the CPU's speed: run JP 0 (10 T-states) at address 0 for ms
-// milliseconds and return the clock rate in kHz. Memory and registers are
-// put back.
-uint32_t machine_benchmark_khz(uint32_t ms);
-
 #endif

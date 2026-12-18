@@ -35,10 +35,6 @@ void zmi_set_part_callback(zmi_reader_t *r, zmi_part_t part) {
 	r->part = part;
 }
 
-bool zmi_header_done(const zmi_reader_t *r) {
-	return r->state > ST_HEADER_EXTRA;
-}
-
 // A NUL-padded text field: printable ASCII, then NULs only, one at least.
 static bool text_field(const uint8_t *p, size_t size, char *out) {
 	size_t n = 0;

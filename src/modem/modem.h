@@ -103,7 +103,6 @@ typedef struct {
 	uint32_t since;   // when the step began
 	uint32_t probed;  // when AT was last sent while waiting
 	unsigned baud;    // the rate we are at
-	unsigned found;   // the rate the module answered at (0: not yet)
 	const char *command; // what was sent (its echo is not a reply)
 	char cmd[MODEM_LINE_MAX + 1]; // the last command issued
 	char line[MODEM_LINE_MAX + 1];

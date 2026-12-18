@@ -52,15 +52,12 @@ extern hstx_timing_t hstx_timing;
 // Use this mode (anything else is 800x600). Before hstx_dvi_init.
 void hstx_dvi_select(video_mode_t mode);
 
-// Bytes in one active line of RGB565 pixels.
-#define HSTX_LINE_BYTES(t) ((t)->h_active * 2u)
-
 // Raise the core voltage, set the PLLs, clk_sys (hstx_timing.sys_khz) and clk_hstx,
 // and set up the HSTX, its pins and the DMA channels (not yet running). Call
 // before any peripheral that depends on clk_sys/clk_peri (e.g. the UART).
 void hstx_dvi_init(void);
 
-// Returns active line y's pixels (HSTX_LINE_BYTES, word aligned), which must
+// Returns active line y's pixels (RGB565, word aligned), which must
 // stay unchanged until the DMA has read them (until the callback is asked for
 // line y + 2). Called from the DMA interrupt, once per active line, in
 // order; y == 0 starts a frame. Must be quick and must not touch flash.

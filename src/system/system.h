@@ -139,7 +139,6 @@ void system_set_blank_after(uint32_t ms);
 bool system_wake(void);
 // Not idle (a menu open): the blanking delay starts again.
 void system_keep_lit(void);
-bool system_blanked(void); // as system_poll last left it
 
 // The USB log (usbkbd.h's events and TinyUSB's messages) appended to
 // USBLOG.TXT on the card of fs every few seconds while on; off (the

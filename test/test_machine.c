@@ -424,18 +424,6 @@ static void test_drive_sets(void) {
 	drives_save_config();
 }
 
-static void test_benchmark(void) {
-	cpm22_booted();
-	uint32_t khz = machine_benchmark_khz(200);
-	printf("     host Z80 speed: %u.%02u MHz\n", (unsigned)(khz / 1000), (unsigned)(khz % 1000 / 10));
-	CHECK(khz > 1000);
-	// The machine carries on where it was.
-	clear_screen();
-	CHECK(type("DIR\r"));
-	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
-	CHECK(strstr(screen, "PIP") != NULL);
-}
-
 // Code at 8000H on a bare machine, at a speed (kHz, 0: free running) for ms.
 static void run_code(const uint8_t *code, size_t n, unsigned khz, unsigned ms) {
 	extern uint8_t bnk0[65536];
@@ -475,14 +463,13 @@ static void test_speed(void) {
 		CHECK(machine_speed_khz() < mhz[i] * 1250);
 	}
 	machine_set_speed(0);
-	// CP/M works at a set speed, and the benchmark still measures the host.
+	// CP/M works at a set speed.
 	machine_set_speed(4000);
 	cpm22_booted();
 	clear_screen();
 	CHECK(type("DIR\r"));
 	CHECK_EQ(run_until("A>", 20), MACHINE_RUNNING);
 	CHECK(strstr(screen, "PIP") != NULL);
-	CHECK(machine_benchmark_khz(100) > 4200);
 	machine_speed_khz();
 	run_ms(200);
 	CHECK(machine_speed_khz() < 4200);
@@ -4044,7 +4031,6 @@ int main(void) {
 	RUN(test_cpm22_disk);
 	RUN(test_drive_panel);
 	RUN(test_drive_sets);
-	RUN(test_benchmark);
 	RUN(test_speed);
 	RUN(test_timer);
 	RUN(test_worms);
