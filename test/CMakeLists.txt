@@ -251,6 +251,13 @@ add_test(NAME diag4p
     ${CMAKE_BINARY_DIR}/src/trs80/DIAG4P.ROM
     ${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-diagnosticrom/trs80m4pdiag.bin
     ${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-diagnosticrom/trs80m4pdiag.hex)
+# The reference ROM images and the extractor (bd v0z.2): the checked-in
+# rows rebuild the checked-in images, and every gate passes (the published
+# checksums, the Gen 1 cross-check against lib/trs80-roms/model4.rom, the
+# XDROM/XROM diff bytes, the Diagnostic's facts).
+add_test(NAME romref
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_romref.py
+    ${CMAKE_CURRENT_LIST_DIR}/../src/trs80/roms/reference)
 # The CPU exercisers (minutes): test_cpu is always built, optimized and
 # without the sanitizers (they make it ten times slower), and run only with
 # -DCPU_TESTS=ON (scripts/test.sh: CPU_TESTS=1). Its own copies of the

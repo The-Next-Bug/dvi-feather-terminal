@@ -318,6 +318,41 @@ Conservative git policy: no commits or pushes unless asked.
 - Gate: the m4v10 extraction equals the vendored `model4.rom` byte for byte;
   the four images match the checksum table above.
 
+  Done 2026-12-18 (bd v0z.2), with two deviations from the sketch above:
+
+  - The rows keep the disassembly text (the site's mnemonic for each row)
+    beside the address and bytes — the site's comments are not carried.
+    "Address + bytes only" would have stranded v0z.3's annotation with no
+    checked-in disassembly to work from (the cached fetches may not
+    persist); the rows are still the reference, and `extract.py` gates
+    them on the checksums either way.
+  - The full 14 KB XDROMDIAG reference is checked in as
+    `xdromdiag-full.rom` (Gen 2's A and B with `xdromdiag.rom` — the
+    2048-byte Diagnostic at its run addresses — in ROM C), so the byte
+    test of v0z.5 has an image to compare `XDROMDIAG.ROM` against.
+
+  What landed: `src/trs80/roms/reference/` with `extract.py` (two modes:
+  `check` rebuilds the images from the checked-in rows and verifies every
+  gate — hermetic, the test runs it; `from-html` regenerates the rows and
+  images from the pages, which are not checked in — the m134 one is 3.3
+  MB), the five rows files (`rows-m4v10/m4v20/xdrom333/xrom333/xdromdiag.txt`,
+  shared rows first-wins then the version-specific ones overriding, in
+  page order), the six images, `UPSTREAM.md` and `NOTICE.txt` (the
+  Goldklang credit, the authors, the takedown policy per
+  `lib/trs80-roms/UPSTREAM.md`). The RAM-map rows elide (`...`, a few, all
+  beyond 37FFH); the extractor filters to the ROM range before parsing, so
+  they never reach the expansion path, which stays as insurance (expand
+  `DEFS n`, else fail loudly). The test is `romref` (`test/test_romref.py`,
+  registered beside `diag4p`), and the `docs/THIRD-PARTY.md` and the
+  guide's licenses-page entries went in with the data, as v0z.1 did;
+  v0z.7 still owes the ROM-set guide page and the `CLAUDE.md` pointer.
+
+  All gates pass. The CRC-32s of the images, for v0z.6's `known[]` (the
+  builds have to reproduce them): `m4v20.rom` 667d8bf8, `xdrom333.rom`
+  ed6fc8a0, `xrom333.rom` 4b49b8e5, `xdromdiag-full.rom` dd751444
+  (`m4v10.rom` 1a92d54d is the vendored `model4.rom`; `xdromdiag.rom`
+  f17f01c7 is the 2 KB Diagnostic alone).
+
 ### 2. The assembly sources (`src/trs80/roms/`)
 
 Annotated Z80 sources that assemble to the reference bytes, with the

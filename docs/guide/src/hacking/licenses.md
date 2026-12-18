@@ -23,6 +23,7 @@ picosim.
 | LS-DOS 6.3.1's source (`lib/lsdos-src`, in the repository only) | Misosys's notice as above; Pete Cervasio's changes free with his notice kept |
 | The TRS-80's ROMs (`lib/trs80-roms`, installed with its disks) and MODELA/III on LS-DOS's disk | Tandy's and Microsoft's; no license comes with them: abandoned and widely distributed, removed on request (below) |
 | The Model 4P diagnostic (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`, its source in the repository) |
+| The Model 4 ROM set's reference data (`src/trs80/roms/reference`, in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the bytes are Tandy's and Microsoft's (Gen 1, Gen 2) and Frank Durda's, M.A.D. Software (XDROM/XROM v3.33, XDROM Diagnostic 1.1); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |

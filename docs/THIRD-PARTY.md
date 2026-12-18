@@ -132,6 +132,15 @@ In the repository only:
   documentation and to redistribute it to others, provided this notice is
   retained") and Cervasio's ("Permission to do whatever you want with my
   changes is granted, as long as my copyright notice is left intact").
+- `src/trs80/roms/reference`: the reference bytes of the Model 4 ROM set —
+  the Gen 1 and Gen 2 standard ROMs (Tandy's and Microsoft's) and Frank
+  Durda's XDROM and XROM v3.33 and XDROM Diagnostic 1.1 (M.A.D. Software)
+  — as rows and images extracted from the disassembly on trs-80.com (Ira
+  Goldklang's TRS-80 Revived Site). No license comes with the bytes; they
+  are included as abandoned and widely distributed, and are removed on
+  request (its `UPSTREAM.md` and `NOTICE.txt`). The rows carry facts about
+  the bytes — addresses, bytes, disassembly text — not the site's writing;
+  the sources rebuilt from them (bd v0z.3 onward) stand on the same note.
 
 ## Build tools
 
