@@ -25,7 +25,7 @@ static const char *card_info(void) {
 }
 
 static diskcard_config_t card_config = {.info = card_info, .closing = xfer_reset,
-	.no_card = "No SD card found (C looks again)"}; // closing: what the file transfer device has open on it
+	.no_card = "No SD card found"}; // closing: what the file transfer device has open on it
 
 static void look_again(char *text, size_t n) {
 	static const char head[] = "SD card: ";
@@ -56,9 +56,9 @@ static const char *no_boot(void) {
 	}
 	switch (diskcard_state()) {
 	case DISKCARD_NONE:
-		return "No SD card: best put in with the power off; else F12, B: Storage, The card";
+		return "No SD card: best put in with the power off; else F12, Storage, The card";
 	case DISKCARD_NO_FAT:
-		return "No FAT file system on the card: F12, B: Storage, The card formats it";
+		return "No FAT file system on the card: F12, Storage, The card formats it";
 	case DISKCARD_UNREADABLE:
 		return "The SD card cannot be read: put it in again with the power off";
 	default:
@@ -66,8 +66,8 @@ static const char *no_boot(void) {
 	}
 	static char names[2][DRIVES_NAME_MAX + 1];
 	const unsigned blank = drives_ramdisk_format() ? 1 : 0; // the RAM disk is always there
-	return drives_list(names, 2) <= blank ? "No disks on the card: F12, B: Storage, The card installs the built-in ones"
-		: "No disk in drive A: F12, B: Storage mounts one";
+	return drives_list(names, 2) <= blank ? "No disks on the card: F12, Storage, The card installs the built-in ones"
+		: "No disk in drive A: F12, Storage mounts one";
 }
 
 // ---- the start screen
@@ -87,7 +87,7 @@ static void draw(uint32_t now_ms) {
 	}
 	if (missing) {
 		put_row(SAY_ROW, missing, PALETTE_BOLD_TEXT);
-		put_row(SAY_ROW + 1, "F12 SET-UP   F12, B: set-up, the disks and the card", PALETTE_TEXT);
+		put_row(SAY_ROW + 1, "F12 set-up: the disks and the card", PALETTE_TEXT);
 	} else {
 		if (paused) {
 			snprintf(text, sizeof text, "Paused: A: is %s", drives_name(0));
@@ -96,14 +96,14 @@ static void draw(uint32_t now_ms) {
 				(unsigned)((deadline - now_ms + 999) / 1000));
 		}
 		put_row(SAY_ROW, text, PALETTE_BOLD_TEXT);
-		put_row(SAY_ROW + 1, paused ? "P goes on   Another key boots now   F12 SET-UP   F12, B: disks and card"
-			: "P waits   Another key boots now   F12 SET-UP   F12, B: disks and card", PALETTE_TEXT);
+		put_row(SAY_ROW + 1, paused ? "P goes on   Another key boots now   F12 set-up: the disks and the card"
+			: "P waits   Another key boots now   F12 set-up: the disks and the card", PALETTE_TEXT);
 	}
 	redraw = now_ms + HWLIST_REFRESH_MS;
 }
 
 void cpmboot_show(uint32_t now_ms) {
-	paused = paused && up; // SET-UP was over it
+	paused = paused && up; // set-up was over it
 	up = true;
 	deadline = now_ms + CPMBOOT_WAIT_MS;
 	for (unsigned r = 0; r < CPMBOOT_ROWS; ++r) {
@@ -168,5 +168,5 @@ void cpmboot_stopped(const char *reason) {
 		cfg->write("\r\n    ");
 		cfg->write(missing);
 	}
-	cfg->write("\r\n    F11 resets the machine, F12 is SET-UP\r\n");
+	cfg->write("\r\n    F11 resets the machine, F12 opens set-up\r\n");
 }

@@ -88,15 +88,15 @@ static void step_of(void *ctx, uint32_t done, uint32_t total) {
 	}
 }
 
-drives_installed_t diskimg_install_all(const diskimg_t *list, unsigned n, bool replace, uint8_t *buf,
-	drives_step_t step, void *ctx) {
+drives_installed_t diskimg_install_all(const diskimg_t *list, unsigned n, uint8_t *buf, drives_step_t step,
+	void *ctx) {
 	drives_installed_t done = {0};
 	drives_flush();
 	for (const diskimg_t *img = list; img < list + n; ++img) {
 		// A mounted image is closed while it is replaced.
 		int mounted_on = -1;
 		for (unsigned d = 0; d < DRIVES; ++d) {
-			if (replace && drives_name(d) && strcmp(drives_name(d), img->name) == 0) {
+			if (is_disk(img) && drives_name(d) && strcmp(drives_name(d), img->name) == 0) {
 				mounted_on = (int)d;
 			}
 		}
@@ -104,9 +104,8 @@ drives_installed_t diskimg_install_all(const diskimg_t *list, unsigned n, bool r
 			drives_unmount((unsigned)mounted_on);
 		}
 		steps_t steps = {step, ctx, img->name};
-		const diskimg_result_t r = diskimg_install(img, replace, buf, step_of, &steps);
+		const diskimg_result_t r = diskimg_install(img, is_disk(img), buf, step_of, &steps);
 		done.written += r == DISKIMG_WRITTEN && is_disk(img);
-		done.kept += r == DISKIMG_EXISTS && is_disk(img);
 		done.failed += r == DISKIMG_FAILED;
 		if (mounted_on >= 0) {
 			drives_mount((unsigned)mounted_on, img->name);

@@ -3,7 +3,7 @@
 
 // The hardware found, as a PC BIOS lists it (bd c0e.12.7): rows of a name
 // and what was found, given by the program. At the start of CP/M mode
-// (cpmboot.h), on the shell's start screen (shell.h) and as a page of SET-UP
+// (cpmboot.h), on the shell's start screen (shell.h) and as a page of set-up
 // (H, setupflow.h). Portable C, host-tested.
 
 #include <stdbool.h>

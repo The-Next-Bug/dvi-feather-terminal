@@ -87,7 +87,7 @@ static size_t rtc_record(uint8_t *buf) {
 		snprintf(text, sizeof text, "%s on " BOARD_RTC_PINS_TEXT "%s%s", name, tick, battery);
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Real-time clock", text);
 	case RTC_NOT_SET:
-		snprintf(text, sizeof text, "%s on " BOARD_RTC_PINS_TEXT "%s%s, time not set (battery?): SET-UP's C sets it",
+		snprintf(text, sizeof text, "%s on " BOARD_RTC_PINS_TEXT "%s%s, time not set (battery?): set-up sets it",
 			name, tick, battery);
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Real-time clock", text);
 	default:
@@ -196,7 +196,7 @@ static size_t bell_record(uint8_t *buf) {
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Bell", BELL_PINS ": a beep on BEL");
 	}
 	if (!audio_fitted()) {
-		return hwinfo_record(buf, HWINFO_ST_ABSENT, "Bell", BELL_PINS ": not fitted (SET-UP's Sound DAC)");
+		return hwinfo_record(buf, HWINFO_ST_ABSENT, "Bell", BELL_PINS ": not fitted (set-up's Sound DAC)");
 	}
 	return hwinfo_record(buf, HWINFO_ST_NOT_FOUND, "Bell", BELL_PINS ": no PIO or DMA channel free");
 #undef BELL_PINS
@@ -216,11 +216,11 @@ static size_t sound_record(uint8_t *buf) {
 		unsigned in_use = (reg >> 4 & 3) - 1u;
 		char text[HWINFO_MAX];
 		snprintf(text, sizeof text, "AY-3-8910 (emulated, 1.8432 MHz) on ports D8h/D0h, 32 kHz; %s (%s)",
-			layouts[in_use < 3 ? in_use : 0], reg & 3 ? "the program's" : "SET-UP's");
+			layouts[in_use < 3 ? in_use : 0], reg & 3 ? "the program's" : "set-up's");
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Sound chip", text);
 	}
 	if (!audio_fitted()) {
-		return hwinfo_record(buf, HWINFO_ST_ABSENT, "Sound chip", "AY-3-8910: the DAC is not fitted (SET-UP)");
+		return hwinfo_record(buf, HWINFO_ST_ABSENT, "Sound chip", "AY-3-8910: the DAC is not fitted (set-up)");
 	}
 	return hwinfo_record(buf, HWINFO_ST_NOT_FOUND, "Sound chip", "AY-3-8910: the DAC is not set up");
 #else

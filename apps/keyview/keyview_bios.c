@@ -24,7 +24,7 @@ static const bios_line_uses_t line = {.uses = uses, .n = COUNT(uses), .key = KEY
 
 static const bios_widget_t *const widgets[] = {
 	BIOS_PLATFORM_WIDGETS,
-	&bios_line_widget,    // not every firmware's yet: the terminal and the TRS-80 keep their panels (o62.5, o62.8)
+	&bios_line_widget,
 	&bios_storage_widget, // its demo drives and ROMs (keyview_storage.h)
 };
 

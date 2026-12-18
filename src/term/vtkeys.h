@@ -16,7 +16,7 @@
 // SET-UP key: they send nothing and call the setup callback
 // (vtkeys_set_setup_key) instead. With a reset callback set
 // (vtkeys_set_reset_key: the Z80 machine's reset in CP/M mode, the Telnet
-// panel's dial in terminal mode), F11 calls it instead of sending its
+// call window in terminal mode), F11 calls it instead of sending its
 // sequence.
 //
 // Caps Lock and Num Lock are the terminal's state (vtkeys_leds gives the

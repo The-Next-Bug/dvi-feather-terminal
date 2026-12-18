@@ -10,7 +10,7 @@
 
 static_assert(LZ_WORK <= SCRATCH_SIZE, "the LZ work area is the scratch buffer");
 
-// Starter sets for the Drives panel (bd f8w.6), one per system on the
+// Starter sets for set-up's Storage tab (bd f8w.6), one per system on the
 // built-in disks. Written only when missing: once there, a set is the
 // user's to change or remove, even when the disks are replaced.
 // WS4 (bd 6on): CP/M 3 with WordStar on C:, whose patched WS.OVR keeps
@@ -83,9 +83,9 @@ static void install_sets(install_t *in) {
 	}
 }
 
-drives_installed_t cpm_install(bool replace, uint8_t *buf, drives_step_t step, void *ctx) {
+drives_installed_t cpm_install(uint8_t *buf, drives_step_t step, void *ctx) {
 	install_t in = {.buf = buf, .step = step, .ctx = ctx};
-	in.done = diskimg_install_all(diskimg_list, diskimg_count, replace, buf, step, ctx);
+	in.done = diskimg_install_all(diskimg_list, diskimg_count, buf, step, ctx);
 	install_sets(&in);
 	// Empty drives get the boot and test disks.
 	if (drives_mount_defaults()) {

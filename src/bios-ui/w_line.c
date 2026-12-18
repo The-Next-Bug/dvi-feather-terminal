@@ -7,7 +7,7 @@
 // The mode and the modem's kind take effect at the next start (BIOS_RESTARTS):
 // the line is set up once, before anything uses it. The rest is only kept
 // here; the board's serial port and printer read it (bios_store_to_settings)
-// when set-up closes, as SET-UP's rows today.
+// when set-up closes.
 //
 // The managed modem's Network sub-pane (WIFI_MODEM builds) edits the network
 // kept for it, and acts on the module at once through the board's modem

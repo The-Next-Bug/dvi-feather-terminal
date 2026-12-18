@@ -2,7 +2,7 @@
 #define IPV4_H
 
 // IPv4 addresses as text and 4 bytes, for the WiFi modem's static
-// addressing (bd xir.17.8): the Modem panel's fields, the settings, and
+// addressing (bd xir.17.8): the WiFi network page's fields, the settings, and
 // what Zimodem's ATI9 reports. Portable C, host-tested (test_modem).
 
 #include <stdbool.h>

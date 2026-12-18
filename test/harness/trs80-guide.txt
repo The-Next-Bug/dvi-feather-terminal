@@ -18,7 +18,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 3 disks written, 0 already there"
+expect "Installed: 3 disks written"
 key esc
 key home
 key down

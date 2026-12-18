@@ -1,5 +1,5 @@
 // The Hardware widget (bios_widgets.h, bd o62.2.5): the hardware found, as
-// SET-UP's H and the shell's start screen list it (hwlist.h's rows: the
+// The start screens list it (hwlist.h's rows: the
 // board's, then the machine's), read only, in a sub-pane of the Diagnostics
 // tab that scrolls; and a summary on the Main tab. Nothing stored.
 #include <stdio.h>

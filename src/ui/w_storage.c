@@ -36,6 +36,7 @@ enum {
 	ID_REPLACE_YES,
 	ID_CARD,
 	ID_INSTALL,
+	ID_INSTALL_YES,
 	ID_FORMAT_CARD,
 	ID_FORMAT_CARD_YES,
 	ID_LOOK,
@@ -423,7 +424,8 @@ static const bios_pane_t stick_pane = {.title = "ROMs from a USB stick", .fields
 static const bios_field_t card_fields[] = {
 	{.kind = BIOS_FIELD_INFO, .name = "SD card", .id = ID_CARD},
 	{.kind = BIOS_FIELD_ACTION, .name = "Install the built-in disks", .id = ID_INSTALL,
-		.help = "The machine's own disks written to the card, and its sets; those there already are kept."},
+		.help = "Writes the machine's own disks to the card. Those there already are REPLACED: what was saved on "
+			"them is lost (asked first). Other disks are kept."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Format the card", .id = ID_FORMAT_CARD,
 		.help = "Everything on the card goes, every machine's disks too. Asked first."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Look at the card again", .id = ID_LOOK,
@@ -764,7 +766,13 @@ static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 		stick_enter(b, id == ID_REPLACE_YES);
 		break;
 	case ID_INSTALL:
-		st.dp.replace = false;
+		if (drivepanel_has_builtin(&st.dp)) {
+			bios_ask(b, w, "Replace the built-in disks? What was saved on them is lost. Y / N", ID_INSTALL_YES);
+			break;
+		}
+		job(b, DRIVEPANEL_INSTALL);
+		break;
+	case ID_INSTALL_YES:
 		job(b, DRIVEPANEL_INSTALL);
 		break;
 	case ID_FORMAT_CARD:

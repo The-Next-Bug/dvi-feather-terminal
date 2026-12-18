@@ -136,7 +136,7 @@ static bool print_job(char *text, size_t n) {
 #if WIFI_MODEM
 
 // The managed modem (wifimodem.c), the program's from power-on in its mode:
-// the Modem panel's work, by the Network sub-pane's network.
+// the modem's work, by the Network sub-pane's network.
 
 static void modem(bios_modem_t *m) {
 	uint32_t done, total;

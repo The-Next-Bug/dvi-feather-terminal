@@ -1,5 +1,5 @@
 // The Clock widget (bios_widgets.h, bd o62.2.2): the board's time, set at
-// once (the RTC chip too, as SET-UP's Clock panel does), the chip keeping it,
+// once (the RTC chip too), the chip keeping it,
 // and the status line's clock, the board's for every firmware (the store's
 // CLOCK section, 8002h). The time itself is the board's, never in the store:
 // Esc does not undo a time set. And the Main tab's Date and Time, read only.

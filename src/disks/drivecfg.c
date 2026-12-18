@@ -1,7 +1,7 @@
 // The drives' configuration on the card (drives.h): the images in
 // the firmware's directory, DRIVES.CFG and the named drive sets in its
 // SETS folder. Split from drives.c, whose sector I/O runs from SRAM: this
-// runs only at the start and for SET-UP's Drives panel, so it stays in
+// runs only at the start and for set-up's Storage tab, so it stays in
 // flash (cold code).
 
 #include "drives.h"
