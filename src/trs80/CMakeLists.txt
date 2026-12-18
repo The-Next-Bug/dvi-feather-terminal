@@ -50,6 +50,31 @@ add_custom_command(
   COMMENT "Padding the Model 4P diagnostic to DIAG4P.ROM"
   VERBATIM)
 
+# The Model 4 ROM set built from source (bd v0z.3, v0z.4): MODEL4G2.ROM,
+# XDROM.ROM, XROM.ROM and XDROMDIAG.ROM (14 KB each), assembled by
+# roms/build.sh with z80pack's z80asm, built there from lib/z80pack/z80asm
+# with the host C compiler, gated on the published checksums. The
+# byte-exact test against the reference images is the romset test (bd
+# v0z.5); the app's diskimg entries and known[] CRCs come with the
+# integration (bd v0z.6). The target runs them on demand; nothing depends
+# on them until then.
+find_program(HOST_CC NAMES cc gcc clang REQUIRED)
+set(TRS80_ROMS_DIR "${CMAKE_CURRENT_LIST_DIR}/roms")
+set(TRS80_ROMS_OUT "${CMAKE_CURRENT_BINARY_DIR}/roms")
+file(GLOB TRS80_ROMS_SOURCES "${TRS80_ROMS_DIR}/*.asm")
+file(GLOB _z80asm_sources "${Z80PACK_DIR}/z80asm/*.[ch]")
+add_custom_command(
+  OUTPUT ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM
+    ${TRS80_ROMS_OUT}/XROM.ROM ${TRS80_ROMS_OUT}/XDROMDIAG.ROM
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${TRS80_ROMS_OUT}
+  COMMAND ${CMAKE_COMMAND} -E env CC=${HOST_CC} ${TRS80_ROMS_DIR}/build.sh ${TRS80_ROMS_OUT}
+  DEPENDS ${TRS80_ROMS_DIR}/build.sh ${TRS80_ROMS_SOURCES} ${_z80asm_sources}
+  COMMENT "Assembling the Model 4 ROM set (Gen 2, XDROM, XROM, the Diagnostic)"
+  VERBATIM)
+add_custom_target(trs80_romset DEPENDS
+  ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM
+  ${TRS80_ROMS_OUT}/XROM.ROM ${TRS80_ROMS_OUT}/XDROMDIAG.ROM)
+
 add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.

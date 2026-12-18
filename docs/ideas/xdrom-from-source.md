@@ -446,6 +446,37 @@ convention). Notes:
 - Wire into CMake the way cpm's build.sh is wired (`src/disks/diskimg.cmake`
   runs it — read that file for the pattern); outputs land in the build dir.
 
+  Done 2026-12-18 (bd v0z.4). What landed: `src/trs80/roms/build.sh`,
+  modelled on cpm's: it builds z80pack's z80asm from `lib/z80pack/z80asm`
+  with the host CC (`"${CC:-cc}" -O2 -w`), assembles the four images from
+  `src/trs80/roms/` (it cds there — INCLUDE names are relative to the
+  working directory), each with a listing, checks `^0 error(s)`, and fails
+  unless every image comes out at 14336 bytes and the published checksums
+  — the table above, with the pass-through convention documented in the
+  script: the standard ROMs' published C sums exclude the printer
+  pass-through pair at 37E8H-37E9H (FF FF in the image,
+  `trs80_memory.c` overwrites them at reset), published = raw − 0x1FE; the
+  XDROM chip's 37E8H/37E9H are 00 00, so its published sums are the raw
+  ones (the script checks the bytes both ways). The Diagnostic has no
+  published C sum: the script gates its A and B sums, its entries (3015H =
+  31 00 41, the cold start; 3039H = C3 29 36, the NMI entry — where the
+  stock Gen 2 ROM A's jumps land) and its FFH tail (376FH-37FFH) instead.
+  No `-8` (Z80 sources); `-dXDROM=1`/`-dXDROM=0` for the XDROM/XROM
+  images. Wired into `src/trs80/CMakeLists.txt` the way cpm's build.sh is
+  wired in `src/disks/diskimg.cmake`: a custom command running it with
+  `CC=${HOST_CC}`, the four `.ROM`s in the build dir
+  (`build/<cfg>/src/trs80/roms/`), behind the `trs80_romset` target —
+  nothing depends on it until v0z.6 wires the diskimg entries, so the
+  firmware build is untouched meanwhile. The four images come out
+  byte-identical to the references both standalone and through CMake.
+
+  The 2 KB Diagnostic is not a separate build output: `xdrom-diag.asm`
+  assembles to exactly `reference/xdromdiag.rom` (ORG 3000H; z80asm's `-p0`
+  writes from the first ORG, verified byte-identical), the reference is
+  checked in, and the `romref` test gates its facts — a build would only
+  duplicate it, and a second output differing from `XDROMDIAG.ROM` only in
+  case would collide on a case-insensitive filesystem.
+
 ### 4. Tests
 
 Extend `test/` (`scripts/test.sh` = cmake -S test + ctest) with a test that:
