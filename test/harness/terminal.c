@@ -340,7 +340,7 @@ static void start_terminal(void) {
 static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	static setupflow_config_t config = {
 		.term = &term, .stash = &stash, .settings = &settings, .now = harness_ms, .show = nothing,
-		.busy = nothing, .restart = harness_restart, .demo = demo, .sound_present = chip_present,
+		.restart = harness_restart, .demo = demo, .sound_present = chip_present,
 		.sound_attach = chip_attach, .sound_write = chip_write, .sound_read = chip_read, .bios = &terminal_bios,
 		.hardware = harness_hardware, .firmware = &firmware, .stick = harness_stick_in, .bios_closed = bios_closed,
 		.bios_opening = bios_opening, .clear_settings = clear_settings, .call = &terminal_call,

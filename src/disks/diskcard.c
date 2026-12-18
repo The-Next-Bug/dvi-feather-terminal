@@ -48,10 +48,6 @@ bool diskcard_mounted(void) {
 	return result == FR_OK;
 }
 
-FRESULT diskcard_error(void) {
-	return result;
-}
-
 diskcard_state_t diskcard_state(void) {
 	return result == FR_OK ? DISKCARD_MOUNTED
 		: result == FR_NOT_READY || !config->info() ? DISKCARD_NONE

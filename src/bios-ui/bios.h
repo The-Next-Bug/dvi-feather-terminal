@@ -305,7 +305,6 @@ typedef struct {
 	// Keep the working structs (flash). False: it failed, and set-up stays
 	// open, saying so.
 	bool (*save)(bios_t *b);
-	const char *save_note; // the Exit tab's help on saving, or NULL
 	bool clear_all; // the Exit tab offers Clear all saved settings (BIOS_EVENT_CLEAR_ALL: the driver erases, restarts)
 	// The machine's tag (machine_tag.h): its section,
 	// SETTINGS_SECTION_MACHINE(machine), is written even with nothing in it,
@@ -458,8 +457,6 @@ void bios_after(bios_t *b, uint8_t what);
 // page over set-up (BIOS_EVENT_PAGE; the shell's shell_page_t). Nothing is
 // applied, saved or left by it.
 void bios_page(bios_t *b);
-// Select w's row f, where the view shows it (a row of its going away).
-void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f);
 // The columns a pane's row has (a BIOS_WIDE row's text at most).
 unsigned bios_pane_width(const bios_t *b);
 // The screen row of the selected row, and the column its value starts at.
@@ -473,8 +470,6 @@ const bios_config_t *bios_config(const bios_t *b);
 // The tab shown, and whether a tab has anything on it.
 bios_tab_t bios_tab(const bios_t *b);
 bool bios_tab_shown(const bios_t *b, bios_tab_t tab);
-// The tabs' names, as on the tab bar.
-const char *bios_tab_name(bios_tab_t tab);
 
 // The value of a choice row in w's working struct, and its label.
 uint8_t *bios_value(const bios_widget_t *w, const bios_field_t *f);

@@ -176,7 +176,7 @@ static const romslot_t rom_slots[] = {
 	{"BIOS", "The BIOS", 0xfc00, 1024, "BIOS.ROM", bios_versions, 2, .needed = true},
 };
 static const romslots_config_t roms = {
-	.title = "The PC's ROMs", .slots = rom_slots, .n = 3, .memory = rom_memory, .base = 0xc000,
+	.slots = rom_slots, .n = 3, .memory = rom_memory, .base = 0xc000,
 	.size = sizeof rom_memory,
 };
 static const shell_machine_t rom_machine = {

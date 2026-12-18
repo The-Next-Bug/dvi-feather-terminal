@@ -2,13 +2,13 @@
 #define BIOS_KEYS_H
 
 // The key decoder of every set-up screen (bd 3fc.3; bios-ui's since bd
-// o62.1, named so since o62.12.3; the boxes of src/ui/panel.h use it too):
+// o62.1, named so since o62.12.3):
 // set-up screens take keys as the bytes a VT100 keyboard sends (vtkeys.c in
 // ANSI mode, or a host), and need the cursor, editing and function keys out of
 // their escape sequences. A lone ESC is the Escape key only once
 // BIOS_ESC_TIMEOUT_MS pass without the rest of a sequence
 // (bios_keys_tick), or when the next byte starts none (that byte is then
-// dropped: ESC x is Alt+x, not x). Portable C, host-tested (test_panel).
+// dropped: ESC x is Alt+x, not x). Portable C, host-tested (test_bios_keys).
 
 #include <stdbool.h>
 #include <stdint.h>

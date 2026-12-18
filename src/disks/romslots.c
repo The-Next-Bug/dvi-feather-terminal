@@ -256,10 +256,9 @@ void romslots_look(unsigned n, const romslot_choice_t *choice, romslot_state_t *
 
 bool romslots_load(void) {
 	romslot_choice_t choices[ROMSLOTS_MAX];
-	const uint8_t pad = config->pad ? (uint8_t)config->pad : 0xff;
 	bool ok = true;
 	romslots_read(choices);
-	memset(config->memory, pad, config->size);
+	memset(config->memory, 0xff, config->size);
 	for (unsigned i = 0; i < config->n; ++i) {
 		romslot_state_t *s = &states[i];
 		failed[i] = false;
@@ -270,7 +269,7 @@ bool romslots_load(void) {
 		romslots_look(i, &choices[i], s);
 		if (s->result == ROM_OK) {
 			uint8_t *to = config->memory + (s->address - config->base);
-			memset(to, pad, s->length);
+			memset(to, 0xff, s->length);
 			s->result = rom_read(drives_dir(), s->report.file, to, s->report.size);
 		}
 		if (s->result == ROM_OK) {

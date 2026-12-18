@@ -48,7 +48,6 @@ static const romslot_t rom_slots[] = {
 	{"ALT", "A second ROM", ROM_SIZE, 0x800, NULL, NULL, 0, .off = true},
 };
 static const romslots_config_t roms = {
-	.title = "keyview's demo ROMs",
 	.slots = rom_slots,
 	.n = COUNT(rom_slots),
 	.memory = rom,

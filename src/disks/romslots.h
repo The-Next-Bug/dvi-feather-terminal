@@ -27,7 +27,6 @@
 #include "romfile.h"
 
 #define ROMSLOTS_MAX 8
-#define ROMSLOTS_LABEL_MAX 5
 
 typedef struct {
 	const char *label; // capitals and digits; in ROMS.CFG, so never changed
@@ -40,17 +39,13 @@ typedef struct {
 	bool off;    // off unless the user turns it on
 } romslot_t;
 
-#define ROMSLOTS_PAD(value) (0x100u | (value))
-
 typedef struct {
-	const char *title; // the ROM panel's: "The demo machine's ROMs"
 	const romslot_t *slots;
 	unsigned n; // up to ROMSLOTS_MAX
 	// The address space ROMs can be in: size bytes from address base, here
 	// in memory (the machine's, or a copy it reads).
 	uint8_t *memory;
 	uint32_t base, size;
-	uint16_t pad; // ROMSLOTS_PAD of what pads a short ROM and is where none is; 0: FFh
 } romslots_config_t;
 
 // What the user chose for a slot.

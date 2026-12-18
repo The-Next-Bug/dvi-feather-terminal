@@ -11,7 +11,7 @@
 //
 // The managed modem's Network sub-pane (WIFI_MODEM builds) edits the network
 // kept for it, and acts on the module at once through the board's modem
-// hooks, by the network as edited, saved or not (panel.h's rule): its
+// hooks, by the network as edited, saved or not (bios.h's rule): its
 // actions are only noted on a key, and done from the main loop (poll), the
 // pane drawn first; the module's state is drawn again as it changes.
 #include <stdio.h>

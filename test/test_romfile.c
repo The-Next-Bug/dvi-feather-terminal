@@ -152,14 +152,13 @@ static const romslot_t slots[] = {
 	{"EXTRA", "Extra ROM", 0xf000, 0x1000, NULL, small_rom, 0, .off = true},
 };
 static romslots_config_t config = {
-	.title = "ROMs", .slots = slots, .n = 3, .memory = memory, .base = 0xc000, .size = sizeof memory,
+	.slots = slots, .n = 3, .memory = memory, .base = 0xc000, .size = sizeof memory,
 };
 
 static void start_slots(void) {
 	start();
 	small_rom[0] = known[2];
 	drives_init(&disks);
-	config.pad = 0;
 	romslots_init(&config);
 	CHECK_EQ(f_mkdir(DIRECTORY), FR_OK);
 }
@@ -213,11 +212,6 @@ static void test_slots_default(void) {
 	CHECK(filled(0xc000 + sizeof small, sizeof memory - sizeof small, 0xff));
 	CHECK_EQ(romslots_state(0)->length, 0x1000);
 	CHECK_EQ(romslots_state(1)->length, 0);
-
-	// Another padding, also 0.
-	config.pad = ROMSLOTS_PAD(0);
-	CHECK(romslots_load());
-	CHECK(filled(0xc000, sizeof small, 2) && filled(0xc000 + sizeof small, sizeof memory - sizeof small, 0));
 }
 
 static void test_slots_chosen(void) {

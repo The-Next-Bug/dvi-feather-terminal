@@ -329,10 +329,6 @@ bios_tab_t bios_tab(const bios_t *b) {
 	return (bios_tab_t)b->tab;
 }
 
-const char *bios_tab_name(bios_tab_t tab) {
-	return tab < BIOS_TABS ? tab_names[tab] : "";
-}
-
 const char *bios_choice_label(const bios_choice_t *c, uint8_t value) {
 	for (unsigned i = 0; c && i < c->n; ++i) {
 		if (c->values[i] == value) {
@@ -364,18 +360,6 @@ void bios_after(bios_t *b, uint8_t what) {
 
 void bios_page(bios_t *b) {
 	b->page = true;
-}
-
-void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
-	bios_line_t lines[BIOS_LINES_MAX];
-	const unsigned n = view(b, lines);
-	for (unsigned i = 0; i < n; ++i) {
-		if (widget(b, lines[i].widget) == w && line_field(b, &lines[i]) == f) {
-			b->level[b->depth].line = (uint8_t)i;
-			remember(b, lines, n);
-			return;
-		}
-	}
 }
 
 // The columns of a view's lines: from the box's left line to the help's
@@ -1238,9 +1222,6 @@ static void draw_help(const bios_t *b, const bios_line_t *l) {
 	const bios_field_t *f = l ? line_field(b, l) : NULL;
 	if (f && f->help) {
 		row = draw_wrapped(b, f->help, row, last_help, h->fg, &cut) + 1;
-	}
-	if (f && widget(b, l->widget) == &exit_widget && f->id == EXIT_SAVE && b->config->save_note) {
-		row = draw_wrapped(b, b->config->save_note, row, last_help, h->fg, &cut) + 1;
 	}
 	if (f && (f->flags & BIOS_RESTARTS)) {
 		row = draw_wrapped(b, "Saving a change here restarts the board.", row, last_help, h->fg, &cut) + 1;

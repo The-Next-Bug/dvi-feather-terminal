@@ -125,12 +125,6 @@ bool rom_there(const char *dir, const char *file) {
 	return f_stat(path, NULL) == FR_OK;
 }
 
-bool rom_delete(const char *dir, const char *file) {
-	char path[PATH_MAX_LEN];
-	snprintf(path, sizeof path, "%s/%s", dir, file);
-	return f_unlink(path) == FR_OK;
-}
-
 // All of in into the new file path.
 static rom_copy_t copy_into(FIL *in, const char *path) {
 	FIL out;

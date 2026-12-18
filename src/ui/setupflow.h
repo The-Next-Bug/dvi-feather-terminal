@@ -67,7 +67,6 @@ typedef struct {
 	const settings_t *settings; // in use: the colors, the sound chip's level for the demo's tune
 	uint32_t (*now)(void);  // a millisecond clock
 	void (*show)(void);     // show the screen now, during long work
-	void (*busy)(void);     // called during long work (the hang check)
 	void (*restart)(void);  // restart the board; does not return there
 	// The demo screen at that width, what on its status line.
 	void (*demo)(unsigned cols, const char *what);

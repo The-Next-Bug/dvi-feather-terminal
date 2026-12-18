@@ -81,9 +81,8 @@ typedef struct {
 // different kinds of drives gives each the formats it takes, e.g. a PC
 //   {"A", DRIVES_TAKES(PC_360) | DRIVES_TAKES(PC_1440), .unit = 0x00},
 //   {"HD0", DRIVES_TAKES(PC_HD), .unit = 0x80, .fixed = true},
-#define DRIVES_LABEL_MAX 3
 typedef struct {
-	const char *label; // capitals and digits: "A", "HD0"; "A:" on the screen,
+	const char *label; // capitals and digits, 3 at most: "A", "HD0"; "A:" on the screen,
 	                   // "A=" in DRIVES.CFG and the sets, so never changed
 	uint32_t formats;  // DRIVES_TAKES of each format it takes
 	uint8_t unit;      // the machine's own number for it

@@ -39,10 +39,6 @@
 
 // Work that touches the card, for the caller's main loop: drivepanel_run.
 typedef enum {
-	DRIVEPANEL_NONE,
-	DRIVEPANEL_APPLY,  // drivepanel_apply
-	DRIVEPANEL_SAVE_SET,   // drivepanel_save_set
-	DRIVEPANEL_REMOVE_SET, // drivepanel_remove_set
 	DRIVEPANEL_RENAME_DISK, // drivepanel_rename_disk
 	DRIVEPANEL_DELETE_DISK, // drivepanel_delete_disk
 	DRIVEPANEL_CREATE_DISK, // drivepanel_create_disk
@@ -52,10 +48,9 @@ typedef enum {
 	DRIVEPANEL_LOOK_AGAIN, // drivepanel_look_again
 } drivepanel_action_t;
 
-// The program's own words, and its card. buf is the scratch buffer
+// The program's card. buf is the scratch buffer
 // (SCRATCH_SIZE bytes), lent for the call.
 typedef struct {
-	const char *applied;      // after a change was mounted; NULL: "Done"
 	// Why the card cannot be used, NULL if it can (hook NULL: it always can).
 	const char *(*card_problem)(void);
 	// The built-in disks (builtin NULL: none, no I): whether name is one,
@@ -150,8 +145,7 @@ void drivepanel_look_again(drivepanel_t *p);
 void drivepanel_drives_text(char *text, size_t n);
 
 // Do the work, one of the functions above, and leave the result in
-// p->message. Returns whether the
-// drives or the disks may have changed; p->restart as above.
-bool drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_progress_t *progress);
+// p->message; p->restart as above.
+void drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_progress_t *progress);
 
 #endif

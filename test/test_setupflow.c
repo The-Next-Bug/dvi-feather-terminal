@@ -159,7 +159,7 @@ static const bios_config_t call_config = {.title = "Call a host", .widgets = cal
 
 static const setupflow_config_t config = {
 	.screen = &screen, .term = &term, .stash = &stash, .settings = &settings, .now = clock_ms, .show = nothing,
-	.busy = nothing, .restart = restart, .demo = demo, .sound_present = present, .sound_attach = attach,
+	.restart = restart, .demo = demo, .sound_present = present, .sound_attach = attach,
 	.sound_write = chip_write, .sound_read = chip_read, .bios = &test_bios, .bios_closed = bios_closed,
 	.clear_settings = clear_settings, .call = &call_config,
 };

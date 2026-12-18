@@ -8,7 +8,6 @@
 #include "ff.h"
 #include "fwflow.h"
 #include "palette.h"
-#include "panel.h"
 #include "w_storage.h"
 #include "vtkeys.h"
 
@@ -624,7 +623,7 @@ static void roms_service(bios_key_t key, uint8_t c) {
 		restart();
 	} else if (c == 'b' || c == 'B') {
 		bios_first(); // closed, the ROMs are looked for again (bios_event)
-	} else if (c == 'c' || c == 'C' || panel_is_enter(c)) {
+	} else if (c == 'c' || c == 'C' || c == '\r' || c == '\n') {
 		guest_open(true);
 	}
 }

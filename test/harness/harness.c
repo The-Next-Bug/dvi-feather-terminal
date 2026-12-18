@@ -14,7 +14,6 @@
 #include "ipv4.h"
 #include "mixer.h"
 #include "palette.h"
-#include "panel.h"
 #include "picture.h"
 #include "raster.h"
 #include "scratch.h"

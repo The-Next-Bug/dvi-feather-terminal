@@ -25,13 +25,4 @@ typedef bool (*hwlist_fn)(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[
 // the list still has its place. Returns the rows used.
 unsigned hwlist_draw(screen_t *s, hwlist_fn row, unsigned top, unsigned rows, uint8_t fg, uint8_t bg);
 
-// A page of the list in rows rows from top: every text whole, over as many
-// rows as it takes, from row *first of them all, which is brought into range
-// (ask for UINT_MAX: the end). ^ and v at the left say that there is more.
-void hwlist_draw_page(screen_t *s, hwlist_fn row, unsigned *first, unsigned top, unsigned rows, uint8_t fg,
-	uint8_t bg);
-
-// A clear row of the box, then name and text in it, the way the list's are.
-void hwlist_draw_row(screen_t *s, unsigned row, const char *name, const char *text, uint8_t fg, uint8_t bg);
-
 #endif

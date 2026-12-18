@@ -39,7 +39,6 @@
 #include "machine_tag.h"
 #include "mystify.h"
 #include "palette.h"
-#include "panel.h"
 #include "raster.h"
 #include "screen.h"
 #include "settings.h"
@@ -383,9 +382,9 @@ static void mode_box_draw(unsigned seconds) {
 		settings_colors(&settings).status_bg);
 	snprintf(text, sizeof text, " %s: a key keeps it until a restart; M, F1-F6: another.",
 		mode_text(mode, sizeof mode));
-	screen_puts(&screen, PANEL_LEFT, MODE_BOX_TOP + 1, text, PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_puts(&screen, 1, MODE_BOX_TOP + 1, text, PALETTE_TEXT, PALETTE_BACKGROUND);
 	snprintf(text, sizeof text, " Back to the last one in %u s.", seconds);
-	screen_puts(&screen, PANEL_LEFT, MODE_BOX_TOP + 2, text, PALETTE_DIM, PALETTE_BACKGROUND);
+	screen_puts(&screen, 1, MODE_BOX_TOP + 2, text, PALETTE_DIM, PALETTE_BACKGROUND);
 	mode_seconds = seconds;
 }
 

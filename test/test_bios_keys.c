@@ -1,9 +1,7 @@
-// The panels' shared key decoder and text editing (src/ui/panel.c, bd
-// 3fc.3). The panels' own tests (test_setup, test_machine's Drives panel
-// and monitor) run them through every panel.
+// Set-up's key decoder (src/bios-ui/bios_keys.c, bd 3fc.3).
 #include <string.h>
 
-#include "panel.h"
+#include "bios_keys.h"
 #include "test.h"
 
 // The keys a string of bytes decodes to, all at time 0, as letters: b a
@@ -82,24 +80,9 @@ static void test_escape(void) {
 	EXPECT(keys(&k, "A"), "b");
 }
 
-static void test_text_key(void) {
-	char t[5] = "";
-	CHECK_EQ(panel_text_key(t, 4, 0x7f, true), PANEL_TEXT_IGNORED); // nothing to take off
-	CHECK_EQ(panel_text_key(t, 4, 'a', true), PANEL_TEXT_CHANGED);
-	CHECK_EQ(panel_text_key(t, 4, '!', false), PANEL_TEXT_IGNORED);
-	CHECK_EQ(panel_text_key(t, 4, 'b', true), PANEL_TEXT_CHANGED);
-	CHECK_EQ(panel_text_key(t, 4, 'c', true), PANEL_TEXT_CHANGED);
-	CHECK_EQ(panel_text_key(t, 4, 'd', true), PANEL_TEXT_CHANGED);
-	CHECK_EQ(panel_text_key(t, 4, 'e', true), PANEL_TEXT_FULL);
-	EXPECT(t, "abcd");
-	CHECK_EQ(panel_text_key(t, 4, 0x08, false), PANEL_TEXT_CHANGED); // BS, whatever accept says
-	EXPECT(t, "abc");
-}
-
 int main(void) {
 	RUN(test_cursor_keys);
 	RUN(test_editing_keys);
 	RUN(test_escape);
-	RUN(test_text_key);
 	return tests_done();
 }

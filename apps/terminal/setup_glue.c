@@ -155,7 +155,6 @@ static const setupflow_config_t config = {
 	.settings = &settings,
 	.now = now_ms,
 	.show = show,
-	.busy = crash_heartbeat,
 	.restart = restart,
 	.demo = draw_demo,
 	.sound_present = bell_present,

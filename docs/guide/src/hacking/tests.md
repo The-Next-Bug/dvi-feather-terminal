@@ -14,7 +14,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `telnet` | telnet's negotiation and the dial's result |
 | `raster`, `splash` | lines to pixels at both widths (every pixel of the demo checked), the logo |
 | `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
-| `keyroute`, `panel` | keys split between a guest and its set-up, the escape chord; the panels' key decoder and text editing |
+| `keyroute`, `bios_keys` | keys split between a guest and its set-up, the escape chord; set-up's key decoder |
 | `gfx`, `gfx_lines` | a machine's picture: the guest composers, lines drawn scanline by scanline |
 | `settings`, `setupflow`, `displayask` | the settings' defaults, choices and rules, how the terminal's set-up, call window and demo run over the terminal and the CP/M machine, the question after a new display mode |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |

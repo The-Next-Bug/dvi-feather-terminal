@@ -42,10 +42,10 @@ add_custom_target(build_info
 #   EXTRA       not in the default build (bd c0e.1.9: keyview): left out
 #               of "all" (EXCLUDE_FROM_ALL), built by scripts/build.sh only
 #               when named in PROGRAMS.
-#   NO_UPDATE   it has no firmware panel (hstx_test): said in its identity,
+#   NO_UPDATE   it has no firmware update (hstx_test): said in its identity,
 #               so the panel that installs it can warn.
 # Every image carries its identity (apps/firmware_id.c, bd c0e.2): <target>,
-# the build and the board, which the firmware panel shows. <target> is also
+# the build and the board, which set-up's firmware update shows. <target> is also
 # how the panel tells a new version from another firmware: do not rename one.
 # The program is recorded for scripts/build.sh in <build>/programs.txt
 # (dvt_programs_written).
