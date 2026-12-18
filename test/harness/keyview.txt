@@ -258,6 +258,16 @@ expect "[4]"
 tone 1000 300
 shot keyview-sound
 key down
+key right
+expect "[8]"
+tone 523 100
+tone 659 200
+tone 784 200
+tone 1047 200
+run 700
+silence 300
+key up
+key down
 key down
 key space
 expect "[not fitted]"

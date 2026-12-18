@@ -94,8 +94,8 @@ when you press Return.
 
 ### 1b. The TRS-80: the shell's menu
 
-(As it was before o62.8. Since o62.8.4 and o62.8.6 the menu has only B,
-W, C, K, U and R: V, D, M, P, N and the menu's save are set-up's tabs now.)
+(As it was before o62.8. The menu went with o62.12.5: F12 opens set-up, whose
+Machine tab has W, C and K as rows.)
 
 - **Start screen** (10 s): the logo, then the hardware found and a
   countdown. U is the update, any other key starts the machine. A missing
@@ -763,7 +763,7 @@ Updated as each ticket lands.
 | Seconds | C | Clock | CLOCK 02 | o62.2.2 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 | Date (before the time) | C | Clock | CLOCK 03 | o62.2.2 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 | Bell | C (the TRS-80 has none) | Sound, Clock & Sound (boards with a DAC) | SOUND 01 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done; the chime is still NULL on the boards; the terminal: moved (o62.5.1, SET-UP's B) |
+| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done, with its chime (`src/sound/chiptune.c`); the terminal: moved (o62.5.1) |
 | Sound DAC | C | Sound | SOUND 03 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 | Stereo | C | Sound | SOUND 04 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 
@@ -773,7 +773,7 @@ Updated as each ticket lands.
 |---|---|---|---|---|---|
 | USB log | main row (the TRS-80 has none) | Diagnostics, Diagnostics | DIAG 02 | o62.2.4 | done; on the boards since o62.9 (`src/system/bios_board.c`); the terminal: moved (o62.5.1, SET-UP's B) |
 | Hardware list | H; the start screens | Hardware, Diagnostics (Hardware found); Main's summary | - | o62.2.5 | done (board rows; a machine's rows with its move); the terminal: moved (o62.5.1, SET-UP's B) |
-| Firmware update | U (SET-UP, the shell's menu and start screen) | Firmware, Exit (Update the firmware) | - | o62.2.6 | done; the terminal: moved (o62.5.1, SET-UP's B) |
+| Firmware update | U (SET-UP, the shell's menu and start screen) | Firmware, Exit (Update the firmware) | - | o62.2.6 | done; the only place (o62.12.6: the start screens' B opens set-up) |
 | Save, discard, defaults | F10/S, Esc, (none) | the frame: F10, Esc, F9; Exit's rows | - | o62.1 | done |
 | Restart | R | Exit (Restart the board) | - | o62.1 | done; the terminal: moved (o62.5.1, SET-UP's B) |
 | Clear all saved settings | none | Exit | erases pairs 0-3 | o62.1; o62.7 (the erase) | done (o62.7.4: every pair erased) |
@@ -833,7 +833,7 @@ Updated as each ticket lands.
 | Z80 speed | V | TRS-80, Machine | 02 | o62.8 | machine |
 | Its copies of Display, Colors, Status line, Blank after | V (its own record) | the platform's Display: one value for every firmware | DISPLAY | o62.7, o62.8 | machine (the copies go) |
 | Serial port use (RS-232, printer) | P (its own record) | the Line: Use | 03 | o62.8.4 | done; P and N gone with it. Its old record was read once for it until o62.12.4, which dropped that: the use starts at RS-232 |
-| Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | still the menu's K (o62.8.6: the menu keeps it, with W and C) |
+| Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | done (o62.12.5): `bios_page`, the shell's `shell_page_t` over set-up |
 | Reset, cold boot | W, C; F11 | TRS-80, Machine | - | o62.8 | machine |
 | Clock, Palette, sound, USB log, debug lines, hardware list | none (missing today, section 1b) | the platform's widgets | - | o62.8 | gained by taking them |
 | gfxtest's video mode | M (kept by a key, its GFXT record) | the platform's Display: M and F1-F6 only try a mode, until a restart | DISPLAY 01 | o62.11 | done: GFXTEST is written empty; the GFXT record is not read |
@@ -1051,7 +1051,7 @@ epic once all have moved.
 | o62.8 TRS-80 | .1 settings; .2 Machine tab; .3 Storage with ROMs, Install's sets; .4 Line uses; .5 debug, USB log, clock; .6 retire its menu; .7 tests, guide |
 | o62.11 gfxtest | one ticket: GFXT -> C004, its mode, the tour |
 | o62.5 Terminal | .1 settings; .2 Terminal and CP/M widgets; .3 Line uses; .4 Storage, CP/M Install; .5 opening, host bytes, demo; .6 SRAM; .7 retire its SET-UP; .8 tests, guide |
-| o62.12 Clean-up | .1 old panels, the shell's menu; .2 old settings written no more; .4 nor read (record.c, system_record_t, the import paths); .3 the key decoder into bios-ui; o62.6 the final docs sweep |
+| o62.12 Clean-up | .1 old panels, the shell's menu; .2 old settings written no more; .4 nor read (record.c, system_record_t, the import paths); .5 the TRS-80's menu; .6 the update's box; .7 code nothing uses; .3 the key decoder into bios-ui; o62.6 the final docs sweep |
 
 Dependencies are between tickets, never on epics (a blocked parent hides its
 children from bd ready).

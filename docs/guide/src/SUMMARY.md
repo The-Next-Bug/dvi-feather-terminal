@@ -71,7 +71,7 @@
 - [The TRS-80 Model 4](trs80/overview.md)
     - [Getting started](trs80/start.md)
     - [Disks](trs80/disks.md)
-    - [Menu and set-up](trs80/settings.md)
+    - [Set-up](trs80/settings.md)
     - [Keyboard](trs80/keyboard.md)
     - [Serial port and printer](trs80/serial.md)
     - [Troubleshooting](trs80/troubleshooting.md)

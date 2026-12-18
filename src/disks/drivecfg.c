@@ -76,7 +76,6 @@ unsigned drives_list(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 // none). A set may have other lines too, whose key has a dot (ROM.MAIN=...,
 // romslots.h): they are another part's, and kept as they are when its
 // drives are written again.
-#define LINE_MAX_LEN (DRIVES_LABEL_MAX + 1 + DRIVES_NAME_MAX + 2)
 
 // A set's text being read or written, and its old one being kept: static,
 // as core 0's stack is small (cold code, never two at once).

@@ -142,12 +142,8 @@ static void test_c1_ignored_by_default(void) {
 	EXPECT("\xe2\x94\x82", "P(e2)");
 }
 
-static void test_c1_controls_when_enabled(void) {
+static void test_gr_in_sequences(void) {
 	setup();
-	p.c1_controls = true;
-	EXPECT("\x9b" "1m", "C[1m]");
-	EXPECT("\x85", "X(85)");
-	EXPECT("\x9d" "0;t\x9cok", "P(o)P(k)"); // OSC ... ST
 	EXPECT("\x1b[\xb1\xed", "C[1m]"); // GR bytes inside a sequence act as GL
 }
 
@@ -195,14 +191,6 @@ static void test_unterminated_strings(void) {
 		vtparse_byte(&p, 0x07);
 		CHECK(strcmp(got, "") == 0);
 	}
-	p.c1_controls = true;
-	got[0] = 0;
-	vtparse_byte(&p, 0x90);
-	for (unsigned i = 0; i < VTPARSE_MAX_STRING - 1; ++i) {
-		vtparse_byte(&p, 'a');
-	}
-	vtparse_byte(&p, 0x9c);
-	EXPECT("ok", "P(o)P(k)");
 }
 
 static void test_reset(void) {
@@ -216,10 +204,6 @@ static void test_reset(void) {
 	EXPECT("\x1b[?31;4", ""); // mid-CSI: marker and parameters dropped
 	vtparse_reset(&p);
 	EXPECT("m\x1b[m", "P(m)C[m]");
-	// c1_controls survives.
-	p.c1_controls = true;
-	vtparse_reset(&p);
-	EXPECT("\x9b" "1m", "C[1m]");
 }
 
 // UTF-8 (bd cvc): characters whole, malformed ones as U+FFFD, the byte
@@ -260,7 +244,7 @@ int main(void) {
 	RUN(test_ignored_sequences);
 	RUN(test_del_ignored_in_sequences);
 	RUN(test_c1_ignored_by_default);
-	RUN(test_c1_controls_when_enabled);
+	RUN(test_gr_in_sequences);
 	RUN(test_unterminated_strings);
 	RUN(test_reset);
 	return tests_done();

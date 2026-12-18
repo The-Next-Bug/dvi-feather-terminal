@@ -1,7 +1,7 @@
 // The user guide's generated parts (scripts/docs.sh, bd 1ay): screenshots
 // rendered by the firmware's own portable code (term, screen, raster,
 // palette, set-up and the call window, the demo, the CP/M machine's start
-// screen and Drives panel) to the pixels the DVI output sends, so they do
+// screen) to the pixels the DVI output sends, so they do
 // not drift from the firmware.
 //
 // Usage: docgen OUTDIR
@@ -38,7 +38,6 @@
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
 #define STATUS_ROW (SCREEN_ROWS - 1)
-// The rows SET-UP's page had, which the Drives panel's picture keeps.
 #define BUILD "v0.11.0"
 
 static const char *out_dir;
@@ -235,7 +234,7 @@ static void shot_display_prompt(void) {
 }
 
 // ---- the CP/M machine's card (cpm/new-card.md, cpm/drives.md): the real
-// start screen and Drives panel on a blank card in RAM, set up as a user would ----
+// start screen on a blank card in RAM, set up as a user would ----
 
 #define CARD_SECTORS (64u * 1024 * 1024 / 512) // the built-in disks fit
 
@@ -380,7 +379,6 @@ int main(int argc, char **argv) {
 	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 132, "demo-1024-132.ppm");
 	shot_demo(RASTER_WIDTH_800, RASTER_MAX_HEIGHT, 80, "demo-800-80.ppm");
 	shot_demo(720, 480, 80, "demo-720x480.ppm");
-	shot_demo(RASTER_WIDTH_800, RASTER_MAX_HEIGHT, 132, "demo-800-132.ppm");
 	shot_terminal("terminal.ppm", 0, false);
 	shot_terminal("terminal-green.ppm", 1, true);
 	shot_terminal("terminal-amber.ppm", 2, true);

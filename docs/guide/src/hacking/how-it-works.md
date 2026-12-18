@@ -25,8 +25,8 @@ per pixel: the CPU supplies RGB565 scanlines and the HSTX serializes them
   about half of the time a scanline lasts. A program running an emulated
   machine gives it a guest instead (`video_set_guest`): its lines are
   composed from the guest's own video memory (`src/gfx`: packed pixels,
-  character cells), and only the text rows it names (the status line, a
-  menu) come from the screen.
+  character cells), and only the text rows it names (the status line,
+  set-up) come from the screen.
 - **Blanking**: the HSTX stops and its pins are left undriven, so the
   monitor sleeps; waking restarts it at a frame start, and a second start
   follows 3 s later.
@@ -57,7 +57,7 @@ Events are due at such a time (the 60 Hz timer is one, periodic) and are
 called between two instructions: the run before one is cut to end there.
 
 The [TRS-80](../trs80/overview.md) is another firmware on the same parts
-(`apps/trs80`): the shell (`src/ui/shell.c`) has its start screen and menu,
+(`apps/trs80`): the shell (`src/ui/shell.c`) has its start screen and opens its set-up,
 the runner runs a second build of z80pack's core (`src/trs80/z80pack`,
 apart from the CP/M machine's: a firmware has one or the other), and core
 1 composes its 64x16 or 80x24 screen as a guest from the machine's video
@@ -113,7 +113,7 @@ reused; clearing all saved settings erases them with the shared one.
 
 Every program's image holds its name, version and board
 (`src/settings/firmware_id.h`, filled in by `apps/firmware_id.c`). The
-firmware update finds it while it checks a UF2 file, and the panel shows it
+firmware update finds it while it checks a UF2 file, and set-up shows it
 beside the running one's.
 
 ## The USB host

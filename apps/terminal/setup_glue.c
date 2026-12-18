@@ -9,8 +9,6 @@
 #include "pico/stdlib.h"
 #include "hardware/watchdog.h"
 
-#include "audio.h"
-#include "bell.h"
 #include "bios_board.h"
 #include "bios_store.h"
 #include "cpmboot.h"
@@ -79,7 +77,7 @@ void fw_unmount(bool commit) {
 	}
 }
 
-static const fwpanel_platform_t firmware = {
+static const fwflow_platform_t firmware = {
 	.mount = fw_mount,
 	.stick = fw_stick,
 	.check = fwupdate_check,
@@ -87,7 +85,6 @@ static const fwpanel_platform_t firmware = {
 	.stage = fwupdate_stage,
 	.unmount = fw_unmount,
 	.commit = fwupdate_commit,
-	.show = setupflow_show_firmware,
 };
 
 // ---- the rest of the board
@@ -156,13 +153,8 @@ static const setupflow_config_t config = {
 	.settings = &settings,
 	.now = now_ms,
 	.show = show,
-	.busy = crash_heartbeat,
 	.restart = restart,
 	.demo = draw_demo,
-	.sound_present = bell_present,
-	.sound_attach = audio_attach_ay,
-	.sound_write = audio_ay_write,
-	.sound_read = audio_ay_read,
 	.bios = &terminal_bios,
 	.bios_board = &system_bios_board,
 	.hardware = hardware_row,

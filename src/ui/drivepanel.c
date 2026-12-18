@@ -428,48 +428,28 @@ void drivepanel_look_again(drivepanel_t *p) {
 	strcpy(p->message_buf, found);
 }
 
-bool drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_progress_t *progress) {
+void drivepanel_run(drivepanel_t *p, drivepanel_action_t work, const drivepanel_progress_t *progress) {
 	switch (work) {
-	case DRIVEPANEL_APPLY: {
-		bool failed;
-		unsigned changed = drivepanel_apply(p, &failed);
-		bool restart = p->restart;
-		drivepanel_open(p, p->program); // as now mounted
-		p->restart = restart;
-		p->message = failed ? "A disk could not be mounted (not a disk image?)"
-			: !changed ? "No changes"
-			: p->program->applied ? p->program->applied
-			: "Done";
-		return changed > 0;
-	}
-	case DRIVEPANEL_SAVE_SET:
-		drivepanel_save_set(p);
-		return false;
-	case DRIVEPANEL_REMOVE_SET:
-		drivepanel_remove_set(p);
-		return false;
 	case DRIVEPANEL_RENAME_DISK:
 		drivepanel_rename_disk(p);
-		return true; // mounted ones too, perhaps
+		break;
 	case DRIVEPANEL_DELETE_DISK:
 		drivepanel_delete_disk(p);
-		return true;
+		break;
 	case DRIVEPANEL_PROTECT_DISK:
 		drivepanel_protect_disk(p);
-		return true;
+		break;
 	case DRIVEPANEL_CREATE_DISK:
 		drivepanel_create_disk(p, progress);
-		return true;
+		break;
 	case DRIVEPANEL_INSTALL:
 		drivepanel_install(p, progress);
-		return true;
+		break;
 	case DRIVEPANEL_FORMAT:
 		drivepanel_format(p, progress);
-		return true;
+		break;
 	case DRIVEPANEL_LOOK_AGAIN:
 		drivepanel_look_again(p);
-		return true;
-	default:
-		return false;
+		break;
 	}
 }

@@ -31,7 +31,7 @@ typedef struct {
 void diskcard_init(const diskcard_config_t *config);
 
 // Mount the card, what was mounted let go first, and the drives as saved
-// (drives_load_config). False: diskcard_error, diskcard_problem.
+// (drives_load_config). False: diskcard_problem says why.
 bool diskcard_mount(void);
 
 // Write back and close everything on the card, and unmount it.
@@ -47,7 +47,6 @@ typedef enum {
 diskcard_state_t diskcard_state(void);
 
 bool diskcard_mounted(void);
-FRESULT diskcard_error(void); // the last mount's
 
 // Why the card cannot be used, NULL if it can (a drivepanel_program_t hook).
 const char *diskcard_problem(void);

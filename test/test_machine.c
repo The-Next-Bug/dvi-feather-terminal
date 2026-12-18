@@ -14,7 +14,7 @@
 #include "drivepanel.h"
 #include "ff.h"
 #include "font.h"
-#include "fwpanel.h"
+#include "fwflow.h"
 #include "lz.h"
 #include "machine.h"
 #include "machine_host.h"
@@ -424,18 +424,6 @@ static void test_drive_sets(void) {
 	drives_save_config();
 }
 
-static void test_benchmark(void) {
-	cpm22_booted();
-	uint32_t khz = machine_benchmark_khz(200);
-	printf("     host Z80 speed: %u.%02u MHz\n", (unsigned)(khz / 1000), (unsigned)(khz % 1000 / 10));
-	CHECK(khz > 1000);
-	// The machine carries on where it was.
-	clear_screen();
-	CHECK(type("DIR\r"));
-	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
-	CHECK(strstr(screen, "PIP") != NULL);
-}
-
 // Code at 8000H on a bare machine, at a speed (kHz, 0: free running) for ms.
 static void run_code(const uint8_t *code, size_t n, unsigned khz, unsigned ms) {
 	extern uint8_t bnk0[65536];
@@ -475,14 +463,13 @@ static void test_speed(void) {
 		CHECK(machine_speed_khz() < mhz[i] * 1250);
 	}
 	machine_set_speed(0);
-	// CP/M works at a set speed, and the benchmark still measures the host.
+	// CP/M works at a set speed.
 	machine_set_speed(4000);
 	cpm22_booted();
 	clear_screen();
 	CHECK(type("DIR\r"));
 	CHECK_EQ(run_until("A>", 20), MACHINE_RUNNING);
 	CHECK(strstr(screen, "PIP") != NULL);
-	CHECK(machine_benchmark_khz(100) > 4200);
 	machine_speed_khz();
 	run_ms(200);
 	CHECK(machine_speed_khz() < 4200);
@@ -1074,195 +1061,159 @@ static void write_file(const char *path, const char *text) {
 	CHECK_EQ(f_close(&f), FR_OK);
 }
 
-// SET-UP's firmware update panel, with the same stubs.
-static bool panel_card, panel_stick;
-static unsigned panel_shows, panel_unmounts, panel_commit_unmounts;
+// The firmware update's flow (src/bios-ui/fwflow.c), with the same stubs; the
+// set-up widget over it is test_bios_widgets' and the harness's.
+static bool update_card, update_stick;
+static unsigned update_shows, update_unmounts, update_commit_unmounts;
+static char update_shown[80], update_note[80]; // as last shown
 
-static bool panel_mount(char *info, size_t n) {
-	if (!panel_card) {
+static bool update_mount(char *info, size_t n) {
+	if (!update_card) {
 		snprintf(info, n, "no SD card found");
 	}
-	return panel_card;
+	return update_card;
 }
 
-static bool panel_stick_mounted(void) {
-	return panel_stick;
+static bool update_stick_mounted(void) {
+	return update_stick;
 }
 
-static void panel_unmount(bool commit) {
-	++*(commit ? &panel_commit_unmounts : &panel_unmounts);
+static void update_unmount(bool commit) {
+	++*(commit ? &update_commit_unmounts : &update_unmounts);
 }
 
-static screen_t panel_shown; // as panel_show last drew it
-
-static void panel_show(const fwpanel_t *p) {
-	++panel_shows;
-	screen_init(&panel_shown, 80, 7, 0);
-	fwpanel_draw(p, &panel_shown, 0, 7, 0, 4);
+static void update_show(const fwflow_t *p) {
+	++update_shows;
+	snprintf(update_shown, sizeof update_shown, "%s", p->step ? p->step : "");
+	snprintf(update_note, sizeof update_note, "%s", p->note ? p->note : "");
 }
 
-static bool shown_row(unsigned row, const char *text) {
-	char line[81];
-	for (unsigned c = 0; c < 80; ++c) {
-		line[c] = (char)screen_glyph(&panel_shown, c, row);
-	}
-	line[80] = 0;
-	return strstr(line, text) != NULL;
-}
-
-static const fwpanel_platform_t panel_platform = {.mount = panel_mount, .stick = panel_stick_mounted,
+static const fwflow_platform_t update_platform = {.mount = update_mount, .stick = update_stick_mounted,
 	.check = firmware_check, .running = &running_id,
-	.stage = firmware_stage, .unmount = panel_unmount, .commit = firmware_commit, .show = panel_show};
+	.stage = firmware_stage, .unmount = update_unmount, .commit = firmware_commit, .show = update_show};
 
-static bool panel_row(const fwpanel_t *p, unsigned row, const char *text) {
-	static screen_t s;
-	screen_init(&s, 80, 7, 0);
-	fwpanel_draw(p, &s, 0, 7, 0, 4);
-	char line[81];
-	for (unsigned c = 0; c < 80; ++c) {
-		line[c] = (char)screen_glyph(&s, c, row);
-	}
-	line[80] = 0;
-	return strstr(line, text) != NULL;
+// Opened and searched: the state it ends in.
+static fwflow_state_t update_search(fwflow_t *p) {
+	fwflow_open(p);
+	CHECK_EQ(p->state, FWFLOW_SEARCH);
+	CHECK_EQ(fwflow_run(p, &update_platform), FWFLOW_REDRAW);
+	return p->state;
 }
 
-static void test_firmware_panel(void) {
-	card();
-	static fwpanel_t p;
-	FILINFO info;
-	stages = commits = panel_unmounts = panel_commit_unmounts = 0;
+static bool says(const char *text, const char *want) {
+	return text && strcmp(text, want) == 0;
+}
 
-	// No card (and no stick): says so, any key goes back, nothing to let go.
-	panel_card = panel_stick = false;
-	fwpanel_open(&p);
-	CHECK(panel_row(&p, 0, "SET-UP  Firmware update"));
-	CHECK(panel_row(&p, 2, "Looking for FIRMWARE.UF2"));
-	CHECK_EQ(fwpanel_input(&p, 'y'), FWPANEL_NONE); // busy
-	CHECK_EQ(fwpanel_run(&p, &panel_platform), FWPANEL_REDRAW);
-	CHECK_EQ(p.state, FWPANEL_FAILED);
-	CHECK(panel_row(&p, 2, "No SD card or USB stick to update from:"));
-	CHECK(panel_row(&p, 3, "no SD card found"));
-	CHECK_EQ(fwpanel_input(&p, 'x'), FWPANEL_CANCEL);
-	fwpanel_close(&p, &panel_platform);
-	CHECK_EQ(panel_unmounts, 0);
+static void test_firmware_update(void) {
+	card();
+	static fwflow_t p;
+	FILINFO info;
+	stages = commits = update_unmounts = update_commit_unmounts = 0;
+
+	// No card (and no stick): says so, nothing to let go.
+	update_card = update_stick = false;
+	fwflow_open(&p);
+	CHECK_EQ(fwflow_confirm(&p), FWFLOW_NONE); // busy
+	CHECK_EQ(fwflow_pick(&p, FWFLOW_SD), FWFLOW_NONE);
+	CHECK_EQ(update_search(&p), FWFLOW_FAILED);
+	CHECK(says(p.step, "No SD card or USB stick to update from:"));
+	CHECK(says(p.info, "no SD card found"));
+	fwflow_close(&p, &update_platform);
+	CHECK_EQ(update_unmounts, 0);
 
 	// No file: says where it looked; leaving lets the card go.
-	panel_card = true;
-	f_unlink(FWPANEL_FILE);
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK_EQ(p.state, FWPANEL_FAILED);
-	CHECK(panel_row(&p, 2, "No FIRMWARE.UF2 to install:"));
-	CHECK(panel_row(&p, 3, "none in the root of the SD card (and no USB stick)"));
-	fwpanel_close(&p, &panel_platform);
-	CHECK_EQ(panel_unmounts, 1);
+	update_card = true;
+	f_unlink(FWFLOW_FILE);
+	CHECK_EQ(update_search(&p), FWFLOW_FAILED);
+	CHECK(says(p.step, "No FIRMWARE.UF2 to install:"));
+	CHECK(says(p.info, "none in the root of the SD card (and no USB stick)"));
+	fwflow_close(&p, &update_platform);
+	CHECK_EQ(update_unmounts, 1);
 
 	// A file the check refuses.
-	write_file(FWPANEL_FILE, "BAD");
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK_EQ(p.state, FWPANEL_FAILED);
-	CHECK(panel_row(&p, 2, "FIRMWARE.UF2 on the SD card cannot be installed:"));
-	CHECK(panel_row(&p, 3, "not a UF2 file"));
-	fwpanel_close(&p, &panel_platform);
+	write_file(FWFLOW_FILE, "BAD");
+	CHECK_EQ(update_search(&p), FWFLOW_FAILED);
+	CHECK(says(p.step, "FIRMWARE.UF2 on the SD card cannot be installed:"));
+	CHECK(says(p.info, "not a UF2 file"));
+	CHECK_EQ(fwflow_confirm(&p), FWFLOW_NONE);
+	fwflow_close(&p, &update_platform);
 
-	// Declined with N, or Escape.
-	write_file(FWPANEL_FILE, "GOOD");
-	for (const char *k = "N\x1b"; *k; ++k) {
-		fwpanel_open(&p);
-		fwpanel_run(&p, &panel_platform);
-		CHECK_EQ(p.state, FWPANEL_ASK);
-		CHECK(panel_row(&p, 2, "Install it from the SD card and restart (Y/N)?"));
-		CHECK(panel_row(&p, 3, "test firmware"));
-		CHECK(panel_row(&p, 4, "The file: an older build"));
-		CHECK(panel_row(&p, 5, "Running:  dvi_terminal v0.20.0"));
-		CHECK(panel_row(&p, FWPANEL_ROWS - 2, "Y install and restart"));
-		CHECK_EQ(fwpanel_input(&p, 'x'), FWPANEL_NONE);
-		CHECK_EQ(fwpanel_input(&p, (uint8_t)*k), FWPANEL_CANCEL);
-		fwpanel_close(&p, &panel_platform);
-	}
+	// Left without installing.
+	write_file(FWFLOW_FILE, "GOOD");
+	CHECK_EQ(update_search(&p), FWFLOW_ASK);
+	CHECK(says(p.info, "test firmware"));
+	CHECK(!p.found.name[0] && p.running == &running_id); // an older build
+	fwflow_close(&p, &update_platform);
 	CHECK_EQ(stages, 0);
 
 	// Staging fails: the file stays, nothing committed.
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK_EQ(fwpanel_input(&p, 'y'), FWPANEL_WORK);
-	CHECK_EQ(fwpanel_run(&p, &panel_platform), FWPANEL_REDRAW);
-	CHECK_EQ(p.state, FWPANEL_FAILED);
-	CHECK(panel_row(&p, 3, "flash verify failed"));
+	update_search(&p);
+	CHECK_EQ(fwflow_confirm(&p), FWFLOW_WORK);
+	CHECK_EQ(fwflow_run(&p, &update_platform), FWFLOW_REDRAW);
+	CHECK_EQ(p.state, FWFLOW_FAILED);
+	CHECK(says(p.info, "flash verify failed"));
 	CHECK_EQ(stages, 1);
 	CHECK_EQ(commits, 0);
-	CHECK_EQ(f_stat(FWPANEL_FILE, &info), FR_OK);
-	fwpanel_close(&p, &panel_platform);
+	CHECK_EQ(f_stat(FWFLOW_FILE, &info), FR_OK);
+	fwflow_close(&p, &update_platform);
 
-	// Installed: a progress bar (redrawn as it grows, not per block), the
+	// Installed: its progress shown as it grows, not per block, the
 	// file left for the next board, the card closed for the commit,
 	// committed.
-	write_file(FWPANEL_FILE, "STAGES");
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	fwpanel_input(&p, 'Y');
-	panel_shows = 0;
-	fwpanel_run(&p, &panel_platform);
-	CHECK(panel_shows > 10 && panel_shows < 60); // 257 progress calls
+	write_file(FWFLOW_FILE, "STAGES");
+	update_search(&p);
+	fwflow_confirm(&p);
+	update_shows = 0;
+	fwflow_run(&p, &update_platform);
+	CHECK(update_shows > 10 && update_shows < 60); // 257 progress calls
 	// Last shown before the commit:
-	CHECK(shown_row(2, "Installing the new firmware: do not power off."));
-	CHECK(shown_row(4, "Afterwards, if USB devices do not work, power the board off and on."));
+	CHECK(says(update_shown, "Installing the new firmware: do not power off."));
+	CHECK(says(update_note, "Afterwards, if USB devices do not work, power the board off and on."));
 	CHECK_EQ(commits, 1);
-	CHECK_EQ(panel_commit_unmounts, 1);
-	CHECK_EQ(f_stat(FWPANEL_FILE, &info), FR_OK);
+	CHECK_EQ(update_commit_unmounts, 1);
+	CHECK_EQ(f_stat(FWFLOW_FILE, &info), FR_OK);
 	CHECK_EQ(info.fsize, 6);
 	CHECK_EQ(f_stat("/FIRMWARE.OLD", &info), FR_NO_FILE);
-	f_unlink(FWPANEL_FILE);
+	f_unlink(FWFLOW_FILE);
 }
 
-// What the panel says about the file's firmware (bd c0e.2): a new version
-// of the one running, another program, another board's, one without a way
-// back.
-static void test_firmware_panel_ids(void) {
+// What it knows of the file's firmware (bd c0e.2): a new version of the one
+// running, one without a way back, another board's.
+static void test_firmware_update_ids(void) {
 	card();
-	static fwpanel_t p;
-	panel_card = true;
-	panel_stick = false;
-	write_file(FWPANEL_FILE, "GOOD");
+	static fwflow_t p;
+	update_card = true;
+	update_stick = false;
+	write_file(FWFLOW_FILE, "GOOD");
 	file_id = running_id;
 	strcpy(file_id.version, "v0.21.0");
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK(panel_row(&p, 2, "Install it from the SD card and restart (Y/N)?"));
-	CHECK(panel_row(&p, 4, "The file: dvi_terminal v0.21.0"));
-	CHECK(panel_row(&p, 5, "Running:  dvi_terminal v0.20.0"));
-	CHECK(!panel_row(&p, 6, "board") && !panel_row(&p, 6, "BOOTSEL"));
-	fwpanel_close(&p, &panel_platform);
+	CHECK_EQ(update_search(&p), FWFLOW_ASK);
+	CHECK(says(p.found.name, "dvi_terminal") && says(p.found.version, "v0.21.0"));
+	CHECK(says(fwflow_warning(&p), ""));
+	fwflow_close(&p, &update_platform);
 
 	strcpy(file_id.name, "gfxtest");
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK(panel_row(&p, 2, "Another firmware: install it from the SD card and restart (Y/N)?"));
-	CHECK(panel_row(&p, 4, "The file: gfxtest v0.21.0"));
 	file_id.flags = 0;
-	fwpanel_close(&p, &panel_platform);
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK(panel_row(&p, 6, "It cannot update itself: only BOOTSEL and USB get you back."));
-	fwpanel_close(&p, &panel_platform);
+	CHECK_EQ(update_search(&p), FWFLOW_ASK);
+	CHECK(says(p.found.name, "gfxtest"));
+	CHECK(says(fwflow_warning(&p), "It cannot update itself: only BOOTSEL and USB get you back."));
+	fwflow_close(&p, &update_platform);
 
 	file_id = running_id;
 	strcpy(file_id.board, "feather-rp2350-hstx-psram-adalogger");
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK(panel_row(&p, 6, "Made for another board: feather-rp2350-hstx-psram-adalogger"));
-	CHECK_EQ(fwpanel_input(&p, 'y'), FWPANEL_WORK); // the user's choice
-	fwpanel_close(&p, &panel_platform);
+	CHECK_EQ(update_search(&p), FWFLOW_ASK);
+	CHECK(says(fwflow_warning(&p), "Made for another board: feather-rp2350-hstx-psram-adalogger"));
+	CHECK_EQ(fwflow_confirm(&p), FWFLOW_WORK); // the user's choice
+	fwflow_close(&p, &update_platform);
 	memset(&file_id, 0, sizeof file_id);
-	f_unlink(FWPANEL_FILE);
+	f_unlink(FWFLOW_FILE);
 }
 
-// The firmware panel with a USB stick as volume 1 (qur.27): the file on the
-// stick alone, on neither, on both (S or U picks), installed from the stick.
-static void test_firmware_panel_stick(void) {
+// With a USB stick as volume 1 (qur.27): the file on the stick alone, on
+// neither, on both (one is picked), installed from the stick.
+static void test_firmware_update_stick(void) {
 	card();
-	static fwpanel_t p;
+	static fwflow_t p;
 	static FATFS usb_fs;
 	static uint8_t work[4096];
 	FILINFO info;
@@ -1270,83 +1221,64 @@ static void test_firmware_panel_stick(void) {
 	const MKFS_PARM opt = {.fmt = FM_FAT | FM_SFD};
 	CHECK_EQ(f_mkfs("1:", &opt, work, sizeof work), FR_OK);
 	CHECK_EQ(f_mount(&usb_fs, "1:", 1), FR_OK);
-	stages = commits = panel_unmounts = panel_commit_unmounts = 0;
-	panel_stick = true;
-	f_unlink(FWPANEL_FILE);
+	stages = commits = update_unmounts = update_commit_unmounts = 0;
+	update_stick = true;
+	f_unlink(FWFLOW_FILE);
 
 	// On neither.
-	panel_card = true;
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK_EQ(p.state, FWPANEL_FAILED);
-	CHECK(panel_row(&p, 3, "none in the root of the SD card or the USB stick"));
-	fwpanel_close(&p, &panel_platform);
-	panel_card = false;
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK(panel_row(&p, 3, "none in the root of the USB stick (and no SD card)"));
-	fwpanel_close(&p, &panel_platform);
+	update_card = true;
+	CHECK_EQ(update_search(&p), FWFLOW_FAILED);
+	CHECK(says(p.info, "none in the root of the SD card or the USB stick"));
+	fwflow_close(&p, &update_platform);
+	update_card = false;
+	CHECK_EQ(update_search(&p), FWFLOW_FAILED);
+	CHECK(says(p.info, "none in the root of the USB stick (and no SD card)"));
+	fwflow_close(&p, &update_platform);
 
 	// On the stick alone, no card: checked and offered from the stick.
-	panel_unmounts = 0;
-	write_file(fwpanel_path(FWPANEL_USB), "BAD");
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK(panel_row(&p, 2, "FIRMWARE.UF2 on the USB stick cannot be installed:"));
-	fwpanel_close(&p, &panel_platform);
-	write_file(fwpanel_path(FWPANEL_USB), "GOOD");
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK_EQ(p.state, FWPANEL_ASK);
-	CHECK_EQ(p.source, FWPANEL_USB);
-	CHECK(panel_row(&p, 2, "Install it from the USB stick and restart (Y/N)?"));
-	CHECK_EQ(fwpanel_input(&p, 'n'), FWPANEL_CANCEL);
-	fwpanel_close(&p, &panel_platform);
-	CHECK_EQ(panel_unmounts, 0); // no card was mounted
+	update_unmounts = 0;
+	write_file("1:" FWFLOW_FILE, "BAD");
+	CHECK_EQ(update_search(&p), FWFLOW_FAILED);
+	CHECK(says(p.step, "FIRMWARE.UF2 on the USB stick cannot be installed:"));
+	fwflow_close(&p, &update_platform);
+	write_file("1:" FWFLOW_FILE, "GOOD");
+	CHECK_EQ(update_search(&p), FWFLOW_ASK);
+	CHECK_EQ(p.source, FWFLOW_USB);
+	fwflow_close(&p, &update_platform);
+	CHECK_EQ(update_unmounts, 0); // no card was mounted
 
-	// On both: S or U picks (other keys do nothing), N or Escape goes back.
-	panel_card = true;
-	write_file(FWPANEL_FILE, "GOOD");
-	for (const char *k = "nN\x1b"; *k; ++k) {
-		fwpanel_open(&p);
-		fwpanel_run(&p, &panel_platform);
-		CHECK_EQ(p.state, FWPANEL_PICK);
-		CHECK(panel_row(&p, 2, "FIRMWARE.UF2 is on both the SD card and the USB stick."));
-		CHECK(panel_row(&p, FWPANEL_ROWS - 2, "S SD card   U USB stick"));
-		CHECK_EQ(fwpanel_input(&p, 'y'), FWPANEL_NONE);
-		CHECK_EQ(fwpanel_input(&p, (uint8_t)*k), FWPANEL_CANCEL);
-		fwpanel_close(&p, &panel_platform);
-	}
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK_EQ(fwpanel_input(&p, 's'), FWPANEL_WORK);
-	CHECK_EQ(fwpanel_input(&p, 'u'), FWPANEL_NONE); // busy checking
-	CHECK_EQ(fwpanel_run(&p, &panel_platform), FWPANEL_REDRAW);
-	CHECK_EQ(p.state, FWPANEL_ASK);
-	CHECK(panel_row(&p, 2, "from the SD card"));
-	fwpanel_close(&p, &panel_platform);
+	// On both: one is picked.
+	update_card = true;
+	write_file(FWFLOW_FILE, "GOOD");
+	CHECK_EQ(update_search(&p), FWFLOW_PICK);
+	CHECK_EQ(fwflow_confirm(&p), FWFLOW_NONE);
+	CHECK_EQ(fwflow_pick(&p, FWFLOW_SD), FWFLOW_WORK);
+	CHECK_EQ(fwflow_pick(&p, FWFLOW_USB), FWFLOW_NONE); // busy checking
+	CHECK_EQ(fwflow_run(&p, &update_platform), FWFLOW_REDRAW);
+	CHECK_EQ(p.state, FWFLOW_ASK);
+	CHECK_EQ(p.source, FWFLOW_SD);
+	fwflow_close(&p, &update_platform);
 
 	// Installed from the stick: both files left as they were.
-	write_file(fwpanel_path(FWPANEL_USB), "STAGES");
-	fwpanel_open(&p);
-	fwpanel_run(&p, &panel_platform);
-	CHECK_EQ(fwpanel_input(&p, 'U'), FWPANEL_WORK);
-	fwpanel_run(&p, &panel_platform);
-	CHECK_EQ(p.state, FWPANEL_ASK);
-	CHECK(panel_row(&p, 2, "from the USB stick"));
-	CHECK_EQ(fwpanel_input(&p, 'y'), FWPANEL_WORK);
-	fwpanel_run(&p, &panel_platform);
+	write_file("1:" FWFLOW_FILE, "STAGES");
+	CHECK_EQ(update_search(&p), FWFLOW_PICK);
+	CHECK_EQ(fwflow_pick(&p, FWFLOW_USB), FWFLOW_WORK);
+	fwflow_run(&p, &update_platform);
+	CHECK_EQ(p.state, FWFLOW_ASK);
+	CHECK_EQ(p.source, FWFLOW_USB);
+	CHECK_EQ(fwflow_confirm(&p), FWFLOW_WORK);
+	fwflow_run(&p, &update_platform);
 	CHECK_EQ(stages, 1);
 	CHECK_EQ(commits, 1);
-	CHECK_EQ(panel_commit_unmounts, 1);
-	CHECK_EQ(f_stat("1:" FWPANEL_FILE, &info), FR_OK);
+	CHECK_EQ(update_commit_unmounts, 1);
+	CHECK_EQ(f_stat("1:" FWFLOW_FILE, &info), FR_OK);
 	CHECK_EQ(info.fsize, 6);
 	CHECK_EQ(f_stat("1:/FIRMWARE.OLD", &info), FR_NO_FILE);
-	CHECK_EQ(f_stat(FWPANEL_FILE, &info), FR_OK);
+	CHECK_EQ(f_stat(FWFLOW_FILE, &info), FR_OK);
 
-	f_unlink("1:" FWPANEL_FILE);
-	f_unlink(FWPANEL_FILE);
-	panel_stick = false;
+	f_unlink("1:" FWFLOW_FILE);
+	f_unlink(FWFLOW_FILE);
+	update_stick = false;
 	CHECK_EQ(f_unmount("1:"), FR_OK);
 	diskio_ram_free_drive(1);
 }
@@ -4099,7 +4031,6 @@ int main(void) {
 	RUN(test_cpm22_disk);
 	RUN(test_drive_panel);
 	RUN(test_drive_sets);
-	RUN(test_benchmark);
 	RUN(test_speed);
 	RUN(test_timer);
 	RUN(test_worms);
@@ -4109,9 +4040,9 @@ int main(void) {
 	RUN(test_start_late_card);
 	RUN(test_start_fresh_card);
 	RUN(test_start_boot);
-	RUN(test_firmware_panel);
-	RUN(test_firmware_panel_ids);
-	RUN(test_firmware_panel_stick);
+	RUN(test_firmware_update);
+	RUN(test_firmware_update_ids);
+	RUN(test_firmware_update_stick);
 	RUN(test_blank_disk_chunks);
 	RUN(test_xfer_port);
 	RUN(test_xfer_tools);

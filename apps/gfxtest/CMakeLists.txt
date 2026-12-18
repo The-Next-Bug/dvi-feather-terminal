@@ -2,7 +2,7 @@
 # test pages through the composers of src/gfx (packed pixels: CGA, Tandy,
 # VGA mode 13h; character cells: PC text; lines: Mystify), with the status
 # line and set-up (bios-ui's frame, bd o62.11) as text rows over them. Its
-# start screen and set-up's Exit tab install FIRMWARE.UF2 (fwpanel), the way
+# set-up, also from the start screen, installs FIRMWARE.UF2 (fwflow), the way
 # back to the terminal without a PC. Not in the default build (EXTRA):
 # PROGRAMS=gfxtest scripts/build.sh; not in the release ZIP.
 dvt_program(gfxtest SOURCES gfxtest.c mystify.c COLD_CODE EXTRA)

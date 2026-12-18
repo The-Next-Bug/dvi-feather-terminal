@@ -6,7 +6,7 @@
 //
 // A program running a guest (a machine, keyview's event list) gives the
 // keys either to the guest or to its menu, a text UI over the guest
-// (usually through vtkeys.c's VT100 encoder in ANSI mode and panel.h's
+// (usually through vtkeys.c's VT100 encoder in ANSI mode and bios_keys.h's
 // decoder). How the menu opens is the program's business, not the
 // platform's (user, 2026-12-08): a hot key during its boot window, a write
 // to one of its ports, a key while it runs; it calls keyroute_menu. Each

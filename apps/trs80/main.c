@@ -7,12 +7,12 @@
 //
 // The picture has the text rows above the status line, or, with that hidden
 // and in the modes of 480 lines, all of them: the status line then shows only
-// with the menu. It has the ROM, the text mode and the speed, and what the
+// with set-up. It has the ROM, the text mode and the speed, and what the
 // printer is doing; as a debug line
 // core 1's longest line and the lines it was late for, and how much of core
 // 0's stack was ever used.
 //
-// Its settings are in set-up (model4_bios.c, the menu's B; bd o62.8): the
+// Its settings are in set-up (model4_bios.c, opened by F12; bd o62.8): the
 // platform's widgets (Display, Clock & Sound, the Line, Diagnostics,
 // Storage) and its own, kept in the settings store every firmware shares;
 // with nothing saved there, set-up opens before the machine starts. The
@@ -207,9 +207,7 @@ static bool logo_show(void) {
 static shell_config_t shell = {
 	.screen = &screen,
 	.title = "trs80: a TRS-80 Model 4 on " DVT_BOARD,
-	.menu_title = "TRS-80 menu",
-	.menu_note = " The machine stands still while this is open.",
-	.starts_now = "Any other key starts the machine now. Then F12 is the menu, F11 the reset button.",
+	.starts_now = "Any other key starts the machine now. Then F12 is set-up, F11 the reset button.",
 	.countdown = "The machine starts in %u s.",
 	.guest_key = trs80_key,
 	.guest_start = machine_start,
@@ -220,7 +218,6 @@ static shell_config_t shell = {
 	.logo = logo_show,
 	.logo_end = video_splash_end,
 	.bios = &model4_bios,
-	.bios_in_menu = true, // B, beside the keyboard page and the machine's keys
 	.bios_closed = setup_closed,
 };
 
@@ -275,7 +272,7 @@ int main(void) {
 			system_keep_lit();
 		}
 		if (running && mode != SHELL_ROMS) { // that screen has its own
-			trs80_picture_update(); // a reset from the menu too
+			trs80_picture_update(); // a reset as set-up closed too
 			draw_status(to_ms_since_boot(get_absolute_time()));
 		}
 		video_update(&screen);

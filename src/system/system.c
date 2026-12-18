@@ -32,6 +32,7 @@ static bool serial_used;
 // without it does not link the engine (bios_board.c reaches it only here).
 static void (*sound_levels)(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted);
 static void (*sound_bell)(void);
+static const chip_io_t *(*sound_chip)(void);
 const char *system_name = "?";
 static blank_t blank;
 static bool blanked;
@@ -141,6 +142,16 @@ static void levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted) {
 	audio_set_stereo(stereo);
 }
 
+static uint32_t chip_now(void) {
+	return to_ms_since_boot(get_absolute_time());
+}
+
+static const chip_io_t *chip(void) {
+	static const chip_io_t io = {.now = chip_now, .attach = audio_attach_ay, .write = audio_ay_write,
+		.read = audio_ay_read};
+	return bell_present() ? &io : NULL;
+}
+
 void system_sound(const settings_t *s) {
 	audio_set_fitted(s->sound_dac != 0); // not started at all when not fitted
 	bell_set_level(s->bell);
@@ -148,6 +159,7 @@ void system_sound(const settings_t *s) {
 	bell_init(); // its sample rate from clk_sys, final now
 	sound_levels = levels;
 	sound_bell = bell_ring;
+	sound_chip = chip;
 }
 
 bool system_sound_started(void) {
@@ -164,6 +176,10 @@ void system_bell(void) {
 	if (sound_bell) {
 		sound_bell();
 	}
+}
+
+const chip_io_t *system_chip(void) {
+	return sound_chip ? sound_chip() : NULL;
 }
 
 void system_serial(const settings_t *s) {
@@ -236,8 +252,4 @@ bool system_wake(void) {
 
 void system_keep_lit(void) {
 	blank_activity(&blank, now_ms());
-}
-
-bool system_blanked(void) {
-	return blanked;
 }

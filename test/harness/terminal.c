@@ -14,7 +14,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "ay8910.h"
 #include "bios_store.h"
 #include "bios_widgets.h"
 #include "datetime.h"
@@ -38,7 +37,6 @@
 
 static screen_t *screen;
 static mixer_t *mix;
-static ay8910_t chip;
 static term_t term;
 static screen_stash_t stash;
 static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];
@@ -114,9 +112,6 @@ static const terminal_calls_t calls = {call_type, call_host, call_dial, call_han
 static void nothing(void) {
 }
 
-static void chip_level(uint8_t level);
-static void chip_stereo(uint8_t layout);
-
 static void apply(const settings_t *s) {
 	term_set_defaults(&term, &(term_defaults_t){.backspace_bs = s->backspace == 0x08,
 		.newline_mode = s->newline, .vt52 = s->term_type == SETTINGS_TERM_VT52, .utf8 = settings_utf8(s),
@@ -130,8 +125,6 @@ static void apply(const settings_t *s) {
 void terminal_bios_changed(void) {
 	bios_store_to_settings(&settings, BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE);
 	shown = settings;
-	chip_level(settings.sound_level);
-	chip_stereo(settings.sound_stereo);
 	if (!term.screen) {
 		return;
 	}
@@ -196,30 +189,6 @@ static void bell(void) {
 	mixer_ring(mix);
 }
 
-static void chip_level(uint8_t level) {
-	mix->ay_gain = (uint16_t)(level * 3276);
-}
-
-static void chip_stereo(uint8_t layout) {
-	chip.stereo = layout;
-}
-
-static bool chip_present(void) {
-	return true;
-}
-
-static void chip_attach(bool on) {
-	mix->ay = on ? &chip : NULL;
-}
-
-static void chip_write(uint8_t reg, uint8_t value) {
-	ay_write(&chip, reg, value);
-}
-
-static uint8_t chip_read(uint8_t reg) {
-	return ay_read(&chip, reg);
-}
-
 // ---- the firmware update: up to the file's check
 
 static const firmware_id_t identity = {.name = "dvi_terminal", .version = "v0", .board = "host"};
@@ -254,9 +223,9 @@ static void fw_unmount(bool commit) {
 	f_unmount("");
 }
 
-static const fwpanel_platform_t firmware = {
+static const fwflow_platform_t firmware = {
 	.mount = fw_mount, .stick = harness_stick_in, .check = fw_check, .running = &identity, .stage = fw_stage,
-	.unmount = fw_unmount, .commit = nothing, .show = setupflow_show_firmware,
+	.unmount = fw_unmount, .commit = nothing,
 };
 
 // ---- the terminal
@@ -340,8 +309,7 @@ static void start_terminal(void) {
 static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	static setupflow_config_t config = {
 		.term = &term, .stash = &stash, .settings = &settings, .now = harness_ms, .show = nothing,
-		.busy = nothing, .restart = harness_restart, .demo = demo, .sound_present = chip_present,
-		.sound_attach = chip_attach, .sound_write = chip_write, .sound_read = chip_read, .bios = &terminal_bios,
+		.restart = harness_restart, .demo = demo, .bios = &terminal_bios,
 		.hardware = harness_hardware, .firmware = &firmware, .stick = harness_stick_in, .bios_closed = bios_closed,
 		.bios_opening = bios_opening, .clear_settings = clear_settings, .call = &terminal_call,
 	};
@@ -377,11 +345,7 @@ static void power_on(screen_t *the_screen, mixer_t *the_mix, bool new_board) {
 	vtkeys_init(&keys, on_key_bytes, NULL);
 	vtkeys_set_setup_key(&keys, on_setup_key);
 	vtkeys_set_reset_key(&keys, on_dial_key);
-	ay_init(&chip, AY_CLOCK_RC2014, MIXER_RATE);
-	mix->ay = NULL;
 	board->levels(settings.bell, settings.sound_level, settings.sound_stereo, settings.sound_dac != 0);
-	chip_level(settings.sound_level);
-	chip_stereo(settings.sound_stereo);
 	term = (term_t){0};
 	start_terminal();
 	// As main.c: nothing saved, set-up first.

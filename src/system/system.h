@@ -94,11 +94,12 @@ void system_rtc(void);
 void system_sound(const settings_t *s);
 void system_modem(void);
 // Whether system_sound started the audio (the program named it), and its
-// levels and bell then (nothing without it; the audio engine is linked only
-// through system_sound).
+// levels, bell and sound chip then (nothing, and no chip, without it; the
+// audio engine is linked only through system_sound).
 bool system_sound_started(void);
 void system_sound_levels(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted);
 void system_bell(void);
+const chip_io_t *system_chip(void); // NULL: no DAC runs either
 
 // Show the palette of s's Colors and Palette settings (from the next
 // frame; nothing if those did not change). From the main loop only: it
@@ -139,7 +140,6 @@ void system_set_blank_after(uint32_t ms);
 bool system_wake(void);
 // Not idle (a menu open): the blanking delay starts again.
 void system_keep_lit(void);
-bool system_blanked(void); // as system_poll last left it
 
 // The USB log (usbkbd.h's events and TinyUSB's messages) appended to
 // USBLOG.TXT on the card of fs every few seconds while on; off (the

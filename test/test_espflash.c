@@ -635,7 +635,6 @@ static void test_c3_refused_block(void) {
 	build_c3();
 	CHECK_EQ(run(), ESPFLASH_FAILED);
 	CHECK(strstr(fl.problem, "refused a block") != NULL);
-	CHECK_EQ(fl.error, 0xc2);
 }
 
 static void test_c3_new_revision(void) {
@@ -684,7 +683,6 @@ static void test_refused_block(void) {
 	build(parts, 1);
 	CHECK_EQ(run(), ESPFLASH_FAILED);
 	CHECK(strstr(fl.problem, "refused a block") != NULL);
-	CHECK_EQ(fl.error, 0xc2);
 	CHECK(!rom.boot_held);
 }
 

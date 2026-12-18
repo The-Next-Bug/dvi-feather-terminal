@@ -2,7 +2,7 @@
 #define HARNESS_H
 
 // Runs a machine in the platform's shell on the host (bd c0e.10.4), as a
-// board's main.c does: the start screen, the menu and its panels, the card
+// board's main.c does: the start screen, set-up, the card
 // and a USB stick as RAM volumes, scripted keys, the picture the DVI output
 // would show (picture.h), and the sound the DAC would get (mixer.h). A script says what happens; the clock is
 // simulated and moves only with it, so a script does the same every time.
@@ -44,7 +44,7 @@
 // card can be put in later while none is mounted.
 //
 // "Shows" is the text in the screen's rows that are shown, and all of the
-// machine's own, also under the menu. A tone "sounds" when it makes up most
+// machine's own, also under set-up. A tone "sounds" when it makes up most
 // of 48 ms: what a key does is heard about 25 ms later, as on a board.
 
 #include <stdbool.h>
@@ -80,7 +80,7 @@ typedef struct {
 	const char *files; // where its FILEs are, unless harness_run is told
 	// Once its ROMs are loaded: switch it on, clock_us the platform's clock.
 	void (*start)(uint64_t (*clock_us)(void));
-	const shell_page_t *page; // its page in the menu (NULL: none)
+	const shell_page_t *page; // its page over set-up (NULL: none)
 	// Returns whether its set-up's settings were saved (true without a
 	// set-up): false opens set-up before the guest starts (shell.h's
 	// bios_unsaved).
@@ -90,7 +90,7 @@ typedef struct {
 	// the status line; after start.
 	void (*video)(video_guest_t *guest, unsigned w, unsigned h, unsigned bottom);
 	// Whether there is a status line in an output of h lines, its rows row_h
-	// high; NULL: always. Without one it shows only with the menu.
+	// high; NULL: always. Without one it shows only with set-up.
 	bool (*status)(unsigned h, unsigned row_h);
 	// Run what is due, for max_us at most.
 	void (*run)(uint32_t max_us);
@@ -104,8 +104,7 @@ typedef struct {
 	// its rows cleared (NULL: nothing to draw again).
 	bool text;
 	void (*uncover)(void);
-	const bios_config_t *bios; // its set-up frame in place of the menu (shell_config_t's)
-	bool bios_in_menu;         // or the menu's B (shell_config_t's)
+	const bios_config_t *bios; // its set-up (shell_config_t's)
 	void (*bios_closed)(void); // the frame closed (shell_config_t's)
 	// The set-up frame's board changed the display (colors, status line):
 	// the machine's picture made again (NULL: nothing to do).

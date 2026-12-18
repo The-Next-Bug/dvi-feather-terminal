@@ -18,11 +18,10 @@
 //
 // The pages are the guest in the platform's shell (shell.h, bd c0e.3.4),
 // as keyview's event list is: their keys (1-9, Left/Right, Space), a
-// start screen whose U installs FIRMWARE.UF2 (the way back to the
-// terminal without a PC), and on the pages Ctrl+Alt+Del held for 2 s for
+// start screen whose B opens set-up, and on the pages Ctrl+Alt+Del held for 2 s for
 // set-up (bios-ui's frame, bd o62.11): the platform's widgets, saved in the
-// settings store every firmware shares, the update and a restart on its Exit
-// tab. Set-up is text rows over the picture.
+// settings store every firmware shares, the update (the way back to the
+// terminal without a PC) and a restart on its Exit tab. Set-up is text rows over the picture.
 #include <stdio.h>
 #include <string.h>
 
@@ -40,7 +39,6 @@
 #include "machine_tag.h"
 #include "mystify.h"
 #include "palette.h"
-#include "panel.h"
 #include "raster.h"
 #include "screen.h"
 #include "settings.h"
@@ -51,8 +49,8 @@
 
 #define COLS 80
 #define STATUS_ROW SHELL_STATUS_ROW
-// The text rows over the picture: the status line, and the rows the menu
-// or the firmware panel use while open (the picture shows around them).
+// The text rows over the picture: the status line, and the rows set-up
+// uses while open.
 #define ROWS_STATUS (1u << STATUS_ROW)
 #define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
@@ -257,7 +255,7 @@ static void text_page(void) {
 	guest.ctx = &cells;
 }
 
-// The text rows over the page while no menu is open.
+// The text rows over the page while set-up is closed.
 static uint32_t page_text_rows(void) {
 	return pages[page].anim == ANIM_MYSTIFY ? 0 : ROWS_STATUS;
 }
@@ -384,9 +382,9 @@ static void mode_box_draw(unsigned seconds) {
 		settings_colors(&settings).status_bg);
 	snprintf(text, sizeof text, " %s: a key keeps it until a restart; M, F1-F6: another.",
 		mode_text(mode, sizeof mode));
-	screen_puts(&screen, PANEL_LEFT, MODE_BOX_TOP + 1, text, PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_puts(&screen, 1, MODE_BOX_TOP + 1, text, PALETTE_TEXT, PALETTE_BACKGROUND);
 	snprintf(text, sizeof text, " Back to the last one in %u s.", seconds);
-	screen_puts(&screen, PANEL_LEFT, MODE_BOX_TOP + 2, text, PALETTE_DIM, PALETTE_BACKGROUND);
+	screen_puts(&screen, 1, MODE_BOX_TOP + 2, text, PALETTE_DIM, PALETTE_BACKGROUND);
 	mode_seconds = seconds;
 }
 

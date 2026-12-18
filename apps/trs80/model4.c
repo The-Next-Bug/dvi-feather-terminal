@@ -20,7 +20,6 @@ static const romslot_t rom_slots[] = {
 	{"ROM", "The Model 4's ROM", 0, TRS80_ROM_SIZE, "MODEL4.ROM", known, sizeof known / sizeof known[0], .needed = true},
 };
 static const romslots_config_t roms = {
-	.title = "The TRS-80's ROM",
 	.slots = rom_slots,
 	.n = sizeof rom_slots / sizeof rom_slots[0],
 	.memory = rom,
@@ -147,7 +146,6 @@ void model4_status(char *text, size_t n) {
 
 const shell_machine_t model4_machine = {
 	.disks = {
-		.applied = "Done: Esc goes back to the machine, or W in the menu boots from drive 0",
 		.builtin = is_builtin,
 		.install = install,
 	},

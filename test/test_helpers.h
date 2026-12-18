@@ -5,7 +5,7 @@
 // 3fc.2: test-only code lives in the test tree). Include it after the
 // libraries' headers: each part is there when its library's header is.
 // Helpers that need a library's internals stay in the library under
-// #if DVT_TESTING (raster_glyph_row, raster_has_bold_face, fwpanel_path).
+// #if DVT_TESTING (raster_glyph_row, raster_has_bold_face).
 
 #ifdef DISKIMG_H
 #include <ctype.h>

@@ -56,9 +56,6 @@ static void line_done(dialwatch_t *w) {
 			--w->skip; // OK or ERROR to a command before the dial
 			return;
 		}
-		if (results[i].state == DIALWATCH_FAILED) {
-			w->result = results[i].text;
-		}
 		w->state = results[i].state;
 		return;
 	}

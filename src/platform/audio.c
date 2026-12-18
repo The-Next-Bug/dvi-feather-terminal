@@ -253,11 +253,13 @@ bool bell_present(void) {
 	return running();
 }
 
-void audio_attach_ay(bool on) {
+bool audio_attach_ay(bool on) {
+	const bool was = ay_attached;
 	ay_attached = on;
 	if (running()) {
 		mix.ay = on ? &ay : NULL;
 	}
+	return was;
 }
 
 void audio_attach_speaker(speaker_t *s) {
@@ -291,8 +293,9 @@ bool bell_present(void) {
 	return false;
 }
 
-void audio_attach_ay(bool on) {
+bool audio_attach_ay(bool on) {
 	(void)on;
+	return false;
 }
 
 void audio_attach_speaker(struct speaker *s) {

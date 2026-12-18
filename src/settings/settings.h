@@ -63,7 +63,6 @@ typedef struct {
 	uint8_t telnet;        // SETTINGS_TELNET_*: telnet for the host's bytes (SET-UP's Telnet panel, bd xir.10)
 	uint8_t port;          // SETTINGS_PORT_*: the terminal UART as a serial port or the WiFi modem (bd xir.17.3)
 	uint8_t charset;       // SETTINGS_CHARSET_*: the host's bytes from 0x80 as UTF-8 or Latin-1 (bd cvc)
-	uint8_t call_proto;    // SETTINGS_PROTO_*: what the Telnet panel dials, telnet or SSH (bd xir.17.12)
 	uint8_t cpu_speed;     // MHz of the Z80 machine (CP/M mode), or SETTINGS_SPEED_FREE (bd c0e.7)
 	// New one-byte settings go above this line (with their settings_fields
 	// entry). The texts:
@@ -82,7 +81,6 @@ typedef struct {
 	// BIOS_MOVED_LINE). After the texts, so no settings_fields entry lands
 	// on them.
 	uint8_t line_mode;  // SETTINGS_LINE_*: what is on the line
-	uint8_t line_modem; // SETTINGS_LINE_MODEM_*: which Zimodem, in SETTINGS_LINE_MODEM mode
 } settings_t;
 
 // The line's mode (settings_t.line_mode, the Line widget's Mode): a plain
@@ -90,7 +88,7 @@ typedef struct {
 // take new values, never reusing one.
 #define SETTINGS_LINE_SERIAL 0
 #define SETTINGS_LINE_MODEM 1
-// The Zimodem's kind (line_modem): wired to the serial port's pins only, or
+// The Zimodem's kind (the Line widget's Modem): wired to the serial port's pins only, or
 // the board's own, which the firmware starts and flashes (WIFI_MODEM boards):
 // port is SETTINGS_PORT_WIFI exactly then.
 #define SETTINGS_LINE_MODEM_BARE 0
@@ -208,18 +206,18 @@ static inline bool settings_display_only_80(uint8_t display) {
 #define SETTINGS_USB_LOG_OFF 0
 #define SETTINGS_USB_LOG_SD 1 // appended to the SD card's USBLOG.TXT (src/system/usblog.c)
 
-// The one-byte settings, in settings_t order, with the values each can take
-// (the first choice need not be the default) and their names: set-up shows a
-// fixed row's value in use by its label (settings_field_fixed), and a Display
-// mode by its name. The set-up frame's widgets have their own lists, some of
-// them from the SETTINGS_CHOICES_* below.
-#define SETTINGS_FIELDS 30
+// The one-byte settings, in settings_t order: the values and their names of
+// those shown by name outside a widget's own row, as set-up shows a fixed
+// row's value in use (settings_field_fixed) and a Display mode's name. The
+// others are empty (n_choices 0): the set-up frame's widgets have the lists,
+// some of them from the SETTINGS_CHOICES_* below.
+#define SETTINGS_FIELDS 29
 #define SETTINGS_MAX_CHOICES 13
 
-// Choice lists that the set-up frame's widgets show too (the terminal's,
-// apps/terminal/terminal_bios.c): count, values, labels, written once here
-// for settings_fields[] and the widget's bios_choice_t, so the two cannot
-// drift apart.
+// Choice lists of the set-up frame's widgets (the terminal's,
+// apps/terminal/terminal_bios.c, and the Line's): count, values, labels, for
+// a bios_choice_t and, where it has the setting, settings_fields[], so the
+// two cannot drift apart.
 #define SETTINGS_CHOICES_COLUMNS 2, {80, 132}, {"80", "132"}
 #define SETTINGS_CHOICES_BACKSPACE 2, {0x7f, 0x08}, {"DEL", "BS"}
 #define SETTINGS_CHOICES_OFF_ON 2, {0, 1}, {"off", "on"}
@@ -244,7 +242,6 @@ static inline bool settings_display_only_80(uint8_t display) {
 	{"free running", "2 MHz", "4 MHz", "6 MHz", "8 MHz", "10 MHz", "12 MHz", "15 MHz"}
 
 typedef struct {
-	const char *name;
 	uint8_t n_choices;
 	uint8_t values[SETTINGS_MAX_CHOICES];
 	const char *labels[SETTINGS_MAX_CHOICES];
@@ -297,19 +294,17 @@ bool settings_utf8(const settings_t *s);
 // else the Flow control setting.
 unsigned settings_flow(const settings_t *s);
 
-// s, in place, with the values in use for the fields other settings decide
-// (Columns under the ADM-3A, the WiFi modem's Baud rate, Data/parity/stop
-// and Flow control): what set-up shows on a fixed row. In place: no second
-// settings_t on the stack (set-up's drawing).
+// s, in place, with the values in use for the terminal's rows other settings
+// decide (Columns under the ADM-3A, Character set): what set-up shows on a
+// fixed row. In place: no second settings_t on the stack (set-up's drawing).
 void settings_use(settings_t *s);
 
 // Why field i is decided by the other settings and has no effect as it is
 // (Columns under the ADM-3A: "ADM-3A", or in a Display mode with room for
-// 80 only: its name; Baud rate, Data/parity/stop and Flow
-// control for the WiFi modem: "WiFi modem"; the Z80's speed in terminal
-// mode), or NULL when it can be changed.
-// SET-UP skips such a field and shows the value in use; the stored value is
-// kept for when it counts again.
+// 80 only: its name; Character set but for the VT100 in terminal mode; the
+// Z80's speed in terminal mode), or NULL when it can be changed. Set-up skips
+// such a row and shows the value in use; the stored value is kept for when it
+// counts again. The Line widget fixes its own rows.
 const char *settings_field_fixed(const settings_t *s, unsigned i);
 
 // Data bits (7 or 8), parity ('N', 'E' or 'O') and stop bits (1 or 2).

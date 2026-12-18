@@ -53,6 +53,7 @@
 #include <stdint.h>
 
 #include "bios_keys.h"
+#include "chiptune.h"
 #include "firmware_id.h"
 #include "fwflow.h"
 #include "screen.h"
@@ -180,6 +181,8 @@ struct bios_widget {
 	bool (*poll)(bios_t *b, const bios_widget_t *w);
 	// Set-up opened: work is what is in use now.
 	void (*open)(bios_t *b, const bios_widget_t *w);
+	// Set-up is over, however it ended (saved, left, a restart).
+	void (*close)(bios_t *b, const bios_widget_t *w);
 	// A remark after a choice, list or text row's value, the row still
 	// changed as any (NULL or returning NULL: none): "Return tries it".
 	const char *(*note)(const bios_t *b, const bios_widget_t *w, const bios_field_t *f);
@@ -239,7 +242,7 @@ typedef struct {
 	const firmware_id_t *firmware; // the one running (NULL: not known)
 	// The firmware update (w_firmware.c), NULL: none. Its show is the
 	// widget's own.
-	const fwpanel_platform_t *update;
+	const fwflow_platform_t *update;
 	// Put the screen on the display now, during long work in a poll (NULL:
 	// the main loop does).
 	void (*show)(void);
@@ -261,7 +264,7 @@ typedef struct {
 	bool (*dac)(void);
 	void (*levels)(uint8_t bell, uint8_t chip, uint8_t stereo, bool fitted); // in use now
 	void (*bell)(void);  // ring the bell at its level
-	void (*chime)(void); // a few notes on the sound chip at its level and stereo
+	const chip_io_t *(*chip)(void); // the sound chip, for the chime; NULL or returning NULL: none is heard
 	// Whether the status line can show the debug line SETTINGS_STATUS_DEBUG*
 	// (NULL: none): the Display widget's Status line offers those it can.
 	bool (*status_debug)(uint8_t debug);
@@ -305,7 +308,6 @@ typedef struct {
 	// Keep the working structs (flash). False: it failed, and set-up stays
 	// open, saying so.
 	bool (*save)(bios_t *b);
-	const char *save_note; // the Exit tab's help on saving, or NULL
 	bool clear_all; // the Exit tab offers Clear all saved settings (BIOS_EVENT_CLEAR_ALL: the driver erases, restarts)
 	// The machine's tag (machine_tag.h): its section,
 	// SETTINGS_SECTION_MACHINE(machine), is written even with nothing in it,
@@ -338,6 +340,9 @@ typedef enum {
 	BIOS_EVENT_CLEAR_ALL, // erase every saved setting, then restart
 	BIOS_EVENT_RESET,     // set-up is over, and the machine resets (a fixed drive's disk changed)
 	BIOS_EVENT_COLD_BOOT, // set-up is over, and the machine boots cold with its ROMs loaded again
+	// A widget asked for the program's own page (bios_page): set-up stays
+	// open as it is, and the driver shows the page over it, then bios_draw.
+	BIOS_EVENT_PAGE,
 } bios_event_t;
 
 // What the machine needs once set-up closes (bios_after), whether saved or
@@ -391,6 +396,7 @@ struct bios {
 	uint8_t after; // BIOS_AFTER_*
 	bool dialog;   // bios_dialog_open's: a box over the screen, not the frame
 	bool closing;  // a dialog's bios_close: the key's event is BIOS_EVENT_CLOSE
+	bool page;     // bios_page: the key's event is BIOS_EVENT_PAGE
 	bios_keys_t keys;
 };
 
@@ -450,8 +456,10 @@ void bios_release(bios_t *b);
 // For a widget: what the machine needs when set-up closes (BIOS_AFTER_*),
 // for what it wrote at once (the card's disks, the ROMs).
 void bios_after(bios_t *b, uint8_t what);
-// Select w's row f, where the view shows it (a row of its going away).
-void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f);
+// For a widget's action: after this key the driver shows the program's own
+// page over set-up (BIOS_EVENT_PAGE; the shell's shell_page_t). Nothing is
+// applied, saved or left by it.
+void bios_page(bios_t *b);
 // The columns a pane's row has (a BIOS_WIDE row's text at most).
 unsigned bios_pane_width(const bios_t *b);
 // The screen row of the selected row, and the column its value starts at.
@@ -465,8 +473,6 @@ const bios_config_t *bios_config(const bios_t *b);
 // The tab shown, and whether a tab has anything on it.
 bios_tab_t bios_tab(const bios_t *b);
 bool bios_tab_shown(const bios_t *b, bios_tab_t tab);
-// The tabs' names, as on the tab bar.
-const char *bios_tab_name(bios_tab_t tab);
 
 // The value of a choice row in w's working struct, and its label.
 uint8_t *bios_value(const bios_widget_t *w, const bios_field_t *f);

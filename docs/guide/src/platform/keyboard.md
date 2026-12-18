@@ -43,7 +43,7 @@ USB sticks can share the port through the hub, for
 
 | Key | Action |
 |---|---|
-| **F12**, **Pause** | the firmware's menu: [SET-UP](../terminal/setup.md) in the terminal, the [TRS-80's menu](../trs80/settings.md) |
+| **F12**, **Pause** | [set-up](setup.md), in the terminal and the TRS-80 |
 | **F11** | in a machine, its reset button; in the terminal the [call window](../terminal/telnet.md#dialing-f11) |
 | any key while the screen is blanked | wakes it ([Screen blanking](displays.md#screen-blanking)); the key goes no further |
 

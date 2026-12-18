@@ -56,9 +56,6 @@ rom_result_t rom_files(const char *dir, const char *ext, uint32_t max_size, bool
 // Whether dir has that file.
 bool rom_there(const char *dir, const char *file);
 
-// Delete it. False if it is still there.
-bool rom_delete(const char *dir, const char *file);
-
 typedef enum {
 	ROM_COPY_OK,
 	ROM_COPY_READ,  // the file could not be read,

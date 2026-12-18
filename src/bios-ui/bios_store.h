@@ -81,7 +81,7 @@ const char *bios_store_bound_fault(void);
 // The four above. Not the line, which a firmware takes when it lists the
 // Line widget: the terminal (o62.5.3), the TRS-80 (o62.8.4) and keyview.
 #define BIOS_MOVED_PLATFORM 0x0f
-// line_mode, line_modem, port, baud, framing, flow, printer_text,
+// line_mode, port, baud, framing, flow, printer_text,
 // printer_idle, printer_target (bd o62.3.1); in WIFI_MODEM builds also
 // wifi_ssid, wifi_password, wifi_addressing, wifi_address (bd o62.3.2).
 #define BIOS_MOVED_LINE 0x10

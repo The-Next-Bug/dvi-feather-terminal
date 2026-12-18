@@ -148,7 +148,7 @@ static void test_roms(void) {
 	CHECK(shown("There is no program of this machine's at 8000."));
 }
 
-// Its time stands still while it is not run (the shell's menu).
+// Its time stands still while it is not run (set-up open).
 static void test_time(void) {
 	make_card();
 	switch_on();

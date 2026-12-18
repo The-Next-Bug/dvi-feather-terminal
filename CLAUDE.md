@@ -183,9 +183,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   for build.sh, which runs `scripts/check_sram_only.py` on each program.
 - Programs: `apps/terminal/` (the firmware: `main.c` start-up and main
   loop, `*_glue.c` connecting libraries to the platform, `terminal.h`),
-  `apps/keyview/` (key events on screen; its start screen's U is a way
-  back to the terminal; not packaged), `apps/gfxtest/` (guest video
-  test pages, src/gfx's composers; also starts with U for an update; not
+  `apps/keyview/` (key events on screen; not packaged), `apps/gfxtest/` (guest video
+  test pages, src/gfx's composers; not
   packaged), `apps/trs80/` (the TRS-80: LDOS and LS-DOS boot; packaged on
   its own, bd k3o.11.2), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
   reset; `demobox.c` is portable and tested; not packaged),
@@ -221,7 +220,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   -> in CP/M mode the Z80 through the runner (below), by default free
   running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big
   scratch arrays are static. (Scratch Y below it is empty, so 4 KB before
-  it hits anything; main + a panel drawn from the main loop take ~2.5 KB,
+  it hits anything; main + set-up drawn from the main loop take ~2.5 KB,
   installing disks from it ~3 KB.)
 - Video modes have IDs (`src/video/video_mode.h`), all in the Display
   setting (and hstx_test's keys 1-6, gfxtest's M): 640x480, 720x400,
@@ -240,7 +239,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   setup assumes clk_sys <= 150 MHz.
 - Cold code is the exception: `ld/section_copy_to_ram_rodata.incl` keeps
   whole objects' .text/.rodata in flash, run through XIP at 50 MHz after
-  `nvflash_retime()` (FatFs, parts of TinyUSB, the UI panels,
+  `nvflash_retime()` (FatFs, parts of TinyUSB, set-up and the rest of src/ui,
   settings, status.c, telnet, the modem code, ...). A program's own cold
   objects go in `apps/<name>/ld/program_cold.incl`. Patterns name
   `*libdvt_<name>.a:<file>.c.o`; one that places nothing (a renamed file)
@@ -254,7 +253,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   is reached by none of those.
 - Hot paths stay in SRAM: the Z80 core, machine.c's code, term, vtparse,
   raster, video, screen, sdcard, drives, serial, hcd_rp2040, the audio
-  IRQ and dvt_sound (rendered inside it).
+  IRQ and dvt_sound (rendered inside it; not its tunes).
 
 ### Persistent state (flash)
 
@@ -272,8 +271,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   such a board starts as a new one (store empty: `bios_unsaved`, set-up
   first). Pairs 0-2 stay reserved, never reused; Clear all still erases
   them, as part of its one erase over every pair (no code of their own).
-  `settings_t`'s order is free now; `settings_fields[]` follows it (indexed
-  by `offsetof`: labels and choices for set-up's fixed rows and the Display
+  `settings_t`'s order is free now; `settings_fields[]` is indexed by it (by
+  `offsetof`), filled only for set-up's fixed rows and Display's
   names). Display value 2 is never a mode (the old `display_was` none).
 - Flash map (4 MB boards): image from 0 (Sock ~1.56 MB; capped at 2 MB -
   36 KB by fwupdate), staging for firmware updates 0x200000-0x3f6fff,
@@ -290,12 +289,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
   EBh if a read-back matches. Callers silence the audio first
   (`audio_silence`).
 - Firmware identity (`src/settings/firmware_id.h`, bd c0e.2): every image
-  carries name, version, board; uf2.c finds it, fwpanel shows it and says
+  carries name, version, board; uf2.c finds it, set-up shows it and says
   when the file is another firmware or for another board. Never change its
   layout or rename a program. A guest's own settings: a section of the
   store (its tag in `machine_tag.h`).
-- Firmware update (SET-UP's U, `src/ui/fwpanel.c` over `src/bios-ui/fwflow.c`,
-  bios-ui's `w_firmware.c`, `src/platform/fwupdate.c`):
+- Firmware update (only set-up's Exit tab, bd o62.12.6: bios-ui's
+  `w_firmware.c` over `fwflow.c`, `src/platform/fwupdate.c`):
   FIRMWARE.UF2 from the card or a stick is checked (`src/settings/uf2.c`),
   staged, CRC-verified, left on the card for the next board (user,
   2026-12-15: no FIRMWARE.OLD rename), then copied over the image
@@ -320,10 +319,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   blank.
 - **Keys**: `hidkeys` (boot report -> key events) -> `vtkeys` (bytes,
   repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
-  mode); `keyroute` splits events between a guest and its menu (keyview's
-  Ctrl+Alt+Del held 2 s). Set-up and the boxes left (fwpanel, the
-  shell's menu) share the key decoder (bios-ui's `bios_keys.c`,
-  `bios_keys_*`); the boxes also `src/ui/panel.c`'s row drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
+  mode); `keyroute` splits events between a guest and its set-up (keyview's
+  Ctrl+Alt+Del held 2 s). Their key decoder is bios-ui's `bios_keys.c`; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
   asks (the shell's keys), Tab to a host. The rules for set-up screens
   (flash written only by the frame's save) are at the top of `bios.h`.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
@@ -385,8 +382,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   BIOS-style set-up every firmware is to share. `bios.c` is the frame
   (tabs, panes, help, keys, working structs compared with their copy at
   opening, F9/F10, the Exit tab), `w_*.c` the platform's widgets; a
-  firmware gives a `bios_config_t` (its widgets) and the shell opens it in
-  place of its menu (`shell_config_t.bios`). A widget's working struct is
+  firmware gives a `bios_config_t` (its widgets) and the shell opens it
+  (`shell_config_t.bios`). A widget's working struct is
   its store section's (`bios_display_t`, ...: a global in its `w_*.c`) and
   each stored row carries its key; the hardware only through
   `bios_board_t` (`shell_platform_t.bios`; the harness fakes it, the
@@ -407,18 +404,21 @@ and `hacking/source-map.md` first; this section is what they leave out.
   after closing with `bios_after`, and sets carry `ROM.<SLOT>=` lines
   (drivecfg keeps lines whose key has a dot).
 - **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3, .6; portable, the board in
-  `src/system/shell_board.c`): start screen, menu and update around a
-  guest program. With a `shell_machine_t` it owns the card: mounted before
+  `src/system/shell_board.c`): start screen and set-up around a
+  guest program. **B** on the start screen and on the ROMs' opens set-up
+  whatever is missing (card, ROM, saved settings), so an update is always
+  possible; closed there, the guest starts. With a `shell_machine_t` it owns the card: mounted before
   the guest starts, let go only before an update's commit or a restart;
   its ROMs are loaded then, and it does not start without those it needs
   (`SHELL_ROMS`).
   Run the machine only when `shell_poll` returned `SHELL_GUEST`. The
-  menu (only with `bios_in_menu`: the TRS-80's) has B, W, C, a page, U, R;
-  otherwise the escape opens set-up, and a machine's drives and ROMs are its
-  Storage tab's (the old option, drive and ROM panels went, bd o62.12.1).
-  A program's own page (`shell_page_t`, the TRS-80's keyboard on K) covers
+  escape (and F12 or Pause with `hot_keys`) opens set-up; there is no menu
+  (bd o62.12.5). A machine's drives and ROMs are set-up's
+  Storage tab's, its reset and cold boot rows of its own (`bios_after`).
+  A program's own page (`shell_page_t`, the TRS-80's keyboard) is asked for
+  by a widget's action (`bios_page`, `BIOS_EVENT_PAGE`), covers
   every row above the status line and has the raw key events, Esc too;
-  F12 or Pause goes back to the menu. The TRS-80's line, printer and network are
+  F12 or Pause goes back to set-up as it was left, unsaved edits too. The TRS-80's line, printer and network are
   set-up's Line tab's (`BIOS_MOVED_LINE`, its use in TRS80_M4 03, bd
   o62.8.4), taken into use when the frame closes (`shell_config_t.bios_closed`).
 - **Saving settings** (rules at the top of `bios.h`, bd c0e.12.3): only the
@@ -487,7 +487,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   program at runtime (no pioasm), 32 kHz, two DMA channels each reading a
   1 KB block as a ring (so interrupts off repeat a block rather than run
   through SRAM); `src/sound/` mixes the bell and the AY-3-8910 emulation
-  in the refill IRQ (SRAM, non-const tables).
+  in the refill IRQ (SRAM, non-const tables). `tune.c` and `chiptune.c`
+  (set-up's chime, the demo's tune, on the stopped machine's borrowed chip
+  through `bios_board_t.chip`) run from the main loop, cold.
 - **Speaker** (`src/sound/speaker.c`, bd c0e.9; SRAM code): a machine's
   output level with its time, as samples in a 32 ms ring between the main
   loop and that IRQ (same core, no locks); about 20 ms are kept, corrected
@@ -502,19 +504,19 @@ change that adds static data or code; do not trust the figures here.
 The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
 **`__end__` <= 0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-17, the old records no longer read, bd o62.12.4) | `__end__` | Headroom |
+| Build (2026-12-18, the tunes in flash, bd o62.15) | `__end__` | Headroom |
 |---|---|---|
-| pico2-dvi-sock | 0x2007dd40 | ~6.7 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e6f0 | ~4.3 KB (the tightest; bd o62.5.6) |
-| frankless | 0x2006a838 | ~84 KB |
+| pico2-dvi-sock | 0x2007d860 | ~7.9 KB |
+| feather-rp2350-hstx-adalogger | 0x2007e210 | ~5.5 KB (the tightest; bd o62.5.6) |
+| frankless | 0x2006a028 | ~86 KB |
 
 (feather-rp2350-hstx sits with the Sock, the PSRAM Feathers far below; not
 rebuilt for this table.)
 
-That is the terminal; `trs80` ends at 0x20078194 (Sock) to 0x2007b044
-(frankless, with the WiFi modem), 18-30 KB below the limit with its 128 KB
-of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-17,
-bd o62.12.4). Its tightest is the frankless: check it after adding to it.
+That is the terminal; `trs80` ends at 0x20077d10 (Sock) to 0x2007ab8c
+(frankless, with the WiFi modem), 19-30 KB below the limit with its 128 KB
+of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-18,
+bd o62.12.7). Its tightest is the frankless: check it after adding to it.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

@@ -380,7 +380,6 @@ static void test_fresh_module(void) {
 	uint32_t took = run(60000);
 	CHECK_EQ(m.state, MODEM_READY);
 	CHECK(took < 10000);
-	CHECK_EQ(m.found, 115200);
 	CHECK_EQ(z.resets, 1);
 	check_profile(false);
 	CHECK(strcmp(z.saved_ssid, "Home Net") == 0);
@@ -407,7 +406,6 @@ static void test_c3_module(void) {
 	start(false, "Home Net", "secret 1");
 	run(60000);
 	CHECK_EQ(m.state, MODEM_READY);
-	CHECK_EQ(m.found, 115200);
 	CHECK(strcmp(m.rom, "") == 0);
 	CHECK(strcmp(m.module, "xhc3f") == 0);
 	check_profile(false);
@@ -436,7 +434,6 @@ static void test_configured_module(void) {
 	modem_start(&m, now);
 	uint32_t took = run(60000);
 	CHECK_EQ(m.state, MODEM_READY);
-	CHECK_EQ(m.found, 921600);
 	CHECK(took < 5000); // the 3 s join, then at once
 	CHECK_EQ(z.saves, saves);
 	CHECK_EQ(z.joins, joins);
@@ -469,7 +466,6 @@ static void test_slow_join(void) {
 	modem_start(&m, now);
 	uint32_t took = run(60000);
 	CHECK_EQ(m.state, MODEM_READY);
-	CHECK_EQ(m.found, 921600);
 	CHECK(took > 25000 && took < 30000);
 	CHECK_EQ(z.resets, 2); // no second reset
 	CHECK(modem_joined(&m));
@@ -555,7 +551,6 @@ static void test_factory(void) {
 	run(80000);
 	CHECK_EQ(m.state, MODEM_READY);
 	CHECK_EQ(z.resets, resets + 1);
-	CHECK_EQ(m.found, 115200);
 	check_profile(true);
 	CHECK(strcmp(z.saved_ssid, "Home Net") == 0);
 	CHECK(modem_joined(&m));

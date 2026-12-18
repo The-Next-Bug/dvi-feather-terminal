@@ -2,8 +2,8 @@
 // platform's widgets, the Line with the machine's two uses of the board's
 // serial line (the RS-232 port or the printer, its key in the TRS80_M4
 // section), and its own, the Model 4 on the Machine tab: the picture's size
-// and the Z80's speed, kept in the settings store's TRS80_M4 section, and its
-// reset and cold boot. Portable: the harness runs the same.
+// and the Z80's speed, kept in the settings store's TRS80_M4 section, its
+// keyboard page (model4_keys.c), and its reset and cold boot. Portable: the harness runs the same.
 #include "model4.h"
 
 #include "bios_store.h"
@@ -16,7 +16,7 @@ model4_bios_t model4_bios_values;
 static model4_bios_t opened;
 void (*model4_bios_changed)(void);
 
-enum { ACTION_RESET, ACTION_COLD_BOOT };
+enum { ACTION_KEYBOARD, ACTION_RESET, ACTION_COLD_BOOT };
 
 static const bios_choice_t pictures = {2, {1, 0}, {"stretched", "as on its tube"}};
 static const bios_choice_t speeds = {6, {MODEL4_SPEED_OWN, 2, 4, 8, 12, MODEL4_SPEED_FREE},
@@ -32,6 +32,9 @@ static const bios_field_t fields[] = {
 		.flags = BIOS_LIVE, .choice = &speeds,
 		.help = "The program's choice is the real machine's: 2 MHz, or 4 MHz when it asks for it. "
 			"Free running is as fast as the board goes, and may not work correctly."},
+	{.kind = BIOS_FIELD_ACTION, .name = "Keyboard page", .id = ACTION_KEYBOARD,
+		.help = "The Model 4's keyboard, its keys lit as the machine sees them, to try what a key here "
+			"types there. F12 or Pause comes back here."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Reset the machine", .id = ACTION_RESET,
 		.help = "The reset button, when set-up closes (F11 does it without set-up)."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Cold boot", .id = ACTION_COLD_BOOT,
@@ -56,6 +59,10 @@ static void apply(bios_t *b, const bios_widget_t *w) {
 
 static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 	(void)w;
+	if (id == ACTION_KEYBOARD) {
+		bios_page(b); // model4_keys_page, shown by the shell
+		return;
+	}
 	bios_after(b, id == ACTION_COLD_BOOT ? BIOS_AFTER_COLD_BOOT : BIOS_AFTER_RESET);
 	bios_message(b, id == ACTION_COLD_BOOT ? "Done: the machine boots cold when set-up closes."
 		: "Done: the machine resets when set-up closes.");

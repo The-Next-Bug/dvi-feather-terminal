@@ -35,7 +35,6 @@ static const romslot_t rom_slots[] = {
 		sizeof option_versions / sizeof option_versions[0], .needed = false},
 };
 static const romslots_config_t roms = {
-	.title = "The demo machine's ROMs",
 	.slots = rom_slots,
 	.n = sizeof rom_slots / sizeof rom_slots[0],
 	.memory = rom_space,

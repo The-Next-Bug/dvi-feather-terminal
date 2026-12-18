@@ -14,7 +14,6 @@ key esc
 wait "Cass ?" 3000
 # The built-in disks, installed by set-up's Storage tab (The card)
 hold ctrl+alt+del 2100
-key b
 key tab 4
 key end
 key return
@@ -24,7 +23,7 @@ run 3000
 expect "Installed: 3 disks written, 0 already there"
 key esc
 # The set GAMES Install wrote: LDOS in drive 0 instead of LS-DOS, GAMES in
-# drive 1; the menu's W resets the machine
+# drive 1; F11 resets the machine
 key home
 key right
 expect "Set                      [GAMES] *"
@@ -35,8 +34,7 @@ expect "Set                      [GAMES]"
 absent "] *"
 key esc
 absent "TRS-80 set-up"
-hold ctrl+alt+del 2100
-key w
+key f11
 wait "Date ?" 6000
 run 200
 type "07/27/97"

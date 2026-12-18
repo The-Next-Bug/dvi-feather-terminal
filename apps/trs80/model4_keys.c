@@ -1,4 +1,4 @@
-// The TRS-80's keyboard page (shell_page_t, K in its menu): the Model 4's
+// The TRS-80's keyboard page (shell_page_t, from set-up's Machine tab): the Model 4's
 // keyboard drawn as text, each key lit while the machine's matrix has it
 // down, so what a USB key becomes can be tried without the machine taking
 // it. The machine stands still meanwhile; the keys go to trs80_key all the
@@ -79,7 +79,7 @@ static const cap_t off_caps[] = {
 static const char *const help[] = {
 	" CLEAR: Home, Num Lock or Alt   BREAK: Esc   <- Backspace   -> Tab   CTRL: Ctrl",
 	" PC keys type what they say: the machine's Shift is let go or held for them.",
-	" F12 or Pause: back to the menu (Esc is BREAK here). The machine stands still.",
+	" F12 or Pause: back to set-up (Esc is BREAK here). The machine stands still.",
 };
 
 static struct {
@@ -182,8 +182,6 @@ static void keys_close(void) {
 }
 
 const shell_page_t model4_keys_page = {
-	.letter = 'k',
-	.line = " K  the keyboard: try which keys the machine sees",
 	.open = keys_open,
 	.key = keys_key,
 	.draw = keys_draw,

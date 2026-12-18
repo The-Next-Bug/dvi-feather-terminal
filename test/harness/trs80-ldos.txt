@@ -14,7 +14,6 @@ expect "No settings saved yet"
 key esc
 wait "Cass ?" 3000
 hold ctrl+alt+del 2100
-key b
 key tab 4
 expect "Drives and ROMs"
 key end
@@ -25,7 +24,7 @@ run 2000
 expect "Installed: 3 disks written, 0 already there"
 key esc
 expect "Drive 0                  [LSDOS]"
-# Now LDOS, put in drive 0, then the menu's W resets the machine
+# Now LDOS, put in drive 0, then F11 resets the machine
 key home
 key down
 key left
@@ -34,8 +33,7 @@ key return
 expect "Drive 0                  [LDOS]"
 key esc
 absent "TRS-80 set-up"
-hold ctrl+alt+del 2100
-key w
+key f11
 wait "Date ?" 6000
 run 200
 type "12/13/91"
@@ -77,10 +75,9 @@ key return
 wait "Backup complete" 120000
 run 1000
 
-# The copy in drive 0, where LDOS was, by the Storage tab's drive rows; the
-# menu's W resets the machine
+# The copy in drive 0, where LDOS was, by the Storage tab's drive rows; F11
+# resets the machine
 hold ctrl+alt+del 2100
-key b
 key tab 4
 key home
 key down 2
@@ -95,8 +92,7 @@ expect "Drive 1                  [none]"
 shot trs80-ldos-drives
 key esc
 absent "TRS-80 set-up"
-hold ctrl+alt+del 2100
-key w
+key f11
 wait "Time ?" 8000 # it remembers the date
 run 200
 key return

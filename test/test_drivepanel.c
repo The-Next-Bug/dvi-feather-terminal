@@ -167,15 +167,15 @@ static void test_dmk(void) {
 	drivepanel_open(&p, &program);
 	strcpy(p.name, "WORK");
 	p.new_format = 2;
-	CHECK(drivepanel_run(&p, DRIVEPANEL_CREATE_DISK, &quiet));
+	drivepanel_run(&p, DRIVEPANEL_CREATE_DISK, &quiet);
 	CHECK(p.message && strcmp(p.message, "Made WORK, a blank disk of 80 tracks, 2 sides") == 0);
 	CHECK_EQ(drives_mount(0, "WORK"), DRIVES_OK);
 	drivepanel_open(&p, &program);
 	CHECK(!(p.formats[p.disk] & DRIVES_DMK_PROTECTED));
-	CHECK(drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet));
+	drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet);
 	CHECK(p.message && strcmp(p.message, "WORK is write protected") == 0);
 	CHECK(p.formats[p.disk] & DRIVES_DMK_PROTECTED);
-	CHECK(drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet));
+	drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet);
 	CHECK(p.message && strcmp(p.message, "WORK can be written to") == 0);
 	CHECK(!(p.formats[p.disk] & DRIVES_DMK_PROTECTED));
 }

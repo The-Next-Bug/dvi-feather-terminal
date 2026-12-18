@@ -30,7 +30,7 @@
 #include <stdint.h>
 
 #include "bios.h"
-#include "fwpanel.h"
+#include "fwflow.h"
 #include "hwlist.h"
 #include "screen.h"
 #include "settings.h"
@@ -67,24 +67,18 @@ typedef struct {
 	const settings_t *settings; // in use: the colors, the sound chip's level for the demo's tune
 	uint32_t (*now)(void);  // a millisecond clock
 	void (*show)(void);     // show the screen now, during long work
-	void (*busy)(void);     // called during long work (the hang check)
 	void (*restart)(void);  // restart the board; does not return there
 	// The demo screen at that width, what on its status line.
 	void (*demo)(unsigned cols, const char *what);
-	// The sound chip, for the demo's tune.
-	bool (*sound_present)(void);
-	void (*sound_attach)(bool on);
-	void (*sound_write)(uint8_t reg, uint8_t value);
-	uint8_t (*sound_read)(uint8_t reg);
 	// The set-up frame: the firmware's widgets, the board's hooks
-	// (bios_board.h), and what fills in the rest of bios_board_t: the
-	// hardware list, the firmware update (its show: setupflow_show_firmware),
+	// (bios_board.h; its sound chip plays the demo's tune too), and what fills in the rest of bios_board_t: the
+	// hardware list, the firmware update,
 	// the keyboards and the stick.
 	const bios_config_t *bios;
 	const bios_board_t *bios_board;
 	hwlist_fn hardware;
 	void (*hardware_look)(void); // before the list is first shown (NULL: nothing)
-	const fwpanel_platform_t *firmware;
+	const fwflow_platform_t *firmware;
 	unsigned (*keyboards)(void);
 	bool (*stick)(void);
 	// The frame closed, its rows put back: what it changed in the program's
@@ -166,8 +160,5 @@ void setupflow_width(const settings_t *s);
 // if Columns is as set-up found it), at most what s's Display mode has room
 // for: what a new Display mode shows while set-up is open.
 unsigned setupflow_columns(const settings_t *s);
-
-// The firmware platform's show.
-void setupflow_show_firmware(const fwpanel_t *p);
 
 #endif

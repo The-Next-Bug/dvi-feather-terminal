@@ -21,19 +21,15 @@ enum {
 #define WAKE_US 300000u // the answer to ATE0Q0V1 (whatever it is) lets pass
 #define ATTEMPTS 2      // attention: AT, then +++ and AT again
 
-void printjob_init(printjob_t *pj, const printjob_io_t *io, const printjob_spool_t *spool) {
+void printjob_init(printjob_t *pj, const printjob_io_t *io) {
 	memset(pj, 0, sizeof *pj);
 	pj->io = io;
-	pj->spool = spool;
 	pj->cfg.idle_s = 10;
 }
 
 void printjob_configure(printjob_t *pj, const printjob_config_t *cfg) {
 	// A job running is dropped: the next one's attention (+++, ATH) gets the
 	// modem back whatever state this leaves it in.
-	if (pj->state == PRINTJOB_FAILED && pj->spool && pj->spool->job_end) {
-		pj->spool->job_end(pj->spool->ctx);
-	}
 	pj->state = PRINTJOB_IDLE;
 	pj->cfg = *cfg;
 	pj->cfg.target[PRINTJOB_TARGET_MAX] = '\0';
@@ -94,13 +90,7 @@ static void fail(printjob_t *pj, printjob_error_t e, uint64_t now_us) {
 	pj->error = e;
 	++pj->failed;
 	pj->cmd_len = pj->cmd_pos = 0;
-	// What was taken but not sent goes the way of the rest of the job.
-	while (pending_left(pj)) {
-		uint8_t c = pj->pending[pj->pending_pos++];
-		if (pj->spool && pj->spool->offer) {
-			pj->spool->offer(pj->spool->ctx, c);
-		}
-	}
+	// What was taken but not sent is dropped, as the rest of the job.
 	pj->pending_len = pj->pending_pos = 0;
 	pj->last_us = now_us; // the idle time from here: the Z80 may have stopped meanwhile
 }
@@ -150,12 +140,7 @@ void printjob_put(printjob_t *pj, uint8_t c, uint64_t now_us) {
 			++pj->bytes;
 		}
 		break;
-	case PRINTJOB_FAILED:
-		if (pj->spool && pj->spool->offer) {
-			pj->spool->offer(pj->spool->ctx, c);
-		}
-		break;
-	default:
+	default: // failed: dropped
 		break;
 	}
 }
@@ -314,9 +299,6 @@ void printjob_poll(printjob_t *pj, uint64_t now_us) {
 		break;
 	case PRINTJOB_FAILED:
 		if (job_over(pj, now_us)) {
-			if (pj->spool && pj->spool->job_end) {
-				pj->spool->job_end(pj->spool->ctx);
-			}
 			pj->state = PRINTJOB_IDLE;
 		}
 		break;

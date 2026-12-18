@@ -1,10 +1,10 @@
 # keyview (bd c0e.1.6): the platform without the terminal: video, the USB
 # host and its key events, each event drawn as a line. A hardware check for
 # the key events and the second program dvt_program, the cold-code split
-# and the SRAM check are proven on. Its start screen installs FIRMWARE.UF2
-# (bd c0e.1.8: fwpanel, fatfs, the stick). Its keys go to the event list
-# or its menu (bd c0e.6.4: keyroute.c, the menu's through vtkeys.c and
-# panel.c), the menu opened by Ctrl+Alt+Del held. In the default build while
+# and the SRAM check are proven on. Its set-up installs FIRMWARE.UF2 (bd
+# c0e.1.8: fwflow, fatfs, the stick), from the start screen too. Its keys go
+# to the event list or its set-up (bd c0e.6.4: keyroute.c, set-up's through
+# vtkeys.c and bios-ui's decoder), opened by Ctrl+Alt+Del held. In the default build while
 # it is the set-up frame's test bed (user, 2026-12-17: a stale keyview.uf2
 # missed a change the TRS-80 had; it was an EXTRA, bd c0e.1.9); not in the
 # release ZIP (user, 2026-12-08: package.sh names its programs).

@@ -193,22 +193,16 @@ as from power-on. The SD card is then the shell's. It mounts the card, and
 the drives as saved, just before the guest starts, keeps it mounted while
 the machine runs, and flushes what the machine wrote. The drives and ROMs
 are set-up's Storage tab's (`bios_storage_widget`, `src/ui/w_storage.h`),
-given in the program's `bios_config_t`. The escape's menu has:
-
-| Key | Does |
-|---|---|
-| **B** | the set-up frame (`bios`, a `bios_config_t`, with `bios_in_menu`: the TRS-80's) |
-| **W** | resets the machine |
-| **C** | a cold boot (only where the program has one) |
-| **U** | the firmware update |
-| **R** | restarts the board |
-
-A program without `bios_in_menu` (demobox) opens set-up instead of the menu,
-and its reset and cold boot are rows of its own on the Machine tab
-(`bios_after`).
+given in the program's `bios_config_t`. The machine's reset and cold boot are
+rows of its own on the Machine tab (`bios_after`), done when set-up closes.
 
 For a machine whose keyboard has no such keys (`hot_keys`; the TRS-80)
-F11 is the reset and F12 or Pause the menu, without the escape.
+F11 is the reset and F12 or Pause set-up, without the escape.
+
+A program may have a page of its own over set-up (`shell_page_t`), with
+every key event as it comes: a widget's action asks for it with `bios_page`,
+and F12 or Pause goes back to set-up as it was left, its tab and what was
+edited. The TRS-80's keyboard page is one.
 
 A program moving to the set-up frame (bd o62) lists the platform's widgets
 (`BIOS_PLATFORM_WIDGETS`, `src/bios-ui/bios_widgets.h`) and its own in a
@@ -217,11 +211,8 @@ A program moving to the set-up frame (bd o62) lists the platform's widgets
 settings store from now on) and to the shell, and its board is
 `system_bios_board` (`src/system/bios_board.h`), which keeps its
 `settings_t` in step with set-up. The TRS-80 (`apps/trs80/model4_bios.c`)
-is the example. Its menu stays beside the frame (`bios_in_menu`) for what
-set-up has not (its keyboard page, W and C as quick keys); what only set-up
-takes in when it closes, as the line, a program reads in the shell's
-`bios_closed`. The terminal, which has no
-shell, opens the same frame with F12: `src/ui/setupflow.c` hosts it over
+is the example. What only set-up takes in when it closes, as the line, a
+program reads in the shell's `bios_closed`. The terminal, which has no shell, opens the same frame with F12: `src/ui/setupflow.c` hosts it over
 every row but the status line, feeding it its key bytes from the main loop
 (`setupflow_config_t.bios`; `apps/terminal/terminal_bios.c`), and its F11
 call window, a widget's rows in a box (`bios_dialog_open`,
@@ -244,11 +235,12 @@ not on the card, the machine does not start: a screen says what is
 missing, and which versions of it are known, with their sizes and CRC-32s.
 (A slot that may be empty is, if only its default file is missing.) **C** or **Return**
 there looks at the card again, **B** opens set-up (its Storage tab picks
-and copies ROMs), **U** is the
-firmware update and **R** restarts the board. Once started, the machine
+and copies ROMs, its Exit tab has the firmware update) and **R** restarts the
+board. The start screen before it has **B** too, so an update needs neither
+card nor ROM. Once started, the machine
 no longer needs the ROM files: a card changed later may lack them.
 
-The machine stands still while the menu or set-up is open: the program
+The machine stands still while set-up is open: the program
 runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
 `src/disks/diskcard.c`, which the CP/M machine uses too;
 `diskcard_problem` says why there is none. The shell knows the board only
@@ -270,7 +262,7 @@ its 31 µs, so sound made by pulse width comes out right however fast the
 pulses are.
 
 A change is heard 20 to 30 ms later: that much is kept, as the machine
-runs in slices. Where the machine stands still (the menu, a slow disk)
+runs in slices. Where the machine stands still (set-up, a slow disk)
 the sound stops without a click and goes on afterwards. A machine whose
 clock starts again at 0 needs to do nothing; one that is reset sets the
 level back to 0 itself. On a board without a DAC the same calls do
@@ -302,12 +294,12 @@ which writes `build/frankless/keyview.uf2`. To put it on the board, copy it to t
 a USB stick as `FIRMWARE.UF2` and use set-up's **Update the firmware**
 (Exit tab), or use BOOTSEL.
 
-It starts with a screen for 10 seconds: U there installs `FIRMWARE.UF2`
-from the SD card or a USB stick, as set-up's update does; any other key starts
-keyview at once. That is the way back to the terminal without a PC: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`,
-restart and press U. The bottom line says how many keyboards it sees and
-whether a stick is mounted, so U is seen before the time runs out; N or
-Esc in the update goes back to the start screen, its countdown restarted.
+It starts with a screen for 10 seconds: **B** there opens set-up, whose Exit
+tab installs `FIRMWARE.UF2` from the SD card or a USB stick; any other key
+starts keyview at once, as leaving set-up does. That is the way back to the
+terminal without a PC: copy `dvi_terminal.uf2` as `FIRMWARE.UF2`, restart and
+press B. The bottom line says how many keyboards it sees and whether a stick
+is mounted, under set-up opened from there too.
 If the last run ended in a crash, its report is shown there too. Under
 that is the hardware found: the board, the chip, the PSRAM, the display mode
 and, around a machine with disks, its card and drives.
@@ -355,7 +347,7 @@ lists it, in a sub-pane that Up and Down scroll) and
 **Exit** (save, discard, defaults,
 restart the board, clear all saved settings (every firmware's, the old
 records too, then a restart), and **Update the firmware**: the update as a
-sub-pane, the same as the start screen's U); the platform's widgets are
+sub-pane); the platform's widgets are
 added to it one by one. **F10** writes keyview's settings to flash, to the
 settings record every firmware shares (pair 3); it
 starts with them, its display mode too. Until the first save it starts with
@@ -364,22 +356,22 @@ the events, saying that nothing is saved yet; Esc leaves it as it is.
 
 The keys are routed by `src/input/keyroute.c`, which a program that runs
 a guest (an emulated machine) shares: it gives the key events either to
-the guest or to the program's menu, so that each sees whole key presses,
+the guest or to the program's set-up, so that each sees whole key presses,
 and it watches for the escape chord, which the program sets (the key,
 its modifiers, at once or after a hold, whether the guest sees it too, or
-none). How else the menu opens, at start or by the guest, is up to the
+none). How else set-up opens, at start or by the guest, is up to the
 program.
 
-The start screen, the menu and the firmware update are the platform's
+The start screen and what opens set-up are the platform's
 shell (`src/ui/shell.c`, with the board behind it in
 `src/system/shell_board.c`), which keyview and gfxtest share and any
 program with a guest can use: the program gives its titles, the guest's
 key handler, what to draw when the guest starts, and what to do when the
-menu or set-up covers some of the guest's rows (keyview keeps them
+set-up covers the guest's rows (keyview keeps them
 and puts them back; gfxtest shows them as text rows over its picture),
 and, if it has one, how to show its logo first (`logo` and `logo_end`;
 the TRS-80 shows the terminal's with `video_splash`), and a page of its own
-in the menu (`shell_page_t`: the TRS-80's keyboard).
+over set-up (`shell_page_t`: the TRS-80's keyboard).
 For an emulated machine with disks it does more:
 [A machine in the shell](#a-machine-in-the-shell).
 
@@ -408,7 +400,7 @@ pick a page, **Left** and **Right** or **Space** step through them. The
 bottom line stays the screen's text over the picture: the page, and core
 1's longest line in the last half second as a share of a line's time
 ("core 1"), with the lines it was late for ("late", which should stay 0).
-Mystify has no bottom line: it shows while the menu is open.
+Mystify has no bottom line: it shows while set-up is open.
 
 It starts in set-up's Display mode, the one every firmware shares. **M** on
 the pages goes to the next of the video driver's modes and **F1**-**F6**
@@ -421,8 +413,8 @@ not start in it; set-up's Display row keeps one for good, for every
 firmware. The pages are scaled to fit each mode, and the text is 80 columns
 of Terminus 8x16 in the 640 and 720 wide ones.
 
-It starts as keyview does: a start screen for 10 seconds whose U installs
-`FIRMWARE.UF2` (the way back to the terminal), and **Ctrl+Alt+Del** held for
+It starts as keyview does: a start screen for 10 seconds whose **B** opens
+set-up (the way back to the terminal is the update on its Exit tab), and **Ctrl+Alt+Del** held for
 2 seconds on the pages opens [set-up](../platform/setup.md) with the
 platform's tabs (no Line, Storage or Machine tab: it has no serial line,
 disks or settings of its own), drawn as text rows over the picture. Its

@@ -19,7 +19,7 @@
 //
 // Flashing: the USB-C socket is power only and the USB-A port is a host
 // port, so the first image goes in over SWD (header J1 pins 1/2); later ones
-// through SET-UP's U.
+// through set-up.
 
 // -----------------------------------------------------
 // NOTE: THIS HEADER IS ALSO INCLUDED BY ASSEMBLER SO

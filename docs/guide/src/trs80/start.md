@@ -16,8 +16,8 @@
 
 - from the running terminal (the better way): copy the board's
   `FIRMWARE.UF2` to the root of the SD card or a USB stick, open SET-UP
-  (**F12**) and press **U**. The panel says `Another firmware` before it
-  asks; **Y** installs it
+  (**F12**), its Exit tab, **Update the firmware**. It says
+  `Another firmware` before it asks; **Y** installs it
   ([Firmware updates](../platform/firmware-update.md#changing-to-another-firmware)); or
 - flash it over USB with BOOTSEL, as the terminal
   ([Flashing](../start/flashing.md#flashing-over-usb-bootsel)).
@@ -25,17 +25,18 @@
 ## Back to the terminal
 
 The same way back: the terminal's `FIRMWARE.UF2` (from
-`dvi-terminal-<version>.zip`) on the card or a stick, then **F12** for the
-TRS-80's menu and **U** there (or **U** on its start screen); or BOOTSEL.
+`dvi-terminal-<version>.zip`) on the card or a stick, then **F12** for
+set-up, its Exit tab, **Update the firmware** (**B** on the start screen opens
+set-up too, without a card or ROMs); or BOOTSEL.
 The terminal's settings are still there: each firmware keeps its own.
 
 ## The first start
 
 At power-on the terminal's logo shows first, in the Colors setting's hue,
 for up to 5 seconds (not in the 640x480 and 720x480 modes, which are too
-low for it); a key takes it off, and **U** under it is already the firmware
-update. Then the start screen, with the hardware found, shows for the rest
-of the 10 seconds (a key ends it). On a card without the ROMs it says what
+low for it); a key takes it off, and **B** under it already opens set-up. Then the start screen, with the hardware found, shows for the rest
+of the 10 seconds (a key ends it; **B** opens [set-up](settings.md), and the
+machine starts when it closes). On a card without the ROMs it says what
 is missing:
 
 ![The start screen on a new card](../images/generated/trs80-no-roms.png)
@@ -67,8 +68,9 @@ file, and **ROMs from a USB stick** copies one from a stick.
   disk, and goes on to the ROM's BASIC: at `Cass ?` and `Memory Size?`
   press Return.
 - **F11** is the reset button: the machine starts again from drive 0
-  (**W** in the menu does the same). **C** in the menu is a cold boot, as from power-on.
-- **F12** (or **Pause**) opens the [menu](settings.md); the machine stands
+  (**Reset the machine** on set-up's Machine tab does the same when set-up
+  closes). **Cold boot** there starts it as from power-on.
+- **F12** (or **Pause**) opens [set-up](settings.md); the machine stands
   still while it is open.
 - Leave the system's disk in drive 0: LDOS and LS-DOS load parts of
   themselves from it all the time.
@@ -78,7 +80,7 @@ file, and **ROMs from a USB stick** copies one from a stick.
 | | LS-DOS 6.3.1 | LDOS 5.3.1 |
 |---|---|---|
 | Mode | the Model 4's: 80x24, 4 MHz, 128 KB | Model III: 64x16, 2 MHz, 48 KB |
-| Disk | `LSDOS`, put in drive 0 by **I** | `LDOS`: put it in drive 0 ([Disks](disks.md#changing-disks)), then **W** in the menu |
+| Disk | `LSDOS`, put in drive 0 by **Install the built-in disks** | `LDOS`: put it in drive 0 ([Disks](disks.md#changing-disks)), then **F11** |
 | Its BASIC | `BASIC` | `BASIC`, then Return at its two questions |
 | Runs | Model 4 programs | Model III programs, many Model I ones; the [games](disks.md#the-games) |
 

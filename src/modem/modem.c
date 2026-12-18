@@ -90,7 +90,6 @@ void modem_init(modem_t *m, const modem_io_t *io, const modem_config_t *cfg) {
 
 static void start_attempt(modem_t *m, uint32_t now) {
 	m->state = MODEM_STARTING;
-	m->found = 0;
 	m->changed = false;
 	m->join_tried = false;
 	m->rom[0] = '\0';
@@ -386,7 +385,6 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 	case ST_BOOT:
 		// Silence: it may be joining its network. Noise: another rate.
 		if (m->replied) {
-			m->found = m->cfg.baud;
 			to_step(m, ST_SETTLE, now);
 		} else if (m->noise >= MODEM_NOISE || elapsed >= MODEM_JOIN_WAIT_MS) {
 			m->scan = 0;
@@ -399,7 +397,6 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 		break;
 	case ST_SCAN:
 		if (m->replied) {
-			m->found = m->baud;
 			char cmd[16];
 			snprintf(cmd, sizeof cmd, "ATB%u", m->cfg.baud);
 			issue(m, ST_RATE_SET, cmd, now); // Zimodem answers it at the new rate

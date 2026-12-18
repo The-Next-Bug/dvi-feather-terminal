@@ -19,4 +19,4 @@ EXPERIMENTAL=1 TARGET=microfrank scripts/build.sh
 
 To bring a board up for real: move its header to `boards/`, add it to the
 CI build matrix and the README's board table, and check `hstx_test.uf2`
-first, then the terminal (picture, UART, SD, USB, SET-UP's U).
+first, then the terminal (picture, UART, SD, USB, the firmware update).

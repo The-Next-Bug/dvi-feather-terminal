@@ -2,15 +2,13 @@
 
 Set-up is one screen for the board's settings, the same in every firmware:
 tabs across the top, the rows on the left, help for the selected row on the
-right, as a PC's BIOS set-up has it. The firmwares are moving their settings
-to it a part at a time; what has not moved yet is still in each one's own
-menu or page:
+right, as a PC's BIOS set-up has it.
 
 - the **Z80 CP/M machine** (and terminal mode): **F12**, all of its
   settings ([what the terminal has on it](../terminal/setup.md)); its
   **F11** in terminal mode opens a call window drawn the same way.
-- the **TRS-80**: **B** in its [menu](../trs80/settings.md) (**F12**), or on
-  the start screen while a ROM is missing.
+- the **TRS-80**: **F12** ([what it has on it](../trs80/settings.md)), or
+  **B** on the start screen, whatever is missing.
 
 ![Set-up's Display tab](../images/generated/trs80-setup-display.png)
 
@@ -45,7 +43,7 @@ name has it on the lines under the name, indented, whole.
 |---|---|
 | Main | the firmware, its version and board; the date and time; a summary of the hardware found |
 | Display | the [display mode](displays.md#changing-the-display-mode), the colors and palette, [blank after](displays.md#screen-blanking), the status line: shown, hidden, or one of the firmware's debug lines |
-| Clock & Sound | the date and time, set at once (the clock chip too, where the board has one), and the status line's clock: 24 h, 12 h or off, the seconds, the date. On a board with a DAC, the bell's level, the sound chip's, whether the DAC is fitted, and the sound chip's stereo layout; a new level beeps |
+| Clock & Sound | the date and time, set at once (the clock chip too, where the board has one), and the status line's clock: 24 h, 12 h or off, the seconds, the date. On a board with a DAC, the bell's level, the sound chip's, whether the DAC is fitted, and the sound chip's stereo layout; a new bell level beeps, a new sound chip level or stereo layout plays a short chime on the chip |
 | Line | the serial line, the WiFi modem and the printer (see [below](#the-line-tab)) |
 | Storage | a machine's drives, its ROMs and sets of them, the disks on the card and the card itself ([drives and disks](drives.md), [ROMs](roms.md)); see [below](#the-storage-tab) |
 | Machine | the firmware's own settings |

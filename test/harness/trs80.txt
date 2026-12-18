@@ -1,5 +1,5 @@
 # The TRS-80 (apps/trs80) with a ROM of the tests' own (test/trs80_rom.py):
-# the missing ROM copied from a stick by set-up, the text modes, the menu,
+# the missing ROM copied from a stick by set-up, the text modes,
 # its disks on set-up's Storage tab, a reset and a cold boot. Run by ctest.
 machine trs80
 card
@@ -18,6 +18,13 @@ expect "TRS-80 set-up"
 expect "No settings saved yet"
 key tab
 expect "Display mode"
+# The keyboard page not before the machine has started: said so, set-up stays
+key shift+tab 4
+expect "Keyboard page"
+key down 2
+key return
+expect "Not before the machine has started."
+expect "Cold boot"
 key esc
 absent "TRS-80 set-up"
 expect "The machine cannot start without its ROMs."
@@ -59,16 +66,10 @@ shot trs80-wide
 key f
 run 100
 
-# The menu
-hold ctrl+alt+del 2100
-expect "The machine stands still"
-shot trs80-menu
-
-# Its disks, on set-up's Storage tab: installed, a blank one made, put in
+# The escape opens set-up (bd o62.12.5: there is no menu). The disks, on set-up's Storage tab: installed, a blank one made, put in
 # drive 1, write protected
-absent " D  the disks"
-absent " M  the ROMs"
-key b
+hold ctrl+alt+del 2100
+expect "TRS-80 set-up"
 key tab 4
 expect "Set                      [no sets]"
 key end
@@ -115,21 +116,22 @@ shot trs80-disks
 key esc
 key esc
 absent "TRS-80 set-up"
-hold ctrl+alt+del 2100
-key w
+key f11
 wait "STARTS: 2" 100
 hold ctrl+alt+del 2100
-key c
+key shift+tab 3
+key end
+expect "Cold boot"
+key return
+expect "Done: the machine boots cold when set-up closes."
+key esc
 wait "STARTS: 1" 100
 
-# Set-up (the menu's B, bd o62.8): the Machine tab's speed at once, put back
+# Set-up (bd o62.8): the Machine tab's speed at once, put back
 # by leaving without saving; the Display tab's colors, saved by F10
 key 8
 run 100
 hold ctrl+alt+del 2100
-expect " B  set-up"
-absent " V  the settings"
-key b
 expect "TRS-80 set-up"
 absent "720x400"
 key shift+tab 3
@@ -144,7 +146,6 @@ expect "Save the changes? Y / N, Esc: back"
 key n
 absent "TRS-80 set-up"
 hold ctrl+alt+del 2100
-key b
 key shift+tab 3
 expect "[the program's]"
 key down
@@ -165,20 +166,9 @@ absent "TRS-80 set-up"
 run 100
 shot trs80-white-to-green
 
-# The serial line is set-up's Line tab's (bd o62.8.4, trs80-line.txt): the
-# menu has no panels of its own for it, nor its own save
-hold ctrl+alt+del 2100
-absent " P  the serial port"
-absent " N  the WiFi modem"
-absent " F10 or S"
-expect " K  "
-key esc
-run 200
-
 # A display mode, picked by Left and Right, shown by Return, is kept only by
 # a key
 hold ctrl+alt+del 2100
-key b
 key tab
 expect "[1024x600]"
 key right
@@ -205,31 +195,36 @@ shot trs80-800x600
 
 # And is there after a restart, the color too
 hold ctrl+alt+del 2100
-key r
+key shift+tab
+key down 3
+key return
 run 100
 expect "The machine starts in"
 key return
 wait "STARTS: 1" 1000
 shot trs80-restarted
 hold ctrl+alt+del 2100
-key b
 key tab
 expect "[800x600]"
 expect "[green]"
 key esc
 absent "TRS-80 set-up"
-hold ctrl+alt+del 2100
-key w
+key f11
 wait "STARTS: 2" 100
 hold ctrl+alt+del 2100
-key c
+key shift+tab 3
+key end
+expect "Cold boot"
+key return
+expect "Done: the machine boots cold when set-up closes."
+key esc
 wait "STARTS: 1" 100
 
 # The same from the keys the Model 4 has not
 key f11
 wait "STARTS: 2" 100
 key f12
-expect "The machine stands still"
+expect "TRS-80 set-up"
 key pause
 run 100
-absent "The machine stands still"
+absent "TRS-80 set-up"

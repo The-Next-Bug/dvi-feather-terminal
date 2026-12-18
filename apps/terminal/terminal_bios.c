@@ -504,7 +504,6 @@ void terminal_bios_to_settings(settings_t *s) {
 	}
 	const terminal_call_t *h = &terminal_bios_host;
 	s->telnet = h->telnet;
-	s->call_proto = h->proto;
 	settings_set_telnet_type(s, h->type);
 	settings_set_telnet_host(s, h->host);
 #if WIFI_MODEM

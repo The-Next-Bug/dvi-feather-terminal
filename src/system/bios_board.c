@@ -198,6 +198,7 @@ const bios_board_t system_bios_board = {
 	.dac = dac,
 	.levels = levels,
 	.bell = system_bell, // silent without system_sound
+	.chip = system_chip,
 	.usb_log = usb_log,
 	.managed_modem = managed_modem,
 	.rtscts = rtscts,

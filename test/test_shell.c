@@ -7,11 +7,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bios_widgets.h"
 #include "crc32.h"
 #include "diskcard.h"
 #include "diskio_ram.h"
+#include "dvt_macros.h"
 #include "ff.h"
-#include "fwpanel.h"
+#include "fwflow.h"
 #include "scratch.h"
 #include "shell.h"
 #include "test.h"
@@ -53,7 +55,7 @@ static void make_card(bool disks) {
 		CHECK_EQ(drives_create("C", HARD, buf, sizeof buf, NULL, NULL), DRIVES_OK);
 	}
 	FIL f;
-	CHECK_EQ(f_open(&f, FWPANEL_FILE, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	CHECK_EQ(f_open(&f, FWFLOW_FILE, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
 	CHECK_EQ(f_close(&f), FR_OK);
 	CHECK_EQ(f_unmount(""), FR_OK);
 }
@@ -174,7 +176,7 @@ static const romslot_t rom_slots[] = {
 	{"BIOS", "The BIOS", 0xfc00, 1024, "BIOS.ROM", bios_versions, 2, .needed = true},
 };
 static const romslots_config_t roms = {
-	.title = "The PC's ROMs", .slots = rom_slots, .n = 3, .memory = rom_memory, .base = 0xc000,
+	.slots = rom_slots, .n = 3, .memory = rom_memory, .base = 0xc000,
 	.size = sizeof rom_memory,
 };
 static const shell_machine_t rom_machine = {
@@ -202,6 +204,44 @@ static void put(const char *path, const uint8_t *data, unsigned n) {
 	CHECK_EQ(f_unmount(""), FR_OK);
 }
 
+// Its set-up: a row to change, the page, the machine's reset and cold boot;
+// and the platform's firmware update on the Exit tab.
+typedef struct {
+	uint8_t speed;
+} settings_test_t;
+static settings_test_t values, values_opened;
+static unsigned applies, bios_closes;
+enum { ACTION_PAGE, ACTION_RESET, ACTION_COLD_BOOT };
+static const bios_choice_t speeds = {3, {0, 1, 2}, {"4 MHz", "8 MHz", "12 MHz"}};
+static const bios_field_t fields[] = {
+	{.kind = BIOS_FIELD_CHOICE, .name = "Speed", .offset = BIOS_AT(settings_test_t, speed), .choice = &speeds},
+	{.kind = BIOS_FIELD_ACTION, .name = "The page", .id = ACTION_PAGE},
+	{.kind = BIOS_FIELD_ACTION, .name = "Reset", .id = ACTION_RESET},
+	{.kind = BIOS_FIELD_ACTION, .name = "Cold boot", .id = ACTION_COLD_BOOT},
+};
+static void setup_apply(bios_t *b, const bios_widget_t *w) {
+	(void)b;
+	(void)w;
+	++applies;
+}
+static void setup_action(bios_t *b, const bios_widget_t *w, uint8_t id) {
+	(void)w;
+	if (id == ACTION_PAGE) {
+		bios_page(b);
+	} else {
+		bios_after(b, id == ACTION_RESET ? BIOS_AFTER_RESET : BIOS_AFTER_COLD_BOOT);
+	}
+}
+static const bios_widget_t the_widget = {
+	.title = "The PC", .tab = BIOS_TAB_MACHINE, .pane = {.fields = fields, .n = COUNT(fields)},
+	.work = &values, .opened = &values_opened, .size = sizeof values, .apply = setup_apply, .action = setup_action,
+};
+static const bios_widget_t *const widgets[] = {&the_widget, &bios_firmware_widget};
+static const bios_config_t setup = {.title = "the set-up", .widgets = widgets, .n = COUNT(widgets)};
+static void bios_closed(void) {
+	++bios_closes;
+}
+
 static const shell_page_t *page; // start's
 
 // The program's logo (bd k3o.23): whether the output has room for it.
@@ -221,15 +261,17 @@ static bool with_logo; // start's
 static void start(const shell_machine_t *m) {
 	static shell_config_t config;
 	config = (shell_config_t){
-		.screen = &screen, .title = "the test", .menu_title = "test menu", .menu_note = " The note.",
+		.screen = &screen, .title = "the test",
 		.starts_now = "Any other key starts it now.", .countdown = "It starts in %u s.", .box_bg = 4,
 		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
-		.machine = m, .page = page,
+		.machine = m, .page = page, .bios = &setup, .bios_closed = bios_closed,
 		.logo = with_logo ? logo_show : NULL, .logo_end = with_logo ? logo_end : NULL,
 	};
 	clock_ms = 1000;
 	keyboards = 1;
 	shows = busy_calls = restarts = commits = 0;
+	values = (settings_test_t){0};
+	applies = bios_closes = 0;
 	starts = guest_keys = covered_top = covered_rows = uncovers = resets = cold_boots = closings = 0;
 	screen_init(&screen, 80, 7, 0);
 	shell_init(&config, &host);
@@ -240,6 +282,10 @@ static void start(const shell_machine_t *m) {
 
 #define ESC 0x29
 #define RETURN 0x28
+#define TAB 0x2b
+#define RIGHT 0x4f
+#define DOWN 0x51
+#define UP 0x52
 
 static void event(uint8_t usage, bool down) {
 	static uint8_t modifiers;
@@ -291,6 +337,25 @@ static bool shown(const char *want) {
 	return false;
 }
 
+// In set-up, on its first tab: to the Exit tab's update, the search done.
+static void update_pane(void) {
+	key(TAB);
+	key(UP);
+	key(RETURN);
+	mode = shell_poll();
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(shown("Firmware update"));
+}
+
+// On its first tab: row n's action, then set-up left.
+static void setup_row(unsigned n) {
+	while (n--) {
+		key(DOWN);
+	}
+	key(RETURN);
+	key(ESC);
+}
+
 static bool mounted(unsigned drive, const char *name) {
 	return drives_name(drive) && strcmp(drives_name(drive), name) == 0;
 }
@@ -318,30 +383,26 @@ static void test_plain_guest(void) {
 	CHECK_EQ(guest_keys, 2);
 
 	hold_escape();
-	CHECK_EQ(mode, SHELL_MENU);
-	CHECK(shown("test menu") && shown(" U  update") && shown(" R  restart the board") && shown("The note."));
-	CHECK(!shown(" D  ") && !shown(" W  ") && !shown(" S  ") && !shown(" V  "));
-	CHECK_EQ(covered_top, SHELL_MENU_TOP);
-	CHECK_EQ(covered_rows, SHELL_MENU_ROWS);
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(shown("the set-up") && shown("The PC"));
+	CHECK_EQ(covered_top, 0);
+	CHECK_EQ(covered_rows, BIOS_ROWS);
 	unsigned before = guest_keys;
-	type("dwcs"); // a machine's
-	CHECK_EQ(mode, SHELL_MENU);
-	CHECK_EQ(resets + cold_boots, 0);
 	CHECK(!diskcard_mounted());
 
-	type("u");
-	CHECK_EQ(mode, SHELL_UPDATE);
-	CHECK_EQ(covered_top, SHELL_FW_TOP);
+	update_pane();
 	CHECK(shown("pc v1"));
 	CHECK(diskcard_fs()->fs_type != 0);
-	type("n");
-	CHECK_EQ(mode, SHELL_MENU);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_BIOS);
 	CHECK_EQ(diskcard_fs()->fs_type, 0); // let go again
+	CHECK_EQ(bios_closes, 0);
 	key(ESC);
 	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK_EQ(uncovers, 1);
+	CHECK_EQ(bios_closes, 1);
 	CHECK_EQ(guest_keys, before);
-	CHECK(!shown("test menu"));
+	CHECK(!shown("the set-up"));
 }
 
 // F11, F12 and Pause for a machine that has them not.
@@ -370,38 +431,40 @@ static void test_hot_keys(void) {
 	CHECK_EQ(resets, 1);
 	CHECK_EQ(mode, SHELL_GUEST);
 	key(KEYROUTE_USAGE_F12);
-	CHECK_EQ(mode, SHELL_MENU);
-	CHECK(shown("test menu") && shown("(F11 "));
-	key(KEYROUTE_USAGE_F11); // not over the menu
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(shown("the set-up"));
+	key(KEYROUTE_USAGE_F11); // not over set-up
 	CHECK_EQ(resets, 1);
-	key(KEYROUTE_USAGE_F12);
+	key(KEYROUTE_USAGE_F12); // its Esc
 	CHECK_EQ(mode, SHELL_GUEST);
-	CHECK(!shown("test menu"));
+	CHECK(!shown("the set-up"));
 	key(KEYROUTE_USAGE_PAUSE);
-	CHECK_EQ(mode, SHELL_MENU);
-	type("u");
-	CHECK_EQ(mode, SHELL_UPDATE);
-	key(KEYROUTE_USAGE_F12); // nor out of a panel
-	CHECK_EQ(mode, SHELL_UPDATE);
-	key(ESC);
-	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(mode, SHELL_BIOS);
+	update_pane();
+	key(KEYROUTE_USAGE_F12); // out of the sub-pane
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(!shown("Firmware update"));
 	key(KEYROUTE_USAGE_PAUSE);
 	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK_EQ(resets, 1);
 	CHECK_EQ(guest_keys, 0);
-	// Both within a pass: the reset, then the menu, which has the next key.
+	// Both within a pass: the reset, then set-up, which has the next key.
 	event(KEYROUTE_USAGE_F11, true);
 	event(KEYROUTE_USAGE_F12, true);
-	event(RETURN, true);
+	event(RIGHT, true);
 	mode = shell_poll();
 	CHECK_EQ(resets, 2);
 	CHECK_EQ(guest_keys, 0);
-	CHECK_EQ(mode, SHELL_GUEST); // Return closed it
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(shown("[8 MHz]"));
 	event(KEYROUTE_USAGE_F11, false);
 	event(KEYROUTE_USAGE_F12, false);
-	event(RETURN, false);
+	event(RIGHT, false);
+	key(ESC);
+	type("n");
+	CHECK_EQ(mode, SHELL_GUEST);
 	hold_escape();
-	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(mode, SHELL_BIOS);
 }
 
 // ---- a program's page: every key event but F12's and Pause's downs
@@ -428,11 +491,12 @@ static void page_close(void) {
 	++page_closes;
 }
 
-static const shell_page_t a_page = {.letter = 'k', .line = " K  the page", .open = page_open,
+static const shell_page_t a_page = {.open = page_open,
 	.key = page_key, .draw = page_draw, .close = page_close};
 
-// K opens it over the whole guest; Esc is the page's, F12 goes back to the
-// menu, without a key held or left over there.
+// A row of set-up's opens it over set-up; Esc is the page's, F12 goes back to
+// set-up as it was: its tab, its row and what was edited, nothing applied,
+// kept or reset by it, no key held or left over there.
 static void test_page(void) {
 	static shell_machine_t hot;
 	hot = machine;
@@ -444,38 +508,59 @@ static void test_page(void) {
 	start(&hot);
 	key(RETURN);
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 1); // all but B
-	CHECK(shown(" K  the page"));
 	guest_keys = 0; // the escape's chord was the guest's
-	type("k");
+	key(RIGHT);
+	CHECK(shown("[8 MHz]"));
+	key(DOWN);
+	const unsigned applied = applies;
+	key(RETURN);
 	CHECK_EQ(mode, SHELL_PAGE);
 	CHECK_EQ(page_opens, 1);
 	CHECK_EQ(covered_top, 0);
 	CHECK_EQ(covered_rows, SHELL_STATUS_ROW);
-	CHECK(shown("The page.") && !shown("test menu"));
+	CHECK(shown("The page.") && !shown("the set-up"));
 	CHECK(page_draws > 0);
 	key(ESC);
 	CHECK_EQ(mode, SHELL_PAGE);
-	type("aw"); // not the menu's W
+	type("aw");
 	CHECK_EQ(mode, SHELL_PAGE);
 	CHECK_EQ(page_downs, 3);
 	CHECK_EQ(page_last, 0x1a);
 	CHECK_EQ(resets, 0);
 	CHECK_EQ(guest_keys, 0);
 	key(KEYROUTE_USAGE_F12);
-	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(mode, SHELL_BIOS);
 	CHECK_EQ(page_closes, 1);
 	CHECK_EQ(page_downs, 3);
-	CHECK(shown("test menu") && !shown("The page."));
-	CHECK_EQ(covered_top, SHELL_MENU_TOP);
-	CHECK(uncovers > 0);
-	type("k"); // again, and Pause leaves it too
+	CHECK(shown("the set-up") && shown("[8 MHz]") && !shown("The page."));
+	CHECK_EQ(applies, applied);
+	CHECK_EQ(bios_closes + uncovers, 0);
+	key(RETURN); // again, its row still selected, and Pause leaves it too
 	CHECK_EQ(page_opens, 2);
 	key(KEYROUTE_USAGE_PAUSE);
-	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(mode, SHELL_BIOS);
 	CHECK_EQ(page_closes, 2);
+	key(ESC); // changed still: it asks
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(shown("Save the changes?"));
+	type("n");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(values.speed, 0);
+	CHECK_EQ(guest_keys, 0);
+
+	// What a row asked for before the page is done as set-up closes.
+	key(KEYROUTE_USAGE_F12);
+	key(DOWN);
+	key(DOWN);
+	key(RETURN);
+	key(UP);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_PAGE);
+	key(KEYROUTE_USAGE_F12);
+	CHECK_EQ(resets, 0);
 	key(ESC);
 	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 1);
 	page = NULL;
 }
 
@@ -500,18 +585,14 @@ static void test_machine_card(void) {
 	mode = shell_poll();
 	CHECK(diskio_ram_max_write() > 0);
 
-	// The menu, with the machine's entries.
+	// Set-up's reset and cold boot, done as it closes.
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 2); // no B or page
-	CHECK(!shown(" M  ") && !shown(" D  "));
-	CHECK(shown(" W  reset the machine") && shown(" C  cold boot") && !shown(" S  ") && shown(" U  update") &&
-		shown("The note."));
-	CHECK(mounted(0, "DOS")); // under the menu too
-	type("w");
+	CHECK(mounted(0, "DOS")); // under set-up too
+	setup_row(2);
 	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK_EQ(resets, 1);
 	hold_escape();
-	type("c");
+	setup_row(3);
 	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK_EQ(cold_boots, 1);
 	CHECK_EQ(resets, 1);
@@ -521,28 +602,33 @@ static void test_machine_card(void) {
 	start(&plain_machine);
 	key(RETURN);
 	hold_escape();
-	CHECK_EQ(covered_rows, SHELL_MENU_MACHINE_ROWS - 3);
-	CHECK(!shown(" C  cold boot"));
-	type("c");
-	CHECK_EQ(mode, SHELL_MENU);
+	setup_row(3);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(cold_boots, 0);
+	CHECK_EQ(resets, 1);
 }
 
-// U: the machine's disks stay open unless the update is installed.
+// Set-up's update: the machine's disks stay open unless it is installed.
 static void test_machine_update(void) {
 	make_card(true);
 	card_in = true;
 	start(&machine);
 	key(RETURN);
 	hold_escape();
-	type("u");
+	update_pane();
 	CHECK(shown("pc v1"));
-	type("n");
+	key(ESC);
 	CHECK(diskcard_mounted() && mounted(0, "DOS"));
 	uint8_t sector[512];
 	CHECK_EQ(drives_read_sector(0, 0, 0, 1, sector, sizeof sector, NULL), DRIVES_ST_OK);
 	memset(sector, 0xa5, sizeof sector);
 	CHECK_EQ(drives_write_sector(0, 2, 0, 3, sector, NULL), DRIVES_ST_OK); // not flushed yet
-	type("uy");
+	key(RETURN);
+	mode = shell_poll();
+	CHECK(shown("Install it and restart"));
+	key(RETURN);
+	type("y");
+	mode = shell_poll();
 	CHECK_EQ(commits, 1);
 	CHECK(!mounted_at_commit);
 
@@ -554,9 +640,13 @@ static void test_machine_update(void) {
 	CHECK_EQ(sector[0], 0xa5);
 	CHECK_EQ(sector[511], 0xa5);
 
-	// R likewise.
+	// The Exit tab's restart likewise.
 	hold_escape();
-	type("r");
+	key(TAB);
+	for (unsigned i = 0; i < 3; ++i) {
+		key(DOWN);
+	}
+	key(RETURN);
 	CHECK_EQ(restarts, 1);
 	CHECK(!mounted_at_restart);
 }
@@ -566,36 +656,46 @@ static void test_start_update(void) {
 	make_card(true);
 	card_in = true;
 	start(&machine);
-	type("u");
-	CHECK_EQ(mode, SHELL_UPDATE);
+	type("b");
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK_EQ(covered_rows, 0); // no guest to cover
+	CHECK(diskcard_mounted() && shown("keyboards 1") && !shown("It starts in"));
+	clock_ms += 2 * SHELL_START_MS; // no countdown under it
+	keyboards = 2;
+	mode = shell_poll();
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(shown("keyboards 2"));
+	update_pane();
 	CHECK(shown("pc v1"));
-	type("n");
-	CHECK_EQ(mode, SHELL_START);
-	CHECK(diskcard_mounted());
-	key(RETURN);
+	key(ESC);
+	CHECK_EQ(starts, 0);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST); // left: the guest starts
+	CHECK_EQ(starts, 1);
 	CHECK(strcmp(a_at_start, "DOS") == 0);
 
-	// No card while the machine runs: U says so, and a card put in now is
-	// the update's only.
+	// No card while the machine runs: the update says so, and a card put in
+	// now is the update's only.
 	diskio_ram_free();
 	drives_init(&pc);
 	card_in = false;
 	start(&machine);
 	key(RETURN);
 	hold_escape();
-	type("u");
+	update_pane();
 	CHECK(shown("none found (GP4-7)"));
 	key(ESC);
 	make_card(true);
 	card_in = true;
-	type("u");
+	key(RETURN);
+	mode = shell_poll();
 	CHECK(shown("pc v1"));
-	type("n");
+	key(ESC);
 	CHECK(!drives_name(0) && !diskcard_mounted());
 }
 
 // What was found, on the start screen: a machine's card is looked at once
-// that has been seen, and again for the update and the start.
+// that has been seen, and again for set-up and the start.
 static void test_start_hardware(void) {
 	make_card(true);
 	card_in = true;
@@ -613,17 +713,15 @@ static void test_start_hardware(void) {
 	CHECK(shown("none found (GP4-7)") && shown("none mounted"));
 	make_card(true); // put in now
 	card_in = true;
-	type("u");
-	CHECK_EQ(mode, SHELL_UPDATE);
-	CHECK(shown("pc v1"));
-	type("n");
-	CHECK(shown("A: DOS"));
-	key(RETURN);
+	type("b");
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK(strcmp(a_at_start, "DOS") == 0);
 }
 
-// The logo first, over the start screen: its time, or a key; U under it is
-// the update. Where it does not fit, the start screen at once.
+// The logo first, over the start screen: its time, or a key; B under it is
+// set-up. Where it does not fit, the start screen at once.
 static void test_logo(void) {
 	make_card(true);
 	card_in = true;
@@ -631,13 +729,13 @@ static void test_logo(void) {
 	logos = 0;
 	start(&machine);
 	CHECK(logo_on && logos == 1);
-	CHECK(shown("U: update the firmware") && shown("It starts in 10 s."));
+	CHECK(shown("B: set-up") && shown("It starts in 10 s."));
 	clock_ms += SHELL_LOGO_MS - 1;
 	mode = shell_poll();
 	CHECK(logo_on);
 	clock_ms += 1;
 	mode = shell_poll();
-	CHECK(!logo_on && !shown("U: update the firmware"));
+	CHECK(!logo_on && !shown("B: set-up"));
 	CHECK_EQ(mode, SHELL_START);
 	clock_ms += SHELL_START_MS - SHELL_LOGO_MS;
 	mode = shell_poll();
@@ -654,18 +752,18 @@ static void test_logo(void) {
 	key(RETURN);
 	CHECK_EQ(mode, SHELL_GUEST);
 
-	// U is the update; back from it, the start screen.
+	// B is set-up; back from it, the guest.
 	start(&machine);
-	type("u");
+	type("b");
 	CHECK(!logo_on);
-	CHECK_EQ(mode, SHELL_UPDATE);
-	type("n");
-	CHECK_EQ(mode, SHELL_START);
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK(logo_on == false && logos == 1 + 1 + 1);
 
 	logo_fits = false;
 	start(&machine);
-	CHECK(!logo_on && !shown("U: update the firmware") && shown("It starts in 10 s."));
+	CHECK(!logo_on && !shown("B: set-up") && shown("It starts in 10 s."));
 	with_logo = false;
 }
 
@@ -706,10 +804,12 @@ static void test_machine_roms(void) {
 	CHECK_EQ(starts, 0);
 
 	// The update from here, and back.
-	type("u");
-	CHECK_EQ(mode, SHELL_UPDATE);
+	type("b");
+	update_pane();
 	CHECK(shown("pc v1") && !shown("The BIOS"));
-	type("n");
+	key(ESC);
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
 	CHECK_EQ(mode, SHELL_ROMS);
 	CHECK(shown("The BIOS: /PC/BIOS.ROM"));
 
@@ -724,12 +824,30 @@ static void test_machine_roms(void) {
 	CHECK(romslots_state(2)->report.rom == &bios_versions[1]);
 	CHECK(!shown("cannot start"));
 	hold_escape();
-	CHECK_EQ(mode, SHELL_MENU);
+	CHECK_EQ(mode, SHELL_BIOS);
+
+	// Cold booted with one gone, it stands still until that is there again,
+	// set-up from there or not.
+	CHECK_EQ(f_unlink("/PC/BIOS.ROM"), FR_OK);
+	setup_row(3);
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK_EQ(cold_boots, 0);
+	type("b");
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_ROMS);
+	diskcard_unmount();
+	put("/PC/BIOS.ROM", bios[1], sizeof bios[1]);
+	type("c");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(cold_boots, 1);
+	CHECK_EQ(starts, 1);
+	hold_escape();
 
 	// Running, it needs them no more.
 	diskio_ram_free();
 	card_in = false;
-	type("w");
+	setup_row(2);
 	CHECK_EQ(mode, SHELL_GUEST);
 	CHECK_EQ(resets, 1);
 

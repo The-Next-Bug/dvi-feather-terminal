@@ -51,8 +51,7 @@ void printer_configure(const settings_t *s) {
 	static bool started;
 	if (!started) {
 		started = true;
-		// No spool yet (bd wt6.8): a failed job's bytes are dropped.
-		printjob_init(&job, &line_io, NULL);
+		printjob_init(&job, &line_io);
 	}
 	printjob_config_t cfg = {
 		.kind = cpm.on ? s->printer : PRINTJOB_OFF,

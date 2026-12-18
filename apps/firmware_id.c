@@ -1,7 +1,7 @@
 // The program's identity (firmware_id.h, bd c0e.2), compiled into each one
 // by dvt_program (cmake/program.cmake), which gives DVT_PROGRAM, DVT_BOARD
 // and DVT_PROGRAM_FLAGS and keeps it through --gc-sections. In flash, where
-// the update panel reads it.
+// set-up's firmware update reads it.
 #include "firmware_id.h"
 
 #include "pico.h"

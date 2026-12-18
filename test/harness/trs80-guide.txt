@@ -1,7 +1,7 @@
 # The guide's pictures of the TRS-80 (docs/guide/src/trs80/, made by
 # scripts/docs.sh): a new card without ROMs, set-up on a new board (opened
 # by B there), its Storage tab after installing the built-in disks, LS-DOS's
-# start, the menu and set-up's tabs, then the set GAMES (LDOS with GAMES in
+# start, set-up's tabs, then the set GAMES (LDOS with GAMES in
 # drive 1): its directory. The ROM is lib/trs80-roms'.
 machine trs80
 card
@@ -12,7 +12,6 @@ shot trs80-no-roms
 key b
 # Nothing saved on a new board: set-up says so
 expect "No settings saved yet"
-shot trs80-setup-first
 key tab 4
 key end
 key return
@@ -45,10 +44,6 @@ expect "LSDOS"
 shot trs80-lsdos
 
 key f12
-expect " B  set-up"
-absent " V  the settings"
-shot trs80-menu
-key b
 expect "TRS-80 set-up"
 key tab
 expect "Display mode"
@@ -61,8 +56,6 @@ key esc
 run 200
 absent "TRS-80 set-up"
 key f12
-expect "The machine stands still"
-key b
 key tab 3
 expect "Use                      [RS-232 (ports E8h-EBh)]"
 shot trs80-serial
@@ -70,10 +63,9 @@ key esc
 run 200
 absent "TRS-80 set-up"
 
-# The set GAMES: LDOS in drive 0 instead of LS-DOS, GAMES in drive 1; the
-# menu's W resets the machine
+# The set GAMES: LDOS in drive 0 instead of LS-DOS, GAMES in drive 1; F11
+# resets the machine
 key f12
-key b
 key tab 4
 key home
 key right
@@ -85,8 +77,7 @@ expect "Drive 1                  [GAMES]"
 shot trs80-mounted
 key esc
 absent "TRS-80 set-up"
-hold ctrl+alt+del 2100
-key w
+key f11
 wait "Date ?" 6000
 run 200
 type "12/15/91"

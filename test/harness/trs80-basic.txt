@@ -23,5 +23,5 @@ key return
 wait "PRINT CHR$(191)" 1000
 shot trs80-basic
 hold ctrl+alt+del 2100
-expect "The machine stands still"
-shot trs80-basic-menu
+expect "TRS-80 set-up"
+shot trs80-basic-setup

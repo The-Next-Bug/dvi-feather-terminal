@@ -8,9 +8,9 @@
 //
 // The event list is keyview's guest in the platform's shell (shell.h, bd
 // c0e.3.4; keyroute.c gives the key events to one or the other, bd
-// c0e.6.4): a start screen for SHELL_START_MS whose U installs
-// FIRMWARE.UF2 (the way back to the terminal without a PC), and while the event list runs, the
-// escape, Ctrl+Alt+Del held for 2 s (KEYROUTE_ESCAPE_DEFAULT; a short
+// c0e.6.4): a start screen for SHELL_START_MS whose B opens
+// set-up (its Exit tab installs FIRMWARE.UF2, the way back to the terminal
+// without a PC), and while the event list runs, the escape, Ctrl+Alt+Del held for 2 s (KEYROUTE_ESCAPE_DEFAULT; a short
 // press is an event like the rest), for set-up: bios-ui's frame (bd
 // o62.1, keyview_bios.c), the test bed of the platform's widgets. The
 // event list then shows what a guest gets: the escape's keys going down,
@@ -44,7 +44,7 @@
 #define COLS 80
 #define HEAD_ROW 0
 #define TITLE_ROW 1
-#define HINT_ROW 2                 // under the title: how the menu opens
+#define HINT_ROW 2                 // under the title: how set-up opens
 #define FIRST_ROW 3                // the event lines
 #define LAST_ROW (SCREEN_ROWS - 2) // the newest
 #define STATUS_ROW SHELL_STATUS_ROW
@@ -148,7 +148,7 @@ static bool clock_tick(void) {
 static void keys_start(void) {
 	screen_puts(&screen, 0, HEAD_ROW, "keyview: USB key events on " KEYVIEW_BOARD, PALETTE_BOLD_TEXT,
 		PALETTE_BACKGROUND);
-	screen_puts(&screen, 0, HINT_ROW, "   Hold Ctrl+Alt+Del for 2 s for the menu (a short press is an event).",
+	screen_puts(&screen, 0, HINT_ROW, "   Hold Ctrl+Alt+Del for 2 s for set-up (a short press is an event).",
 		PALETTE_DIM, PALETTE_BACKGROUND);
 	screen_puts(&screen, 0, TITLE_ROW, "   time ms  key   usage name          modifiers after", PALETTE_DIM,
 		PALETTE_BACKGROUND);
@@ -157,28 +157,26 @@ static void keys_start(void) {
 
 // Set-up over the event list: the rows under it kept and put back when it
 // closes, so the list goes on where it was.
-static uint8_t menu_stash_buf[SCREEN_STASH_BYTES(KEPT_ROWS, COLS)];
-static screen_stash_t menu_stash;
-#define MENU_TAG 'M'
+static uint8_t setup_stash_buf[SCREEN_STASH_BYTES(KEPT_ROWS, COLS)];
+static screen_stash_t setup_stash;
+#define SETUP_TAG 'S'
 
 static void keys_cover(unsigned top, unsigned rows) {
 	(void)top; // within KEPT_TOP .. LAST_ROW
 	(void)rows;
-	if (!screen_stash_holds(&menu_stash, MENU_TAG)) {
-		screen_stash_push(&menu_stash, &screen, MENU_TAG, KEPT_TOP, KEPT_ROWS);
+	if (!screen_stash_holds(&setup_stash, SETUP_TAG)) {
+		screen_stash_push(&setup_stash, &screen, SETUP_TAG, KEPT_TOP, KEPT_ROWS);
 	}
 }
 
 static void keys_uncover(void) {
-	screen_stash_pop(&menu_stash, &screen, MENU_TAG, PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_stash_pop(&setup_stash, &screen, SETUP_TAG, PALETTE_TEXT, PALETTE_BACKGROUND);
 	status_changed = true;
 }
 
 static shell_config_t shell = {
 	.screen = &screen,
 	.title = "keyview: USB key events on " KEYVIEW_BOARD,
-	.menu_title = "keyview menu",
-	.menu_note = " The key events had the keys; now the menu has them.",
 	.starts_now = "Any other key starts keyview now.",
 	.countdown = "keyview starts in %u s.",
 	.guest_key = on_key,
@@ -222,7 +220,7 @@ int main(void) {
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
-	screen_stash_init(&menu_stash, menu_stash_buf, sizeof menu_stash_buf);
+	screen_stash_init(&setup_stash, setup_stash_buf, sizeof setup_stash_buf);
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	shell.box_bg = settings_colors(settings).status_bg;

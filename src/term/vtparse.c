@@ -141,29 +141,7 @@ void vtparse_byte(vtparse_t *p, uint8_t ch) {
 		return;
 	}
 	if (ch >= 0x80 && ch <= 0x9f) {
-		if (!p->c1_controls) {
-			return;
-		}
-		clear(p);
-		switch (ch) {
-		case 0x90: case 0x98: case 0x9e: case 0x9f: // DCS SOS PM APC
-			p->state = STRING;
-			break;
-		case 0x9b: // CSI
-			p->state = CSI_ENTRY;
-			break;
-		case 0x9c: // ST
-			p->state = GROUND;
-			break;
-		case 0x9d: // OSC
-			p->state = OSC_STRING;
-			break;
-		default:
-			dispatch(p, VTPARSE_EXECUTE, ch);
-			p->state = GROUND;
-			break;
-		}
-		return;
+		return; // no 8-bit C1 controls (vtparse.h)
 	}
 
 	if (p->state == GROUND) {

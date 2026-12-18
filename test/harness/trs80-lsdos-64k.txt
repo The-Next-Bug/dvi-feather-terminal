@@ -4,14 +4,13 @@ machine trs80-64k
 mode 640x480
 card model4.rom=MODEL4.ROM
 # The built-in disks, installed by set-up's Storage tab (The card), put
-# LS-DOS in drive 0; the menu's W resets the machine
+# LS-DOS in drive 0; F11 resets the machine
 key return
 # Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
 expect "No settings saved yet"
 key esc
 wait "Cass ?" 3000
 hold ctrl+alt+del 2100
-key b
 key tab 4
 key end
 key return
@@ -23,8 +22,7 @@ key esc
 expect "Drive 0                  [LSDOS]"
 key esc
 absent "TRS-80 set-up"
-hold ctrl+alt+del 2100
-key w
+key f11
 wait "Date MM/DD/YY ?" 6000
 run 200
 type "12/13/91"
