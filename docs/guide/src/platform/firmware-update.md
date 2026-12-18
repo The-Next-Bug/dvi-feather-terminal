@@ -13,10 +13,10 @@ panel), `src/bios-ui/w_firmware.c` (the same in the new set-up),
    `<target>/FIRMWARE.UF2`.
 2. Put the card or stick in. The stick is the one the status line shows as
    `USB`.
-3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab: in the
-   terminal **F12**, then **B**, in either mode (in terminal mode the card
-   is mounted only for the update); in the TRS-80 **U** in the menu
-   (**F12**) or on the start screen, or set-up's Exit tab. With
+3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab: **F12**
+   opens it, in the terminal in either mode (in terminal mode the card is
+   mounted only for the update) and in the TRS-80, whose start screen has the
+   update on **U** too. With
    `FIRMWARE.UF2` on both, **S** or **U** picks which to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a
    bootable image that fits), shows its size, which firmware and version it
@@ -46,9 +46,8 @@ another program than the one running it says `Another firmware` before it
 asks. The board's settings ([set-up](setup.md)'s: the display, the clock,
 the sound) are shared by every firmware; each keeps its own beside them, so
 the terminal's are still there when it comes back. The other firmware's
-own update brings the terminal back the same way: in the TRS-80, **F12** for
-its menu, then **U**, with the terminal's `FIRMWARE.UF2` on the card or a
-stick.
+own update brings the terminal back the same way, with the terminal's
+`FIRMWARE.UF2` on the card or a stick.
 
 It also warns, but leaves the choice to you:
 

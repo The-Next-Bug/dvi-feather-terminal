@@ -94,8 +94,8 @@ when you press Return.
 
 ### 1b. The TRS-80: the shell's menu
 
-(As it was before o62.8. Since o62.8.4 and o62.8.6 the menu has only B,
-W, C, K, U and R: V, D, M, P, N and the menu's save are set-up's tabs now.)
+(As it was before o62.8. The menu went with o62.12.5: F12 opens set-up, whose
+Machine tab has W, C and K as rows.)
 
 - **Start screen** (10 s): the logo, then the hardware found and a
   countdown. U is the update, any other key starts the machine. A missing
@@ -833,7 +833,7 @@ Updated as each ticket lands.
 | Z80 speed | V | TRS-80, Machine | 02 | o62.8 | machine |
 | Its copies of Display, Colors, Status line, Blank after | V (its own record) | the platform's Display: one value for every firmware | DISPLAY | o62.7, o62.8 | machine (the copies go) |
 | Serial port use (RS-232, printer) | P (its own record) | the Line: Use | 03 | o62.8.4 | done; P and N gone with it. Its old record was read once for it until o62.12.4, which dropped that: the use starts at RS-232 |
-| Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | still the menu's K (o62.8.6: the menu keeps it, with W and C) |
+| Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | done (o62.12.5): `bios_page`, the shell's `shell_page_t` over set-up |
 | Reset, cold boot | W, C; F11 | TRS-80, Machine | - | o62.8 | machine |
 | Clock, Palette, sound, USB log, debug lines, hardware list | none (missing today, section 1b) | the platform's widgets | - | o62.8 | gained by taking them |
 | gfxtest's video mode | M (kept by a key, its GFXT record) | the platform's Display: M and F1-F6 only try a mode, until a restart | DISPLAY 01 | o62.11 | done: GFXTEST is written empty; the GFXT record is not read |

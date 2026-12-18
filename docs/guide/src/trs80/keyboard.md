@@ -12,11 +12,12 @@ Sources: `src/trs80/trs80_keyboard.c` (the mapping), `apps/trs80/model4_keys.c`
 
 ## The keyboard page
 
-**F12**, then **K** in the menu, shows the Model 4's keyboard. Each key lights
+**F12**, then **Keyboard page** on set-up's Machine tab, shows the Model 4's
+keyboard (once the machine has started). Each key lights
 up while the machine's key matrix has it down, so trying a key there shows
 what the machine would get. The machine stands still meanwhile and sees none
 of it. **Esc** is BREAK on this page too: **F12** or **Pause** goes back to
-the menu.
+set-up, which is as it was: its tab, and what was changed and not saved yet.
 
 ![The keyboard page, with no key down](../images/generated/trs80-keyboard.png)
 
@@ -52,8 +53,8 @@ which is how TED is left (CLEAR+=):
 | keypad digits, `.`, Enter | the same keys, with the Shift that is held: Shift with keypad 0 is the Model III's Shift+0 (lower case on and off) |
 | keypad `/ * - +` | as the characters they type |
 | F11 | the reset button: the ROM starts again, the RAM stays |
-| F12, Pause | the menu; again closes it |
-| Ctrl+Alt+Del, held 2 s | the menu too |
+| F12, Pause | [set-up](settings.md); again leaves it |
+| Ctrl+Alt+Del, held 2 s | set-up too |
 
 The characters that the Model 4 has elsewhere:
 

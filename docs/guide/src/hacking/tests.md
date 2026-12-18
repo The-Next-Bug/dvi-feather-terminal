@@ -14,7 +14,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `telnet` | telnet's negotiation and the dial's result |
 | `raster`, `splash` | lines to pixels at both widths (every pixel of the demo checked), the logo |
 | `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
-| `keyroute`, `panel` | keys split between a guest and its menu, the escape chord; the panels' key decoder and text editing |
+| `keyroute`, `panel` | keys split between a guest and its set-up, the escape chord; the panels' key decoder and text editing |
 | `gfx`, `gfx_lines` | a machine's picture: the guest composers, lines drawn scanline by scanline |
 | `settings`, `setupflow`, `displayask` | the settings' defaults, choices and rules, how the terminal's set-up, call window and demo run over the terminal and the CP/M machine, the question after a new display mode |
 | `clock`, `rtc` | dates, the wall clock, the RTC chip drivers on a fake bus |
@@ -79,8 +79,8 @@ key return
 expect "HELLO"          # or the script fails
 run 2000                # 2 s of the machine's time
 shot hello              # hello.png
-hold ctrl+alt+del 2100  # the menu
-shot menu
+hold ctrl+alt+del 2100  # set-up
+shot setup
 ```
 
 | Command | Does |
@@ -110,8 +110,8 @@ shot menu
 The machine is switched on by the first command that needs it. A `FILE` is
 one of the machine's (the demo machine's ROMs; another directory can be
 given after the script), and `FILE=PATH` puts it under another name or in a
-directory. `expect` looks at the machine's whole screen, also under the
-menu, and at the shell's rows that show. `tone` wants a tone that makes up
+directory. `expect` looks at the machine's whole screen, also under
+set-up, and at the shell's rows that show. `tone` wants a tone that makes up
 most of the sound for 48 ms, right to about 10 Hz. The sound is as loud as
 the machine makes it, whatever the board's settings.
 

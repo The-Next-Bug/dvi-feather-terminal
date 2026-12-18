@@ -362,6 +362,10 @@ void bios_after(bios_t *b, uint8_t what) {
 	b->after |= what;
 }
 
+void bios_page(bios_t *b) {
+	b->page = true;
+}
+
 void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
 	bios_line_t lines[BIOS_LINES_MAX];
 	const unsigned n = view(b, lines);
@@ -920,6 +924,10 @@ static bios_event_t done(bios_t *b, bios_event_t event) {
 	if (event == BIOS_EVENT_NONE && b->closing) {
 		b->closing = false;
 		event = BIOS_EVENT_CLOSE;
+	}
+	if (event == BIOS_EVENT_NONE && b->page) {
+		b->page = false;
+		return BIOS_EVENT_PAGE; // open as it is: drawn again when the page is gone
 	}
 	if (event == BIOS_EVENT_NONE) {
 		draw_all(b);

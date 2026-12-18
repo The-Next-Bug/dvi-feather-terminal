@@ -33,20 +33,20 @@ a USB keyboard.
    - over USB: hold BOOTSEL, plug the board into a PC, and copy
      <target>/FIRMWARE.UF2 onto the RP2350 drive;
    - from the running terminal: copy <target>/FIRMWARE.UF2 from this ZIP to
-     the root of the SD card or a USB stick, open SET-UP (F12) and press U.
-     It says "Another firmware" before it asks: Y installs it.
+     the root of the SD card or a USB stick, open SET-UP (F12), its
+     Exit tab, Update the firmware. It says "Another firmware" before it asks: Y installs it.
 
-2. At the start screen press D, then I: it installs the built-in disks
-   (LSDOS, LDOS, GAMES) and the Model 4's and Model III's ROMs into /TRS80
-   on the card, LSDOS in drive 0. Esc leaves the panel and the machine
-   starts: LS-DOS asks for the date (as 12/13/91; years up to 2011).
+2. At the start screen press a key, then B for set-up: on its Storage tab,
+   The card, Install the built-in disks puts LSDOS, LDOS and GAMES and the
+   Model 4's and Model III's ROMs into /TRS80 on the card, LSDOS in drive 0.
+   Esc leaves set-up and the machine starts: LS-DOS asks for the date (as 12/13/91; years up to 2011).
 
-3. F12 opens the menu (D disks, K the keyboard, B set-up), F11 is the
-   reset button, Esc is BREAK; Home, Num Lock or Alt is CLEAR.
+3. F12 opens set-up (the disks on its Storage tab; the Model 4's keyboard,
+   reset and cold boot on its Machine tab), F11 is the reset button, Esc is BREAK; Home, Num Lock or Alt is CLEAR.
 
 Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from
-dvi-terminal-<version>.zip) to the card or a stick, press F12 for the menu
-and U there; or flash it with BOOTSEL as above.
+dvi-terminal-<version>.zip) to the card or a stick, press F12 for
+set-up, its Exit tab, Update the firmware; or flash it with BOOTSEL as above.
 
 The BIN files (<target>/trs80.bin) are the same images as raw flash
 contents, for SWD programmers (load at 0x10000000). SHA256SUMS covers the

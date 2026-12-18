@@ -7,15 +7,15 @@ ROMs with the built-in disks; its ROM row picks another file, and **ROMs from
 a USB stick** copies one ([Getting started](start.md#the-first-start)).
 
 **It starts in BASIC (`Cass ?`) instead of a system.** Drive 0 was empty
-when the machine started: put a system's disk there (**F12**, **B**, the
-Storage tab) and press **W** in the menu.
+when the machine started: put a system's disk there (**F12**, the
+Storage tab), leave set-up and press **F11**.
 
 **The first key after `LDOS Ready` is lost.** Just after LDOS says Ready
 it can miss the first key typed; type it again.
 
 **The system stops with an error after a disk change.** A disk taken out
 of drive 0, or another put there, leaves the system without the parts it
-loads from its own disk. Put its disk back (**F12**, **B**, the Storage tab) and, if it does
+loads from its own disk. Put its disk back (**F12**, the Storage tab) and, if it does
 not go on, reset it (**F11**). Change the disks of the other drives
 freely.
 

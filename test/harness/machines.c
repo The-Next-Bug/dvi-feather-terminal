@@ -94,7 +94,7 @@ static void trs80_apply(void) {
 	model4_apply(raster_height(), raster_row_height());
 }
 
-// In use at once, also under the menu.
+// In use at once, also under set-up.
 static void trs80_changed(void) {
 	trs80_apply();
 	trs80_picture_update();
@@ -146,7 +146,6 @@ static bool trs80_power_on(bool new_board) {
 	.power_on = trs80_power_on, \
 	.clear_settings = harness_store_clear, \
 	.bios = &model4_bios, \
-	.bios_in_menu = true, \
 	.bios_changed = trs80_changed, \
 	.bios_closed = trs80_changed, \
 	.run = trs80_pass, \

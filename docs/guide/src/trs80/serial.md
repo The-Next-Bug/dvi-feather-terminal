@@ -17,8 +17,8 @@ Line tab), `src/printer/` (the print jobs, the CP/M machine's too),
 
 ## The Line tab
 
-The line is on [set-up](settings.md#set-up)'s **Line** tab (**B** in the
-menu, then **Tab** to it), the same tab every firmware has: its rows are
+The line is on [set-up](settings.md#set-up)'s **Line** tab (**F12**,
+then **Tab** to it), the same tab every firmware has: its rows are
 [set-up's](../platform/setup.md#the-line-tab). The TRS-80's uses are:
 
 ![The Line tab with the RS-232 use](../images/generated/trs80-serial.png)

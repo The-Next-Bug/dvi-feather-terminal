@@ -338,6 +338,9 @@ typedef enum {
 	BIOS_EVENT_CLEAR_ALL, // erase every saved setting, then restart
 	BIOS_EVENT_RESET,     // set-up is over, and the machine resets (a fixed drive's disk changed)
 	BIOS_EVENT_COLD_BOOT, // set-up is over, and the machine boots cold with its ROMs loaded again
+	// A widget asked for the program's own page (bios_page): set-up stays
+	// open as it is, and the driver shows the page over it, then bios_draw.
+	BIOS_EVENT_PAGE,
 } bios_event_t;
 
 // What the machine needs once set-up closes (bios_after), whether saved or
@@ -391,6 +394,7 @@ struct bios {
 	uint8_t after; // BIOS_AFTER_*
 	bool dialog;   // bios_dialog_open's: a box over the screen, not the frame
 	bool closing;  // a dialog's bios_close: the key's event is BIOS_EVENT_CLOSE
+	bool page;     // bios_page: the key's event is BIOS_EVENT_PAGE
 	bios_keys_t keys;
 };
 
@@ -450,6 +454,10 @@ void bios_release(bios_t *b);
 // For a widget: what the machine needs when set-up closes (BIOS_AFTER_*),
 // for what it wrote at once (the card's disks, the ROMs).
 void bios_after(bios_t *b, uint8_t what);
+// For a widget's action: after this key the driver shows the program's own
+// page over set-up (BIOS_EVENT_PAGE; the shell's shell_page_t). Nothing is
+// applied, saved or left by it.
+void bios_page(bios_t *b);
 // Select w's row f, where the view shows it (a row of its going away).
 void bios_select(bios_t *b, const bios_widget_t *w, const bios_field_t *f);
 // The columns a pane's row has (a BIOS_WIDE row's text at most).

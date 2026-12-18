@@ -51,7 +51,7 @@
 
 #define COLS 80
 #define STATUS_ROW SHELL_STATUS_ROW
-// The text rows over the picture: the status line, and the rows the menu
+// The text rows over the picture: the status line, and the rows set-up
 // or the firmware panel use while open (the picture shows around them).
 #define ROWS_STATUS (1u << STATUS_ROW)
 #define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
@@ -257,7 +257,7 @@ static void text_page(void) {
 	guest.ctx = &cells;
 }
 
-// The text rows over the page while no menu is open.
+// The text rows over the page while set-up is closed.
 static uint32_t page_text_rows(void) {
 	return pages[page].anim == ANIM_MYSTIFY ? 0 : ROWS_STATUS;
 }

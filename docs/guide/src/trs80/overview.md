@@ -33,7 +33,7 @@ shares with the other machines), `src/disks/` (the disk images).
   changed while the machine runs ([Disks](disks.md)).
 - **Screen**: 64x16 and 80x24, inverse video, double-width characters and
   the block graphics of its character set, in white, green, amber or blue,
-  stretched or as on its tube ([Menu and set-up](settings.md)).
+  stretched or as on its tube ([Set-up](settings.md)).
 - **Keyboard**: a PC key types what it says; the Model 4's own keys are on
   keys of their own ([Keyboard](keyboard.md)).
 - **Speed**: the machine's own (2 or 4 MHz, as the program asks), or 2, 4,
@@ -60,7 +60,7 @@ Programs that need one of these do not find it, as on a machine without it.
   to the terminal.
 - [Disks](disks.md): the built-in disks and the games, changing disks,
   making and converting images.
-- [Menu and set-up](settings.md): the menu, set-up's display, colors, clock and speed.
+- [Set-up](settings.md): the display, colors, clock, speed, reset and cold boot.
 - [Keyboard](keyboard.md): which PC key is which of the Model 4's.
 - [Serial port and printer](serial.md): the RS-232 port, printing over
   WiFi.

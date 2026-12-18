@@ -1,7 +1,7 @@
-# The TRS-80's keyboard page (K in its menu, apps/trs80/model4_keys.c): keys
+# The TRS-80's keyboard page (set-up's Machine tab, apps/trs80/model4_keys.c): keys
 # held light up as the machine's matrix has them, the machine's Shift let go
-# or held for what a PC key types; Esc is BREAK there and F12 goes back to the
-# menu. The guide's trs80/keyboard.md has its pictures. The ROM is
+# or held for what a PC key types; Esc is BREAK there and F12 goes back to
+# set-up, which is as it was left. The guide's trs80/keyboard.md has its pictures. The ROM is
 # lib/trs80-roms'.
 machine trs80
 card model4.rom=MODEL4.ROM
@@ -11,12 +11,19 @@ key return
 expect "No settings saved yet"
 key esc
 wait "Cass ?" 3000
+# From set-up's Machine tab, something changed there and not saved
 key f12
-expect "K  the keyboard: try which keys the machine sees"
-key k
+key shift+tab 3
+key down
+key right
+expect "Z80 speed                [2 MHz]"
+key down
+expect "Keyboard page"
+key return
 expect "The TRS-80 Model 4's keyboard: keys light up as the machine sees them."
-# The K that opened it: the menu had its down
-expect "USB key: K (0Eh) up"
+absent "TRS-80 set-up"
+# The Return that opened it: set-up had its down
+expect "USB key: Enter (28h) up"
 expect "Its matrix, rows 0-7: 00 00 00 00 00 00 00 00"
 shot trs80-keyboard
 
@@ -47,9 +54,20 @@ down [
 expect "Its matrix, rows 0-7: 00 00 00 08 00 00 00 00"
 up [
 
-# F12: the menu again, then the machine, which saw none of it
+# F12: set-up again, on its tab, the change still there and still not saved;
+# the row opens the page again, and Pause leaves it too
 key f12
-expect "K  the keyboard"
 absent "The TRS-80 Model 4's keyboard"
+expect "TRS-80 set-up"
+expect "Z80 speed                [2 MHz]"
+key return
+expect "The TRS-80 Model 4's keyboard"
+absent "TRS-80 set-up"
+key pause
+expect "Z80 speed                [2 MHz]"
 key esc
+expect "Save the changes? Y / N, Esc: back"
+key n
+# The machine, which saw none of the keys
+absent "TRS-80 set-up"
 expect "Cass ?"

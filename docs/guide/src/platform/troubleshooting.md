@@ -103,7 +103,7 @@ that has hung shows a light that stays on or stays off.
 
 ## Starting over
 
-- **Restart the board** on set-up's Exit tab, or **R** in the TRS-80's
-  menu, restarts the board, as at power-on.
+- **Restart the board** on set-up's Exit tab restarts the board, as at
+  power-on.
 - To flash afresh, use BOOTSEL ([Flashing](../start/flashing.md)); the
   settings are kept.

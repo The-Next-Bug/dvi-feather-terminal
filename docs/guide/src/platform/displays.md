@@ -79,7 +79,7 @@ terminal updated from a version before set-up keeps the mode it had saved
 A machine is not limited to the text screen: the video core composes its
 picture line by line from the machine's own video memory, as the real
 hardware's video circuits did, scaled into the output mode, with the
-platform's text rows (the status line, the menu) over it where the
+platform's text rows (the status line, set-up) over it where the
 machine asks. The composers (`src/gfx`) do:
 
 - **character cells**: a character per cell through the machine's own

@@ -2,7 +2,7 @@
 
 The boards run one firmware at a time, and each is built on the same
 platform: the DVI output, the USB host for the keyboard and sticks, the SD
-card, the start screen and menus, the flash that keeps the settings. The
+card, the start screen and set-up, the flash that keeps the settings. The
 pages in this part are about that platform, whichever firmware runs:
 
 - **The main firmware** (`dvi-terminal-<version>.zip`): the

@@ -20,7 +20,7 @@
 
 extern const drives_config_t model4_disks;   // for drives_init
 extern const shell_machine_t model4_machine; // for shell_config_t
-extern const shell_page_t model4_keys_page;  // its keyboard (model4_keys.c), for shell_config_t
+extern const shell_page_t model4_keys_page;  // its keyboard page (model4_keys.c), for shell_config_t
 
 #define MODEL4_SPEED_OWN 0 // what the program chooses
 #define MODEL4_SPEED_FREE 100

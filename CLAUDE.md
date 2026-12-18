@@ -320,9 +320,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   blank.
 - **Keys**: `hidkeys` (boot report -> key events) -> `vtkeys` (bytes,
   repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
-  mode); `keyroute` splits events between a guest and its menu (keyview's
-  Ctrl+Alt+Del held 2 s). Set-up and the boxes left (fwpanel, the
-  shell's menu) share the key decoder (bios-ui's `bios_keys.c`,
+  mode); `keyroute` splits events between a guest and its set-up (keyview's
+  Ctrl+Alt+Del held 2 s). Set-up and the box left (fwpanel) share the key decoder (bios-ui's `bios_keys.c`,
   `bios_keys_*`); the boxes also `src/ui/panel.c`'s row drawing; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
   asks (the shell's keys), Tab to a host. The rules for set-up screens
   (flash written only by the frame's save) are at the top of `bios.h`.
@@ -385,8 +384,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   BIOS-style set-up every firmware is to share. `bios.c` is the frame
   (tabs, panes, help, keys, working structs compared with their copy at
   opening, F9/F10, the Exit tab), `w_*.c` the platform's widgets; a
-  firmware gives a `bios_config_t` (its widgets) and the shell opens it in
-  place of its menu (`shell_config_t.bios`). A widget's working struct is
+  firmware gives a `bios_config_t` (its widgets) and the shell opens it
+  (`shell_config_t.bios`). A widget's working struct is
   its store section's (`bios_display_t`, ...: a global in its `w_*.c`) and
   each stored row carries its key; the hardware only through
   `bios_board_t` (`shell_platform_t.bios`; the harness fakes it, the
@@ -407,18 +406,19 @@ and `hacking/source-map.md` first; this section is what they leave out.
   after closing with `bios_after`, and sets carry `ROM.<SLOT>=` lines
   (drivecfg keeps lines whose key has a dot).
 - **Shell** (`src/ui/shell.c`, bd c0e.3.4, c0e.10.2, .3, .6; portable, the board in
-  `src/system/shell_board.c`): start screen, menu and update around a
+  `src/system/shell_board.c`): start screen, set-up and update around a
   guest program. With a `shell_machine_t` it owns the card: mounted before
   the guest starts, let go only before an update's commit or a restart;
   its ROMs are loaded then, and it does not start without those it needs
   (`SHELL_ROMS`).
   Run the machine only when `shell_poll` returned `SHELL_GUEST`. The
-  menu (only with `bios_in_menu`: the TRS-80's) has B, W, C, a page, U, R;
-  otherwise the escape opens set-up, and a machine's drives and ROMs are its
-  Storage tab's (the old option, drive and ROM panels went, bd o62.12.1).
-  A program's own page (`shell_page_t`, the TRS-80's keyboard on K) covers
+  escape (and F12 or Pause with `hot_keys`) opens set-up; there is no menu
+  (bd o62.12.5). A machine's drives and ROMs are set-up's
+  Storage tab's, its reset and cold boot rows of its own (`bios_after`).
+  A program's own page (`shell_page_t`, the TRS-80's keyboard) is asked for
+  by a widget's action (`bios_page`, `BIOS_EVENT_PAGE`), covers
   every row above the status line and has the raw key events, Esc too;
-  F12 or Pause goes back to the menu. The TRS-80's line, printer and network are
+  F12 or Pause goes back to set-up as it was left, unsaved edits too. The TRS-80's line, printer and network are
   set-up's Line tab's (`BIOS_MOVED_LINE`, its use in TRS80_M4 03, bd
   o62.8.4), taken into use when the frame closes (`shell_config_t.bios_closed`).
 - **Saving settings** (rules at the top of `bios.h`, bd c0e.12.3): only the

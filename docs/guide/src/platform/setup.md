@@ -2,15 +2,13 @@
 
 Set-up is one screen for the board's settings, the same in every firmware:
 tabs across the top, the rows on the left, help for the selected row on the
-right, as a PC's BIOS set-up has it. The firmwares are moving their settings
-to it a part at a time; what has not moved yet is still in each one's own
-menu or page:
+right, as a PC's BIOS set-up has it.
 
 - the **Z80 CP/M machine** (and terminal mode): **F12**, all of its
   settings ([what the terminal has on it](../terminal/setup.md)); its
   **F11** in terminal mode opens a call window drawn the same way.
-- the **TRS-80**: **B** in its [menu](../trs80/settings.md) (**F12**), or on
-  the start screen while a ROM is missing.
+- the **TRS-80**: **F12** ([what it has on it](../trs80/settings.md)), or
+  **B** on the start screen while a ROM is missing.
 
 ![Set-up's Display tab](../images/generated/trs80-setup-display.png)
 

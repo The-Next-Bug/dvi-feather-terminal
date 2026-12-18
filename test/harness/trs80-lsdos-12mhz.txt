@@ -21,7 +21,6 @@ wait "Cass ?" 3000
 # The built-in disks, installed by set-up's Storage tab (The card), put
 # LS-DOS in drive 0; F11 resets the machine
 hold ctrl+alt+del 2100
-key b
 key tab 4
 key end
 key return

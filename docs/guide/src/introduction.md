@@ -12,7 +12,7 @@ The source code, the releases and the issue tracker are on GitHub:
 The DVI Feather Terminal is a [platform](platform/index.md) for Raspberry
 Pi RP2350 boards with a DVI or HDMI connector: the video output, a USB
 keyboard and USB sticks, an SD card, a serial port, and on some boards a
-clock chip, sound and a WiFi modem, with the start screens, menus and
+clock chip, sound and a WiFi modem, with the start screens, set-up and
 firmware updates around them. Machine firmwares are built on it, each an
 emulated computer that uses the platform as its hardware:
 

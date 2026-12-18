@@ -690,18 +690,16 @@ static void power_on(void) {
 		return;
 	}
 	static shell_config_t config;
-	static char title[60], menu_title[40];
+	static char title[60];
 	snprintf(title, sizeof title, "%s on the host", machine->name);
-	snprintf(menu_title, sizeof menu_title, "%s menu", machine->name);
 	settings_t settings; // a new board's
 	settings_defaults(&settings);
 	look = (struct look){.hue = PALETTE_HUE_WHITE}; // nothing is saved yet: a start shows the defaults
 	config = (shell_config_t){
-		.screen = &screen, .title = title, .menu_title = menu_title,
-		.menu_note = " The machine stands still while this is open.",
+		.screen = &screen, .title = title,
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
 		.box_bg = settings_colors(&settings).status_bg, .box_fg = settings_colors(&settings).status_fg,
-		.bios = machine->bios, .bios_in_menu = machine->bios_in_menu, .bios_closed = machine->bios_closed,
+		.bios = machine->bios, .bios_closed = machine->bios_closed,
 		.guest_key = machine->key, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
 		.page = machine->page,

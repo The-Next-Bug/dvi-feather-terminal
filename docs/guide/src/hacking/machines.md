@@ -55,9 +55,7 @@ has SET-UP and a start screen of its own, not the shell (see
 
 ## What is not shared yet
 
-The Z80 CP/M machine and the shell's machines still set up differently:
-SET-UP with its panels, and the set-up frame (`src/bios-ui`) that every
-firmware is moving to, a tab at a time. The TRS-80 has moved its settings
-there (the menu's **B**), but not yet its serial line, printer and WiFi
-modem, which are still the menu's panels. The terminal has moved all of
-its settings there (F12 opens it; its line on the Line tab, bd o62.5.3).
+Set-up is the same frame in every firmware (`src/bios-ui`), but what
+opens it is not: the shell (`src/ui/shell.c`) around a machine such as the
+TRS-80, `src/ui/setupflow.c` in the terminal and its CP/M machine, which
+has a start screen of its own too.

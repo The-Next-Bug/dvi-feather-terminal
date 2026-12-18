@@ -147,7 +147,6 @@ void model4_status(char *text, size_t n) {
 
 const shell_machine_t model4_machine = {
 	.disks = {
-		.applied = "Done: Esc goes back to the machine, or W in the menu boots from drive 0",
 		.builtin = is_builtin,
 		.install = install,
 	},

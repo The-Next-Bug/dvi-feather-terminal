@@ -1,33 +1,18 @@
-# Menu and set-up
+# Set-up
 
 The TRS-80's settings are in [set-up](../platform/setup.md), the same
-screen every firmware on the board is moving to: tabs across the top, the rows on the left, help for
-the selected row on the right. The menu has set-up, the machine's reset
-and cold boot, the keyboard page, the firmware update and a restart.
+screen every firmware on the board has: tabs across the top, the rows on
+the left, help for the selected row on the right.
 
-**F12** (or **Pause**) opens the menu over the machine's screen. The
-machine stands still while it is open, and goes on where it was after
-**Esc** or **Return**.
+**F12** (or **Pause**) opens it over the machine's screen, as does **B** on
+the start screen while a ROM is missing. The machine stands still while it
+is open, and goes on where it was after **Esc** (or **F12** again).
 
-![The menu](../images/generated/trs80-menu.png)
+Sources: `apps/trs80/model4_bios.c` (the Machine tab and the line's uses),
+`src/bios-ui/` (set-up and the board's tabs), `src/ui/shell.c` (what opens
+it), `src/trs80/trs80_picture.c` (the picture's sizes).
 
-| Key | |
-|---|---|
-| **B** | set-up, below; its Storage tab has the [disks](disks.md) (put them in and take them out, make, rename and delete them, format the card) and the ROMs (pick their files, copy files from a USB stick) |
-| **W** | reset the machine: it starts again from drive 0 (**F11** does without the menu) |
-| **C** | cold boot: the machine as from power-on |
-| **K** | the [keyboard page](keyboard.md#the-keyboard-page): which keys the machine sees |
-| **U** | install another firmware, or the terminal again, from `FIRMWARE.UF2` on the SD card or a USB stick ([Getting started](start.md#back-to-the-terminal)) |
-| **R** | restart the board |
-
-Sources: `src/ui/shell.c` (the menu), `apps/trs80/model4_bios.c` (set-up's
-Machine tab and the line's uses), `src/bios-ui/` (set-up and the board's
-tabs), `src/trs80/trs80_picture.c` (the picture's sizes).
-
-## Set-up
-
-**B** in the menu opens it (or on the start screen, while a ROM is
-missing). Its keys, its tabs and saving are [set-up's](../platform/setup.md),
+Its keys, its tabs and saving are [set-up's](../platform/setup.md),
 as in every firmware: the display, the clock, the sound and the serial line
 are the board's, the same whichever firmware runs; the TRS-80's own
 (Picture, Z80 speed, the line's use) are kept beside them. A new board, or one whose settings were cleared, opens
@@ -42,7 +27,7 @@ leaves it as it is, **F10** saves.
 | Display | the [display mode](../platform/displays.md#changing-the-display-mode) (without a picture, just wait: the one before comes back), the colors, the palette, blank after, the status line: shown, hidden, or debug |
 | Clock & Sound | the date and time, and the status line's clock. The sound's rows are not shown: the TRS-80 makes no sound yet (they stay as another firmware set them) |
 | Line | the serial line, the WiFi modem and the printer, and the line's use: the [RS-232 port or the printer](serial.md#the-line-tab) |
-| Storage | the drives, the ROM and sets of them, as [the disks' panel](disks.md) has them |
+| Storage | the drives, the ROM and sets of them, and the disks on the card ([Disks](disks.md)) |
 | Machine | the Model 4's own, below |
 | Diagnostics | the USB log, the hardware found |
 | Exit | save, leave, the defaults, a restart, Clear all, the firmware update |
@@ -59,7 +44,9 @@ core 0's stack was used.
 |---|---|
 | Picture | stretched or as on its tube, below |
 | Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or free running, as fast as it goes. The clock keeps its time, but programs that time with loops, games above all, run fast. **Free running, things may not work correctly**: the ROM counts loops to tell when to repeat a key, so one key press types several characters. 12 MHz is the fastest without that |
-| Reset the machine, Cold boot | done when set-up closes |
+| Keyboard page | the [Model 4's keyboard](keyboard.md#the-keyboard-page), to try which keys the machine sees. **F12** or **Pause** comes back to set-up as it was |
+| Reset the machine | it starts again from drive 0 when set-up closes (**F11** does it without set-up) |
+| Cold boot | the machine as from power-on, its ROM loaded again, when set-up closes |
 
 ## The picture's size
 
@@ -77,4 +64,4 @@ that they fill more:
 | 640x480 | 640x480 | 640x480 | 512x384 | 640x384 |
 
 At 640x480 and 720x480 the picture has all the lines, and the status line
-shows only with the menu.
+shows only with set-up.
