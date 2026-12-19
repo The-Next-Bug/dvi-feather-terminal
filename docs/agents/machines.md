@@ -1,0 +1,89 @@
+# Machines, disks and sound
+
+Moved from `CLAUDE.md`, which says when to read this.
+
+## Subsystems
+
+- **Runner** (`src/runner`, bd c0e.7; knows no CPU, SRAM code): runs a
+  machine's CPU free or at a set kHz, with timed events on the machine's
+  own time (ns). It never waits: ahead of its speed or in HALT it returns
+  at once, so `machine_run(us)` may return early (tests wait by time:
+  `run_ms`). Behind, it catches up 20 ms at most. A port handler that may
+  take long or adds an event calls `check_run` (machine.c). z80pack's own
+  limiter (`f_value`) stays off.
+- **Z80 machine** (`src/machine/machine.c`): z80pack's CPU state is
+  globals, so only machine.c includes its headers. picosim's port map
+  plus ours (drive formats 8, file transfer 10, HWINFO 12, serial rate
+  14, millisecond tick 68/69, the AY on D8h/D0h); protocols are in
+  `machine.h` and the guide's `cpm/reference/ports.md`. FDC I/O to a hard disk
+  image is refused until the BIOS asked port 8 about that drive, so
+  picosim's BIOSes cannot write over an HD as a floppy.
+- **TRS-80** (`src/trs80`, bd k3o; design in `docs/ideas/trs80.md`; the
+  program is `apps/trs80`): a Model 4 on a second build of z80pack's core with its own
+  `sim*.h`. The core's state is globals: a program or test uses dvt_trs80
+  or dvt_machine, never both (dvt_ui and dvt_disks bring dvt_machine along:
+  name dvt_trs80 first). Memory is a table of 1 KB pages
+  (`trs80_memory.c`; LS-DOS writes port 84h for every look at the screen:
+  keep that cheap). Interrupt sources go through `trs80_int`/`trs80_nmi`
+  (`trs80_internal.h`), never `int_int` itself, which is a level here. The
+  real ROMs are in `lib/trs80-roms` (user, 2026-12-15: abandoned and
+  widely distributed, taken down on request as the vintage disks): the
+  tests use them, and the program installs them with its disks, but loads
+  them from the card as any ROM (a 4P's boot ROM perhaps later). LDOS and
+  LS-DOS are its built-in disks
+  (`lib/misosys`, as distributed, MODELA/III too), with GAMES, an LDOS data
+  disk `tools/trs80disk.py ldos` makes of Misosys's games (Model III mode);
+  the ROMs are installed beside them: also the Gen 2, XDROM, XROM and XDROM
+  Diagnostic ones, assembled from `src/trs80/roms` (bd v0z; byte for byte
+  checked against its `reference/`: an edit there must not change a byte)
+  and the GPL-2.0 Model 4P diagnostic (`lib/trs80-diagnosticrom`). The disk
+  controller is `wd1793.c`: portable, driven by one timer the machine gives
+  it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
+  a transfer: keep that cheap too. No test uses free running for now: it is
+  known not to work correctly (user, 2026-12-14; bd k3o.24).
+- **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
+  to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
+  8's format numbers), with its drives as slots: label (the key in
+  DRIVES.CFG and the sets), formats taken, the machine's unit number,
+  fixed or not; `diskcard` is the card they are on (one FATFS; the CP/M machine's
+  and the shell's); `drivepanel` is the drives' logic under the Storage tab
+  (no screen of its own since bd o62.12.2),
+  with hooks (`drivepanel_program_t`) for its built-in disks and formatting
+  the card. Callers ask for sectors by track, side, number and
+  attributes, never file offsets (a richer image may come behind them).
+  drives.c (sector I/O) is SRAM code, drivemount.c and drivecfg.c cold.
+  Mounted files use FatFs's fast seek (a 16-word cluster map each): they
+  must not grow or be rewritten while mounted.
+- **ROM slots** (`src/disks/romslots.c`, bd c0e.10.6; cold): a machine's
+  ROMs by slot (default file and address, size, needed), the user's
+  choices in ROMS.CFG on the card, never in flash; set-up's Storage tab
+  (`w_storage.c`) changes them and copies ROM files from a USB stick
+  (never disk images).
+  A short file is padded (FFh), a long one runs on into later addresses,
+  later slots win; a slot has a named file or none, never one found by
+  its checksum (user, 2026-12-13).
+- **CP/M disks**: built at build time from source where possible (DRI's
+  CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
+  `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into
+  flash and installed to the card by the Storage tab's "The card" (`cpminstall.c`; the built-in disks there
+  are replaced, asked first, sets and ROM files kept: user, 2026-12-18; starter sets CPM22,
+  CPM3, MPM, WS4). Details: `src/machine/cpm/README.md` and the guide's
+  `hacking/building.md#the-cpm-disks`. CP/M 3's BIOS common part must
+  stay <= 0300H or GENCPM takes a page off the TPA. MP/M II's XIOS common
+  part must be >= C000H.
+- **PSRAM boards** (`PSRAM_BANKS`): Z80 banks (up to 15 x 48 KB) then the
+  RAM disk (largest format that fits) are taken from `extram`; a new
+  PSRAM user goes between them. Core 1 never touches the PSRAM.
+- **Sound**: `src/platform/audio.c` builds a 9-instruction I2S PIO
+  program at runtime (no pioasm), 32 kHz, two DMA channels each reading a
+  1 KB block as a ring (so interrupts off repeat a block rather than run
+  through SRAM); `src/sound/` mixes the bell and the AY-3-8910 emulation
+  in the refill IRQ (SRAM, non-const tables). `tune.c` and `chiptune.c`
+  (set-up's chime, the demo's tune, on the stopped machine's borrowed chip
+  through `bios_board_t.chip`) run from the main loop, cold.
+- **Speaker** (`src/sound/speaker.c`, bd c0e.9; SRAM code): a machine's
+  output level with its time, as samples in a 32 ms ring between the main
+  loop and that IRQ (same core, no locks); about 20 ms are kept, corrected
+  by a sample now and then. Feed `speaker_advance` the runner's `time_ns`
+  after each `runner_run`, not `runner_time` (free running that is ahead of
+  the events still to come).

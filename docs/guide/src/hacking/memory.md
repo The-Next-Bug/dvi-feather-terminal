@@ -14,8 +14,8 @@ on the Frankless.
 | Area | 4 MB | 8 MB | 16 MB |
 |---|---|---|---|
 | left blank (flashing a UF2 file erases it) | 3FF000h-3FFFFFh | 7FF000h-7FFFFFh | FFF000h-FFFFFFh |
-| the terminal's settings, two sectors used in turn | 3FD000h-3FEFFFh | 7FD000h-7FEFFFh | FFD000h-FFEFFFh |
-| other firmwares' settings, two sectors each: gfxtest's the highest, then trs80's, one pair free | 3F7000h-3FCFFFh | 7F7000h-7FCFFFh | FF7000h-FFCFFFh |
+| the old settings records of releases up to v0.20.3, three pairs of sectors: reserved, not used | 3F9000h-3FEFFFh | 7F9000h-7FEFFFh | FF9000h-FFEFFFh |
+| the settings, one record every firmware shares, two sectors used in turn | 3F7000h-3F8FFFh | 7F7000h-7F8FFFh | FF7000h-FF8FFFh |
 | the firmware update's staging area (used only during an update) | 200000h-3F6FFFh | 400000h-7F6FFFh | 800000h-FF6FFFh |
 | free: the firmware's room to grow | the firmware's end-1FFFFFh | the firmware's end-3FFFFFh | the firmware's end-7FFFFFh |
 | the firmware (about 1.6 MB, the TRS-80 about 0.9 MB: code, fonts, the logo, the built-in disk images) | from 000000h | from 000000h | from 000000h |
