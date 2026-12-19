@@ -243,6 +243,7 @@ the M.A.D. Software XDROM Diagnostic 1.1** — a different ROM by different
 authors; both ship side by side (`DIAG4P.ROM` here, `XDROMDIAG.ROM` from
 the work below).
 
+- (Since 2026-12-19 a submodule, not a copy: `src/trs80/roms/DIAG4P.md`.)
 - **Vendor** as `lib/trs80-diagnosticrom/`: the LICENSE (GPL-2.0),
   README.md, Makefile, os.mk, make.bat, spt.md, the three `.asm`/`.bin`/
   `.hex` sets and `inc/`; plus our UPSTREAM.md (repo and commit, GPL-2.0,

@@ -147,10 +147,16 @@ scripts/changelog.sh "$sha" | tee "$stage/CHANGES.md" > "$DIST_DIR/CHANGES.md"
   $modem_c3 > SHA256SUMS)
 
 # Source of exactly the commit that was built. The submodules (pico-sdk,
-# TinyUSB) are not included; their commits are recorded in <target>/build-info.txt
+# TinyUSB, ...) are not included; their commits are recorded in <target>/build-info.txt
 # and the source's git tree.
 mkdir -p "$stage/source"
 git archive --format=tar "$sha" | tar -x -C "$stage/source"
+# But for the Adrian Black diagnostic ROM's: it is GPL-2.0 and trs80.uf2 has
+# it, so its source goes with the release (not its 17 MB of photos).
+diag=lib/trs80-diagnosticrom
+git -C "$diag" archive --format=tar "$(git rev-parse "$sha:$diag")" -- . ':!documentation' |
+  tar -x -C "$stage/source/$diag"
+[[ -f "$stage/source/$diag/trs80m4pdiag.asm" ]] || { echo "error: no $diag source for the ZIP" >&2; exit 1; }
 
 # The user guide (bd 1ay): guide/index.html, readable offline.
 cp -r "$DOCS_DIR" "$stage/guide"
@@ -183,7 +189,7 @@ for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt z80pack-MIT.tx
   cp "$stage/licenses/$l" "$tstage/licenses/"
 done
 cp lib/trs80-roms/UPSTREAM.md "$tstage/licenses/TRS-80-ROMs.txt"
-cp lib/trs80-diagnosticrom/UPSTREAM.md "$tstage/licenses/TRS-80-Diagnostic.txt"
+cp src/trs80/roms/DIAG4P.md "$tstage/licenses/TRS-80-Diagnostic.txt"
 cp src/trs80/roms/reference/NOTICE.txt "$tstage/licenses/TRS-80-ROM-set.txt"
 (cd "$tstage" && sha256sum -- */FIRMWARE.UF2 */trs80.bin > SHA256SUMS)
 (cd "$DIST_DIR" && rm -f "$trs80.zip" && python3 -m zipfile -c "$trs80.zip" "$trs80")

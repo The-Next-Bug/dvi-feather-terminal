@@ -61,7 +61,7 @@ for tool in "$cmake" "$gcc"; do
 done
 # lib/tinyusb (not pico-sdk's own copy): without it pico-sdk quietly drops
 # USB support and the link fails later.
-for sub in lib/pico-sdk lib/tinyusb; do
+for sub in lib/pico-sdk lib/tinyusb lib/trs80-diagnosticrom; do
   [[ -f "$sub/.git" || -d "$sub/.git" ]] || {
     echo "error: $sub missing; run: git submodule update --init" >&2
     exit 1

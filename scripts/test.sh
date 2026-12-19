@@ -21,6 +21,10 @@ if [[ -z "${CMAKE:-}" ]]; then
   [[ -x "$CMAKE" ]] || CMAKE=cmake
 fi
 CTEST="$(dirname "$(command -v "$CMAKE")")/ctest"
+[[ -f lib/trs80-diagnosticrom/trs80m4pdiag.bin ]] || {
+  echo "error: lib/trs80-diagnosticrom missing; run: git submodule update --init" >&2
+  exit 1
+}
 
 "$CMAKE" -S test -B "$TEST_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
   -DCPU_TESTS="$([[ "${CPU_TESTS:-}" == 1 ]] && echo ON || echo OFF)" \
