@@ -19,6 +19,9 @@ void diskio_ram_restore(unsigned pdrv);
 // Reads of any drive fail from now on, as a card's with a bad contact.
 void diskio_ram_fail_reads(bool on);
 
+// The same for writes.
+void diskio_ram_fail_writes(bool on);
+
 // Drive 0 out of its slot, its sectors kept, or in again.
 void diskio_ram_pull(bool out);
 
