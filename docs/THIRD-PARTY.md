@@ -117,6 +117,22 @@ The TRS-80's (`apps/trs80`), made from
   the Model 4's and the Model III's ROMs, Tandy's and Microsoft's code. No
   license comes with them; they are included as abandoned and widely
   distributed, and are removed on request (its `UPSTREAM.md`).
+- `DIAG4P.ROM` (`lib/trs80-diagnosticrom`), installed with the disks: the
+  Model 4P diagnostic, a boot ROM and March memory test by Dave Giller KI3V,
+  Frank IZ8DWF and Adrian Black, under GPL-2.0 (`licenses/GPL-2.0.txt`; its
+  complete source, as upstream has it, is in the repository and in
+  `source/lib/trs80-diagnosticrom` of the terminal's ZIP of the same
+  release; its `UPSTREAM.md` has the details). Not M.A.D. Software's XDROM
+  Diagnostic, a different ROM by different authors.
+
+- `MODEL4G2.ROM`, `XDROM.ROM`, `XROM.ROM`, `XDIAG.ROM` (`src/trs80/roms`),
+  installed with the disks: the second generation of the Model 4's ROM
+  (Tandy's and Microsoft's), and with it Frank Durda's XDROM and XROM v3.33
+  (1990) and XDROM Diagnostic 1.1 (1989), M.A.D. Software. Assembled from
+  sources made from the disassembly on trs-80.com (Ira Goldklang's TRS-80
+  Revived Site): addresses, bytes and instructions, not the site's comments.
+  No license comes with them; they are included as abandoned and widely
+  distributed, and are removed on request (`licenses/TRS-80-ROM-set.txt`).
 
 In the repository only:
 
@@ -126,6 +142,8 @@ In the repository only:
   documentation and to redistribute it to others, provided this notice is
   retained") and Cervasio's ("Permission to do whatever you want with my
   changes is granted, as long as my copyright notice is left intact").
+- `src/trs80/roms/reference`: the reference bytes of the ROMs above, the
+  Model 4's first one too, as rows and images (its `UPSTREAM.md`).
 
 ## Build tools
 

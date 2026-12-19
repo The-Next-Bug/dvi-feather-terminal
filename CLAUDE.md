@@ -198,7 +198,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   the SDK's: our RP2350 host fixes went in as #4458), zimodem (the user's
   fork, branch frankless-build) and c-ports are submodules; z80pack (MIT,
   `UPSTREAM.md` lists our local changes), dri-cpm, intel80tools, f83,
-  wordstar, misosys, lsdos-src (LS-DOS 6.3.1's source, bd 9cf), trs80-roms,
+  wordstar, misosys, lsdos-src (LS-DOS 6.3.1's source, bd 9cf), trs80-roms, trs80-diagnosticrom,
   fatfs are vendored.
 
 ### Cores and timing
@@ -359,7 +359,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   LS-DOS are its built-in disks
   (`lib/misosys`, as distributed, MODELA/III too), with GAMES, an LDOS data
   disk `tools/trs80disk.py ldos` makes of Misosys's games (Model III mode);
-  the ROMs are installed beside them. The disk
+  the ROMs are installed beside them: also the Gen 2, XDROM, XROM and XDROM
+  Diagnostic ones, assembled from `src/trs80/roms` (bd v0z; byte for byte
+  checked against its `reference/`: an edit there must not change a byte)
+  and the GPL-2.0 Model 4P diagnostic (`lib/trs80-diagnosticrom`). The disk
   controller is `wd1793.c`: portable, driven by one timer the machine gives
   it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
   a transfer: keep that cheap too. No test uses free running for now: it is

@@ -38,7 +38,9 @@ a USB keyboard.
 
 2. At the start screen press B for set-up: on its Storage tab,
    The card, Install the built-in disks puts LSDOS, LDOS and GAMES and the
-   Model 4's and Model III's ROMs into /TRS80 on the card, LSDOS in drive 0.
+   ROMs into /TRS80 on the card, LSDOS in drive 0. The machine uses the
+   Model 4's (MODEL4.ROM) unless you pick another on the same tab: the guide's
+   page "ROMs" has the list, two diagnostics among them.
    Done again later, that REPLACES those three disks: what you saved on them
    is lost (it asks first), so keep your work on disks of your own.
    Esc leaves set-up and the machine starts: LS-DOS asks for the date (as 12/13/91; years up to 2011).
@@ -59,5 +61,10 @@ THIRD-PARTY.md lists the open-source components and data built into the
 firmware (pico-sdk, TinyUSB, z80pack's CPU core, FatFs, Terminus Font, what
 follows xtrs, Misosys's LDOS, LS-DOS and games) and their licenses; the
 license texts are in licenses/. The TRS-80's ROMs, installed with the
-disks, are Tandy's and Microsoft's, with no license: licenses/TRS-80-ROMs.txt
-says why they are here, and how to ask for their removal.
+disks, are Tandy's and Microsoft's, and XDROM, XROM and the XDROM Diagnostic
+Frank Durda's (M.A.D. Software), with no license: licenses/TRS-80-ROMs.txt
+and TRS-80-ROM-set.txt say why they are here, and how to ask for their
+removal. DIAG4P.ROM, the Model 4P diagnostic, is under the GNU GPL version 2
+(licenses/GPL-2.0.txt); its source is in the terminal's ZIP of the same
+release, source/lib/trs80-diagnosticrom, and at
+https://github.com/misterblack1/trs80-diagnosticrom.

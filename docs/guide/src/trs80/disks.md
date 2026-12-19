@@ -13,7 +13,7 @@ Sources: `apps/trs80/model4.c` (the drives and the built-in disks),
 
 **The card**, **Install the built-in disks** on the Storage tab installs
 them, and beside them `MISOSYS.TXT`, the [permission](../hacking/licenses.md)
-they come with, and the ROMs.
+they come with, and the [ROMs](roms.md).
 
 **Built-in disks already on the card are replaced, and what was saved on
 them is lost**: programs, files, high scores. Set-up asks first when there

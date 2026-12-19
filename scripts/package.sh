@@ -179,10 +179,12 @@ cp LICENSE docs/THIRD-PARTY.md "$stage/CHANGES.md" "$tstage/"
 cp docs/TRS80.txt "$tstage/README.txt"
 # What trs80.uf2 holds (docs/THIRD-PARTY.md): no CP/M disks, no AY-3-8910.
 for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt z80pack-MIT.txt FatFs-BSD-1-Clause.txt \
-    Terminus-OFL-1.1.txt xtrs.txt Misosys.txt; do
+    Terminus-OFL-1.1.txt xtrs.txt Misosys.txt GPL-2.0.txt; do
   cp "$stage/licenses/$l" "$tstage/licenses/"
 done
 cp lib/trs80-roms/UPSTREAM.md "$tstage/licenses/TRS-80-ROMs.txt"
+cp lib/trs80-diagnosticrom/UPSTREAM.md "$tstage/licenses/TRS-80-Diagnostic.txt"
+cp src/trs80/roms/reference/NOTICE.txt "$tstage/licenses/TRS-80-ROM-set.txt"
 (cd "$tstage" && sha256sum -- */FIRMWARE.UF2 */trs80.bin > SHA256SUMS)
 (cd "$DIST_DIR" && rm -f "$trs80.zip" && python3 -m zipfile -c "$trs80.zip" "$trs80")
 
