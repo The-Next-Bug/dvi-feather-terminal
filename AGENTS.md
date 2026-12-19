@@ -5,6 +5,8 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 **Project context** (build and test commands, architecture, hardware
 constraints, git and bd conventions) is in `CLAUDE.md` under "Build & Test",
 "Architecture Overview" and "Conventions & Patterns"; read those first.
+Its table "Read before you change" names the file in `docs/agents/` with the
+details for each area (hardware constraints: `terminal-io.md`).
 In short: `scripts/test.sh` (host tests), `scripts/lint.sh` (clang-tidy:
 braces on every body), `scripts/build.sh`
 (`TARGET=pico2-dvi-sock` by default; any `boards/<target>.h`, see
