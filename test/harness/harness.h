@@ -32,6 +32,8 @@
 //   expect "text"          text shows, or the script fails
 //   absent "text"          it does not
 //   shot NAME              write the picture to NAME.ppm
+//   printed "text"         the TRS-80's printer got this, as send has it, since
+//                          the last printed, and nothing else
 //   text                   print the screen as text
 //   tone HZ MS             let time pass until a tone of HZ sounds, MS at most
 //   silence MS             let MS pass, in which nothing may sound
@@ -137,6 +139,8 @@ bool harness_card_in(void);
 bool harness_stick_in(void);
 bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]); // hwlist_fn
 void harness_restart(void);
+// The machine's printer gets a byte (the script's printed).
+void harness_printer(uint8_t c);
 // The board set-up's widgets have (bios_board_t): a program applies what it
 // read at its start through it.
 const bios_board_t *harness_bios_board(void);

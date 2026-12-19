@@ -112,6 +112,7 @@ void serial_glue_apply(bool printer) {
 	printjob_config_t cfg = {
 		.kind = printer ? PRINTJOB_IPP : PRINTJOB_OFF,
 		.text = terminal->printer_text != 0,
+		.cr_ends = terminal->printer_text != 0, // as Tandy's printers; raw data goes as it is
 		.idle_s = terminal->printer_idle,
 	};
 	snprintf(cfg.target, sizeof cfg.target, "%s", terminal->printer_target);

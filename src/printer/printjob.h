@@ -54,6 +54,7 @@
 typedef struct {
 	uint8_t kind;       // PRINTJOB_OFF / _IPP
 	bool text;          // IPP: AT+PRINTA (text) rather than AT+PRINTR (raw)
+	bool cr_ends;       // a CR alone ends a line (the TRS-80): sent as CR LF, an LF after it dropped
 	uint16_t idle_s;    // a job ends after this many seconds without a byte
 	char target[PRINTJOB_TARGET_MAX + 1];
 } printjob_config_t;
@@ -94,6 +95,7 @@ typedef struct {
 	uint64_t since_us;   // when the step began
 	uint64_t last_us;    // the last byte put
 	bool end_asked;      // printjob_end during the open
+	bool after_cr;       // cfg.cr_ends: the job's last byte was a CR, its LF sent already
 	// A command being sent, and what came back since.
 	char cmd[PRINTJOB_TARGET_MAX + 24];
 	uint8_t cmd_len, cmd_pos;
@@ -115,7 +117,7 @@ void printjob_configure(printjob_t *pj, const printjob_config_t *cfg);
 
 // Whether printjob_put would take a byte now: always when off, idle or
 // failed; while opening until PRINTJOB_PENDING bytes wait; while printing
-// when the line has room.
+// when the line has room (with cfg.cr_ends, for a CR and its LF).
 bool printjob_ready(const printjob_t *pj);
 
 // A byte for the printer (only while printjob_ready; dropped when off).

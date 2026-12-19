@@ -106,6 +106,7 @@ shot setup
 | `save PATH` | copies a file of the card's, e.g. `/TRS80/COPY.DMK`, to the output directory |
 | `text` | prints the screen as text |
 | `tone HZ MS` | lets time pass until a tone of HZ sounds; fails if none does in MS milliseconds |
+| `printed "text"` | the TRS-80's printer (the Line tab's use) got exactly this since the last `printed`; its escapes are those of `send` |
 | `silence MS` | lets MS milliseconds pass; fails if anything sounds |
 | `record [NAME]` | records the sound from now on to `NAME.wav`, until the next `record` or the script's end |
 
