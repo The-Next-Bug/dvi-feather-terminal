@@ -1,0 +1,21 @@
+# The TRS-80 (apps/trs80) with the Gen 2 ROM built from source (bd v0z.6):
+# MODEL4G2.ROM from the card, the ROMS.CFG beside it pointing the ROM slot
+# at it. The image is the Gen 2's ROM A, B and C assembled from
+# src/trs80/roms/ (byte-exact against the reference extraction), so it
+# boots the Model 4 Standard Gen 2 60 Hz ROM's Level II BASIC as the
+# vendored Gen 1 ROM does (trs80-basic.txt).
+machine trs80
+mode 640x480
+card model4g2.rom=MODEL4G2.ROM roms-model4g2.cfg=ROMS.CFG
+key return
+# Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 2000
+key return
+wait "Memory Size?" 2000
+key return
+wait "READY" 2000
+shot trs80-model4g2
+hold ctrl+alt+del 2100
+expect "The machine stands still"

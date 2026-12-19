@@ -1,0 +1,27 @@
+The reference data of the TRS-80 Model 4 ROM set in this directory
+(bd v0z.2): the bytes the app's new ROM images are built from and gated on.
+
+The bytes come from the disassembly on trs-80.com, the TRS-80 Revived
+Site - Ira Goldklang's archive, fetched 2026-12-18:
+
+  https://www.trs-80.com/sub-disassem-rom-m134.htm
+    (versions m4v10, m4v20, m4vXDROM333, m4vXROM333)
+  https://www.trs-80.com/sub-disassem-rom-xdrom.htm
+    (the XDROM Diagnostic 1.1)
+
+Original code: Tandy and Microsoft (the Model 4 Standard Gen 1 and Gen 2
+ROMs); Frank Durda, M.A.D. Software (XDROM and XROM v3.33 of 15 May 1990;
+the XDROM Diagnostic 1.1, (c) 1989 M.A.D. Software, version 1(1) of 1
+April 1989).
+
+The rows (rows-*.txt) are the site's disassembly trimmed to address +
+bytes + disassembly text; the site's comments are not carried. extract.py
+rebuilds the images (m4v10.rom, m4v20.rom, xdrom333.rom, xrom333.rom,
+xdromdiag.rom, xdromdiag-full.rom) from them and gates them on the
+published checksums; m4v10.rom equals the vendored
+lib/trs80-roms/model4.rom byte for byte.
+
+No license comes with these files. They are abandoned vintage software,
+included as public knowledge - see UPSTREAM.md in this directory. If you
+hold the rights and want them removed, open an issue:
+https://github.com/The-Next-Bug/dvi-feather-terminal/issues

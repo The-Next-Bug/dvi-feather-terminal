@@ -226,6 +226,52 @@ foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games guide t
   add_test(NAME harness_trs80_${_t}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
 endforeach()
+# The Model 4P diagnostic (bd v0z.1): DIAG4P.ROM as the firmware builds it,
+# under the name the script copies, with the ROMS.CFG that points the ROM
+# slot at it.
+add_custom_target(trs80_diag4p
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/trs80-diag4p
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/DIAG4P.ROM
+    ${CMAKE_BINARY_DIR}/trs80-diag4p/diag4p.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-diag4p.cfg
+    ${CMAKE_BINARY_DIR}/trs80-diag4p/roms.cfg
+  VERBATIM)
+add_dependencies(trs80_diag4p dvt_trs80_disks)
+add_dependencies(harness_lib trs80_diag4p)
+add_test(NAME harness_trs80_diag4p
+  COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-diag4p.txt ${CMAKE_BINARY_DIR}/harness-out
+    ${CMAKE_BINARY_DIR}/trs80-diag4p)
+# The Model 4 ROM set as the firmware builds it (bd v0z.6): the Gen 2,
+# XDROM, XROM and XDROM Diagnostic images under the names the scripts copy,
+# each with the ROMS.CFG that points the ROM slot at it. The src build's
+# trs80_romset target assembles them; the Diagnostic's card name is
+# XDIAG.ROM (8.3; the build's is XDROMDIAG.ROM).
+add_custom_target(trs80_romset_files
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/trs80-romset
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/roms/MODEL4G2.ROM
+    ${CMAKE_BINARY_DIR}/trs80-romset/model4g2.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/roms/XDROM.ROM
+    ${CMAKE_BINARY_DIR}/trs80-romset/xdrom.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/roms/XROM.ROM
+    ${CMAKE_BINARY_DIR}/trs80-romset/xrom.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/roms/XDROMDIAG.ROM
+    ${CMAKE_BINARY_DIR}/trs80-romset/xdromdiag.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-model4g2.cfg
+    ${CMAKE_BINARY_DIR}/trs80-romset/roms-model4g2.cfg
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-xdrom.cfg
+    ${CMAKE_BINARY_DIR}/trs80-romset/roms-xdrom.cfg
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-xrom.cfg
+    ${CMAKE_BINARY_DIR}/trs80-romset/roms-xrom.cfg
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-xdiag.cfg
+    ${CMAKE_BINARY_DIR}/trs80-romset/roms-xdiag.cfg
+  VERBATIM)
+add_dependencies(trs80_romset_files trs80_romset)
+add_dependencies(harness_lib trs80_romset_files)
+foreach(_t model4g2 xdrom xrom xdiag)
+  add_test(NAME harness_trs80_${_t}
+    COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out
+      ${CMAKE_BINARY_DIR}/trs80-romset)
+endforeach()
 unit_test(romfile dvt_disks)
 target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)
@@ -233,6 +279,31 @@ unit_test(usbvol dvt_disks)
 unit_test(sdformat dvt_disks)
 # The converter of TRS-80 disk images (tools/trs80disk.py).
 add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
+# DIAG4P.ROM's bytes (bd v0z.1): the vendored bin, the hex beside it, and
+# the image the build made (src/trs80/DIAG4P.ROM, as the harness's
+# trs80-diag4p boots it).
+add_test(NAME diag4p
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_diag4p.py
+    ${CMAKE_BINARY_DIR}/src/trs80/DIAG4P.ROM
+    ${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-diagnosticrom/trs80m4pdiag.bin
+    ${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-diagnosticrom/trs80m4pdiag.hex)
+# The reference ROM images and the extractor (bd v0z.2): the checked-in
+# rows rebuild the checked-in images, and every gate passes (the published
+# checksums, the Gen 1 cross-check against lib/trs80-roms/model4.rom, the
+# XDROM/XROM diff bytes, the Diagnostic's facts).
+add_test(NAME romref
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_romref.py
+    ${CMAKE_CURRENT_LIST_DIR}/../src/trs80/roms/reference)
+# The Model 4 ROM set as the build makes it (bd v0z.4): the romset test
+# (bd v0z.5) byte-compares the four images against the reference images;
+# the harness's smoke tests (bd v0z.6) boot them too, so the harness
+# depends on the src build's trs80_romset target and the default build
+# makes them.
+add_dependencies(harness_lib trs80_romset)
+add_test(NAME romset
+  COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_romset.py
+    ${CMAKE_BINARY_DIR}/src/trs80/roms
+    ${CMAKE_CURRENT_LIST_DIR}/../src/trs80/roms/reference)
 # The CPU exercisers (minutes): test_cpu is always built, optimized and
 # without the sanitizers (they make it ten times slower), and run only with
 # -DCPU_TESTS=ON (scripts/test.sh: CPU_TESTS=1). Its own copies of the
