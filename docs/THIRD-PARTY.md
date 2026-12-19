@@ -118,7 +118,7 @@ The TRS-80's (`apps/trs80`), made from
   license comes with them; they are included as abandoned and widely
   distributed, and are removed on request (its `UPSTREAM.md`).
 - `DIAG4P.ROM` (`lib/trs80-diagnosticrom`), installed with the disks: the
-  Model 4P diagnostic, a boot ROM and March memory test by Dave Giller KI3V,
+  Adrian Black diagnostic ROM for the Model 4P, a boot ROM and March memory test by Dave Giller KI3V,
   Frank IZ8DWF and Adrian Black, under GPL-2.0 (`licenses/GPL-2.0.txt`; its
   complete source, as upstream has it, is in the repository and in
   `source/lib/trs80-diagnosticrom` of the terminal's ZIP of the same

@@ -9,7 +9,7 @@ roms/diag4p_gen.py), so the build has to have run; the test checks:
 - the bin is the bytes the hex file has at 0000H (upstream's two, in step);
 - the image is the bin padded with FFh to 14336 (TRS80_ROM_SIZE);
 - the image's CRC-32 is what apps/trs80/model4.c's known[] has it as
-  ("Model 4P Diag"), so the app knows it.
+  ("Adrian Black 4P Diagnostic"), so the app knows it.
 """
 
 import sys

@@ -11,14 +11,14 @@ the [built-in disks](disks.md#the-built-in-disks) puts seven there:
 | `XROM.ROM` | XROM 3.33, the same for the Model 4 without the gate array: it differs in five bytes that are never used | the same |
 | `MODEL3.ROM` | the Model III's | the same, in Model III mode only |
 | `XDIAG.ROM` | the XDROM Diagnostic 1.1 (1989, M.A.D. Software) | its menu of tests |
-| `DIAG4P.ROM` | a memory test for the Model 4P, by Frank IZ8DWF, Dave Giller KI3V and Adrian Black | its tests |
+| `DIAG4P.ROM` | the Adrian Black diagnostic ROM for the Model 4P, a memory test [he made with Dave Giller KI3V and Frank IZ8DWF](https://github.com/misterblack1/trs80-diagnosticrom) | its tests |
 
 LS-DOS and LDOS both start with each of the Model 4's four.
 
 Sources: `apps/trs80/model4.c` (the ROM slot and the ROMs it knows),
 `src/trs80/roms/` (the second generation's, XDROM, XROM and the XDROM
 Diagnostic, assembled in the build), `lib/trs80-roms/` (the Model 4's and
-the Model III's), `lib/trs80-diagnosticrom/` (the Model 4P's test).
+the Model III's), `lib/trs80-diagnosticrom/` (the Adrian Black diagnostic).
 
 ## Choosing one
 
@@ -47,7 +47,7 @@ done.
   start over the RS-232 port. **F11** comes back to the menu. Its disk test
   is made for a real drive: give it a blank disk, not one with anything to
   keep.
-- `DIAG4P.ROM` tests the video memory, then the RAM again and again, each
+- `DIAG4P.ROM`, the Adrian Black diagnostic, tests the video memory, then the RAM again and again, each
   line ending in `--OK--`. Its beeps are not heard: they go to the cassette
   port, which the machine does not have.
 

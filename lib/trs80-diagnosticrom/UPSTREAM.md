@@ -25,8 +25,8 @@ bd v0z); both ship side by side.
 - What we use: `trs80m4pdiag.bin` as `DIAG4P.ROM` — `src/trs80/roms/
   diag4p_gen.py` pads it with FFh to the 14 KB `TRS80_ROM_SIZE` the TRS-80
   app loads a ROM as, `src/trs80/CMakeLists.txt` builds and embeds it
-  beside the other ROMs, and `apps/trs80/model4.c` knows it ("Model 4P
-  Diag"); the harness's `trs80-diag4p` boots it. The M1/III and M2 images
+  beside the other ROMs, and `apps/trs80/model4.c` knows it ("Adrian
+  Black 4P Diagnostic"); the harness's `trs80-diag4p` boots it. The M1/III and M2 images
   stay vendored but unwired (other machines).
 - Building: upstream assembles with `zmac` (George Phillips' Z80 macro
   assembler; `make` runs `zmac --zmac`), which we do not vendor, so the

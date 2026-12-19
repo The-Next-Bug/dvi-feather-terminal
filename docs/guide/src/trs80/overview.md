@@ -39,7 +39,8 @@ shares with the other machines), `src/disks/` (the disk images).
 - **Speed**: the machine's own (2 or 4 MHz, as the program asks), or 2, 4,
   8 or 12 MHz, or free running ([not yet reliable](settings.md#set-up)).
 - **ROMs**: the Model 4's, both generations, with Frank Durda's XDROM and
-  XROM, the Model III's, and two diagnostics, installed on the card with the
+  XROM, the Model III's, and two diagnostics, the XDROM's and Adrian
+  Black's, installed on the card with the
   built-in disks ([ROMs](roms.md)); others can be copied from a USB stick.
 - **RS-232 port or printer** on the board's serial port, one or the other:
   the printer prints over WiFi through a Zimodem, as the CP/M machine's
