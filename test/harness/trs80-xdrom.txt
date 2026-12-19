@@ -20,4 +20,4 @@ key return
 wait "READY" 2000
 shot trs80-xdrom
 hold ctrl+alt+del 2100
-expect "The machine stands still"
+expect "TRS-80 set-up"

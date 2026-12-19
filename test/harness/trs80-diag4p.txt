@@ -22,4 +22,4 @@ wait "48K Lo DRAM" 60000
 wait "32K Bank Hi" 60000
 shot trs80-diag4p
 hold ctrl+alt+del 2100
-expect "The machine stands still"
+expect "TRS-80 set-up"

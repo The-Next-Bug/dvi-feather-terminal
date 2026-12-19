@@ -21,4 +21,4 @@ wait "Select:(M|D|V|B|P|S)" 30000
 wait "B - Boot from Floppy Disk" 30000
 shot trs80-xdiag
 hold ctrl+alt+del 2100
-expect "The machine stands still"
+expect "TRS-80 set-up"
