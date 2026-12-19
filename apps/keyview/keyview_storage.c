@@ -105,26 +105,29 @@ static int copy(const char *file, bool replace, uint8_t *buf, drives_step_t step
 
 static void count(drives_installed_t *r, int copied) {
 	r->written += copied > 0;
-	r->kept += copied == 0;
 	r->failed += copied == -1;
 }
 
-static drives_installed_t install(bool replace, uint8_t *buf, drives_step_t step, void *ctx) {
+static drives_installed_t install(uint8_t *buf, drives_step_t step, void *ctx) {
 	drives_installed_t r = {0};
 	drives_make_dir();
 	for (unsigned i = 0; i < COUNT(systems); ++i) {
 		char file[16];
 		snprintf(file, sizeof file, "%s.DMK", systems[i]);
-		count(&r, copy(file, replace, buf, step, ctx));
+		count(&r, copy(file, true, buf, step, ctx));
 	}
-	count(&r, copy("MODEL4.ROM", replace, buf, step, ctx));
-	// The default sets, each with the Model 4's ROM.
+	count(&r, copy("MODEL4.ROM", false, buf, step, ctx));
+	// The default sets where missing, each with the Model 4's ROM.
 	romslot_choice_t choices[ROMSLOTS_MAX];
 	romslots_defaults(choices);
 	snprintf(choices[0].file, sizeof choices[0].file, "MODEL4.ROM");
 	choices[0].on = true;
 	for (unsigned i = 0; i < COUNT(systems); ++i) {
 		char images[DRIVES][DRIVES_NAME_MAX + 1] = {{0}};
+		if (drives_set_read(systems[i], images)) {
+			continue;
+		}
+		memset(images, 0, sizeof images);
 		strcpy(images[0], systems[i]);
 		if (!drives_set_write(systems[i], images) || !romslots_set_write(systems[i], choices)) {
 			++r.failed;

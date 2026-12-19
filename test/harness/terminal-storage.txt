@@ -9,7 +9,6 @@ expect "No settings saved yet"
 key esc
 
 key f12
-key b
 expect "DVI Terminal set-up"
 key tab 4
 expect " Storage "

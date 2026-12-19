@@ -44,23 +44,23 @@ typedef struct {
 	// term_type's values skip 1 (the retired 80 columns layout's place):
 	// the settings store keeps them, so none is reused.
 	uint8_t term_type; // SETTINGS_TERM_*: the personality and mode at power-on/RIS
-	// The status line's clock (SET-UP's Clock panel, not its main rows):
+	// The status line's clock (set-up's Clock & Sound tab):
 	uint8_t clock;         // SETTINGS_CLOCK_*: 24-hour, 12-hour, or off
 	uint8_t clock_seconds; // 1: with the seconds
 	uint8_t clock_date;    // SETTINGS_DATE_*: the date before the time, or none
 	uint8_t bell;          // 0 (SETTINGS_BELL_OFF) to SETTINGS_BELL_MAX: the bell's level (bell.c)
 	uint8_t usb_log;       // SETTINGS_USB_LOG_*: the USB host's log kept in USBLOG.TXT on the SD card
-	// The sound (the Clock and sound panel, with Bell; bd 1ls.18.5):
+	// The sound (the same tab, with Bell; bd 1ls.18.5):
 	uint8_t sound_level;   // 0 (off) to SETTINGS_SOUND_MAX: the AY-3-8910's level (audio.c)
 	uint8_t sound_dac;     // 1: the board's DAC is fitted; 0: no sound at all, no AY on the ports
 	uint8_t sound_stereo;  // SETTINGS_STEREO_*: the AY's channels left and right (bd 1ls.18.9)
 	uint8_t flow;          // SETTINGS_FLOW_*: flow control on the serial line (bd dmt.27)
 	uint8_t display;       // SETTINGS_DISPLAY_*: the DVI mode (bd cpx.6)
-	// The printer on TTY2 (SET-UP's Printer panel, bd wt6.4; printjob.h):
+	// The printer on TTY2 (set-up's Line tab, bd wt6.4; printjob.h):
 	uint8_t printer;       // SETTINGS_PRINTER_*: off (TTY2 a serial port) or IPP
 	uint8_t printer_text;  // IPP: 1 text (AT+PRINTA), 0 raw (AT+PRINTR)
 	uint8_t printer_idle;  // seconds without a byte that end a job
-	uint8_t telnet;        // SETTINGS_TELNET_*: telnet for the host's bytes (SET-UP's Telnet panel, bd xir.10)
+	uint8_t telnet;        // SETTINGS_TELNET_*: telnet for the host's bytes (set-up's Line tab, bd xir.10)
 	uint8_t port;          // SETTINGS_PORT_*: the terminal UART as a serial port or the WiFi modem (bd xir.17.3)
 	uint8_t charset;       // SETTINGS_CHARSET_*: the host's bytes from 0x80 as UTF-8 or Latin-1 (bd cvc)
 	uint8_t cpu_speed;     // MHz of the Z80 machine (CP/M mode), or SETTINGS_SPEED_FREE (bd c0e.7)
@@ -109,7 +109,7 @@ typedef struct {
 #define SETTINGS_TELNET_AUTO 1
 #define SETTINGS_TELNET_ON 2
 
-// What the Telnet panel dials (bd xir.17.12): ATD"host" (telnet, or any
+// What the call window dials (bd xir.17.12): ATD"host" (telnet, or any
 // TCP service), or ATDS"user:password@host" (SSH: the XH-C3F's Zimodem
 // only; WIFI_MODEM builds, which keep the login).
 #define SETTINGS_PROTO_TELNET 0
@@ -182,7 +182,8 @@ typedef struct {
 
 // The DVI mode (video.c, hstx_dvi.c). Set-up's Display widget changes it at
 // once and keeps it only once a key was pressed in it (displayask.h). The
-// default is the build's DVI_MODE (SETTINGS_DISPLAY_DEFAULT).
+// default is the build's DVI_MODE (SETTINGS_DISPLAY_DEFAULT): 800x600, as
+// 1024x600 disturbs 2.4 GHz WiFi (user, 2026-12-15, bd n0u).
 #define SETTINGS_DISPLAY_800 0  // 800x600
 #define SETTINGS_DISPLAY_1024 1 // 1024x600
 // 2 is never a mode (the old records' "no change waiting").
@@ -192,7 +193,7 @@ typedef struct {
 #define SETTINGS_DISPLAY_720X480 5 // 59.94 Hz (480p)
 #define SETTINGS_DISPLAY_720X576 6 // 50 Hz (576p)
 #ifndef SETTINGS_DISPLAY_DEFAULT
-#define SETTINGS_DISPLAY_DEFAULT SETTINGS_DISPLAY_1024
+#define SETTINGS_DISPLAY_DEFAULT SETTINGS_DISPLAY_800
 #endif
 
 // A SETTINGS_DISPLAY_* mode's name, as SET-UP shows it: "1024x600".
@@ -315,7 +316,7 @@ void settings_framing(const settings_t *s, unsigned *data_bits, char *parity, un
 // indices (in color: bold text on blue, or with a phosphor's hue on a dark
 // shade of it; in mono the text colors reversed) and the logo's hue.
 typedef struct {
-	uint8_t status_fg, status_bg; // palette indices: the status line and the SET-UP panel
+	uint8_t status_fg, status_bg; // palette indices: the status line and set-up's bars
 	uint8_t logo_fg;              // RGB222 text color, for splash_tint
 } settings_colors_t;
 

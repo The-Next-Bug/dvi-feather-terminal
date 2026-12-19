@@ -147,7 +147,7 @@ decides what to do.
 
 Disks can be built in, compressed in flash: `src/disks/diskimg_gen.py --list`
 makes the table, `diskimg_install_all` (`src/disks/diskimg.h`) writes them to
-the card, and two hooks of the drives' logic (`builtin`, `install`) give the
+the card, replacing the disks (not the other files, as ROMs) that are there, and two hooks of the drives' logic (`builtin`, `install`) give the
 Storage tab its **Install the built-in disks**.
 
 Or the description says that the images are DMKs (`.dmk`), which keep each
@@ -204,15 +204,16 @@ every key event as it comes: a widget's action asks for it with `bios_page`,
 and F12 or Pause goes back to set-up as it was left, its tab and what was
 edited. The TRS-80's keyboard page is one.
 
-A program moving to the set-up frame (bd o62) lists the platform's widgets
+A program lists the platform's widgets
 (`BIOS_PLATFORM_WIDGETS`, `src/bios-ui/bios_widgets.h`) and its own in a
 `bios_config_t`, gives it to `system_start` (`system_config_t.bios`, with
-`bios_moved` saying which of the platform's sections it reads from the
-settings store from now on) and to the shell, and its board is
+`bios_moved` saying which of the platform's sections it takes from the
+settings store) and to the shell, and its board is
 `system_bios_board` (`src/system/bios_board.h`), which keeps its
 `settings_t` in step with set-up. The TRS-80 (`apps/trs80/model4_bios.c`)
 is the example. What only set-up takes in when it closes, as the line, a
-program reads in the shell's `bios_closed`. The terminal, which has no shell, opens the same frame with F12: `src/ui/setupflow.c` hosts it over
+program reads in the shell's `bios_closed`. The terminal, which
+has no shell, opens the same frame with F12: `src/ui/setupflow.c` hosts it over
 every row but the status line, feeding it its key bytes from the main loop
 (`setupflow_config_t.bios`; `apps/terminal/terminal_bios.c`), and its F11
 call window, a widget's rows in a box (`bios_dialog_open`,
@@ -246,7 +247,7 @@ runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
 `diskcard_problem` says why there is none. The shell knows the board only
 through `shell_platform_t`, so `test/test_shell.c` runs all of it on the
 host. The TRS-80 and `demobox` are machines in the shell; the CP/M machine
-has a start screen of its own (`src/ui/cpmboot.c`) and SET-UP instead.
+has a start screen of its own (`src/ui/cpmboot.c`), and `src/ui/setupflow.c` opens its set-up.
 
 ### A machine's speaker
 
@@ -310,7 +311,7 @@ a program behind its set-up gets from the keyboard: Ctrl, Alt and Del
 going down, then their ups when set-up takes the keys, and nothing of the
 keys that close it.
 
-keyview's set-up is the test bed of the frame every firmware is to share
+keyview's set-up is the test bed of the frame every firmware shares
 (`src/bios-ui`, bd o62; the plan is `docs/ideas/bios-setup.md`): tabs
 across the top, a pane of rows under each, the help for the selected row
 and the keys on the right, as a PC BIOS has it. **Tab** and **Shift+Tab**
@@ -325,8 +326,7 @@ hardware), **Display** (the display mode, Colors,
 Palette, Blank after and Status line, with the debug lines where the board
 has them; every row shows at once, a new mode too, which is then kept if a
 key other than Left or Right comes within 20 seconds (those go on to the
-next mode), else the one before comes back; on the board itself keyview changes the colors and
-the mode, the status line and blanking are only values so far, bd o62.9),
+next mode), else the one before comes back),
 **Clock & Sound** (the Date and Time, set at once on
 **Return** and written to the RTC chip, which
 chip keeps them, or none on the Sock, and the status line's clock; the
@@ -338,20 +338,20 @@ and a second one; Left and Right pick, marked with a *, and **Return** or
 use, Set says modified and **Return** there saves them over it; **Save as
 new set** takes a name, and **Return** saves; sub-panes for the disks on the card, ROM files
 from a USB stick, and the card: **Install** copies `LDOS.DMK`,
-`LSDOS.DMK` and `MODEL4.ROM` from the TRS-80's `/TRS80` and writes the
+`LSDOS.DMK` and `MODEL4.ROM` from the TRS-80's `/TRS80` (over the disks of
+those names in `/KEYVIEW`, asking first) and writes the
 sets LDOS and LSDOS with that ROM, and **Format** erases the card; when
 set-up closes, a line among the events says the machine would reset (a
 disk in the fixed drive changed) or boot cold (its ROMs changed)),
 **Diagnostics** (the USB log, and the hardware found, as the start screen
 lists it, in a sub-pane that Up and Down scroll) and
 **Exit** (save, discard, defaults,
-restart the board, clear all saved settings (every firmware's, the old
-records too, then a restart), and **Update the firmware**: the update as a
-sub-pane); the platform's widgets are
-added to it one by one. **F10** writes keyview's settings to flash, to the
+restart the board, clear all saved settings (every firmware's,
+then a restart), and **Update the firmware**: the update as a
+sub-pane); **F10** writes keyview's settings to flash, to the
 settings record every firmware shares (pair 3); it
-starts with them, its display mode too. Until the first save it starts with
-the defaults (800x600), not the terminal's settings, and opens set-up before
+starts with them, its display mode too. With nothing saved it starts with
+the defaults and opens set-up before
 the events, saying that nothing is saved yet; Esc leaves it as it is.
 
 The keys are routed by `src/input/keyroute.c`, which a program that runs
@@ -512,7 +512,7 @@ pictures of it. They run the machine at set speeds, never free running.
 
 | CMake option | Default | Meaning |
 |---|---|---|
-| `DVI_MODE` | the board's, else `1024x600` | the Display setting's default until one is saved, and the mode `hstx_test` starts in: `1024x600` or `800x600` |
+| `DVI_MODE` | the board's, else `800x600` | the Display setting's default until one is saved, and the mode `hstx_test` starts in: `1024x600` or `800x600` |
 | `HSTX_TEST_MODE` | `DVI_MODE`'s | the mode `hstx_test` starts in, if not that: also `640x480`, `720x400`, `720x480`, `720x576` |
 | `STARTUP_LOGO` | ON | the startup logo |
 | `LOGO_IMAGE` | `assets/logo/ColorLogo-576.png` | the logo's PNG: non-interlaced 8-bit, at most 800x576, a multiple of 8 wide, one hue on black |

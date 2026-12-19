@@ -348,6 +348,15 @@ static void reopen(drivepanel_t *p) {
 	p->message = p->message_buf;
 }
 
+bool drivepanel_has_builtin(const drivepanel_t *p) {
+	for (unsigned i = 0; p->program->builtin && i < p->n_images; ++i) {
+		if (p->program->builtin(p->images[i])) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress) {
 	uint8_t *buf = scratch_acquire();
 	p->message = p->message_buf;
@@ -356,15 +365,15 @@ void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress) 
 		return;
 	}
 	write_t c = {p, progress, NULL, 101};
-	drives_installed_t r = p->program->install(p->replace, buf, write_step, &c);
+	drives_installed_t r = p->program->install(buf, write_step, &c);
 	scratch_release(buf);
-	p->restart |= p->replace;
+	p->restart |= drivepanel_has_builtin(p); // the machine may be using one that was replaced
 	reopen(p);
 	if (r.failed) {
 		snprintf(p->message_buf, sizeof p->message_buf, "%u written, %u could not be (card full?)", r.written, r.failed);
 	} else {
-		snprintf(p->message_buf, sizeof p->message_buf, "Installed: %u disk%s written, %u already there", r.written,
-			r.written == 1 ? "" : "s", r.kept);
+		snprintf(p->message_buf, sizeof p->message_buf, "Installed: %u disk%s written", r.written,
+			r.written == 1 ? "" : "s");
 	}
 }
 

@@ -316,7 +316,7 @@ bool drives_set_remove(const char *set);
 // (a drive set that could not be written counts as failed), and its
 // progress: done of total bytes of image name.
 typedef struct {
-	unsigned written, kept, failed;
+	unsigned written, failed;
 } drives_installed_t;
 typedef void (*drives_step_t)(void *ctx, const char *name, uint32_t done, uint32_t total);
 

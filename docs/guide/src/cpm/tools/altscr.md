@@ -13,7 +13,7 @@ with the VT100 terminal type, on the `Z80TESTS` disk.
    scrolls it, and comes back on a key: the main screen must be as it was.
    `?1049` also brings back the cursor and its colors, so `<1049` appears
    after the X in bold red.
-3. The last step asks you to open and close SET-UP over the alternate
+3. The last step asks you to open and close set-up over the alternate
    screen, whose rows must come back.
 
 Any key goes on; Ctrl-C leaves at once.

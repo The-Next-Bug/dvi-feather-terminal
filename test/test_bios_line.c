@@ -626,24 +626,43 @@ static void test_line_mode_managed(void) {
 	open_on(&sock_board);
 	keys(RIGHT);
 	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
-	// A bare one saved: leaving the mode and coming back picks managed, put
-	// back it is bare again
+	// Another mode looked at and left is no change: Esc does not ask
+	open_on(&full_board);
+	keys(RIGHT);
+	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_MANAGED);
+	CHECK(bios_changed(&b));
+	keys(LEFT);
+	CHECK(!bios_changed(&b));
+	CHECK_EQ(keys(RIGHT), BIOS_EVENT_NONE);
+	CHECK(shows("Modem                    [managed]"));
+	// A bare one saved, and a use only that mode gives: leaving the mode and
+	// coming back finds both as they were, so does putting back
 	bios_serial_defaults(&bios_serial);
 	bios_serial.mode = SETTINGS_LINE_MODEM;
+	bios_serial.use = 2;
 	open_with(&config, &full_board);
 	CHECK(shows("Modem                    [bare]"));
 	keys(LEFT);
 	CHECK(!shows("Modem "));
+	CHECK_EQ(bios_serial.use, 0);
 	keys(RIGHT);
-	CHECK(shows("Modem                    [managed]"));
+	CHECK(shows("Modem                    [bare]"));
+	CHECK_EQ(bios_serial.use, 2);
+	CHECK(!bios_changed(&b));
 	keys(LEFT);
 	escape();
 	CHECK_EQ(keys("n"), BIOS_EVENT_CLOSE);
 	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_MODEM);
 	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
-	// F9: the defaults' bare
+	// F9: the defaults' bare, also back at the mode opened with
 	open_with(&config, &full_board);
 	keys(F9);
+	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
+	bios_serial_defaults(&bios_serial);
+	bios_serial.modem = SETTINGS_LINE_MODEM_MANAGED;
+	open_with(&config, &full_board);
+	keys(RIGHT F9);
+	CHECK_EQ(bios_serial.mode, SETTINGS_LINE_SERIAL);
 	CHECK_EQ(bios_serial.modem, SETTINGS_LINE_MODEM_BARE);
 }
 

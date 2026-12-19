@@ -55,12 +55,12 @@ option(VIDEO_DIAG "Bring-up diagnostics on UART0 TX: boot markers, core 1 timing
 # at the 400 MHz DVI clock flash execution is unreliable (on the RP2040 it hung
 # above 252 MHz). See bd dvi-feather-terminal-dmt.10.
 option(COPY_TO_RAM "Run the whole program from SRAM instead of flash" ON)
-# The DVI mode (src/video/hstx_dvi.h, bd cpx.7): 1024x600 (the default
-# since v0.10.0) or 800x600, both at 60 Hz. Only the default: the Display
+# The DVI mode (src/video/hstx_dvi.h, bd cpx.7): 800x600 (the default:
+# 1024x600 disturbs 2.4 GHz WiFi, bd n0u) or 1024x600, both at 60 Hz. Only the default: the Display
 # setting picks the mode at boot (bd cpx.6). Empty: the board header's,
-# pico_board_cmake_set(BOARD_DVI_MODE, ...), else 1024x600. clk_sys is the
+# pico_board_cmake_set(BOARD_DVI_MODE, ...), else 800x600. clk_sys is the
 # board's BOARD_SYS_KHZ in both (384 MHz; the Feathers 336).
-set(DVI_MODE "" CACHE STRING "Default DVI mode (the Display setting's): empty the board's (else 1024x600), 1024x600 or 800x600")
+set(DVI_MODE "" CACHE STRING "Default DVI mode (the Display setting's): empty the board's (else 800x600), 800x600 or 1024x600")
 set_property(CACHE DVI_MODE PROPERTY STRINGS "" 1024x600 800x600)
 # HSTX_MODE (0-3, until v0.10.0) is gone: its 800x600 fallbacks with lower
 # clocks are not needed now that clk_sys no longer follows the pixel
@@ -132,7 +132,7 @@ if(NOT DVI_MODE STREQUAL "")
 elseif(DEFINED BOARD_DVI_MODE)
   set(DVT_DVI_MODE ${BOARD_DVI_MODE})
 else()
-  set(DVT_DVI_MODE 1024x600)
+  set(DVT_DVI_MODE 800x600)
 endif()
 if(NOT DVT_DVI_MODE MATCHES "^(1024|800)x600$")
   message(FATAL_ERROR "DVI_MODE ${DVT_DVI_MODE}: 1024x600 or 800x600")
@@ -180,9 +180,9 @@ target_compile_definitions(dvt_platform PUBLIC VIDEO_DIAG=$<BOOL:${VIDEO_DIAG}> 
 # DVI_MODE is the default: the Display setting's until one is saved
 # (bd cpx.6), and the mode hstx_test starts in (its CMakeLists.txt).
 if(DVT_DVI_MODE STREQUAL "1024x600")
-  target_compile_definitions(dvt_settings PRIVATE SETTINGS_DISPLAY_DEFAULT=SETTINGS_DISPLAY_1024)
+  target_compile_definitions(dvt_settings PUBLIC SETTINGS_DISPLAY_DEFAULT=SETTINGS_DISPLAY_1024)
 else()
-  target_compile_definitions(dvt_settings PRIVATE SETTINGS_DISPLAY_DEFAULT=SETTINGS_DISPLAY_800)
+  target_compile_definitions(dvt_settings PUBLIC SETTINGS_DISPLAY_DEFAULT=SETTINGS_DISPLAY_800)
 endif()
 target_compile_definitions(dvt_usb PRIVATE
   USB_WA_DEINIT=$<BOOL:${USB_WA_DEINIT}>

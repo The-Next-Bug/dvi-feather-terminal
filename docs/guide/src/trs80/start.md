@@ -15,7 +15,7 @@
 `FIRMWARE.UF2`. Either:
 
 - from the running terminal (the better way): copy the board's
-  `FIRMWARE.UF2` to the root of the SD card or a USB stick, open SET-UP
+  `FIRMWARE.UF2` to the root of the SD card or a USB stick, open set-up
   (**F12**), its Exit tab, **Update the firmware**. It says
   `Another firmware` before it asks; **Y** installs it
   ([Firmware updates](../platform/firmware-update.md#changing-to-another-firmware)); or
@@ -45,7 +45,9 @@ is missing:
 its Storage tab, **The card**, **Install the built-in disks** installs
 LS-DOS, LDOS and GAMES, with both ROMs, `MODEL4.ROM` and `MODEL3.ROM`, into
 `/TRS80`, writes the [drive sets](disks.md#the-built-in-disks) and puts
-LS-DOS into drive 0:
+LS-DOS into drive 0. (Done again later it
+[replaces these disks](disks.md#the-built-in-disks), with all that was saved
+on them.)
 
 ![The disks installed](../images/generated/trs80-drives.png)
 

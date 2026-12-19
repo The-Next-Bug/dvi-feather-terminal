@@ -1,9 +1,9 @@
 # FAQ
 
 **My monitor shows nothing.**
-Wait out the 10-second logo; check the monitor takes 1024x600 at 60 Hz, or
-switch to 800x600 on [set-up](../platform/setup.md)'s Display tab (in the
-terminal: F12, then B). See
+Wait out the 10-second logo; check the monitor takes 800x600 at 60 Hz, the
+mode a new board starts in; [set-up](../platform/setup.md)'s Display tab
+(**F12**) has the others. See
 [Troubleshooting](../platform/troubleshooting.md#no-picture).
 
 **Which TERM should the host use?**
@@ -37,7 +37,13 @@ holds it to a real machine's (2 to 15 MHz); see
 it while CP/M runs.
 
 **Are my settings kept when I update the firmware?**
-Yes, both over USB and from the SD card.
+Yes, both over USB and from the SD card (not from v0.20.3 and earlier: set-up
+opens first after that update, with the defaults).
+
+**And my files on the built-in disks?**
+An update does not touch the card. Installing the built-in disks again does:
+it [replaces them](../platform/drives.md#the-card), with what you saved on
+them, so keep your files on disks of your own.
 
 **The board seems hung.**
 **Restart the board** on set-up's Exit tab restarts it. A crash shows `PANIC`, `HARD FAULT` or `STUCK`

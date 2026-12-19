@@ -24,7 +24,7 @@ opened or ended, or the line's queue is full).
 | 00h | out | (picosim's LED: ignored) | picosim |
 | 01h | in, out | console data | picosim |
 | 02h | in | second serial port status | picosim |
-| 03h | in, out | second serial port data (the board's UART at the SET-UP line settings) | picosim |
+| 03h | in, out | second serial port data (the board's UART at the set-up line settings) | picosim |
 | 04h | in, out | disk controller: status, command | picosim |
 | 05h | in, out | printer status; out: end of job | picosim; the end of job is this firmware's |
 | 06h | in, out | printer data | picosim |
@@ -93,7 +93,7 @@ CONOUT: IN   A,(00H)    ; write C
 ## Second serial port (02h, 03h)
 
 The board's UART: the host connected to the serial port (see
-[Connecting a host](../../terminal/host.md)), at SET-UP's line settings and flow
+[Connecting a host](../../terminal/host.md)), at set-up's line settings and flow
 control.
 
 **`IN 02h`: status**
@@ -120,15 +120,15 @@ The second serial port's rate as a CP/M 3 baud code, for `DEVICE` (CP/M
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Baud | none | 50 | 75 | 110 | 134 | 150 | 300 | 600 | 1200 | 1800 | 2400 | 3600 | 4800 | 7200 | 9600 | 19200 |
 
-- `IN 0Eh`: the code of the rate in use; 0 for a rate without one (SET-UP's
+- `IN 0Eh`: the code of the rate in use; 0 for a rate without one (set-up's
   38400 and above). FFh on older firmware and on picosim, which
   have no such port: the rate cannot be changed.
-- `OUT 0Eh` 1-15: run at that rate until the machine is reset or SET-UP's
+- `OUT 0Eh` 1-15: run at that rate until the machine is reset or set-up's
   settings are saved. A rate the board's UART cannot reach (below about
   120 baud: codes 1-3) is ignored, so read the port again to see what was
-  done. `OUT 0Eh` 0: back to SET-UP's rate now. 16-FFh are ignored.
+  done. `OUT 0Eh` 0: back to set-up's rate now. 16-FFh are ignored.
 
-Data bits, parity, stop bits and flow control stay SET-UP's.
+Data bits, parity, stop bits and flow control stay set-up's.
 
 ## Printer (05h, 06h)
 
@@ -174,7 +174,7 @@ The status follows the print job (`src/printer/printjob.c`):
 
 | Job state | `IN 05h` | Bytes written |
 |---|---|---|
-| Printer off (SET-UP), or nothing behind the port | FFh | dropped |
+| Printer off (set-up), or nothing behind the port | FFh | dropped |
 | No job (idle) | FFh | the first byte starts a job |
 | Opening: getting the modem's attention, `ATS61`, `AT+PRINT` (2 s up to about 10 s) | FFh until 128 bytes wait, then 00h | kept, up to 128 |
 | Printing | FFh while the kept bytes have gone and the line has room, else 00h | sent to the modem |
@@ -184,7 +184,7 @@ The status follows the print job (`src/printer/printjob.c`):
 Busy can last a while: opening a job takes at least 2 s (the firmware
 waits that long for an `ERROR` from Zimodem before the data starts), and
 with a modem left in an earlier job, the `+++` escape and its guard times
-add 3 s or more. While printing, the line runs at SET-UP's baud rate and
+add 3 s or more. While printing, the line runs at set-up's baud rate and
 flow control, and a printer slow to take the data holds the modem off
 with RTS/CTS. Closing lasts about the idle time again (Zimodem ends a job
 after the same idle time, counted from the last byte it read), and at
@@ -618,7 +618,7 @@ anyway, in mode 2 FFh is the low byte of the vector table entry
 clears the request. A tick raised while interrupts are disabled waits for
 `EI`, but ticks are not counted, so several missed ones arrive as one.
 `HALT` with interrupts enabled waits for the next tick (with interrupts
-disabled it stops the machine). With SET-UP's
+disabled it stops the machine). With set-up's
 [Z80 speed](../overview.md#the-speed) set, the ticks are counted in the
 CPU's cycles (66,667 apart at 4 MHz); free running, in real time.
 

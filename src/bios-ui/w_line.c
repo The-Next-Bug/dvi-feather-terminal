@@ -7,7 +7,7 @@
 // The mode and the modem's kind take effect at the next start (BIOS_RESTARTS):
 // the line is set up once, before anything uses it. The rest is only kept
 // here; the board's serial port and printer read it (bios_store_to_settings)
-// when set-up closes, as SET-UP's rows today.
+// when set-up closes.
 //
 // The managed modem's Network sub-pane (WIFI_MODEM builds) edits the network
 // kept for it, and acts on the module at once through the board's modem
@@ -167,6 +167,7 @@ void bios_serial_defaults(bios_serial_t *s) {
 
 static void defaults(void *work) {
 	bios_serial_defaults(work);
+	mode_applied = bios_serial.mode; // the defaults whole: not a mode gone back to
 }
 
 static const bios_line_mode_t *mode_of(uint8_t mode) {
@@ -634,12 +635,17 @@ static void opening(bios_t *b, const bios_widget_t *w) {
 }
 
 // A new mode: a use it gives; the WiFi modem's, on a board with the managed
-// modem, starts at that one (the defaults know no board). Nothing else is
-// applied at once: the line is set up at the start (BIOS_RESTARTS).
+// modem, starts at that one (the defaults know no board). Back at the mode
+// set-up opened with, its modem and use are back too: looking at another mode
+// is not a change to ask about. Nothing else is applied at once: the line is
+// set up at the start (BIOS_RESTARTS).
 static void apply(bios_t *b, const bios_widget_t *w) {
 	(void)w;
-	if (bios_serial.mode != mode_applied && mode_of(bios_serial.mode)->modem && !mode_of(mode_applied)->modem &&
-		managed_here(b)) {
+	if (bios_serial.mode != mode_applied && bios_serial.mode == opened.mode) {
+		bios_serial.modem = opened.modem;
+		bios_serial.use = opened.use;
+	} else if (bios_serial.mode != mode_applied && mode_of(bios_serial.mode)->modem &&
+		!mode_of(mode_applied)->modem && managed_here(b)) {
 		bios_serial.modem = SETTINGS_LINE_MODEM_MANAGED;
 	}
 	mode_applied = bios_serial.mode;

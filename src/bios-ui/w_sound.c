@@ -1,7 +1,7 @@
 // The Sound widget (bios_widgets.h, bd o62.2.3): the bell's and the sound
 // chip's levels, whether the board's DAC is fitted and the chip's stereo,
 // the board's for every firmware (the store's SOUND section, 8003h). Heard
-// at once, as SET-UP's Clock and sound panel has it: a new Bell level rings
+// at once: a new Bell level rings
 // the bell, a new chip level or Stereo plays a few notes on the chip. Left
 // out on a board without a DAC (the Sock, the Feathers): nothing sounds
 // there, the bell included.

@@ -8,8 +8,8 @@
 // P, which holds the time for reading, and starts it again; with
 // nothing to boot it says what to do and waits until there is a disk. And
 // the notice on the console when the CPU stopped. There is no menu: the disks
-// and the card are the Drives panel's, with the hooks here, the reset F11 or
-// SET-UP's W.
+// and the card are set-up's Storage tab's, with the hooks here, the reset F11
+// or its Machine tab's.
 // Portable C (FatFs, machine.h), host-tested; the terminal
 // (apps/terminal/cpm_glue.c) runs the CPU.
 

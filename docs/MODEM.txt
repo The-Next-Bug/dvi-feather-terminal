@@ -27,9 +27,9 @@ Sparkleiot XH-C3F (ESP32-C3), below.
                        THIRD-PARTY.md, "WiFi modem firmware")
 
 The terminal flashes it itself: copy ZIMODEM.ZMI to the root of the SD
-card or a USB stick, then SET-UP, Return on the Port row (the Modem
-panel), Return on Update firmware, and Return again once it has checked
-the file (the guide's "Updating the module's firmware").
+card or a USB stick, then in set-up (F12) on the Line tab open WiFi
+network and choose Update its firmware; it checks the file and asks before
+it writes (the guide's "Updating the module's firmware").
 
 By hand, with esptool (pip install esptool) and a USB-serial adapter on
 the module's TXD/RXD/GND:
@@ -40,7 +40,7 @@ the module's TXD/RXD/GND:
 2. esptool --port /dev/ttyUSB0 --baud 460800 write_flash 0x0 zimodem.bin
 
 3. Release GPIO0 and reset the module. The terminal's start-up in WiFi
-   modem mode then gives it its settings and the network from SET-UP.
+   modem mode then gives it its settings and the network from set-up.
 
 A module flashed this way loses its saved Zimodem settings (and network);
 the terminal sets them again at its next start-up.
@@ -53,7 +53,7 @@ write it, but no XH-C3F has run it yet.
 
   ZIMODEM.ZMI          its parts in the container the terminal flashes from
                        (module xhc3f): copy it to the SD card or a USB stick
-                       and use the Modem panel's Update firmware, as above
+                       and use Update its firmware, as above
   zimodem-xhc3f.bin    the image for the XH-C3F (ESP32-C3, 4 MB): boot
                        loader, partition table and Zimodem in one, written
                        at address 0x0; CTS IO5, RTS IO10, DCD IO3, DTR IO4

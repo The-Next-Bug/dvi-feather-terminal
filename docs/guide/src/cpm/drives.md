@@ -20,18 +20,20 @@ tracks on every warm boot.
 ## Mounting
 
 Disks are put into the drives on [set-up's Storage
-tab](../platform/setup.md#the-storage-tab): **F12**, then **B**, then Tab to
-Storage, while CP/M runs or from the [start screen](start.md). Each drive's
-row picks its disk with Left and Right; Return or **F10** puts the picks in. [Setting up an SD card](new-card.md) goes through
-the common jobs step by step.
+tab](../platform/setup.md#the-storage-tab): **F12**, then Tab to Storage, while CP/M runs or from the [start screen](start.md). Each drive's
+row picks its disk with Left and Right; Return or **F10** puts the picks in.
+[Setting up an SD card](new-card.md) goes through the common jobs step by
+step.
+
+![The Storage tab, the built-in disks installed](../images/generated/terminal-setup-storage.png)
 
 The assignments are kept in `/DISKS80/DRIVES.CFG`. CP/M 2.2 sees a changed
 drive after a warm boot, so type **^C** at the prompt afterwards (as after
 swapping floppies); CP/M 3 sees it at once; under MP/M II type `DSKRESET`.
 Don't change a drive a program is using.
 
-Taking the machine's disks away resets it when set-up closes: formatting
-the card, or having it look at the card again (**Look at the card
+Taking the machine's disks away resets it when set-up closes: replacing
+the built-in disks, formatting the card, or having it look at the card again (**Look at the card
 again**), which may be another one. The RAM disk is in the drives' lists
 too; it can be neither renamed nor deleted.
 
@@ -40,9 +42,11 @@ too; it can be neither renamed nor deleted.
 The firmware carries these disk images, compressed in flash, to start a
 blank card with. **Install the built-in disks** on the Storage tab's **The
 card >** writes them to the card and mounts `CPM22` and `Z80TESTS` if drives
-A and B are empty. Those on the card already are kept, with the changes made
-to them: to get a fresh copy of one, delete it first (see [After a firmware
-update](new-card.md#after-a-firmware-update)).
+A and B are empty.
+
+**Those on the card already are replaced, and what was saved on them is
+lost** (it asks first). Keep your files on disks of your own; see [After a
+firmware update](new-card.md#after-a-firmware-update).
 
 | Image | Format | Contents |
 |---|---|---|

@@ -110,7 +110,7 @@ the sources it documents; `hacking/source-map.md` maps libraries to
 pages). **A user-visible change updates its page.** Its parts keep the
 platform apart from the machines (user, 2026-12-15): `start/` and
 `platform/` are what every firmware shares (keyboard, card and sticks, the
-serial port's and the WiFi modem's wiring, the drives panel, ROMs, updates,
+serial port's and the WiFi modem's wiring, the drives, ROMs, updates,
 troubleshooting); the Machines part has a chapter per machine. The
 terminal is part of the Z80 CP/M machine's (its console; terminal mode is
 that console on its own): its pages stay in `terminal/` but are listed in
@@ -153,7 +153,7 @@ and docs the same way.
 ## Architecture Overview
 
 A VT100 serial terminal with DVI output on the RP2350 (RP2040 support was
-dropped: out of SRAM). 1024x600p60 (default), 800x600p60 or one of
+dropped: out of SRAM). 800x600p60 (default, bd n0u), 1024x600p60 or one of
 four PC/CEA modes by the Display setting; 80 or 132 columns (80 only in
 those four) x 24 rows plus a status line. A second mode
 turns the screen and keyboard into the console of a Z80 CP/M machine
@@ -305,26 +305,26 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **Terminal** (`src/term/`): term.c is the cell-level core and API;
   each personality's byte meanings live in its own file (vt100.c with its
   VT52 mode in vt52.c, adm3a.c). Changing personality resets the
-  terminal. SET-UP always gets VT100 ANSI keys. UTF-8
+  terminal. Set-up always gets VT100 ANSI keys. UTF-8
   maps code points onto existing glyphs (`unicode_table.c` is generated
-  by `unicode_gen.py`, checked in, rerun by hand). The host opens SET-UP
+  by `unicode_gen.py`, checked in, rerun by hand). The host opens set-up
   with `CSI ? 999 ~`.
 - **Screen/raster**: the screen stores palette indices only. raster writes
   into the slot core 1 reads, replacing cell bits under a mask (a memset
   there blanked lines mid-render). Fonts are generated at build time
   (`font_gen.py`), live in flash, and are copied to one 24 KB SRAM pair
   on a layout change. `screen_stash_t` (main.c's `stash_buf`) holds the
-  alternate screen's main screen and SET-UP's saved rows; at 132 columns
-  SET-UP over the alternate screen has no room and its rows come back
+  alternate screen's main screen and set-up's saved rows; at 132 columns
+  set-up over the alternate screen has no room and its rows come back
   blank.
 - **Keys**: `hidkeys` (boot report -> key events) -> `vtkeys` (bytes,
-  repeat, F12/Pause SET-UP, F11 dial in terminal mode / reset in CP/M
+  repeat, F12/Pause set-up, F11 dial in terminal mode / reset in CP/M
   mode); `keyroute` splits events between a guest and its set-up (keyview's
   Ctrl+Alt+Del held 2 s). Their key decoder is bios-ui's `bios_keys.c`; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
   asks (the shell's keys), Tab to a host. The rules for set-up screens
   (flash written only by the frame's save) are at the top of `bios.h`.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
-  "Hardware constraints" below. Debug with SET-UP's USB log setting
+  "Hardware constraints" below. Debug with set-up's USB log setting
   (0:/USBLOG.TXT gets usbkbd's events and TinyUSB's TU_LOG1 lines, so a
   temporary TU_LOG1 in lib/tinyusb is the quickest probe) and
   `src/system/crash.c` (panic, hard fault and hang reports on the
@@ -379,7 +379,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   must not grow or be rewritten while mounted.
 - **bios-ui** (`src/bios-ui`, bd o62; plan `docs/ideas/bios-setup.md`,
   built glass back: the frame first, the settings store, o62.7, last): the
-  BIOS-style set-up every firmware is to share. `bios.c` is the frame
+  BIOS-style set-up every firmware shares. `bios.c` is the frame
   (tabs, panes, help, keys, working structs compared with their copy at
   opening, F9/F10, the Exit tab), `w_*.c` the platform's widgets; a
   firmware gives a `bios_config_t` (its widgets) and the shell opens it
@@ -427,7 +427,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   saved or not, never by `settings`. The terminal's call
   window (F11) is a dialog (`bios_dialog_open`): what is typed there is for
   that call only, never saved.
-- **SET-UP's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
+- **Set-up's flow** (`src/ui/setupflow.c`, bd c0e.12.6; portable, cold):
   F12 (and `CSI ? 999 ~`) opens the set-up frame (`SETUPFLOW_BIOS`, bd o62.5,
   o62.5.5) over every row but the status line, its keys queued for the main
   loop; F11 in terminal mode the call window (`SETUPFLOW_CALL`, a dialog of
@@ -464,7 +464,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - **CP/M disks**: built at build time from source where possible (DRI's
   CP/M 2.2 and 3 sources run under `cpmrun`, our BIOSes, our tools in
   `src/machine/cpm/*.asm`), packed by `diskimg_gen.py` as raw deflate into
-  flash and installed to the card by the Storage tab's "The card" (`cpminstall.c`; starter sets CPM22,
+  flash and installed to the card by the Storage tab's "The card" (`cpminstall.c`; the built-in disks there
+  are replaced, asked first, sets and ROM files kept: user, 2026-12-18; starter sets CPM22,
   CPM3, MPM, WS4). Details: `src/machine/cpm/README.md` and the guide's
   `hacking/building.md#the-cpm-disks`. CP/M 3's BIOS common part must
   stay <= 0300H or GENCPM takes a page off the TPA. MP/M II's XIOS common

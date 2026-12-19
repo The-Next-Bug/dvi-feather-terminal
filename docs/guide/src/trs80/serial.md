@@ -33,8 +33,7 @@ control, the WiFi network, and the printer's IPP sends, Job ends after and
 Printer) are the board's: every firmware on it has the same ones, and
 saving them in one changes them for all. The use is the TRS-80's own.
 **F10** saves; a new Mode or Modem restarts the board, the rest is in use
-when set-up closes. A board updated from a firmware that had the serial
-port and printer panel keeps its use and its line.
+when set-up closes.
 
 ## The RS-232 port
 

@@ -43,8 +43,8 @@ settings.
   [Displays](platform/displays.md).
 - **Keyboard**: a USB keyboard (through up to three hubs, with USB sticks
   beside it). See [USB keyboards and hubs](platform/keyboard.md).
-- **Disks**: disk images on an SD card, put into a machine's drives with
-  one panel, the built-in disks of each machine installed from flash, ROMs
+- **Disks**: disk images on an SD card, put into a machine's drives on
+  set-up's Storage tab, the built-in disks of each machine installed from flash, ROMs
   and files copied from USB sticks. See
   [SD card and USB sticks](platform/storage.md) and
   [Drives and disks](platform/drives.md).
@@ -85,7 +85,7 @@ settings.
   and the graphics machines draw with, the USB keyboard, the SD card and USB sticks, the serial port and WiFi modem
   wiring, drives and disks, ROMs, firmware updates, troubleshooting.
 - **Machines**: the emulated computers, each with its own pages:
-  - **The Z80 CP/M machine** (the main firmware): how it starts, SET-UP,
+  - **The Z80 CP/M machine** (the main firmware): how it starts, its set-up,
     its console (the terminal), disks, CP/M, a help page for each tool on
     the built-in disks, the terminal mode (the console as a serial terminal
     on its own: a host, telnet and SSH), and its programming interfaces:

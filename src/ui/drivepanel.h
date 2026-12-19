@@ -54,9 +54,9 @@ typedef struct {
 	// Why the card cannot be used, NULL if it can (hook NULL: it always can).
 	const char *(*card_problem)(void);
 	// The built-in disks (builtin NULL: none, no I): whether name is one,
-	// and writing them, those on the card already only if replace.
+	// and writing them, also over those on the card already.
 	bool (*builtin)(const char *name);
-	drives_installed_t (*install)(bool replace, uint8_t *buf, drives_step_t step, void *ctx);
+	drives_installed_t (*install)(uint8_t *buf, drives_step_t step, void *ctx);
 	// Formatting the card (card NULL: no F): "SDHC, 7.4 GB, as FAT32", say,
 	// into text, false if there is none; and doing it, leaving the card
 	// mounted and the drives empty, step told how far it is. False: it failed.
@@ -86,7 +86,6 @@ typedef struct {
 	char name[DRIVES_NAME_MAX + 1]; // a set's or a disk's (new) name, for the work on it
 	unsigned disk;       // the disk selected (index into images)
 	drives_format_t new_format; // the new disk's
-	bool replace;        // drivepanel_install: also the disks on the card
 	bool restart;        // the disks changed under the machine: restart it
 	const char *message;
 	char message_buf[76]; // what the last change did
@@ -133,6 +132,9 @@ void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progre
 // Both read the
 // panel again as it now is (choices not mounted yet are lost) and set
 // p->restart when disks the machine may be using were replaced or are gone.
+// Installing replaces the built-in disks that are there: the caller asks
+// first if there are any.
+bool drivepanel_has_builtin(const drivepanel_t *p);
 void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress);
 void drivepanel_format(drivepanel_t *p, const drivepanel_progress_t *progress);
 

@@ -24,6 +24,7 @@ One page each for:
 
 Each page says what it should look like.
 
-To get the latest TERMTEST onto a card that already has the disk, delete
-`Z80TESTS` and install the [built-in disks](../drives.md#the-built-in-disks)
-again (see [After a firmware update](../new-card.md#after-a-firmware-update)).
+To get the latest TERMTEST onto a card that already has the disk, install
+the [built-in disks](../drives.md#the-built-in-disks) again: that replaces
+every one of them, so read [After a firmware
+update](../new-card.md#after-a-firmware-update) first.

@@ -730,52 +730,49 @@ panel) or the shell's menu (the TRS-80's `model4_fields[]`, D, M, K, P, N,
 W, C; gfxtest's M). It names the widget and tab that take it, its store
 section and key (section 2c), the ticket that builds it, and its state:
 
-- **done:** built in bios-ui and shown by keyview (o62.2.1-o62.2.6; the
-  tour is `test/harness/keyview-tour.txt`). Saved for real by keyview
-  (o62.7.2: its record in the spare pair), and on the boards some hooks
-  only keep the value until o62.9 (named in the row).
-- **keyview:** a platform row still to build; keyview will show it (a
-  demo use, a dummy card or slots where it has none of its own).
-- **machine:** the machine's own: built with its firmware's move (o62.5
-  the terminal, o62.8 the TRS-80 and gfxtest), never in keyview.
+- **done:** built in bios-ui, in the firmwares named (or, without a name,
+  in every firmware), and saved in the shared record.
+
+Every row is done (2026-12-18). The tours show every tab and sub-pane:
+`test/harness/keyview-tour.txt`, `terminal-tour.txt` and `trs80-tour.txt`.
+"Today" is the old SET-UP and menus, both gone.
 
 A row with no ticket would be a setting lost in the move: there are none.
-Updated as each ticket lands.
 
 ### Platform: Display (DISPLAY `8001`)
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Display mode | V Display; TRS-80 V (no 720x400: `display_without`); gfxtest M (its own, below) | Display, Display; shown at once, kept by a key | 01 | o62.2.1 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Colors | V Colors; TRS-80 V | Display, Display | 02 | o62.2.1 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Palette | V Palette (the TRS-80 has none) | Display, Display | 03 | o62.2.1 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Blank after | V Blank after; TRS-80 V | Display, Display | 04 | o62.2.1 | done; on the boards since o62.9 (`src/system/bios_board.c`); the terminal: moved (o62.5.1, SET-UP's B) |
-| Status line | main row (shown, hidden, debug, debug usb, debug serial); TRS-80 V (no usb/serial) | Display, Display: the debug lines the board offers (`bios_board_t.status_debug`) | 05 | o62.2.1, fixes | done; on the boards since o62.9 (debug lines: the program's); the terminal: moved (o62.5.1, SET-UP's B) |
+| Display mode | V Display; TRS-80 V (no 720x400: `display_without`); gfxtest M (its own, below) | Display, Display; shown at once, kept by a key | 01 | o62.2.1 | done; the terminal (o62.5.1) |
+| Colors | V Colors; TRS-80 V | Display, Display | 02 | o62.2.1 | done; the terminal (o62.5.1) |
+| Palette | V Palette (the TRS-80 has none) | Display, Display | 03 | o62.2.1 | done; the terminal (o62.5.1) |
+| Blank after | V Blank after; TRS-80 V | Display, Display | 04 | o62.2.1 | done; on the boards since o62.9 (`src/system/bios_board.c`); the terminal (o62.5.1) |
+| Status line | main row (shown, hidden, debug, debug usb, debug serial); TRS-80 V (no usb/serial) | Display, Display: the debug lines the board offers (`bios_board_t.status_debug`) | 05 | o62.2.1, fixes | done; on the boards since o62.9 (debug lines: the program's); the terminal (o62.5.1) |
 | Display before | `display_was`, no row (older firmware's records) | none: dropped | - | o62.7 | dropped with the old record; the terminal's start-up question gone (o62.5.1) |
 
 ### Platform: Clock and Sound (CLOCK `8002`, SOUND `8003`)
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Date, Time | C Date, Time (the TRS-80 has none) | Clock, Clock & Sound; Main's Date and Time read only | not stored: the RTC's | o62.2.2 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| RTC chip kept by | C (its note) | Clock: Kept by; Main's RTC | - | o62.2.2, .2.5 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Status line clock | C | Clock | CLOCK 01 | o62.2.2 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Seconds | C | Clock | CLOCK 02 | o62.2.2 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Date (before the time) | C | Clock | CLOCK 03 | o62.2.2 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Bell | C (the TRS-80 has none) | Sound, Clock & Sound (boards with a DAC) | SOUND 01 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done, with its chime (`src/sound/chiptune.c`); the terminal: moved (o62.5.1) |
-| Sound DAC | C | Sound | SOUND 03 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
-| Stereo | C | Sound | SOUND 04 | o62.2.3 | done; the terminal: moved (o62.5.1, SET-UP's B) |
+| Date, Time | C Date, Time (the TRS-80 has none) | Clock, Clock & Sound; Main's Date and Time read only | not stored: the RTC's | o62.2.2 | done; the terminal (o62.5.1) |
+| RTC chip kept by | C (its note) | Clock: Kept by; Main's RTC | - | o62.2.2, .2.5 | done; the terminal (o62.5.1) |
+| Status line clock | C | Clock | CLOCK 01 | o62.2.2 | done; the terminal (o62.5.1) |
+| Seconds | C | Clock | CLOCK 02 | o62.2.2 | done; the terminal (o62.5.1) |
+| Date (before the time) | C | Clock | CLOCK 03 | o62.2.2 | done; the terminal (o62.5.1) |
+| Bell | C (the TRS-80 has none) | Sound, Clock & Sound (boards with a DAC) | SOUND 01 | o62.2.3 | done; the terminal (o62.5.1) |
+| Sound chip | C | Sound | SOUND 02 | o62.2.3 | done, with its chime (`src/sound/chiptune.c`); the terminal (o62.5.1) |
+| Sound DAC | C | Sound | SOUND 03 | o62.2.3 | done; the terminal (o62.5.1) |
+| Stereo | C | Sound | SOUND 04 | o62.2.3 | done; the terminal (o62.5.1) |
 
 ### Platform: Diagnostics, Hardware, Firmware, Exit (DIAG `8005`)
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| USB log | main row (the TRS-80 has none) | Diagnostics, Diagnostics | DIAG 02 | o62.2.4 | done; on the boards since o62.9 (`src/system/bios_board.c`); the terminal: moved (o62.5.1, SET-UP's B) |
-| Hardware list | H; the start screens | Hardware, Diagnostics (Hardware found); Main's summary | - | o62.2.5 | done (board rows; a machine's rows with its move); the terminal: moved (o62.5.1, SET-UP's B) |
+| USB log | main row (the TRS-80 has none) | Diagnostics, Diagnostics | DIAG 02 | o62.2.4 | done; on the boards since o62.9 (`src/system/bios_board.c`); the terminal (o62.5.1) |
+| Hardware list | H; the start screens | Hardware, Diagnostics (Hardware found); Main's summary | - | o62.2.5 | done (the board's rows and the machine's); the terminal (o62.5.1) |
 | Firmware update | U (SET-UP, the shell's menu and start screen) | Firmware, Exit (Update the firmware) | - | o62.2.6 | done; the only place (o62.12.6: the start screens' B opens set-up) |
 | Save, discard, defaults | F10/S, Esc, (none) | the frame: F10, Esc, F9; Exit's rows | - | o62.1 | done |
-| Restart | R | Exit (Restart the board) | - | o62.1 | done; the terminal: moved (o62.5.1, SET-UP's B) |
+| Restart | R | Exit (Restart the board) | - | o62.1 | done; the terminal (o62.5.1) |
 | Clear all saved settings | none | Exit | erases pairs 0-3 | o62.1; o62.7 (the erase) | done (o62.7.4: every pair erased) |
 
 ### Platform: the Line (LINE `8004`)
@@ -799,43 +796,43 @@ Updated as each ticket lands.
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Drives: mount, make, rename, delete | D (both firmwares) | Storage | DRIVES.CFG | o62.4.1 | done (keyview's demo drives) |
-| Install built-in disks, format the card | D's I and format | Storage's actions | - | o62.4.1; o62.5, o62.8 (each firmware's disks) | keyview |
-| ROM slots, files, copy from a stick | TRS-80 M (the CP/M machine has none) | Storage: ROM slots (no address editing yet) | ROMS.CFG | o62.4.2 | done (keyview's demo slots) |
-| Drive sets (save, remove, pick) with ROM lines | D's sets (drives only) | Storage: Set | SETS/*.SET | o62.4.3 | done (keyview) |
+| Drives: mount, make, rename, delete | D (both firmwares) | Storage | DRIVES.CFG | o62.4.1 | done (keyview, the terminal, the TRS-80) |
+| Install built-in disks, format the card | D's I and format | Storage's actions | - | o62.4.1; o62.5, o62.8 (each firmware's disks) | done (keyview, the terminal, the TRS-80) |
+| ROM slots, files, copy from a stick | TRS-80 M (the CP/M machine has none) | Storage: ROM slots (no address editing yet) | ROMS.CFG | o62.4.2 | done (keyview, the TRS-80) |
+| Drive sets (save, remove, pick) with ROM lines | D's sets (drives only) | Storage: Set | SETS/*.SET | o62.4.3 | done (keyview, the terminal, the TRS-80) |
 
 ### The terminal's machine (Z80_CPM `C001`): o62.5
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Mode (terminal, CP/M) | main row | CP/M, Machine | 01 | o62.5 | machine |
-| Z80 speed | main row | CP/M, Machine | 02 | o62.5 | machine |
-| Columns | V Columns | Terminal, Machine (fixed by a mode with 80 only) | 03 | o62.5 | machine |
-| Backspace sends | main row | Terminal | 04 | o62.5 | machine |
-| Local echo | main row | Terminal | 05 | o62.5 | machine |
-| New line (LNM) | main row | Terminal | 06 | o62.5 | machine |
-| Terminal type | main row | Terminal | 07 | o62.5 | machine |
-| Character set | main row | Terminal | 08 | o62.5 | machine |
+| Mode (terminal, CP/M) | main row | CP/M, Machine | 01 | o62.5 | done |
+| Z80 speed | main row | CP/M, Machine | 02 | o62.5 | done |
+| Columns | V Columns | Terminal, Machine (fixed by a mode with 80 only) | 03 | o62.5 | done |
+| Backspace sends | main row | Terminal | 04 | o62.5 | done |
+| Local echo | main row | Terminal | 05 | o62.5 | done |
+| New line (LNM) | main row | Terminal | 06 | o62.5 | done |
+| Terminal type | main row | Terminal | 07 | o62.5 | done |
+| Character set | main row | Terminal | 08 | o62.5 | done |
 | Telnet | N Telnet | Line: the terminal use's own rows | 0A | o62.5.3 | done |
 | Protocol | N Protocol | Line: the use's own rows (the call window's default) | 0B | o62.5.3 | done |
 | Telnet terminal type | N Terminal type | Line: the use's own rows (the call window's default) | 0C | o62.5.3 | done |
 | Host, Call (F11 dials) | N Host, Call; F11 in terminal mode | Line: the use's own rows (Host to call, the default); F11's call window (a `bios_dialog_open` over the terminal: Host, Protocol, SSH login, Terminal type, Connect; the call and Hang up; never saved) | 0D | o62.5.3 | done |
 | SSH user, password | N (WIFI_MODEM) | Line: the use's own rows; the call window | 0E, 0F | o62.5.3 | done |
 | Demo | T | Exit (the terminal's) | - | o62.5.5 | done (F12 opens the frame: SET-UP's page is gone) |
-| Reset the machine | W; F11 in CP/M mode | CP/M, Machine | - | o62.5 | machine |
-| HWINFO's machine rows (Z80 memory, drives, sound chip, printer, modem) | H | Hardware: the machine's rows | - | o62.5 | machine |
+| Reset the machine | W; F11 in CP/M mode | CP/M, Machine | - | o62.5 | done |
+| HWINFO's machine rows (Z80 memory, drives, sound chip, printer, modem) | H | Hardware: the machine's rows | - | o62.5 | done |
 
 ### The TRS-80's machine (TRS80_M4 `C002`) and gfxtest (GFXTEST `C004`): o62.8
 
 | Setting | Today | Widget, tab | Key | Ticket | State |
 |---|---|---|---|---|---|
-| Picture | V | TRS-80, Machine | 01 | o62.8 | machine |
-| Z80 speed | V | TRS-80, Machine | 02 | o62.8 | machine |
-| Its copies of Display, Colors, Status line, Blank after | V (its own record) | the platform's Display: one value for every firmware | DISPLAY | o62.7, o62.8 | machine (the copies go) |
+| Picture | V | TRS-80, Machine | 01 | o62.8 | done |
+| Z80 speed | V | TRS-80, Machine | 02 | o62.8 | done |
+| Its copies of Display, Colors, Status line, Blank after | V (its own record) | the platform's Display: one value for every firmware | DISPLAY | o62.7, o62.8 | done (o62.8.1): the copies are gone |
 | Serial port use (RS-232, printer) | P (its own record) | the Line: Use | 03 | o62.8.4 | done; P and N gone with it. Its old record was read once for it until o62.12.4, which dropped that: the use starts at RS-232 |
 | Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | done (o62.12.5): `bios_page`, the shell's `shell_page_t` over set-up |
-| Reset, cold boot | W, C; F11 | TRS-80, Machine | - | o62.8 | machine |
-| Clock, Palette, sound, USB log, debug lines, hardware list | none (missing today, section 1b) | the platform's widgets | - | o62.8 | gained by taking them |
+| Reset, cold boot | W, C; F11 | TRS-80, Machine | - | o62.8 | done |
+| Clock, Palette, sound, USB log, debug lines, hardware list | none (missing today, section 1b) | the platform's widgets | - | o62.8 | done (o62.8.5): gained by taking them |
 | gfxtest's video mode | M (kept by a key, its GFXT record) | the platform's Display: M and F1-F6 only try a mode, until a restart | DISPLAY 01 | o62.11 | done: GFXTEST is written empty; the GFXT record is not read |
 
 ## 3. The frame (all firmwares)
@@ -991,6 +988,8 @@ cold code in the firmware: `*libdvt_bios_ui.a:*` in the ld patterns).
   Machine tab.
 
 ## 6. Steps (beads under o62), glass back (user, 2026-12-15)
+
+All done, 2026-12-18; kept as the record of how.
 
 Every common piece of hardware is set up in the test bed, keyview, before
 any other firmware moves (user, 2026-12-15). keyview's F10 writes its

@@ -14,8 +14,8 @@ Sources: `src/video/` (the output, the modes, core 1's scanlines),
 
 | Display | Timing | Pixel clock | Text |
 |---|---|---|---|
-| **1024x600** (the default) | 60 Hz, reduced blanking (CVT-RB, 1184 x 619) | 44 MHz | 80 columns of Terminus 12x24 (960 pixels wide, centered); 132 columns of misc-fixed 6x12 in 7-pixel cells, each glyph row on two scanlines (924 pixels, centered) |
-| **800x600** | 60 Hz (VESA's, with a 44-pixel front porch) | 40 MHz | 80 columns of Terminus 10x20 across the full width; 132 columns of 6x12 in 6-pixel cells (792 pixels, centered) |
+| **1024x600** | 60 Hz, reduced blanking (CVT-RB, 1184 x 619) | 44 MHz | 80 columns of Terminus 12x24 (960 pixels wide, centered); 132 columns of misc-fixed 6x12 in 7-pixel cells, each glyph row on two scanlines (924 pixels, centered) |
+| **800x600** (the default) | 60 Hz (VESA's, with a 44-pixel front porch) | 40 MHz | 80 columns of Terminus 10x20 across the full width; 132 columns of 6x12 in 6-pixel cells (792 pixels, centered) |
 | **720x576** | 50 Hz (CEA-861, 576p) | 27 MHz | 80 columns of Terminus 8x16 in 9-pixel cells, 23-line rows |
 | **720x480** | 59.94 Hz (CEA-861, 480p) | 27 MHz | the same in 19-line rows |
 | **720x400** | 70 Hz (VGA text) | 28.3 MHz | the same in 16-line rows |
@@ -28,9 +28,9 @@ suits monitors that do not take 1024x600.
 
 **1024x600 can disturb 2.4 GHz WiFi.** Its signal is known to interfere
 with 2.4 GHz WiFi near the board and the cable, and there is little the
-firmware can do about it. The [WiFi modem](wifi-modem.md)'s modules are
-2.4 GHz ones: on a board with a modem, or near other 2.4 GHz WiFi, choose
-800x600.
+firmware can do about it, so 800x600 is the default. The [WiFi modem](wifi-modem.md)'s modules are
+2.4 GHz ones: on a board with a modem, or near other 2.4 GHz WiFi, stay
+with 800x600.
 
 The four smaller ones are what PCs sent, and what video capture devices
 take: many of those refuse 1024x600, or show it only sometimes, as it is
@@ -69,10 +69,10 @@ the output to it, without a restart, and asks whether to keep it:
 - A firmware may not offer every mode: the TRS-80 has no 720x400, and uses
   720x480 when another firmware set it.
 
-A board with nothing saved starts in 800x600, the safer mode with WiFi. A
-terminal updated from a version before set-up keeps the mode it had saved
-(1024x600 by default then, or the build's `-DDVI_MODE`; see
-[Building from source](../hacking/building.md)) until set-up saves one.
+A board with nothing saved starts in 800x600, the safer mode with WiFi (or
+the build's `-DDVI_MODE`; see
+[Building from source](../hacking/building.md)), and opens set-up. Settings
+saved by v0.20.3 or before are not read: such a board starts as a new one.
 
 ## Graphics for machines
 

@@ -82,6 +82,13 @@ shot tour-line
 key right
 expect "Modem                    [managed]"
 expect "WiFi network"
+key down 2
+key return
+expect "Join the network"
+expect "Update its firmware"
+shot tour-line-network
+key esc
+key home
 key down 3
 key right
 expect "IPP sends"
@@ -161,8 +168,6 @@ shot tour-firmware
 key esc
 expect "Update the firmware"
 
-# Out, without the Line's changes
+# Out: the Line is as it was, so there is no question
 key esc
-expect "Save the changes?"
-key n
 absent "keyview set-up"

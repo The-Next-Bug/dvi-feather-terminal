@@ -41,7 +41,7 @@ bool status_shown(void) {
 }
 
 // The clock at the right end (bd 1ls.6.3), as the Status line clock,
-// Seconds and Date settings choose (SET-UP's Clock panel, bd 1ls.6.5):
+// Seconds and Date settings choose (set-up's Clock & Sound tab, bd 1ls.6.5):
 // shown once the time is real (the RTC's, or set since start-up), a space
 // either side, the colons on for the first half of each second, in step
 // with the RTC's 1 Hz output while it ticks. Only its cells are redrawn as
@@ -416,7 +416,7 @@ void draw_cpm_status(void) {
 	const char *modem = modem_glue_notice();
 	snprintf(text, sizeof text, "%s%s%s CP/M |", modem ? " " : "", modem ? modem : "", modem ? " |" : "");
 	unsigned letter_col[DRIVES];
-	// The drives' letters, "-" for an empty one; SET-UP's Drives panel
+	// The drives' letters, "-" for an empty one; set-up's Storage tab
 	// shows what is mounted.
 	size_t n = strlen(text);
 	for (unsigned d = 0; d < DRIVES && n + 2 < sizeof text; ++d) {

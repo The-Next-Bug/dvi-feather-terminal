@@ -55,15 +55,15 @@ static const struct {
 	{"GAMES", "LDOS", "GAMES"},
 };
 
-// The sets written, each where it is not on the card yet (or replace).
-static void write_sets(bool replace, drives_installed_t *done) {
+// The sets written, each where it is not on the card yet.
+static void write_sets(drives_installed_t *done) {
 	romslot_choice_t choices[ROMSLOTS_MAX];
 	romslots_defaults(choices);
 	snprintf(choices[0].file, sizeof choices[0].file, "MODEL4.ROM");
 	choices[0].on = true;
 	for (unsigned i = 0; i < sizeof sets / sizeof sets[0]; ++i) {
 		char images[DRIVES][DRIVES_NAME_MAX + 1] = {{0}};
-		if (!replace && drives_set_read(sets[i].set, images)) {
+		if (drives_set_read(sets[i].set, images)) {
 			continue;
 		}
 		memset(images, 0, sizeof images);
@@ -77,9 +77,9 @@ static void write_sets(bool replace, drives_installed_t *done) {
 	}
 }
 
-static drives_installed_t install(bool replace, uint8_t *buf, drives_step_t step, void *ctx) {
-	drives_installed_t done = diskimg_install_all(trs80_disks_list, trs80_disks_count, replace, buf, step, ctx);
-	write_sets(replace, &done);
+static drives_installed_t install(uint8_t *buf, drives_step_t step, void *ctx) {
+	drives_installed_t done = diskimg_install_all(trs80_disks_list, trs80_disks_count, buf, step, ctx);
+	write_sets(&done);
 	if (drives_mount_defaults()) {
 		drives_save_config();
 	}

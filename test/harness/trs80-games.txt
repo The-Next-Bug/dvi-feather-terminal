@@ -20,7 +20,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 3 disks written, 0 already there"
+expect "Installed: 3 disks written"
 key esc
 # The set GAMES Install wrote: LDOS in drive 0 instead of LS-DOS, GAMES in
 # drive 1; F11 resets the machine

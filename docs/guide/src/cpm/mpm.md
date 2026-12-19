@@ -2,7 +2,7 @@
 
 MP/M II, Digital Research's multi-user, multitasking CP/M, is built in:
 mount `MPM1` on A: and `MPM2` on B: in the
-[Storage tab](../platform/setup.md#the-storage-tab) (**F12**, **B**) (or pick the `MPM`
+[Storage tab](../platform/setup.md#the-storage-tab) (**F12**; or pick the `MPM`
 [drive set](drives.md#drive-sets)) and boot. MP/M starts straight away:
 `MPM1` holds its loader on the system tracks. Its prompt has the user
 number in front of the drive (`0A>`). Mount `CPM22` on A: again to go
@@ -11,10 +11,10 @@ back.
 ## The system
 
 - Two consoles: the screen and keyboard are console 0, the serial port
-  (the terminal UART, at SET-UP's speed) is console 1. Connect a terminal
+  (the terminal UART, at set-up's speed) is console 1. Connect a terminal
   there and press Return for its own prompt. Both run programs at the same
   time. Console 1 starts in user 1 (`1A>`); `USER 0` gets it to the files
-  in user 0, such as the tools on `MPM2`. With SET-UP's
+  in user 0, such as the tools on `MPM2`. With set-up's
   [Printer](printing.md) on, the serial port is the printer's, and
   console 1 gets nothing.
 - Each running program gets a memory segment of its own. The firmware's

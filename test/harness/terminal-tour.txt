@@ -1,0 +1,133 @@
+# A tour of the terminal's set-up (bd o62.5.8): every tab and sub-pane, its
+# rows and a picture of each, on the frankless, which has every part. What
+# the rows do is tested by terminal.txt, -line and -storage, the platform's
+# by keyview*.txt. Leaves without saving.
+machine terminal
+board frankless
+card
+
+# Nothing saved on a new board: set-up opens first
+expect "No settings saved yet"
+expect "DVI Terminal set-up"
+
+# Main
+expect " Main "
+expect "Firmware"
+expect "Date and time"
+expect "CPU"
+expect "RTC"
+shot terminal-tour-main
+
+# Display
+key tab
+expect "Display mode"
+expect "Colors"
+expect "Palette"
+expect "Blank after"
+expect "Status line"
+shot terminal-tour-display
+
+# Clock & Sound
+key tab
+expect " Clock & Sound "
+expect "Date"
+expect "Kept by"
+expect "Status line clock"
+expect "Seconds"
+expect "Bell"
+expect "Sound chip"
+expect "Sound DAC"
+expect "Stereo"
+shot terminal-tour-clock
+
+# Line: the host's rows on the WiFi modem, and its network
+key tab
+expect " Line "
+expect "Use                      [the terminal's host]"
+expect "Telnet                   [off]"
+key right
+expect "Host to call"
+expect "Protocol"
+expect "Telnet terminal type"
+shot terminal-tour-line
+key down 2
+key return
+expect "Join the network"
+expect "Reset the modem"
+expect "Modem defaults"
+expect "Update its firmware"
+shot terminal-tour-network
+key esc
+key home
+key left
+expect "Mode                     [serial port]"
+
+# Storage: the CP/M machine's drives, in terminal mode too; it has no ROMs
+key tab
+expect " Storage "
+expect "Set                      [no sets]"
+expect "Drive A                  [none]"
+expect "Drive H                  [none]"
+absent "ROMs from a USB stick"
+shot terminal-tour-storage
+key end
+key return
+expect "Install the built-in disks"
+expect "Format the card"
+expect "Look at the card again"
+shot terminal-tour-card
+key esc
+key up
+key return
+expect "Rename to"
+expect "Delete it"
+expect "New blank disk"
+absent "Write protection"
+shot terminal-tour-disks
+key esc
+
+# Machine: the mode, the Z80's speed and the terminal's own
+key tab
+expect "Mode "
+expect "Z80 speed"
+expect "Columns"
+expect "Terminal type"
+expect "Character set"
+expect "Backspace sends"
+expect "Local echo"
+expect "New line (LNM)"
+absent "Reset the machine"
+shot terminal-tour-machine
+
+# Diagnostics, and the hardware found
+key tab
+expect " Diagnostics "
+expect "USB log"
+shot terminal-tour-diag
+key down
+key return
+expect "Board"
+shot terminal-tour-hardware
+key esc
+
+# Exit, the firmware update's sub-pane, and the demo
+key tab
+expect "Save changes and exit"
+expect "Discard changes and exit"
+expect "Load defaults"
+expect "Restart the board"
+expect "Clear all saved settings"
+expect "Update the firmware"
+expect "Show the demo screen"
+shot terminal-tour-exit
+key end
+key up
+key return
+expect "Firmware update"
+shot terminal-tour-firmware
+key esc
+
+# Nothing was changed: it closes without a question
+key esc
+absent "DVI Terminal set-up"
+expect "DVI Feather Terminal on the host"

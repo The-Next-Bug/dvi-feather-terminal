@@ -49,7 +49,7 @@ its 5 V supply, and it checks the file before it writes anything. See
 At power-on the startup logo shows for 10 seconds, with the build on the
 status line (monitors take a few seconds to show a new signal); a key or
 the first byte from the host ends it early. Then the terminal starts with
-the default settings: 1024x600, 80 columns, VT100, 115200 8N1 on the
+the default settings: 800x600, 80 columns, VT100, 115200 8N1 on the
 serial port, no flow control.
 
 The settings are kept in flash across power-offs and firmware updates.

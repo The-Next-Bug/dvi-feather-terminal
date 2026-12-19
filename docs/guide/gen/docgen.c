@@ -35,6 +35,7 @@
 #include "term.h"
 #include "bios_widgets.h"
 #include "terminal_bios.h"
+#include "w_storage.h"
 
 #define TERM_ROWS (SCREEN_ROWS - 1)
 #define STATUS_ROW (SCREEN_ROWS - 1)
@@ -339,6 +340,20 @@ static void shot_card(void) {
 	cpmboot_init(&boot_config, 0);
 	cpm_status();
 	write_ppm("card-ready.ppm", true);
+
+	// The Storage tab with them in the drives, and The card asking before it
+	// replaces them.
+	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .cpm = true, .calls = &calls});
+	bios_storage_init(&program, NULL);
+	open_bios();
+	to_tab(BIOS_TAB_STORAGE);
+	bios_draw(&bios);
+	write_ppm("terminal-setup-storage.ppm", false);
+	static const char to_install[] = "\x1b[F\r\x1b[H\r"; // End: The card; Home: its first action
+	for (const char *c = to_install; *c; ++c) {
+		bios_input(&bios, (uint8_t)*c, 0);
+	}
+	write_ppm("terminal-setup-card.ppm", false);
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_free();

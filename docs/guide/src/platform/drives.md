@@ -53,8 +53,15 @@ What is done to the disks is done at once and stays, saved or not.
 
 **The card >** says what was found (**SD card**), and has:
 
-- **Install the built-in disks**: the machine's own disks put on the card;
-  those on the card already are kept.
+- **Install the built-in disks**: the machine's own disks put on the card,
+  as this firmware has them. **Built-in disks that are on the card already
+  are replaced, and everything saved on them is lost**: files, settings
+  patched into programs, high scores. When there are any it asks first
+  (**Y**; anything else leaves the card alone), and the machine starts again
+  when set-up closes. Keep your own files on [disks of your
+  own](#the-disks-on-the-card), or copy them to one before. Only disks with a
+  built-in disk's name are replaced: your other disks, the drive sets and a
+  machine's ROM files stay as they are, and only missing ones are written.
 - **Format the card**: see [below](#formatting-the-card).
 - **Look at the card again**: after a card was put in or changed. It may be
   another card, with other disks under the running system, so the machine

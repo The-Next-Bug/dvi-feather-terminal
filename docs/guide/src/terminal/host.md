@@ -35,7 +35,7 @@ applied when set-up saves, in both modes (in CP/M mode it covers the Z80's
 second serial port). Without it, at 115200 baud the terminal keeps up with
 ordinary output, but a long burst that scrolls the whole screen can
 overrun it: the 2 KB receive buffer fills and characters go missing. And
-nothing stops the host while SET-UP is open.
+nothing stops the host while set-up is open.
 
 **RTS/CTS** (hardware):
 
@@ -68,7 +68,7 @@ other off.
 terminal as its display: the program's output goes out over the serial
 adapter, and your keystrokes on the PC (and on a USB keyboard on the
 terminal) plus the terminal's replies come back as its input. Ctrl-]
-quits; Ctrl-\ opens SET-UP, and your keys are SET-UP's until F10 (save and
+quits; Ctrl-\ opens set-up, and your keys are set-up's until F10 (save and
 leave) or Ctrl-\ again, which is also what to press after leaving with Esc.
 
 ```sh

@@ -8,7 +8,7 @@ countdown, to read it all, and starts it again; any other key boots at once.
 
 ![The start screen](../images/generated/card-ready.png)
 
-**F12** opens SET-UP there as everywhere: its **B** opens set-up, whose
+**F12** opens set-up there as everywhere; its
 [Storage tab](../platform/setup.md#the-storage-tab) has the disks and the card. When
 set-up closes the start screen has the drives as they are now, and its 3
 seconds begin again.
@@ -17,9 +17,9 @@ With nothing to boot it waits, and says what to do:
 
 | It says | Then |
 |---|---|
-| `No SD card` | best switch off and put one in. Put in with the power on, it is found by **Look at the card again** (**F12**, **B**, the Storage tab's **The card >**) |
+| `No SD card` | best switch off and put one in. Put in with the power on, it is found by **Look at the card again** (**F12**, the Storage tab's **The card >**) |
 | `The SD card cannot be read` | it answers, but with errors: switch off and put it in again |
-| `No FAT file system on the card` | **Format the card** [formats it](new-card.md#2-format-it-if-needed) (**F12**, **B**, the Storage tab's **The card >**) |
+| `No FAT file system on the card` | **Format the card** [formats it](new-card.md#2-format-it-if-needed) (**F12**, the Storage tab's **The card >**) |
 | `No disks on the card` | **Install the built-in disks** there [installs the built-in ones](drives.md#the-built-in-disks) |
 | `No disk in drive A` | the Storage tab's Drive A row [mounts one](drives.md#mounting) |
 
@@ -49,10 +49,10 @@ know stop the machine. The screen stays as it was, with the reason under it:
 
 ```
 *** System halted
-    F11 resets the machine, F12 is SET-UP
+    F11 resets the machine, F12 opens set-up
 ```
 
-Taking its disks away resets it when set-up closes: formatting the card, or
+Taking its disks away resets it when set-up closes: replacing the built-in
+disks, formatting the card, or
 having the Storage tab look at the card again, which may be another one.
-SET-UP and set-up otherwise only hold the machine, which goes on when they
-close.
+Set-up otherwise only holds the machine, which goes on when it closes.

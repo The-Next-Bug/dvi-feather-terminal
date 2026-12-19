@@ -7,8 +7,8 @@ YM2149 sound board use the same ports; see
 [Z80 I/O ports](reference/ports.md#the-ay-3-8910-d8h-d0h).
 
 Its level (**Sound chip**, off or 1-10), where its channels are heard
-(**Stereo**) and whether there is a DAC at all are in SET-UP's Clock and
-sound panel ([Bell and sound](../terminal/sound.md#settings)); with no DAC
+(**Stereo**) and whether there is a DAC at all are on set-up's Clock &
+Sound tab ([Bell and sound](../terminal/sound.md#settings)); with no DAC
 fitted the chip's ports read FFh, as with no chip.
 
 A program can pick the stereo layout itself through register 10h, which the

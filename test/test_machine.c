@@ -730,8 +730,7 @@ static void card_show(const drivepanel_t *p) {
 
 static const drivepanel_progress_t card_progress = {busy, card_show};
 
-static void panel_install(bool replace) {
-	card_panel.replace = replace;
+static void panel_install(void) {
 	drivepanel_install(&card_panel, &card_progress);
 }
 
@@ -746,7 +745,7 @@ static void test_start_format(void) {
 	machine_init(&host_platform);
 	start_screen(0);
 	CHECK(boot_has("RAM, 64 MB, no FAT file system on it"));
-	CHECK(boot_has("No FAT file system on the card: F12, B: Storage, The card formats it"));
+	CHECK(boot_has("No FAT file system on the card: F12, Storage, The card formats it"));
 	CHECK(!cpmboot_poll('\r', 0) && !cpmboot_poll(CPMBOOT_NO_KEY, CPMBOOT_WAIT_MS)); // nothing to boot
 	CHECK_EQ(screen_len, 0);
 	drivepanel_t *p = &card_panel;
@@ -770,11 +769,11 @@ static void test_start_format(void) {
 	CHECK_EQ(p->n_images, 0);
 	cpmboot_show(5000); // SET-UP closes
 	CHECK(boot_has("RAM, 64 MB, FAT16"));
-	CHECK(boot_has("No disks on the card: F12, B: Storage, The card installs the built-in ones"));
+	CHECK(boot_has("No disks on the card: F12, Storage, The card installs the built-in ones"));
 
 	// Formatted again with disks on it: they are gone, and so is drive A
 	// and what ran from it.
-	panel_install(false); // none there: nothing to replace
+	panel_install(); // none there: nothing to replace
 	CHECK(drives_name(0) != NULL);
 	cpmboot_show(6000);
 	CHECK(boot_has("A: CPM22, B: Z80TESTS") && boot_has("Booting from A: CPM22 in 3 s"));
@@ -785,8 +784,8 @@ static void test_start_format(void) {
 	CHECK(!fat_file_exists("/DISKS80/CPM22.DSK"));
 	clear_screen();
 	cpmboot_stopped("The card or its disks changed");
-	CHECK(strstr(screen, "*** The card or its disks changed\r\n    No disks on the card: F12, B: Storage, The card") != NULL);
-	CHECK(strstr(screen, "F11 resets the machine, F12 is SET-UP\r\n") != NULL);
+	CHECK(strstr(screen, "*** The card or its disks changed\r\n    No disks on the card: F12, Storage, The card") != NULL);
+	CHECK(strstr(screen, "F11 resets the machine, F12 opens set-up\r\n") != NULL);
 	CHECK(lines_fit());
 }
 
@@ -818,7 +817,7 @@ static void test_start_late_card(void) {
 	drivepanel_look_again(&card_panel);
 	CHECK(panel_says(&card_panel, "SD card: RAM, 64 MB, FAT32"));
 	cpmboot_show(5000);
-	CHECK(boot_has("RAM, 64 MB, FAT32") && boot_has("No disks on the card: F12, B: Storage, The card"));
+	CHECK(boot_has("RAM, 64 MB, FAT32") && boot_has("No disks on the card: F12, Storage, The card"));
 
 	// One that answers but cannot be read is not to be formatted.
 	drives_unmount_all();
@@ -849,15 +848,15 @@ static void test_start_fresh_card(void) {
 	machine_init(&host_platform);
 	start_screen(0);
 	CHECK(boot_has("RAM, 64 MB, FAT32"));
-	CHECK(boot_has("No disks on the card: F12, B: Storage, The card installs the built-in ones"));
+	CHECK(boot_has("No disks on the card: F12, Storage, The card installs the built-in ones"));
 
 	clear_screen();
 	busies = 0;
 	drivepanel_open(&card_panel, &cpm_drivepanel);
 	CHECK_EQ(card_panel.n_images, 0);
 	shows = 0;
-	panel_install(false);
-	CHECK(panel_says(&card_panel, "Installed: 11 disks written, 0 already there")); // with WSTEMP
+	panel_install();
+	CHECK(panel_says(&card_panel, "Installed: 11 disks written")); // with WSTEMP
 	CHECK(!card_panel.restart);
 	CHECK(card_panel.choice[0] >= 0 && card_panel.choice[0] == card_panel.mounted[0]);
 	CHECK(shows > 100);
@@ -901,7 +900,7 @@ static void test_start_fresh_card(void) {
 	uint8_t *held = scratch_acquire();
 	CHECK(held != NULL);
 	CHECK(scratch_acquire() == NULL);
-	panel_install(false);
+	panel_install();
 	CHECK(panel_says(&card_panel, "Not installed: busy"));
 	scratch_release(held);
 
@@ -973,22 +972,32 @@ static void test_start_fresh_card(void) {
 	CHECK(panel_says(&card_panel, "SD card: RAM, 64 MB, FAT32"));
 	CHECK(drives_name(2) && strcmp(drives_name(2), "EMPTY") == 0);
 
-	// Install again, not replacing: only what is missing is added.
+	// Install again: what was written on a built-in disk is gone, a missing
+	// one is back, a disk of the user's own is kept. A changed starter set is
+	// kept as it is, a removed one written again.
 	drivepanel_open(&card_panel, &cpm_drivepanel);
+	CHECK(drivepanel_has_builtin(&card_panel));
+	FIL disk;
+	UINT got;
+	uint8_t byte = 0x5a;
+	CHECK_EQ(f_open(&disk, "/DISKS80/EMPTY.DSK", FA_READ | FA_WRITE), FR_OK);
+	CHECK(f_write(&disk, &byte, 1, &got) == FR_OK && f_close(&disk) == FR_OK);
+	CHECK_EQ(f_open(&disk, "/DISKS80/MINE.DSK", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+	CHECK(f_write(&disk, &byte, 1, &got) == FR_OK && f_close(&disk) == FR_OK);
 	CHECK_EQ(f_unlink("/DISKS80/F83.DSK"), FR_OK);
-	panel_install(false);
-	CHECK(panel_says(&card_panel, "Installed: 1 disk written, 9 already there"));
-	CHECK(!card_panel.restart);
-
-	// A changed or removed starter set: kept as it is, or written again,
-	// even when the disks are replaced.
 	CHECK(drives_set_read("CPM3", images));
 	strcpy(images[2], "EMPTY");
 	CHECK(drives_set_write("CPM3", images));
 	CHECK(drives_set_remove("CPM22"));
-	panel_install(true);
-	CHECK(panel_says(&card_panel, "Installed: 10 disks written, 0 already there"));
+	panel_install();
+	CHECK(panel_says(&card_panel, "Installed: 10 disks written"));
 	CHECK(card_panel.restart); // what ran has other disks under it
+	CHECK(fat_file_exists("/DISKS80/F83.DSK"));
+	CHECK_EQ(f_open(&disk, "/DISKS80/EMPTY.DSK", FA_READ), FR_OK);
+	CHECK(f_read(&disk, &byte, 1, &got) == FR_OK && byte == 0xe5 && f_close(&disk) == FR_OK);
+	CHECK_EQ(f_open(&disk, "/DISKS80/MINE.DSK", FA_READ), FR_OK);
+	CHECK(f_size(&disk) == 1 && f_read(&disk, &byte, 1, &got) == FR_OK && byte == 0x5a && f_close(&disk) == FR_OK);
+	CHECK_EQ(f_unlink("/DISKS80/MINE.DSK"), FR_OK);
 	CHECK(drives_name(0) && strcmp(drives_name(0), "CPM22") == 0); // mounted again
 	CHECK(drives_set_read("CPM22", images));
 	CHECK(drives_set_read("CPM3", images));
@@ -1043,14 +1052,14 @@ static void test_start_boot(void) {
 	boot_config.crash = "PANIC test";
 	cpmboot_show(0);
 	boot_config.crash = NULL;
-	CHECK(boot_has("No disk in drive A: F12, B: Storage mounts one") && boot_has("The last run ended with: PANIC test"));
+	CHECK(boot_has("No disk in drive A: F12, Storage mounts one") && boot_has("The last run ended with: PANIC test"));
 	clear_screen();
 	cpmboot_stopped("System halted");
-	CHECK(strstr(screen, "*** System halted\r\n    No disk in drive A: F12, B: Storage mounts one\r\n    F11 resets") != NULL);
+	CHECK(strstr(screen, "*** System halted\r\n    No disk in drive A: F12, Storage mounts one\r\n    F11 resets") != NULL);
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
 	clear_screen();
 	cpmboot_stopped("System halted");
-	CHECK(strstr(screen, "*** System halted\r\n    F11 resets the machine, F12 is SET-UP\r\n") != NULL);
+	CHECK(strstr(screen, "*** System halted\r\n    F11 resets the machine, F12 opens set-up\r\n") != NULL);
 }
 
 static void write_file(const char *path, const char *text) {
@@ -3201,7 +3210,7 @@ static void test_ramdisk(void) {
 	unsigned n_before = drives_list(before, DRIVES_LIST_MAX);
 	start_screen(0);
 	drivepanel_open(&card_panel, &cpm_drivepanel);
-	panel_install(false);
+	panel_install();
 	char images[DRIVES][DRIVES_NAME_MAX + 1];
 	CHECK(drives_set_read("WS4", images));
 	CHECK(strcmp(images[2], "WS4") == 0 && strcmp(images[7], "RAMDISK") == 0);

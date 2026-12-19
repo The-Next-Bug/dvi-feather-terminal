@@ -2,7 +2,7 @@
 #define SCRATCH_H
 
 // One scratch buffer for the jobs that need a few KB now and then and never
-// run together (bd 3of): the Drives panel's disk image installs (the LZ
+// run together (bd 3of): the Storage tab's disk image installs (the LZ
 // window), blank disks and card formatting, the firmware update (a UF2 block while checking and
 // staging, a flash sector's copy while committing), and a save of the
 // settings store's record (settings_store.c). Portable C.

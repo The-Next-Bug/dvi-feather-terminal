@@ -48,11 +48,13 @@ diskimg_result_t diskimg_install(const diskimg_t *img, bool overwrite, uint8_t *
 // Whether name is one of the n disks of list.
 bool diskimg_has(const diskimg_t *list, unsigned n, const char *name);
 
-// Install all of them, as a program's I in the mount panel: those on the card
-// already only if replace (a mounted one is closed meanwhile). buf is
-// LZ_WORK bytes of scratch; step, if not NULL, is called after every chunk
-// written. Files beside the disks are not counted, unless they fail.
-drives_installed_t diskimg_install_all(const diskimg_t *list, unsigned n, bool replace, uint8_t *buf,
-	drives_step_t step, void *ctx);
+// Install all of them, as set-up's Storage tab does (its "The card"): the
+// disks on the card already are replaced, what was saved on them lost (user,
+// 2026-12-18; a mounted one is closed meanwhile). Files beside the disks (a
+// machine's ROMs) are the user's once there: only missing ones are written,
+// and they are not counted, unless they fail. buf is LZ_WORK bytes of
+// scratch; step, if not NULL, is called after every chunk written.
+drives_installed_t diskimg_install_all(const diskimg_t *list, unsigned n, uint8_t *buf, drives_step_t step,
+	void *ctx);
 
 #endif

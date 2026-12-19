@@ -6,11 +6,10 @@ FAT16 or FAT32: the board only uses [files and directories of its
 own](../platform/storage.md#the-sd-card).
 
 Everything here is on [set-up's Storage
-tab](../platform/setup.md#the-storage-tab) (**F12**, then **B**, then Tab to
-Storage), in terminal mode too: the disks can be installed and put in the
+tab](../platform/setup.md#the-storage-tab) (**F12**, then Tab to Storage), in terminal mode too: the disks can be installed and put in the
 drives before the machine first starts. To start it, set **Mode** to *CP/M
-machine* on [set-up's Machine tab](../terminal/setup.md#the-machine-tab) (F12,
-then B) and press F10, and the board restarts into the [start
+machine* on [set-up's Machine tab](../terminal/setup.md#the-machine-tab)
+and press F10, and the board restarts into the [start
 screen](start.md).
 
 ## 1. Look at the card
@@ -31,8 +30,7 @@ power is better off](start.md)). The start screen's `SD card` line says what was
 
 **Formatting erases everything on the card**, not only the CP/M disks.
 
-1. Press **F12** for SET-UP, then **B** for set-up, and Tab to its
-   **Storage** tab.
+1. Press **F12** for set-up and Tab to its **Storage** tab.
 2. Go down to **The card >** and press Return. Its **SD card** row shows
    what was found: check that it is the card you mean.
 3. Select **Format the card** and press Return, then **Y**. **N** leaves
@@ -47,10 +45,11 @@ card](../platform/drives.md#formatting-the-card) has the details of the format.
 The firmware carries CP/M 2.2, CP/M 3, MP/M II, F83 Forth, WordStar and
 their tools as [disk images](drives.md#the-built-in-disks).
 
-1. On the Storage tab's **The card >** (**F12**, **B**, Tab to Storage),
+1. On the Storage tab's **The card >** (**F12**, Tab to Storage),
    select **Install the built-in disks** and press Return. Set-up shows the
    disk it is writing and how far it is; leave the card in and the power on
-   until it says `Installed`.
+   until it says `Installed`. (A card that has some of them already: they
+   would be [replaced](#after-a-firmware-update), so it asks first.)
 2. Press **F10** to leave set-up. The start screen now shows `CPM22` on A:
    and `Z80TESTS` on B:.
 3. CP/M 2.2 boots after 3 seconds, or at a key; P holds it.
@@ -71,7 +70,7 @@ Installing also writes a [drive set](drives.md#drive-sets) for each system:
 | `MPM` | [MP/M II](mpm.md) |
 | `WS4` | [WordStar 4](wordstar.md) under CP/M 3 |
 
-1. **F12**, **B**, then Tab to the **Storage** tab; its first row is Set.
+1. **F12**, then Tab to the **Storage** tab; its first row is Set.
 2. Left or Right until the set you want shows, and Return to mount it.
 3. Go to the **Machine** tab, select **Reset the machine** and press
    Return, then **F10**: the machine boots the set when set-up closes.
@@ -79,8 +78,9 @@ Installing also writes a [drive set](drives.md#drive-sets) for each system:
 
 ## A disk of your own
 
-Keep your files on your own disks rather than on the built-in ones, which
-a later install may replace:
+Keep your files on your own disks, not on the built-in ones:
+[installing the built-in disks](#after-a-firmware-update) again replaces
+those, with all that is on them.
 
 1. On the Storage tab go down to **Disks on the card >** and press Return.
 2. Pick the format on **Blank disk's format** with Left and Right.
@@ -93,19 +93,21 @@ a later install may replace:
 ## After a firmware update
 
 Updating the firmware does not touch the card: the disks on it stay as
-they were installed. **Install the built-in disks** writes only those
-that are missing: those on the card already are kept, with your changes.
+they were installed. To get the new firmware's versions, **Install the
+built-in disks** again.
 
-To get the new firmware's version of a disk, delete it on **Disks on the
-card >** (**Disk**, then **Delete it** and **Y**), then **Install the
-built-in disks** again. Changes to it, and files you saved on it, are lost:
-copy anything you want to keep to a disk of your own first. A drive it was
-in is left empty: installing puts `CPM22` and `Z80TESTS` back into A: and
-B: when those are empty, and other disks are picked again on the drive
-rows. Then reset the machine (**Reset the machine** on the Machine tab, or
-**F11**).
+**Warning: this replaces every [built-in disk](drives.md#the-built-in-disks)
+on the card. Files you saved on one, and changes you made to it, are lost.**
+Copy anything you want to keep to [a disk of your own](#a-disk-of-your-own)
+first, or rename the disk (**Disks on the card >**, **Rename to**): under
+another name it stays as it is. Set-up asks before it replaces anything; only
+**Y** goes on.
 
-Drive sets that are already there are never replaced.
+![Set-up asking before it replaces the built-in disks](../images/generated/terminal-setup-card.png)
+
+Disks in a drive are put back in it, new, and the machine starts again when
+set-up closes. Disks of your own, `WSTEMP` and drive sets that are already
+there are never replaced.
 
 ## If it does not work
 

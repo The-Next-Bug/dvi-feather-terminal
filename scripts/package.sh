@@ -125,8 +125,8 @@ elif [[ "${REQUIRE_ZIMODEM:-0}" == 1 ]]; then
 else
   echo "warning: no WiFi modem firmware in $zim (scripts/build-zimodem.sh): no modem/ in the ZIP" >&2
 fi
-# The XH-C3F's (bd xir.17.12.4): its ZIMODEM.ZMI for the terminal's Modem
-# panel (bd xir.17.12.6), the merged image for esptool.
+# The XH-C3F's (bd xir.17.12.4): its ZIMODEM.ZMI for set-up's WiFi
+# network page (bd xir.17.12.6), the merged image for esptool.
 zc3="$BUILD_DIR/zimodem-xhc3f"
 modem_c3=
 if [[ -f "$zc3/zimodem-xhc3f.bin" && -f "$zc3/ZIMODEM.ZMI" ]]; then

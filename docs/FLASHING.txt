@@ -27,8 +27,8 @@ longer supported.
 
    picotool also works: picotool load -x <target>/FIRMWARE.UF2
 
-3. Connect a DVI/HDMI monitor. The display runs at 1024x600 60 Hz; SET-UP
-   (F12) switches it to 800x600 (Display), and asks to keep the new mode
+3. Connect a DVI/HDMI monitor. The display starts at 800x600 60 Hz; set-up
+   (F12) has other modes (its Display tab), and asks to keep a new one
    (without a key in 20 s, or after a power cycle, it goes back).
    The logo shows for 10 seconds, with the build id on the bottom line,
    then the terminal starts (at once if data arrives on the serial port,
@@ -43,16 +43,19 @@ longer supported.
    is plugged into the USB port. Up to three USB hubs. See the guide,
    "Keyboard".
 
-5. Optional Z80 CP/M machine: in SET-UP (F12) set Mode to "CP/M machine"
-   and save; the board restarts as a CP/M computer. Wire an SPI microSD
+5. Optional Z80 CP/M machine: in set-up (F12) set Mode, on its Machine tab,
+   to "CP/M machine" and save (F10); the board restarts as a CP/M computer. Wire an SPI microSD
    adapter (on the Pico 2: GP4 MISO, GP5 CS, GP6 SCK, GP7 MOSI, 3V3 and
-   GND) with a FAT32 card; F12, D, I installs the built-in disks.
+   GND) with a FAT32 card; in set-up, the Storage tab's The card, Install the
+   built-in disks puts them on it. Done again, after an update say, that
+   REPLACES the built-in disks on the card: what you saved on them is lost
+   (it asks first), so keep your files on disks of your own.
    See the guide, "The Z80 CP/M machine".
 
 6. Later updates without a PC connection: copy the UF2 to the root of the
    SD card or a USB stick (<target>/FIRMWARE.UF2 in this ZIP, under the
-   same name), and press U in SET-UP (F12, either mode; with the file on
-   both, S or U picks one). It checks the file, asks,
+   same name), and choose Update the firmware on set-up's Exit tab (F12,
+   either mode; with the file on both it asks which). It checks the file, asks,
    writes it beside the running firmware, then installs it and restarts;
    do not power off while it says so. If the power fails then, the board
    does not start: flash it again as in steps 1-2 (the boot ROM's BOOTSEL

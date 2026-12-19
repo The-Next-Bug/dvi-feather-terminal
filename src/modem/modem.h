@@ -108,7 +108,7 @@ typedef struct {
 	char line[MODEM_LINE_MAX + 1];
 	size_t len;
 	char info[MODEM_LINE_MAX + 1]; // the last line that was not OK/ERROR/the echo
-	// What the start-up learned, for the Modem panel, HWINFO and the status line.
+	// What the start-up learned, for set-up, HWINFO and the status line.
 	char rom[MODEM_ROM_MAX + 1];         // the ROM's reset cause and boot mode
 	char version[MODEM_VERSION_MAX + 1]; // ATI4
 	char ssid[MODEM_SSID_MAX + 1];       // ATI9: the network it is set to

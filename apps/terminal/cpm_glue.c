@@ -141,7 +141,7 @@ cpmboot_config_t cpm_start = {
 	.write = cpm_write,
 };
 
-// F11, or SET-UP's W: reset the machine and boot from drive A, as the reset
+// F11, or set-up's Reset the machine: reset the machine and boot from drive A, as the reset
 // button of a real one would; with no disk in A, the start screen instead.
 // The terminal is reset too (colors, modes, margins, a stuck escape
 // sequence) and goes back to the SET-UP width, so a program that left it

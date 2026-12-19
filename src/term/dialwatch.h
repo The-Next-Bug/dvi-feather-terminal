@@ -1,7 +1,7 @@
 #ifndef DIALWATCH_H
 #define DIALWATCH_H
 
-// How a dial from the Telnet panel ended (bd xir.17.12.9): the Zimodem's
+// How a dial from the call window ended (bd xir.17.12.9): the Zimodem's
 // result line after ATD/ATDS, read from the modem's bytes until the call
 // is up. CONNECT: up; NO CARRIER, ERROR, NO DIALTONE, BUSY, NO ANSWER (or
 // their numbers, ATV0): failed. Only until then: a host's text in the call

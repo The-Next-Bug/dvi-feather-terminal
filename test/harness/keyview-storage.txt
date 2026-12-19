@@ -32,7 +32,8 @@ expect "The Model 4's ROM        [MODEL4.ROM] missing"
 expect "A second ROM             [off]"
 shot keyview-storage
 
-# The card: Install copies the TRS-80's ROM and writes the default sets
+# The card: Install copies the TRS-80's ROM and writes the default sets; with
+# LDOS and LSDOS there already it asks first
 key up
 key return
 expect "The card"
@@ -40,6 +41,8 @@ expect "SD card"
 expect "  SDHC/SDXC, simulated, as FAT12/16"
 expect "Install the built-in disks"
 key return
+expect "Replace the built-in disks? What was saved on them is lost. Y / N"
+key y
 expect "Installed: 1 disk written"
 shot keyview-storage-card
 key down
@@ -64,7 +67,7 @@ key right
 expect "Set                      [LSDOS] *"
 expect "Drive 0                  [LSDOS] *"
 key return
-expect "Done."
+expect "Done"
 expect "Set                      [LSDOS]"
 expect "Drive 0                  [LSDOS]"
 absent "] *"
