@@ -2,6 +2,13 @@
 // Specification's SPI mode: CMD0 into SPI mode, CMD8 for v2 cards, ACMD41
 // until ready, CMD58 for the addressing, then CMD17 per block read, CMD24
 // for a single block written and CMD25 for several.
+//
+// A CMD25 stays open after the write that started it: the next write goes on
+// in it where it follows in sequence, however little it brings (bd dlu: an
+// install writes 1 KB at a time, and cards slow to a crawl on megabytes of
+// small write commands). Anything else ends it first (stream_end): another
+// command, and FatFs's CTRL_SYNC, with which every closed or synced file
+// ends. So the card has what was written once FatFs says so, as before.
 
 #include "sdcard.h"
 
@@ -40,6 +47,12 @@
 static sdcard_type_t type;
 static uint32_t blocks;
 static bool pins_ready;
+
+static struct {
+	bool open;   // a CMD25 waits for more blocks, the card selected
+	LBA_t next;  // the sector its next block is for
+	bool failed; // its end failed: the next write or sync says so
+} stream;
 
 sdcard_type_t sdcard_type(void) {
 	return type;
@@ -165,6 +178,28 @@ static uint32_t read_capacity(void) {
 	return n;
 }
 
+// End the open CMD25, if any: the card is busy while it finishes.
+static void stream_end(void) {
+	if (!stream.open) {
+		return;
+	}
+	stream.open = false;
+	const bool ready = wait_ready(500); // it may be busy after a block it refused
+	xfer(TOKEN_STOP);
+	xfer(0xff);
+	if (!wait_ready(500) || !ready) {
+		stream.failed = true;
+	}
+	deselect();
+}
+
+// Whether a stream's end failed since this was last asked.
+static bool stream_failed(void) {
+	const bool failed = stream.failed;
+	stream.failed = false;
+	return failed;
+}
+
 static sdcard_type_t try_init(void) {
 	spi_set_baudrate(SD_SPI, INIT_HZ);
 	// At least 74 clocks with CS high put the card in its native mode,
@@ -238,6 +273,17 @@ static sdcard_type_t card_init(void) {
 	sdcard_type_t t = try_init();
 	if (t == SDCARD_NONE && !time_reached(until)) {
 		busy_wait_ms(20);
+		// Restarted in the middle of a CMD25, the board finds a card that
+		// takes commands for data: the rest of a block, and the stop token.
+		// Any other card sees no command in it.
+		gpio_put(BOARD_SD_CS_PIN, 0);
+		for (int i = 0; i < BLOCK + 8; ++i) {
+			xfer(0xff);
+		}
+		xfer(TOKEN_STOP);
+		xfer(0xff);
+		wait_ready(250);
+		deselect();
 		t = try_init();
 	}
 	return t;
@@ -254,6 +300,8 @@ DSTATUS sdcard_disk_status(void) {
 }
 
 DSTATUS sdcard_disk_initialize(void) {
+	stream_end();
+	stream.failed = false; // another card, perhaps
 	type = card_init();
 	blocks = type != SDCARD_NONE ? read_capacity() : 0;
 	return sdcard_disk_status();
@@ -263,6 +311,7 @@ DRESULT sdcard_disk_read(BYTE *buff, LBA_t sector, UINT count) {
 	if (type == SDCARD_NONE) {
 		return RES_NOTRDY;
 	}
+	stream_end();
 	for (; count; --count, ++sector, buff += BLOCK) {
 		bool ok = command(CMD17, address(sector)) == 0 && read_data(buff, BLOCK, 200);
 		deselect();
@@ -288,22 +337,31 @@ DRESULT sdcard_disk_write(const BYTE *buff, LBA_t sector, UINT count) {
 	if (type == SDCARD_NONE) {
 		return RES_NOTRDY;
 	}
-	bool ok = false;
-	if (count == 1) {
-		ok = command(CMD24, address(sector)) == 0 && write_block(TOKEN_START, buff);
-	} else if (command(CMD25, address(sector)) == 0) {
-		ok = true;
-		for (; ok && count; --count, buff += BLOCK) {
-			ok = write_block(TOKEN_START_MULTI, buff);
+	if (!stream.open || sector != stream.next) {
+		stream_end();
+		if (stream_failed()) {
+			return RES_ERROR;
 		}
-		// The stop token ends the transfer, also after a rejected block;
-		// the card is busy again while it finishes.
-		xfer(TOKEN_STOP);
-		xfer(0xff);
-		ok = wait_ready(500) && ok;
+		if (count == 1) {
+			const bool ok = command(CMD24, address(sector)) == 0 && write_block(TOKEN_START, buff);
+			deselect();
+			return ok ? RES_OK : RES_ERROR;
+		}
+		if (command(CMD25, address(sector)) != 0) {
+			deselect();
+			return RES_ERROR;
+		}
+		stream.open = true;
 	}
-	deselect();
-	return ok ? RES_OK : RES_ERROR;
+	stream.next = sector + count;
+	for (; count; --count, buff += BLOCK) {
+		if (!write_block(TOKEN_START_MULTI, buff)) {
+			stream_end(); // the stop token is due after a rejected block too
+			stream.failed = false;
+			return RES_ERROR;
+		}
+	}
+	return RES_OK;
 }
 
 DRESULT sdcard_disk_ioctl(BYTE cmd, void *buff) {
@@ -312,10 +370,11 @@ DRESULT sdcard_disk_ioctl(BYTE cmd, void *buff) {
 	}
 	switch (cmd) {
 	case CTRL_SYNC: {
-		// Writes finish before disk_write returns; just wait out the card.
+		// Writes have finished but for an open CMD25; then wait out the card.
+		stream_end();
 		bool ok = select_card();
 		deselect();
-		return ok ? RES_OK : RES_ERROR;
+		return !stream_failed() && ok ? RES_OK : RES_ERROR;
 	}
 	case GET_SECTOR_COUNT:
 		*(LBA_t *)buff = blocks;

@@ -2,7 +2,8 @@
 #define SDCARD_H
 
 // microSD card on SPI for FatFs (drive 0's disk I/O, through diskio.c): SD v1 (SDSC) and v2 (SDSC/SDHC/SDXC) cards in SPI mode,
-// polled, 512-byte blocks (written several at a time).
+// polled, 512-byte blocks. Writes of several blocks that follow each other go
+// to the card as one, ended by the next read, other write or CTRL_SYNC.
 //
 // Pins: the board header's BOARD_SD_* (boards/; on the Pico 2 with the DVI
 // Sock SPI0: GP4 MISO (card DO), GP5 CS, GP6 SCK, GP7 MOSI (card DI));

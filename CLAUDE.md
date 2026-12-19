@@ -191,9 +191,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `apps/hstx_test/`. package.sh
   packages the terminal (with the guide and the source) and, in a ZIP of
   its own (binaries, licenses, `docs/TRS80.txt`), the TRS-80.
-- FatFs is the `fatfs` target (`lib/fatfs.cmake`, R0.15a vendored; its
+- FatFs is the `fatfs` target (`lib/fatfs.cmake`, R0.16 with its patches 1 and 2, vendored; its
   `ffconf.h` has CRLF line endings: edit it byte-wise). Host tests use
   `test/diskio_ram.c` for volumes 0 (SD) and 1 (USB stick).
+  `sdcard.c` keeps a CMD25 open while writes follow in sequence (bd dlu);
+  every other access must end it first (`stream_end`; `test_sdcard`).
 - `lib/`: pico-sdk, tinyusb (pinned upstream master 719252a00, newer than
   the SDK's: our RP2350 host fixes went in as #4458), zimodem (the user's
   fork, branch frankless-build), c-ports and trs80-diagnosticrom (GPL-2.0)

@@ -277,6 +277,10 @@ target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)
 # Its own sparse disk (any card size) as drive 0.
 unit_test(sdformat dvt_disks)
+# The SD card's driver, the pico-sdk's part of it made up (sdstub): the test
+# includes sdcard.c, and is FatFs's disk 0.
+unit_test(sdcard fatfs)
+target_include_directories(test_sdcard PRIVATE ${CMAKE_CURRENT_LIST_DIR}/sdstub ${SRC}/storage)
 # The converter of TRS-80 disk images (tools/trs80disk.py).
 add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
 # DIAG4P.ROM's bytes (bd v0z.1): the vendored bin, the hex beside it, and
