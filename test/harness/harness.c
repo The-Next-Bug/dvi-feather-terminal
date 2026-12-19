@@ -1178,7 +1178,7 @@ static bool do_type(char **words, unsigned n) {
 // text's bytes: \e is Escape, \r, \n, \a and \\ as in C. False if one is not
 // known.
 #define BYTES_MAX 512 // a line at most
-static bool unescape(const char *text, uint8_t bytes[BYTES_MAX], size_t *len) {
+static bool unescape(const char *command, const char *text, uint8_t bytes[BYTES_MAX], size_t *len) {
 	static const char names[] = "erna\\", codes[] = "\x1b\r\n\a\\";
 	*len = 0;
 	for (const char *c = text; *c; ++c) {
@@ -1188,7 +1188,7 @@ static bool unescape(const char *text, uint8_t bytes[BYTES_MAX], size_t *len) {
 		}
 		const char *name = *++c ? strchr(names, *c) : NULL;
 		if (!name) {
-			return fail("\\ is followed by one of %s", names);
+			return fail("%s: \\ is followed by one of %s", command, names);
 		}
 		bytes[(*len)++] = (uint8_t)codes[name - names];
 	}
@@ -1202,7 +1202,7 @@ static bool do_send(char **words, unsigned n) {
 	if (!machine->program) {
 		return fail("send: %s has no host", machine->name);
 	}
-	if (!unescape(words[0], bytes, &len)) {
+	if (!unescape("send", words[0], bytes, &len)) {
 		return false;
 	}
 	machine->program->host(bytes, len);
@@ -1387,7 +1387,7 @@ static bool do_printed(char **words, unsigned n) {
 	(void)n;
 	uint8_t want[BYTES_MAX];
 	size_t len;
-	if (!unescape(words[0], want, &len)) {
+	if (!unescape("printed", words[0], want, &len)) {
 		return false;
 	}
 	const bool same = printer_len == len && memcmp(printer_got, want, len) == 0;
