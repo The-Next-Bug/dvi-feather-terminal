@@ -19,10 +19,12 @@
 #include "simcore.h"
 #include "simio.h"
 #include "simport.h"
+#include "speaker.h"
 #include "wd1793.h"
 
 static uint32_t set_khz; // the user's, TRS80_SPEED_OWN: the program's
 static const trs80_printer_t *printer; // NULL: none
+static speaker_t *speaker; // NULL: none
 
 #define FRAME_NS 16666667u // 60 Hz, as the American machines
 
@@ -327,6 +329,20 @@ static void printer_out(BYTE data) {
 	}
 }
 
+void trs80_set_speaker(speaker_t *s) {
+	speaker = s;
+}
+
+static void speaker_set(bool up) {
+	if (speaker) {
+		speaker_level(speaker, trs80_time_ns(), up ? SPEAKER_ONE : 0);
+	}
+}
+
+static void speaker_out(BYTE data) {
+	speaker_set(data & 1);
+}
+
 // The cassette's bits, 7 and 0: nothing on it.
 static BYTE cassette_in(void) {
 	return m.mode & MODE_READ;
@@ -367,6 +383,7 @@ out_func_t *const port_out[256] = {
 	[0x89] = crtc_data_out,
 	[0x8a] = crtc_address_out,
 	[0x8b] = crtc_data_out,
+	X4(0x90, speaker_out),
 	X4(0xe0, int_out),
 	X4(0xe4, nmi_out),
 	[0xe8] = trs80_uart_reset_out,
@@ -407,6 +424,7 @@ void trs80_reset(void) {
 	trs80_memory_reset();
 	wd1793_reset(&disk_board);
 	trs80_uart_reset();
+	speaker_set(false);
 }
 
 void trs80_cold_boot(void) {
@@ -432,4 +450,7 @@ void trs80_start(const trs80_config_t *config) {
 
 void trs80_run(uint32_t max_us) {
 	(void)runner_run(&m.runner, max_us);
+	if (speaker) {
+		speaker_advance(speaker, m.runner.time_ns);
+	}
 }

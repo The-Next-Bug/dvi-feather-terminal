@@ -78,7 +78,7 @@ add_custom_target(trs80_romset DEPENDS
 add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
-target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)
+target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_sound dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)
 dvt_compile_options(dvt_trs80)
 
 # The built-in disks, compressed (src/disks/diskimg.h): LDOS and LS-DOS, as

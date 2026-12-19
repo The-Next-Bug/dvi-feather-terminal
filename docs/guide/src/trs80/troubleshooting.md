@@ -34,8 +34,9 @@ times the key repeat with loops. Set it to 12 MHz or less
 **Games run too fast.** They time themselves with loops: set the Z80 speed
 to the program's choice.
 
-**No sound.** The Model 4's speaker is not emulated yet
-([What it does not have](overview.md#what-it-does-not-have-yet)).
+**No sound.** It needs a board with a DAC, and set-up's Clock & Sound tab to
+have it fitted and the Sound chip's level above 0. Games that play through
+the cassette output (the Model III had no speaker) are silent.
 
 **No picture after changing the Display setting.** Wait 20 seconds: it
 goes back to the mode before. A capture card may refuse 1024x600, which is

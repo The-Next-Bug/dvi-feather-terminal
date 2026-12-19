@@ -28,7 +28,8 @@ static const bios_field_t fields[] = {
 		.choice = &levels, .help = "The bell's level, 2 dB a step: a new one rings it. 3 is safe in headphones."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Sound chip", .offset = AT(chip), .key = BIOS_SOUND_CHIP,
 		.flags = BIOS_LIVE, .choice = &levels,
-		.help = "The AY-3-8910's level, for a machine that has one: a new one plays a few notes on it."},
+		.help = "The machine's own sound: the AY-3-8910's level, or the TRS-80's speaker's. A new one plays "
+			"a few notes."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Sound DAC", .offset = AT(dac), .key = BIOS_SOUND_DAC, .flags = BIOS_LIVE,
 		.choice = &fitted,
 		.help = "Whether the board's I2S DAC is fitted. Not fitted: no sound at all, and no sound chip "

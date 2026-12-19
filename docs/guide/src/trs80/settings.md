@@ -26,7 +26,7 @@ leaves it as it is, **F10** saves.
 |---|---|
 | Main | the firmware, its version and board; the date and time; the hardware found |
 | Display | the [display mode](../platform/displays.md#changing-the-display-mode) (without a picture, just wait: the one before comes back), the colors, the palette, blank after, the status line: shown, hidden, or debug |
-| Clock & Sound | the date and time, and the status line's clock. The sound's rows are not shown: the TRS-80 makes no sound yet (they stay as another firmware set them) |
+| Clock & Sound | the date and time, and the status line's clock. On a board with a DAC, the sound's rows: **Sound chip** is the level of the TRS-80's speaker (and of the terminal's sound chip: the rows are the board's); the bell and the stereo layout do not matter to the TRS-80 |
 | Line | the serial line, the WiFi modem and the printer, and the line's use: the [RS-232 port or the printer](serial.md#the-line-tab) |
 | Storage | the drives, the ROM and sets of them, and the disks on the card ([Disks](disks.md)) |
 | Machine | the Model 4's own, below |

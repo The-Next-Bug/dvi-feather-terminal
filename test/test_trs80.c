@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "speaker.h"
 #include "test.h"
 #include "trs80_internal.h"
 #include "trs80_typing.h"
@@ -710,6 +711,47 @@ static void test_printer(void) {
 	CHECK_EQ(ram[0x9100], 0x30);
 }
 
+// Port 90h, bit 0: a tone of the program's, at its pitch; silent after a
+// reset (bd k3o.7).
+static void test_speaker(void) {
+	static speaker_t speaker;
+	static int32_t heard[32000];
+	speaker_init(&speaker);
+	trs80_set_speaker(&speaker);
+	// Each half 13 x 78 + 11 + 7 + 7 + 12 - 5 = 1046 T: 969 Hz at 2.02752 MHz.
+	BOOT(
+		0x3e, 0x00,       // LD A,0
+		0xd3, 0x90,       // 0002: OUT (90),A
+		0xee, 0x01,       // XOR 1
+		0x06, 0x4e,       // LD B,78
+		0x10, 0xfe,       // DJNZ
+		0x18, 0xf6);      // JR 0002
+	unsigned n = 0, rises = 0;
+	for (unsigned i = 0; i < 1000; ++i) {
+		run_ms(1);
+		speaker_render(&speaker, heard + n, 32);
+		n += 32;
+	}
+	int32_t most = 0;
+	for (unsigned i = n / 2 + 1; i < n; ++i) { // half a second
+		rises += heard[i - 1] < 0 && heard[i] >= 0;
+		most = heard[i] > most ? heard[i] : most;
+	}
+	CHECK(rises >= 482 && rises <= 487);
+	CHECK(most > SPEAKER_ONE / 3 && most < SPEAKER_ONE);
+	CHECK_EQ(speaker.dropped, 0);
+	// Another port, another program: the reset's level stays.
+	BOOT(0x3e, 0x01, 0xd3, 0x93, 0x76); // LD A,1; OUT (93),A; HALT
+	run_ms(1);
+	CHECK_EQ(speaker.level, SPEAKER_ONE);
+	rom[0] = 0x76; // HALT at once
+	trs80_reset();
+	CHECK_EQ(speaker.level, 0);
+	run_ms(1);
+	CHECK_EQ(speaker.level, 0);
+	trs80_set_speaker(NULL);
+}
+
 // ---- the real ROM
 
 static bool load_rom(void) {
@@ -804,6 +846,7 @@ int main(void) {
 	RUN(test_serial_echo);
 	RUN(test_serial_interrupts);
 	RUN(test_printer);
+	RUN(test_speaker);
 	RUN(test_rom_to_ready);
 	return tests_done();
 }

@@ -86,4 +86,5 @@ Moved from `CLAUDE.md`, which says when to read this.
   loop and that IRQ (same core, no locks); about 20 ms are kept, corrected
   by a sample now and then. Feed `speaker_advance` the runner's `time_ns`
   after each `runner_run`, not `runner_time` (free running that is ahead of
-  the events still to come).
+  the events still to come). Its users: demobox, and the TRS-80's port 90h
+  (bd k3o.7; not the cassette output: user, 2026-12-15).
