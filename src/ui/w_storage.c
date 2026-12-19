@@ -19,6 +19,7 @@ enum {
 	ID_SET = 1,
 	ID_DRIVE = 0x10,   // + the drive
 	ID_ROM = 0x20,     // + the slot
+	ID_ROM_MATCH = 0x28, // + the slot: which known ROM its file is, under it
 	ID_SAVE_SET = 0x30,
 	ID_SAVE_SET_YES, // the new set's name is taken: saved over it
 	ID_SET_SAVE_YES, // the set in use saved again, as now picked
@@ -56,7 +57,12 @@ static struct {
 	bool has_roms;
 	romslot_choice_t roms[ROMSLOTS_MAX];  // picked
 	romslot_choice_t saved[ROMSLOTS_MAX]; // in ROMS.CFG
-	rom_file_t files[FILES_MAX];          // the ROM files on the card
+	// Which ROM each slot's pick is, and the pick it was looked up for: that
+	// reads the whole file, too slow for every time the row is drawn. NULL:
+	// to be looked up.
+	const char *match[ROMSLOTS_MAX];
+	romslot_choice_t matched[ROMSLOTS_MAX];
+	rom_file_t files[FILES_MAX]; // the ROM files on the card
 	unsigned n_files;
 	rom_file_t stick[FILES_MAX]; // the stick's folder: folders first
 	unsigned n_stick, stick_at;
@@ -82,6 +88,7 @@ static const char *say(bios_t *b, const char *fmt, const char *a, const char *c)
 
 static void read_rom_files(void) {
 	st.n_files = 0;
+	memset(st.match, 0, sizeof st.match); // a file may be another now
 	const romslots_config_t *c = romslots_config();
 	if (c && rom_files(drives_dir(), drives_ext(), c->size, false, st.files, FILES_MAX, &st.n_files) != ROM_OK) {
 		st.n_files = 0;
@@ -439,8 +446,9 @@ static const bios_pane_t card_pane = {.title = "The card", .fields = card_fields
 			"puts the picks in."}
 #define ROM_ROW(i) \
 	{.kind = BIOS_FIELD_LIST, .name = "ROM", .id = ID_ROM + (i), \
-		.help = "Off, none, the slot's own file, or another ROM file on the card, and which ROM it is. A * marks " \
-			"a pick not kept yet: Return (or F10) keeps it, and the machine boots cold with it when set-up closes."}
+		.help = "Off, none, the slot's own file, or another ROM file on the card; under it, which ROM that is. A * " \
+			"marks a pick not kept yet: Return (or F10) keeps it, and the machine boots cold with it when set-up closes."}, \
+	{.kind = BIOS_FIELD_INFO, .name = "", .id = ID_ROM_MATCH + (i), .flags = BIOS_WIDE}
 
 static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_LIST, .name = "Set", .id = ID_SET,
@@ -485,6 +493,11 @@ static bool shown(const bios_t *b, const bios_widget_t *w, const bios_field_t *f
 	}
 	if (f->id >= ID_ROM && f->id < ID_ROM + ROMSLOTS_MAX) {
 		return st.has_roms && f->id - ID_ROM < (int)romslots_config()->n;
+	}
+	if (f->id >= ID_ROM_MATCH && f->id < ID_ROM_MATCH + ROMSLOTS_MAX) {
+		const unsigned slot = (unsigned)(f->id - ID_ROM_MATCH);
+		return st.has_roms && slot < romslots_config()->n && st.roms[slot].on && st.roms[slot].file[0] &&
+			!card_problem();
 	}
 	if (f->pane == &stick_pane) {
 		return st.has_roms;
@@ -538,6 +551,23 @@ static const char *image(int i) {
 	return i >= 0 ? st.dp.images[i] : "none";
 }
 
+// Which ROM a slot's file is, or what is wrong with it: the row under the
+// slot's (a known ROM's name is too long to go beside the file's).
+static const char *rom_match(unsigned slot) {
+	const romslot_choice_t *c = &st.roms[slot];
+	if (!st.match[slot] || memcmp(c, &st.matched[slot], sizeof *c) != 0) {
+		romslot_state_t s;
+		romslots_look(slot, c, &s);
+		st.matched[slot] = *c;
+		st.match[slot] = s.result == ROM_MISSING ? "missing"
+			: s.result == ROM_NO_ROOM            ? "no room"
+			: s.result != ROM_OK                 ? "unreadable"
+			: s.report.rom                       ? s.report.rom->name
+			                                     : "unknown";
+	}
+	return st.match[slot];
+}
+
 static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text, size_t n) {
 	(void)w;
 	text[0] = '\0';
@@ -549,6 +579,8 @@ static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text
 	} else if (id >= ID_ROM && id < ID_ROM + ROMSLOTS_MAX) {
 		const romslot_choice_t *c = &st.roms[id - ID_ROM];
 		snprintf(text, n, "%s", !c->on ? "off" : c->file[0] ? c->file : "none");
+	} else if (id >= ID_ROM_MATCH && id < ID_ROM_MATCH + ROMSLOTS_MAX) {
+		snprintf(text, n, "  %s", rom_match((unsigned)(id - ID_ROM_MATCH)));
 	} else if (id == ID_DISK && st.dp.disk < st.dp.n_images) {
 		snprintf(text, n, "%s", st.dp.images[st.dp.disk]);
 	} else if (id == ID_DISK_FORMAT && st.dp.disk < st.dp.n_images) {
@@ -581,26 +613,6 @@ static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text
 	}
 }
 
-// What a ROM pick comes to, for its note (the value column is narrow at 80
-// columns: a word), a * when it is not kept yet.
-static const char *rom_note(unsigned slot) {
-	static char text[32];
-	const romslot_choice_t *c = &st.roms[slot];
-	const char *picked = memcmp(c, &st.saved[slot], sizeof *c) != 0 ? "*" : "";
-	if (!c->on || !c->file[0]) {
-		return *picked ? picked : NULL;
-	}
-	romslot_state_t s;
-	romslots_look(slot, c, &s);
-	const char *what = s.result == ROM_MISSING ? "missing"
-		: s.result == ROM_NO_ROOM             ? "no room"
-		: s.result != ROM_OK                  ? "unreadable"
-		: s.report.rom                        ? s.report.rom->name
-		                                      : "unknown";
-	snprintf(text, sizeof text, "%s%s", what, picked);
-	return text;
-}
-
 static const char *note(const bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
 	(void)b;
 	(void)w;
@@ -622,7 +634,8 @@ static const char *note(const bios_t *b, const bios_widget_t *w, const bios_fiel
 		return st.dp.choice[d] != st.dp.mounted[d] ? "*" : NULL;
 	}
 	if (f->id >= ID_ROM && f->id < ID_ROM + ROMSLOTS_MAX && st.has_roms) {
-		return rom_note((unsigned)(f->id - ID_ROM));
+		const unsigned slot = (unsigned)(f->id - ID_ROM);
+		return memcmp(&st.roms[slot], &st.saved[slot], sizeof st.roms[slot]) != 0 ? "*" : NULL;
 	}
 	if (f->id == ID_DISK && st.dp.disk < st.dp.n_images) {
 		static char text[24];

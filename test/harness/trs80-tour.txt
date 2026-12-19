@@ -70,6 +70,7 @@ expect "Drive 0                  [none]"
 expect "Drive 1                  [WORK]"
 expect "Drive 3                  [none]"
 expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  Model 4"
 expect "Save as new set"
 shot trs80-tour-storage
 key end

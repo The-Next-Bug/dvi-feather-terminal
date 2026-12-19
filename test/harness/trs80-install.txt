@@ -16,7 +16,8 @@ key b
 # Nothing saved on a new board: set-up says so (bd o62.7.4)
 expect "No settings saved yet"
 key tab 4
-expect "The Model 4's ROM        [MODEL4.ROM] missing"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  missing"
 key end
 key return
 expect "Install the built-in disks"
@@ -34,7 +35,8 @@ run 3000
 expect "Installed: 3 disks written"
 key esc
 expect "Drive 0                  [LSDOS]"
-expect "The Model 4's ROM        [MODEL4.ROM] Model 4"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  Model 4"
 # Esc leaves set-up as it is, and the machine starts
 key esc
 absent "TRS-80 set-up"

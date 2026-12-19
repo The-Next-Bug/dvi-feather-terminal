@@ -33,7 +33,8 @@ absent " M  pick ROM files"
 # stick); its ROM row finds it, and leaving set-up the machine starts
 key b
 key tab 4
-expect "The Model 4's ROM        [MODEL4.ROM] missing"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  missing"
 stick TEST.ROM=ROMS/MODEL4.ROM
 key end
 key up
@@ -46,7 +47,8 @@ key return
 expect "Copied MODEL4.ROM to /TRS80 on the card"
 unplug
 key esc
-expect "The Model 4's ROM        [MODEL4.ROM] unknown"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  unknown"
 key esc
 absent "TRS-80 set-up"
 

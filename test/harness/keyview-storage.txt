@@ -28,7 +28,8 @@ expect "Drive 0                  [LDOS]"
 expect "Drive 1                  [WORK]"
 expect "Drive 2                  [LSDOS]"
 expect "Drive 3                  [none]"
-expect "The Model 4's ROM        [MODEL4.ROM] missing"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  missing"
 expect "A second ROM             [off]"
 shot keyview-storage
 
@@ -51,7 +52,8 @@ expect "Format the card? Everything on it goes. Y / N"
 key n
 absent "Format the card?"
 key esc
-expect "The Model 4's ROM        [MODEL4.ROM] unknown"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  unknown"
 expect "Set                      [none of them]"
 
 # The sets: LDOS picks its disk and the ROM; Return puts it in
@@ -211,9 +213,11 @@ key down
 key down
 key down
 key down
-expect "The Model 4's ROM        [MODEL4.ROM] unknown"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  unknown"
 key right
-expect "The Model 4's ROM        [NEW.ROM] unknown*"
+expect "The Model 4's ROM        [NEW.ROM] *"
+expect "  unknown"
 key return
 expect "Done: the machine boots cold when set-up closes."
 
@@ -272,7 +276,8 @@ expect "Formatted: the built-in disks can be installed now"
 key esc
 expect "Set                      [no sets]"
 expect "Drive 0                  [none]"
-expect "The Model 4's ROM        [MODEL4.ROM] missing"
+expect "The Model 4's ROM        [MODEL4.ROM]"
+expect "  missing"
 key esc
 absent "keyview set-up"
 expect "the machine reset"
