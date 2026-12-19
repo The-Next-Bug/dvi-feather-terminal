@@ -70,3 +70,10 @@ dvi-trs80-<version>.zip (its README.txt; the guide's "The TRS-80 Model 4").
 THIRD-PARTY.md lists the open-source components and data built into the
 firmware (pico-sdk, TinyUSB, z80pack, FatFs, Terminus Font, the CP/M disk
 images) and their licenses; the license texts are in licenses/.
+
+source/ is the source of this release, with the submodules it was built
+with. One of them, source/lib/c-ports, is used by the build only and is not
+in the firmware: Mark Ogden's C ports of Intel's PL/M-80 tools, from
+https://github.com/ogdenpm/c-ports. Its COPYING is the GNU GPL version 2;
+its files say they are "released for academic interest and personal use
+only" (the originals are Intel's).
