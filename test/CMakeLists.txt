@@ -236,6 +236,37 @@ add_dependencies(harness_lib trs80_diag4p)
 add_test(NAME harness_trs80_diag4p
   COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-diag4p.txt ${CMAKE_BINARY_DIR}/harness-out
     ${CMAKE_BINARY_DIR}/trs80-diag4p)
+# The Model 4 ROM set as the firmware builds it (bd v0z.6): the Gen 2,
+# XDROM, XROM and XDROM Diagnostic images under the names the scripts copy,
+# each with the ROMS.CFG that points the ROM slot at it. The src build's
+# trs80_romset target assembles them; the Diagnostic's card name is
+# XDIAG.ROM (8.3; the build's is XDROMDIAG.ROM).
+add_custom_target(trs80_romset_files
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/trs80-romset
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/roms/MODEL4G2.ROM
+    ${CMAKE_BINARY_DIR}/trs80-romset/model4g2.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/roms/XDROM.ROM
+    ${CMAKE_BINARY_DIR}/trs80-romset/xdrom.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/roms/XROM.ROM
+    ${CMAKE_BINARY_DIR}/trs80-romset/xrom.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_BINARY_DIR}/src/trs80/roms/XDROMDIAG.ROM
+    ${CMAKE_BINARY_DIR}/trs80-romset/xdromdiag.rom
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-model4g2.cfg
+    ${CMAKE_BINARY_DIR}/trs80-romset/roms-model4g2.cfg
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-xdrom.cfg
+    ${CMAKE_BINARY_DIR}/trs80-romset/roms-xdrom.cfg
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-xrom.cfg
+    ${CMAKE_BINARY_DIR}/trs80-romset/roms-xrom.cfg
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_LIST_DIR}/harness/roms-xdiag.cfg
+    ${CMAKE_BINARY_DIR}/trs80-romset/roms-xdiag.cfg
+  VERBATIM)
+add_dependencies(trs80_romset_files trs80_romset)
+add_dependencies(harness_lib trs80_romset_files)
+foreach(_t model4g2 xdrom xrom xdiag)
+  add_test(NAME harness_trs80_${_t}
+    COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out
+      ${CMAKE_BINARY_DIR}/trs80-romset)
+endforeach()
 unit_test(romfile dvt_disks)
 target_sources(test_romfile PRIVATE diskio_ram.c)
 unit_test(usbvol dvt_disks)

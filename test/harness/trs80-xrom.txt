@@ -1,0 +1,23 @@
+# The TRS-80 (apps/trs80) with the XROM v3.33 image (bd v0z.6): XROM.ROM
+# from the card, the ROMS.CFG beside it pointing the ROM slot at it. The
+# image is the Gen 2's ROM A and B with Frank Durda's XROM v3.33 code as
+# ROM C (the non-gate-array Model 4's variant; byte-exact against the
+# reference extraction). It reaches Level II BASIC as the XDROM and the
+# standard ROM C's do — the same prompts and banner as the vendored Gen 1
+# ROM (trs80-basic.txt) — so the machine boots; what the XROM changes
+# functionally is not yet studied (hardware checks are the user's).
+machine trs80
+mode 640x480
+card xrom.rom=XROM.ROM roms-xrom.cfg=ROMS.CFG
+key return
+# Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 2000
+key return
+wait "Memory Size?" 2000
+key return
+wait "READY" 2000
+shot trs80-xrom
+hold ctrl+alt+del 2100
+expect "The machine stands still"

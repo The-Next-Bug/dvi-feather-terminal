@@ -66,6 +66,13 @@ the 2 KB Diagnostic image stays a build artifact (what a real XDROM chip
 carries at offset 1800H-1FFFH) — the installed thing is the 14 KB
 `XDROMDIAG.ROM`.
 
+One correction (2026-12-19, bd v0z.6): `XDROMDIAG.ROM` does not fit the
+8.3 rule `diskimg_gen.py` enforces (its base is 9 letters), so the
+Diagnostic's card name is `XDIAG.ROM` (user's pick; the ROM slot UI shows
+"XDROM Diagnostic" from `known[]` either way). The build's output keeps
+the name `XDROMDIAG.ROM`; only the name installed to `/TRS80/` (and the
+harness's `ROMS.CFG`) is `XDIAG.ROM`.
+
 ## Sources and provenance
 
 The disassembly data is from Ira Goldklang's www.trs-80.com; the first
@@ -528,6 +535,28 @@ Follow the existing test style (`test/test_trs80.c`, `test/test_romfile.c`;
   XDROM misbehaves, investigate before assuming the bytes are wrong — they
   are proven exact against the reference. (What the XDROM changes
   functionally is not yet studied; hardware checks are the user's.)
+
+  Done 2026-12-19 (bd v0z.6). What landed: the four `diskimg_gen.py`
+  entries — `MODEL4G2.ROM`, `XDROM.ROM`, `XROM.ROM` and `XDIAG.ROM` (see
+  the naming correction above) — beside the `MODEL4.ROM=`/`MODEL3.ROM=`/
+  `DIAG4P.ROM=` entries and in DEPENDS, so they ride compressed in
+  `trs80.uf2` and install to `/TRS80/` with the disks (the install's
+  "disks written" count is unchanged: only disk images count). `known[]`
+  gains the four entries with the CRC-32s of the built images (Model 4 Gen
+  2 667d8bf8, XDROM 3.33 ed6fc8a0, XROM 3.33 4b49b8e5, XDROM Diagnostic
+  dd751444 — verified against the builds); `write_sets()` still writes
+  MODEL4.ROM, the new ROMs are chosen through the ROM slot UI. The smoke
+  tests (`test/harness/trs80-model4g2/xdrom/xrom/xdiag.txt`, with the
+  `trs80_romset_files` target copying the built images and their ROMS.CFGs
+  into the harness's directory): the Diagnostic boots into its own menu —
+  the banner and Select line over the top four lines of the screen, the
+  rows the XDROM Diagnostic keeps at 30A0H, 30E0H, 3120H and 3160H —
+  through the stock Gen 2 ROM A's entries, no patching; `MODEL4G2.ROM`,
+  `XDROM.ROM` and `XROM.ROM` all boot Level II BASIC — the same "Cass ?" /
+  "Memory Size?" / READY flow and banner as the vendored Gen 1 ROM (the
+  XDROM's power-up initialization reaches BASIC as the standard ROM C's
+  does; nothing misbehaved). Full suite 85/85. What the XDROM changes
+  functionally is still not studied; hardware checks are the user's.
 
 ### 6. Docs
 

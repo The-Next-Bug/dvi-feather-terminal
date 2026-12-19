@@ -84,9 +84,11 @@ dvt_compile_options(dvt_trs80)
 # The built-in disks, compressed (src/disks/diskimg.h): LDOS and LS-DOS, as
 # DMK images, GAMES, an LDOS data disk made of Misosys's games, and the
 # notice they come with, which has to stay with them
-# (lib/misosys/UPSTREAM.md); beside them the ROMs (lib/trs80-roms, and the
-# Model 4P diagnostic, lib/trs80-diagnosticrom), installed with them and
-# loaded from the card as any other (romslots).
+# (lib/misosys/UPSTREAM.md); beside them the ROMs (lib/trs80-roms, the
+# Model 4P diagnostic, lib/trs80-diagnosticrom, and the Model 4 ROM set
+# built from source by roms/build.sh: Gen 2, XDROM, XROM and the XDROM
+# Diagnostic), installed with them and loaded from the card as any other
+# (romslots).
 set(MISOSYS "${CMAKE_CURRENT_LIST_DIR}/../../lib/misosys")
 set(TRS80_ROMS "${CMAKE_CURRENT_LIST_DIR}/../../lib/trs80-roms")
 set(TRS80_DISKS "${CMAKE_CURRENT_BINARY_DIR}/disks")
@@ -106,9 +108,13 @@ add_custom_command(
     MISOSYS.TXT=${MISOSYS}/NOTICE.txt
     MODEL4.ROM=${TRS80_ROMS}/model4.rom MODEL3.ROM=${TRS80_ROMS}/model3.rom
     DIAG4P.ROM=${DIAG4P_ROM}
+    MODEL4G2.ROM=${TRS80_ROMS_OUT}/MODEL4G2.ROM XDROM.ROM=${TRS80_ROMS_OUT}/XDROM.ROM
+    XROM.ROM=${TRS80_ROMS_OUT}/XROM.ROM XDIAG.ROM=${TRS80_ROMS_OUT}/XDROMDIAG.ROM
   DEPENDS ${TRS80DISK} ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas ${MISOSYS}/ultratrek.txt
     ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom ${DIAG4P_ROM}
+    ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM
+    ${TRS80_ROMS_OUT}/XROM.ROM ${TRS80_ROMS_OUT}/XDROMDIAG.ROM
   VERBATIM)
 add_library(dvt_trs80_disks STATIC ${TRS80_DISKS}/trs80_disks.c)
 target_include_directories(dvt_trs80_disks PUBLIC ${CMAKE_CURRENT_LIST_DIR})
