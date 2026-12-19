@@ -5,7 +5,7 @@ reads, and back; blank DMK images (bd k3o.1); LDOS disks with files on them.
 Usage: trs80disk.py convert IN OUT [--to dmk|jv1|jv3] [--tracks N]
        trs80disk.py blank OUT.DMK [--tracks N] [--sides 1|2]
        trs80disk.py ldos --boot LDOS.DSK --name NAME --date MM/DD/YY
-                    [--tracks 40|80] [--sides 1|2] OUT.DMK FILE ...
+                    [--tracks 40|80] [--sides 1|2] [--fixes FIXES] OUT.DMK FILE ...
        trs80disk.py info IMAGE ...
 
 convert finds out what IN is from its contents, as most JV3 images (and some
@@ -24,7 +24,10 @@ ldos makes an LDOS 5.3.1 data disk, double density, as its FORMAT does (the
 master password PASSWORD), with the files on it: FILE is a file, whose name
 is the TRS-80's (BOUNCE.CMD is BOUNCE/CMD), PATH=NAME/EXT to give it another,
 or a ZIP, every file in it. text:FILE turns a PC text file into the TRS-80's:
-CR line ends, Windows-1252's quotes and dashes as ASCII. A file's date is its
+CR line ends, Windows-1252's quotes and dashes as ASCII. ZIP/FILE is one file
+of a ZIP. basic6:FILE turns a Model III BASIC program into text that LS-DOS
+6's BASIC loads (trs80basic.py; FIXES has the lines changed by hand). LS-DOS
+6 reads these disks as its own. A file's date is its
 ZIP entry's, else the disk's. The boot sector is the LDOS system disk's (the
 one in lib/misosys, given as --boot), as FORMAT copies it. The layout (GAT,
 HIT, directory entries, the name hash) is LS-DOS 6.3.1's source's
@@ -42,6 +45,8 @@ import os
 import sys
 import zipfile
 from collections import namedtuple
+
+import trs80basic
 
 
 class DiskError(Exception):
@@ -612,24 +617,38 @@ class LdosDisk:
         return d
 
 
-def ldos_files(spec, default_date):
+def ldos_files(spec, default_date, fixes):
     """(name, data, date) of each file a FILE argument names."""
-    text = spec.startswith("text:")
-    path, _, name = spec[5 if text else 0:].partition("=")
-    if path.lower().endswith(".zip") and not name:
+    how = next((h for h in ("text:", "basic6:") if spec.startswith(h)), "")
+    path, _, name = spec[len(how):].partition("=")
+    name = name or os.path.basename(path).upper().replace(".", "/")
+    if os.path.dirname(path).lower().endswith(".zip"):
+        with zipfile.ZipFile(os.path.dirname(path)) as z:
+            i = z.getinfo(os.path.basename(path))
+            return [(name, ldos_converted(how, name, z.read(i), fixes), i.date_time[:3])]
+    if path.lower().endswith(".zip"):
         with zipfile.ZipFile(path) as z:
             return [(i.filename.replace(".", "/"), z.read(i), i.date_time[:3])
                     for i in z.infolist() if not i.is_dir()]
     with open(path, "rb") as f:
         data = f.read()
-    return [(name or os.path.basename(path).replace(".", "/"), ldos_text(data) if text else data, default_date)]
+    return [(name, ldos_converted(how, name, data, fixes), default_date)]
 
 
-def make_ldos(boot_image, name, date, tracks, sides, specs):
+def ldos_converted(how, name, data, fixes):
+    if how == "basic6:":
+        try:
+            return trs80basic.basic6(data, fixes.get(name))
+        except trs80basic.BasicError as e:
+            raise DiskError("%s: %s" % (name, e)) from e
+    return ldos_text(data) if how == "text:" else data
+
+
+def make_ldos(boot_image, name, date, tracks, sides, specs, fixes=None):
     boot = next(s.data for s in read(boot_image).sectors() if (s.track, s.side, s.number) == (0, 0, 0))
     disk = LdosDisk(boot, name, date, tracks, sides)
     for spec in specs:
-        for file_name, data, file_date in ldos_files(spec, date):
+        for file_name, data, file_date in ldos_files(spec, date, fixes or {}):
             disk.add(file_name, data, file_date)
     return write_dmk(disk.disk(), tracks)
 
@@ -654,6 +673,7 @@ def main():
     m.add_argument("--date", required=True, help="MM/DD/YY, 1980 to 2011")
     m.add_argument("--tracks", type=int, default=40, choices=(40, 80))
     m.add_argument("--sides", type=int, default=1, choices=(1, 2))
+    m.add_argument("--fixes", help="the lines of basic6: programs changed by hand")
     i = commands.add_parser("info", help="say what an image is")
     i.add_argument("images", nargs="+")
     # Python before 3.12.7 or so takes no more of FILE once an option came
@@ -685,9 +705,13 @@ def main():
             m, d, y = (int(x) for x in args.date.split("/"))
             with open(args.boot, "rb") as f:
                 boot = f.read()
+            fixes = {}
+            if args.fixes:
+                with open(args.fixes) as f:
+                    fixes = trs80basic.read_fixes(f.read())
             made, notes = make_ldos(boot, args.name, (1900 + y if y >= 80 else 2000 + y, m, d),
-                                    args.tracks, args.sides, args.files), []
-        except (DiskError, ValueError, OSError) as e:
+                                    args.tracks, args.sides, args.files, fixes), []
+        except (DiskError, ValueError, OSError, KeyError) as e:
             sys.exit("trs80disk: %s" % e)
     else:
         to = args.to or os.path.splitext(args.output)[1][1:].lower()

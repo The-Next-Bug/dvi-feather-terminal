@@ -23,7 +23,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 3 disks written"
+expect "Installed: 4 disks written"
 # Again: the disks there would be replaced, so it asks; N keeps them
 key return
 expect "Replace the built-in disks? What was saved on them is lost. Y / N"
@@ -32,7 +32,7 @@ absent "Replace the built-in disks?"
 key return
 key y
 run 3000
-expect "Installed: 3 disks written"
+expect "Installed: 4 disks written"
 key esc
 expect "Drive 0                  [LSDOS]"
 expect "The Model 4's ROM        [MODEL4.ROM]"

@@ -37,11 +37,11 @@ a USB keyboard.
      Exit tab, Update the firmware. It says "Another firmware" before it asks: Y installs it.
 
 2. At the start screen press B for set-up: on its Storage tab,
-   The card, Install the built-in disks puts LSDOS, LDOS and GAMES and the
+   The card, Install the built-in disks puts LSDOS, LDOS, GAMES and LSGAMES and the
    ROMs into /TRS80 on the card, LSDOS in drive 0. The machine uses the
    Model 4's (MODEL4.ROM) unless you pick another on the same tab: the guide's
    page "ROMs" has the list, two diagnostics among them.
-   Done again later, that REPLACES those three disks: what you saved on them
+   Done again later, that REPLACES those four disks: what you saved on them
    is lost (it asks first), so keep your work on disks of your own.
    Esc leaves set-up and the machine starts: LS-DOS asks for the date (as 12/13/91; years up to 2011).
 

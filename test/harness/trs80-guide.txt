@@ -18,7 +18,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 3 disks written"
+expect "Installed: 4 disks written"
 key esc
 key home
 key down
@@ -69,7 +69,7 @@ absent "TRS-80 set-up"
 key f12
 key tab 4
 key home
-key right
+key right 2
 expect "Set                      [GAMES] *"
 key return
 expect "Set                      [GAMES]"

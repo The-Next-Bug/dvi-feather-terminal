@@ -16,7 +16,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 3 disks written"
+expect "Installed: 4 disks written"
 key esc
 key esc
 absent "TRS-80 set-up"

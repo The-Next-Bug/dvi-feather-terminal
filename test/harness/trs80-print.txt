@@ -18,7 +18,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 3 disks written"
+expect "Installed: 4 disks written"
 key esc
 # The Line tab: the WiFi modem, its use the printer; a new mode restarts
 key shift+tab

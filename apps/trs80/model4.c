@@ -58,6 +58,7 @@ static const struct {
 	{"LSDOS", "LSDOS", NULL},
 	{"LDOS", "LDOS", NULL},
 	{"GAMES", "LDOS", "GAMES"},
+	{"LSGAMES", "LSDOS", "LSGAMES"},
 };
 
 // The sets written, each where it is not on the card yet.

@@ -1,0 +1,101 @@
+# EZ-Plot on the built-in disk LSGAMES, under LS-DOS's BASIC (the other
+# programs on it: trs80-lsgames): SINWAVE's sample data written to the disk,
+# read and plotted. The ROM is lib/trs80-roms'.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+
+key return
+# Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+# The built-in disks, installed by set-up's Storage tab (The card)
+hold ctrl+alt+del 2100
+key tab 4
+key end
+key return
+expect "Install the built-in disks"
+key return
+run 3000
+expect "Installed: 4 disks written"
+key esc
+# The set LSGAMES Install wrote: LS-DOS in drive 0, LSGAMES in drive 1; F11
+# resets the machine
+key home
+key right
+expect "Set                      [LSGAMES] *"
+expect "Drive 1                  [LSGAMES] *"
+key return
+expect "Set                      [LSGAMES]"
+expect "Drive 0                  [LSDOS]"
+key esc
+absent "TRS-80 set-up"
+key f11
+key return
+key esc
+wait "Date MM/DD/YY ?" 9000
+run 200
+type "12/13/91"
+key return
+wait "Time HH:MM:SS ?" 1000
+key return
+wait "LS-DOS Ready" 3000
+run 1000
+type "free :1"
+key return
+wait "LSGAMES " 4000
+run 3000
+
+type "basic"
+key return
+wait "Ready" 8000
+
+# SINWAVE writes EZ-Plot's sample data, EZ-Plot reads its commands
+type "run "
+key shift+'
+type "sinwave/bas:1"
+key shift+'
+key return
+run 60000
+absent "Disk full"
+type "run "
+key shift+'
+type "ezplot/bas:1"
+key shift+'
+key return
+wait "What next? :->" 60000
+run 500
+# To the screen: it plots on the printer otherwise
+type "OUTPUT *DO"
+key return
+run 2000
+type "INPUT SINWAVE/DAT:1"
+key return
+# Two curves of 101 points, read at two a second
+wait "EOD" 250000
+run 20000
+wait "EOD" 250000
+wait "What next? :-> _" 3000
+run 1000
+# END ends the file, the next one plots; typed slowly, as EZ-Plot misses
+# keys while BASIC tidies its strings
+type "E"
+run 700
+type "N"
+run 700
+type "D"
+run 700
+key return
+run 4000
+type "E"
+run 700
+type "N"
+run 700
+type "D"
+run 700
+key return
+wait "O COSINE WAVE" 60000
+expect "X SIN WAVE"
+expect "Z   V A L U E"
+expect "+------XXX+"

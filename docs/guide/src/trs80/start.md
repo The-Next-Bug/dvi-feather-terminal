@@ -43,7 +43,7 @@ is missing:
 
 **B** opens [set-up](settings.md#set-up), before the ROMs are in place: on
 its Storage tab, **The card**, **Install the built-in disks** installs
-LS-DOS, LDOS and GAMES, with the Model 4's ROM, `MODEL4.ROM`, and
+LS-DOS, LDOS, GAMES and LSGAMES, with the Model 4's ROM, `MODEL4.ROM`, and
 [others](roms.md), into `/TRS80`, writes the [drive sets](disks.md#the-built-in-disks) and puts
 LS-DOS into drive 0. (Done again later it
 [replaces these disks](disks.md#the-built-in-disks), with all that was saved

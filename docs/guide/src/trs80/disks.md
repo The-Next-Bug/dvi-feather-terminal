@@ -7,7 +7,8 @@ then Tab to Storage (or **B** on the start screen).
 
 Sources: `apps/trs80/model4.c` (the drives and the built-in disks),
 `src/trs80/wd1793.c` (the disk controller), `src/disks/` (the images),
-`src/ui/w_storage.c` (the Storage tab), `tools/trs80disk.py` (images on a PC).
+`src/ui/w_storage.c` (the Storage tab), `tools/trs80disk.py` (images on a PC),
+`tools/trs80basic.py` (BASIC programs for LS-DOS).
 
 ## The built-in disks
 
@@ -21,16 +22,18 @@ are any; only **Y** goes on. Keep your work on [disks of your
 own](#new-disks), or rename the disk before (**Disks on the card**): under
 another name it stays. ROM files already there are kept.
 
-It also writes three [drive
+It also writes four [drive
 sets](../platform/drives.md#drive-sets), each with the Model 4's ROM, where
 the card has none of that name yet: `LSDOS` (LS-DOS in drive 0), `LDOS` (LDOS
-in drive 0) and `GAMES` (LDOS in drive 0, GAMES in drive 1).
+in drive 0), `GAMES` (LDOS in drive 0, GAMES in drive 1) and `LSGAMES`
+(LS-DOS in drive 0, LSGAMES in drive 1).
 
 | Disk | |
 |---|---|
 | `LSDOS` | LS-DOS 6.3.1, the Model 4's own system, 80 columns at 4 MHz, with its BASIC. Put into drive 0 if that is empty |
 | `LDOS` | LDOS 5.3.1, for the Model III mode |
 | `GAMES` | Model I/III games from the Misosys collection, an LDOS data disk of 80 tracks and two sides ([below](#the-games)) |
+| `LSGAMES` | Those of the games that run under LS-DOS, in its BASIC ([below](#games-under-ls-dos)) |
 
 ## Changing disks
 
@@ -65,6 +68,29 @@ With `LDOS` in drive 0 and `GAMES` in drive 1:
 - a manual: `LIST ULTRATRK/TXT:1` (BREAK, Esc, ends it).
 
 `DIR :1` lists them, a page at a time (Return for the next).
+
+### Games under LS-DOS
+
+LS-DOS reads `GAMES` too, but cannot run what is on it: the `/CMD` games use
+the Model III's ROM and screen, and its BASIC programs are saved in a form
+LS-DOS's BASIC takes for other words (one may even hang it). `LSGAMES` has
+the BASIC ones that need neither the Model III's graphics nor its memory,
+converted:
+
+| Program | |
+|---|---|
+| `DOGSTAR/BAS` | Dog Star, an adventure; its manual is `DOGSTAR/DOC`. Type in capitals. `SAVE MYGAME:1` and `LOAD MYGAME:1` keep a game |
+| `ULTREK/BAS` | Ultra-Trek; its manual is `ULTRATRK/TXT` |
+| `TREASURE/BAS` | Treasure Hunt |
+| `CONCENT/BAS` | Concentrate, for two |
+| `BANKO/BAS` | Banko, a number game like Black Jack. Type in capitals |
+| `EZPLOT/BAS` | EZ-Plot, which draws graphs, on the printer unless told `OUTPUT *DO`; `HELP` lists its words. Type in capitals |
+| `SINWAVE/BAS` | writes sample data for it, `SINWAVE/DAT` |
+
+With the set `LSGAMES` (**Set** on the Storage tab, Return, then Esc and
+**F11**): `BASIC`, then `RUN "ULTREK/BAS:1"`; BREAK (Esc) stops a program and
+`SYSTEM` goes back to LS-DOS. The others, Frogger and the Dancing Demon among
+them, need LDOS.
 
 ## New disks
 
@@ -102,6 +128,8 @@ tools/trs80disk.py ldos --boot lib/misosys/ldos-531.dsk --name WORK \
 
   A file's TRS-80 name is its own (`MYPROG.BAS` is `MYPROG/BAS`), or the one
   after `=`; a ZIP puts every file in it on the disk; `text:` turns a PC
-  text file into the TRS-80's (CR line ends).
+  text file into the TRS-80's (CR line ends), and `basic6:` a Model III BASIC
+  program into text LS-DOS's BASIC loads, if it uses nothing that BASIC
+  lacks. LS-DOS reads the disk as well as LDOS.
 
 `tools/trs80disk.py --help` has the rest.

@@ -29,12 +29,12 @@ set-up closes, and at every start from then on
 ([ROMs](../platform/roms.md#the-rom-rows)).
 
 To go back, pick `MODEL4.ROM` again, or one of the starter
-[drive sets](disks.md#the-built-in-disks) (`LSDOS`, `LDOS`, `GAMES`), which
+[drive sets](disks.md#the-built-in-disks) (`LSDOS`, `LDOS`, `GAMES`, `LSGAMES`), which
 bring it back with their disks.
 
 A card from an earlier version has only `MODEL4.ROM` and `MODEL3.ROM`.
 **Install the built-in disks** adds the others, but it also **replaces the
-disks LSDOS, LDOS and GAMES, with what was saved on them**: rename those you
+disks LSDOS, LDOS, GAMES and LSGAMES, with what was saved on them**: rename those you
 want to keep first.
 
 ## The diagnostics

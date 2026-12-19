@@ -1,0 +1,174 @@
+# The built-in disk LSGAMES (bd k3o.33): the BASIC games of GAMES that need
+# neither the Model III's ROM nor its graphics, as tools/trs80basic.py turns
+# them into text for LS-DOS's BASIC (lib/misosys/basic6-fixes.txt). Each is
+# loaded and played to its first moves: a line that BASIC does not take stops
+# it. The ROM is lib/trs80-roms'.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+
+key return
+# Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+# The built-in disks, installed by set-up's Storage tab (The card)
+hold ctrl+alt+del 2100
+key tab 4
+key end
+key return
+expect "Install the built-in disks"
+key return
+run 3000
+expect "Installed: 4 disks written"
+key esc
+# The set LSGAMES Install wrote: LS-DOS in drive 0, LSGAMES in drive 1; F11
+# resets the machine
+key home
+key right
+expect "Set                      [LSGAMES] *"
+expect "Drive 1                  [LSGAMES] *"
+key return
+expect "Set                      [LSGAMES]"
+expect "Drive 0                  [LSDOS]"
+key esc
+absent "TRS-80 set-up"
+key f11
+key return
+key esc
+wait "Date MM/DD/YY ?" 9000
+run 200
+type "12/13/91"
+key return
+wait "Time HH:MM:SS ?" 1000
+key return
+wait "LS-DOS Ready" 3000
+run 1000
+type "free :1"
+key return
+wait "LSGAMES " 4000
+run 3000
+
+type "basic"
+key return
+wait "Ready" 8000
+
+# Ultra-Trek: a game set up, the view drawn (its loops, put right by hand),
+# and a move on impulse power
+type "run "
+key shift+'
+type "ultrek/bas:1"
+key shift+'
+key return
+wait "ENTER READ SPEED AS (.5-5) ?" 60000
+type "1"
+key return
+wait "YOU ARE IN THE COMMAND MODE" 20000
+expect "STAR DATE - - -  10.50"
+run 1000
+type "1"
+key return
+wait "SELECT LONG OR SHORT RANGE" 20000
+run 1000
+type "2"
+key return
+wait "DESTINATION AS (X,Y)?" 8000
+run 500
+type "1,1"
+key return
+wait "IMPULSE SPEED OF THE MOVE" 8000
+run 500
+type "3"
+key return
+wait "AT COORDINATES - - -  1 , 1" 20000
+wait "YOU ARE IN THE COMMAND MODE" 20000
+run 2000
+key esc
+wait "Ready" 3000
+
+# Dog Star: a game saved to the disk and loaded again
+type "run "
+key shift+'
+type "dogstar/bas:1"
+key shift+'
+key return
+wait "I'm in the cockpit of my space ship." 90000
+wait "What should I do?" 3000
+run 1000
+type "SOUTH"
+key return
+wait "I'm in the passenger" 8000
+run 1000
+type "SAVE GAME:1"
+key return
+wait "O.K." 8000
+run 2000
+type "NORTH"
+key return
+wait "I'm in the cockpit" 8000
+run 1000
+type "LOAD GAME:1"
+key return
+wait "I'm in the passenger" 12000
+run 1000
+key esc
+wait "Ready" 3000
+
+# Banko: a number drawn, then the hand kept (an assignment right after IF's
+# condition, in the Model III's way)
+type "run "
+key shift+'
+type "banko/bas:1"
+key shift+'
+key return
+wait "then hit (ENTER) when ready to play" 60000
+run 500
+key return
+wait "USER'S TURN" 8000
+wait "TYPE Q to QUIT game" 3000
+run 1000
+type "S"
+run 6000
+absent "error"
+key esc
+wait "Ready" 3000
+
+# Treasure Hunt and Concentrate
+type "run "
+key shift+'
+type "treasure/bas:1"
+key shift+'
+key return
+wait "KEY WHEN YOUR READY TO BEGIN?" 60000
+run 500
+key return
+wait "WHAT CAVE DO YOU WANT TO EXPLORE NEXT?" 20000
+run 500
+type "1"
+key return
+wait "YOU'RE IN CAVE 1 WHICH LEADS TO:" 8000
+run 1000
+key esc
+wait "Ready" 3000
+type "run "
+key shift+'
+type "concent/bas:1"
+key shift+'
+key return
+wait "PLAYER #1, What's your FIRST NAME?" 60000
+run 500
+type "Ann"
+key return
+wait "PLAYER #2, What's your FIRST NAME?" 3000
+run 500
+type "Bob"
+key return
+wait "greatest prize value after three games, wins." 8000
+run 2000
+key return
+wait "wins coin toss." 8000
+wait "enter your FIRST GUESS?" 30000
+expect ">>> 32 <<<"
+run 500
+key esc
+wait "Ready" 3000

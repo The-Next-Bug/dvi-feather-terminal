@@ -498,7 +498,8 @@ Every `scripts/build.sh` writes `trs80.uf2` beside the terminal's (or
 `PROGRAMS=trs80` alone). The build packs its built-in disks into it
 (`src/trs80/CMakeLists.txt`): LDOS and LS-DOS converted to DMK from
 `lib/misosys` by `tools/trs80disk.py convert`, `GAMES` made by
-`tools/trs80disk.py ldos` from the games there, Misosys's notice, and the
+`tools/trs80disk.py ldos` from the games there, `LSGAMES` the same way from
+those `tools/trs80basic.py` turns into LS-DOS's BASIC, Misosys's notice, and the
 [ROMs](../trs80/roms.md), all compressed by `src/disks/diskimg_gen.py`. Of
 these `MODEL4.ROM` and `MODEL3.ROM` come from `lib/trs80-roms`, `DIAG4P.ROM`
 is `lib/trs80-diagnosticrom`'s image padded to 14 KB, and the other four are

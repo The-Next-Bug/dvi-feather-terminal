@@ -1,0 +1,38 @@
+# Lines of the games changed by hand for LS-DOS 6's BASIC (tools/trs80basic.py,
+# trs80disk.py's basic6:), in that BASIC's terms; everything else is converted.
+#
+# Ultra-Trek: the ROM's printing width is not there, and a block put into the
+# Model III's screen memory at PK-64+LL+7 is printed there.
+ULTREK/BAS 30 TD=10.5:RU=10.5:TP=10:T4=TD
+ULTREK/BAS 160 PRINT@(L*2,LL+7),CHR$(191);
+# A FOR has one NEXT here; its loops were closed from several places. The
+# repairs' loop (670) ran once at the least, which most turns count on.
+ULTREK/BAS 260 IF (A2<1 OR A2>7) OR (B2<1 OR B2>7) THEN 280
+ULTREK/BAS 280 NEXT: RESTORE
+ULTREK/BAS 670 FOR L=1 TO T3-(T3<1)*(1-T3)
+ULTREK/BAS 690 IF LS$=G$ GOTO 680 ELSE IF LS$=R$ THEN LS$=Y$: GOTO 735 ELSE LS$=G$: GOTO 735
+ULTREK/BAS 700 IF CS$=G$ GOTO 680 ELSE IF CS$=R$ THEN CS$=Y$: GOTO 735 ELSE CS$=G$: GOTO 735
+ULTREK/BAS 710 IF WS$=G$ GOTO 680 ELSE IF WS$=R$ THEN WS$=Y$:WD=RND(2): GOTO 735 ELSE WS$=G$:WD=0: GOTO 735
+ULTREK/BAS 720 IF WD$=G$ GOTO 680 ELSE IF WD$=R$ THEN WD$=Y$: GOTO 735 ELSE WD$=G$: GOTO 735
+ULTREK/BAS 730 IF IS$=G$ GOTO 680 ELSE IF IS$=R$ THEN IS$=Y$: GOTO 735 ELSE IS$=G$: GOTO 735
+ULTREK/BAS +735 NEXT
+ULTREK/BAS 3240 FOR L=1 TO 25:A1=(RND(3)-2)*HM:B1=(RND(3)-2)*HM: IF (A1=0 AND B1=0) OR WX+A1<1 OR WX+A1>7 OR WY+B1<1 OR WY+B1>7 THEN 3245 ELSE IF S(WX+A1,WY+B1)=46 THEN 3250
+ULTREK/BAS +3245 NEXT: RETURN
+# Banko: no TRS-80 Voice Synthesizer (at 3FE0H-3FFFH), so it is not asked for.
+BANKO/BAS 240 SS=0
+BANKO/BAS 260 GOTO 320
+BANKO/BAS 280
+BANKO/BAS 300
+BANKO/BAS 40080 RETURN
+BANKO/BAS 40100
+BANKO/BAS 40120
+BANKO/BAS 40140
+BANKO/BAS 40160
+BANKO/BAS 40180
+BANKO/BAS 40200
+BANKO/BAS 40220
+# Sinwave: EZ-Plot's sample data onto the disk the programs are on, as LS-DOS's
+# own has no room for it.
+SINWAVE/BAS 80 OPEN "O",1,"SINWAVE/DAT:1"
+# Dog Star: its last line looks for a cassette system; games go to the disk.
+DOGSTAR/BAS 65535

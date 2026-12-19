@@ -32,7 +32,11 @@ Moved from `CLAUDE.md`, which says when to read this.
   them from the card as any ROM (a 4P's boot ROM perhaps later). LDOS and
   LS-DOS are its built-in disks
   (`lib/misosys`, as distributed, MODELA/III too), with GAMES, an LDOS data
-  disk `tools/trs80disk.py ldos` makes of Misosys's games (Model III mode);
+  disk `tools/trs80disk.py ldos` makes of Misosys's games (Model III mode),
+  and LSGAMES, seven of their BASIC ones turned into text for LS-DOS's BASIC
+  (`tools/trs80basic.py`; lines changed by hand in
+  `lib/misosys/basic6-fixes.txt`; bd k3o.33: a program in the Model III's
+  tokens loads there as garbage or hangs it);
   the ROMs are installed beside them: also the Gen 2, XDROM, XROM and XDROM
   Diagnostic ones, assembled from `src/trs80/roms` (bd v0z; byte for byte
   checked against its `reference/`: an edit there must not change a byte)
