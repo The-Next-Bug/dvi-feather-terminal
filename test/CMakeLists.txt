@@ -281,6 +281,8 @@ unit_test(sdformat dvt_disks)
 # includes sdcard.c, and is FatFs's disk 0.
 unit_test(sdcard fatfs)
 target_include_directories(test_sdcard PRIVATE ${CMAKE_CURRENT_LIST_DIR}/sdstub ${SRC}/storage)
+# The guide's memory figures (docs/guide/gen/gen_memory.py).
+add_test(NAME gen_memory COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_gen_memory.py)
 # The converter of TRS-80 disk images (tools/trs80disk.py).
 add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
 # DIAG4P.ROM's bytes (bd v0z.1): the vendored bin, the hex beside it, and

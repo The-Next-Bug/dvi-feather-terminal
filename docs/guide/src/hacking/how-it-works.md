@@ -83,8 +83,8 @@ saved rows. The PSRAM boards keep the Z80's banks and a RAM disk in PSRAM
 
 ## Flash
 
-The firmware (about 1.6 MB, the TRS-80's about 0.9 MB: code, fonts, the logo, the built-in disk
-images, compressed) from the start, the firmware update's staging area in
+The firmware ([its size](memory.md#each-boards-figures): code, fonts, the
+logo, the built-in disk images, compressed) from the start, the firmware update's staging area in
 the upper half, the settings in the sectors before the last (the pair of
 the record every firmware shares, and the old records' pairs, reserved:
 `src/platform/nvflash.h`), and the last left blank (UF2 flashing erases it). The

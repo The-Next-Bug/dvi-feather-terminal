@@ -6,11 +6,14 @@
 # (test/CMakeLists.txt) and run them (screenshots from the firmware's own
 # portable code, of the demo machine and the TRS-80 (its keyboard page, trs80-guide.txt)),
 # turn its PPMs into PNGs, write the tables from headers
-# (gen_tables.py: HWINFO items, board pins) and the version, stage them
+# (gen_tables.py: HWINFO items, board pins), the firmware's size and free
+# SRAM from the boards' builds (gen_memory.py) and the version, stage them
 # with docs/guide/src, run mdBook, then check every internal link.
 #
 # Environment overrides:
 #   DOCS_BUILD_DIR  output root (default: build/docs)
+#   REQUIRE_BUILDS=1  fail when a board is not built at this commit (CI);
+#                   otherwise the guide says so in place of its figures
 #   TEST_BUILD_DIR  the host build docgen is built in (default: build/test)
 #   TOOLCHAIN_DIR   toolchain location (default: <repo>/.toolchain)
 #   CMAKE           cmake binary (default: $TOOLCHAIN_DIR/cmake/bin/cmake, else cmake on PATH)
@@ -51,6 +54,9 @@ mkdir -p "$generated" "$book/src/images/generated"
 "$TEST_BUILD_DIR/harness" test/harness/trs80-guide.txt "$gen" lib/trs80-roms
 python3 -I docs/guide/gen/ppm2png.py "$gen"/*.ppm "$book/src/images/generated"
 python3 -I docs/guide/gen/gen_tables.py "$ROOT" "$generated" "${CC:-cc}"
+memory_args=()
+[[ "${REQUIRE_BUILDS:-}" == 1 ]] && memory_args=(--require)
+python3 -I docs/guide/gen/gen_memory.py "${memory_args[@]}" "$generated/memory.md"
 version="$(git describe --always --dirty 2>/dev/null || echo unknown)"
 printf '%s\n' "$version" > "$generated/version.md"
 

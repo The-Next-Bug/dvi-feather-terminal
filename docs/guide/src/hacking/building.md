@@ -599,6 +599,9 @@ CPMRUN=$G/cpm3/cpmrun PLM80=$G/plm80 src/machine/cpm/cpm3/dri3.py --compare /tmp
 firmware's own display code; runs the demo
 machine's [script](tests.md#a-machine-run-by-a-script) for its pictures; turns the
 screenshots into PNGs; writes the tables from headers (`gen_tables.py`:
-the board pins, the hardware information items); runs mdBook over
+the board pins, the hardware information items) and the [memory
+figures](memory.md#each-boards-figures) from the boards' builds
+(`gen_memory.py`; a board not built at this commit has none, and with
+`REQUIRE_BUILDS=1` that stops it); runs mdBook over
 `docs/guide/src`; and checks every link. Pages are Markdown in
 `docs/guide/src/`, the table of contents is `SUMMARY.md`.

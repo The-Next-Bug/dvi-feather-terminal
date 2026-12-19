@@ -38,6 +38,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `romref`, `romset`, `diag4p` | the TRS-80's ROMs: the reference images rebuilt from their rows and their published sums, the assembled ROMs byte for byte against them, and the Model 4P diagnostic's padding and checksum |
 | `trs80`, `trs80_picture`, `trs80_keyboard`, `model4_bios` | the TRS-80: its memory, ports and interrupts, its screen, its keys; its set-up's line uses, kept in its own section (a store another firmware saved, or one saved before the Line, leaves them at their defaults) |
 | `wd1793` | its disk controller by itself, on DMK images: every command, both densities, formatting, write protection, a disk changed in the middle |
+| `gen_memory` | the guide's [memory figures](memory.md#each-boards-figures) (`docs/guide/gen/gen_memory.py`): right out of a build, none out of a missing or old one |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep; `tools/trs80basic.py`: each change it makes, and what it refuses |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
