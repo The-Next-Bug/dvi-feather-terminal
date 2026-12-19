@@ -55,6 +55,12 @@ diskimg_result_t diskimg_install(const diskimg_t *img, bool overwrite, uint8_t *
 	if (r != FR_OK) {
 		return DISKIMG_FAILED;
 	}
+	// In one piece if the card has the room in one: written faster, and its
+	// seeks are fast when mounted. If not, wherever there is room. Only a hint
+	// to where FatFs allocates (0): allocating it all at once (1) goes wrong
+	// in R0.16 where free clusters at the card's end and its start look like
+	// one piece.
+	f_expand(&file, img->size, 0);
 	sink_t s = {.file = &file, .total = img->size, .progress = progress, .ctx = ctx};
 	bool ok = lz_decode(img->data, img->data_len, img->size, window, write_chunk, &s) && !s.failed &&
 		s.crc == img->crc;

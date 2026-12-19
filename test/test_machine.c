@@ -134,6 +134,60 @@ static void test_install(void) {
 	CHECK_EQ(diskimg_install(diskimg_find("EMPTY"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 }
 
+// The clusters of a file, as pieces that follow each other.
+static unsigned pieces(const char *path) {
+	static FIL f;
+	static DWORD map[2 * 700];
+	map[0] = sizeof map / sizeof map[0];
+	CHECK_EQ(f_open(&f, path, FA_READ), FR_OK);
+	f.cltbl = map;
+	CHECK_EQ(f_lseek(&f, CREATE_LINKMAP), FR_OK);
+	f_close(&f);
+	return (map[0] - 2) / 2;
+}
+
+// Holes of one cluster in front of the free room: an image goes behind them
+// in one piece; into the holes when no piece is big enough; and nothing of
+// it is left when there is no room at all (bd dlu).
+#define HOLES 600
+static void test_install_pieces(void) {
+	static FIL f;
+	blank_card();
+	const diskimg_t *img = diskimg_find("CPM22");
+	const uint32_t cluster = fs.csize * 512u;
+	CHECK(img->size / cluster < HOLES);
+	char path[16];
+	UINT n;
+	CHECK_EQ(f_mkdir("/F"), FR_OK);
+	for (unsigned i = 0; i < 2 * HOLES; ++i) {
+		snprintf(path, sizeof path, "/F/%u", i);
+		CHECK_EQ(f_open(&f, path, FA_WRITE | FA_CREATE_NEW), FR_OK);
+		CHECK_EQ(f_write(&f, "x", 1, &n), FR_OK);
+		f_close(&f);
+	}
+	for (unsigned i = 0; i < 2 * HOLES; i += 2) {
+		snprintf(path, sizeof path, "/F/%u", i);
+		CHECK_EQ(f_unlink(path), FR_OK);
+	}
+	fs.last_clst = 2; // look from the start, as after a mount
+	CHECK_EQ(diskimg_install(img, false, window, NULL, NULL), DISKIMG_WRITTEN);
+	CHECK_EQ(pieces("/DISKS80/CPM22.DSK"), 1);
+
+	CHECK_EQ(f_unlink("/DISKS80/CPM22.DSK"), FR_OK);
+	DWORD free;
+	FATFS *on;
+	CHECK_EQ(f_getfree("", &free, &on), FR_OK);
+	CHECK_EQ(f_open(&f, "/FILL", FA_WRITE | FA_CREATE_NEW), FR_OK);
+	fs.last_clst = 2;
+	CHECK_EQ(f_expand(&f, (FSIZE_t)(free - HOLES - 50) * cluster, 1), FR_OK);
+	f_close(&f);
+	fs.last_clst = 2;
+	CHECK_EQ(diskimg_install(img, false, window, NULL, NULL), DISKIMG_WRITTEN);
+	CHECK(pieces("/DISKS80/CPM22.DSK") > 100);
+	CHECK_EQ(diskimg_install(diskimg_find("CPM32"), false, window, NULL, NULL), DISKIMG_FAILED);
+	CHECK(!fat_file_exists("/DISKS80/CPM32.DSK"));
+}
+
 static void test_mount(void) {
 	card();
 	CHECK_EQ(drives_mount(0, "cpm22"), DRIVES_OK);
@@ -4031,6 +4085,7 @@ int main(void) {
 	drives_init(&cpm_disks);
 	RUN(test_fat32_volume);
 	RUN(test_install);
+	RUN(test_install_pieces);
 	RUN(test_mount);
 	RUN(test_boot_cpm22);
 	RUN(test_write_persists);

@@ -13,6 +13,7 @@ put them back.
 
 `ffconf.h` changes from the release: `FF_USE_FIND 1` (listing disk images),
 `FF_USE_FASTSEEK 1` (seeks in disk images without reading the FAT),
+`FF_USE_EXPAND 1` (an installed image in one piece),
 `FF_USE_MKFS 1` (host tests; formatting a card), `FF_CODE_PAGE 437`,
 `FF_VOLUMES 2`
 (0: the SD card, 1: a USB stick), `FF_FS_TINY 1`
