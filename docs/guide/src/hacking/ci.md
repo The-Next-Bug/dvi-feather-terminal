@@ -25,7 +25,8 @@ local build. Its runners install the pinned toolchain with
 modem's firmware, its sources and licenses, `modem/xhc3f/` the XH-C3F's),
 `CHANGES.md` (the commits
 since the previous tag), this guide as `guide/`, `SHA256SUMS`, and the
-source of the built commit; this guide also on its own as
+source of the built commit with its submodules, so that it builds as it is;
+this guide also on its own as
 `dvi-terminal-<version>-guide.zip`.
 
 The [TRS-80](../trs80/overview.md) is a ZIP of its own,

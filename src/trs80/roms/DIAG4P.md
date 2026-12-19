@@ -33,7 +33,6 @@ bd v0z); both ship side by side.
   upstream `.bin` ships as it is. Only the FFh padding to 14 KB is ours, and a test
   checks it byte for byte.
 - License: GPL-2.0 (the submodule's `LICENSE`). The terminal's release ZIP
-  has the complete source, in `source/lib/trs80-diagnosticrom` (without
-  upstream's `documentation/`, 17 MB of GIFs and photos). The three authors are credited in
+  has the complete source, in `source/lib/trs80-diagnosticrom`. The three authors are credited in
   the ROM's own banner ("TRS-80 M4P TEST ROM -- FRANK IZ8DWF / DAVE KI3V /
   ADRIAN BLACK") and above.

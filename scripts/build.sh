@@ -60,10 +60,11 @@ for tool in "$cmake" "$gcc"; do
   [[ -x "$tool" ]] || { echo "error: $tool missing; run scripts/setup-toolchain.sh" >&2; exit 1; }
 done
 # lib/tinyusb (not pico-sdk's own copy): without it pico-sdk quietly drops
-# USB support and the link fails later.
-for sub in lib/pico-sdk lib/tinyusb lib/trs80-diagnosticrom; do
-  [[ -f "$sub/.git" || -d "$sub/.git" ]] || {
-    echo "error: $sub missing; run: git submodule update --init" >&2
+# USB support and the link fails later. A file of each is looked for, not
+# its .git: a release's source has none.
+for file in lib/pico-sdk/pico_sdk_init.cmake lib/tinyusb/src/tusb.h lib/trs80-diagnosticrom/trs80m4pdiag.bin; do
+  [[ -f "$file" ]] || {
+    echo "error: ${file%/*} missing; run: git submodule update --init" >&2
     exit 1
   }
 done

@@ -153,7 +153,7 @@ Used on the build host only; nothing of them is in the firmware.
 - PL/M-80 toolchain (bd y6u.6): Mark Ogden's C ports of Intel's ISIS-II
   PL/M-80, ASM80, LINK, LOCATE, OBJHEX and LIB
   ([c-ports](https://github.com/ogdenpm/c-ports), the submodule
-  `lib/c-ports`, not in the release's `source/`). Its COPYING is GPL-2.0;
+  `lib/c-ports`, in the release's `source/` too). Its COPYING is GPL-2.0;
   its files say they are "released for academic interest and personal
   use only" (the originals are Intel's).
 - PL/M-80's run-time library: Ogden's reconstructed source of Intel's

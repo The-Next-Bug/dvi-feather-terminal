@@ -541,7 +541,9 @@ clang-tidy and mdBook, each with its SHA-256. To upgrade one, change its
 version and checksum there; CI's toolchain cache is keyed on the file, so
 the next run installs the new one.
 pico-sdk, TinyUSB, Zimodem, c-ports and trs80-diagnosticrom (the Adrian Black
-diagnostic ROM) are submodules under `lib/`;
+diagnostic ROM) are submodules under `lib/` (a release's `source/` has them
+already, at the versions it was built with: there the `git` step is not
+needed);
 z80pack (the Z80 core, z80asm, its tools' sources and picosim's disks),
 Digital Research's CP/M sources (`lib/dri-cpm`), Intel's `plm80.lib`
 source (`lib/intel80tools`), FatFs, F83 and WordStar 4 (`lib/wordstar`) are
