@@ -23,7 +23,7 @@ picosim.
 | LS-DOS 6.3.1's source (`lib/lsdos-src`, in the repository only) | Misosys's notice as above; Pete Cervasio's changes free with his notice kept |
 | The TRS-80's ROMs (`lib/trs80-roms`, installed with its disks) and MODELA/III on LS-DOS's disk | Tandy's and Microsoft's; no license comes with them: abandoned and widely distributed, removed on request (below) |
 | The Model 4P diagnostic (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`, its source in the repository) |
-| The Model 4 ROM set's reference data (`src/trs80/roms/reference`, in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the bytes are Tandy's and Microsoft's (Gen 1, Gen 2) and Frank Durda's, M.A.D. Software (XDROM/XROM v3.33, XDROM Diagnostic 1.1); no license comes with them: abandoned and widely distributed, removed on request (below) |
+| The Model 4's second-generation ROM, XDROM, XROM and the XDROM Diagnostic (`src/trs80/roms`, installed with its disks; their reference data in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the code is Tandy's and Microsoft's and, XDROM, XROM and the Diagnostic, Frank Durda's (M.A.D. Software); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |
@@ -37,8 +37,8 @@ picosim.
 `THIRD-PARTY.md` in the release ZIPs lists every third-party component in
 the firmware with its license, and `licenses/` holds the texts: the
 terminal's ZIP all of them, the TRS-80's those of what `trs80.uf2` holds,
-with the ROMs' notes as `licenses/TRS-80-ROMs.txt` and
-`licenses/TRS-80-Diagnostic.txt`.
+with the ROMs' notes as `licenses/TRS-80-ROMs.txt`,
+`licenses/TRS-80-ROM-set.txt` and `licenses/TRS-80-Diagnostic.txt`.
 
 ## Vintage software, and how to have something removed
 

@@ -1,10 +1,9 @@
 # XDROM, XROM and the XDROM Diagnostic — from source
 
-Status: plan, ready to implement (written 2026-12-18 from a research session;
-every fact below was verified then; updated the same day with the
+Status: done (bd v0z), kept as the record of how. The plan was
+written 2026-12-18 from a research session (every fact below was verified then; updated the same day with the
 diagnostic-boot requirement, decision 4, and the misterblack1 first
-addition, decision 5). A clean session can start at the first addition with
-no other context. Read `CLAUDE.md` first and run `bd prime`.
+addition, decision 5).
 
 ## What this is
 
@@ -301,11 +300,7 @@ Conservative git policy: no commits or pushes unless asked.
 
 ### 1. Reference data and the extractor (`src/trs80/roms/reference/`)
 
-- Fetch the m134 page and the xdrom.htm page (shortcuts: the research
-  session's fetches are cached at
-  `/home/jules/.local/share/opencode/tool-output/tool_28a6f379a0015noW4dYfQg1z7l`
-  (m134 HTML) and `.../tool_28a6e8e5a001wF7Pd65t3xsJ8J` (the Diagnostic
-  page) — they may not persist; the URLs are canonical).
+- Fetch the m134 page and the xdrom.htm page.
 - `extract.py`: parse `disassemblyDataRaw`, filter to the four versions
   (m4v10, m4v20, m4vXDROM333, m4vXROM333), apply the reconstruction
   algorithm, and write the reference images: `m4v10.rom`, `m4v20.rom`,
@@ -393,8 +388,8 @@ disassembly's labels); re-run the byte test after every edit.
 
   Done 2026-12-18 (bd v0z.3). What landed: the six parts and the four image
   sources above, in `src/trs80/roms/`, mechanically emitted from the
-  reference rows by a one-shot tool (`/tmp/opencode/emit_asm.py` — ephemeral,
-  not checked in; the rows are the source of truth and the sources are the
+  reference rows by a one-shot tool (not checked in;
+  the rows are the source of truth and the sources are the
   checked-in product). Deviations and findings from the sketch:
 
   - The sources are emitted as-is, not hand-annotated: every code row keeps
@@ -623,10 +618,6 @@ Follow the existing test style (`test/test_trs80.c`, `test/test_romfile.c`;
 
 ## Pointers
 
-- Saved fetches (may not persist), under
-  `/home/jules/.local/share/opencode/tool-output/`:
-  `tool_28a6f379a0015noW4dYfQg1z7l` (the m134 HTML, ~16.4k lines),
-  `tool_28a6e8e5a001wF7Pd65t3xsJ8J` (the Diagnostic page).
 - Precedents: bd epic dvi-feather-terminal-9cf and `lib/lsdos-src/`
   (sources, NOTICE, UPSTREAM.md); `src/machine/cpm/build.sh` and
   `src/disks/diskimg.cmake`; `lib/trs80-roms/UPSTREAM.md`.
@@ -635,5 +626,4 @@ Follow the existing test style (`test/test_trs80.c`, `test/test_romfile.c`;
   (diskimg_gen.py), `src/trs80/trs80_memory.c` (the 37E8H-37E9H printer
   bytes, VIDEO_III 3C00H / VIDEO_4 F800H), `test/` and `scripts/test.sh`.
 - The first addition's upstream: https://github.com/misterblack1/trs80-diagnosticrom
-  (commit 82f372b, 2022-10-10; cloned at /tmp/opencode/trs80-diagnosticrom
-  during planning — ephemeral, re-clone it).
+  (commit 82f372b, 2022-10-10).

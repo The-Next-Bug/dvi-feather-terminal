@@ -499,7 +499,14 @@ Every `scripts/build.sh` writes `trs80.uf2` beside the terminal's (or
 (`src/trs80/CMakeLists.txt`): LDOS and LS-DOS converted to DMK from
 `lib/misosys` by `tools/trs80disk.py convert`, `GAMES` made by
 `tools/trs80disk.py ldos` from the games there, Misosys's notice, and the
-ROMs from `lib/trs80-roms`, all compressed by `src/disks/diskimg_gen.py`.
+[ROMs](../trs80/roms.md), all compressed by `src/disks/diskimg_gen.py`. Of
+these `MODEL4.ROM` and `MODEL3.ROM` come from `lib/trs80-roms`, `DIAG4P.ROM`
+is `lib/trs80-diagnosticrom`'s image padded to 14 KB, and the other four are
+assembled by `src/trs80/roms/build.sh` with z80pack's z80asm, built with the
+host's C compiler. That script checks their published sums, and the tests
+compare them byte for byte with `src/trs80/roms/reference`, whose
+`UPSTREAM.md` says where the bytes are from
+(`docs/ideas/xdrom-from-source.md` has the whole story).
 The RAM is the board's `BOARD_TRS80_RAM_KB` ([Adding a
 board](boards.md)), 128 KB unless the board says 64.
 
