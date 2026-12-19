@@ -118,11 +118,12 @@ The TRS-80's (`apps/trs80`), made from
   license comes with them; they are included as abandoned and widely
   distributed, and are removed on request (its `UPSTREAM.md`).
 - `DIAG4P.ROM` (`lib/trs80-diagnosticrom`), installed with the disks: the
-  Model 4P diagnostic, a boot ROM and March memory test by Dave Giller KI3V,
-  Frank IZ8DWF and Adrian Black, under GPL-2.0 (`licenses/GPL-2.0.txt`; its
-  complete source, as upstream has it, is in the repository and in
-  `source/lib/trs80-diagnosticrom` of the terminal's ZIP of the same
-  release; its `UPSTREAM.md` has the details). Not M.A.D. Software's XDROM
+  Adrian Black diagnostic ROM for the Model 4P, a boot ROM and March memory
+  test by Dave Giller KI3V, Frank IZ8DWF and Adrian Black, under GPL-2.0
+  (`licenses/GPL-2.0.txt`). It is a submodule of
+  https://github.com/misterblack1/trs80-diagnosticrom; its complete source
+  is also in `source/lib/trs80-diagnosticrom` of the terminal's ZIP of the
+  same release (`src/trs80/roms/DIAG4P.md` has the details). Not M.A.D. Software's XDROM
   Diagnostic, a different ROM by different authors.
 
 - `MODEL4G2.ROM`, `XDROM.ROM`, `XROM.ROM`, `XDIAG.ROM` (`src/trs80/roms`),
@@ -152,7 +153,7 @@ Used on the build host only; nothing of them is in the firmware.
 - PL/M-80 toolchain (bd y6u.6): Mark Ogden's C ports of Intel's ISIS-II
   PL/M-80, ASM80, LINK, LOCATE, OBJHEX and LIB
   ([c-ports](https://github.com/ogdenpm/c-ports), the submodule
-  `lib/c-ports`, not in the release's `source/`). Its COPYING is GPL-2.0;
+  `lib/c-ports`, in the release's `source/` too). Its COPYING is GPL-2.0;
   its files say they are "released for academic interest and personal
   use only" (the originals are Intel's).
 - PL/M-80's run-time library: Ogden's reconstructed source of Intel's

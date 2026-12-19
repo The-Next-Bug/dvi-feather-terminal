@@ -22,14 +22,14 @@ picosim.
 | BASIC on LS-DOS's disk | Microsoft's Model 4 BASIC, licensed to Tandy; Misosys's permission covers only its enhancements, and no license from Microsoft comes with it (`docs/THIRD-PARTY.md`) |
 | LS-DOS 6.3.1's source (`lib/lsdos-src`, in the repository only) | Misosys's notice as above; Pete Cervasio's changes free with his notice kept |
 | The TRS-80's ROMs (`lib/trs80-roms`, installed with its disks) and MODELA/III on LS-DOS's disk | Tandy's and Microsoft's; no license comes with them: abandoned and widely distributed, removed on request (below) |
-| The Model 4P diagnostic (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`, its source in the repository) |
+| The Adrian Black diagnostic ROM for the Model 4P (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`; a submodule, its source also in the terminal's ZIP) |
 | The Model 4's second-generation ROM, XDROM, XROM and the XDROM Diagnostic (`src/trs80/roms`, installed with its disks; their reference data in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the code is Tandy's and Microsoft's and, XDROM, XROM and the Diagnostic, Frank Durda's (M.A.D. Software); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |
 | F83 | public domain |
 | WordStar 4.00 | MicroPro International's; no license comes with the files (`docs/THIRD-PARTY.md`) |
-| PL/M-80 tools (c-ports) and `plm80.lib`'s reconstructed source, used by the build only | Mark Ogden's ports and reconstruction of Intel's tools: "academic interest and personal use only" (`docs/THIRD-PARTY.md`) |
+| PL/M-80 tools (c-ports) and `plm80.lib`'s reconstructed source, used by the build only | Mark Ogden's ports and reconstruction of Intel's tools: c-ports' COPYING is GPL-2.0, its files say "academic interest and personal use only" (`docs/THIRD-PARTY.md`); [c-ports](https://github.com/ogdenpm/c-ports) is a submodule, its source also in the terminal's ZIP |
 | CP/M 2.2, CP/M 3 and MP/M II | Digital Research's, redistributed under the right to use, distribute and modify CP/M and its derivatives that DRDOS, Inc. stated in 2022, widening Lineo's 2001 grant to The Unofficial CP/M Web Site; CP/M built from DRI's sources (`lib/dri-cpm`), MP/M II as z80pack's picosim ships it |
 | MLOAD, WordMaster (on `CPM22`, `CPM32`) | NightOwl Software's MLOAD, freely distributed; MicroPro's WordMaster 1.07A, no license comes with it (`docs/THIRD-PARTY.md`) |
 | the Z80 exercisers | Frank D. Cringle's, GPL-2.0 or later (their sources are on the same disk image) |

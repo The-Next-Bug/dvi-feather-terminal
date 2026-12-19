@@ -64,7 +64,8 @@ license texts are in licenses/. The TRS-80's ROMs, installed with the
 disks, are Tandy's and Microsoft's, and XDROM, XROM and the XDROM Diagnostic
 Frank Durda's (M.A.D. Software), with no license: licenses/TRS-80-ROMs.txt
 and TRS-80-ROM-set.txt say why they are here, and how to ask for their
-removal. DIAG4P.ROM, the Model 4P diagnostic, is under the GNU GPL version 2
+removal. DIAG4P.ROM, the Adrian Black diagnostic ROM for the Model 4P
+(by Dave Giller KI3V, Frank IZ8DWF and Adrian Black), is under the GNU GPL version 2
 (licenses/GPL-2.0.txt); its source is in the terminal's ZIP of the same
 release, source/lib/trs80-diagnosticrom, and at
 https://github.com/misterblack1/trs80-diagnosticrom.

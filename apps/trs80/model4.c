@@ -19,7 +19,7 @@ static const rom_t known[] = {
 	{"XROM 3.33", TRS80_ROM_SIZE, 0x4b49b8e5},
 	{"XDROM Diagnostic", TRS80_ROM_SIZE, 0xdd751444},
 	{"Model III", TRS80_ROM_SIZE, 0xbddbf843},
-	{"Model 4P Diag", TRS80_ROM_SIZE, 0x6818622b},
+	{"Adrian Black 4P Diagnostic", TRS80_ROM_SIZE, 0x6818622b},
 };
 static const romslot_t rom_slots[] = {
 	{"ROM", "The Model 4's ROM", 0, TRS80_ROM_SIZE, "MODEL4.ROM", known, sizeof known / sizeof known[0], .needed = true},

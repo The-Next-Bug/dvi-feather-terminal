@@ -65,7 +65,7 @@ Everything installs under `.toolchain/` (git-ignored); there is no system
 CMake or Arm GCC on the dev host. Use the scripts:
 
 ```bash
-git submodule update --init   # lib/pico-sdk (2.3.1), lib/tinyusb, lib/zimodem, lib/c-ports; not pico-sdk's own submodules
+git submodule update --init   # lib/pico-sdk (2.3.1), lib/tinyusb, lib/zimodem, lib/c-ports, lib/trs80-diagnosticrom; not pico-sdk's own submodules
 scripts/setup-toolchain.sh    # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook (versions in toolchain.env)
 scripts/test.sh               # host unit tests (gcc + ASan/UBSan, ctest in build/test)
 scripts/build.sh              # TARGET=<boards/NAME.h> (default pico2-dvi-sock) -> build/<target>/dvi_terminal.uf2
@@ -196,9 +196,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `test/diskio_ram.c` for volumes 0 (SD) and 1 (USB stick).
 - `lib/`: pico-sdk, tinyusb (pinned upstream master 719252a00, newer than
   the SDK's: our RP2350 host fixes went in as #4458), zimodem (the user's
-  fork, branch frankless-build) and c-ports are submodules; z80pack (MIT,
+  fork, branch frankless-build), c-ports and trs80-diagnosticrom (GPL-2.0)
+  are submodules, in the release's source/ at their commits (user,
+  2026-12-19); z80pack (MIT,
   `UPSTREAM.md` lists our local changes), dri-cpm, intel80tools, f83,
-  wordstar, misosys, lsdos-src (LS-DOS 6.3.1's source, bd 9cf), trs80-roms, trs80-diagnosticrom,
+  wordstar, misosys, lsdos-src (LS-DOS 6.3.1's source, bd 9cf), trs80-roms,
   fatfs are vendored.
 
 ### Cores and timing

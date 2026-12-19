@@ -24,7 +24,7 @@ rows).
 
 The Storage tab has a row a slot, under the drives: **Left** and **Right**
 step through `off` (not for a slot the machine needs), the slot's default
-file and the files in the machine's directory. After the file, which known
+file and the files in the machine's directory. Under the file is which known
 ROM it is ("unknown" for one the machine does not know); a default file that
 is not on the card shows as "missing". A `*` marks a pick not in yet.
 

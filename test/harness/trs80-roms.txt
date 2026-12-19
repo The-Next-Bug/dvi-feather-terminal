@@ -1,0 +1,23 @@
+# The ROM row of the TRS-80's Storage tab: the file's name whole on its row,
+# the known ROM's under it, also for the longest and for a pick not in yet.
+machine trs80
+mode 640x480
+card xdromdiag.rom=XDIAG.ROM model4g2.rom=MODEL4G2.ROM roms-xdiag.cfg=ROMS.CFG
+key return
+expect "No settings saved yet"
+key tab 4
+expect "The Model 4's ROM        [XDIAG.ROM]"
+expect "  XDROM Diagnostic"
+shot trs80-roms
+key down 5
+key left
+expect "The Model 4's ROM        [MODEL4G2.ROM] *"
+expect "  Model 4 Gen 2"
+shot trs80-roms-picked
+key left
+expect "The Model 4's ROM        [MODEL4.ROM] *"
+expect "  missing"
+key left
+expect "The Model 4's ROM        [none] *"
+absent "  missing"
+key esc

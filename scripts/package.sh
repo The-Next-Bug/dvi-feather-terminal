@@ -4,7 +4,7 @@
 # folder <target>/ with its UF2 as FIRMWARE.UF2 (once: the name SET-UP's
 # firmware update looks for, and BOOTSEL takes any name), its BIN and
 # build-info.txt; plus flashing instructions, the third-party notices and license texts, CHANGES.md (from the git history since the previous tag), SHA256SUMS and the
-# source of the built commit; and the user guide (scripts/docs.sh) as
+# source of the built commit, with its submodules; and the user guide (scripts/docs.sh) as
 # guide/, also on its own as <release>-guide.zip. CHANGES.md is also written
 # next to the ZIP for use as release notes.
 #
@@ -146,11 +146,21 @@ scripts/changelog.sh "$sha" | tee "$stage/CHANGES.md" > "$DIST_DIR/CHANGES.md"
 (cd "$stage" && sha256sum -- */FIRMWARE.UF2 */dvi_terminal.bin ${modem_bin:+"$modem_bin"} ${modem_zmi:+"$modem_zmi"} \
   $modem_c3 > SHA256SUMS)
 
-# Source of exactly the commit that was built. The submodules (pico-sdk,
-# TinyUSB) are not included; their commits are recorded in <target>/build-info.txt
-# and the source's git tree.
+# Source of exactly the commit that was built, its submodules (pico-sdk,
+# TinyUSB, Zimodem, ...) at that commit's versions among it, whatever is
+# checked out now: the source/ builds without git (user, 2026-12-19), and
+# has what the GPL asks for with the Adrian Black diagnostic ROM. Not
+# pico-sdk's own submodules: nothing here uses them.
 mkdir -p "$stage/source"
 git archive --format=tar "$sha" | tar -x -C "$stage/source"
+git ls-tree -r "$sha" | while read -r _ type commit path; do
+  [[ "$type" == commit ]] || continue
+  git -C "$path" cat-file -e "$commit^{commit}" 2>/dev/null || {
+    echo "error: $path has not the commit built ($commit); run: git submodule update --init" >&2
+    exit 1
+  }
+  git -C "$path" archive --format=tar "$commit" | tar -x -C "$stage/source/$path"
+done
 
 # The user guide (bd 1ay): guide/index.html, readable offline.
 cp -r "$DOCS_DIR" "$stage/guide"
@@ -183,7 +193,7 @@ for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt z80pack-MIT.tx
   cp "$stage/licenses/$l" "$tstage/licenses/"
 done
 cp lib/trs80-roms/UPSTREAM.md "$tstage/licenses/TRS-80-ROMs.txt"
-cp lib/trs80-diagnosticrom/UPSTREAM.md "$tstage/licenses/TRS-80-Diagnostic.txt"
+cp src/trs80/roms/DIAG4P.md "$tstage/licenses/TRS-80-Diagnostic.txt"
 cp src/trs80/roms/reference/NOTICE.txt "$tstage/licenses/TRS-80-ROM-set.txt"
 (cd "$tstage" && sha256sum -- */FIRMWARE.UF2 */trs80.bin > SHA256SUMS)
 (cd "$DIST_DIR" && rm -f "$trs80.zip" && python3 -m zipfile -c "$trs80.zip" "$trs80")

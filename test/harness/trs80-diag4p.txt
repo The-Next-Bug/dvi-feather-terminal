@@ -23,3 +23,6 @@ wait "32K Bank Hi" 60000
 shot trs80-diag4p
 hold ctrl+alt+del 2100
 expect "TRS-80 set-up"
+key tab 4
+expect "The Model 4's ROM        [DIAG4P.ROM]"
+expect "  Adrian Black 4P Diagnostic"

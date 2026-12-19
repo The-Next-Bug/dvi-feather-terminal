@@ -243,6 +243,7 @@ the M.A.D. Software XDROM Diagnostic 1.1** — a different ROM by different
 authors; both ship side by side (`DIAG4P.ROM` here, `XDROMDIAG.ROM` from
 the work below).
 
+- (Since 2026-12-19 a submodule, not a copy: `src/trs80/roms/DIAG4P.md`.)
 - **Vendor** as `lib/trs80-diagnosticrom/`: the LICENSE (GPL-2.0),
   README.md, Makefile, os.mk, make.bat, spt.md, the three `.asm`/`.bin`/
   `.hex` sets and `inc/`; plus our UPSTREAM.md (repo and commit, GPL-2.0,
@@ -256,7 +257,7 @@ the work below).
   runs with no stack and no RAM at all) padded with FFH to 14 KB, built
   in the CMake chain like the other ROMs (`src/trs80/roms/diag4p_gen.py`,
   `src/trs80/CMakeLists.txt`) and added to the `diskimg_gen.py` entries;
-  `known[]` gains `{"Model 4P Diag", TRS80_ROM_SIZE, 0x6818622b}`.
+  `known[]` gains `{"Adrian Black 4P Diagnostic", TRS80_ROM_SIZE, 0x6818622b}`.
   The M1/III and M2 images stay vendored but unwired (other machines).
   Done 2026-12-18 (bd v0z.1).
 - **Test**: `DIAG4P.ROM` equals the vendored bin plus FF padding (and the

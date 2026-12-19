@@ -267,7 +267,7 @@ add_custom_target(trs80_romset_files
   VERBATIM)
 add_dependencies(trs80_romset_files trs80_romset)
 add_dependencies(harness_lib trs80_romset_files)
-foreach(_t model4g2 xdrom xrom xdiag)
+foreach(_t model4g2 xdrom xrom xdiag roms)
   add_test(NAME harness_trs80_${_t}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out
       ${CMAKE_BINARY_DIR}/trs80-romset)

@@ -5,7 +5,7 @@ the host needs only `curl`, `git`, `python3`, `xz` and a C/C++ compiler
 with `make`.
 
 ```sh
-git submodule update --init      # pico-sdk, TinyUSB, Zimodem and c-ports (not pico-sdk's own submodules)
+git submodule update --init      # pico-sdk, TinyUSB, Zimodem, c-ports and trs80-diagnosticrom (not pico-sdk's own submodules)
 scripts/setup-toolchain.sh       # CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, arduino-cli + ESP8266 core
 scripts/all.sh                   # everything CI does in one call: the disks, tests, every board, lint, this guide, the ZIP
 scripts/test.sh                  # host unit tests
@@ -540,7 +540,10 @@ Pinned in `toolchain.env`, the single source of truth for
 clang-tidy and mdBook, each with its SHA-256. To upgrade one, change its
 version and checksum there; CI's toolchain cache is keyed on the file, so
 the next run installs the new one.
-pico-sdk, TinyUSB, Zimodem and c-ports are submodules under `lib/`;
+pico-sdk, TinyUSB, Zimodem, c-ports and trs80-diagnosticrom (the Adrian Black
+diagnostic ROM) are submodules under `lib/` (a release's `source/` has them
+already, at the versions it was built with: there the `git` step is not
+needed);
 z80pack (the Z80 core, z80asm, its tools' sources and picosim's disks),
 Digital Research's CP/M sources (`lib/dri-cpm`), Intel's `plm80.lib`
 source (`lib/intel80tools`), FatFs, F83 and WordStar 4 (`lib/wordstar`) are
