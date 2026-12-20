@@ -17,7 +17,7 @@ key shift+tab 3
 key down
 key right
 expect "Z80 speed                [2 MHz]"
-key down
+key down 2
 expect "Keyboard page"
 key return
 expect "The TRS-80 Model 4's keyboard: keys light up as the machine sees them."

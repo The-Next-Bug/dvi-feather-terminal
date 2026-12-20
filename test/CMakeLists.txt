@@ -223,7 +223,7 @@ foreach(_b sock frankless tour storage line adalogger)
 endforeach()
 # With the real ROM (lib/trs80-roms).
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
-foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games lsgames lsplot print sound guide tour)
+foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games lsgames lsplot print sound tape guide tour)
   add_test(NAME harness_trs80_${_t}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
 endforeach()

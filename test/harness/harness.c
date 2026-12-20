@@ -1315,6 +1315,25 @@ static bool do_tone(char **words, unsigned n) {
 	return true;
 }
 
+static bool do_sound(char **words, unsigned n) {
+	uint32_t ms;
+	(void)n;
+	if (!number(words[0], ALL_MS, &ms)) {
+		return false;
+	}
+	const uint64_t end = now_us + ms * 1000ull;
+	while (now_us < end) {
+		unsigned block = blocks;
+		pass();
+		for (; block < blocks; ++block) {
+			if (!block_silent(block)) {
+				return true;
+			}
+		}
+	}
+	return fail("no sound in %lu ms", (unsigned long)ms);
+}
+
 static bool do_silence(char **words, unsigned n) {
 	uint32_t ms;
 	(void)n;
@@ -1434,6 +1453,7 @@ static const struct {
 	{"text", 0, 0, true, do_text},
 	{"tone", 2, 2, true, do_tone},
 	{"silence", 1, 1, true, do_silence},
+	{"sound", 1, 1, true, do_sound},
 	{"record", 0, 1, true, do_record},
 };
 

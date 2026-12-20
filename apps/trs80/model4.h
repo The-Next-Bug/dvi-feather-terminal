@@ -31,10 +31,12 @@ extern const shell_page_t model4_keys_page;  // its keyboard page (model4_keys.c
 typedef struct {
 	uint8_t picture; // 1: the picture fills the output (trs80_picture.h)
 	uint8_t speed;   // MHz, MODEL4_SPEED_*
+	uint8_t tape;    // 1: what goes to the cassette with its motor on is heard
 } model4_bios_t;
 #define MODEL4_BIOS_PICTURE 0x01
 #define MODEL4_BIOS_SPEED 0x02
 #define MODEL4_BIOS_USE 0x03 // the line's use (bios_serial.use), MODEL4_USE_*
+#define MODEL4_BIOS_TAPE 0x04
 extern model4_bios_t model4_bios_values; // in use
 extern const bios_config_t model4_bios;
 void model4_bios_defaults(model4_bios_t *m);
@@ -62,8 +64,8 @@ typedef struct {
 // its 80x24, so 720x480 then.
 uint8_t model4_display(uint8_t display);
 
-// The settings that the machine and its picture have: the speed, the serial
-// line's use (model4_printing), the color,
+// The settings that the machine and its picture have: the speed, the tape's
+// sound, the serial line's use (model4_printing), the color,
 // the stretch and the lines left for a status line. h and row_h: the
 // output's lines, and a text row's. At the start, after a setting or the
 // output changed.

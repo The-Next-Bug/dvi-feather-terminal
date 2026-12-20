@@ -84,12 +84,15 @@ typedef struct {
 void trs80_set_serial(const trs80_serial_t *serial);
 void trs80_set_printer(const trs80_printer_t *printer);
 
-// The one-bit speaker (port 90h, bd k3o.7) and, with the cassette's motor off,
-// the cassette output, which games play through (port FFh, bd k3o.34): s
+// The one-bit speaker (port 90h, bd k3o.7) and the cassette output, which
+// games play through (port FFh, bd k3o.34): s
 // (speaker.h, initialized) gets their level together, silent after a reset.
 // NULL: none. It stays, as the printer.
 struct speaker;
 void trs80_set_speaker(struct speaker *s);
+// Whether the cassette output is heard with the cassette's motor on too, as
+// CSAVE has it (bd k3o.35); not, until set. With the motor off it always is.
+void trs80_set_tape_sound(bool heard);
 
 // The CPU's speed: the program's choice, 2.03 or 4.06 MHz (0, the default), or
 // khz whatever it chooses, or as fast as it goes. The clock's interrupts and

@@ -843,6 +843,19 @@ static void test_cassette_sound(void) {
 	for (unsigned i = 0; i < 32; ++i) {
 		CHECK(abs(heard[i]) < 16);
 	}
+	// Wanted (bd k3o.35), the same recording is heard, from where it is.
+	trs80_set_tape_sound(true);
+	int32_t low = 0, high = 0;
+	for (unsigned i = 0; i < 100; ++i) {
+		run_ms(1);
+		speaker_render(&speaker, heard, 32);
+		for (unsigned k = 0; i >= 50 && k < 32; ++k) {
+			low = heard[k] < low ? heard[k] : low;
+			high = heard[k] > high ? heard[k] : high;
+		}
+	}
+	CHECK(high > SPEAKER_ONE / 4 && low < -SPEAKER_ONE / 4);
+	trs80_set_tape_sound(false);
 	rom[0] = 0x76; // HALT at once
 	trs80_reset();
 	CHECK_EQ(speaker.level, 0);

@@ -67,6 +67,8 @@ static void test_use_saved(void) {
 	bios_serial.mode = SETTINGS_LINE_MODEM;
 	bios_serial.use = MODEL4_USE_PRINTER;
 	model4_bios_values.speed = 4;
+	CHECK(model4_bios_values.tape == 1); // heard, until set otherwise
+	model4_bios_values.tape = 0;
 	CHECK(bios_store_bound_save(NULL));
 	bios_serial.use = MODEL4_USE_RS232;
 	bios_serial.mode = SETTINGS_LINE_SERIAL;
@@ -74,6 +76,7 @@ static void test_use_saved(void) {
 	CHECK(bios_serial.use == MODEL4_USE_PRINTER);
 	CHECK(bios_serial.mode == SETTINGS_LINE_MODEM);
 	CHECK(model4_bios_values.speed == 4);
+	CHECK(model4_bios_values.tape == 0);
 	CHECK(model4_printing());
 	// The printer only where the line's mode prints.
 	bios_serial.mode = SETTINGS_LINE_SERIAL;

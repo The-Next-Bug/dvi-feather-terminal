@@ -37,8 +37,9 @@ to the program's choice.
 
 **No sound.** It needs a board with a DAC, and set-up's Clock & Sound tab to
 have it fitted and the Sound chip's level above 0. Games that play through
-the cassette output (the Model III had no speaker) are heard too, but not
-while a program has the cassette's motor on: that is a recording.
+the cassette output (the Model III had no speaker) are heard too.
+What `CSAVE` sends to the cassette is heard unless set-up's
+[Tape sound](settings.md) is silent.
 
 **No picture after changing the Display setting.** Wait 20 seconds: it
 goes back to the mode before. A capture card may refuse 1024x600, which is

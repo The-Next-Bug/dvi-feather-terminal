@@ -337,6 +337,12 @@ void trs80_set_speaker(speaker_t *s) {
 	speaker = s;
 }
 
+static bool tape_heard; // trs80_set_tape_sound's
+
+void trs80_set_tape_sound(bool heard) {
+	tape_heard = heard;
+}
+
 // Both outputs on the one speaker, each as loud as the other from end to
 // end: -SPEAKER_ONE / 2 to 3 * SPEAKER_ONE / 2, which fits its int16_t.
 static void sound_set(bool up, int8_t cassette) {
@@ -354,11 +360,12 @@ static void speaker_out(BYTE data) {
 // The cassette output, which games play through (bd k3o.34): bit 0 pulls it
 // up from the middle, bit 1 down, and both leave it there (xtrs: 0.46 V, 0.85,
 // 0.00, and again close to 0.46), so each bit can be a voice of its own.
-// With the motor on it is a recording, which is not heard: the level stays as
-// it was, which is silence without a click.
+// With the motor on it is a recording (CSAVE), heard if the user likes
+// (bd k3o.35): else the level stays as it was, which is silence without a
+// click.
 static void cassette_out(BYTE data) {
 	const int8_t level = (int8_t)((data & 1) - (data >> 1 & 1));
-	if (!(m.mode & MODE_MOTOR) && level != m.cassette) { // players write the same one again and again
+	if ((tape_heard || !(m.mode & MODE_MOTOR)) && level != m.cassette) { // players write the same one again and again
 		sound_set(m.speaker_up, level);
 	}
 }

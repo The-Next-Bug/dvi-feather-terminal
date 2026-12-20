@@ -16,7 +16,7 @@ it), `src/trs80/trs80_picture.c` (the picture's sizes).
 Its keys, its tabs and saving are [set-up's](../platform/setup.md),
 as in every firmware: the display, the clock, the sound and the serial line
 are the board's, the same whichever firmware runs; the TRS-80's own
-(Picture, Z80 speed, the line's use) are kept beside them. A new board, or one whose settings were cleared, opens
+(Picture, Z80 speed, Tape sound, the line's use) are kept beside them. A new board, or one whose settings were cleared, opens
 set-up before the machine starts, saying that nothing is saved yet: **Esc**
 leaves it as it is, **F10** saves.
 
@@ -45,6 +45,7 @@ core 0's stack was used.
 |---|---|
 | Picture | stretched or as on its tube, below |
 | Z80 speed | the program's choice of the Model 4's two (2.03 and 4.06 MHz), or always 2, 4, 8 or 12 MHz, or free running, as fast as it goes. The clock keeps its time, but programs that time with loops, games above all, run fast. **Free running, things may not work correctly**: the ROM counts loops to tell when to repeat a key, so one key press types several characters. 12 MHz is the fastest without that |
+| Tape sound | **heard** (as it comes) or **silent**. Silent mutes the cassette port only while a program has the tape's motor on, as BASIC's `CSAVE` does to save. With the motor off, as games play through the port, it is always heard. Nothing is recorded either way |
 | Keyboard page | the [Model 4's keyboard](keyboard.md#the-keyboard-page), to try which keys the machine sees. **F12** or **Pause** comes back to set-up as it was |
 | Reset the machine | it starts again from drive 0 when set-up closes (**F11** does it without set-up) |
 | Cold boot | the machine as from power-on, its ROM loaded again, when set-up closes |

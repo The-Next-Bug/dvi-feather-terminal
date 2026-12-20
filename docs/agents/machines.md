@@ -94,4 +94,5 @@ Moved from `CLAUDE.md`, which says when to read this.
   after each `runner_run`, not `runner_time` (free running that is ahead of
   the events still to come). Its users: demobox, and the TRS-80's port 90h
   (bd k3o.7) with its cassette output, port FFh (bd k3o.34; sound only, user,
-  2026-12-20): two bits that add up, silent with the motor (EC bit 1) on.
+  2026-12-20): two bits that add up, with the motor (EC bit 1) on only if set-up's
+  Tape sound says so (`trs80_set_tape_sound`, bd k3o.35; the default).

@@ -420,7 +420,8 @@ board's header): `BOARD_TRS80_RAM_KB`, 128 or 64, anything else an
 Port 90h, bit 0: `speaker_level` at `runner_time`. The Model III has no
 speaker of its own: its games play through the cassette output (FF, bits
 0-1: 0 and 3 the middle, 1 high, 2 low) into an amplifier, so that goes to
-the same speaker while the cassette's motor is off (bd k3o.34). Left out at
+the same speaker (bd k3o.34); with the cassette's motor on, as CSAVE has
+it, if set-up's Tape sound says so (bd k3o.35). Left out at
 first (user, 2026-12-15: nothing on any board could read a cassette written
 that way back), then wanted as sound only (user, 2026-12-20). The bits add
 up, so a game has a voice on each: Cornsoft's Frogger does.

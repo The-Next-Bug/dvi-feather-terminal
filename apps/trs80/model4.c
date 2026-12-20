@@ -142,6 +142,7 @@ void model4_apply(unsigned h, unsigned row_h) {
 	const uint8_t mhz = model4_bios_values.speed;
 	trs80_set_speed(mhz == MODEL4_SPEED_OWN ? TRS80_SPEED_OWN : mhz == MODEL4_SPEED_FREE ? TRS80_SPEED_FREE
 		: mhz == 2 ? TRS80_SLOW_KHZ : mhz == 4 ? TRS80_FAST_KHZ : mhz * 1000u);
+	trs80_set_tape_sound(model4_bios_values.tape != 0);
 	trs80_picture_look(&(trs80_picture_look_t){
 		.color = palette_hue_color(bios_display.colors),
 		.bottom = (uint16_t)(model4_status_shown(h, row_h) ? row_h : 0),
