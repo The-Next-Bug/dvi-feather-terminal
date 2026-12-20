@@ -21,7 +21,7 @@ expect "Display mode"
 # The keyboard page not before the machine has started: said so, set-up stays
 key shift+tab 4
 expect "Keyboard page"
-key down 2
+key down 3
 key return
 expect "Not before the machine has started."
 expect "Cold boot"

@@ -51,8 +51,8 @@ done.
   is made for a real drive: give it a blank disk, not one with anything to
   keep.
 - `DIAG4P.ROM`, the Adrian Black diagnostic, tests the video memory, then the RAM again and again, each
-  line ending in `--OK--`. Its beeps are not heard: they go to the cassette
-  port, which the machine does not have.
+  line ending in `--OK--`. Its beeps go to the cassette
+  output, so a board with a DAC plays them.
 
 They were written to find faults in real machines. On this one they are for
 a look, and for checking the emulation.

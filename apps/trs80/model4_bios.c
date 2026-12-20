@@ -1,8 +1,8 @@
 // The TRS-80's set-up (model4.h, bd o62.8.1, o62.8.2, o62.8.4): the
 // platform's widgets, the Line with the machine's two uses of the board's
 // serial line (the RS-232 port or the printer, its key in the TRS80_M4
-// section), and its own, the Model 4 on the Machine tab: the picture's size
-// and the Z80's speed, kept in the settings store's TRS80_M4 section, its
+// section), and its own, the Model 4 on the Machine tab: the picture's size,
+// the Z80's speed and the tape's sound, kept in the settings store's TRS80_M4 section, its
 // keyboard page (model4_keys.c), and its reset and cold boot. Portable: the harness runs the same.
 #include "model4.h"
 
@@ -21,6 +21,7 @@ enum { ACTION_KEYBOARD, ACTION_RESET, ACTION_COLD_BOOT };
 static const bios_choice_t pictures = {2, {1, 0}, {"stretched", "as on its tube"}};
 static const bios_choice_t speeds = {6, {MODEL4_SPEED_OWN, 2, 4, 8, 12, MODEL4_SPEED_FREE},
 	{"the program's", "2 MHz", "4 MHz", "8 MHz", "12 MHz", "free running"}};
+static const bios_choice_t tapes = {2, {1, 0}, {"heard", "silent"}};
 
 #define AT(m) BIOS_AT(model4_bios_t, m)
 
@@ -32,6 +33,10 @@ static const bios_field_t fields[] = {
 		.flags = BIOS_LIVE, .choice = &speeds,
 		.help = "The program's choice is the real machine's: 2 MHz, or 4 MHz when it asks for it. "
 			"Free running is as fast as the board goes, and may not work correctly."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Tape sound", .offset = AT(tape), .key = MODEL4_BIOS_TAPE,
+		.flags = BIOS_LIVE, .choice = &tapes,
+		.help = "Silent mutes the cassette port only while the tape's motor is on, as CSAVE has it. With "
+			"the motor off, as games play through it, it is always heard."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Keyboard page", .id = ACTION_KEYBOARD,
 		.help = "The Model 4's keyboard, its keys lit as the machine sees them, to try what a key here "
 			"types there. F12 or Pause comes back here."},
@@ -42,7 +47,7 @@ static const bios_field_t fields[] = {
 };
 
 void model4_bios_defaults(model4_bios_t *m) {
-	*m = (model4_bios_t){.picture = 1, .speed = MODEL4_SPEED_OWN};
+	*m = (model4_bios_t){.picture = 1, .speed = MODEL4_SPEED_OWN, .tape = 1};
 }
 
 static void defaults(void *work) {

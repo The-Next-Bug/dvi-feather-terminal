@@ -1,0 +1,61 @@
+# CSAVE's sound (the cassette output with the motor on, bd k3o.35) and the
+# Machine tab's Tape sound: heard, then silent. CLOAD, which waits for a tape
+# that is not there, makes no sound of its own.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+type "L"
+wait "Memory Size?" 2000
+key return
+wait "READY" 2000
+type "10 print 1"
+key return
+run 200
+record trs80-tape
+silence 300
+type "csave"
+down shift+'
+up shift+'
+type "A"
+key return
+sound 2000
+run 3000
+silence 500
+
+# Silent
+hold ctrl+alt+del 2100
+expect "TRS-80 set-up"
+key shift+tab 3
+expect "Tape sound               [heard]"
+key down 2
+key right
+expect "Tape sound               [silent]"
+expect "tape's motor"
+absent "... more"
+shot trs80-tape-sound
+key f10
+absent "TRS-80 set-up"
+type "csave"
+key shift+'
+type "B"
+key return
+silence 4000
+
+# Heard again: CLOAD
+hold ctrl+alt+del 2100
+expect "Main"
+key shift+tab 3
+key down 2
+key left
+expect "Tape sound               [heard]"
+key f10
+absent "TRS-80 set-up"
+type "cload"
+key return
+silence 3000
+shot trs80-tape

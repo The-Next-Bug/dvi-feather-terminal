@@ -69,13 +69,21 @@ wait "WELCOME TO THE WORLD OF ULTRA-TREK" 3000
 key esc
 run 3000
 
-# A load module: Cornsoft's Frogger
+# A load module: Cornsoft's Frogger. It starts with a tune through the
+# cassette output (port FFh), a voice to each of its bits (bd k3o.34): where
+# both play the same C#, 65 passes a half, it is one tone. Then F11 in the
+# middle of the tune, silence
+record trs80-frogger
+silence 500
 type "frogger"
 key return
-wait "The Official FROGGER" 6000
+tone 275 6000
+wait "The Official FROGGER" 12000
 
 # BASIC: the Dancing Demon, around the directory, and Ultra-Trek
 key f11
+run 100
+silence 300
 wait "Time ?" 8000
 run 200
 key return

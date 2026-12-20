@@ -635,11 +635,12 @@ its own section (09 for Z80_CPM, 03 for TRS80_M4).
 | 0E | text, max 32 | SSH user (WIFI_MODEM) | `ssh_user` |
 | 0F | text, max 63 | SSH password (WIFI_MODEM) | `ssh_password` |
 
-**TRS80_M4 `C002`** (19 bytes):
+**TRS80_M4 `C002`** (24 bytes):
 
 - 01 Picture: stretched or as on its tube (`MODEL4_STRETCH`).
 - 02 Z80 speed (`MODEL4_SPEED`).
 - 03 line use: RS-232 or printer, edited by the Line widget (`MODEL4_SERIAL`).
+- 04 Tape sound: heard or silent (bd k3o.35).
 
 **KEYVIEW `C003`:** no fields yet; the section is written empty (4 bytes),
 so the record says who wrote it.
@@ -828,6 +829,7 @@ A row with no ticket would be a setting lost in the move: there are none.
 |---|---|---|---|---|---|
 | Picture | V | TRS-80, Machine | 01 | o62.8 | done |
 | Z80 speed | V | TRS-80, Machine | 02 | o62.8 | done |
+| Tape sound (CSAVE heard) | none | TRS-80, Machine | 04 | k3o.35 | done |
 | Its copies of Display, Colors, Status line, Blank after | V (its own record) | the platform's Display: one value for every firmware | DISPLAY | o62.7, o62.8 | done (o62.8.1): the copies are gone |
 | Serial port use (RS-232, printer) | P (its own record) | the Line: Use | 03 | o62.8.4 | done; P and N gone with it. Its old record was read once for it until o62.12.4, which dropped that: the use starts at RS-232 |
 | Keyboard page | K | TRS-80, Machine (a page) | - | o62.8 | done (o62.12.5): `bios_page`, the shell's `shell_page_t` over set-up |

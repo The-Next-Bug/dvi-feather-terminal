@@ -11,7 +11,7 @@ key return
 # Nothing saved on a new board: set-up first (bd o62.7.4); Esc leaves it
 expect "No settings saved yet"
 key esc
-# The diagnostic: a welcome tune out the cassette port (inaudible), a
+# The diagnostic: a welcome tune out the cassette port, a
 # character pattern over the screen, then the banner; the March tests
 # follow, each announcing itself and ending --OK--. It loops the DRAM
 # tests for ever.

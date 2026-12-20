@@ -182,7 +182,7 @@ static void test_call_window(void) {
 	terminal_bios_host.telnet = SETTINGS_TELNET_AUTO;
 	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
 	bios_dialog_open(&b, &terminal_call, &host);
-	CHECK(shows("Call a host") && shows("[bbs.example_]") && shows("Connect"));
+	CHECK(shows("Call a host") && shows("  [bbs.example_") && shows("Connect"));
 	CHECK(!shows("Hang up"));
 	keys(":99");
 	CHECK_EQ(keys("\r"), BIOS_EVENT_CLOSE);
