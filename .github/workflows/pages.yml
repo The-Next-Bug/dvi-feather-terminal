@@ -1,0 +1,99 @@
+# The user guide on GitHub Pages (bd lx7),
+# https://the-next-bug.github.io/dvi-feather-terminal/: the last
+# five releases' at their tags, the newest again at latest/, main's at
+# latest-dev/ (docs/guide/gen/pages_site.py).
+#
+# After each CI run for main or a release tag that passed, and by hand, the
+# whole site is put together again from the guides' ZIPs of the releases, as
+# they were built then, and the last guide main's CI built. So a run that another overtakes may be dropped, and
+# nothing built is kept in the repository.
+#
+# workflow_run always uses main's copy of this file, and deploys as main:
+# Settings > Pages > Source is "GitHub Actions", and the github-pages
+# environment lets main deploy.
+name: Pages
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main, 'v*']
+  workflow_dispatch:
+
+# One at a time. A run that will do nothing (CI failed, or not a push) stays
+# out: in the group it would take the place of one that waits.
+concurrency:
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+    (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    && 'pages' || github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Upload and deploy are two jobs, as in GitHub's own Pages workflows:
+  # deploy-pages lists the run's artifacts right away, and v0.20.0's first
+  # attempt asked 0.4 s after the upload, before the listing had it ("No
+  # artifacts named github-pages"). The artifact is named after the attempt
+  # that uploaded it, passed on as the job's output: a re-run of all jobs
+  # uploads a new one beside the earlier attempts' (which the listing keeps
+  # even when deleted), a re-run of the failed deploy alone uses the one
+  # there is.
+  upload:
+    runs-on: ubuntu-24.04
+    # Pushes only: a fork's pull request from a branch named main is not ours.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
+    steps:
+      - id: name
+        run: echo "artifact=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+      - name: The releases' guides, and main's
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # How many releases, and none before this one (user, 2026-12-20).
+          KEEP: 5
+          FIRST: v0.22.0
+        run: |
+          gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -rV | head -n "$KEEP" > tags
+          while read -r tag; do
+            [[ "$(printf '%s\n' "$FIRST" "$tag" | sort -V | head -1)" == "$FIRST" ]] || continue
+            gh release download "$tag" --pattern '*-guide.zip' --dir "releases/$tag"
+          done < tags
+          run="$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 \
+            --json databaseId --jq '.[].databaseId')"
+          # Artifacts are kept 90 days; without one latest-dev is the release's.
+          gh run download "$run" --name guide --dir dev || echo "::warning::no guide of main's (run $run)"
+      - run: |
+          dev=()
+          [[ -f dev/index.html ]] && dev=(dev)
+          python3 -I docs/guide/gen/pages_site.py site releases "${dev[@]}"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+          name: ${{ steps.name.outputs.artifact }}
+
+  deploy:
+    runs-on: ubuntu-24.04
+    needs: [upload]
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.upload.outputs.artifact }}

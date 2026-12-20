@@ -4,7 +4,8 @@
 Usage: checklinks.py HTML_DIR
 Every href and src in the guide's own pages that is not an absolute URL
 must name a file that exists, and a #fragment an id in that page. Exits
-1 with the broken ones listed.
+1 with the broken ones listed. Of the API reference (api/) only the first
+page is ours; links to the others are checked.
 """
 
 import html.parser
@@ -48,7 +49,9 @@ def main():
                 pages[os.path.normpath(os.path.join(dirpath, name))] = None
     broken = []
     for path in sorted(pages):
-        if os.path.basename(path) in SKIP:
+        if os.path.basename(path) in SKIP or (
+                os.path.dirname(path) == os.path.join(os.path.normpath(root), "api")
+                and os.path.basename(path) != "index.html"):
             continue
         page = parse(path)
         for link in page.links:

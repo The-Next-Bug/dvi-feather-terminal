@@ -70,7 +70,7 @@ scripts/test.sh               # host unit tests (gcc + ASan/UBSan, ctest in buil
 scripts/build.sh              # TARGET=<boards/NAME.h> (default pico2-dvi-sock) -> build/<target>/dvi_terminal.uf2
 scripts/harness.sh SCRIPT     # a machine in the shell run by a script (test/harness), its pictures as PNG
 scripts/lint.sh               # clang-tidy over build/test and build/$TARGET (build both first)
-scripts/docs.sh               # the user guide (mdBook) -> build/docs/html
+scripts/docs.sh               # the user guide (mdBook, API reference) -> build/docs/html
 scripts/all.sh                # everything CI does: disks, tests, every board, lint, docs, package
 ```
 

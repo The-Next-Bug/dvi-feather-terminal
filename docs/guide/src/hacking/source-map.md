@@ -3,7 +3,8 @@
 The code is in libraries, one directory each under `src/` (static
 libraries `dvt_<name>`): a library's public headers sit next to its
 sources. A library is either portable (no pico-sdk; the host tests build
-it) or RP2350-only.
+it) or RP2350-only. The [API reference](../api/index.html) has the
+platform's headers, function by function.
 
 | Library | Kind | Contents | Described in |
 |---|---|---|---|
@@ -50,7 +51,8 @@ it) or RP2350-only.
 |---|---|
 | `boards/` | the board headers |
 | `test/` | the host tests; `harness/` runs [a machine by a script](tests.md#a-machine-run-by-a-script) |
-| `docs/guide/` | this guide: `src/` (pages), `gen/` (its generators) |
+| `docs/guide/` | this guide: `src/` (pages), `gen/` (its generators, and the [Pages site](ci.md#the-guide-online) of its versions), `version.js` (the list of versions there) |
+| `docs/api/` | the [API reference](building.md#the-api-reference): Doxygen's configuration, its first page, the filter for the headers' comments |
 | `scripts/` | build, test, lint, package, docs, toolchain |
 | `tools/hostbridge.py` | run a PC program with the terminal as its display |
 | `tools/trs80disk.py` | TRS-80 disk images: JV1 and JV3 to DMK and back, blank ones, LDOS data disks with files: [The TRS-80's disks](../trs80/disks.md#other-disks) |

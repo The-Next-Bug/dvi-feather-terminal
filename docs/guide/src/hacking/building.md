@@ -6,7 +6,7 @@ with `make`.
 
 ```sh
 git submodule update --init      # pico-sdk, TinyUSB, Zimodem, c-ports and trs80-diagnosticrom (not pico-sdk's own submodules)
-scripts/setup-toolchain.sh       # CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, arduino-cli + ESP8266 core
+scripts/setup-toolchain.sh       # CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, Doxygen, arduino-cli + ESP8266 core
 scripts/all.sh                   # everything CI does in one call: the disks, tests, every board, lint, this guide, the ZIP
 scripts/test.sh                  # host unit tests
 scripts/harness.sh SCRIPT        # a machine run by a script, its pictures as PNGs
@@ -28,7 +28,7 @@ picks the boards (default: every `boards/*.h` but `example.h`),
 after the guide.
 
 `scripts/setup-toolchain.sh` takes components by name to install only
-some: `cmake arm picotool clang-tidy mdbook zimodem`. `zimodem` (about
+some: `cmake arm picotool clang-tidy mdbook doxygen zimodem`. `zimodem` (about
 400 MB, the Xtensa compiler with it) is needed only for
 `scripts/build-zimodem.sh`. `zimodem-esp32` (the ESP32 core, about 2 GB
 more) is only installed when named, for `MODULE=xhc3f`.
@@ -538,7 +538,7 @@ pictures of it. They run the machine at set speeds, never free running.
 
 Pinned in `toolchain.env`, the single source of truth for
 `scripts/setup-toolchain.sh`: CMake, the Arm GNU Toolchain, picotool,
-clang-tidy and mdBook, each with its SHA-256. To upgrade one, change its
+clang-tidy, mdBook and Doxygen, each with its SHA-256. To upgrade one, change its
 version and checksum there; CI's toolchain cache is keyed on the file, so
 the next run installs the new one.
 pico-sdk, TinyUSB, Zimodem, c-ports and trs80-diagnosticrom (the Adrian Black
@@ -603,5 +603,22 @@ the board pins, the hardware information items) and the [memory
 figures](memory.md#each-boards-figures) from the boards' builds
 (`gen_memory.py`; a board not built at this commit has none, and with
 `REQUIRE_BUILDS=1` that stops it); runs mdBook over
-`docs/guide/src`; and checks every link. Pages are Markdown in
+`docs/guide/src`; runs Doxygen for the API reference, below; and checks
+every link. Pages are Markdown in
 `docs/guide/src/`, the table of contents is `SUMMARY.md`.
+
+### The API reference
+
+The [platform's API reference](../api/index.html) is made by Doxygen
+(`docs/api/Doxyfile`) from the headers under `src/` that a machine is built
+on. The headers need nothing for it: their plain `//` comments go through
+`docs/api/doxyfilter.py`, which tells Doxygen what each one is about:
+
+- above a declaration, with no blank line between: that declaration;
+- after code on its line, with the lines that go on below it: that code;
+- the first in the file, or one with a blank line after it: the file.
+
+So a comment that belongs to one function stands right above it. Text is
+taken as it is, but `@param`, `@return`, `@note`, `@warning`, `@see` and
+`@ref` work where a header wants them. A new library of the platform goes
+into the Doxyfile's `INPUT`.
