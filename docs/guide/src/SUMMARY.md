@@ -86,6 +86,7 @@
 - [How it works](hacking/how-it-works.md)
 - [The RP2350's memory](hacking/memory.md)
 - [Source map](hacking/source-map.md)
+- [API reference](hacking/api.md)
 - [CI and releases](hacking/ci.md)
 - [Licenses](hacking/licenses.md)
 
