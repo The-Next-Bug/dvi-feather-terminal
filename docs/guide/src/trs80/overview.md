@@ -46,11 +46,14 @@ shares with the other machines), `src/disks/` (the disk images).
   the printer prints over WiFi through a Zimodem, as the CP/M machine's
   ([Serial port and printer](serial.md)).
 - **Sound**: the Model 4's one-bit speaker (port 90h: LS-DOS's `@SOUND`, its
-  BASIC's `SOUND`), on a board with a DAC.
+  BASIC's `SOUND`), and the cassette output (port FFh), which many games play
+  through, as Frogger does in two voices, on a board with a DAC.
 
 ## What it does not have (yet)
 
-- the cassette port, so also no sound from the games that play through it; the RS-232 port and the printer at the same time;
+- cassettes: nothing to load from or save to (the sound of the cassette output
+  is there, above);
+- the RS-232 port and the printer at the same time;
 - hard disks;
 - the high-resolution graphics board;
 - the Model 4P's boot ROM.

@@ -93,4 +93,5 @@ Moved from `CLAUDE.md`, which says when to read this.
   by a sample now and then. Feed `speaker_advance` the runner's `time_ns`
   after each `runner_run`, not `runner_time` (free running that is ahead of
   the events still to come). Its users: demobox, and the TRS-80's port 90h
-  (bd k3o.7; not the cassette output: user, 2026-12-15).
+  (bd k3o.7) with its cassette output, port FFh (bd k3o.34; sound only, user,
+  2026-12-20): two bits that add up, silent with the motor (EC bit 1) on.

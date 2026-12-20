@@ -1,7 +1,9 @@
 // The TRS-80 (src/trs80, bd k3o.3): small programs of ours in place of its
 // ROM; and the real ROM (lib/trs80-roms/model4.rom) to BASIC's READY.
 
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "speaker.h"
@@ -752,6 +754,110 @@ static void test_speaker(void) {
 	trs80_set_speaker(NULL);
 }
 
+// The share of the power of n samples, centered on 0, that is at hz.
+static double share(const int32_t *v, unsigned n, double hz) {
+	double power = 0, re = 0, im = 0;
+	for (unsigned i = 0; i < n; ++i) {
+		const double angle = 2 * 3.14159265358979 * hz * i / 32000;
+		power += (double)v[i] * v[i];
+		re += v[i] * cos(angle);
+		im += v[i] * sin(angle);
+	}
+	return power > 0 ? 2 * (re * re + im * im) / n / power : 0;
+}
+
+// The cassette output (port FFh, bits 0 and 1) with the motor off, as games
+// play through it: two voices, a bit each; with the motor on, a recording,
+// silence (bd k3o.34).
+static void test_cassette_sound(void) {
+	static speaker_t speaker;
+	static int32_t heard[16000];
+	speaker_init(&speaker);
+	trs80_set_speaker(&speaker);
+	// 55 T a pass, 6 more for each turn of a voice: bit 0 turns every 30
+	// passes (1659.6 T), bit 1 every 50 (2766 T).
+	BOOT(
+		0x21, 0x1e, 0x32,       // LD HL,321E: the passes a half, H bit 1's, L bit 0's
+		0x54, 0x5d,             // LD D,H; LD E,L
+		0x3e, 0x00,             // LD A,0
+		0x1d,                   // 0007: DEC E
+		0x20, 0x03,             // JR NZ,+3
+		0x5d, 0xee, 0x01,       // LD E,L; XOR 1
+		0x15,                   // DEC D
+		0x20, 0x03,             // JR NZ,+3
+		0x54, 0xee, 0x02,       // LD D,H; XOR 2
+		0xd3, 0xff,             // OUT (FF),A
+		0x18, 0xf0);            // JR 0007
+	const double voice0 = 2027520 / (2 * 1659.6), voice1 = 2027520 / (2 * 2766.0);
+	unsigned n = 0;
+	for (unsigned i = 0; i < 500; ++i) {
+		run_ms(1);
+		speaker_render(&speaker, heard + n, 32);
+		n += 32;
+	}
+	int32_t most = 0;
+	for (unsigned i = n / 2; i < n; ++i) {
+		most = heard[i] > most ? heard[i] : most;
+	}
+	// Each a square wave, 81 % of it at its pitch, and half of the sound;
+	// nothing where they would mix, were the levels not their sum.
+	CHECK(share(heard + n / 2, n / 2, voice0) > 0.36);
+	CHECK(share(heard + n / 2, n / 2, voice1) > 0.36);
+	CHECK(share(heard + n / 2, n / 2, voice0 + voice1) < 0.01);
+	CHECK(share(heard + n / 2, n / 2, voice0 - voice1) < 0.01);
+	CHECK(most > SPEAKER_ONE / 3 && most < SPEAKER_ONE);
+	CHECK_EQ(speaker.dropped, 0);
+
+	// Its levels, at each of its addresses, with the speaker's port.
+	static const struct {
+		uint8_t port, data, speaker;
+		int32_t level;
+	} levels[] = {
+		{0xff, 0, 0, 0}, {0xff, 1, 0, SPEAKER_ONE / 2}, {0xfe, 2, 0, -SPEAKER_ONE / 2}, {0xfd, 3, 0, 0},
+		{0xfc, 0xfd, 0, SPEAKER_ONE / 2}, {0xff, 0, 1, SPEAKER_ONE}, {0xff, 1, 1, SPEAKER_ONE * 3 / 2},
+		{0xff, 2, 1, SPEAKER_ONE / 2},
+	};
+	for (unsigned i = 0; i < sizeof levels / sizeof levels[0]; ++i) {
+		const uint8_t code[] = {0x3e, levels[i].speaker, 0xd3, 0x90, // LD A,n; OUT (90),A
+			0x3e, levels[i].data, 0xd3, levels[i].port, 0x76};       // LD A,n; OUT (port),A; HALT
+		boot_kb(128, code, sizeof code);
+		CHECK_EQ(speaker.level, 0); // whatever the program before left
+		run_ms(1);
+		CHECK_EQ(speaker.level, levels[i].level);
+	}
+
+	// The motor on leaves the level as it was, whatever is written then; off
+	// again, the next write is heard.
+	BOOT(
+		0x3e, 0x01, 0xd3, 0xff, // LD A,1; OUT (FF),A
+		0x3e, 0x02, 0xd3, 0xec, // LD A,2; OUT (EC),A: the motor
+		0xd3, 0xff,             // 0008: OUT (FF),A
+		0xee, 0x03,             // XOR 3
+		0x06, 0x4e, 0x10, 0xfe, // LD B,78; DJNZ
+		0x18, 0xf6);            // JR 0008
+	for (unsigned i = 0; i < 500; ++i) {
+		run_ms(1);
+		CHECK_EQ(speaker.level, SPEAKER_ONE / 2);
+		speaker_render(&speaker, heard, 32);
+	}
+	for (unsigned i = 0; i < 32; ++i) {
+		CHECK(abs(heard[i]) < 16);
+	}
+	rom[0] = 0x76; // HALT at once
+	trs80_reset();
+	CHECK_EQ(speaker.level, 0);
+	BOOT(
+		0x3e, 0x02, 0xd3, 0xec, // LD A,2; OUT (EC),A: on
+		0xd3, 0xff,             // OUT (FF),A
+		0xaf, 0xd3, 0xec,       // XOR A; OUT (EC),A: off
+		0x3c, 0xd3, 0xff,       // INC A; OUT (FF),A
+		0x76);                  // HALT
+	run_ms(1);
+	CHECK_EQ(speaker.level, SPEAKER_ONE / 2);
+	trs80_reset();
+	trs80_set_speaker(NULL);
+}
+
 // ---- the real ROM
 
 static bool load_rom(void) {
@@ -847,6 +953,7 @@ int main(void) {
 	RUN(test_serial_interrupts);
 	RUN(test_printer);
 	RUN(test_speaker);
+	RUN(test_cassette_sound);
 	RUN(test_rom_to_ready);
 	return tests_done();
 }

@@ -84,8 +84,10 @@ typedef struct {
 void trs80_set_serial(const trs80_serial_t *serial);
 void trs80_set_printer(const trs80_printer_t *printer);
 
-// The one-bit speaker (port 90h, bd k3o.7): s (speaker.h, initialized) gets
-// its level, silent after a reset. NULL: none. It stays, as the printer.
+// The one-bit speaker (port 90h, bd k3o.7) and, with the cassette's motor off,
+// the cassette output, which games play through (port FFh, bd k3o.34): s
+// (speaker.h, initialized) gets their level together, silent after a reset.
+// NULL: none. It stays, as the printer.
 struct speaker;
 void trs80_set_speaker(struct speaker *s);
 

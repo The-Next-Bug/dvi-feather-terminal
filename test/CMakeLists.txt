@@ -66,6 +66,7 @@ target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(runner dvt_runner)
 # Never with dvt_machine: both have z80pack's CPU, whose state is globals.
 unit_test(trs80 dvt_trs80 dvt_sound)
+target_link_libraries(test_trs80 m)
 unit_test(trs80_picture dvt_trs80 dvt_screen)
 unit_test(trs80_keyboard dvt_trs80)
 unit_test(wd1793 dvt_trs80 dvt_disks)

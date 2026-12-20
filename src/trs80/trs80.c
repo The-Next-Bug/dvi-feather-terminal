@@ -3,7 +3,8 @@
 // ports and its interrupts. The ports are in docs/ideas/trs80.md, section 1.
 //
 // What the interrupt and NMI latches and their masks do follows xtrs's
-// trs_interrupt.c (Copyright (c) 1996-2020, Timothy P. Mann, MIT-style) and
+// trs_interrupt.c (Copyright (c) 1996-2020, Timothy P. Mann, MIT-style), the
+// cassette output's levels its trs_cassette.c (the same copyright) and
 // trs_io.c (Copyright (C) 1992 Clarendon Hill Software, permissive; portions
 // copyright (c) 1996-2018, Timothy P. Mann). The licenses:
 // docs/licenses/xtrs.txt.
@@ -50,6 +51,8 @@ static struct {
 	bool nmi_line;
 	uint8_t options; // port 84h's last write
 	uint8_t mode;    // port ECh's
+	bool speaker_up; // port 90h's bit
+	int8_t cassette; // the cassette output heard: 1 high, 0 the middle, -1 low
 	uint8_t crtc_reg, crtc[32]; // ports 88h, 89h
 } m;
 
@@ -128,6 +131,7 @@ void trs80_nmi(uint8_t bit, bool up) {
 #define MODE_FAST 0x40      // port ECh: 4 MHz
 #define MODE_SPECIAL 0x08   // C0-FF: the special characters, else the alternate ones
 #define MODE_WIDE 0x04
+#define MODE_MOTOR 0x02     // the cassette's
 #define MODE_READ 0x7e      // its bits read back at port FFh
 
 // The timer is the picture's vertical sync, halved at 2 MHz.
@@ -333,14 +337,30 @@ void trs80_set_speaker(speaker_t *s) {
 	speaker = s;
 }
 
-static void speaker_set(bool up) {
+// Both outputs on the one speaker, each as loud as the other from end to
+// end: -SPEAKER_ONE / 2 to 3 * SPEAKER_ONE / 2, which fits its int16_t.
+static void sound_set(bool up, int8_t cassette) {
+	m.speaker_up = up;
+	m.cassette = cassette;
 	if (speaker) {
-		speaker_level(speaker, trs80_time_ns(), up ? SPEAKER_ONE : 0);
+		speaker_level(speaker, trs80_time_ns(), (int16_t)((up ? SPEAKER_ONE : 0) + cassette * (SPEAKER_ONE / 2)));
 	}
 }
 
 static void speaker_out(BYTE data) {
-	speaker_set(data & 1);
+	sound_set(data & 1, m.cassette);
+}
+
+// The cassette output, which games play through (bd k3o.34): bit 0 pulls it
+// up from the middle, bit 1 down, and both leave it there (xtrs: 0.46 V, 0.85,
+// 0.00, and again close to 0.46), so each bit can be a voice of its own.
+// With the motor on it is a recording, which is not heard: the level stays as
+// it was, which is silence without a click.
+static void cassette_out(BYTE data) {
+	const int8_t level = (int8_t)((data & 1) - (data >> 1 & 1));
+	if (!(m.mode & MODE_MOTOR) && level != m.cassette) { // players write the same one again and again
+		sound_set(m.speaker_up, level);
+	}
 }
 
 // The cassette's bits, 7 and 0: nothing on it.
@@ -397,6 +417,7 @@ out_func_t *const port_out[256] = {
 	[0xf3] = disk_data_out,
 	X4(0xf4, disk_select_out),
 	X4(0xf8, printer_out),
+	X4(0xfc, cassette_out),
 };
 
 trs80_video_t trs80_video(void) {
@@ -424,7 +445,7 @@ void trs80_reset(void) {
 	trs80_memory_reset();
 	wd1793_reset(&disk_board);
 	trs80_uart_reset();
-	speaker_set(false);
+	sound_set(false, 0);
 }
 
 void trs80_cold_boot(void) {
