@@ -33,6 +33,31 @@ some: `cmake arm picotool clang-tidy mdbook doxygen zimodem`. `zimodem` (about
 `scripts/build-zimodem.sh`. `zimodem-esp32` (the ESP32 core, about 2 GB
 more) is only installed when named, for `MODULE=xhc3f`.
 
+## Quiet output
+
+Every script prints all its steps' output by default, as CI wants it.
+With `VERBOSE=0` (the default under Claude Code, which sets
+`CLAUDECODE=1`: an agent reads less) each step's output goes to a log
+only and the script prints a line per step. If a step fails, the script
+prints the lines that say why (compiler errors, failed checks, lint
+diagnostics, up to 40 of them) and the log's path:
+
+```text
+ok   frankless: configure (5 s)
+FAIL frankless: compile (exit 2, 4 s)
+  src/term/term.c:467:14: error: 'undeclared_thing' undeclared here (not in a function)
+    467 | int broken = undeclared_thing;
+        |              ^~~~~~~~~~~~~~~~
+  full log: build/frankless/compile.log
+```
+
+A firmware build then ends with a line per program: its UF2 and where its
+static data ends in SRAM (`__end__`, against the 0x2007f800 limit). The
+logs are `build/logs/` (`LOG_DIR` overrides) for the tests, lint, disk
+images and guide, and each board's `build/<target>/*.log` for its build;
+every run overwrites them. `VERBOSE=1` gives all the output again. The
+code is in `scripts/lib/output.sh`.
+
 ## scripts/build-zimodem.sh
 
 Builds the [WiFi modem](../terminal/wifi-modem.md)'s firmware from

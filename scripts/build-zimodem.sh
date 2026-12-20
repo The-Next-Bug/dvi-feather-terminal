@@ -43,10 +43,13 @@
 #   BUILD_ID           digits for the version (default: the commit's time)
 #   FRANKLESS_HW_FLOW  passed on (see lib/zimodem/BUILDING.md)
 #   TOOLCHAIN_DIR      as scripts/setup-toolchain.sh (default: <repo>/.toolchain)
+#   VERBOSE            the output (scripts/lib/output.sh): quiet under
+#                      Claude Code, the compile's log in BUILD_DIR/compile.log
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+source scripts/lib/output.sh
 
 ZROOT="$ROOT/lib/zimodem"
 TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-$ROOT/.toolchain}"
@@ -68,7 +71,8 @@ BUILD_ID="${BUILD_ID:-$(TZ=UTC git -C "$ZROOT" log -1 --format=%cd --date=format
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
-ARDUINO_DIRECTORIES_DATA="$TOOLCHAIN_DIR/arduino15" ARDUINO_DIRECTORIES_USER="$TOOLCHAIN_DIR/arduino-user" \
+run_step "WiFi modem firmware ($MODULE): compile" build "$BUILD_DIR/compile.log" \
+  env ARDUINO_DIRECTORIES_DATA="$TOOLCHAIN_DIR/arduino15" ARDUINO_DIRECTORIES_USER="$TOOLCHAIN_DIR/arduino-user" \
   ARDUINO_CLI="$cli" BUILD_DIR="$BUILD_DIR" BUILD_ID="$BUILD_ID" MODULE="$MODULE" "$ZROOT/scripts/build.sh"
 
 if [[ "$MODULE" == xhc3f ]]; then

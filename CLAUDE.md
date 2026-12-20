@@ -74,6 +74,11 @@ scripts/docs.sh               # the user guide (mdBook, API reference) -> build/
 scripts/all.sh                # everything CI does: disks, tests, every board, lint, docs, package
 ```
 
+The scripts are quiet under Claude Code (`VERBOSE=0`, set by
+`CLAUDECODE=1`): a line per step and, on a failure, the lines that say why
+and the log to read (`build/logs/`, `build/<target>/*.log`). Do not
+redirect them into `build/` yourself; scratch files go in the scratchpad.
+
 **Before handing work back, always run `scripts/test.sh`, a firmware build
 and `scripts/lint.sh`.** Hardware checks are done by the user: no board is
 attached to the dev host, and Docker cannot simulate CI. Every test must

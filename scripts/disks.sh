@@ -12,10 +12,13 @@
 #   DISKIMG_BANKS    MP/M layouts, banks separated by ';' (default: "2;7")
 #   TOOLCHAIN_DIR    toolchain location (default: <repo>/.toolchain)
 #   CMAKE            cmake binary (default: $TOOLCHAIN_DIR/cmake/bin/cmake, else cmake on PATH)
+#   VERBOSE, LOG_DIR the output (scripts/lib/output.sh): quiet under Claude
+#                    Code, the build's log in build/logs/disks.log
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+source scripts/lib/output.sh
 
 DISKS_BUILD_DIR="${DISKS_BUILD_DIR:-build/disks}"
 if [[ -z "${CMAKE:-}" ]]; then
@@ -24,5 +27,7 @@ if [[ -z "${CMAKE:-}" ]]; then
 fi
 
 "$CMAKE" -S src/disks/images -B "$DISKS_BUILD_DIR" -DDISKIMG_BANKS="${DISKIMG_BANKS:-2;7}" >/dev/null
-"$CMAKE" --build "$DISKS_BUILD_DIR" --parallel "$(nproc)" --target diskimg_data
+# On stderr with VERBOSE=1: all.sh reads this script's stdout.
+run_step "disk images" build disks.log \
+  "$CMAKE" --build "$DISKS_BUILD_DIR" --parallel "$(nproc)" --target diskimg_data >&2
 echo "DISKIMG_DIR=$(cd "$DISKS_BUILD_DIR/generated" && pwd)"
