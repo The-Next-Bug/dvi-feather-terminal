@@ -40,7 +40,8 @@ expect "[WiFi modem]"
 expect "Modem                    [managed]"
 expect "Baud rate                921600 (managed modem)"
 expect "WiFi network             >"
-expect "Host to call             []"
+expect "Host to call"
+expect "  [                                               ]"
 expect "Protocol                 [telnet]"
 key f10
 run 200
@@ -69,7 +70,7 @@ absent "ATD"
 send "BEHIND THE WINDOW\r\n"
 key f11
 expect "Call a host"
-expect "Host                     [bbs.example:23_]"
+expect "  [bbs.example:23_                                                 ]"
 expect "Return connects"
 expect "BEHIND THE WINDOW"
 absent "Tab "
@@ -98,7 +99,7 @@ wait "ATH" 100
 
 # Never saved: opened again it has the default; nor after a restart
 key f11
-expect "[bbs.example:23_]"
+expect "  [bbs.example:23_"
 key backspace 2
 type "77"
 key esc
@@ -110,7 +111,7 @@ key return
 run 200
 expect "DVI Feather Terminal on the host"
 key f11
-expect "[bbs.example:23_]"
+expect "  [bbs.example:23_"
 key esc
 
 # A host it cannot dial: the window stays, saying why; SSH asks for the
@@ -151,6 +152,6 @@ key tab 3
 key end
 expect "Telnet                   [auto]"
 key up 3
-expect "Host to call             [bbs.example:23_]"
+expect "  [bbs.example:23_                                ]"
 expect "Protocol                 [telnet]"
 key esc
