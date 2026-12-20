@@ -1,6 +1,6 @@
 # The TRS-80 on a new card, with no ROM: the ROMs' screen's B opens set-up,
 # whose Storage tab (The card) installs LDOS, LS-DOS, games and the ROMs
-# (lib/trs80-roms); leaving it, the machine starts with that ROM and boots
+# (lib/trs80-roms); leaving it, the machine starts with the second one and boots
 # LS-DOS from drive 0, whose disk has MODELA/III on it; TED left by Alt
 # (CLEAR) and =.
 machine trs80
@@ -34,9 +34,12 @@ key y
 run 3000
 expect "Installed: 4 disks written"
 key esc
+# The set LSDOS is in use, its ROM too
+expect "Set                      [LSDOS]"
 expect "Drive 0                  [LSDOS]"
-expect "The Model 4's ROM        [MODEL4.ROM]"
-expect "  Model 4"
+expect "The Model 4's ROM        [MODEL4G2.ROM]"
+expect "  Model 4 Gen 2"
+absent "] *"
 # Esc leaves set-up as it is, and the machine starts
 key esc
 absent "TRS-80 set-up"

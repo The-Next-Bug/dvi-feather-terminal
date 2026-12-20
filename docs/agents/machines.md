@@ -40,7 +40,9 @@ Moved from `CLAUDE.md`, which says when to read this.
   the ROMs are installed beside them: also the Gen 2, XDROM, XROM and XDROM
   Diagnostic ones, assembled from `src/trs80/roms` (bd v0z; byte for byte
   checked against its `reference/`: an edit there must not change a byte)
-  and the GPL-2.0 Model 4P diagnostic (`lib/trs80-diagnosticrom`). The disk
+  and the GPL-2.0 Model 4P diagnostic (`lib/trs80-diagnosticrom`). The sets
+  Install writes name `MODEL4G2.ROM`; the slot's default stays `MODEL4.ROM`,
+  as a card of an earlier version may have no other. The disk
   controller is `wd1793.c`: portable, driven by one timer the machine gives
   it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
   a transfer: keep that cheap too. No test uses free running for now: it is

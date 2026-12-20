@@ -24,8 +24,8 @@ key home
 key down
 expect "Set                      [LSDOS]"
 expect "Drive 0                  [LSDOS]"
-expect "The Model 4's ROM        [MODEL4.ROM]"
-expect "  Model 4"
+expect "The Model 4's ROM        [MODEL4G2.ROM]"
+expect "  Model 4 Gen 2"
 shot trs80-drives
 # Leaving set-up, the machine starts from drive 0
 key esc

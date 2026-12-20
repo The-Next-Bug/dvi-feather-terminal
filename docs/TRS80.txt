@@ -39,7 +39,7 @@ a USB keyboard.
 2. At the start screen press B for set-up: on its Storage tab,
    The card, Install the built-in disks puts LSDOS, LDOS, GAMES and LSGAMES and the
    ROMs into /TRS80 on the card, LSDOS in drive 0. The machine uses the
-   Model 4's (MODEL4.ROM) unless you pick another on the same tab: the guide's
+   Model 4's second one (MODEL4G2.ROM) unless you pick another on the same tab: the guide's
    page "ROMs" has the list, two diagnostics among them.
    Done again later, that REPLACES those four disks: what you saved on them
    is lost (it asks first), so keep your work on disks of your own.

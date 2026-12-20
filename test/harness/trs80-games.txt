@@ -31,6 +31,7 @@ expect "Drive 0                  [LDOS] *"
 expect "Drive 1                  [GAMES] *"
 key return
 expect "Set                      [GAMES]"
+expect "The Model 4's ROM        [MODEL4G2.ROM]"
 absent "] *"
 key esc
 absent "TRS-80 set-up"

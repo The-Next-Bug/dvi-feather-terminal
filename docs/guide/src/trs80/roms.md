@@ -5,8 +5,8 @@ the [built-in disks](disks.md#the-built-in-disks) puts seven there:
 
 | File | What it is | Starts in |
 |---|---|---|
-| `MODEL4.ROM` | the Model 4's first ROM, the one in use unless another is picked | BASIC, or the system in drive 0 |
-| `MODEL4G2.ROM` | the second generation of the Model 4's ROM | the same |
+| `MODEL4.ROM` | the Model 4's first ROM, the one in use on a card where none was picked | BASIC, or the system in drive 0 |
+| `MODEL4G2.ROM` | the second generation of the Model 4's ROM, the one of the starter drive sets, and in use after the disks are installed on a new card | the same |
 | `XDROM.ROM` | XDROM 3.33 (1990), Frank Durda's (M.A.D. Software) replacement for a part of the second generation's, for the gate-array Model 4 and the 4D | the same |
 | `XROM.ROM` | XROM 3.33, the same for the Model 4 without the gate array: it differs in five bytes that are never used | the same |
 | `MODEL3.ROM` | the Model III's | the same, in Model III mode only |
@@ -28,9 +28,12 @@ knows, and **Return** takes the one shown. The machine starts with it when
 set-up closes, and at every start from then on
 ([ROMs](../platform/roms.md#the-rom-rows)).
 
-To go back, pick `MODEL4.ROM` again, or one of the starter
+To go back, pick `MODEL4G2.ROM` again, or one of the starter
 [drive sets](disks.md#the-built-in-disks) (`LSDOS`, `LDOS`, `GAMES`, `LSGAMES`), which
-bring it back with their disks.
+bring it back with their disks. Sets an earlier version wrote bring back
+`MODEL4.ROM`, and installing the disks again keeps them as they are: to
+change one, put it in, pick `MODEL4G2.ROM` and
+[save the set again](../platform/drives.md#drive-sets).
 
 A card from an earlier version has only `MODEL4.ROM` and `MODEL3.ROM`.
 **Install the built-in disks** adds the others, but it also **replaces the

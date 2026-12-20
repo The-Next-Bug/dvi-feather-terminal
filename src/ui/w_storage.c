@@ -118,8 +118,17 @@ static void read_card(void) {
 	}
 }
 
-// The drives as mounted, the ROMs as saved, read again; the picks kept.
-static void reread(void) {
+static bool drives_picked(void) {
+	return memcmp(st.dp.choice, st.dp.mounted, sizeof st.dp.choice) != 0;
+}
+
+static bool roms_picked(void) {
+	return st.has_roms && memcmp(st.roms, st.saved, sizeof st.roms) != 0;
+}
+
+// The drives as mounted, the ROMs as saved, read again; the picks kept. True
+// if other ROMs are saved now (Install may do it), with none picked.
+static bool reread(void) {
 	int choice[DRIVES];
 	memcpy(choice, st.dp.choice, sizeof choice);
 	char picked[DRIVES][DRIVES_NAME_MAX + 1];
@@ -128,6 +137,7 @@ static void reread(void) {
 	}
 	romslot_choice_t roms[ROMSLOTS_MAX];
 	memcpy(roms, st.roms, sizeof roms);
+	const bool had_picks = roms_picked();
 	const unsigned disk = st.dp.disk;
 	read_card();
 	for (unsigned d = 0; d < DRIVES; ++d) {
@@ -138,16 +148,12 @@ static void reread(void) {
 			}
 		}
 	}
-	memcpy(st.roms, roms, sizeof roms);
 	st.dp.disk = disk < st.dp.n_images ? disk : 0;
-}
-
-static bool drives_picked(void) {
-	return memcmp(st.dp.choice, st.dp.mounted, sizeof st.dp.choice) != 0;
-}
-
-static bool roms_picked(void) {
-	return st.has_roms && memcmp(st.roms, st.saved, sizeof st.roms) != 0;
+	if (had_picks) {
+		memcpy(st.roms, roms, sizeof roms);
+		return false;
+	}
+	return st.has_roms && memcmp(roms, st.saved, sizeof roms) != 0;
 }
 
 // ---- the set in use: the one last put in or saved
@@ -356,8 +362,8 @@ static void job(bios_t *b, drivepanel_action_t a) {
 	snprintf(st.message, sizeof st.message, "%s", st.dp.message ? st.dp.message : "");
 	if (a == DRIVEPANEL_FORMAT || a == DRIVEPANEL_LOOK_AGAIN) {
 		read_card();
-	} else {
-		reread();
+	} else if (reread()) {
+		bios_after(b, BIOS_AFTER_COLD_BOOT);
 	}
 	bios_message(b, st.message);
 }

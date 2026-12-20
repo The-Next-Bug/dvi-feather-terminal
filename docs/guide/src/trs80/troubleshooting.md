@@ -1,7 +1,8 @@
 # Troubleshooting
 
 **The start screen says the machine cannot start without its ROMs.** The
-card has no `/TRS80/MODEL4.ROM`, or another file there. **B** opens set-up:
+card has no `/TRS80/MODEL4.ROM` (or not the ROM picked last), or another
+file there. **B** opens set-up:
 its Storage tab's **The card**, **Install the built-in disks** installs the
 ROMs with the built-in disks; its ROM row picks another file, and **ROMs from
 a USB stick** copies one ([Getting started](start.md#the-first-start)).

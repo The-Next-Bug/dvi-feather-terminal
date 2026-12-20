@@ -23,14 +23,15 @@ own](#new-disks), or rename the disk before (**Disks on the card**): under
 another name it stays. ROM files already there are kept.
 
 It also writes four [drive
-sets](../platform/drives.md#drive-sets), each with the Model 4's ROM, where
+sets](../platform/drives.md#drive-sets), each with the Model 4's second
+[ROM](roms.md), `MODEL4G2.ROM`, where
 the card has none of that name yet: `LSDOS` (LS-DOS in drive 0), `LDOS` (LDOS
 in drive 0), `GAMES` (LDOS in drive 0, GAMES in drive 1) and `LSGAMES`
 (LS-DOS in drive 0, LSGAMES in drive 1).
 
 | Disk | |
 |---|---|
-| `LSDOS` | LS-DOS 6.3.1, the Model 4's own system, 80 columns at 4 MHz, with its BASIC. Put into drive 0 if that is empty |
+| `LSDOS` | LS-DOS 6.3.1, the Model 4's own system, 80 columns at 4 MHz, with its BASIC. Put into drive 0 if that is empty, with `MODEL4G2.ROM` as the ROM unless you picked another |
 | `LDOS` | LDOS 5.3.1, for the Model III mode |
 | `GAMES` | Model I/III games from the Misosys collection, an LDOS data disk of 80 tracks and two sides ([below](#the-games)) |
 | `LSGAMES` | Those of the games that run under LS-DOS, in its BASIC ([below](#games-under-ls-dos)) |
