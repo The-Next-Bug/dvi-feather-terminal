@@ -9,7 +9,7 @@
 // bios-ui dialog F11 opens in terminal mode. Portable: the harness runs the
 // same (test/harness/terminal.c).
 //
-// The line's uses (docs/ideas/bios-setup.md 2b): in terminal mode one, the
+// The line's uses (docs/agents/setup-ui.md): in terminal mode one, the
 // terminal's host, with its own rows on the Line tab: Telnet, the telnet
 // terminal type, and in the WiFi modem's mode the defaults of a call (host,
 // protocol, the SSH login), which those pages never dial; in CP/M mode TTY2
@@ -26,7 +26,7 @@
 #include "bios.h"
 #include "settings.h"
 
-// C001's keys (docs/ideas/bios-setup.md 2d): never reused or given another
+// C001's keys (docs/agents/setup-ui.md): never reused or given another
 // meaning.
 #define TERMINAL_BIOS_MODE 0x01
 #define TERMINAL_BIOS_SPEED 0x02

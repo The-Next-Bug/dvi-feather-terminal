@@ -1,6 +1,6 @@
 # A tour of keyview's set-up (bd o62.2.7): every tab and sub-pane of the
 # platform's widgets, a picture of each, on the frankless, which has every
-# part (docs/ideas/bios-setup.md section 2d is the map of the rows,
+# part (docs/agents/setup-ui.md has the map of the rows,
 # keyview.txt and keyview-sock/-frankless.txt test what they do). Leaves
 # without saving.
 machine keyview

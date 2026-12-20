@@ -1,6 +1,6 @@
 # Idea: Espressif's ESP-AT firmware on the ESP-12F instead of Zimodem
 
-Status: future work (user, 2026-11-18), nothing built; bd xir.16. Written
+Status: future work (user, 2026-11-18), nothing built; deferred bd zm3 (was xir.16). Written
 from the v2.3.0.0_esp8266 release page (github.com/espressif/esp-at) and
 the release-v2.2.0.0_esp8266 docs (hardware connection, TCP/IP and basic
 AT commands, compiling, AT port pins, user-defined commands) and

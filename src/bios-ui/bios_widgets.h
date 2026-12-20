@@ -1,8 +1,7 @@
 #ifndef BIOS_WIDGETS_H
 #define BIOS_WIDGETS_H
 
-// The platform's widgets (bd o62.1, o62.2; docs/ideas/bios-setup.md section
-// 2): one for each piece of the board's hardware, which a firmware lists in
+// The platform's widgets (bd o62.1, o62.2; docs/agents/setup-ui.md): one for each piece of the board's hardware, which a firmware lists in
 // its bios_config_t or leaves out, and never makes a copy of its own.
 
 #include "bios.h"
@@ -69,7 +68,7 @@ extern bios_sound_t bios_sound;
 void bios_sound_defaults(bios_sound_t *s);
 extern const bios_widget_t bios_sound_widget;
 
-// Line (bd o62.3; docs/ideas/bios-setup.md 2b), on its tab: the serial line
+// Line (bd o62.3; docs/agents/setup-ui.md), on its tab: the serial line
 // as one chain, the board's for every firmware: the store's LINE section.
 //
 //   Mode            a plain serial port, or a Zimodem on it, which dials out

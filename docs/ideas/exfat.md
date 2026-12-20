@@ -1,6 +1,6 @@
 # exFAT cards and sticks: what it would take
 
-Status: study (2026-12-19), nothing built and no ticket (user: a reference
+Status: study (2026-12-19), nothing built; deferred bd qvy (user: a reference
 for later). FatFs is R0.16 with patches 1 and 2 (`lib/fatfs`). Sizes are
 measured with our compiler and `-Os` unless it says estimated; measure again
 before relying on them.

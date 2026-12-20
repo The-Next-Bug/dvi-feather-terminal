@@ -1,4 +1,4 @@
-# bios-ui (bd o62.1; docs/ideas/bios-setup.md sections 3 and 4): the set-up
+# bios-ui (bd o62.1; docs/agents/setup-ui.md): the set-up
 # frame every firmware shares, as a PC BIOS has it: the tabs and panes
 # (bios.c), the key decoder every set-up screen uses (bios_keys.c), the
 # widgets bound to the settings store (bios_store.c), and the

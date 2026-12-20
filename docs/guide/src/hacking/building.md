@@ -337,7 +337,7 @@ going down, then their ups when set-up takes the keys, and nothing of the
 keys that close it.
 
 keyview's set-up is the test bed of the frame every firmware shares
-(`src/bios-ui`, bd o62; the plan is `docs/ideas/bios-setup.md`): tabs
+(`src/bios-ui`, bd o62; its design is in `docs/agents/setup-ui.md`): tabs
 across the top, a pane of rows under each, the help for the selected row
 and the keys on the right, as a PC BIOS has it. **Tab** and **Shift+Tab**
 change tabs, **Up** and **Down** rows, **Left**, **Right** and **Space** a

@@ -2,7 +2,7 @@
 #define BIOS_STORE_H
 
 // A firmware's set-up bound to the settings store (bd o62.7.2;
-// docs/ideas/bios-setup.md 2c): its widgets' working structs are the store's
+// docs/agents/settings-flash.md): its widgets' working structs are the store's
 // sections. Portable, host-tested (test_bios_store).
 //
 // From a bios_config_t, the store's tables (settings_store.h): a section for

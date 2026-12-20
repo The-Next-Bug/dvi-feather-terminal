@@ -1,7 +1,7 @@
 #ifndef MODEM_H
 #define MODEM_H
 
-// The WiFi modem's start-up (bd xir.17.2, docs/ideas/wifi-modem.md): reset
+// The WiFi modem's start-up (bd xir.17.2; guide: terminal/wifi-modem.md): reset
 // the module, find it on the line (its ROM's boot text at 74880, then the
 // link rate, else a scan of the rates), move it to the link rate, give it
 // the settings the firmware needs (the profile) and the network (its

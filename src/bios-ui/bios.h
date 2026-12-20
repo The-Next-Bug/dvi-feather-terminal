@@ -1,7 +1,7 @@
 #ifndef BIOS_H
 #define BIOS_H
 
-// bios-ui's frame (bd o62.1; docs/ideas/bios-setup.md sections 3 and 4): the
+// bios-ui's frame (bd o62.1; docs/agents/setup-ui.md): the
 // one set-up screen of every firmware on the platform, as a PC BIOS has it
 // (AMI, Phoenix). Portable C, host-tested (test_bios); cold code in the
 // firmware.

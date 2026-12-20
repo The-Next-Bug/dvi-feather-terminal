@@ -1,7 +1,6 @@
 # Idea: this firmware on the Friendly fZ80 (Teensy 4.1)
 
-Status: speculation, not planned (bd: see the deferred ticket under the
-Board designs epic). Written 2026-10-13 from a read of the sibling
+Status: speculation, not planned (deferred bd eir). Written 2026-10-13 from a read of the sibling
 `fz80-firmware` repository (fZ80.7-27Jul2026, board v6b).
 
 The Friendly fZ80 is Tom Jennings' Z80 CP/M computer built around a Teensy

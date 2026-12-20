@@ -1,6 +1,6 @@
 # Idea: an explicit end for print jobs (WordStar first)
 
-Status: plan only, not started, no bd ticket. Written 2026-11-16 from
+Status: plan only, not started, deferred bd u5h. Written 2026-11-16 from
 this firmware's printer code and docs, the Zimodem fork
 (~/fz80/Zimodem, `zimodem/zprint.ino`) and the WordStar 4 reconstruction
 (~/fz80/wordstar-4: `src/user/userarea.mac`, `src/ws/WS.OVR/D.asm`, its

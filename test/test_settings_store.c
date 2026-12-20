@@ -1,5 +1,5 @@
 // The settings store (src/settings/settings_store.h, bd o62.7.1;
-// docs/ideas/bios-setup.md 2c): the DVTB record, its items, the slots.
+// docs/agents/settings-flash.md): the DVTB record, its items, the slots.
 #include "test.h"
 
 #include <stddef.h>

@@ -2,7 +2,7 @@
 #define MACHINE_TAG_H
 
 // The settings store's well-known tags (settings_store.h, bd o62.7;
-// docs/ideas/bios-setup.md 2c). Never reused or given another meaning: a
+// docs/agents/settings-flash.md). Never reused or given another meaning: a
 // record written by one firmware is read by every other.
 //
 // The record's body holds sections, each a list (SETTINGS_LIST set): the
