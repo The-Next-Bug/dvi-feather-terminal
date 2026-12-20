@@ -22,10 +22,14 @@
 #   SDCARD          a mounted SD card: each program's card copy (the
 #                   terminal's FIRMWARE.UF2, for set-up to update the
 #                   firmware from the card) is copied to its root
+#   VERBOSE         the output (scripts/lib/output.sh): quiet under Claude
+#                   Code, the steps' logs in BUILD_DIR/TARGET/*.log and a
+#                   line per program (its __end__ in SRAM)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+source scripts/lib/output.sh
 
 TARGET="${TARGET:-pico2-dvi-sock}"
 BUILD_DIR="${BUILD_DIR:-build}"
@@ -71,14 +75,15 @@ done
 
 out="$BUILD_DIR/$TARGET"
 mkdir -p "$out"
-"$cmake" -S . -B "$out" \
+logs="$(cd "$out" && pwd)" # absolute: run_step's logs
+run_step "$TARGET: configure" build "$logs/configure.log" \
+  "$cmake" -S . -B "$out" \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
   -DPICO_BOARD="$pico_board" \
   -DPICO_TOOLCHAIN_PATH="$TOOLCHAIN_DIR/arm-none-eabi" \
   -Dpicotool_DIR="$TOOLCHAIN_DIR/picotool/picotool" \
   -DDISKIMG_DIR="${DISKIMG_DIR:+$(cd "$DISKIMG_DIR" && pwd)}" \
-  ${CMAKE_ARGS:-} \
-  | tee "$out/configure.log"
+  ${CMAKE_ARGS:-}
 
 # The programs the configure step made (bd c0e.1.4): "<target> <kind>
 # <source dir> [key=value...]" a line (cmake/program.cmake).
@@ -137,7 +142,8 @@ else
   done
 fi
 
-"$cmake" --build "$out" --parallel "$(nproc)" "${build_targets[@]}" 2>&1 | tee "$out/compile.log"
+run_step "$TARGET: compile" build "$logs/compile.log" \
+  "$cmake" --build "$out" --parallel "$(nproc)" "${build_targets[@]}"
 
 git_rev() { git -C "$1" rev-parse HEAD 2>/dev/null || echo unknown; }
 {
@@ -169,9 +175,13 @@ git_rev() { git -C "$1" rev-parse HEAD 2>/dev/null || echo unknown; }
 # Code that must never read the flash (the firmware update's commit, core 1,
 # the clock change, the flash operations) cannot reach cold code or
 # constants left in flash: every program built.
-for name in "${programs[@]}"; do
-  python3 scripts/check_sram_only.py "$out" "$name"
-done
+check_sram_only() {
+  local name
+  for name in "${programs[@]}"; do
+    python3 scripts/check_sram_only.py "$out" "$name"
+  done
+}
+run_step "$TARGET: SRAM-only check" tail "$logs/sram-check.log" check_sram_only
 
 # Card copies: the name a program's own firmware update looks for (8.3: no
 # long names on the card).
@@ -186,8 +196,30 @@ for name in "${programs[@]}"; do
   fi
 done
 
-cat "$out/build-info.txt"
-for name in "${programs[@]}"; do
-  "$TOOLCHAIN_DIR/arm-none-eabi/bin/arm-none-eabi-size" "$out/$name.elf"
-  ls -l "$out/$name.uf2"
-done
+summary() {
+  local name
+  cat "$out/build-info.txt"
+  for name in "${programs[@]}"; do
+    "$TOOLCHAIN_DIR/arm-none-eabi/bin/arm-none-eabi-size" "$out/$name.elf"
+    ls -l "$out/$name.uf2"
+  done
+}
+if [[ "$VERBOSE" == 1 ]]; then
+  summary | tee "$logs/summary.log"
+else
+  summary > "$logs/summary.log"
+  # A line per program: where its static data ends in SRAM, against the
+  # limit CLAUDE.md gives (0x2007f800, the top 2 KB left to the stacks).
+  for name in "${programs[@]}"; do
+    end="$(sed -n 's/^ *\(0x[0-9a-f]*\) *__end__ = \..*/\1/p' "$out/$name.elf.map" | head -1)"
+    if [[ -n "$end" ]]; then
+      left=$((0x2007f800 - end))
+      note="$left bytes under 0x2007f800"
+      ((left >= 0)) || note="OVER 0x2007f800 by $((-left)) bytes"
+      echo "     $out/$name.uf2: __end__ $end, $note"
+    else
+      echo "     $out/$name.uf2"
+    fi
+  done
+  echo "     details: $out/build-info.txt, $out/summary.log"
+fi

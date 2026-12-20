@@ -14,10 +14,14 @@
 #   TOOLCHAIN_DIR   toolchain location (default: <repo>/.toolchain)
 #   CLANG_TIDY      clang-tidy binary (default: $TOOLCHAIN_DIR/clang-tidy/bin/clang-tidy,
 #                   from scripts/setup-toolchain.sh clang-tidy)
+#   VERBOSE, LOG_DIR  the output (scripts/lib/output.sh): quiet under
+#                   Claude Code, each directory's diagnostics in
+#                   build/logs/lint-<dir>.log, a line each shown once
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+source scripts/lib/output.sh
 
 TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-$ROOT/.toolchain}"
 CLANG_TIDY="${CLANG_TIDY:-$TOOLCHAIN_DIR/clang-tidy/bin/clang-tidy}"
@@ -57,12 +61,14 @@ PY
     extra=(--extra-arg=--target=arm-none-eabi "--extra-arg=--sysroot=$sysroot"
       --extra-arg=-Wno-unknown-warning-option --extra-arg=-Wno-unused-command-line-argument)
   fi
-  echo "lint: ${#files[@]} files in $dir"
   # Diagnostics go to stdout; stderr has only progress and counts (of
   # warnings suppressed in lib/ headers) and "Error while processing",
   # which the exit status carries.
-  printf '%s\0' "${files[@]}" |
-    xargs -0 -n 8 -P "$(nproc)" "$CLANG_TIDY" -p "$dir" --quiet "${extra[@]}" 2>/dev/null ||
-    status=1
+  tidy() {
+    printf '%s\0' "${files[@]}" |
+      xargs -0 -n 8 -P "$(nproc)" "$CLANG_TIDY" -p "$dir" --quiet "${extra[@]}" 2>/dev/null
+  }
+  [[ "$VERBOSE" != 1 ]] || echo "lint: ${#files[@]} files in $dir"
+  run_step "lint: ${#files[@]} files in $dir" lint "lint-${dir//\//-}.log" tidy || status=1
 done
 exit $status

@@ -17,11 +17,14 @@
 #                   otherwise the guide says so in place of its figures
 #   TEST_BUILD_DIR  the host build docgen is built in (default: build/test)
 #   TOOLCHAIN_DIR   toolchain location (default: <repo>/.toolchain)
+#   VERBOSE, LOG_DIR  the output (scripts/lib/output.sh): quiet under
+#                   Claude Code, the logs in build/logs/docs-*.log
 #   CMAKE           cmake binary (default: $TOOLCHAIN_DIR/cmake/bin/cmake, else cmake on PATH)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+source scripts/lib/output.sh
 
 DOCS_BUILD_DIR="${DOCS_BUILD_DIR:-build/docs}"
 TEST_BUILD_DIR="${TEST_BUILD_DIR:-build/test}"
@@ -63,9 +66,13 @@ python3 -I docs/guide/gen/gen_memory.py "${memory_args[@]}" "$generated/memory.m
 version="$(git describe --always --dirty 2>/dev/null || echo unknown)"
 printf '%s\n' "$version" > "$generated/version.md"
 
-"$MDBOOK" build "$book" --dest-dir "$ROOT/$DOCS_BUILD_DIR/html" >/dev/null
+run_step "user guide (mdBook)" tail docs-mdbook.log \
+  "$MDBOOK" build "$book" --dest-dir "$ROOT/$DOCS_BUILD_DIR/html"
 printf '%s\n' "$version" > "$DOCS_BUILD_DIR/html/version.txt" # for gen/pages_site.py
 mkdir "$DOCS_BUILD_DIR/html/api"
-{ cat docs/api/Doxyfile; echo "PROJECT_NUMBER = $version"; echo "OUTPUT_DIRECTORY = $DOCS_BUILD_DIR/html/api"; } | "$DOXYGEN" -
+doxygen() {
+  { cat docs/api/Doxyfile; echo "PROJECT_NUMBER = $version"; echo "OUTPUT_DIRECTORY = $DOCS_BUILD_DIR/html/api"; } | "$DOXYGEN" -
+}
+run_step "API reference (Doxygen)" tail docs-doxygen.log doxygen
 python3 -I docs/guide/gen/checklinks.py "$DOCS_BUILD_DIR/html"
 echo "guide $version: $DOCS_BUILD_DIR/html/index.html"

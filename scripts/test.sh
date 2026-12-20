@@ -10,10 +10,13 @@
 #                   55t: none may need another's state; minutes; CI does)
 #   DISKIMG_DIR     the CP/M disk images made by scripts/disks.sh (its
 #                   generated/): used instead of made here (CI)
+#   VERBOSE, LOG_DIR  the output (scripts/lib/output.sh): quiet under
+#                   Claude Code, the steps' logs in build/logs/test-*.log
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+source scripts/lib/output.sh
 
 TEST_BUILD_DIR="${TEST_BUILD_DIR:-build/test}"
 if [[ -z "${CMAKE:-}" ]]; then
@@ -29,8 +32,11 @@ CTEST="$(dirname "$(command -v "$CMAKE")")/ctest"
 "$CMAKE" -S test -B "$TEST_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
   -DCPU_TESTS="$([[ "${CPU_TESTS:-}" == 1 ]] && echo ON || echo OFF)" \
   -DDISKIMG_DIR="${DISKIMG_DIR:+$(cd "$DISKIMG_DIR" && pwd)}" >/dev/null
-"$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)"
-"$CTEST" --test-dir "$TEST_BUILD_DIR" --output-on-failure --output-junit junit.xml
+run_step "tests: build" build test-build.log \
+  "$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)"
+run_step "tests: run" tests test-run.log \
+  "$CTEST" --test-dir "$TEST_BUILD_DIR" --output-on-failure --output-junit junit.xml
 if [[ "${ALONE_TESTS:-}" == 1 ]]; then
-  CTEST="$CTEST" test/test_alone.sh "$TEST_BUILD_DIR"
+  run_step "tests: each alone" tests test-alone.log \
+    env CTEST="$CTEST" test/test_alone.sh "$TEST_BUILD_DIR"
 fi
