@@ -1,7 +1,7 @@
 #ifndef W_STORAGE_H
 #define W_STORAGE_H
 
-// The Storage widget (bd o62.4; docs/ideas/bios-setup.md 2b): a machine's
+// The Storage widget (bd o62.4; docs/agents/setup-ui.md): a machine's
 // drives and ROMs as one widget on the set-up frame's Storage tab, as the
 // Drives and ROM panels have them, over their logic (drivepanel.h,
 // romslots.h, romfile.h). It is here, not in bios-ui, as bios-ui stays apart

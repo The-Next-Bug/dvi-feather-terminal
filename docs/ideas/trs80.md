@@ -1,8 +1,9 @@
 # TRS-80 Model 4: the prior art, and what we take from it
 
-Status: study (2026-12-13, bd k3o.2); the machine, its picture and keyboard
-are built (`src/trs80`), and the program to ROM BASIC (`apps/trs80`,
-k3o.6), not yet seen on a board; no disks or sound. The target is a
+Status: study (2026-12-13, bd k3o.2), now the design reference of the
+machine as built (`src/trs80`, `apps/trs80`; 2026-12-20): it runs on the
+boards with disks, sound, the printer and RS-232; what is left is under bd
+k3o, and the guide's TRS-80 pages say how it is used. The target is a
 Model 4 that starts in its Model III mode (user, 2026-12-13); where this
 fits is in [multi-firmware.md](multi-firmware.md). Sizes are estimates
 unless it says measured; measure again before relying on them.

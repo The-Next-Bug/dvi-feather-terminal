@@ -196,7 +196,7 @@
 #define BOARD_I2S_BITS 0ull
 #endif
 
-// A WiFi modem on the terminal UART (bd xir.15, docs/ideas/wifi-modem.md):
+// A WiFi modem on the terminal UART (bd xir.15; guide: platform/wifi-modem.md):
 // a module running our Zimodem build, with its modem lines on four GPIOs.
 // The chips the board takes (bd xir.17.12: one carrier footprint for
 // either): BOARD_MODEM_ESP8266 and/or BOARD_MODEM_ESP32C3, each with

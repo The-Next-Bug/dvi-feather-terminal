@@ -1,7 +1,7 @@
 #ifndef SETTINGS_STORE_H
 #define SETTINGS_STORE_H
 
-// The settings store (bd o62.7.1; docs/ideas/bios-setup.md 2c): one record
+// The settings store (bd o62.7.1; docs/agents/settings-flash.md): one record
 // every firmware on the board reads and writes, in two flash sectors used in
 // turn, of tagged sections. Portable C, host-tested (test_settings_store);
 // the flash is behind settings_slots_t.

@@ -1,6 +1,6 @@
 # Idea: WordStar 4 under MP/M II, one copy per console
 
-Status: speculation, not planned, no bd ticket. Written 2026-10-31 from
+Status: speculation, not planned, deferred bd 4ih. Written 2026-10-31 from
 the WordStar 4 reconstruction (~/fz80/wordstar-4: its wiki's memory map,
 the user area, WSCHANGE's script) and a run of MEM.COM under MP/M in the
 host tests; nothing has been tried on the board or in WordStar's oracle.

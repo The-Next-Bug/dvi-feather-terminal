@@ -1,6 +1,6 @@
 # Idea: a second Zimodem for printing while a caller is on MP/M
 
-Status: deferred by the user (2026-11-15), not planned, no bd ticket.
+Status: deferred by the user (2026-11-15), not planned, deferred bd fl8.
 Written from a read of the firmware (v0.14.1 + main) and the user's
 Zimodem fork (../Zimodem, commit 181d31a: the Frankless build, 115200
 baud, RTS/CTS, the AT&U update site; BUILDING.md has the J8 wiring).

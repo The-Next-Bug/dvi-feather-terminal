@@ -1,5 +1,5 @@
 // The Line widget (bios_widgets.h, bd o62.3.1, o62.3.2, o62.3.3, o62.3.4;
-// docs/ideas/bios-setup.md 2b): the serial line as one chain, UART0 -> the
+// docs/agents/setup-ui.md): the serial line as one chain, UART0 -> the
 // line's mode -> what the machine sees on it, the board's for every firmware
 // (the store's LINE section, 8004h). The machine's uses of the line are its
 // own list (bios_config_t.line), the use chosen kept in its own section.
