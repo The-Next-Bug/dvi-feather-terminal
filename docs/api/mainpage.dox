@@ -1,0 +1,40 @@
+/** @mainpage
+
+The functions, types and constants of the platform: the libraries under
+<tt>src/</tt> that a firmware of this project is built on. It is made from the
+headers, whose comments it shows; each page links to its header's source. How
+the parts work together, and how to write a machine on them, is in the user
+guide: <a href="../hacking/machines.html">Adding a machine</a>,
+<a href="../hacking/building.html">Building from source</a>,
+<a href="../hacking/how-it-works.html">How it works</a> and the
+<a href="../hacking/source-map.html">Source map</a>.
+
+The machines themselves (<tt>src/machine</tt>, <tt>src/trs80</tt>), the
+terminal (<tt>src/term</tt>), the printer and the modem are not here.
+
+@section start Where to start
+
+A machine's firmware calls these, about in this order:
+
+<table>
+<tr><th>Header</th><th>What it is for</th></tr>
+<tr><td>system/system.h</td><td>the start-up every program calls, and the main loop's services</td></tr>
+<tr><td>ui/shell.h</td><td>the start screen, set-up, reset and cold boot around a machine</td></tr>
+<tr><td>bios-ui/bios.h, bios-ui/bios_widgets.h</td><td>set-up: its frame, the platform's tabs, a machine's own rows</td></tr>
+<tr><td>settings/settings.h, settings/settings_store.h, settings/machine_tag.h</td>
+<td>the settings every firmware reads, and where a machine keeps its own</td></tr>
+<tr><td>disks/drives.h, disks/romslots.h, disks/diskcard.h</td><td>the disks and ROMs on the SD card</td></tr>
+<tr><td>runner/runner.h</td><td>running the CPU at a speed, and timed events</td></tr>
+<tr><td>gfx/gfx.h, video/video.h</td><td>the machine's picture as scanlines, and the output</td></tr>
+<tr><td>input/keyroute.h, input/hidkeys.h</td><td>the keyboard's events</td></tr>
+<tr><td>sound/speaker.h, platform/audio.h</td><td>a one-bit speaker or a small DAC, and playing it</td></tr>
+<tr><td>platform/serial.h, platform/extram.h, storage/sdcard.h</td><td>the serial line, PSRAM, the card</td></tr>
+</table>
+
+@section core1 Two rules
+
+Core 1 only makes the video: what it calls runs from SRAM and never touches
+flash, <tt>const</tt> data or the PSRAM. Core 0 has a 2 KB stack: big scratch
+arrays are static, and nothing calls malloc. The guide's
+<a href="../hacking/how-it-works.html">How it works</a> has the rest.
+*/

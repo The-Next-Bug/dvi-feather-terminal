@@ -8,7 +8,8 @@
 # turn its PPMs into PNGs, write the tables from headers
 # (gen_tables.py: HWINFO items, board pins), the firmware's size and free
 # SRAM from the boards' builds (gen_memory.py) and the version, stage them
-# with docs/guide/src, run mdBook, then check every internal link.
+# with docs/guide/src, run mdBook, then Doxygen for the platform's API
+# reference (docs/api, bd t1s: api/ beside the guide's pages), then check every internal link.
 #
 # Environment overrides:
 #   DOCS_BUILD_DIR  output root (default: build/docs)
@@ -31,6 +32,8 @@ if [[ -z "${CMAKE:-}" ]]; then
 fi
 MDBOOK="$TOOLCHAIN_DIR/mdbook/mdbook"
 [[ -x "$MDBOOK" ]] || { echo "error: $MDBOOK missing; run scripts/setup-toolchain.sh mdbook" >&2; exit 1; }
+DOXYGEN="$TOOLCHAIN_DIR/doxygen/doxygen"
+[[ -x "$DOXYGEN" ]] || { echo "error: $DOXYGEN missing; run scripts/setup-toolchain.sh doxygen" >&2; exit 1; }
 
 # docgen, configured as scripts/test.sh configures the tests.
 "$CMAKE" -S test -B "$TEST_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
@@ -41,7 +44,7 @@ book="$DOCS_BUILD_DIR/book"
 gen="$DOCS_BUILD_DIR/gen"
 rm -rf "$book" "$gen" "$DOCS_BUILD_DIR/html"
 mkdir -p "$book" "$gen"
-cp docs/guide/book.toml "$book/"
+cp docs/guide/book.toml docs/guide/version.js "$book/"
 cp -r docs/guide/src "$book/src"
 
 # Generated parts, under src/generated (Markdown, included by the pages)
@@ -61,5 +64,8 @@ version="$(git describe --always --dirty 2>/dev/null || echo unknown)"
 printf '%s\n' "$version" > "$generated/version.md"
 
 "$MDBOOK" build "$book" --dest-dir "$ROOT/$DOCS_BUILD_DIR/html" >/dev/null
+printf '%s\n' "$version" > "$DOCS_BUILD_DIR/html/version.txt" # for gen/pages_site.py
+mkdir "$DOCS_BUILD_DIR/html/api"
+{ cat docs/api/Doxyfile; echo "PROJECT_NUMBER = $version"; echo "OUTPUT_DIRECTORY = $DOCS_BUILD_DIR/html/api"; } | "$DOXYGEN" -
 python3 -I docs/guide/gen/checklinks.py "$DOCS_BUILD_DIR/html"
 echo "guide $version: $DOCS_BUILD_DIR/html/index.html"

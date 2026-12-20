@@ -10,6 +10,9 @@ copy from. The Z80 CP/M machine came first and is built differently: it
 has a start screen of its own and opens set-up itself, not through the shell (see
 [What is not shared yet](#what-is-not-shared-yet)).
 
+The functions and types of each library are in the [platform's API
+reference](../api/index.html), made from the headers.
+
 ## The parts
 
 | Part | Where | What it does | Described in |

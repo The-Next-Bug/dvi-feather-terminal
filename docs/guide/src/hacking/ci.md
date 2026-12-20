@@ -13,7 +13,26 @@ local build. Its runners install the pinned toolchain with
 | `docs` | this guide (`scripts/docs.sh`), after `build`: the [memory figures](memory.md#each-boards-figures) come from every board's build |
 | `package` | the release ZIPs: the terminal's and the TRS-80's |
 | `release` | `v*` tags only: a GitHub Release with both ZIPs, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |
-| `pages-upload`, `pages` | release tags without a hyphen only: publish this guide to GitHub Pages, the upload and the deploy apart (a deploy right after its upload may not find it yet) |
+
+## The guide online
+
+`.github/workflows/pages.yml` puts the guide on GitHub Pages, after each CI
+run that passed for `main` or a release tag (or by hand: Actions, Pages, Run
+workflow):
+
+| Under `https://the-next-bug.github.io/dvi-feather-terminal/` | |
+|---|---|
+| `latest/` | the newest release's guide |
+| `latest-dev/` | `main`'s, as of its last CI run that passed |
+| `v0.22.0/` and so on | the last five releases' (from v0.22.0 on), by tag |
+| anything else | addresses from before v0.22.0, which go on to `latest/` |
+
+Each guide there has a list of the versions in its menu bar
+(`docs/guide/version.js`), and one that is not the latest says so. Nothing
+is built again for it: `docs/guide/gen/pages_site.py` puts the site together
+from the guides' ZIPs in the releases and the `guide` artifact of `main`'s
+run. Older releases keep their guide in their ZIPs. A pre-release has none
+on the site.
 
 ## The release ZIPs
 

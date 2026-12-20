@@ -9,7 +9,7 @@ CMake or Arm GCC on the dev host. Use the scripts:
 
 ```bash
 git submodule update --init   # lib/pico-sdk (2.3.1), lib/tinyusb, lib/zimodem, lib/c-ports, lib/trs80-diagnosticrom; not pico-sdk's own submodules
-scripts/setup-toolchain.sh    # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook (versions in toolchain.env)
+scripts/setup-toolchain.sh    # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, Doxygen (versions in toolchain.env)
 scripts/test.sh               # host unit tests (gcc + ASan/UBSan, ctest in build/test)
 scripts/build.sh              # TARGET=<boards/NAME.h> (default pico2-dvi-sock) -> build/<target>/dvi_terminal.uf2
 scripts/harness.sh SCRIPT     # a machine in the shell run by a script (test/harness), its pictures as PNG
@@ -63,7 +63,13 @@ machine's page links to the platform's rather than repeating it, and
 wiring goes on the platform's pages. Generated parts
 (screenshots from `docs/guide/gen/docgen.c`, board
 pin tables from `gen_tables.py`, memory figures from `gen_memory.py`) are made by scripts/docs.sh;
-`checklinks.py` fails the build on a broken link. The README is a short
+`checklinks.py` fails the build on a broken link. The API reference (bd t1s)
+is `docs/api/`, in the guide as `api/`: Doxygen over the platform's headers
+through `doxyfilter.py`, so headers keep plain `//` comments; a warning of
+Doxygen's fails the build. Pages (bd lx7, `pages.yml`,
+`gen/pages_site.py`) has `latest/`, `latest-dev/` (main's) and the last five
+releases (user, 2026-12-20), put together from the releases' guide ZIPs, not
+built again; `workflow_run` uses main's copy of the workflow. The README is a short
 overview that links into `docs/guide/src/` (user, 2026-12-15): details go
 in the guide, not the README; keep its links to guide pages valid.
 

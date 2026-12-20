@@ -11,8 +11,11 @@ src = "src"
 create-missing = false
 
 [output.html]
-# Where GitHub Pages serves it (CI's pages job): only the 404 page uses it.
-site-url = "/dvi-feather-terminal/"
+# Where GitHub Pages serves it (pages.yml): only the 404 page uses it, and
+# the site has one of its own.
+site-url = "/dvi-feather-terminal/latest/"
+# The list of versions on the site (bd lx7).
+additional-js = ["version.js"]
 # The source, linked from every page's header.
 git-repository-url = "https://github.com/The-Next-Bug/dvi-feather-terminal"
 default-theme = "light"

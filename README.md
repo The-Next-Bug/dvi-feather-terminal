@@ -31,7 +31,8 @@ The name comes from where it started, the Adafruit Feather RP2040 DVI
 The **user guide** covers everything: boards and wiring, flashing, the
 platform, each machine, and building and hacking on the source.
 
-- Online (the latest release's): <https://the-next-bug.github.io/dvi-feather-terminal/>
+- Online: [the latest release's](https://the-next-bug.github.io/dvi-feather-terminal/latest/),
+  [the one in development](https://the-next-bug.github.io/dvi-feather-terminal/latest-dev/)
 - In every release ZIP as `guide/`
 - Source: [`docs/guide/src/`](docs/guide/src/SUMMARY.md) (mdBook; this
   branch's, which may be ahead of the release)
@@ -70,7 +71,7 @@ Everything installs under `.toolchain/` (git-ignored); the host needs only
 
 ```sh
 git submodule update --init   # pico-sdk, TinyUSB, Zimodem, c-ports, trs80-diagnosticrom
-scripts/setup-toolchain.sh    # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook
+scripts/setup-toolchain.sh    # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, Doxygen
 scripts/test.sh               # host unit tests
 scripts/build.sh              # TARGET=<board> (default pico2-dvi-sock) -> build/<board>/FIRMWARE.UF2
 scripts/all.sh                # everything CI does: disks, tests, every board, lint, guide, ZIPs

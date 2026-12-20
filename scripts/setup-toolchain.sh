@@ -3,10 +3,10 @@
 # builds; nothing is installed system-wide.
 #
 # Usage: scripts/setup-toolchain.sh [component...]
-#   components: cmake arm picotool clang-tidy mdbook zimodem (default: all),
+#   components: cmake arm picotool clang-tidy mdbook doxygen zimodem (default: all),
 #   and zimodem-esp32 (only by name).
 #   The host-test job only needs cmake; scripts/lint.sh needs clang-tidy,
-#   scripts/docs.sh mdbook (and cmake), scripts/build-zimodem.sh zimodem.
+#   scripts/docs.sh mdbook and doxygen (and cmake), scripts/build-zimodem.sh zimodem.
 #
 # zimodem (bd xir.17.9): arduino-cli and the ESP8266 Arduino core for the
 # WiFi modem's firmware (lib/zimodem), at the versions lib/zimodem's own
@@ -41,7 +41,7 @@ done < "$ROOT/toolchain.env"
 TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-$ROOT/.toolchain}"
 
 components=("$@")
-[[ ${#components[@]} -gt 0 ]] || components=(cmake arm picotool clang-tidy mdbook zimodem)
+[[ ${#components[@]} -gt 0 ]] || components=(cmake arm picotool clang-tidy mdbook doxygen zimodem)
 
 mkdir -p "$TOOLCHAIN_DIR"
 
@@ -162,6 +162,21 @@ install_mdbook() {
   "$dir/mdbook" --version
 }
 
+# Doxygen (scripts/docs.sh): the one binary of its release, which needs only
+# the host's C and C++ libraries, zlib and libtinfo.
+install_doxygen() {
+  local dir="$TOOLCHAIN_DIR/doxygen"
+  if ! installed "$dir" "$DOXYGEN_VERSION"; then
+    local tarball
+    tarball="$(fetch "https://github.com/doxygen/doxygen/releases/download/Release_${DOXYGEN_VERSION//./_}/doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz" \
+      "$DOXYGEN_SHA256")"
+    rm -rf "$dir" && mkdir -p "$dir"
+    tar -xzf "$tarball" -C "$dir" --strip-components=2 "doxygen-${DOXYGEN_VERSION}/bin/doxygen"
+    echo "$DOXYGEN_VERSION" > "$dir/.version"
+  fi
+  echo "doxygen $("$dir/doxygen" --version)"
+}
+
 # Zimodem's toolchain (lib/zimodem/scripts/setup-toolchain.sh), pinned by
 # lib/zimodem/toolchain.env; .version records both versions, so a cached
 # install skips the index download.
@@ -200,6 +215,7 @@ for c in "${components[@]}"; do
     picotool) install_picotool ;;
     clang-tidy) install_clang_tidy ;;
     mdbook) install_mdbook ;;
+    doxygen) install_doxygen ;;
     zimodem) install_zimodem ;;
     zimodem-esp32) install_zimodem_esp32 ;;
     *) echo "error: unknown component '$c'" >&2; exit 1 ;;
