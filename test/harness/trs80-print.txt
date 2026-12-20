@@ -1,0 +1,60 @@
+# The printer (port F8h, bd k3o.31): the Line tab's use, then what LS-DOS's
+# BASIC sends for LLIST and LPRINT: every line, each ended by a CR alone
+# (src/printer makes a text job's CR LF of it).
+machine trs80
+mode 640x480
+board frankless
+card model4.rom=MODEL4.ROM
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+# The built-in disks, LS-DOS in drive 0
+hold ctrl+alt+del 2100
+key tab 4
+key end
+key return
+expect "Install the built-in disks"
+key return
+run 3000
+expect "Installed: 4 disks written"
+key esc
+# The Line tab: the WiFi modem, its use the printer; a new mode restarts
+key shift+tab
+key home
+key right
+expect "Mode                     [WiFi modem]"
+key end
+key right
+expect "Use                      [printer (port F8h)]"
+key f10
+run 500
+key return
+wait "Date MM/DD/YY ?" 9000
+run 200
+type "12/13/91"
+key return
+wait "Time HH:MM:SS ?" 1000
+key return
+wait "LS-DOS Ready" 3000
+type "basic"
+key return
+wait "Ready" 8000
+wait "Copyright (c) 1984 by Microsoft" 8000
+run 3000
+type "10 print 1"
+key return
+run 500
+type "20 goto 10"
+key return
+run 500
+printed ""
+type "llist"
+key return
+run 3000
+printed "10 PRINT 1\r20 GOTO 10\r"
+type "lprint 99-57"
+key return
+run 2000
+printed " 42 \r"

@@ -84,6 +84,11 @@ typedef struct {
 void trs80_set_serial(const trs80_serial_t *serial);
 void trs80_set_printer(const trs80_printer_t *printer);
 
+// The one-bit speaker (port 90h, bd k3o.7): s (speaker.h, initialized) gets
+// its level, silent after a reset. NULL: none. It stays, as the printer.
+struct speaker;
+void trs80_set_speaker(struct speaker *s);
+
 // The CPU's speed: the program's choice, 2.03 or 4.06 MHz (0, the default), or
 // khz whatever it chooses, or as fast as it goes. The clock's interrupts and
 // the picture's keep their rate. It stays through a reset and trs80_start.

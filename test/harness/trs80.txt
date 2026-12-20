@@ -79,9 +79,18 @@ key return
 expect "Install the built-in disks"
 key return
 run 2000
-expect "Installed: 3 disks written"
+expect "Installed: 4 disks written"
 key esc
 expect "Drive 0                  [LSDOS]"
+# The set LSDOS is in use now, its ROM too: back to the tests' own
+expect "The Model 4's ROM        [MODEL4G2.ROM]"
+key home
+key down 5
+key left 4
+expect "The Model 4's ROM        [MODEL4.ROM] *"
+key return
+expect "The Model 4's ROM        [MODEL4.ROM]"
+absent "] *"
 key end
 key up 2
 key return
@@ -118,6 +127,8 @@ shot trs80-disks
 key esc
 key esc
 absent "TRS-80 set-up"
+# Another ROM: it boots cold
+wait "STARTS: 1" 100
 key f11
 wait "STARTS: 2" 100
 hold ctrl+alt+del 2100

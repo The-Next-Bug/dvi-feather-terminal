@@ -32,11 +32,17 @@ Moved from `CLAUDE.md`, which says when to read this.
   them from the card as any ROM (a 4P's boot ROM perhaps later). LDOS and
   LS-DOS are its built-in disks
   (`lib/misosys`, as distributed, MODELA/III too), with GAMES, an LDOS data
-  disk `tools/trs80disk.py ldos` makes of Misosys's games (Model III mode);
+  disk `tools/trs80disk.py ldos` makes of Misosys's games (Model III mode),
+  and LSGAMES, seven of their BASIC ones turned into text for LS-DOS's BASIC
+  (`tools/trs80basic.py`; lines changed by hand in
+  `lib/misosys/basic6-fixes.txt`; bd k3o.33: a program in the Model III's
+  tokens loads there as garbage or hangs it);
   the ROMs are installed beside them: also the Gen 2, XDROM, XROM and XDROM
   Diagnostic ones, assembled from `src/trs80/roms` (bd v0z; byte for byte
   checked against its `reference/`: an edit there must not change a byte)
-  and the GPL-2.0 Model 4P diagnostic (`lib/trs80-diagnosticrom`). The disk
+  and the GPL-2.0 Model 4P diagnostic (`lib/trs80-diagnosticrom`). The sets
+  Install writes name `MODEL4G2.ROM`; the slot's default stays `MODEL4.ROM`,
+  as a card of an earlier version may have no other. The disk
   controller is `wd1793.c`: portable, driven by one timer the machine gives
   it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
   a transfer: keep that cheap too. No test uses free running for now: it is
@@ -86,4 +92,5 @@ Moved from `CLAUDE.md`, which says when to read this.
   loop and that IRQ (same core, no locks); about 20 ms are kept, corrected
   by a sample now and then. Feed `speaker_advance` the runner's `time_ns`
   after each `runner_run`, not `runner_time` (free running that is ahead of
-  the events still to come).
+  the events still to come). Its users: demobox, and the TRS-80's port 90h
+  (bd k3o.7; not the cassette output: user, 2026-12-15).

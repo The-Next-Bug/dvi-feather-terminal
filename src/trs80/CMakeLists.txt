@@ -78,11 +78,13 @@ add_custom_target(trs80_romset DEPENDS
 add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
-target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)
+target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_sound dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)
 dvt_compile_options(dvt_trs80)
 
 # The built-in disks, compressed (src/disks/diskimg.h): LDOS and LS-DOS, as
-# DMK images, GAMES, an LDOS data disk made of Misosys's games, and the
+# DMK images, GAMES, an LDOS data disk made of Misosys's games, LSGAMES, the
+# BASIC ones of them that LS-DOS's BASIC can run, turned into text it loads
+# (tools/trs80basic.py, with basic6-fixes.txt; bd k3o.33), and the
 # notice they come with, which has to stay with them
 # (lib/misosys/UPSTREAM.md); beside them the ROMs (lib/trs80-roms, the
 # Model 4P diagnostic, lib/trs80-diagnosticrom, and the Model 4 ROM set
@@ -93,8 +95,13 @@ set(MISOSYS "${CMAKE_CURRENT_LIST_DIR}/../../lib/misosys")
 set(TRS80_ROMS "${CMAKE_CURRENT_LIST_DIR}/../../lib/trs80-roms")
 set(TRS80_DISKS "${CMAKE_CURRENT_BINARY_DIR}/disks")
 set(TRS80DISK "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80disk.py")
+set(TRS80BASIC "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80basic.py")
 set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/../disks/diskimg_gen.py")
 file(MAKE_DIRECTORY ${TRS80_DISKS})
+set(LSGAMES basic6:${MISOSYS}/ultrek.bas)
+foreach(_g BANKO CONCENT DOGSTAR EZPLOT SINWAVE TREASURE)
+  list(APPEND LSGAMES basic6:${MISOSYS}/lance.zip/${_g}.BAS)
+endforeach()
 add_custom_command(
   OUTPUT ${TRS80_DISKS}/trs80_disks.c
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
@@ -103,14 +110,20 @@ add_custom_command(
     --name GAMES --date 07/27/97 --tracks 80 --sides 2 ${TRS80_DISKS}/games.dmk
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas
     text:${MISOSYS}/ultratrek.txt=ULTRATRK/TXT text:${MISOSYS}/NOTICE.txt=MISOSYS/TXT
+  COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
+    --name LSGAMES --date 07/27/97 --tracks 40 --sides 2 --fixes ${MISOSYS}/basic6-fixes.txt
+    ${TRS80_DISKS}/lsgames.dmk ${LSGAMES}
+    ${MISOSYS}/lance.zip/DOGSTAR.DOC
+    text:${MISOSYS}/ultratrek.txt=ULTRATRK/TXT text:${MISOSYS}/NOTICE.txt=MISOSYS/TXT
   COMMAND Python3::Interpreter ${DISKIMG_GEN} ${TRS80_DISKS}/trs80_disks.c --list trs80_disks
     LSDOS=${TRS80_DISKS}/lsdos.dmk LDOS=${TRS80_DISKS}/ldos.dmk GAMES=${TRS80_DISKS}/games.dmk
+    LSGAMES=${TRS80_DISKS}/lsgames.dmk
     MISOSYS.TXT=${MISOSYS}/NOTICE.txt
     MODEL4.ROM=${TRS80_ROMS}/model4.rom MODEL3.ROM=${TRS80_ROMS}/model3.rom
     DIAG4P.ROM=${DIAG4P_ROM}
     MODEL4G2.ROM=${TRS80_ROMS_OUT}/MODEL4G2.ROM XDROM.ROM=${TRS80_ROMS_OUT}/XDROM.ROM
     XROM.ROM=${TRS80_ROMS_OUT}/XROM.ROM XDIAG.ROM=${TRS80_ROMS_OUT}/XDROMDIAG.ROM
-  DEPENDS ${TRS80DISK} ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
+  DEPENDS ${TRS80DISK} ${TRS80BASIC} ${MISOSYS}/basic6-fixes.txt ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas ${MISOSYS}/ultratrek.txt
     ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom ${DIAG4P_ROM}
     ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM

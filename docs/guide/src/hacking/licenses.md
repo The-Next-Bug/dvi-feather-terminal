@@ -18,7 +18,7 @@ picosim.
 | TinyUSB | MIT |
 | z80pack (the Z80 core, picosim, z80asm) | MIT; its CPU core's `log.h` Apache-2.0 |
 | xtrs (followed by `src/trs80/`) | Clarendon Hill Software's, permissive; Timothy P. Mann's, MIT |
-| LDOS 5.3.1, LS-DOS 6.3.1 and the games disk (the TRS-80's built-in disks) | Misosys's: free to use and redistribute with its notice (`lib/misosys/NOTICE.txt`, in the ZIP `licenses/Misosys.txt`) |
+| LDOS 5.3.1, LS-DOS 6.3.1 and the games disks (the TRS-80's built-in disks) | Misosys's: free to use and redistribute with its notice (`lib/misosys/NOTICE.txt`, in the ZIP `licenses/Misosys.txt`) |
 | BASIC on LS-DOS's disk | Microsoft's Model 4 BASIC, licensed to Tandy; Misosys's permission covers only its enhancements, and no license from Microsoft comes with it (`docs/THIRD-PARTY.md`) |
 | LS-DOS 6.3.1's source (`lib/lsdos-src`, in the repository only) | Misosys's notice as above; Pete Cervasio's changes free with his notice kept |
 | The TRS-80's ROMs (`lib/trs80-roms`, installed with its disks) and MODELA/III on LS-DOS's disk | Tandy's and Microsoft's; no license comes with them: abandoned and widely distributed, removed on request (below) |

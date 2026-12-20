@@ -88,6 +88,9 @@ and the modem).
   that cannot be opened, or is lost, prints nothing and the printer is
   ready again. The status line shows `printing` while a job goes, and
   `printer:` with what went wrong after one failed.
+- The TRS-80 ends a line with a CR alone, as its printers took it. Sent as
+  text, each goes out as CR LF; raw data goes as the program sent it, so
+  plain text sent raw may print its lines over each other.
 - BASIC's `LPRINT` and `LLIST`, and the systems' printer device (`*PR`),
   print through this port.
 

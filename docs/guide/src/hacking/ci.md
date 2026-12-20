@@ -10,7 +10,7 @@ local build. Its runners install the pinned toolchain with
 | `test` | the host tests (JUnit report) and lint over them |
 | `build` | the firmware programs for each target (a matrix of the six boards), lint; keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. keyview too (set-up's test bed); the extras (gfxtest, demobox) are not built: `PROGRAMS=gfxtest` locally |
 | `zimodem`, `zimodem-xhc3f` | the WiFi modem's firmware for the ESP-12F and the XH-C3F (`scripts/build-zimodem.sh`), with its own cached toolchain |
-| `docs` | this guide (`scripts/docs.sh`) |
+| `docs` | this guide (`scripts/docs.sh`), after `build`: the [memory figures](memory.md#each-boards-figures) come from every board's build |
 | `package` | the release ZIPs: the terminal's and the TRS-80's |
 | `release` | `v*` tags only: a GitHub Release with both ZIPs, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |
 | `pages-upload`, `pages` | release tags without a hyphen only: publish this guide to GitHub Pages, the upload and the deploy apart (a deploy right after its upload may not find it yet) |

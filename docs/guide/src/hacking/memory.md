@@ -18,7 +18,7 @@ on the Frankless.
 | the settings, one record every firmware shares, two sectors used in turn | 3F7000h-3F8FFFh | 7F7000h-7F8FFFh | FF7000h-FF8FFFh |
 | the firmware update's staging area (used only during an update) | 200000h-3F6FFFh | 400000h-7F6FFFh | 800000h-FF6FFFh |
 | free: the firmware's room to grow | the firmware's end-1FFFFFh | the firmware's end-3FFFFFh | the firmware's end-7FFFFFh |
-| the firmware (about 1.6 MB, the TRS-80 about 0.9 MB: code, fonts, the logo, the built-in disk images) | from 000000h | from 000000h | from 000000h |
+| the firmware ([its size](#each-boards-figures): code, fonts, the logo, the built-in disk images) | from 000000h | from 000000h | from 000000h |
 
 The staging area is the upper half of the flash less the top 36 KB, and
 it caps the firmware's size: an image must fit in it to be updated.
@@ -37,9 +37,16 @@ banks.
 | 20000000h-`__end__` | the code (it runs from SRAM), data and .bss: the Z80's memory (bank 0 and the SRAM banks), the raster, the fonts in use, the screen |
 
 `__end__` is in the build's `.elf.map`, and must stay at or below
-2007F800h. With two Z80 banks in SRAM about 15 KB stays free (the Pico 2;
-12.5 KB on the Feather with an Adalogger, the tightest); the PSRAM boards,
-whose banks are in the PSRAM, keep 90-110 KB free.
+2007F800h. The boards without PSRAM, with two Z80 banks in SRAM, have the
+least free.
+
+## Each board's figures
+
+The size of the firmware's image in the flash, and the free SRAM between
+`__end__` and 2007F800h, from the builds this guide was made with
+(`docs/guide/gen/gen_memory.py`, which prints them on its own too):
+
+{{#include ../generated/memory.md}}
 
 ## PSRAM
 

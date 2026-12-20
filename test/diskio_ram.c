@@ -18,7 +18,7 @@ static struct {
 	size_t sectors;
 } drive[DRIVES];
 static unsigned max_write, reads;
-static bool fail_reads, pulled;
+static bool fail_reads, fail_writes, pulled;
 
 void diskio_ram_pull(bool out) {
 	pulled = out;
@@ -26,6 +26,10 @@ void diskio_ram_pull(bool out) {
 
 void diskio_ram_fail_reads(bool on) {
 	fail_reads = on;
+}
+
+void diskio_ram_fail_writes(bool on) {
+	fail_writes = on;
 }
 
 void diskio_ram_init_drive(unsigned pdrv, size_t sectors) {
@@ -135,6 +139,9 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, LBA_t sector, UINT count) {
 	}
 	if (sector + count > drive[pdrv].sectors) {
 		return RES_PARERR;
+	}
+	if (fail_writes) {
+		return RES_ERROR;
 	}
 	memcpy(drive[pdrv].ram + sector * 512, buff, count * 512u);
 	if (sdformat_wrote) {

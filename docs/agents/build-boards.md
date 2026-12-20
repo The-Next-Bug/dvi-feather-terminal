@@ -62,7 +62,7 @@ interfaces, the escape sequences included); `trs80/` is the TRS-80's. A
 machine's page links to the platform's rather than repeating it, and
 wiring goes on the platform's pages. Generated parts
 (screenshots from `docs/guide/gen/docgen.c`, board
-pin tables from `gen_tables.py`) are made by scripts/docs.sh;
+pin tables from `gen_tables.py`, memory figures from `gen_memory.py`) are made by scripts/docs.sh;
 `checklinks.py` fails the build on a broken link. The README is a short
 overview that links into `docs/guide/src/` (user, 2026-12-15): details go
 in the guide, not the README; keep its links to guide pages valid.
@@ -95,24 +95,18 @@ and docs the same way.
 
 ## Resource budget
 
-Check `__end__` in `build/<target>/dvi_terminal.elf.map` after any
-change that adds static data or code; do not trust the figures here.
-The link needs a 2 KB `.heap` below 0x20080000, so the real limit is
-**`__end__` <= 0x2007f800**. Nothing calls malloc.
+After any change that adds static data or code, build and run
+`python3 docs/guide/gen/gen_memory.py`: each board's image size and free
+SRAM, of the terminal and `trs80`, from `build/<target>/*.elf.map` and
+`*.bin` (no figures for a board not built at this commit; the guide's memory
+page has the same table, made by `scripts/docs.sh`; CI builds every board
+first and needs them all). No figures are kept here. The link needs a 2 KB
+`.heap` below 0x20080000, so the real limit is **`__end__` <=
+0x2007f800**. Nothing calls malloc.
 
-| Build (2026-12-18, the tunes in flash, bd o62.15) | `__end__` | Headroom |
-|---|---|---|
-| pico2-dvi-sock | 0x2007d860 | ~7.9 KB |
-| feather-rp2350-hstx-adalogger | 0x2007e210 | ~5.5 KB (the tightest; bd o62.5.6) |
-| frankless | 0x2006a028 | ~86 KB |
-
-(feather-rp2350-hstx sits with the Sock, the PSRAM Feathers far below; not
-rebuilt for this table.)
-
-That is the terminal; `trs80` ends at 0x20077d10 (Sock) to 0x2007ab8c
-(frankless, with the WiFi modem), 19-30 KB below the limit with its 128 KB
-of RAM, the serial line's buffers, the RTC and the set-up frame (2026-12-18,
-bd o62.12.7). Its tightest is the frankless: check it after adding to it.
+The tightest is feather-rp2350-hstx-adalogger for the terminal, the
+frankless (with the WiFi modem) for `trs80`: check them after adding to
+either. The other PSRAM boards have far more room in the terminal.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

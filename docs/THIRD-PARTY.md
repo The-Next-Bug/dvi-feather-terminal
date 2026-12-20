@@ -107,7 +107,9 @@ The TRS-80's (`apps/trs80`), made from
   and use this software and to redistribute it to others, provided this
   notice is retained"), and Galactic Software's Ultra-Trek (1979), part of
   the same collection on Tim Mann's pages. The disk has the notice as
-  `MISOSYS/TXT`; it is in `licenses/Misosys.txt` too.
+  `MISOSYS/TXT`; it is in `licenses/Misosys.txt` too. `LSGAMES` has seven of
+  the same programs, changed for LS-DOS's BASIC (`tools/trs80basic.py`,
+  `lib/misosys/basic6-fixes.txt`), and the same notice.
 - BASIC on `LSDOS` is Microsoft's Model 4 BASIC 01.01.02 (© 1984 Microsoft,
   licensed to Tandy) as enhanced by Logical Systems and Misosys. The notice
   above covers the enhancements, not Microsoft's BASIC, for which there is

@@ -14,6 +14,7 @@
 #include "palette.h"
 #include "model4.h"
 #include "raster.h"
+#include "speaker.h"
 #include "trs80.h"
 #include "trs80_picture.h"
 
@@ -82,12 +83,33 @@ void harness_store_clear(void) {
 // (trs80_rom.py).
 static uint8_t trs80_ram[128 * 1024];
 
+// Its printer, when the Line tab has it: always ready.
+static bool trs80_printer_ready(void) {
+	return true;
+}
+static const trs80_printer_t trs80_printer = {.ready = trs80_printer_ready, .put = harness_printer};
+
+static speaker_t trs80_sound;
+
+static speaker_t *trs80_speaker(void) {
+	return &trs80_sound;
+}
+
+static void trs80_sound_on(void) {
+	speaker_init(&trs80_sound);
+	trs80_set_speaker(&trs80_sound);
+}
+
+static const model4_io_t trs80_io = {.printer = &trs80_printer};
+
 static void trs80_switch_on(uint64_t (*clock_us)(void)) {
-	model4_start(clock_us, trs80_ram, 128, NULL);
+	trs80_sound_on();
+	model4_start(clock_us, trs80_ram, 128, &trs80_io);
 }
 
 static void trs80_64_switch_on(uint64_t (*clock_us)(void)) {
-	model4_start(clock_us, trs80_ram, 64, NULL);
+	trs80_sound_on();
+	model4_start(clock_us, trs80_ram, 64, &trs80_io);
 }
 
 static void trs80_apply(void) {
@@ -153,6 +175,7 @@ static bool trs80_power_on(bool new_board) {
 	.character = trs80_picture_char, \
 	.cols = 80, \
 	.rows = 24, \
+	.speaker = trs80_speaker, \
 }
 static const harness_machine_t trs80 = TRS80_MACHINE("trs80", trs80_switch_on);
 static const harness_machine_t trs80_64 = TRS80_MACHINE("trs80-64k", trs80_64_switch_on);

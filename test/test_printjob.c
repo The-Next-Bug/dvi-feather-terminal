@@ -440,6 +440,31 @@ static void test_carrier_opens(void) {
 	line = &io;
 }
 
+// The TRS-80's lines end in a CR alone: each is sent as CR LF, the last too;
+// a CR LF stays one line's end, and an empty line stays (bd k3o.31).
+static void test_cr_ends_lines(void) {
+	static const char want[] = "10 PRINT 1\r\n\r\n20 END\r\n\nA\nB\r\n";
+	setup(PRINTJOB_IPP, true, "h:631/p");
+	pj.cfg.cr_ends = true;
+	CHECK(print("10 PRINT 1\r\r20 END\r\n\nA\nB\r"));
+	CHECK(run_until_idle(10000));
+	CHECK_EQ(m.done_len, sizeof want - 1);
+	CHECK(memcmp(m.done, want, sizeof want - 1) == 0);
+	CHECK_EQ(pj.bytes, sizeof want - 1);
+	// Nothing lost where the bytes kept while opening, or the line, are full.
+	static char lines[400], twice[800];
+	memset(lines, '\r', sizeof lines - 1);
+	for (size_t i = 0; i < sizeof lines - 1; ++i) {
+		memcpy(twice + 2 * i, "\r\n", 2);
+	}
+	m.room = 3;
+	CHECK(print("x"));
+	CHECK(print(lines));
+	CHECK(run_until_idle(20000));
+	CHECK_EQ(m.done_len, 1 + 2 * (sizeof lines - 1));
+	CHECK(memcmp(m.done + 1, twice, 2 * (sizeof lines - 1)) == 0);
+}
+
 static void test_off(void) {
 	setup(PRINTJOB_OFF, true, "h:631/p");
 	CHECK(print(TEXT));
@@ -458,6 +483,7 @@ int main(void) {
 	RUN(test_refused);
 	RUN(test_lost);
 	RUN(test_carrier_opens);
+	RUN(test_cr_ends_lines);
 	RUN(test_off);
 	return tests_done();
 }

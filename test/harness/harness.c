@@ -1175,24 +1175,35 @@ static bool do_type(char **words, unsigned n) {
 
 // ---- the rest of the script
 
-static bool do_send(char **words, unsigned n) {
+// text's bytes: \e is Escape, \r, \n, \a and \\ as in C. False if one is not
+// known.
+#define BYTES_MAX 512 // a line at most
+static bool unescape(const char *command, const char *text, uint8_t bytes[BYTES_MAX], size_t *len) {
 	static const char names[] = "erna\\", codes[] = "\x1b\r\n\a\\";
-	uint8_t bytes[512]; // a line at most
-	size_t len = 0;
-	(void)n;
-	if (!machine->program) {
-		return fail("send: %s has no host", machine->name);
-	}
-	for (const char *c = words[0]; *c; ++c) {
+	*len = 0;
+	for (const char *c = text; *c; ++c) {
 		if (*c != '\\') {
-			bytes[len++] = (uint8_t)*c;
+			bytes[(*len)++] = (uint8_t)*c;
 			continue;
 		}
 		const char *name = *++c ? strchr(names, *c) : NULL;
 		if (!name) {
-			return fail("send: \\ is followed by one of %s", names);
+			return fail("%s: \\ is followed by one of %s", command, names);
 		}
-		bytes[len++] = (uint8_t)codes[name - names];
+		bytes[(*len)++] = (uint8_t)codes[name - names];
+	}
+	return true;
+}
+
+static bool do_send(char **words, unsigned n) {
+	uint8_t bytes[BYTES_MAX];
+	size_t len;
+	(void)n;
+	if (!machine->program) {
+		return fail("send: %s has no host", machine->name);
+	}
+	if (!unescape("send", words[0], bytes, &len)) {
+		return false;
 	}
 	machine->program->host(bytes, len);
 	pass();
@@ -1362,6 +1373,37 @@ static bool do_machine(char **words, unsigned n) {
 	return fail("there is no machine %s", words[0]);
 }
 
+// The machine's printer (harness_printer), since the last "printed".
+static uint8_t printer_got[4096];
+static size_t printer_len;
+
+void harness_printer(uint8_t c) {
+	if (printer_len < sizeof printer_got) {
+		printer_got[printer_len++] = c;
+	}
+}
+
+static bool do_printed(char **words, unsigned n) {
+	(void)n;
+	uint8_t want[BYTES_MAX];
+	size_t len;
+	if (!unescape("printed", words[0], want, &len)) {
+		return false;
+	}
+	const bool same = printer_len == len && memcmp(printer_got, want, len) == 0;
+	if (!same) {
+		char text[200] = "";
+		size_t at = 0;
+		for (size_t i = 0; i < printer_len && at < sizeof text - 5; ++i) {
+			const uint8_t c = printer_got[i];
+			at += (size_t)snprintf(text + at, sizeof text - at, c >= 0x20 && c < 0x7f ? "%c" : "<%02X>", c);
+		}
+		return fail("the printer got %zu bytes: %s", printer_len, text);
+	}
+	printer_len = 0;
+	return true;
+}
+
 static const struct {
 	const char *name;
 	uint8_t min, max; // words after it
@@ -1388,6 +1430,7 @@ static const struct {
 	{"absent", 1, 1, true, do_absent},
 	{"shot", 1, 1, true, do_shot},
 	{"save", 1, 1, true, do_save},
+	{"printed", 1, 1, true, do_printed},
 	{"text", 0, 0, true, do_text},
 	{"tone", 2, 2, true, do_tone},
 	{"silence", 1, 1, true, do_silence},

@@ -344,6 +344,85 @@ static void test_seeks(void) {
 	}
 }
 
+// Sector at of drive 0's DSDD, counted from 0, its contents by round.
+static void nth(unsigned at, unsigned round, uint8_t buf[256]) {
+	for (unsigned i = 0; i < 256; ++i) {
+		buf[i] = (uint8_t)(at * 7 + (at >> 8) + round * 101 + i);
+	}
+}
+static uint8_t nth_write(unsigned at, unsigned round) {
+	uint8_t buf[256];
+	nth(at, round, buf);
+	return drives_write_sector(0, at / 36, at / 18 % 2, at % 18 + 1, buf, NULL);
+}
+static uint8_t nth_read(unsigned at, unsigned round, bool *same) {
+	uint8_t buf[256], want[256];
+	nth(at, round, want);
+	const uint8_t st = drives_read_sector(0, at / 36, at / 18 % 2, at % 18 + 1, buf, sizeof buf, NULL);
+	*same = memcmp(buf, want, sizeof buf) == 0;
+	return st;
+}
+
+// After a card error a mounted image goes on as soon as the card does, with
+// the right sectors, in one piece or too many to map; a write the machine was
+// told is done is not lost by the card failing after it (bd 35u).
+static void test_card_error(void) {
+	enum { SECTORS = 40 * 2 * 18 };
+	static uint8_t rounds[SECTORS];
+	card();
+	drives_init(&trs);
+	CHECK(drives_make_dir());
+	for (unsigned piece = 0; piece < 2; ++piece) {
+		const char *name = piece ? "PIECES" : "WHOLE";
+		FIL f, other;
+		CHECK_EQ(f_open(&f, piece ? "/TRS80/PIECES.TRS" : "/TRS80/WHOLE.TRS", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+		CHECK_EQ(f_open(&other, "/OTHER", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
+		for (uint32_t done = 0; done < SECTORS * 256u;) {
+			done += piece ? 2048 : SECTORS * 256u;
+			CHECK_EQ(f_lseek(&f, done), FR_OK);
+			CHECK_EQ(f_lseek(&other, f_size(&other) + 512), FR_OK);
+		}
+		f_close(&f);
+		f_close(&other);
+		CHECK_EQ(drives_mount(0, name), DRIVES_OK);
+		memset(rounds, 0, sizeof rounds);
+		for (unsigned at = 0; at < SECTORS; ++at) {
+			CHECK_EQ(nth_write(at, 0), DRIVES_ST_OK);
+		}
+		uint32_t r = 1;
+		bool same;
+		for (unsigned i = 0; i < 300; ++i) {
+			unsigned at[4];
+			for (unsigned k = 0; k < 4; ++k) {
+				r = r * 1103515245u + 12345u;
+				at[k] = (r >> 8) % SECTORS;
+			}
+			// Written, the card failing before the data is on it.
+			CHECK_EQ(nth_write(at[0], ++rounds[at[0]]), DRIVES_ST_OK);
+			diskio_ram_fail_writes(true);
+			diskio_ram_fail_reads(true);
+			const unsigned far = (at[0] + SECTORS / 2) % SECTORS;
+			CHECK(nth_read(far, rounds[far], &same) != DRIVES_ST_OK);
+			CHECK(nth_read(at[1] / 2 * 2 == at[0] / 2 * 2 ? far : at[1], 0, &same) != DRIVES_ST_OK);
+			diskio_ram_fail_writes(false);
+			diskio_ram_fail_reads(false);
+			for (unsigned k = 0; k < 4; ++k) {
+				CHECK_EQ(nth_read(at[k], rounds[at[k]], &same), DRIVES_ST_OK);
+				CHECK(same);
+			}
+		}
+		CHECK(drives_flush());
+		drives_unmount(0);
+		CHECK_EQ(drives_mount(0, name), DRIVES_OK);
+		unsigned wrong = 0;
+		for (unsigned at = 0; at < SECTORS; ++at) {
+			wrong += nth_read(at, rounds[at], &same) != DRIVES_ST_OK || !same;
+		}
+		CHECK_EQ(wrong, 0);
+		drives_unmount(0);
+	}
+}
+
 // ---- DMK images (bd k3o.8)
 
 enum { D_40_1 = 1, D_40_2, D_80_2 };
@@ -525,6 +604,7 @@ int main(void) {
 	RUN(test_trs80_config);
 	RUN(test_pc);
 	RUN(test_seeks);
+	RUN(test_card_error);
 	RUN(test_dmk_blank);
 	RUN(test_dmk_headers);
 	RUN(test_dmk_protect);

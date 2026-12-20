@@ -498,7 +498,8 @@ Every `scripts/build.sh` writes `trs80.uf2` beside the terminal's (or
 `PROGRAMS=trs80` alone). The build packs its built-in disks into it
 (`src/trs80/CMakeLists.txt`): LDOS and LS-DOS converted to DMK from
 `lib/misosys` by `tools/trs80disk.py convert`, `GAMES` made by
-`tools/trs80disk.py ldos` from the games there, Misosys's notice, and the
+`tools/trs80disk.py ldos` from the games there, `LSGAMES` the same way from
+those `tools/trs80basic.py` turns into LS-DOS's BASIC, Misosys's notice, and the
 [ROMs](../trs80/roms.md), all compressed by `src/disks/diskimg_gen.py`. Of
 these `MODEL4.ROM` and `MODEL3.ROM` come from `lib/trs80-roms`, `DIAG4P.ROM`
 is `lib/trs80-diagnosticrom`'s image padded to 14 KB, and the other four are
@@ -598,6 +599,9 @@ CPMRUN=$G/cpm3/cpmrun PLM80=$G/plm80 src/machine/cpm/cpm3/dri3.py --compare /tmp
 firmware's own display code; runs the demo
 machine's [script](tests.md#a-machine-run-by-a-script) for its pictures; turns the
 screenshots into PNGs; writes the tables from headers (`gen_tables.py`:
-the board pins, the hardware information items); runs mdBook over
+the board pins, the hardware information items) and the [memory
+figures](memory.md#each-boards-figures) from the boards' builds
+(`gen_memory.py`; a board not built at this commit has none, and with
+`REQUIRE_BUILDS=1` that stops it); runs mdBook over
 `docs/guide/src`; and checks every link. Pages are Markdown in
 `docs/guide/src/`, the table of contents is `SUMMARY.md`.

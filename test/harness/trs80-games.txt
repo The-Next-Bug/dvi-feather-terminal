@@ -20,17 +20,18 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 3 disks written"
+expect "Installed: 4 disks written"
 key esc
 # The set GAMES Install wrote: LDOS in drive 0 instead of LS-DOS, GAMES in
 # drive 1; F11 resets the machine
 key home
-key right
+key right 2
 expect "Set                      [GAMES] *"
 expect "Drive 0                  [LDOS] *"
 expect "Drive 1                  [GAMES] *"
 key return
 expect "Set                      [GAMES]"
+expect "The Model 4's ROM        [MODEL4G2.ROM]"
 absent "] *"
 key esc
 absent "TRS-80 set-up"

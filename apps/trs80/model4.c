@@ -50,21 +50,25 @@ static bool is_builtin(const char *name) {
 }
 
 // The sets Install writes (bd o62.8.3): each DOS in drive 0, the games
-// beside LDOS (an LDOS data disk), each with the Model 4's ROM, so picking a
-// set on the Storage tab starts the machine as it should.
+// beside LDOS (an LDOS data disk), each with the second generation of the
+// Model 4's ROM, so picking a set on the Storage tab starts the machine as it
+// should. The slot's own default stays MODEL4.ROM: a card of an earlier
+// version may have no other.
+#define SETS_ROM "MODEL4G2.ROM"
 static const struct {
 	const char *set, *drive0, *drive1;
 } sets[] = {
 	{"LSDOS", "LSDOS", NULL},
 	{"LDOS", "LDOS", NULL},
 	{"GAMES", "LDOS", "GAMES"},
+	{"LSGAMES", "LSDOS", "LSGAMES"},
 };
 
 // The sets written, each where it is not on the card yet.
 static void write_sets(drives_installed_t *done) {
 	romslot_choice_t choices[ROMSLOTS_MAX];
 	romslots_defaults(choices);
-	snprintf(choices[0].file, sizeof choices[0].file, "MODEL4.ROM");
+	snprintf(choices[0].file, sizeof choices[0].file, "%s", SETS_ROM);
 	choices[0].on = true;
 	for (unsigned i = 0; i < sizeof sets / sizeof sets[0]; ++i) {
 		char images[DRIVES][DRIVES_NAME_MAX + 1] = {{0}};
@@ -82,11 +86,25 @@ static void write_sets(drives_installed_t *done) {
 	}
 }
 
+// With LSDOS put into an empty drive 0, the set LSDOS is in use: its ROM too
+// (an earlier version's set names another), unless one was picked before.
+static bool use_set_rom(void) {
+	romslot_choice_t choices[ROMSLOTS_MAX];
+	romslots_read(choices);
+	if (strcmp(choices[0].file, rom_slots[0].file) != 0 || !romslots_set_read(sets[0].set, choices)) {
+		return true;
+	}
+	return romslots_write(choices);
+}
+
 static drives_installed_t install(uint8_t *buf, drives_step_t step, void *ctx) {
 	drives_installed_t done = diskimg_install_all(trs80_disks_list, trs80_disks_count, buf, step, ctx);
 	write_sets(&done);
 	if (drives_mount_defaults()) {
 		drives_save_config();
+		if (!done.failed && !use_set_rom()) {
+			++done.failed;
+		}
 	}
 	return done;
 }

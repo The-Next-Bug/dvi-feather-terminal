@@ -65,7 +65,7 @@ target_compile_options(docgen PRIVATE -Wall -Wextra -Werror -fsanitize=address,u
 target_link_options(docgen PRIVATE -fsanitize=address,undefined)
 unit_test(runner dvt_runner)
 # Never with dvt_machine: both have z80pack's CPU, whose state is globals.
-unit_test(trs80 dvt_trs80)
+unit_test(trs80 dvt_trs80 dvt_sound)
 unit_test(trs80_picture dvt_trs80 dvt_screen)
 unit_test(trs80_keyboard dvt_trs80)
 unit_test(wd1793 dvt_trs80 dvt_disks)
@@ -222,7 +222,7 @@ foreach(_b sock frankless tour storage line adalogger)
 endforeach()
 # With the real ROM (lib/trs80-roms).
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
-foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games guide tour)
+foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games lsgames lsplot print sound guide tour)
   add_test(NAME harness_trs80_${_t}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
 endforeach()
@@ -281,6 +281,8 @@ unit_test(sdformat dvt_disks)
 # includes sdcard.c, and is FatFs's disk 0.
 unit_test(sdcard fatfs)
 target_include_directories(test_sdcard PRIVATE ${CMAKE_CURRENT_LIST_DIR}/sdstub ${SRC}/storage)
+# The guide's memory figures (docs/guide/gen/gen_memory.py).
+add_test(NAME gen_memory COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_gen_memory.py)
 # The converter of TRS-80 disk images (tools/trs80disk.py).
 add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
 # DIAG4P.ROM's bytes (bd v0z.1): the vendored bin, the hex beside it, and

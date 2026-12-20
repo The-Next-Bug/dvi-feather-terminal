@@ -45,11 +45,12 @@ shares with the other machines), `src/disks/` (the disk images).
 - **RS-232 port or printer** on the board's serial port, one or the other:
   the printer prints over WiFi through a Zimodem, as the CP/M machine's
   ([Serial port and printer](serial.md)).
+- **Sound**: the Model 4's one-bit speaker (port 90h: LS-DOS's `@SOUND`, its
+  BASIC's `SOUND`), on a board with a DAC.
 
 ## What it does not have (yet)
 
-- sound (port 90h, the Model 4's one-bit speaker): to come;
-- the cassette port; the RS-232 port and the printer at the same time;
+- the cassette port, so also no sound from the games that play through it; the RS-232 port and the printer at the same time;
 - hard disks;
 - the high-resolution graphics board;
 - the Model 4P's boot ROM.

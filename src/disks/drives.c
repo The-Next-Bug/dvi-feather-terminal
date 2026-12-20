@@ -10,6 +10,8 @@
 
 #define FLUSH_DELAY_MS 250
 
+_Static_assert(FF_FS_TINY, "start() relies on it");
+
 drive_t drives_table[DRIVES];
 
 static uint32_t last_write_ms;
@@ -56,7 +58,17 @@ static uint8_t start(unsigned d, uint32_t pos) {
 	if (drives_table[d].ram) {
 		return DRIVES_ST_OK;
 	}
-	return f_lseek(&drives_table[d].file, pos) == FR_OK ? DRIVES_ST_OK : DRIVES_ST_SEEK;
+	FIL *file = &drives_table[d].file;
+	if (f_error(file)) {
+		// FatFs refuses a file for good after one card error (bd 35u); the
+		// card may answer again. The file holds no data itself (FF_FS_TINY:
+		// the volume's window has it, kept if it could not be written), but
+		// its place may be half changed: 0 has the seek start from its first
+		// cluster.
+		file->err = 0;
+		file->fptr = 0;
+	}
+	return f_lseek(file, pos) == FR_OK ? DRIVES_ST_OK : DRIVES_ST_SEEK;
 }
 
 uint8_t drives_read_sector(unsigned d, unsigned track, unsigned side, unsigned sector,

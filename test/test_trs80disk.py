@@ -3,6 +3,7 @@
 what JV1 and JV3 cannot keep refused."""
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,7 @@ import unittest
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "trs80disk.py")
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(TOOL))
+import trs80basic as b  # noqa: E402
 import trs80disk as t  # noqa: E402
 
 
@@ -309,6 +311,72 @@ class Ldos(unittest.TestCase):
                 f.write(b"10")
             with self.assertRaisesRegex(t.DiskError, "twice"):
                 self.make([path + "=A", path + "=A"])
+
+
+def saved(*lines):
+    """A program as the Model III's BASIC saves it: (number, text) with the
+    words in <> as tokens."""
+    out = b"\xff"
+    for number, text in lines:
+        code = re.sub(r"<([^<>]+|[<>])>", lambda m: chr(0x80 + b.TOKENS.index(m.group(1))), text)
+        out += b"\x01\x01" + number.to_bytes(2, "little") + code.encode("latin-1") + b"\0"
+    return out + b"\0\0"
+
+
+class Basic6(unittest.TestCase):
+    """The Model III's BASIC programs as LS-DOS 6's BASIC takes them."""
+
+    def line(self, text):
+        out = b.basic6(saved((10, text)))
+        self.assertTrue(out.endswith(b"\r"))
+        return out[:-1].decode("latin-1")
+
+    def test_words_get_spaces(self):
+        self.assertEqual(self.line('<FOR>I<=>1<TO>9:<PRINT>"A<TO>B";I:<NEXT>'.replace("A<TO>B", "ATOB")),
+                         '10 FOR I=1 TO 9: PRINT "ATOB";I: NEXT')
+
+    def test_names_are_two_characters(self):
+        self.assertEqual(self.line("COUNT$<=>RUPEE%<+>AB(COLOR)"), "10 CO$=RU%+AB(CO)")
+
+    def test_print_at(self):
+        self.assertEqual(self.line('<PRINT>@450,"X"'), '10 PRINT@(7,2),"X"')
+        self.assertEqual(self.line("<PRINT>@L<*>64,X"), "10 PRINT@( INT((L*64)/64),(L*64) AND 63),X")
+
+    def test_if_gets_then(self):
+        self.assertEqual(self.line('<IF>A$<=>"S"B$<=>"T"'), '10 IF A$="S" THEN B$="T"')
+        self.assertEqual(self.line("<IF>A<=>1<PRINT>A"), "10 IF A=1 THEN PRINT A")
+        self.assertEqual(self.line("<IF>A<=>1<GOTO>20:<ELSE>30"), "10 IF A=1 GOTO 20 ELSE 30")
+
+    def test_numbers_and_powers(self):
+        self.assertEqual(self.line("A<=>1.5E<->3<[>2"), "10 A=1.5E-3^2")
+
+    def test_clear_loses_the_string_space(self):
+        self.assertEqual(self.line("<CLEAR>200:A<=>1"), "10 CLEAR:A=1")
+
+    def test_data_and_comments_stay(self):
+        self.assertEqual(self.line("<DATA>A TO B,COUNT:<REM>COUNT <FOR> 1".replace("<FOR>", "FOR")),
+                         "10 DATA A TO B,COUNT: REMCOUNT FOR 1")
+        self.assertEqual(self.line("A<=>1:<REM><'>COUNT"), "10 A=1 'COUNT")
+
+    def refused(self, why, *lines, fixes=None):
+        with self.assertRaisesRegex(b.BasicError, why):
+            b.basic6(saved(*lines), fixes)
+
+    def test_refused(self):
+        self.refused("line 10: LS-DOS's BASIC has no POKE", (10, "<POKE>15360,1"))
+        self.refused("line 10: LS-DOS's BASIC has no SET", (10, "<SET>(1,2)"))
+        self.refused("65535", (65535, "<END>"))
+        self.refused("line 20: a NEXT more", (10, "<FOR>I<=>1<TO>2"), (20, "<IF>A<THEN><NEXT><ELSE><NEXT>"))
+        self.refused("too long", (10, "A$<=>\"" + 250 * "x" + "\""))
+        with self.assertRaises(b.BasicError):
+            b.basic6(b"10 PRINT\r")
+
+    def test_fixes(self):
+        fixes = b.read_fixes("# a comment\nA/BAS 10 CLS\nA/BAS 20\nA/BAS +15 BEEP\nB/BAS 10 END\n")
+        self.assertEqual(b.basic6(saved((10, "<POKE>1,2"), (20, "<CLS>"), (30, "<END>")), fixes["A/BAS"]),
+                         b"10 CLS\r15 BEEP\r30 END\r")
+        self.refused("no line 20", (10, "<CLS>"), fixes=fixes["A/BAS"])
+        self.refused("line 15 twice", (10, "<CLS>"), (15, "<CLS>"), (20, "<CLS>"), fixes=fixes["A/BAS"])
 
 
 if __name__ == "__main__":

@@ -42,12 +42,17 @@ static bool pending_left(const printjob_t *pj) {
 	return pj->pending_pos < pj->pending_len;
 }
 
+// The most bytes one put makes.
+static unsigned put_max(const printjob_t *pj) {
+	return pj->cfg.cr_ends ? 2 : 1;
+}
+
 bool printjob_ready(const printjob_t *pj) {
 	switch (pj->state) {
 	case PRINTJOB_OPENING:
-		return pj->pending_len < PRINTJOB_PENDING;
+		return pj->pending_len + put_max(pj) <= PRINTJOB_PENDING;
 	case PRINTJOB_PRINTING:
-		return !pending_left(pj) && pj->io->room() > 0;
+		return !pending_left(pj) && pj->io->room() >= put_max(pj);
 	case PRINTJOB_CLOSING: // the next job's bytes wait for this one's end
 		return false;
 	default:
@@ -114,11 +119,7 @@ static void start_printing(printjob_t *pj) {
 	pj->reply[0] = '\0';
 }
 
-void printjob_put(printjob_t *pj, uint8_t c, uint64_t now_us) {
-	if (pj->cfg.kind == PRINTJOB_OFF) {
-		return;
-	}
-	pj->last_us = now_us;
+static void put_byte(printjob_t *pj, uint8_t c, uint64_t now_us) {
 	switch (pj->state) {
 	case PRINTJOB_IDLE:
 		++pj->jobs;
@@ -142,6 +143,28 @@ void printjob_put(printjob_t *pj, uint8_t c, uint64_t now_us) {
 		break;
 	default: // failed: dropped
 		break;
+	}
+}
+
+void printjob_put(printjob_t *pj, uint8_t c, uint64_t now_us) {
+	if (pj->cfg.kind == PRINTJOB_OFF) {
+		return;
+	}
+	pj->last_us = now_us;
+	if (pj->state == PRINTJOB_IDLE) {
+		pj->after_cr = false;
+	}
+	if (pj->after_cr && c == '\n') {
+		pj->after_cr = false; // sent with the CR
+		return;
+	}
+	put_byte(pj, c, now_us);
+	// Zimodem's text mode adds the LF only once more text follows, so a
+	// job's last line would end in a CR alone, and printers drop such a
+	// line (bd k3o.31).
+	pj->after_cr = pj->cfg.cr_ends && c == '\r';
+	if (pj->after_cr) {
+		put_byte(pj, '\n', now_us);
 	}
 }
 

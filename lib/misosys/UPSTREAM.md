@@ -38,6 +38,13 @@ Model III mode, under LDOS. The ZIPs' comment is the permission statement
 in `NOTICE.txt`; Ultra-Trek has none of its own, and is part of the
 collection Roy Soltoff let Tim Mann give away.
 
+**LSGAMES**, a second disk (40 tracks, two sides), has the seven BASIC ones
+of them that LS-DOS's BASIC can run, changed into text that it loads:
+`tools/trs80basic.py` converts them when it is built, and
+`basic6-fixes.txt` (ours) has the lines changed by hand, each with its
+reason. `cornsoft.zip`, `lance.zip` and `ultrek.bas` stay as they are. The
+others need the Model III's ROM, graphics or memory.
+
 **MODELA/III** is the Model III's ROM as a file, for the Model 4P, which has
 no such ROM: Microsoft's and Tandy's code, with Frank Durda IV's device
 driver and booting code, which the statement says he lets this distribution

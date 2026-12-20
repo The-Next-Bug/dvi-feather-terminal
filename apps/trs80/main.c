@@ -23,6 +23,7 @@
 
 #include "pico/stdlib.h"
 
+#include "audio.h"
 #include "bios_board.h"
 #include "bios_store.h"
 #include "bios_widgets.h"
@@ -37,6 +38,7 @@
 #include "serial_glue.h"
 #include "settings.h"
 #include "shell_board.h"
+#include "speaker.h"
 #include "splash.h"
 #include "stackwatch.h"
 #include "system.h"
@@ -122,6 +124,16 @@ static void show_machine(void) {
 }
 
 static shell_config_t shell;
+
+// The machine's speaker, on a board with a DAC.
+static void speaker_start(void) {
+#if BOARD_AUDIO_I2S
+	static speaker_t speaker;
+	speaker_init(&speaker);
+	trs80_set_speaker(&speaker);
+	audio_attach_speaker(&speaker);
+#endif
+}
 
 static void machine_start(void) {
 	model4_start(clock_us, ram, BOARD_TRS80_RAM_KB, &serial_glue_io);
@@ -236,9 +248,10 @@ static void on_usb_key(void *ctx, const key_event_t *ev) {
 int main(void) {
 	stackwatch_paint();
 	system_start(&(system_config_t){.name = "trs80", .video_mode = video_mode_wanted,
-		.serial = system_serial, .modem = system_modem, .rtc = system_rtc, .bios = &model4_bios,
+		.serial = system_serial, .modem = system_modem, .rtc = system_rtc, .sound = system_sound, .bios = &model4_bios,
 		.bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
 	model4_bios_changed = setup_changed;
+	speaker_start();
 	settings_show();
 	serial_glue_init(&start.settings);
 	serial_glue_apply(model4_printing());

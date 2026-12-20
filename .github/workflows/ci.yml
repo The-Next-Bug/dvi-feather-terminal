@@ -238,9 +238,11 @@ jobs:
             build/zimodem-xhc3f/licenses
           retention-days: 30
 
-  # The user guide (scripts/docs.sh, bd 1ay).
+  # The user guide (scripts/docs.sh, bd 1ay), after the builds: its memory
+  # figures come from them (bd ck8).
   docs:
     runs-on: ubuntu-24.04
+    needs: [build]
     steps:
       - name: "Check out (full history for git describe, top-level submodules)"
         uses: actions/checkout@v7
@@ -260,7 +262,18 @@ jobs:
             !.toolchain/downloads
           key: toolchain-docs-${{ hashFiles('toolchain.env') }}-${{ steps.sdk.outputs.sha }}
       - run: scripts/setup-toolchain.sh cmake mdbook
+      - name: The builds, back into build/<target>
+        uses: actions/download-artifact@v8
+        with:
+          pattern: build-*
+          path: build
+      - run: |
+          for d in build/build-*; do
+            mv "$d" "build/${d#build/build-}"
+          done
       - run: scripts/docs.sh
+        env:
+          REQUIRE_BUILDS: 1
       - uses: actions/upload-artifact@v7
         with:
           name: guide

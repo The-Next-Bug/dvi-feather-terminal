@@ -752,9 +752,7 @@ static void test_card_errors(void) {
 	command(0xa0);
 	CHECK(give(bytes, sizeof bytes) & (FAULT | NOT_FOUND));
 	diskio_ram_fail_reads(false);
-	drives_unmount(0); // FatFs does not touch a file again that had an error
-	CHECK_EQ(drives_mount(0, "MIXED"), DRIVES_OK);
-	ticks(30);
+	ticks(30); // the same disk again, without a mount (bd 35u)
 	wd1793_select(DD | 1);
 	CHECK_EQ(read_sector(8, 1), 0);
 	CHECK(has(8, 1, 256));
