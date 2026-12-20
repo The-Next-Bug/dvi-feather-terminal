@@ -114,7 +114,9 @@ typedef enum {
 #define BIOS_RESTARTS 0x01 // takes effect only after a restart: a save with it changed restarts the board
 #define BIOS_LIVE 0x02     // shown at once: the widget's apply after each change
 #define BIOS_SPACES 0x04   // a text that takes spaces
-#define BIOS_WIDE 0x08     // an info row without its name: its text across the pane, wrapped
+// An info row without its name: its text across the pane, wrapped. A text
+// row: under its name, in a box across the pane (no note).
+#define BIOS_WIDE 0x08
 #define BIOS_ENTER 0x10    // a choice, text or secret row whose Return is the widget's action(id) (the display mode's try)
 #define BIOS_SHOWS 0x20    // an action row with a value: the widget's info(id) (the clock's Date and Time)
 // A row kept in the machine's section (bios_config_t.machine) under the key

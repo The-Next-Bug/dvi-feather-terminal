@@ -228,7 +228,7 @@ static void test_line_modem(void) {
 	CHECK(shows("Pages printed."));
 	CHECK(shows("IPP sends                [text (AT+PRINTA)]"));
 	CHECK(shows("Job ends after           [30 s idle]"));
-	CHECK(shows("Printer                  []"));
+	CHECK_EQ(row_of("Printer ") + 1, row_of("  [                                               ]"));
 	CHECK(shows("Last job                 1234 bytes, printed"));
 	keys(DOWN RIGHT);
 	CHECK_EQ(bios_serial.printer_text, 0);
@@ -236,6 +236,18 @@ static void test_line_modem(void) {
 	CHECK_EQ(bios_serial.printer_idle, 10);
 	keys(DOWN "pr:631/ipp");
 	CHECK(strcmp(bios_serial.printer_target, "pr:631/ipp") == 0);
+	CHECK(shows("  [pr:631/ipp_                                    ]"));
+	// The longest shows its end, selected, and stays in its box
+	memset(bios_serial.printer_target, 0, sizeof bios_serial.printer_target);
+	keys("a-long-name.of-a-printer.example.org:631/printers/second-floor1");
+	CHECK_EQ(strlen(bios_serial.printer_target), SETTINGS_TARGET_MAX);
+	CHECK(shows("  [printer.example.org:631/printers/second-floor1_]"));
+	CHECK(selected("Printer"));
+	keys(UP);
+	CHECK(selected("Job ends after")); // past the box's line, both ways
+	CHECK(shows("  [-printer.example.org:631/printers/second-floor1]"));
+	keys(DOWN);
+	CHECK(selected("Printer"));
 	keys(DOWN); // Last job is not a row to stop on: round to Mode
 	CHECK(selected("Mode"));
 	CHECK_EQ(keys(F10), BIOS_EVENT_RESTART);

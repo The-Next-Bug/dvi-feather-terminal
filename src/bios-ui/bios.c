@@ -110,6 +110,11 @@ static bool text_under(const bios_t *b, const bios_field_t *f, const char *text)
 	return f->kind == BIOS_FIELD_INFO && !(f->flags & BIOS_WIDE) && strlen(text) > value_width(b);
 }
 
+// A text row with its box under its name, on a line of its own.
+static bool box_under(const bios_field_t *f) {
+	return f->kind == BIOS_FIELD_TEXT && (f->flags & BIOS_WIDE);
+}
+
 // The lines text takes wrapped into width columns (at least one).
 static unsigned wrapped_lines(const char *text, unsigned width) {
 	unsigned lines = 0;
@@ -143,7 +148,7 @@ static void add_pane(const bios_t *b, unsigned wi, const bios_pane_t *pane, bios
 			continue;
 		}
 		bios_line_t l = {.kind = BIOS_LINE_FIELD, .widget = (uint8_t)wi, .field = (uint8_t)i};
-		const unsigned parts = f->kind == BIOS_FIELD_INFO ? info_lines(b, &l, f) : 1;
+		const unsigned parts = f->kind == BIOS_FIELD_INFO ? info_lines(b, &l, f) : box_under(f) ? 2 : 1;
 		for (unsigned p = 0; p < parts && *n < BIOS_LINES_MAX; ++p) {
 			l.part = (uint8_t)p;
 			lines[(*n)++] = l;
@@ -201,7 +206,14 @@ static const char *fixed(const bios_t *b, const bios_widget_t *w, const bios_fie
 static bool selectable(const bios_t *b, const bios_line_t *l) {
 	const bios_field_t *f = line_field(b, l);
 	char in_use[2];
-	return f && f->kind != BIOS_FIELD_INFO && !fixed(b, widget(b, l->widget), f, in_use, sizeof in_use);
+	return f && !l->part && f->kind != BIOS_FIELD_INFO && !fixed(b, widget(b, l->widget), f, in_use, sizeof in_use);
+}
+
+// Whether lines[i] is of the row selected: its line, or one under it.
+static bool in_selection(const bios_t *b, const bios_line_t *lines, unsigned i) {
+	const unsigned line = b->level[b->depth].line;
+	return i >= line && i - line == lines[i].part && lines[i].widget == lines[line].widget &&
+		lines[i].field == lines[line].field && selectable(b, &lines[line]);
 }
 
 // The selectable line from line on, step 1 or -1, round; line itself when
@@ -1129,6 +1141,18 @@ static bool value_text(const bios_t *b, const bios_line_t *l, const bios_field_t
 	}
 }
 
+// A text row's box under its name: across the pane but for the indent and
+// its last column (the mark that there is more). A longer text shows its end.
+static void draw_text_box(const bios_t *b, const char *value, unsigned row, uint8_t fg, uint8_t bg) {
+	const unsigned col = pane_left(b) + 2 + UNDER_INDENT;
+	const unsigned place = bios_pane_width(b) - UNDER_INDENT - 3;
+	const size_t len = strlen(value) - 2; // without value_text's brackets
+	const size_t cut = len > place ? len - place : 0;
+	put_text(b, col, row, "[", 1, fg, bg, 0);
+	put_text(b, col + 1, row, value + 1 + cut, (unsigned)(len - cut), fg, bg, 0);
+	put_text(b, col + 1 + place, row, "]", 1, fg, bg, 0);
+}
+
 static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool selected) {
 	screen_t *s = b->host.screen;
 	const bios_host_t *h = &b->host;
@@ -1164,15 +1188,20 @@ static void draw_line(const bios_t *b, const bios_line_t *l, unsigned row, bool 
 		}
 		return;
 	}
-	if (under) {
-		value[0] = '\0'; // the name's line: the text is under it
-	}
+	const bool box = box_under(f);
 	const unsigned value_col = left + BIOS_VALUE_COL;
 	const unsigned value_place = value_width(b);
 	if (selected) {
 		for (unsigned c = left + 1; c < split; ++c) {
 			screen_put(s, c, row, ' ', fg, bg);
 		}
+	}
+	if (box && l->part) {
+		draw_text_box(b, value, row, dim && !selected ? h->dim : fg, bg);
+		return;
+	}
+	if (under || box) {
+		value[0] = '\0'; // the name's line: the text is under it
 	}
 	char name[BIOS_NAME_WIDTH + 1] = "";
 	const bios_widget_t *w = widget(b, l->widget);
@@ -1333,10 +1362,10 @@ static void draw_dialog(bios_t *b, const bios_line_t *lines, unsigned n) {
 	const char *title = b->config->title ? b->config->title
 		: b->config->n && b->config->widgets[0]->title ? b->config->widgets[0]->title : "";
 	draw_popup(b, left, right, top, bottom, title);
-	const unsigned line = b->level[b->depth].line, first = b->level[b->depth].top;
+	const unsigned first = b->level[b->depth].top;
 	for (unsigned r = 0; r < rows && first + r < n; ++r) {
 		const unsigned i = first + r;
-		draw_line(b, &lines[i], top + 2 + r, i == line && selectable(b, &lines[i]));
+		draw_line(b, &lines[i], top + 2 + r, in_selection(b, lines, i));
 	}
 	if (first) {
 		put_text(b, right - 1, top + 2, "^", 1, h->dim, h->bg, 0);
@@ -1362,11 +1391,15 @@ static void draw_all(bios_t *b) {
 	// The selection in sight; a view with none, as it was scrolled, never
 	// past its end.
 	if (line < n && selectable(b, &lines[line])) {
+		unsigned last = line; // with the lines under its name
+		while (last + 1 < n && in_selection(b, lines, last + 1)) {
+			++last;
+		}
 		if (line < *top) {
 			*top = line;
 		}
-		if (line >= *top + rows) {
-			*top = (uint8_t)(line + 1 - rows);
+		if (last >= *top + rows) {
+			*top = (uint8_t)(last + 1 - rows);
 		}
 	} else if ((unsigned)*top + rows > n) {
 		*top = (uint8_t)(n > rows ? n - rows : 0);
@@ -1379,7 +1412,7 @@ static void draw_all(bios_t *b) {
 	draw_box(b);
 	for (unsigned r = 0; r < BIOS_PANE_ROWS && *top + r < n; ++r) {
 		const unsigned i = *top + r;
-		draw_line(b, &lines[i], BIOS_PANE_TOP + r, i == line && selectable(b, &lines[i]));
+		draw_line(b, &lines[i], BIOS_PANE_TOP + r, in_selection(b, lines, i));
 	}
 	screen_t *s = b->host.screen;
 	if (*top) {
