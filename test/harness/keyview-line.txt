@@ -152,11 +152,11 @@ expect "Use                      [demo printer]"
 expect "AT+PRINT, as CP/M's LST: would."
 expect "IPP sends                [text (AT+PRINTA)]"
 expect "Job ends after           [30 s idle]"
-expect "Printer                  []"
+expect "  [                                               ]"
 expect "Last job                 1234 bytes, printed"
 key down 3
 type "192.168.1.20:631/ipp/print"
-expect "2.168.1.20:631/ipp/print_]"
+expect "  [192.168.1.20:631/ipp/print_                    ]"
 key up
 key right
 expect "[60 s idle]"
@@ -185,7 +185,7 @@ key tab 3
 expect "Mode                     [WiFi modem]"
 expect "Modem                    [managed]"
 expect "Use                      [demo printer]"
-expect "Printer                  92.168.1.20:631/ipp/print]"
+expect "  [192.168.1.20:631/ipp/print                     ]"
 expect "Job ends after           [60 s idle]"
 key down 2
 key return

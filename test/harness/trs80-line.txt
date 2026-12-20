@@ -48,11 +48,11 @@ expect "Use                      [printer (port F8h)]"
 expect "The printer port (F8h), printed through the modem's"
 expect "IPP sends                [text (AT+PRINTA)]"
 expect "Job ends after           [30 s idle]"
-expect "Printer                  []"
+expect "  [                                               ]"
 expect "Last job                 1234 bytes, printed"
 key down 3
 type "printer:631/ipp/print"
-expect "Printer                  [printer:631/ipp/print_]"
+expect "  [printer:631/ipp/print_                         ]"
 shot trs80-line-printer
 
 # Left without saving: all of it goes back
@@ -87,7 +87,7 @@ key tab 3
 expect "Mode                     [WiFi modem]"
 expect "Modem                    [managed]"
 expect "Use                      [printer (port F8h)]"
-expect "Printer                  [printer:631/ipp/print]"
+expect "  [printer:631/ipp/print                          ]"
 
 # Back to the RS-232 use, saved without a restart (the mode is the same)
 key end

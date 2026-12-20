@@ -154,7 +154,7 @@ static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_CHOICE, .name = "Job ends after", .offset = AT(printer_idle), .key = BIOS_LINE_JOB_IDLE,
 		.choice = &idles, .help = "A job is sent to the printer once no byte came for this long."},
 	{.kind = BIOS_FIELD_TEXT, .name = "Printer", .offset = AT(printer_target), .max = SETTINGS_TARGET_MAX,
-		.key = BIOS_LINE_TARGET,
+		.key = BIOS_LINE_TARGET, .flags = BIOS_WIDE,
 		.help = "The IPP printer, as host:port/path (printer:631/ipp). The modem sends it each job."},
 	{.kind = BIOS_FIELD_INFO, .name = "Last job", .id = INFO_JOB},
 };

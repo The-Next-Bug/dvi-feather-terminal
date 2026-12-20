@@ -194,7 +194,7 @@ static const char type_help[] = "The name telnet's TTYPE sends when the server a
 static const bios_field_t host_fields[] = {
 	{.kind = BIOS_FIELD_INFO, .id = INFO_DEFAULTS, .flags = BIOS_WIDE},
 	{.kind = BIOS_FIELD_TEXT, .name = "Host to call", .offset = AT(host), .max = SETTINGS_HOST_MAX,
-		.key = TERMINAL_BIOS_HOST,
+		.key = TERMINAL_BIOS_HOST, .flags = BIOS_WIDE,
 		.help = "The host F11's call window starts with: a name or an address, with :port if it is not 23."},
 #if WIFI_MODEM
 	{.kind = BIOS_FIELD_CHOICE, .name = "Protocol", .offset = AT(proto), .key = TERMINAL_BIOS_PROTOCOL,
@@ -249,8 +249,7 @@ static void host_info(const bios_t *b, const bios_widget_t *w, uint8_t id, char 
 	(void)b;
 	(void)w;
 	(void)id;
-	snprintf(text, n, "F11 calls a host from the terminal in a window that starts with these; what is "
-		"changed there is for that call only.");
+	snprintf(text, n, "F11's call window starts with these; what is changed there is for that call only.");
 }
 
 // An empty type: whose it is then.
@@ -295,7 +294,7 @@ static const bios_widget_t host_widget = {
 // Hang up; where the line's mode does not dial, why.
 static const bios_field_t call_fields[] = {
 	{.kind = BIOS_FIELD_TEXT, .name = "Host", .offset = AT(host), .max = SETTINGS_HOST_MAX,
-		.flags = BIOS_ENTER, .id = ACTION_CONNECT,
+		.flags = BIOS_ENTER | BIOS_WIDE, .id = ACTION_CONNECT,
 		.help = "A name or an address, with :port if it is not 23. Return connects."},
 #if WIFI_MODEM
 	{.kind = BIOS_FIELD_CHOICE, .name = "Protocol", .offset = AT(proto), .choice = &protos,
