@@ -1,9 +1,13 @@
 # Idea: other firmwares on the same hardware (TRS-80, x86/DOS)
 
-Status: analysis only (2026-12-07), branch multi-firmware. The gaps
-below are filed in bd as epic c0e (c0e.1-c0e.10 = P1-P10), which holds
+Status: analysis (2026-12-07), brought up to date 2026-12-20. The gaps
+below are filed in bd as epic c0e (c0e.1-c0e.13 = P1-P13), which holds
 only what any emulated machine needs; a machine's own work goes in its
-own epic. What has been built since is said at each gap. Figures are from the Sock build at fbebfdb unless noted;
+own epic. Step 1 is done: every gap filed then is built but P11, the USB
+mouse (c0e.11, open); P13, the status line (c0e.13), came later. The
+TRS-80 (epic k3o) is the first guest firmware and ships in the releases;
+the x86 PC (epic adn, adn.1-.8) is deferred. What was built is said at
+each gap. Figures are from the Sock build at fbebfdb unless noted;
 measure again before relying on them.
 
 The user wants firmwares besides the DVI terminal / Z80 machine, built
@@ -14,6 +18,8 @@ RTC, audio. Candidates:
 
 - a TRS-80 Model III/4 style machine;
 - an x86 machine running DOS, with CGA/EGA/VGA-style video.
+- later (2026-12-21): a classic Macintosh, a Plus/SE and perhaps an
+  SE/30 (epic isx, deferred; [mac.md](mac.md)).
 
 ## Repository shape
 
@@ -44,14 +50,30 @@ The terminal keeps term, vtparse and the personalities, unicode,
 telnet, machine/z80pack's picosim configuration, disks/xfer, printer,
 modem, monitor, drivepanel and the CP/M disk images.
 
+As built (2026-12-20): step 1 is done, step 2 is not, and has no ticket.
+The programs are `apps/terminal`, `apps/trs80`, `apps/keyview` (the
+set-up's test bed), `apps/gfxtest`, `apps/demobox` and `apps/hstx_test`.
+The platform is the libraries `src/board`, `platform`, `video`, `gfx`,
+`render`, `screen`, `input`, `usb`, `storage`, `disks`, `settings`,
+`system`, `bios-ui`, `ui` (the shell), `runner`, `sound`, `rtc`, `clock`
+and `common`; the terminal's own are `src/term`, `machine`, `modem` and
+`printer`, the TRS-80's `src/trs80` (the guide's `hacking/source-map.md`
+has the whole list). The panels above (fwpanel, clockpanel, the SET-UP
+framework, the monitor) are gone: one BIOS-style set-up (`src/bios-ui`,
+bd o62) serves every firmware.
+
 ## SRAM: the constraint that shapes everything
 
-Sock now: .text 166 KB and .data 17 KB (in SRAM), .bss 332 KB,
+Sock then: .text 166 KB and .data 17 KB (in SRAM), .bss 332 KB,
 `__end__` 0x2007e730. The largest .bss: Z80 banks 160 KB (bnk0 +
 sram_banks), raster 85 KB, font_copy 24 KB, stash_buf 15 KB, screen
 13 KB, line_buf 8 KB. A program without the terminal and the Z80
 machine would have roughly 350-400 KB for video memory and the guest
 (an estimate: .text of a stripped build is guessed at 50-70 KB).
+
+Measured 2026-12-20 on the Sock: the terminal's `__end__` is 0x2007db6c
+(7 KB under the 0x2007f800 limit), the TRS-80's 0x20078500 (29 KB under,
+with 128 KB of guest RAM). bd jey holds the work to win SRAM back.
 
 Framebuffer sizes, for reference:
 
@@ -81,7 +103,7 @@ Real VGA used two timings, both at a 31.5 kHz line rate:
 Both are lower clocks than today's 400/440 MHz. clk_sys comes from
 PLL_USB since bd cpx.1/cpx.4 and only clk_hstx uses PLL_SYS, so the mode
 can change at runtime: stop the HSTX, retune PLL_SYS, load the timing,
-resume; nothing else is touched. Monitors resync on each change (1-3 s
+resume; nothing else is touched (built: P5). Monitors resync on each change (1-3 s
 on modern panels). 720x400@70 is a VESA established timing that most PC
 monitors take; some HDMI TVs do not, so a fixed-mode fallback (scaling
 into 1024x600: 320x200 x3 = 960x600 exact; 80x25 text in 12x24 cells
@@ -122,7 +144,10 @@ would be a separate project.
 
 ## The platform gaps (bd c0e.1-c0e.10)
 
-- P1 Several programs on one platform: build.sh picks the program as
+- P1 Several programs on one platform (built, bd c0e.1: `dvt_program`,
+  PROGRAMS in build.sh, per-program cold code and SRAM checks, CI per
+  program; the release has a ZIP for the terminal and one for the
+  TRS-80): build.sh picks the program as
   well as the board; per-program check_sram_only roots; CI builds every
   program on every board; a ZIP per firmware under one global release
   tag (user, 2026-12-07: a v* tag releases every firmware in one GitHub
@@ -135,9 +160,13 @@ would be a separate project.
   own settings sectors, magic and field table, so a switch does not wipe
   the others' settings. A boot launcher (the RP2350 boot ROM's partition
   tables and chain booting) could come later on 16 MB boards; not on the
-  Sock's 4 MB. Built (bd c0e.2) but for the launcher:
-  `src/settings/firmware_id.h`, `record.c`, `system_record_t`, the pairs
-  of sectors in `nvflash.h`.
+  Sock's 4 MB. Built (bd c0e.2) but for the launcher (no ticket):
+  `src/settings/firmware_id.h` and the pairs of sectors in `nvflash.h`.
+  The settings per firmware were replaced by one shared, tagged record
+  (bd o62.7, `src/settings/settings_store.c`; its format in
+  `docs/agents/settings-flash.md`): every firmware keeps the platform's
+  settings in the same place and its machine's in a section of its own.
+  Pairs 0-2 stay reserved and unused.
 - P3 Startup and main-loop services as a library: main.c's order
   (VBUS/PSRAM CS, nvflash_init, settings, video_init, extram_retime,
   nvflash_retime, rtc, audio, serial, crash, USB) and the loop's
@@ -146,7 +175,10 @@ would be a separate project.
   system_start, system_poll, crash.c behind crash_set_display, the USB
   log, and the shell (start screen, menu, firmware update) keyview and
   gfxtest share.
-- P4 Scanout core, composers and overlay: video.c split into the
+- P4 Scanout core, composers and overlay (built, bd c0e.4: `src/gfx`'s
+  packed-pixel and character-cell composers, text rows over a guest's
+  picture, gfxtest; planar EGA/VGA and the other PC modes are left to
+  adn.5, `pc-video.md`): video.c split into the
   engine (core 1's line ring, frame latching, blanking, wake handling,
   stats, palette switching) and composers: the terminal's text, the
   character-cell and packed-pixel ones above, and the platform overlay.
@@ -157,8 +189,8 @@ would be a separate project.
   modes, switched while running (above). Built (bd c0e.5), with 720x480@60
   and 720x576@50 for capture cards: `src/video/video_mode.h`,
   `video_set_mode`.
-- P6 Raw key events and a host-key policy (bd c0e.6; the mouse split off
-  as c0e.11): keyboard.c only made VT100 bytes. Now key events are the
+- P6 Raw key events and a host-key policy (built, bd c0e.6; the mouse
+  split off as c0e.11, open, and adn.7 for the PC's): keyboard.c only made VT100 bytes. Now key events are the
   keyboard's one interface (src/input/hidkeys.c) and the terminal makes
   its bytes of them (src/term/vtkeys.c).
   Guests need key down/up with HID usage and modifiers (the TRS-80's
@@ -217,12 +249,24 @@ would be a separate project.
   in the shell from a script and renders its screen to PPM. Nothing
   runs from a USB stick; whether the firmware should copy images from one
   to the card is open (user, 2026-12-12).
+- P11 USB boot mouse (bd c0e.11, open): usbkbd takes boot keyboards only;
+  polled only when a program asks, so the terminal does not change.
+- P12 Set-up screens that behave alike (built, bd c0e.12, 2026-12-14),
+  then taken further: one BIOS-style set-up, the same frame and widgets in
+  every firmware (`src/bios-ui`, bd o62, 2026-12-18; its design in
+  `docs/agents/setup-ui.md`).
+- P13 The status line as a platform part (bd c0e.13, open, 2026-12-20):
+  the last UI each program still draws itself (the terminal's
+  `apps/terminal/status.c`, the TRS-80's `draw_status`). Common fields
+  (the clock, the debug line, USB and drive lights, the printer, the
+  line's flow control and modem state) that a program picks, beside its
+  own. The TRS-80's drive lights (k3o.36) can be its first user.
 
 Order (user, 2026-12-07): P6 first (small, portable, host-tested, no
 risk to the terminal's output or core 1); then P1 with P4, the scanout
 split, behavior-identical for the terminal; then P5, P7-P10 as the
 guests need them. The whole frank-386 build is not being pulled in, only
-its framebuffer/composer idea.
+its framebuffer/composer idea. Built in that order, 2026-12-07 to 12-14.
 
 ## TRS-80 Model III/4: its own work
 
@@ -246,7 +290,17 @@ LS-DOS fails without them), behind calls of their own in src/disks.
 
 The ROMs are Tandy's and Microsoft's, whatever license the repository
 around them has: they are kept outside this repository and not shipped;
-the user supplies them on the card.
+the user supplies them on the card. (Since then, open replacements built
+from source ship inside trs80.uf2: XDROM, XROM and the diagnostic ROM,
+`xdrom-from-source.md`, bd v0z.)
+
+As built (2026-12-20): the program (`apps/trs80`) runs on every board,
+with the Model 4's 64 KB or 128 KB, DMK disks (LDOS, LS-DOS, the built-in
+GAMES), the cassette port's sound, the printer and RS-232 through the
+line. Open: k3o.29 (RS-232 and the printer at once over the WiFi modem)
+and k3o.30 (disks with the RS-232 driver set up); deferred: k3o.20-.25
+and k3o.31 (a hard disk, hi-res graphics, the character ROM from the
+card, the 4P's boot ROM, and others).
 
 ## x86/DOS: its own work
 
@@ -259,13 +313,19 @@ FreeDOS; text and CGA first, then EGA and VGA as SRAM allows.
 
 ## Open decisions
 
-- Sock audio: PWM on a free GPIO, or none without a DAC.
 - x86 BIOS: SeaBIOS, or services in C if the CPU core cannot run it
-  ([x86.md](x86.md)).
-- Output: native timing switches (authentic, resync on each change) or
-  one fixed mode with scaling, or both as a setting.
-- End state: a platform repo plus a repo per system, or one repo with
-  separate programs and release tags.
+  ([x86.md](x86.md); its trial is adn.1).
+- End state: a platform repo plus a repo per system (step 2 above), or
+  one repo with separate programs. One repo for now, with one release tag
+  for every firmware; no ticket.
+
+Decided since:
+
+- Sock audio: none, the Sock has no DAC (user, 2026-12-13); PWM on a free
+  GPIO would be the way, if ever.
+- Output: both. The modes switch at run time (P5), and the display mode
+  is the user's setting; the TRS-80 scales its picture into whichever is
+  set (the guide's `trs80/settings.md`).
 
 ## Prior art: frank-386
 
