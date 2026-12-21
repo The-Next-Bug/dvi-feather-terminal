@@ -78,6 +78,7 @@ endforeach()
 target_compile_definitions(test_trs80 PRIVATE
   MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms/model4.rom")
 unit_test(hidkeys dvt_input)
+unit_test(hidmouse dvt_input)
 unit_test(keyroute dvt_input)
 unit_test(vtkeys dvt_term)
 unit_test(blank dvt_input)

@@ -1,7 +1,8 @@
 # The USB host on the native port: TinyUSB's configuration (tusb_config.h,
 # found by TinyUSB's sources, which the program compiles) and the boot
 # keyboards (usbkbd.c: reports to key events through hidkeys.c, the LEDs,
-# the event log).
+# the event log) and mice (usbmouse.c through hidmouse.c, bd c0e.11; linked
+# only by a program that calls usbmouse_init, through hooks in usbkbd.c).
 
 # TinyUSB has no headers-only target, and linking tinyusb_host would build
 # its sources into the archive: its include directories and definitions
@@ -20,7 +21,7 @@ target_link_libraries(dvt_tinyusb_headers INTERFACE
   pico_sync_headers
 )
 
-add_library(dvt_usb STATIC usbkbd.c)
+add_library(dvt_usb STATIC usbkbd.c usbmouse.c)
 target_include_directories(dvt_usb PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(dvt_usb
   PUBLIC

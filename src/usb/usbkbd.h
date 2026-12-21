@@ -75,6 +75,24 @@ unsigned usbkbd_refused(uint8_t *hub, uint8_t *port);
 // where it cannot be done at once); one soon after the last waits a while.
 void usbkbd_request_reset(const char *why);
 bool usbkbd_reset_pending(void);
+// HID interfaces other than boot keyboards (usbmouse.c): what usbkbd.c's
+// TinyUSB callbacks pass on, set by a program that wants them (a library
+// whose own module is never linked otherwise, so the terminal's USB host
+// stays as it is). mount, umount and report come from inside TinyUSB and
+// must not start a control transfer; poll comes from usbkbd_poll, quiet if
+// no device is being set up (when a control transfer may be sent); reset
+// when the host restarts (every interface is gone, umount or not).
+typedef struct {
+	void (*mount)(uint8_t dev_addr, uint8_t instance, const uint8_t *desc, uint16_t len);
+	void (*umount)(uint8_t dev_addr, uint8_t instance);
+	// A report from an interface the keyboards do not have: the hook asks
+	// for the next itself, if it wants one.
+	void (*report)(uint8_t dev_addr, uint8_t instance, const uint8_t *report, uint16_t len);
+	void (*poll)(bool quiet);
+	void (*reset)(void);
+} usbkbd_hid_t;
+void usbkbd_other_hid(const usbkbd_hid_t *hid);
+
 // A data sequence error since the last call (a packet the controller
 // should not have taken: the transfer under way is not to be trusted, if
 // it ever finishes)? Then the host restart is requested.

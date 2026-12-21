@@ -17,8 +17,13 @@
 #define CFG_TUH_MEM_ALIGN __attribute__((aligned(4)))
 
 // Plenty for keyboard descriptors; larger ones are skipped (not needed in
-// boot protocol).
+// boot protocol), and a device whose configuration descriptor is larger is
+// never set up. A program that reads mice (usbmouse.h) sets more of its own
+// (its CMakeLists.txt): their report descriptors are larger, and some
+// trackballs have several interfaces.
+#ifndef CFG_TUH_ENUMERATION_BUFSIZE
 #define CFG_TUH_ENUMERATION_BUFSIZE 256
+#endif
 
 // Three hubs (bd rsu): the Frankless's own, one plugged into it and a
 // keyboard's built-in one behind that (tried with two; the third, and the
@@ -31,7 +36,9 @@
 #define CFG_TUH_HUB 3
 #define CFG_TUH_DEVICE_MAX (CFG_TUH_HUB + 4)
 // A keyboard often has 2-3 HID interfaces (keys, media keys, mouse).
+#ifndef CFG_TUH_HID
 #define CFG_TUH_HID 6
+#endif
 #define CFG_TUH_HID_EPIN_BUFSIZE 64
 #define CFG_TUH_HID_EPOUT_BUFSIZE 64
 // A device that fails to be set up gets this many tries, each after a

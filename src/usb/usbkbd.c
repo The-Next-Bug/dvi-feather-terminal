@@ -44,6 +44,8 @@ static unsigned log_next;
 // Where the key events go (usbkbd_init).
 static key_event_fn key_fn;
 static void *key_ctx;
+// The other HID interfaces' hooks (usbkbd_other_hid), if a program set them.
+static const usbkbd_hid_t *other_hid;
 // The LED output report; must stay valid until the transfer completes.
 static uint8_t led_report;
 
@@ -467,6 +469,9 @@ static void usbkbd_reset(const char *why) {
 		}
 	}
 	memset(keyboards, 0, sizeof keyboards);
+	if (other_hid) {
+		other_hid->reset();
+	}
 	memset(ready, 0, sizeof ready);
 	leds_pending = false;
 	uint8_t backoff = dog.backoff;
@@ -661,6 +666,10 @@ void usbkbd_init(key_event_fn on_key, void *ctx) {
 	host_start();
 }
 
+void usbkbd_other_hid(const usbkbd_hid_t *hid) {
+	other_hid = hid;
+}
+
 void usbkbd_set_leds(uint8_t leds) {
 	if (leds != led_report) {
 		led_report = leds;
@@ -686,6 +695,9 @@ void usbkbd_poll(void) {
 	}
 	bool quiet = usb_quiet();
 	send_leds(quiet);
+	if (other_hid) {
+		other_hid->poll(quiet);
+	}
 	watchdog(quiet);
 }
 
@@ -715,11 +727,13 @@ void tuh_umount_cb(uint8_t dev_addr) {
 }
 
 void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance, uint8_t const *desc_report, uint16_t desc_len) {
-	(void)desc_report;
-	(void)desc_len;
-	// Boot keyboards only; TinyUSB has put them in boot protocol. Other HID
-	// interfaces (mice, media keys) are left alone.
+	// Boot keyboards here; TinyUSB has put them in boot protocol. Other HID
+	// interfaces (mice, media keys) are left alone unless a program asked
+	// for them (usbkbd_other_hid).
 	if (tuh_hid_interface_protocol(dev_addr, instance) != HID_ITF_PROTOCOL_KEYBOARD) {
+		if (other_hid) {
+			other_hid->mount(dev_addr, instance, desc_report, desc_len);
+		}
 		return;
 	}
 	usbkbd_log("kbd", dev_addr);
@@ -745,6 +759,9 @@ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
 			hidkeys_release(&keyboards[i].keys, now_ms(), key_fn, key_ctx);
 		}
 	}
+	if (other_hid && tuh_hid_interface_protocol(dev_addr, instance) != HID_ITF_PROTOCOL_KEYBOARD) {
+		other_hid->umount(dev_addr, instance);
+	}
 }
 
 void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t const *report, uint16_t len) {
@@ -757,6 +774,8 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t cons
 				break;
 			}
 		}
+		tuh_hid_receive_report(dev_addr, instance);
+	} else if (other_hid) {
+		other_hid->report(dev_addr, instance, report, len);
 	}
-	tuh_hid_receive_report(dev_addr, instance);
 }

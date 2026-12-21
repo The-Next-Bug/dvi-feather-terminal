@@ -6,3 +6,6 @@
 
 *keyview.dir/keyview_bios.c.o(.text* .rodata*)
 *keyview.dir/keyview_storage.c.o(.text* .rodata*)
+/* Its mice (bd c0e.11): from inside TinyUSB's tuh_task, itself in flash. */
+*libdvt_input.a:hidmouse.c.o(.text* .rodata*)
+*libdvt_usb.a:usbmouse.c.o(.text* .rodata*)

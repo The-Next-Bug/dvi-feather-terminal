@@ -301,12 +301,24 @@ from a USB stick, is the platform's [ROMs](../platform/roms.md) page.
 
 ### keyview
 
-`keyview` is a hardware check for USB keyboards, and the second program
-on the platform the terminal is built on: it shows each key event as a
-line (the time, down or up, the HID usage and its name, the modifiers
+`keyview` is a hardware check for USB keyboards and mice, and the second
+program on the platform the terminal is built on: it shows each key event
+as a line (the time, down or up, the HID usage and its name, the modifiers
 after it), the keys held and the lock LEDs on the bottom line. Caps, Num
 and Scroll Lock toggle the keyboard's LEDs. Its settings are the set-up's
 (below), in the record every firmware shares.
+
+Mice and trackballs show on the line under the hint: how many are
+attached, the buttons held (by number: 1 left, 2 right, 3 middle, 4 back,
+5 forward, up to 8), the pointer's place and the wheel's turns added up.
+The pointer is a reversed cell over the event lines; each button going
+down or up, and each turn of a wheel, is a line among the keys'. A mouse
+that describes its reports is switched to report protocol, which gives
+its wheel and its buttons past the third; one that does not is read in
+boot protocol (three buttons, often five, and a wheel if it sends one
+there). Absolute pointers (tablets, some KVM switches) are not read. The
+mice are polled only while the events run, never under set-up, and the
+terminal does not poll them at all.
 
 While it is the set-up's test bed it is in the default build and CI's
 (so its UF2 never lags behind the frame the TRS-80 has), but not in the
