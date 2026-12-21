@@ -25,6 +25,14 @@ Moved from `CLAUDE.md`, which says when to read this.
   Ctrl+Alt+Del held 2 s). Their key decoder is bios-ui's `bios_keys.c`; Shift+Tab sends ESC [ Z only where `vtkeys_modes_t.backtab`
   asks (the shell's keys), Tab to a host. The rules for set-up screens
   (flash written only by the frame's save) are at the top of `bios.h`.
+- **Mice** (bd c0e.11): `hidmouse` (report descriptor -> layout; reports
+  -> one `mouse_event_t` each, every button's state in it, so no click is
+  merged) -> `src/usb/usbmouse.c`, through `usbkbd_other_hid`'s hooks:
+  linked only by a program calling `usbmouse_init` (keyview), so the
+  terminal's USB host is unchanged. Mice are polled only after
+  `usbmouse_enable`; a described boot mouse is switched to report protocol
+  from the poll (a control transfer: quiet only, as the LEDs). A guest's
+  PS/2 or Mac mouse adds up motion between button changes.
 - **USB host** (`src/usb/usbkbd.c`, `src/storage/usbmsc.c`): see
   "Hardware constraints" below. Debug with set-up's USB log setting
   (0:/USBLOG.TXT gets usbkbd's events and TinyUSB's TU_LOG1 lines, so a

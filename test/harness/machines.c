@@ -187,7 +187,7 @@ static const harness_machine_t terminal = {
 // keyview (apps/keyview), the set-up frame's test bed (bd o62.1): its key
 // events as lines in the screen's rows, as keyview.c draws them, and its
 // set-up (keyview_bios.c, the same as on a board).
-#define KEYVIEW_FIRST_ROW 3
+#define KEYVIEW_FIRST_ROW 4 // under its mouse line
 #define KEYVIEW_LAST_ROW (SCREEN_ROWS - 2)
 
 static void keyview_head(void) {

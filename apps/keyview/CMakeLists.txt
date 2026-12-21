@@ -14,6 +14,11 @@ target_compile_definitions(keyview PRIVATE
   # Nothing prints floating point.
   PICO_PRINTF_SUPPORT_FLOAT=0
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
+  # Its mice (usbmouse.h, bd c0e.11): their report descriptors and
+  # composite devices past the keyboards' 256 bytes, their interfaces beside
+  # the keyboards' (TinyUSB's sources are compiled in the program).
+  CFG_TUH_ENUMERATION_BUFSIZE=1024
+  CFG_TUH_HID=12
 )
 target_link_libraries(keyview
   dvt_bios_ui

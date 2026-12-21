@@ -6,6 +6,14 @@
 // Num and Scroll Lock toggle them, so the keyboard's LEDs are checked
 // too). F12 is an event like the rest.
 //
+// USB mice too (bd c0e.11, usbmouse.h): a line under the hint with the
+// mice attached, the buttons held, the pointer's place and the wheel's
+// turns added up; a pointer (a cell shown reversed) moving over the event
+// lines; and a line among the keys' for each button going down or up and
+// each turn of the wheel. Motion alone is no line: a mouse reports up to
+// a thousand times a second. The mice are polled only while the event
+// list has the keys (usbmouse_enable).
+//
 // The event list is keyview's guest in the platform's shell (shell.h, bd
 // c0e.3.4; keyroute.c gives the key events to one or the other, bd
 // c0e.6.4): a start screen for SHELL_START_MS whose B opens
@@ -38,6 +46,7 @@
 #include "shell_board.h"
 #include "system.h"
 #include "usbkbd.h"
+#include "usbmouse.h"
 #include "usbname.h"
 #include "video.h"
 
@@ -45,7 +54,8 @@
 #define HEAD_ROW 0
 #define TITLE_ROW 1
 #define HINT_ROW 2                 // under the title: how set-up opens
-#define FIRST_ROW 3                // the event lines
+#define MOUSE_ROW 3                // the mice
+#define FIRST_ROW 4                // the event lines
 #define LAST_ROW (SCREEN_ROWS - 2) // the newest
 #define STATUS_ROW SHELL_STATUS_ROW
 // The rows set-up covers (all but the status line), kept while it is open.
@@ -63,6 +73,56 @@ static uint8_t leds;
 static bool status_changed = true;
 static system_start_t start; // its settings: the terminal's, keyview's own over them
 
+// The mice, added up from their events: the pointer's place in counts
+// (POINTER_X/Y_COUNTS a cell), clamped to the event lines.
+#define POINTER_X_COUNTS 8
+#define POINTER_Y_COUNTS 16
+static struct {
+	uint8_t buttons;
+	int32_t x, y;          // counts
+	int32_t wheel, pan;    // turns, added up
+	uint32_t reports;      // events
+	bool changed;          // the mouse line to draw again
+	bool shown;            // the event list is on the screen (not set-up, not the start screen)
+	bool drawn;            // the pointer is on the screen, over saved
+	uint8_t col, row;      // where it is
+	uint8_t glyph, fg, bg, attr; // the cell under it
+} mouse = {.changed = true};
+
+// The pointer off the screen, the cell under it as it was: before
+// anything scrolls or covers the event lines.
+static void pointer_hide(void) {
+	if (mouse.drawn) {
+		screen_put_attr(&screen, mouse.col, mouse.row, mouse.glyph, mouse.fg, mouse.bg, mouse.attr);
+		mouse.drawn = false;
+	}
+}
+
+// The pointer where the mouse is: its cell shown reversed.
+static void pointer_show(void) {
+	if (!mouse.shown) {
+		return;
+	}
+	pointer_hide();
+	mouse.col = (uint8_t)(mouse.x / POINTER_X_COUNTS);
+	mouse.row = (uint8_t)(FIRST_ROW + mouse.y / POINTER_Y_COUNTS);
+	const screen_line_t *line = screen_line(&screen, mouse.row);
+	mouse.glyph = line->glyph[mouse.col];
+	mouse.fg = line->fg[mouse.col];
+	mouse.bg = line->bg[mouse.col];
+	mouse.attr = line->attr[mouse.col];
+	screen_put_attr(&screen, mouse.col, mouse.row, mouse.glyph, mouse.bg, mouse.fg, mouse.attr);
+	mouse.drawn = true;
+}
+
+// A line at the bottom of the event list, the rest up one.
+static void add_line(const char *text, uint8_t fg) {
+	pointer_hide();
+	screen_scroll_up(&screen, FIRST_ROW, LAST_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_puts(&screen, 0, LAST_ROW, text, fg, PALETTE_BACKGROUND);
+	pointer_show();
+}
+
 // The guest: each event a line.
 static void on_key(void *ctx, const key_event_t *ev) {
 	(void)ctx;
@@ -72,8 +132,7 @@ static void on_key(void *ctx, const key_event_t *ev) {
 	snprintf(line, sizeof line, "%10lu  %-4s  %02Xh  %-12s  %s", (unsigned long)ev->time_ms,
 		ev->down ? "down" : "up", ev->usage, usbname_key(ev->usage), mods);
 	line[COLS] = '\0';
-	screen_scroll_up(&screen, FIRST_ROW, LAST_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
-	screen_puts(&screen, 0, LAST_ROW, line, ev->down ? PALETTE_BOLD_TEXT : PALETTE_TEXT, PALETTE_BACKGROUND);
+	add_line(line, ev->down ? PALETTE_BOLD_TEXT : PALETTE_TEXT);
 
 	uint8_t bit = (uint8_t)(1u << (ev->usage & 7));
 	if (ev->down) {
@@ -94,8 +153,67 @@ static void on_key(void *ctx, const key_event_t *ev) {
 
 // What the demo machine would have done (keyview_storage.h), as a line.
 static void machine_said(const char *what) {
-	screen_scroll_up(&screen, FIRST_ROW, LAST_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
-	screen_puts(&screen, 0, LAST_ROW, what, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
+	add_line(what, PALETTE_BOLD_TEXT);
+}
+
+static int32_t clamp(int32_t v, int32_t lo, int32_t hi) {
+	return v < lo ? lo : v > hi ? hi : v;
+}
+
+// The buttons' usual names (hidmouse.h: buttons 1-5), the rest by number.
+static const char *const button_names[HIDMOUSE_BUTTONS] = {
+	"left", "right", "middle", "back", "forward", "", "", "",
+};
+
+// A mouse event (usbmouse.h, from inside the USB stack): added up, the
+// pointer moved, a line for each button and each wheel; nothing drawn while
+// the event list is not on the screen.
+static void on_mouse(void *ctx, const mouse_event_t *ev) {
+	(void)ctx;
+	mouse.buttons = ev->buttons;
+	mouse.x = clamp(mouse.x + ev->dx, 0, COLS * POINTER_X_COUNTS - 1);
+	mouse.y = clamp(mouse.y + ev->dy, 0, (LAST_ROW - FIRST_ROW + 1) * POINTER_Y_COUNTS - 1);
+	mouse.wheel += ev->wheel;
+	mouse.pan += ev->pan;
+	++mouse.reports;
+	mouse.changed = true;
+	if (!mouse.shown) {
+		return;
+	}
+	char line[96];
+	for (unsigned b = 0; b < HIDMOUSE_BUTTONS; ++b) {
+		if (ev->changed & (1u << b)) {
+			const bool down = ev->buttons & (1u << b);
+			snprintf(line, sizeof line, "%10lu  %-4s  btn  button %u %s", (unsigned long)ev->time_ms,
+				down ? "down" : "up", b + 1, button_names[b]);
+			add_line(line, down ? PALETTE_BOLD_TEXT : PALETTE_TEXT);
+		}
+	}
+	if (ev->wheel) {
+		snprintf(line, sizeof line, "%10lu  turn  whl  wheel %+d", (unsigned long)ev->time_ms, ev->wheel);
+		add_line(line, PALETTE_TEXT);
+	}
+	if (ev->pan) {
+		snprintf(line, sizeof line, "%10lu  turn  pan  wheel left/right %+d", (unsigned long)ev->time_ms, ev->pan);
+		add_line(line, PALETTE_TEXT);
+	}
+	pointer_show();
+}
+
+// The mouse line: the mice, the buttons held (their numbers), the pointer's
+// cell, the wheels added up and the reports.
+static void draw_mouse(void) {
+	char held[HIDMOUSE_BUTTONS + 1];
+	for (unsigned b = 0; b < HIDMOUSE_BUTTONS; ++b) {
+		held[b] = mouse.buttons & (1u << b) ? (char)('1' + b) : '-';
+	}
+	held[HIDMOUSE_BUTTONS] = '\0';
+	char text[COLS + 1];
+	snprintf(text, sizeof text, "   mice %u  buttons %s  at %2u,%-2u  wheel %+ld  left/right %+ld  reports %lu",
+		usbmouse_count(), held, (unsigned)(mouse.x / POINTER_X_COUNTS), (unsigned)(mouse.y / POINTER_Y_COUNTS),
+		(long)mouse.wheel, (long)mouse.pan, (unsigned long)mouse.reports);
+	screen_clear_line(&screen, MOUSE_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
+	screen_puts(&screen, 0, MOUSE_ROW, text, PALETTE_TEXT, PALETTE_BACKGROUND);
 }
 
 // The status line's clock (bios_board.h), as last drawn.
@@ -153,6 +271,9 @@ static void keys_start(void) {
 	screen_puts(&screen, 0, TITLE_ROW, "   time ms  key   usage name          modifiers after", PALETTE_DIM,
 		PALETTE_BACKGROUND);
 	status_changed = true;
+	mouse.shown = true;
+	mouse.changed = true;
+	pointer_show();
 }
 
 // Set-up over the event list: the rows under it kept and put back when it
@@ -164,6 +285,8 @@ static screen_stash_t setup_stash;
 static void keys_cover(unsigned top, unsigned rows) {
 	(void)top; // within KEPT_TOP .. LAST_ROW
 	(void)rows;
+	mouse.shown = false;
+	pointer_hide(); // not kept under set-up: drawn again where the mouse is then
 	if (!screen_stash_holds(&setup_stash, SETUP_TAG)) {
 		screen_stash_push(&setup_stash, &screen, SETUP_TAG, KEPT_TOP, KEPT_ROWS);
 	}
@@ -172,6 +295,9 @@ static void keys_cover(unsigned top, unsigned rows) {
 static void keys_uncover(void) {
 	screen_stash_pop(&setup_stash, &screen, SETUP_TAG, PALETTE_TEXT, PALETTE_BACKGROUND);
 	status_changed = true;
+	mouse.shown = true;
+	mouse.changed = true;
+	pointer_show();
 }
 
 static shell_config_t shell = {
@@ -234,10 +360,11 @@ int main(void) {
 	drives_init(&keyview_disks);
 	keyview_machine_said = machine_said;
 	shell_init(&shell, &board);
+	usbmouse_init(on_mouse, NULL); // before the host starts: the mice already attached too
 	usbkbd_init(on_usb_key, NULL);
 	video_start(&screen);
 
-	unsigned keyboards = ~0u;
+	unsigned keyboards = ~0u, mice = ~0u;
 	for (;;) {
 		usbkbd_poll();
 		system_poll(); // the hang check, a USB stick coming or going, the LED
@@ -245,10 +372,17 @@ int main(void) {
 		if (crash_redraw_status() || clock_tick()) { // a hang report was over the status line
 			status_changed = true;
 		}
-		if (shell_poll() == SHELL_GUEST && (status_changed || usbkbd_count() != keyboards)) {
+		const bool guest = shell_poll() == SHELL_GUEST;
+		usbmouse_enable(guest); // the mice polled only while the event list has the keys
+		if (guest && (status_changed || usbkbd_count() != keyboards)) {
 			keyboards = usbkbd_count();
 			status_changed = false;
 			draw_status(keyboards);
+		}
+		if (guest && mouse.shown && (mouse.changed || usbmouse_count() != mice)) {
+			mice = usbmouse_count();
+			mouse.changed = false;
+			draw_mouse();
 		}
 		video_update(&screen);
 	}
