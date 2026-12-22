@@ -84,3 +84,16 @@ changes, each marked `letni-pc` where it is:
 - `CR0_PG` is unsigned (`1u << 31`); the build defines `I386_ALIGNED_ONLY`
   (packed-struct loads, not undefined casts). The keyboard controller's two
   messages on stderr only with `DEBUG_KBD`.
+- Speed on the M33 (bd adn.13; `test/pcbench` on the board), where code
+  runs from SRAM with no cache, so calls and taken branches cost dearly:
+  - `noinline` was defined empty off the ESP32, which also emptied every
+    `__attribute__((noinline))`: it is the attribute again;
+  - `translate` takes the common case (inside the limit, a limit not 0,
+    paging off) in few registers (`translate_fast`) and calls
+    `translate_slow` for the rest; it stays a call at its ~400 sites;
+  - `ea_translate`: a memory operand's ModRM/SIB decoding and translation
+    in one call, for `E_helper` and `EG_helper`; the `__GE_helper`s do both
+    inline;
+  - `fetch8`'s fast path is inline everywhere (`fetch8_slow` the rest);
+  - the gate-type message in `pmcall` goes through `dolog`: its `fprintf`
+    pulled newlib's stdio and float formatting into the firmware.

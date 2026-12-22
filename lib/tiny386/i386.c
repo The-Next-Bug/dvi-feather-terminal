@@ -11,7 +11,10 @@
 #define IRAM_ATTR
 #define IRAM_ATTR_CPU_EXEC1
 #define DRAM_ATTR
-#define noinline
+/* letni-pc: upstream left noinline empty off the ESP32, which also emptied
+ * every __attribute__((noinline)): the slow paths were folded into
+ * cpu_exec1 (UPSTREAM.md). */
+#define noinline __attribute__((__noinline__))
 #endif
 
 #define I386_OPT1
@@ -675,7 +678,7 @@ static bool IRAM_ATTR translate_laddr(CPUI386 *cpu, OptAddr *res, int rwm, uword
 /* letni-pc: the limit check, off upstream, on in every mode: a real-mode
  * word at FFFF or a 32-bit offset past it faults as on a 386, and
  * expand-down segments take the slow path (UPSTREAM.md). */
-static bool __attribute__((noinline)) segcheck_slow(CPUI386 *cpu, int seg, uword addr, int size)
+static noinline bool segcheck_slow(CPUI386 *cpu, int seg, uword addr, int size)
 {
 	uword limit = cpu->seg[seg].limit;
 	uword flags = cpu->seg[seg].flags;
@@ -713,14 +716,36 @@ static bool IRAM_ATTR segcheck(CPUI386 *cpu, int rwm, int seg, uword addr, int s
 	return true;
 }
 
-static bool IRAM_ATTR translate(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr, int size, int cpl)
+static noinline bool translate_slow(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr, int size, int cpl)
 {
-	assert(seg != -1);
 	uword laddr = cpu->seg[seg].base + addr;
 
 	TRYL(segcheck(cpu, rwm, seg, addr, size));
 
 	return translate_laddr(cpu, res, rwm, laddr, size, cpl);
+}
+
+/* letni-pc: the common case first, in few registers (on the M33 a call
+ * that saves nine of them costs some 20 cycles): inside the limit, paging
+ * off. A limit of 0 (also a null selector's, which faults in protected
+ * mode) and paging take translate_slow (UPSTREAM.md). */
+static inline bool IRAM_ATTR translate_fast(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr, int size, int cpl)
+{
+	assert(seg != -1);
+	uword limit = cpu->seg[seg].limit;
+	if (unlikely(addr > limit || limit - addr < (uword)(size - 1) || limit == 0 || (cpu->cr0 & CR0_PG))) {
+		return translate_slow(cpu, res, rwm, seg, addr, size, cpl);
+	}
+	res->res = ADDR_OK1;
+	res->addr1 = cpu->seg[seg].base + addr;
+	return true;
+}
+
+/* letni-pc: called, not inlined at its ~400 sites (17 KB of SRAM for ~6%
+ * on the board). */
+static noinline bool IRAM_ATTR translate(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr, int size, int cpl)
+{
+	return translate_fast(cpu, res, rwm, seg, addr, size, cpl);
 }
 
 static bool IRAM_ATTR translate8r(CPUI386 *cpu, OptAddr *res, int seg, uword addr)
@@ -948,17 +973,28 @@ static bool IRAM_ATTR peek8a(CPUI386 *cpu, u8 *val)
 	return true;
 }
 
-static bool IRAM_ATTR fetch8(CPUI386 *cpu, u8 *val)
+static noinline bool IRAM_ATTR fetch8_slow(CPUI386 *cpu, u8 *val)
 {
-	if (likely(cpu->ifetch.paddr)) {
-		*val = pload8(cpu, cpu->ifetch.paddr);
-		cpu->ifetch.paddr++;
-		cpu->next_ip++;
-		return true;
-	}
 	TRY(peek8(cpu, val));
 	cpu->next_ip++;
 	return true;
+}
+
+/* letni-pc: the fast path inline at its 267 sites, the rest called. On the
+ * board (2026-12-22) inline was ~20% faster than called, for 13.6 KB of
+ * SRAM: the M33 fetches code from SRAM with no cache, so calls and taken
+ * branches are dear (UPSTREAM.md). */
+static inline __attribute__((always_inline)) bool fetch8(CPUI386 *cpu, u8 *val)
+{
+	uword pa = cpu->ifetch.paddr; /* once: *val could alias cpu */
+	if (likely(pa)) {
+		u8 v = pload8(cpu, pa);
+		cpu->ifetch.paddr = pa + 1;
+		cpu->next_ip++;
+		*val = v;
+		return true;
+	}
+	return fetch8_slow(cpu, val);
 }
 
 /* letni-pc: LOCK on anything but a read-modify-write of memory raises #UD,
@@ -1145,6 +1181,20 @@ static bool IRAM_ATTR modsib(CPUI386 *cpu, int adsz16, int mod, int rm, uword *a
 	else return modsib32(cpu, mod, rm, addr, seg);
 }
 
+/* letni-pc: a memory operand's address decoded and translated in one call,
+ * for the common operand forms: one call from cpu_exec1 instead of two,
+ * and no address or segment passed back through memory (UPSTREAM.md). */
+static noinline bool IRAM_ATTR ea_translate(CPUI386 *cpu, OptAddr *res, int adsz16, int mod, int rm, int seg, int rwm, int size)
+{
+	uword addr;
+	if (adsz16) {
+		TRY(modsib16(cpu, mod, rm, &addr, &seg));
+	} else {
+		TRY(modsib32(cpu, mod, rm, &addr, &seg));
+	}
+	return translate_fast(cpu, res, rwm, seg, addr, size, cpu->cpl);
+}
+
 static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
 {
 	OptAddr meml;
@@ -1269,8 +1319,7 @@ static inline void clear_segs(CPUI386 *cpu)
 	if (mod == 3) { \
 		INST ## SUFFIX(rm, lreg ## BIT, sreg ## BIT) \
 	} else { \
-		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+		TRY(ea_translate(cpu, &meml, adsz16, mod, rm, curr_seg, rwm, BIT / 8)); \
 		INST ## SUFFIX(&meml, laddr ## BIT, saddr ## BIT) \
 	}
 
@@ -1286,12 +1335,14 @@ static inline void clear_segs(CPUI386 *cpu)
 	if (mod == 3) { \
 		INST ## SUFFIX(rm, reg, lreg ## BIT, sreg ## BIT, lreg ## BIT, sreg ## BIT) \
 	} else { \
-		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
 		if (BT) { /* letni-pc: signed, and wrapped as a 16-bit address (UPSTREAM.md) */ \
+			TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
 			addr += (uword)(((s ## BIT)lreg ## BIT(reg) >> (BIT == 16 ? 4 : 5)) * (BIT / 8)); \
 			if (adsz16) addr &= 0xffff; \
+			TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+		} else { \
+			TRY(ea_translate(cpu, &meml, adsz16, mod, rm, curr_seg, rwm, BIT / 8)); \
 		} \
-		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
 		INST ## SUFFIX(&meml, reg, laddr ## BIT, saddr ## BIT, lreg ## BIT, sreg ## BIT) \
 	}
 
@@ -1800,8 +1851,13 @@ static bool IRAM_ATTR __GE_helper ## BIT \
 	if (mod == 3) { \
 		*opr = lreg ## BIT(rm); \
 	} else { \
-		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		TRY(translate ## BIT(cpu, &meml, 1, curr_seg, addr)); \
+		/* letni-pc: decoding and the fast translation inline (UPSTREAM.md) */ \
+		if (adsz16) { \
+			TRY(modsib16(cpu, mod, rm, &addr, &curr_seg)); \
+		} else { \
+			TRY(modsib32(cpu, mod, rm, &addr, &curr_seg)); \
+		} \
+		TRY(translate_fast(cpu, &meml, 1, curr_seg, addr, BIT / 8, cpu->cpl)); \
 		*opr = laddr ## BIT(&meml); \
 	} \
 	return true; \
@@ -4618,7 +4674,7 @@ static bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp)
 		}
 
 		if (gt != 4 && gt != 12) {
-			fprintf(stderr, "gate type = %d\n", gt);
+			dolog("gate type = %d\n", gt); /* letni-pc: dolog, not fprintf (UPSTREAM.md) */
 			cpu_abort(cpu, -203);
 		}
 
