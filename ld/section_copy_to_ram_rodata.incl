@@ -48,6 +48,9 @@ SECTIONS
         *libdvt_disks.a:romfile.c.o(.text* .rodata*)
         *libdvt_disks.a:romslots.c.o(.text* .rodata*)
         *libdvt_screen.a:palette.c.o(.text* .rodata*)
+        /* The logo's start-up; core 1's splash_compose stays in SRAM
+           (__not_in_flash_func, bd jey.21). */
+        *libdvt_render.a:splash.c.o(.text* .rodata*)
         *libdvt_settings.a:settings_store.c.o(.text* .rodata*)
         *libdvt_disks.a:xfer.c.o(.text* .rodata*)
         *libdvt_storage.a:sdinfo.c.o(.text* .rodata*)

@@ -12,5 +12,5 @@ add_library(dvt_render STATIC
   ${LOGO_SOURCES}
 )
 target_include_directories(dvt_render PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_render PUBLIC dvt_screen)
+target_link_libraries(dvt_render PUBLIC dvt_screen PRIVATE dvt_common)
 dvt_compile_options(dvt_render)

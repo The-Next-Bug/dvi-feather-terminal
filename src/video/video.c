@@ -223,7 +223,7 @@ static const uint32_t *__not_in_flash_func(next_line)(unsigned y) {
 // The signal back on from a frame start, next the first line to compose: as
 // at power-on, the first lines ready before the output starts. Returns the
 // next line.
-static uint32_t __not_in_flash_func(signal_on)(uint32_t next) {
+static __attribute__((noinline)) uint32_t __not_in_flash_func(signal_on)(uint32_t next) {
 	requested = next - 1;
 	composed = next;
 	while ((int32_t)(next - requested) <= AHEAD) {
@@ -239,7 +239,7 @@ static uint32_t __not_in_flash_func(signal_on)(uint32_t next) {
 // on meanwhile (frames counted, the palette switched), as core 0 waits on
 // both; then the output starts again at a frame start. Returns the next
 // line to compose.
-static uint32_t __not_in_flash_func(signal_off)(uint32_t next, uint32_t off_us) {
+static __attribute__((noinline, noclone)) uint32_t __not_in_flash_func(signal_off)(uint32_t next, uint32_t off_us) {
 	hstx_dvi_stop();
 	next = to_frame_start(next);
 	const uint32_t frame_us = hstx_dvi_frame_us();
@@ -259,7 +259,7 @@ static uint32_t __not_in_flash_func(signal_off)(uint32_t next, uint32_t off_us) 
 
 // video_set_mode's other half: the output stopped, then nothing of the
 // raster, the timing or the guest read until core 0 has changed them.
-static uint32_t __not_in_flash_func(mode_switch)(uint32_t next) {
+static __attribute__((noinline)) uint32_t __not_in_flash_func(mode_switch)(uint32_t next) {
 	hstx_dvi_stop();
 	next = to_frame_start(next);
 	const uint64_t on_at = time_us_64() + RESYNC_OFF_US;
@@ -275,6 +275,8 @@ static uint32_t __not_in_flash_func(mode_switch)(uint32_t next) {
 	return signal_on(next);
 }
 
+// signal_on, signal_off and mode_switch are noinline (signal_off noclone
+// too): rare, and each inlined or cloned copy took SRAM (bd jey.21).
 static void __not_in_flash_func(core1_main)(void) {
 	diag_core1_stage = 1;
 	// Free-running 24-bit down-counter at the core clock (core 1's own

@@ -104,8 +104,12 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - A cold object may keep a few functions in SRAM with
   `__not_in_flash_func` (its `.time_critical` section is not matched):
   `src/usb/usbkbd.c` keeps `usbkbd_poll`'s pass and the text log TinyUSB's
-  interrupt writes to. A cold static function they call must be
-  `noinline`, or GCC copies it into them; check with `nm -l`.
+  interrupt writes to; `src/render/splash.c` keeps core 1's
+  `splash_compose`. Portable libraries take the macro from `dvt_macros.h`
+  (the SDK's section on the device, nothing on the host). A cold static
+  function they call must be `noinline`, or GCC copies it into them;
+  check with `nm`. A pattern whose object left no `.text`/`.rodata` in
+  SRAM (all pinned or dropped by `--gc-sections`) is no error.
 - Nothing may run from flash on core 1, between `video_init` and
   `nvflash_retime`, while flash is erased/programmed, or in the firmware
   update's final copy. `scripts/check_sram_only.py` (run by build.sh)

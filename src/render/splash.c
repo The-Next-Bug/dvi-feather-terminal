@@ -1,4 +1,10 @@
+// The startup logo (splash.h). Cold code in flash
+// (ld/section_copy_to_ram_rodata.incl, bd jey.21): its checks, decoder and
+// tint run once on core 0; splash_compose runs on core 1 and stays in SRAM.
+
 #include "splash.h"
+
+#include "dvt_macros.h"
 
 bool splash_check(const splash_image_t *img) {
 	if (img->width % 2 || img->width > raster_width() || img->height > splash_height()) {
@@ -24,7 +30,7 @@ splash_decoder_t splash_decoder_init(const splash_image_t *img, const uint8_t *d
 	return d;
 }
 
-void splash_compose(uint16_t *px, splash_decoder_t *d, unsigned y, const uint16_t colors[4]) {
+void __not_in_flash_func(splash_compose)(uint16_t *px, splash_decoder_t *d, unsigned y, const uint16_t colors[4]) {
 	unsigned x = 0;
 	if (y >= d->y0 && y < d->y0 + d->height) {
 		for (; x < d->x0; ++x) {
