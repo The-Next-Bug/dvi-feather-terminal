@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "dvt_macros.h"
 #include "ff.h"
 
 // name in the firmware's directory: DRIVES.CFG, SETS.
@@ -78,8 +79,9 @@ unsigned drives_list(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 // drives are written again.
 
 // A set's text being read or written, and its old one being kept: static,
-// as core 0's stack is small (cold code, never two at once).
-static char set_text[2][DRIVES_SET_TEXT + 1];
+// as core 0's stack is small (cold code, never two at once); in the
+// PSRAM where there is one.
+static char set_text[2][DRIVES_SET_TEXT + 1] DVT_PSRAM_BSS(drivecfg);
 
 // Whether a line's key (before its '=') has a dot: another part's line.
 static bool others_line(const char *line, size_t len) {

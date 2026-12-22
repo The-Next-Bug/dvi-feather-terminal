@@ -259,6 +259,7 @@ int main(void) {
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
+	system_need_psram(&screen);
 	drives_init(&model4_disks);
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first

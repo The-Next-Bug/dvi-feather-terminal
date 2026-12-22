@@ -110,6 +110,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   function they call must be `noinline`, or GCC copies it into them;
   check with `nm`. A pattern whose object left no `.text`/`.rodata` in
   SRAM (all pinned or dropped by `--gc-sections`) is no error.
+- Cold data can go to the PSRAM on the PSRAM boards: `DVT_PSRAM_BSS(group)`
+  (`dvt_macros.h`; SRAM elsewhere and on the host), zeroed by
+  `extram_clear` after `nvflash_retime`. Core 0's cold code only:
+  `check_sram_only.py` flags PSRAM addresses in the same roots as flash
+  ones.
 - Nothing may run from flash on core 1, between `video_init` and
   `nvflash_retime`, while flash is erased/programmed, or in the firmware
   update's final copy. `scripts/check_sram_only.py` (run by build.sh)

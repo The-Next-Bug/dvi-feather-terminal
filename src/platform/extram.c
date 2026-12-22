@@ -2,7 +2,15 @@
 
 #if PSRAM_BANKS
 
+#include <string.h>
+
 #include "hardware/psram.h"
+
+// The statics in the PSRAM (DVT_PSRAM_BSS: the SDK's .psram_uninitialised
+// sections, at its start; its linker script's symbols), and what
+// extram_take hands out after them, from a 4 KB boundary.
+extern uint8_t __psram_start__[], __psram_load_end__[], __psram_end__[];
+#define STATICS_SIZE (((size_t)(__psram_end__ - __psram_start__) + 4095u) & ~(size_t)4095u)
 
 static size_t taken; // bytes handed out by extram_take
 
@@ -24,10 +32,18 @@ size_t extram_size(void) {
 	return psram_get_size();
 }
 
-// Cached, writable; NULL: none.
+void extram_clear(void) {
+	if (psram_get_size()) {
+		memset(__psram_load_end__, 0, (size_t)(__psram_end__ - __psram_load_end__));
+	}
+}
+
+// Cached, writable, after the statics; NULL: none.
 static uint8_t *extram_base(void) {
 	// The CS1 window starts where the largest flash could end.
-	return psram_get_size() ? (uint8_t *)(XIP_BASE + flash_devinfo_size_to_bytes(FLASH_DEVINFO_SIZE_MAX)) : NULL;
+	return psram_get_size()
+		? (uint8_t *)(XIP_BASE + flash_devinfo_size_to_bytes(FLASH_DEVINFO_SIZE_MAX)) + STATICS_SIZE
+		: NULL;
 }
 
 uint8_t *extram_take(size_t size) {
@@ -41,10 +57,13 @@ uint8_t *extram_take(size_t size) {
 
 size_t extram_left(void) {
 	size_t size = psram_get_size();
-	return size > taken ? size - taken : 0;
+	return size > STATICS_SIZE + taken ? size - STATICS_SIZE - taken : 0;
 }
 
 #else
+
+void extram_clear(void) {
+}
 
 size_t extram_retime(void) {
 	return 0;

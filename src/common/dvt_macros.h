@@ -21,4 +21,17 @@
 #endif
 #endif
 
+// A static variable in the PSRAM on the boards with one (PSRAM_BANKS), in
+// SRAM elsewhere and on the host. Not zeroed by the boot: extram_clear
+// (extram.h) does it, after nvflash_retime. For core 0's cold code only:
+// never core 1, an interrupt handler, the start-up before extram_clear,
+// or while the flash is written (check_sram_only.py looks for its
+// addresses there). A PSRAM build without the chip stops at start-up
+// (system_need_psram), as the SDK makes these addresses fault then.
+#if PSRAM_BANKS && !defined(DVT_TESTING)
+#define DVT_PSRAM_BSS(group) __attribute__((section(".psram_uninitialised." #group)))
+#else
+#define DVT_PSRAM_BSS(group)
+#endif
+
 #endif

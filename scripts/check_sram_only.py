@@ -15,7 +15,8 @@ These must never read the flash:
 From the program's disassembly (<program>.dis), follows every direct call and
 branch from each root and fails if any function reached is not in SRAM or
 holds a literal pointing into the flash window (0x10000000 - 0x10ffffff:
-string literals, const tables, code left in flash). Indirect calls (the
+string literals, const tables, code left in flash) or the PSRAM's
+(0x11000000 - 0x11ffffff: DVT_PSRAM_BSS statics). Indirect calls (the
 boot ROM's functions) cannot be followed; they are listed.
 
 Also checks, from the link map, that the image ends below the staging area.
@@ -53,6 +54,9 @@ PLATFORM_WINDOWS = (('system_start', 'video_init', 'nvflash_retime'),)
 # of their code (the SDK's I2C, used only by an RTC chip).
 OPTIONAL_COLD = ('*hardware_i2c/i2c.c.o',)
 FLASH_LO, FLASH_HI = 0x10000000, 0x11000000
+# The PSRAM's window (QMI chip select 1, cached): its statics (DVT_PSRAM_BSS)
+# are off limits to the same roots (XIP off, the old timing, core 1).
+PSRAM_LO, PSRAM_HI = 0x11000000, 0x12000000
 
 
 def note_section(line, section, in_sram):
@@ -180,6 +184,8 @@ def main():
                 w = WORD.search(line)
                 if w and FLASH_LO <= int(w.group(1), 16) < FLASH_HI and int(w.group(1), 16) not in address_only:
                     errors.append(f'{root}: {name}: literal 0x{w.group(1)} points into flash ({line.strip()})')
+                if w and PSRAM_LO <= int(w.group(1), 16) < PSRAM_HI:
+                    errors.append(f'{root}: {name}: literal 0x{w.group(1)} points into the PSRAM ({line.strip()})')
                 if op.startswith(('b', 'cb')):
                     t = TARGET.search(args)
                     if t and t.group(1) != name:

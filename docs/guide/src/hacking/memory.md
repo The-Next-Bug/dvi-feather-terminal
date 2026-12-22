@@ -50,11 +50,19 @@ The size of the firmware's image in the flash, and the free SRAM between
 
 ## PSRAM
 
-On the PSRAM boards, 8 MB at 11000000h, given out from the bottom in CP/M
-mode (`src/platform/extram.c`); terminal mode does not use it.
+On the PSRAM boards, 8 MB at 11000000h. At the bottom, in every mode,
+some of set-up's data that would otherwise take SRAM: the Storage tab's
+state and the text of the drive set files being read or written
+(`DVT_PSRAM_BSS` in `src/common/dvt_macros.h`, zeroed at each start).
+The rest is given out after it in CP/M mode (`src/platform/extram.c`).
 
 | Range | What |
 |---|---|
-| 114B0000h-117FFFFFh | free (3.3 MB) |
-| 110B4000h-114AFFFFh | the RAM disk: a 4 MB disk image (the largest format that fits), blank at every power-on |
-| 11000000h-110B3FFFh | Z80 banks 1-15, 48 KB (C000h bytes) each: bank n at 11000000h + (n − 1) × C000h |
+| 114B2000h-117FFFFFh | free (3.3 MB) |
+| 110B6000h-114B1FFFh | the RAM disk: a 4 MB disk image (the largest format that fits), blank at every power-on |
+| 11002000h-110B5FFFh | Z80 banks 1-15, 48 KB (C000h bytes) each: bank n at 11002000h + (n − 1) × C000h |
+| 11000000h-11001FFFh | set-up's data (about 5 KB, rounded up to 8 KB) |
+
+A firmware built for a board with PSRAM stops at start-up, with a message
+on the screen, on a board without the chip: install the build without
+PSRAM there.

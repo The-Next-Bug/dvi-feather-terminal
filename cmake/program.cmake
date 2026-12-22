@@ -80,6 +80,12 @@ function(dvt_program target)
     DVT_PROGRAM="${target}" DVT_BOARD="${PICO_BOARD}" DVT_PROGRAM_FLAGS=${id_flags})
   # Kept although a program may not use it.
   target_link_options(${target} PRIVATE -Wl,-u,firmware_id)
+  # The PSRAM's region for its statics (DVT_PSRAM_BSS, dvt_macros.h): the
+  # SDK's is empty otherwise. 8 MB, the boards' chip; the start-up checks
+  # the chip is there (system_need_psram).
+  if(PSRAM_BANKS)
+    pico_override_psram_size(${target} 0x800000)
+  endif()
   if(arg_EXTRA)
     set_target_properties(${target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
   endif()

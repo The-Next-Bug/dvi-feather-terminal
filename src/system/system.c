@@ -108,6 +108,8 @@ void system_start(const system_config_t *config, system_start_t *start) {
 	// a logo kept in flash, and the cold code left there
 	// (ld/section_copy_to_ram_rodata.incl), palette.c's included.
 	nvflash_retime();
+	// The PSRAM's statics, zeroed now that nothing runs at the old timing.
+	extram_clear();
 	// From here clk_sys and clk_peri are final, and flash may be read:
 	// the extras, through pointers so a program without one does not link
 	// it (system.h).
@@ -129,6 +131,27 @@ void system_modem(void) {
 	// The WiFi modem's lines (bd xir.15): DTR active and RST/BOOT released
 	// from the start, so the module boots from its flash.
 	modem_lines_init();
+}
+
+void system_need_psram(screen_t *screen) {
+#if PSRAM_BANKS
+	if (extram_size()) {
+		return;
+	}
+	// The SDK makes the PSRAM's statics (DVT_PSRAM_BSS) fault without the
+	// chip: say so and stop, before anything touches them.
+	screen_puts(screen, 0, 0, "This firmware is for a board with PSRAM, and none was found.", PALETTE_TEXT,
+		PALETTE_BACKGROUND);
+	screen_puts(screen, 0, 1, "Install the build for this board without PSRAM.", PALETTE_TEXT,
+		PALETTE_BACKGROUND);
+	video_start(screen);
+	for (;;) {
+		crash_heartbeat(); // not a hang
+		tight_loop_contents();
+	}
+#else
+	(void)screen;
+#endif
 }
 
 void system_rtc(void) {

@@ -155,6 +155,7 @@ int main(void) {
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
+	system_need_psram(&screen);
 	take_memory();
 	drives_init(&letnipc_disks);
 	shell.previous_crash = start.previous_crash;

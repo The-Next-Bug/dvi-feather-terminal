@@ -150,6 +150,8 @@ else()
 endif()
 # Every firmware file sees it (board.h, settings.h, nvflash.h).
 add_compile_definitions(WIFI_MODEM=$<BOOL:${WIFI_MODEM}>)
+# And whether the board has PSRAM (extram.h; dvt_macros.h's DVT_PSRAM_BSS).
+add_compile_definitions(PSRAM_BANKS=$<BOOL:${PSRAM_BANKS}>)
 if(PSRAM_BANKS)
   set(MACHINE_BANKS 0) # all of them in the PSRAM: 96 KB of SRAM free
   message(STATUS "Z80 banks in PSRAM (PSRAM_BANKS)")
@@ -176,7 +178,7 @@ target_compile_definitions(dvt_render PRIVATE LOGO_IN_FLASH=$<BOOL:${LOGO_IN_FLA
 # installed); the Z80 machine's banks.
 target_compile_definitions(dvt_disks PUBLIC DISKIMG_IN_FLASH=1)
 target_compile_definitions(dvt_z80pack PUBLIC MACHINE_BANKS=${MACHINE_BANKS})
-target_compile_definitions(dvt_platform PUBLIC VIDEO_DIAG=$<BOOL:${VIDEO_DIAG}> PSRAM_BANKS=$<BOOL:${PSRAM_BANKS}>)
+target_compile_definitions(dvt_platform PUBLIC VIDEO_DIAG=$<BOOL:${VIDEO_DIAG}>)
 # DVI_MODE is the default: the Display setting's until one is saved
 # (bd cpx.6), and the mode hstx_test starts in (its CMakeLists.txt).
 if(DVT_DVI_MODE STREQUAL "1024x600")
