@@ -1833,7 +1833,8 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 	uword y = (lb(b)) & 0x1f; \
 	if (y) { \
 		cpu->cc.dst = sext ## BIT(x << y); \
-		cpu->cc.dst2 = ((x >> (BIT - y)) & 1); \
+		/* letni-pc: a count past the width shifts out zeros (UPSTREAM.md) */ \
+		cpu->cc.dst2 = y <= BIT ? ((x >> (BIT - y)) & 1) : 0; \
 		cpu->cc.op = CC_SHL; \
 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
 		sa(a, cpu->cc.dst); \
@@ -2109,7 +2110,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 	sreg8(4, src1 % src2);
 
 #define IDIVw(a, la, sa) \
-	sword src1 = sext32(lreg16(0) | (lreg16(2)<< 16)); \
+	sword src1 = sext32(lreg16(0) | ((uword)lreg16(2) << 16)); /* letni-pc: unsigned */ \
 	sword src2 = sext16(la(a)); \
 	if (src2 == 0) THROW0(EX_DE); \
 	if (src2 == -1 && src1 == (sword)0x80000000) THROW0(EX_DE); /* letni-pc: traps on some hosts */ \
@@ -2171,7 +2172,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 #define BTX_helper(BIT, OP, a, b, la, sa, lb, sb) \
 	int bb = lb(b) % BIT; \
 	bool bit = (la(a) >> bb) & 1; \
-	sa(a, la(a) OP (1 << bb)); \
+	sa(a, la(a) OP (1u << bb)); /* letni-pc: unsigned (UPSTREAM.md) */ \
 	cpu->cc.mask &= ~CF; \
 	SET_BIT(cpu->flags, bit, CF);
 
@@ -2200,17 +2201,19 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 #define BSFw(...) BSF_helper(16, __VA_ARGS__)
 #define BSFd(...) BSF_helper(32, __VA_ARGS__)
 
+/* letni-pc: the top bit looked for in an unsigned src, not by shifting a
+   signed one until it is negative (UPSTREAM.md) */
 #define BSR_helper(BIT, a, b, la, sa, lb, sb) \
-	s ## BIT src = lb(b); \
+	u ## BIT src = lb(b); \
 	u ## BIT temp = BIT - 1; \
 	cpu->cc.mask = 0; \
 	if (src == 0) { \
 		cpu->flags |= ZF; \
 	} else { \
 		cpu->flags &= ~ZF; \
-		while (src >= 0) { \
+		while (!((src >> (BIT - 1)) & 1)) { \
 			temp--; \
-			src <<= 1; \
+			src = (u ## BIT)(src << 1); \
 		} \
 		sa(a, temp); \
 	}
@@ -5368,7 +5371,9 @@ void cpui386_get_state(CPUI386 *cpu, CPUI386_State *state)
 		state->gpr[i] = REGi(i);
 	for (int i = 0; i < 8; i++)
 		state->seg[i] = cpu->seg[i].sel;
-	state->ip = cpu->ip;
+	/* letni-pc: next_ip, where the CPU goes on; ip is the last
+	   instruction's after a step (UPSTREAM.md) */
+	state->ip = cpu->next_ip;
 	state->flags = cpu->flags;
 	state->gdt_base = cpu->gdt.base;
 	state->gdt_limit = cpu->gdt.limit;

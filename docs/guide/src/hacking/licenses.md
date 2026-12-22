@@ -26,6 +26,7 @@ picosim.
 | The Model 4's second-generation ROM, XDROM, XROM and the XDROM Diagnostic (`src/trs80/roms`, installed with its disks; their reference data in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the code is Tandy's and Microsoft's and, XDROM, XROM and the Diagnostic, Frank Durda's (M.A.D. Software); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
 | Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices from TinyEMU and QEMU, MIT (Fabrice Bellard, in each file) |
+| moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
 | SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files for the card, not into the firmware) | LGPL-3.0; a submodule, its source also in the terminal's ZIP |
 | FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; not in the firmware) | GPL-2.0 for its kernel and FreeCOM; its packages' own licenses, in the image |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |

@@ -34,6 +34,12 @@ changes, each marked `letni-pc` where it is:
   time in microseconds.
 - `cpu_abort` no longer calls `abort()`: it calls `cpui386_shutdown()`,
   supplied by the machine (a PC resets), and halts the CPU.
+- `cpui386_get_state` reports `next_ip`, where the CPU goes on (after a
+  step `ip` is still the last instruction's).
+- Undefined behavior the SingleStepTests found under UBSan, which made a
+  host's results differ from the board's: SHL of a byte or word by more
+  than its width (its CF: zeros shifted out), `1 << 31` in BTS/BTR/BTC,
+  BSR shifting a signed value, the 16-bit IDIV's dividend.
 - Added: `cpui386_waiting` (halted with nothing to wake it), `ide_reset_all`
   (the interfaces allocated again at a reset).
 - `CR0_PG` is unsigned (`1u << 31`); the build defines `I386_ALIGNED_ONLY`

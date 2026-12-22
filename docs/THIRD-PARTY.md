@@ -41,6 +41,8 @@ is not in a release ZIP yet. Beyond the components above it holds:
 | Component | Used for | License | Text |
 |---|---|---|---|
 | [Tiny386](https://github.com/hchunhui/tiny386) (Chunhui He) | The x86 CPU (`i386.c`), vendored with our changes (`lib/tiny386`, see its `UPSTREAM.md`) | BSD-3-Clause | `lib/tiny386/LICENSE` |
+| [moo](https://github.com/dbalsom/moo)'s C reader (Daniel Balsom) | Reading the SingleStepTests in the host tests (`lib/moo/mooreader.h`; not in the firmware) | MIT | `lib/moo/LICENSE` |
+| [SingleStepTests](https://github.com/SingleStepTests) 8086, 80286 and 80386 (Daniel Balsom) | A subset of their tests, cut down, for `test_sst` (`test/sst/data`; not in the firmware); the whole suites are cloned into `lib/sst` by `scripts/setup-toolchain.sh sst`, not in the repository | MIT; the 386's data public domain | `test/sst/data/LICENSE-*` |
 | TinyEMU and QEMU's PC devices (Fabrice Bellard), as Tiny386 has them | The interrupt controllers, timer, keyboard controller and IDE disks (`lib/tiny386/i8259.c`, `i8254.c`, `i8042.c`, `ide.c`) | MIT (each file's header) | in each file |
 | Terminus Font, in code page 437's order | The PC's text-mode characters (generated tables) | SIL OFL 1.1 | `licenses/Terminus-OFL-1.1.txt` |
 | misc-fixed 6x12, 6x10 and 6x9 (X.org `font/misc-misc`, Markus Kuhn), in code page 437's order | The PC's text modes of 43 and 50 rows on smaller screens (generated tables) | Public domain | - |

@@ -51,7 +51,7 @@ platform's headers, function by function.
 | Path | Contents |
 |---|---|
 | `boards/` | the board headers |
-| `test/` | the host tests; `harness/` runs [a machine by a script](tests.md#a-machine-run-by-a-script) |
+| `test/` | the host tests; `harness/` runs [a machine by a script](tests.md#a-machine-run-by-a-script); `sst/` runs [the SingleStepTests](tests.md#the-singlesteptests) on letni-pc's CPU |
 | `docs/guide/` | this guide: `src/` (pages), `gen/` (its generators, and the [Pages site](ci.md#the-guide-online) of its versions), `version.js` (the list of versions there) |
 | `docs/api/` | the [API reference](building.md#the-api-reference): Doxygen's configuration, its first page, the filter for the headers' comments |
 | `scripts/` | build, test, lint, package, docs, toolchain |
@@ -59,6 +59,6 @@ platform's headers, function by function.
 | `apps/letni-pc/` | letni-pc, a PC in the shell (boards with PSRAM; not released yet): `letnipc.c` (its ROM slots, drive and set-up, portable), `main.c`: [letni-pc](../pc/overview.md) |
 | `tools/trs80disk.py` | TRS-80 disk images: JV1 and JV3 to DMK and back, blank ones, LDOS data disks with files: [The TRS-80's disks](../trs80/disks.md#other-disks) |
 | `tools/trs80basic.py` | Model III BASIC programs as text for LS-DOS 6's BASIC, for the disk `LSGAMES`: [Games under LS-DOS](../trs80/disks.md#games-under-ls-dos) |
-| `lib/` | pico-sdk and TinyUSB (submodules), Zimodem (submodule, the WiFi modem's firmware, built by `scripts/build-zimodem.sh`), c-ports (submodule, the PL/M-80 tools), SeaBIOS (submodule, letni-pc's BIOS), Tiny386 (`tiny386`, letni-pc's CPU and chips, vendored with our changes), trs80-diagnosticrom (submodule, the Adrian Black diagnostic ROM for the TRS-80 Model 4P), z80pack, DRI's CP/M sources (`dri-cpm`), `intel80tools` (`plm80.lib`'s source), FatFs, F83, WordStar 4, LDOS and LS-DOS (`misosys`, the TRS-80's built-in disks), LS-DOS 6.3.1's source (`lsdos-src`), the TRS-80's ROMs (`trs80-roms`) (vendored) |
+| `lib/` | pico-sdk and TinyUSB (submodules), Zimodem (submodule, the WiFi modem's firmware, built by `scripts/build-zimodem.sh`), c-ports (submodule, the PL/M-80 tools), SeaBIOS (submodule, letni-pc's BIOS), Tiny386 (`tiny386`, letni-pc's CPU and chips, vendored with our changes), moo's reader (`moo`, the SingleStepTests' format, for the tests), trs80-diagnosticrom (submodule, the Adrian Black diagnostic ROM for the TRS-80 Model 4P), z80pack, DRI's CP/M sources (`dri-cpm`), `intel80tools` (`plm80.lib`'s source), FatFs, F83, WordStar 4, LDOS and LS-DOS (`misosys`, the TRS-80's built-in disks), LS-DOS 6.3.1's source (`lsdos-src`), the TRS-80's ROMs (`trs80-roms`) (vendored) |
 | `assets/` | the fonts and the logo |
 | `ld/` | the linker script override: the code that stays in flash |

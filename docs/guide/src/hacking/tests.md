@@ -42,15 +42,48 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `pages_site` | the [guide's versions online](ci.md#the-guide-online): where each goes, the old addresses |
 | `gen_memory` | the guide's [memory figures](memory.md#each-boards-figures) (`docs/guide/gen/gen_memory.py`): right out of a build, none out of a missing or old one |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep; `tools/trs80basic.py`: each change it makes, and what it refuses |
+| `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, Ctrl+Alt+Del's reboot; FreeDOS when `PC_FREEDOS_IMG` names its image |
+| `sst` | letni-pc's CPU (Tiny386's core) on a subset of the [SingleStepTests](#the-singlesteptests): 8,728 tests from every opcode file of the 8086, 286 and 386 suites, each one the core passed when the subset was made |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
 `CPU_TESTS=1 scripts/test.sh` also runs the Z80 exercisers (EXZ80DOC,
 EXZ80ALL, CPUTEST under CP/M; about 3 minutes, optimized, no sanitizers).
-`ALONE_TESTS=1` also runs every test on its own (`test/test_alone.sh`,
+`SST_TESTS=1` also runs the [SingleStepTests](#the-singlesteptests) when
+they are cloned. `ALONE_TESTS=1` also runs every test on its own (`test/test_alone.sh`,
 some minutes; CI does): a test must not lean on what another left behind.
 Inside one test program, `TEST_ONLY=mpm ./build/test/test_machine` runs the
 tests whose names contain a word (a comma list), `TEST_ONLY==test_wordstar`
 exactly one, and `TEST_LIST=1` lists them.
+
+### The SingleStepTests
+
+The [SingleStepTests](https://github.com/SingleStepTests) record what a
+real 8086, 286 and 386 do for millions of single instructions: the
+registers and memory before, the instruction, and everything after.
+letni-pc's CPU runs three suites, the 8086's (`v2/full/core`, 1.36
+million tests), the 286's in real mode (1.48 million) and the 386EX's in
+real mode (1.76 million):
+
+They are too large for the repository (3.6 GB), so they are optional:
+
+```sh
+scripts/setup-toolchain.sh sst   # clone them into lib/sst (git ignores it)
+SST_TESTS=1 scripts/test.sh      # the tests, and the suites against their baselines
+scripts/sst.sh baseline          # write test/sst/baseline-*.txt
+scripts/sst.sh subset            # remake test_sst's subset, test/sst/data
+```
+
+`scripts/sst.sh` pins the suites' commits and clones only their tests'
+directories; `sst_run` runs them (it needs zlib's headers; about a minute
+and a half). Each file's passes are set against
+`test/sst/baseline-SUITE.txt`: fewer is a regression and fails, more is
+reported, and `scripts/sst.sh baseline` then takes the new counts. The
+core passes 87.4% of the 8086's (it is a 386: an 8086 mode is for later),
+98.5% of the 286's and 88.8% of the 386's; `docs/ideas/x86.md` says what it
+fails. Without the suites, `test_sst` still runs a few of the passing tests
+of each file, from the repository, with every `scripts/test.sh`, in
+seconds. Remake the subset after a change to the core that the baselines
+take.
 
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'

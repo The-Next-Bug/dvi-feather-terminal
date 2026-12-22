@@ -30,6 +30,10 @@ Useful knobs:
 - `CPU_TESTS=1 scripts/test.sh` adds the Z80 exercisers (~3 min);
   `ALONE_TESTS=1` also runs every test on its own (`test/test_alone.sh`,
   minutes; CI does). Every test must pass alone.
+- `SST_TESTS=1 scripts/test.sh` adds the SingleStepTests on letni-pc's
+  CPU against `test/sst/baseline-*.txt` (~2 min), cloned first into
+  `lib/sst` by `scripts/setup-toolchain.sh sst`; after a core change that
+  moves them, `scripts/sst.sh baseline` then `subset`.
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).

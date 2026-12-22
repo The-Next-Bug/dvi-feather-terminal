@@ -83,6 +83,24 @@ target_sources(test_pc PRIVATE diskio_ram.c)
 target_link_libraries(test_pc fatfs)
 target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
 add_dependencies(test_pc pc_seabios)
+# SingleStepTests on Tiny386's core (bd adn.2): test_sst runs the committed
+# subset (test/sst/data); sst_run, optimized and built only with zlib, the
+# whole suites for scripts/sst.sh. The MOO reader is lib/moo's.
+unit_test(sst dvt_tiny386)
+target_sources(test_sst PRIVATE sst/sst_check.c)
+target_include_directories(test_sst PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/../lib/moo)
+target_compile_definitions(test_sst PRIVATE SST_DATA_DIR="${CMAKE_CURRENT_LIST_DIR}/sst/data")
+find_package(ZLIB)
+if(ZLIB_FOUND)
+  add_executable(sst_run sst/sst_run.c sst/sst_check.c ${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386/i386.c)
+  target_include_directories(sst_run PRIVATE ${CMAKE_CURRENT_LIST_DIR}/sst ${CMAKE_CURRENT_LIST_DIR}/../lib/moo
+    ${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386)
+  target_compile_definitions(sst_run PRIVATE I386_SMALL_TLB I386_ALIGNED_ONLY)
+  target_compile_options(sst_run PRIVATE -O2 -Wall -Wextra)
+  set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386/i386.c TARGET_DIRECTORY sst_run
+    PROPERTIES COMPILE_OPTIONS "-w")
+  target_link_libraries(sst_run ZLIB::ZLIB m)
+endif()
 unit_test(hidkeys dvt_input)
 unit_test(hidmouse dvt_input)
 unit_test(keyroute dvt_input)

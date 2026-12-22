@@ -6,6 +6,10 @@
 #   TOOLCHAIN_DIR   toolchain location (default: <repo>/.toolchain)
 #   CMAKE           cmake binary    (default: $TOOLCHAIN_DIR/cmake/bin/cmake, else cmake on PATH)
 #   CPU_TESTS=1     also run the Z80 instruction exercisers (test_cpu: minutes)
+#   SST_TESTS=1     also run the whole SingleStepTests suites on letni-pc's
+#                   CPU against their baselines (scripts/sst.sh; the suites
+#                   cloned first by scripts/setup-toolchain.sh sst; about
+#                   two minutes). test_sst's subset always runs.
 #   ALONE_TESTS=1   also run every test on its own (test/test_alone.sh, bd
 #                   55t: none may need another's state; minutes; CI does)
 #   DISKIMG_DIR     the CP/M disk images made by scripts/disks.sh (its
@@ -36,6 +40,10 @@ run_step "tests: build" build test-build.log \
   "$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)"
 run_step "tests: run" tests test-run.log \
   "$CTEST" --test-dir "$TEST_BUILD_DIR" --output-on-failure --output-junit junit.xml
+if [[ "${SST_TESTS:-}" == 1 ]]; then
+  run_step "tests: SingleStepTests" tail test-sst.log \
+    env TEST_BUILD_DIR="$TEST_BUILD_DIR" CMAKE="$CMAKE" scripts/sst.sh run
+fi
 if [[ "${ALONE_TESTS:-}" == 1 ]]; then
   run_step "tests: each alone" tests test-alone.log \
     env CTEST="$CTEST" test/test_alone.sh "$TEST_BUILD_DIR"
