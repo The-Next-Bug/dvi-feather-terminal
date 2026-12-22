@@ -63,6 +63,7 @@ add_custom_command(
   OUTPUT ${PC_SEABIOS_OUT}/BIOS.BIN ${PC_SEABIOS_OUT}/VGABIOS.BIN
   COMMAND ${CMAKE_CURRENT_LIST_DIR}/seabios/build.sh ${PC_SEABIOS_OUT}
   DEPENDS ${CMAKE_CURRENT_LIST_DIR}/seabios/build.sh ${CMAKE_CURRENT_LIST_DIR}/seabios/letni-pc.config
+    ${CMAKE_CURRENT_LIST_DIR}/seabios/386-no-bswap.patch
     ${_seabios_sources}
   COMMENT "Building SeaBIOS for letni-pc"
   VERBATIM)

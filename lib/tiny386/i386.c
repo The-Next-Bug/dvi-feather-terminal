@@ -1360,6 +1360,20 @@ static inline void clear_segs(CPUI386 *cpu)
 #define EvIv0(...) UD_IF_REG(!= 0) EvIv(__VA_ARGS__)
 #define POP0(rwm, inst) UD_IF_REG(!= 0) inst()
 
+/* letni-pc: instructions a generation added raise #UD on the ones before
+ * it, as a 386 does for CPUID, BSWAP or XADD (programs detect the CPU so)
+ * (UPSTREAM.md) */
+#define GEN_UD(g) if (cpu->gen < (g)) THROW0(EX_UD);
+#define G4_(rwm, inst) GEN_UD(4) _(rwm, inst)
+#define G4EbGb(...) GEN_UD(4) EbGb(__VA_ARGS__)
+#define G4EvGv(...) GEN_UD(4) EvGv(__VA_ARGS__)
+#define G4PlusRegv(...) GEN_UD(4) PlusRegv(__VA_ARGS__)
+#define G4Ms(...) GEN_UD(4) Ms(__VA_ARGS__)
+#define G5_(rwm, inst) GEN_UD(5) _(rwm, inst)
+#define G5Mq(...) GEN_UD(5) Mq(__VA_ARGS__)
+#define G6_(rwm, inst) GEN_UD(6) _(rwm, inst)
+#define G6GvEv(...) GEN_UD(6) GvEv(__VA_ARGS__)
+
 #define EIb_helper(BT, BIT, SUFFIX, rwm, INST) \
 	TRY(fetch8(cpu, &modrm)); \
 	int mod = modrm >> 6; \

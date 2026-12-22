@@ -350,7 +350,7 @@ void pc_init(const pc_config_t *c) {
 	config = c;
 	memset(c->ram, 0, c->ram_size);
 	static CPU_CB *cb;
-	cpu = cpui386_new(c->cpu_gen ? c->cpu_gen : 4, (char *)c->ram, c->ram_size, &cb);
+	cpu = cpui386_new(c->cpu_gen ? c->cpu_gen : 3, (char *)c->ram, c->ram_size, &cb);
 	cb->pic = NULL;
 	cb->pic_read_irq = read_irq;
 	cb->io = NULL;

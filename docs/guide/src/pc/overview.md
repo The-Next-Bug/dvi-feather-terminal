@@ -1,7 +1,7 @@
 # letni-pc (in development)
 
 letni-pc turns a board with PSRAM (the Frankless, or the Feather RP2350
-HSTX with PSRAM) into an AT-class PC: a 486 running SeaBIOS, with VGA
+HSTX with PSRAM) into an AT-class PC: a 386 running SeaBIOS, with VGA
 text mode on the DVI output, a USB keyboard as its keyboard, and a hard
 disk image on the SD card as C:. It boots FreeDOS.
 
@@ -20,7 +20,7 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 
 ## What it has
 
-- **The CPU**: a 486 without an FPU (Tiny386's core), as fast as the board
+- **The CPU**: a 386 without an FPU (Tiny386's core), as fast as the board
   runs it. The status line shows the speed in millions of instructions a
   second.
 - **Memory**: all of the PSRAM the ROMs leave, in 64 KB steps (about 7.7 MB
@@ -51,7 +51,8 @@ The machine's files are in `/LETNIPC` on the card:
 | `FREEDOS.IMG` | The disk C: starts with |
 
 `scripts/pc-card.sh` makes them in `build/letni-pc-card/LETNIPC`: it builds
-SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config`, and
+SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a
+patch that keeps it to the 386's instructions, and
 takes FreeDOS 1.4's LiteUSB image out of `assets/pc/FD14-LiteUSB.zip`,
 FreeDOS's release as published (checked against its SHA-256).
 Copy the `LETNIPC` folder to the card's root.

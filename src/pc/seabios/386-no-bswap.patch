@@ -1,0 +1,14 @@
+letni-pc: no BSWAP (a 486 instruction) in SeaBIOS's 32-bit byte swap, so
+that it runs on a 386 as its -march=i386 build says (bd adn.13).
+--- a/src/byteorder.h
++++ b/src/byteorder.h
+@@ -13,8 +13,7 @@
+     return ((u64)__swab32_constant(val) << 32) | __swab32_constant(val>>32);
+ }
+ static inline u32 __swab32(u32 val) {
+-    asm("bswapl %0" : "+r"(val));
+-    return val;
++    return __swab32_constant(val);
+ }
+ static inline u64 __swab64(u64 val) {
+     union u64_u32_u i, o;

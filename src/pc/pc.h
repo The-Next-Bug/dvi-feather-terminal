@@ -36,7 +36,7 @@
 typedef struct {
 	uint8_t *ram;      // the guest's memory
 	uint32_t ram_size; // bytes: PC_RAM_MIN .. PC_RAM_MAX, a multiple of 64 KB
-	int cpu_gen;       // 3 (386), 4 (486), 5 (586); 0: 4
+	int cpu_gen;       // 3 (386), 4 (486), 5 (586); 0: 3
 	// The BIOS (SeaBIOS's bios.bin): its last bytes end at 1 MB (and 4
 	// GB); up to PC_BIOS_MAX bytes. Read at each reset.
 	const uint8_t *bios;

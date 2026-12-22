@@ -84,7 +84,7 @@ static void reset(void) {
 void letnipc_start(uint64_t (*clock_us)(void), uint32_t (*wall_secs)(void)) {
 	config.clock_us = clock_us;
 	config.wall_secs = wall_secs;
-	config.cpu_gen = 4;
+	config.cpu_gen = 3; // the 386, the CPU the SingleStepTests check (bd adn.13)
 	cold_boot();
 }
 

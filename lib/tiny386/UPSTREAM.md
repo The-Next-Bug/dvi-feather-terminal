@@ -70,6 +70,12 @@ changes, each marked `letni-pc` where it is:
   - POPAD on a 16-bit stack takes ESP's top half from the ESP it pops;
   - a SIB byte with no index and a scale other than 0 scales the base.
 
+  - instructions a later generation added raise #UD below it (G4, G5,
+    G6 in `i386ins.def`): on the 386, CPUID, BSWAP, XADD, CMPXCHG,
+    INVD/WBINVD, INVLPG; RDTSC, RDMSR/WRMSR, CMPXCHG8B on the 486; CMOV,
+    SYSENTER/SYSEXIT and the hint NOPs before the 686. letni-pc runs the
+    core as a 386 (gen 3).
+
   Not done: an instruction that runs past CS's limit (its fetch is cached
   by page and never checks), and the undocumented flags of BT and of
   shifts by more than the width where the suite's mask does not hide them.

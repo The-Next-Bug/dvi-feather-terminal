@@ -50,7 +50,8 @@ is not in a release ZIP yet. Beyond the components above it holds:
 Not in the firmware: the machine's BIOS and VGA BIOS are
 [SeaBIOS](https://www.seabios.org/) 1.17.0 (`lib/seabios`, a submodule,
 LGPL-3.0), built by `src/pc/seabios/build.sh` into ROM files loaded from
-the card; FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and
+the card, from a copy with our patch (`src/pc/seabios/386-no-bswap.patch`:
+its 32-bit byte swap in C, not the 486's BSWAP, so it runs on a 386); FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and
 command shell, and its packages under their own licenses) is kept
 unchanged as `assets/pc/FD14-LiteUSB.zip`, whose README gives where it
 came from and where its source code is; `scripts/pc-card.sh` puts its
