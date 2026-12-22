@@ -82,6 +82,12 @@ SECTIONS
         /* Dates for the status line, FatFs's stamps, the RTC chips and the
            Z80's clock port: a few calls a second at most (bd jey.3). */
         *libdvt_clock.a:datetime.c.o(.text* .rodata*)
+        /* The real-time clock: its chip set up and set over I2C now and
+           then; rtc_now, rtc_fraction_us and the 1 Hz interrupt stay in
+           SRAM (__not_in_flash_func). */
+        *libdvt_rtc.a:rtc.c.o(.text* .rodata*)
+        *libdvt_rtc_chips.a:*(.text* .rodata*)
+        *hardware_i2c/i2c.c.o(.text* .rodata*)
         *libdvt_machine.a:machine.c.o(.rodata*)
         /* The program's own objects (bd c0e.1.2): apps/<name>/ld/, or
            ld/'s empty default; see cmake/program.cmake. */

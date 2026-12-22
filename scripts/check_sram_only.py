@@ -48,9 +48,10 @@ PLATFORM_ROOTS = ('fwupdate_commit_image', 'core1_main', 'dma_irq', 'video_init'
 # program links the function: system_start (src/system, bd c0e.3.1) between
 # the clock change and XIP set up for it.
 PLATFORM_WINDOWS = (('system_start', 'video_init', 'nvflash_retime'),)
-# Cold code patterns of ld/ that may place nothing although code of the
-# member they name is in SRAM (none now: see the check below).
-OPTIONAL_COLD = ()
+# Cold code patterns of ld/ that may place nothing: objects that are not
+# archive members, which a program on a board may link without using any
+# of their code (the SDK's I2C, used only by an RTC chip).
+OPTIONAL_COLD = ('*hardware_i2c/i2c.c.o',)
 FLASH_LO, FLASH_HI = 0x10000000, 0x11000000
 
 
