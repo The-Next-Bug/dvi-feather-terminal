@@ -33,6 +33,9 @@ SECTIONS
         *tinyusb/src/host/hub.c.o(.text* .rodata*)
         *tinyusb/src/class/hid/hid_host.c.o(.text* .rodata*)
         *tinyusb/src/class/msc/msc_host.c.o(.text* .rodata*)
+        /* The keyboards, from tuh_task (bd jey.19); usbkbd_poll's pass and
+           the text log stay in SRAM (__not_in_flash_func). */
+        *libdvt_usb.a:usbkbd.c.o(.text* .rodata*)
         *libdvt_ui.a:*(.text* .rodata*)
         *libdvt_bios_ui.a:*(.text* .rodata*)
         *libdvt_printer.a:*(.text* .rodata*)

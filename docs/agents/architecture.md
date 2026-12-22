@@ -101,6 +101,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   objects go in `apps/<name>/ld/program_cold.incl`. Patterns name
   `*libdvt_<name>.a:<file>.c.o`; one that places nothing (a renamed file)
   fails the build.
+- A cold object may keep a few functions in SRAM with
+  `__not_in_flash_func` (its `.time_critical` section is not matched):
+  `src/usb/usbkbd.c` keeps `usbkbd_poll`'s pass and the text log TinyUSB's
+  interrupt writes to. A cold static function they call must be
+  `noinline`, or GCC copies it into them; check with `nm -l`.
 - Nothing may run from flash on core 1, between `video_init` and
   `nvflash_retime`, while flash is erased/programmed, or in the firmware
   update's final copy. `scripts/check_sram_only.py` (run by build.sh)
