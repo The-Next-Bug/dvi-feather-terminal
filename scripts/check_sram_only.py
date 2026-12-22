@@ -49,8 +49,10 @@ PLATFORM_ROOTS = ('fwupdate_commit_image', 'core1_main', 'dma_irq', 'video_init'
 # the clock change and XIP set up for it.
 PLATFORM_WINDOWS = (('system_start', 'video_init', 'nvflash_retime'),)
 # Cold code patterns of ld/ that may place nothing although the link took
-# the member (none now: an archive member not taken is never an error).
-OPTIONAL_COLD = ()
+# the member (an archive member not taken is never an error): libc's
+# strstr is taken for the modem's code, then dropped by --gc-sections in
+# programs whose remaining callers are gone (keyview, letni-pc).
+OPTIONAL_COLD = ('*libg.a:libc_a-strstr.o',)
 FLASH_LO, FLASH_HI = 0x10000000, 0x11000000
 # Flash addresses that code only compares against, never reads or calls.
 ADDRESS_ONLY = {
