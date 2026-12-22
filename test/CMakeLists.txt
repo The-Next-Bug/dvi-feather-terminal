@@ -83,6 +83,8 @@ target_sources(test_pc PRIVATE diskio_ram.c)
 target_link_libraries(test_pc fatfs)
 target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
 add_dependencies(test_pc pc_seabios)
+# The guest's VGA, its registers and planes (lib/tiny386/vga.c, bd adn.11).
+unit_test(vga dvt_tiny386)
 # SingleStepTests on Tiny386's core (bd adn.2): test_sst runs the committed
 # subset (test/sst/data); sst_run, optimized and built only with zlib, the
 # whole suites for scripts/sst.sh. The MOO reader is lib/moo's.

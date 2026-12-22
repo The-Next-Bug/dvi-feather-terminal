@@ -39,6 +39,7 @@
 static screen_t screen;
 static video_guest_t guest;
 static bool running; // the machine has started
+static video_mode_t shown_mode; // the mode the machine's picture was made for
 
 // ---- the status line
 
@@ -75,14 +76,21 @@ static uint64_t clock_us(void) {
 	return time_us_64();
 }
 
-static void machine_start(void) {
-	demobox_start(clock_us);
-	audio_attach_speaker(demobox_speaker());
+// The machine's picture for the video mode in use (again after set-up
+// changes the mode, which takes it off the screen).
+static void show_machine(void) {
+	shown_mode = video_mode();
 	guest = (video_guest_t){.line = gfx_cells_line,
 		.ctx = demobox_video(video_width(), video_height(), raster_row_height())};
 	video_set_text_rows(ROWS_STATUS);
 	video_set_guest(&guest);
 	status_at = 0;
+}
+
+static void machine_start(void) {
+	demobox_start(clock_us);
+	audio_attach_speaker(demobox_speaker());
+	show_machine();
 	running = true;
 }
 
@@ -109,8 +117,12 @@ static shell_config_t shell = {
 
 static system_start_t start;
 
+// Set-up changed something: a new video mode took the picture off.
 static void setup_changed(void) {
 	status_at = 0;
+	if (running && video_mode() != shown_mode) {
+		show_machine();
+	}
 }
 
 // Its settings are the store's platform sections, every firmware's (bd

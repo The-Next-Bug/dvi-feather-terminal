@@ -1,0 +1,93 @@
+letni-pc: SeaBIOS's VGA BIOS in monochrome mode (mode 07h), where a VGA
+answers at 3B4h-3BAh, not 3D4h-3DAh (bd adn.5): the attribute controller's
+flip-flop is reset through the input status register of the mode in use,
+not always 3DAh (CheckIt's mode 07h tests were blank), and a mode set
+writes the misc output register, which moves the CRTC, before the CRTC
+(mode 07h kept mode 03h's underline row).
+--- a/vgasrc/stdvgaio.c
++++ b/vgasrc/stdvgaio.c
+@@ -106,14 +106,24 @@
+ }
+ 
+ 
++// letni-pc: the input status register that resets the attribute
++// controller's flip-flop is 3BAh in monochrome mode (the misc output's
++// bit 0 clear, as mode 07h sets it), 3DAh in color: a VGA does not answer
++// at 3DAh in monochrome mode, so the palette writes went astray there.
++static void
++actl_reset(void)
++{
++    inb(inb(VGAREG_READ_MISC_OUTPUT) & 1 ? VGAREG_ACTL_RESET : VGAREG_MDA_WRITE_FEATURE_CTL);
++}
++
+ u8
+ stdvga_attr_read(u8 index)
+ {
+-    inb(VGAREG_ACTL_RESET);
++    actl_reset();
+     u8 orig = inb(VGAREG_ACTL_ADDRESS);
+     outb(index, VGAREG_ACTL_ADDRESS);
+     u8 v = inb(VGAREG_ACTL_READ_DATA);
+-    inb(VGAREG_ACTL_RESET);
++    actl_reset();
+     outb(orig, VGAREG_ACTL_ADDRESS);
+     return v;
+ }
+@@ -121,7 +131,7 @@
+ void
+ stdvga_attr_write(u8 index, u8 value)
+ {
+-    inb(VGAREG_ACTL_RESET);
++    actl_reset();
+     u8 orig = inb(VGAREG_ACTL_ADDRESS);
+     outb(index, VGAREG_ACTL_ADDRESS);
+     outb(value, VGAREG_ACTL_WRITE_DATA);
+@@ -131,7 +141,7 @@
+ void
+ stdvga_attr_mask(u8 index, u8 off, u8 on)
+ {
+-    inb(VGAREG_ACTL_RESET);
++    actl_reset();
+     u8 orig = inb(VGAREG_ACTL_ADDRESS);
+     outb(index, VGAREG_ACTL_ADDRESS);
+     u8 v = inb(VGAREG_ACTL_READ_DATA);
+@@ -142,14 +152,14 @@
+ u8
+ stdvga_attrindex_read(void)
+ {
+-    inb(VGAREG_ACTL_RESET);
++    actl_reset();
+     return inb(VGAREG_ACTL_ADDRESS);
+ }
+ 
+ void
+ stdvga_attrindex_write(u8 value)
+ {
+-    inb(VGAREG_ACTL_RESET);
++    actl_reset();
+     outb(value, VGAREG_ACTL_ADDRESS);
+ }
+ 
+--- a/vgasrc/stdvgamodes.c
++++ b/vgasrc/stdvgamodes.c
+@@ -506,6 +506,10 @@
+     if (!(miscreg & 1))
+         crtc_addr = VGAREG_MDA_CRTC_ADDRESS;
+ 
++    // Set the misc register (letni-pc: first, as it moves the CRTC between
++    // 3B4h and 3D4h, and a VGA ignores the other one)
++    stdvga_misc_write(miscreg);
++
+     // Disable CRTC write protection
+     stdvga_crtc_write(crtc_addr, 0x11, 0x00);
+     // Set CRTC regs
+@@ -513,9 +517,6 @@
+     for (i = 0; i <= 0x18; i++)
+         stdvga_crtc_write(crtc_addr, i, GET_GLOBAL(regs[i]));
+ 
+-    // Set the misc register
+-    stdvga_misc_write(miscreg);
+-
+     // Enable video
+     stdvga_attrindex_write(0x20);
+ 

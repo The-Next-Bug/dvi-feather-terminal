@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate a firmware font table from a PSF or BDF font.
 
-Usage: font_gen.py [--scale-y N] [--pad-x P] [--flash] [--cp437] SOURCE WIDTH HEIGHT NAME OUT.c
+Usage: font_gen.py [--scale-y N] [--pad-x P] [--flash] SOURCE WIDTH HEIGHT NAME OUT.c
 
 SOURCE is a PSF console font (optionally .gz) or a BDF font; its glyphs must
 be WIDTH - P pixels wide (WIDTH up to 16) and HEIGHT / N pixels high
@@ -13,8 +13,7 @@ cells). The output defines
 with --flash in the firmware's flash (FONT_FLASH_DATA, src/screen/font.h).
 
 The table has 256 glyphs, indexed by the glyph codes the screen buffer stores
-(see src/screen/font.h for the layout), or with --cp437 by the IBM PC's code
-page 437 (letni-pc's text modes). It is stored glyph-major:
+(see src/screen/font.h for the layout). It is stored glyph-major:
 NAME[glyph * HEIGHT + row], one element per glyph row, least-significant bit
 = leftmost pixel.
 
@@ -225,54 +224,7 @@ def draw_box(arms, cx, cy, width, height):
     return rows
 
 
-# --cp437 (letni-pc's text modes, bd adn.2): the IBM PC's code page 437,
-# its glyphs for 00-1F and 7F as the PC shows them.
-CP437_LOW = " ☺☻♥♦♣♠•◘○◙♂♀♪♫☼►◄↕‼¶§▬↨↑↓→←∟↔▲▼"
-
-
-# CP437 symbols the Terminus sets here lack, drawn on a 7x7 grid and scaled
-# to the cell (letni-pc's own, plain shapes).
-CP437_DRAWN = {
-    "♥": [".##.##.", "#######", "#######", ".#####.", "..###..", "...#...", "......."],
-    "♣": ["..###..", "..###..", "##.#.##", "#######", "##.#.##", "...#...", "..###.."],
-    "♠": ["...#...", "..###..", ".#####.", "#######", "#######", "...#...", "..###.."],
-    "◘": ["#######", "#######", "##...##", "##...##", "##...##", "#######", "#######"],
-    "○": ["..###..", ".#...#.", "#.....#", "#.....#", "#.....#", ".#...#.", "..###.."],
-    "◙": ["#######", "##...##", "#.###.#", "#.###.#", "#.###.#", "##...##", "#######"],
-    "♂": ["...####", ".....##", "..###.#", ".#...#.", ".#...#.", ".#...#.", "..###.."],
-    "♀": ["..###..", ".#...#.", ".#...#.", "..###..", "...#...", ".#####.", "...#..."],
-    "♪": ["...###.", "...#.##", "...#...", "...#...", ".###...", "####...", ".##...."],
-    "♫": ["..#####", "..#...#", "..#...#", "..#...#", "###.###", "##.####", "....##."],
-    "►": ["#......", "###....", "#####..", "#######", "#####..", "###....", "#......"],
-    "◄": ["......#", "....###", "..#####", "#######", "..#####", "....###", "......#"],
-    "▬": [".......", ".......", ".......", "#######", "#######", "#######", "......."],
-}
-
-
-def cp437_drawn(ch, width, height):
-    """A CP437_DRAWN shape scaled to a width x height cell (nearest pixel),
-    leaving a column at the right and a row or two at the bottom."""
-    grid = CP437_DRAWN[ch]
-    w, h = max(width - 1, 7), max(height * 3 // 4, 7)
-    top = (height - h) // 2
-    rows = [0] * height
-    for y in range(h):
-        line = grid[y * 7 // h]
-        for x in range(min(w, width)):
-            if line[x * 7 // w] == "#":
-                rows[top + y] |= 1 << (width - 1 - x)
-    return rows
-
-
-def cp437_layout():
-    layout = [(i, ch) for i, ch in enumerate(CP437_LOW) if i]
-    layout += [(code, chr(code)) for code in range(0x20, 0x7F)]
-    layout.append((0x7F, "⌂"))
-    layout += [(code, bytes([code]).decode("cp437")) for code in range(0x80, 0x100)]
-    return layout
-
-
-def build(chars, width, height, layout=None):
+def build(chars, width, height):
     full = (1 << width) - 1
     blank = [0] * height
 
@@ -308,8 +260,6 @@ def build(chars, width, height, layout=None):
         g = glyph(ch) or drawn.get(ch)
         if g is None and ch in scan:
             g = [full if r == scan[ch] else 0 for r in range(height)]
-        if g is None and layout is not None and ch in CP437_DRAWN:
-            g = cp437_drawn(ch, width, height)
         if g is None and ch in CONTROL_PICTURES:
             g = control_picture(CONTROL_PICTURES[ch], width, height)
         if g is None:
@@ -317,12 +267,6 @@ def build(chars, width, height, layout=None):
             g = blank
         table[code] = g
 
-    if layout is not None:
-        for code, ch in layout:
-            place(code, ch)
-        if missing:  # a few CP437 symbols: blank, said
-            print("font_gen.py: no glyphs (blank) for: " + "".join(missing), file=sys.stderr)
-        return table
     for i, ch in enumerate(DEC_GRAPHICS):
         place(0x01 + i, ch)
     for code in range(0x20, 0x7F):
@@ -371,7 +315,6 @@ def main():
     ap.add_argument("--scale-y", type=int, default=1)
     ap.add_argument("--pad-x", type=int, default=0)
     ap.add_argument("--flash", action="store_true")
-    ap.add_argument("--cp437", action="store_true", help="the PC's code page 437 order, not the terminal's")
     ap.add_argument("source")
     ap.add_argument("width", type=int)
     ap.add_argument("height", type=int)
@@ -387,7 +330,7 @@ def main():
     if args.pad_x:
         chars = pad_right(chars, args.width - args.pad_x, args.pad_x)
     chars = {ch: [r for r in rows for _ in range(args.scale_y)] for ch, rows in chars.items()}
-    table = build(chars, args.width, args.height, cp437_layout() if args.cp437 else None)
+    table = build(chars, args.width, args.height)
 
     src = args.source.split("/")[-1]
     ctype, digits = ("uint8_t", 2) if args.width <= 8 else ("uint16_t", 4)

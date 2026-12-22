@@ -113,10 +113,14 @@ typedef struct {
 	int16_t cursor_row, cursor_col; // -1: no cursor
 	uint8_t cursor_top, cursor_bottom; // glyph rows the cursor covers (inclusive)
 	bool cursor_hidden;  // cursor blink phase
+	// The glyph row plus one that cells with GFX_CELL_UNDERLINE show all
+	// foreground (VGA's underline, CR14h); 0: none.
+	uint8_t underline_row;
 	const uint16_t *lut; // 16 colors: the attribute's low nibble foreground, high background
 	// gfx_cells_refresh's (cols x rows words, SRAM): a cell's glyph (its
 	// offset in font), foreground and background (blink applied), and
-	// ninth-column flag.
+	// ninth-column flag (bit 24); a program's own decoding may add
+	// GFX_CELL_UNDERLINE.
 	uint32_t *decoded;
 	uint32_t colors[16]; // lut's colors in both halves of a word (refresh's)
 } gfx_cells_t;
@@ -126,6 +130,9 @@ typedef struct {
 static inline uint32_t gfx_cell_word(unsigned glyph, unsigned font_rows, unsigned attr) {
 	return glyph * font_rows | (attr & 15) << 16 | (attr >> 4 & 15) << 20;
 }
+
+// In a decoded word: the cell underlined at underline_row.
+#define GFX_CELL_UNDERLINE (1u << 25)
 
 // Core 0: decode the text memory (and lut) for core 1; see above.
 void gfx_cells_refresh(gfx_cells_t *g);

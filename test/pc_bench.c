@@ -6,7 +6,14 @@
 // in test_pc: the same image runs the same instructions on every host.
 // With test/pcbench's BENCH.IMG (built into build/test/pcbench) it times
 // each of its phases between their POST codes, B1-B2 (16-bit real mode)
-// and B3-B4 (32-bit protected mode), and stops at BF.
+// and B3-B4 (32-bit protected mode), and stops at BF. With PC_BENCH_PPM
+// set, the picture at the end goes to that file (800x600, as core 1 draws
+// it; docs/guide/gen/ppm2png.py makes a PNG of it). With PC_BENCH_SCRIPT
+// naming a file, its lines drive the machine in order, one at a time, for
+// looking into a program by hand: "wait MS" (the machine's time), "type
+// TEXT" (letters, digits, space and . : \\ / - =), "key NAME" (enter, esc,
+// tab, space, backspace, up, down, left, right, f1-f10, with s- for Shift
+// or a- for Alt in front) and "shot FILE.ppm" (the picture now).
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,6 +91,139 @@ static bool copy_image(const char *path) {
 	return f_close(&f) == FR_OK && ok && drives_mount(0, "BENCH") == DRIVES_OK;
 }
 
+// The picture as core 1 draws it, line by line, into a binary PPM.
+static void write_picture(gfx_cells_t *cells, const char *path) {
+	enum { W = 800, H = 600 };
+	FILE *f = fopen(path, "wb");
+	if (!f) {
+		perror(path);
+		return;
+	}
+	fprintf(f, "P6\n%d %d\n255\n", W, H);
+	static uint32_t px[W / 2];
+	for (unsigned y = 0; y < H; ++y) {
+		gfx_cells_line(cells, px, NULL, y);
+		for (unsigned x = 0; x < W; ++x) {
+			uint16_t c = (uint16_t)(px[x / 2] >> (x & 1 ? 16 : 0));
+			uint8_t rgb[3] = {(uint8_t)((c >> 11) << 3), (uint8_t)((c >> 5 & 63) << 2), (uint8_t)((c & 31) << 3)};
+			fwrite(rgb, 1, 3, f);
+		}
+	}
+	fclose(f);
+}
+
+// ---- PC_BENCH_SCRIPT
+
+static void run_ms(unsigned ms) {
+	uint64_t end = now_us + ms * 1000ull;
+	while (now_us < end) {
+		pc_run(1000);
+		if (pc_halted()) {
+			now_us += 500;
+		}
+	}
+}
+
+static void usage_event(uint8_t usage, bool down) {
+	pc_key(NULL, &(key_event_t){.usage = usage, .down = down});
+	run_ms(30);
+}
+
+// A key with Shift (0xE1) or Alt (0xE2) held, or neither (0).
+static void press(uint8_t usage, uint8_t modifier) {
+	if (modifier) {
+		usage_event(modifier, true);
+	}
+	usage_event(usage, true);
+	usage_event(usage, false);
+	if (modifier) {
+		usage_event(modifier, false);
+	}
+}
+
+static void type_char(char c) {
+	static const char plain[] = " -=\\;./";
+	static const uint8_t plain_usage[] = {0x2c, 0x2d, 0x2e, 0x31, 0x33, 0x37, 0x38};
+	if (c >= 'a' && c <= 'z') {
+		press((uint8_t)(0x04 + c - 'a'), 0);
+	} else if (c >= 'A' && c <= 'Z') {
+		press((uint8_t)(0x04 + c - 'A'), 0xe1);
+	} else if (c >= '1' && c <= '9') {
+		press((uint8_t)(0x1e + c - '1'), 0);
+	} else if (c == '0') {
+		press(0x27, 0);
+	} else if (c == ':') {
+		press(0x33, 0xe1);
+	} else {
+		const char *at = strchr(plain, c);
+		if (at && c) {
+			press(plain_usage[at - plain], 0);
+		}
+	}
+}
+
+static bool key_named(const char *name) {
+	static const struct {
+		const char *name;
+		uint8_t usage;
+	} keys[] = {
+		{"enter", 0x28}, {"esc", 0x29}, {"backspace", 0x2a}, {"tab", 0x2b}, {"space", 0x2c},
+		{"right", 0x4f}, {"left", 0x50}, {"down", 0x51}, {"up", 0x52},
+	};
+	uint8_t modifier = 0;
+	if (!strncmp(name, "s-", 2) || !strncmp(name, "a-", 2)) {
+		modifier = name[0] == 's' ? 0xe1 : 0xe2;
+		name += 2;
+	}
+	for (unsigned i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
+		if (!strcmp(name, keys[i].name)) {
+			press(keys[i].usage, modifier);
+			return true;
+		}
+	}
+	if ((name[0] == 'f' || name[0] == 'F') && name[1]) {
+		int n = atoi(name + 1);
+		if (n >= 1 && n <= 10) {
+			press((uint8_t)(0x3a + n - 1), modifier);
+			return true;
+		}
+	}
+	if (name[0] && !name[1]) {
+		type_char(name[0]); // one letter: with Alt, a menu's hot key
+		return true;
+	}
+	return false;
+}
+
+static void run_script(const char *path, gfx_cells_t *cells) {
+	FILE *f = fopen(path, "r");
+	if (!f) {
+		perror(path);
+		return;
+	}
+	char line[256];
+	while (fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\r\n")] = 0;
+		if (!strncmp(line, "wait ", 5)) {
+			run_ms((unsigned)atoi(line + 5));
+		} else if (!strncmp(line, "type ", 5)) {
+			for (const char *c = line + 5; *c; ++c) {
+				type_char(*c);
+			}
+		} else if (!strncmp(line, "key ", 4)) {
+			if (!key_named(line + 4)) {
+				fprintf(stderr, "%s: no key %s\n", path, line + 4);
+			}
+		} else if (!strncmp(line, "shot ", 5)) {
+			run_ms(50); // the picture follows at most 60 times a second
+			write_picture(cells, line + 5);
+		} else if (line[0] && line[0] != '#') {
+			fprintf(stderr, "%s: what is \"%s\"?\n", path, line);
+		}
+	}
+	fclose(f);
+}
+
 int main(int argc, char **argv) {
 	if (argc < 2) {
 		fprintf(stderr, "usage: pc_bench IMAGE [SECONDS]\n");
@@ -97,12 +237,18 @@ int main(int argc, char **argv) {
 	if (!bios || !vgabios || !ram || !copy_image(argv[1])) {
 		return 1;
 	}
+	static uint8_t vram[160u * 1024u];
 	pc_config_t config = {
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
-		.vgabios_size = vgabios_size, .clock_us = clock_us, .ide = {0, -1},
+		.vgabios_size = vgabios_size, .clock_us = clock_us, .ide = {0, -1}, .vram = vram,
+		.vram_size = sizeof vram,
 	};
 	pc_init(&config);
-	pc_video(800, 600, 0);
+	gfx_cells_t *cells = pc_video(800, 600, 0);
+	const char *script = getenv("PC_BENCH_SCRIPT");
+	if (script && *script) {
+		run_script(script, cells);
+	}
 
 	// The machine's time, on the bench's clock; the host's, only while the
 	// CPU runs (the waits in HLT are the clock's alone).
@@ -155,6 +301,10 @@ int main(int argc, char **argv) {
 		}
 		line[PC_COLS] = 0;
 		printf("%s\n", line);
+	}
+	const char *ppm = getenv("PC_BENCH_PPM");
+	if (ppm && *ppm) {
+		write_picture(cells, ppm);
 	}
 	return 0;
 }

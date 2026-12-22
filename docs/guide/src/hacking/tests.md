@@ -116,6 +116,14 @@ FreeDOS's boot is not a measure of the CPU: most of it waits on a port.
 The host is not the board: its speed is a guide to a change's cost, and the
 board's status line gives the real one.
 
+`pc_bench` is also a way to look into a DOS program by hand on the host.
+`PC_BENCH_PPM=FILE.ppm` saves the picture at the end, as core 1 draws it.
+`PC_BENCH_SCRIPT=FILE` drives the machine first, a line at a time:
+`wait MS` (the machine's time), `type TEXT`, `key NAME` (`enter`, `esc`,
+`tab`, `space`, `backspace`, the arrows, `f1` to `f10`, with `s-` for
+Shift or `a-` for Alt in front) and `shot FILE.ppm`.
+`docs/guide/gen/ppm2png.py` turns the pictures into PNGs.
+
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'
 headers). One that needs a library's internals stays in the library

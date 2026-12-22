@@ -89,11 +89,13 @@ static void debug_out(uint8_t c) {
 }
 
 static pc_config_t config;
+static uint8_t vram[160u * 1024u]; // the VGA's planes: up to 640x480x16
 
 static void start(int drive) {
 	config = (pc_config_t){
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
 		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, -1},
+		.vram = vram, .vram_size = sizeof vram,
 	};
 	pc_init(&config);
 	pc_video(800, 600, 0);
@@ -199,18 +201,77 @@ static void test_rows50(void) {
 	mbr[511] = 0xaa;
 	card(mbr, 6000);
 	start(0);
-	gfx_cells_t *cells = pc_video(640, 480, 20); // 50 rows of the smallest font above a status line
+	gfx_cells_t *cells = pc_video(640, 480, 20);
 	CHECK(run_until("ROW 50", 30));
 	CHECK_EQ(pc_char(0, 49), 'R');
 	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
 		pc_run(10000);
 		now_us += 10000;
 	}
+	// The VGA BIOS's 8x8 font in plane 2, as the picture shows it: 50 rows
+	// of 8 lines, 80 columns of 8 pixels in 640 (the ninth column goes).
 	CHECK_EQ(cells->rows, 50);
-	CHECK(cells->rows * cells->font_rows <= 460);
+	CHECK_EQ(cells->font_rows, 8);
 	CHECK_EQ(cells->cols * cells->cell_w, 640);
-	cells = pc_video(1024, 768, 24); // 8x14 fits
-	CHECK_EQ(cells->font_rows, 14);
+	unsigned lit = 0;
+	for (unsigned r = 0; r < 8; ++r) {
+		lit += cells->font['R' * 8 + r] != 0;
+	}
+	CHECK(lit >= 5); // R's glyph, from the guest's font
+	cells = pc_video(1024, 768, 24); // 9-pixel cells fit
+	CHECK_EQ(cells->cell_w, 9);
+	CHECK_EQ(cells->font_rows, 8);
+}
+
+// Mode 07h, the MDA's 80 x 25 (its memory at B0000h, the CRTC at 3B4h),
+// two palette registers set through the VGA BIOS (it once reset the
+// attribute controller's flip-flop through 3DAh, which a VGA in monochrome
+// mode does not answer: the second write went astray and blanked the
+// screen; and it wrote the CRTC before moving it to 3B4h, leaving mode
+// 03h's underline row), then a message on the first row.
+static const uint8_t mode7[] = {
+	0xb8, 0x07, 0x00,       // mov ax, 0007h
+	0xcd, 0x10,             // int 10h
+	0xb8, 0x00, 0x10,       // mov ax, 1000h: a palette register
+	0xbb, 0x01, 0x08,       // mov bx, 0801h: 1 = 08h
+	0xcd, 0x10,             // int 10h
+	0xb8, 0x00, 0x10,       // mov ax, 1000h: and another (each leaves the
+	0xbb, 0x02, 0x08,       // mov bx, 0802h: flip-flop the other way)
+	0xcd, 0x10,             // int 10h
+	0x31, 0xc0,             // xor ax, ax
+	0x8e, 0xd8,             // mov ds, ax
+	0xbe, 0x2a, 0x7c,       // mov si, msg
+	0xac,                   // next: lodsb
+	0x08, 0xc0,             // or al, al
+	0x74, 0x06,             // jz done
+	0xb4, 0x0e,             // mov ah, 0Eh
+	0xcd, 0x10,             // int 10h
+	0xeb, 0xf5,             // jmp next
+	0xf4,                   // done: hlt
+	0xeb, 0xfd,             // jmp done
+	'M', 'D', 'A', 0,       // msg
+};
+
+static void test_mode7(void) {
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, mode7, sizeof mode7);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	card(mbr, 6000);
+	start(0);
+	gfx_cells_t *cells = pc_video(800, 600, 20);
+	CHECK(run_until("MDA", 30));
+	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
+		pc_run(10000);
+		now_us += 10000;
+	}
+	// Shown (not blanked): 25 rows of the VGA's 9x16 font, the message lit,
+	// and underlines at the glyphs' last row.
+	CHECK_EQ(cells->rows, 25);
+	CHECK_EQ(cells->font_rows, 16);
+	uint32_t w = cells->decoded[0];
+	CHECK(cells->lut[w >> 16 & 15] != cells->lut[w >> 20 & 15]);
+	CHECK_EQ(cells->underline_row, 16); // CR14h 0Fh, mode 07h's (not 03h's 1Fh)
 }
 
 // Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
@@ -283,6 +344,7 @@ int main(void) {
 	RUN(test_post);
 	RUN(test_boot);
 	RUN(test_rows50);
+	RUN(test_mode7);
 	RUN(test_ctrl_alt_del);
 	RUN(test_freedos);
 	drives_unmount_all();

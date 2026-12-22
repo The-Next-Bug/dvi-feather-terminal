@@ -348,7 +348,7 @@ typedef struct {
 // constant in each caller) the ninth column carried on.
 static inline __attribute__((always_inline)) unsigned cell_bits(const cells_run_t *r, uint32_t v, bool dup) {
 	unsigned bits = r->rows[v & 0xffff] & r->gmask;
-	if (dup && v >> 24) {
+	if (dup && v >> 24 & 1) {
 		bits |= bits >> (r->gw - 1) & 1 ? ~0u << r->gw : 0;
 	}
 	return bits;
@@ -476,6 +476,14 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 		}
 	}
 	fill(o, (unsigned)(q - o), p->out_w, p->border);
+	// Underlined cells again, all foreground: only on their line.
+	if (frow + 1u == g->underline_row) {
+		for (unsigned col = 0; col < r.n; ++col) {
+			if (r.d[col] & GFX_CELL_UNDERLINE) {
+				cell_pixels(o + p->x0 + col * cw * xs, r.d[col], ~0u, &r, cw, xs);
+			}
+		}
+	}
 	// The cursor's cell again, all foreground: once a line, not a test a cell.
 	if (!g->cursor_hidden && (int)trow == g->cursor_row && frow >= g->cursor_top && frow <= g->cursor_bottom &&
 		g->cursor_col >= 0 && (unsigned)g->cursor_col < r.n) {

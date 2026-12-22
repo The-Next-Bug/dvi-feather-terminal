@@ -27,12 +27,20 @@ void pc_fwcfg_init(const uint8_t *vgabios, uint32_t vgabios_size);
 void pc_fwcfg_select(uint16_t key);
 uint8_t pc_fwcfg_read(void);
 
-// VGA (pc_vga.c): its ports (3B0h-3DFh) and the video window.
+// The configuration's video memory (pc.c).
+uint8_t *config_vram(void);
+uint32_t config_vram_size(void);
+
+// VGA (pc_vga.c, around lib/tiny386/vga.c): its ports (3B0h-3DFh), the
+// video window, the status register's retraces (pc_vga_step, often).
 void pc_vga_reset(void);
 uint8_t pc_vga_read(unsigned port);
 void pc_vga_write(unsigned port, uint8_t value);
 uint8_t pc_vga_mem_read(uint32_t addr);
 void pc_vga_mem_write(uint32_t addr, uint8_t value);
+void pc_vga_mem_write16(uint32_t addr, uint16_t value);
+void pc_vga_mem_write32(uint32_t addr, uint32_t value);
+void pc_vga_step(void);
 void pc_vga_update(void); // the picture from the registers, between slices
 
 // The keyboard (pc_keys.c): a USB HID usage as the scan code (set 1) the

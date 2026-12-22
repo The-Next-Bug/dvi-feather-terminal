@@ -2,18 +2,19 @@
 #define PC_H
 
 // letni-pc's machine (bd adn.2, docs/ideas/x86.md): an AT-class PC that
-// boots SeaBIOS. Its CPU is Tiny386's (lib/tiny386, vendored: 486 by
-// default), with the interrupt controllers, timer, keyboard controller and
-// IDE from there too; the rest is ours, and as small as what the BIOS and
-// DOS look at: CMOS and its clock, VGA text mode (registers and the text
-// memory, no planes or graphics yet), QEMU's firmware configuration ports
+// boots SeaBIOS. Its CPU is Tiny386's (lib/tiny386, vendored: a 386 by
+// default), with the interrupt controllers, timer, keyboard controller,
+// IDE and VGA (its registers and planes) from there too; the rest is ours,
+// and as small as what the BIOS and DOS look at: CMOS and its clock, the
+// VGA's picture (text modes, from the planes and the guest's fonts; no
+// graphics modes yet), QEMU's firmware configuration ports
 // (SeaBIOS takes the VGA BIOS from there), the POST and debug ports, the
 // system control ports. No floppy, A20 gate, FPU, sound or mouse yet.
 //
 // Its memory is one flat array (PSRAM on the boards): the RAM from 0 up,
 // with the BIOS copied below 1 MB at each reset, as RAM (SeaBIOS writes
-// there), and seen at the top of 4 GB as ROM. The video window
-// (A0000-BFFFF) is in SRAM, where core 1 reads it.
+// there), and seen at the top of 4 GB as ROM. The VGA's planes (the video
+// window, A0000-BFFFF) are in SRAM, where core 1 reads them.
 //
 // Time is the runner's (src/runner), free running; the devices are looked
 // at between slices of instructions and every millisecond.
@@ -53,6 +54,12 @@ typedef struct {
 	// The IDE drives (drives.h's numbers; -1 none): images of 512-byte
 	// sectors, any size. Looked at by pc_init and each reset.
 	int ide[PC_IDE_DRIVES];
+	// The VGA's four planes, interleaved (lib/tiny386/vga.h), in SRAM:
+	// vram_size / 4 addresses of each, up to 64 KB of each (256 KB). Less
+	// holds less of each plane: what is past it reads FFh (64 KB: text
+	// modes with fonts in slots 0 and 1, mode 13h; 160 KB: 640x480x16).
+	uint8_t *vram;
+	uint32_t vram_size; // a multiple of 4
 } pc_config_t;
 
 // Switch it on: memory cleared, the BIOS where it goes, the CPU at its
@@ -71,8 +78,8 @@ void pc_key(void *ctx, const key_event_t *ev);
 
 // The picture of the text mode for an output of w x h pixels, centered in
 // the lines above the bottom ones (left for a status line; used too if the
-// text does not fit otherwise). For gfx_cells_line; pc_run keeps it up to
-// date. Its font in SRAM.
+// text does not fit otherwise): the guest's VGA, its planes and its fonts.
+// For gfx_cells_line; pc_run keeps it up to date.
 gfx_cells_t *pc_video(unsigned w, unsigned h, unsigned bottom);
 
 // For the status line: the last POST code (port 80h), the instructions

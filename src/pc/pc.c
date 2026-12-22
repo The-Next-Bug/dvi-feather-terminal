@@ -34,6 +34,14 @@ static uint64_t instructions; // those run before the current runner slice
 
 // ---- time and interrupts, for the devices
 
+uint8_t *config_vram(void) {
+	return config->vram;
+}
+
+uint32_t config_vram_size(void) {
+	return config->vram_size;
+}
+
 uint64_t pc_time_ns(void) {
 	return runner_time(&runner, 0);
 }
@@ -267,6 +275,10 @@ static u16 iomem_read16(void *opaque, uword addr) {
 }
 
 static void iomem_write16(void *opaque, uword addr, u16 value) {
+	if (addr < 0xbffff) {
+		pc_vga_mem_write16(addr, value);
+		return;
+	}
 	iomem_write8(opaque, addr, (u8)value);
 	iomem_write8(opaque, addr + 1, (u8)(value >> 8));
 }
@@ -276,6 +288,10 @@ static u32 iomem_read32(void *opaque, uword addr) {
 }
 
 static void iomem_write32(void *opaque, uword addr, u32 value) {
+	if (addr < 0xbfffd) {
+		pc_vga_mem_write32(addr, value);
+		return;
+	}
 	iomem_write16(opaque, addr, (u16)value);
 	iomem_write16(opaque, addr + 2, (u16)(value >> 16));
 }
@@ -283,6 +299,7 @@ static void iomem_write32(void *opaque, uword addr, u32 value) {
 // ---- running
 
 static void poll(void) {
+	pc_vga_step();
 	i8254_update_irq(pit);
 	kbd_step(kbc);
 	pc_cmos_poll();
