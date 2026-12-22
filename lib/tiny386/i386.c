@@ -672,26 +672,43 @@ static bool IRAM_ATTR translate_laddr(CPUI386 *cpu, OptAddr *res, int rwm, uword
 	return true;
 }
 
+/* letni-pc: the limit check, off upstream, on in every mode: a real-mode
+ * word at FFFF or a 32-bit offset past it faults as on a 386, and
+ * expand-down segments take the slow path (UPSTREAM.md). */
+static bool __attribute__((noinline)) segcheck_slow(CPUI386 *cpu, int seg, uword addr, int size)
+{
+	uword limit = cpu->seg[seg].limit;
+	uword flags = cpu->seg[seg].flags;
+	bool over;
+	if ((flags & 0xc) == 0x4) {
+		/* expand-down data: limit+1 up to FFFF, or FFFFFFFF with B */
+		uword top = flags & SEG_B_BIT ? 0xffffffff : 0xffff;
+		over = addr <= limit || addr > top || top - addr < (uword)(size - 1);
+	} else {
+		over = addr > limit || limit - addr < (uword)(size - 1);
+	}
+	if (over) {
+		if (seg == SEG_SS) {
+			THROW(EX_SS, 0);
+		}
+		THROW(EX_GP, 0);
+	}
+	return true;
+}
+
 static bool IRAM_ATTR segcheck(CPUI386 *cpu, int rwm, int seg, uword addr, int size)
 {
+	(void)rwm;
 	if (cpu->cr0 & 1) {
 		/* null selector check */
 		if (cpu->seg[seg].limit == 0 && (cpu->seg[seg].sel & ~0x3) == 0) {
 //			dolog("segcheck: seg %d is null %x\n", seg, cpu->seg[seg].sel);
 			THROW(EX_GP, 0);
 		}
-#if 0
-		/* limit check */
-		bool expand_down = (cpu->seg[seg].flags & 0xc) == 0x4;
-		bool over = addr + size - 1 > cpu->seg[seg].limit;
-		if (expand_down)
-			over = addr <= cpu->seg[seg].limit;
-		if (over) {
-			dolog("over: addr %08x size %08x limit %08x\n", addr, size, cpu->seg[seg].limit);
-			THROW(EX_GP, 0);
-		}
-		/* todo: readonly check */
-#endif
+	}
+	uword limit = cpu->seg[seg].limit;
+	if (unlikely(addr > limit || limit - addr < (uword)(size - 1))) {
+		return segcheck_slow(cpu, seg, addr, size);
 	}
 	return true;
 }
@@ -944,6 +961,47 @@ static bool IRAM_ATTR fetch8(CPUI386 *cpu, u8 *val)
 	return true;
 }
 
+/* letni-pc: LOCK on anything but a read-modify-write of memory raises #UD,
+ * as on the 386 and later (UPSTREAM.md). Called from the LOCK prefix only,
+ * so other instructions pay nothing: it reads ahead and puts the fetch
+ * position back. A fault while reading ahead allows the lock; the decode
+ * then takes the same fault. */
+static bool lock_allowed(CPUI386 *cpu)
+{
+	uword ip = cpu->next_ip;
+	uword pa = cpu->ifetch.paddr;
+	bool ok = true;
+	u8 op, op2 = 0, modrm = 0;
+	do {
+		if (!fetch8(cpu, &op)) {
+			goto out;
+		}
+	} while (op == 0x26 || op == 0x2e || op == 0x36 || op == 0x3e || op == 0x64 || op == 0x65 ||
+		 op == 0x66 || op == 0x67 || op == 0xf0 || op == 0xf2 || op == 0xf3);
+	if (op == 0x0f && !fetch8(cpu, &op2)) {
+		goto out;
+	}
+	if (!fetch8(cpu, &modrm)) {
+		goto out;
+	}
+	int reg = (modrm >> 3) & 7;
+	if (op == 0x0f) {
+		ok = op2 == 0xab || op2 == 0xb3 || op2 == 0xbb || (op2 == 0xba && reg >= 5) || op2 == 0xb0 ||
+		     op2 == 0xb1 || op2 == 0xc0 || op2 == 0xc1 || (op2 == 0xc7 && reg == 1);
+	} else if (op < 0x40) {
+		ok = (op & 6) == 0 && (op & 0x38) != 0x38;
+	} else {
+		ok = (op >= 0x80 && op <= 0x83 && reg != 7) || op == 0x86 || op == 0x87 ||
+		     ((op == 0xf6 || op == 0xf7) && (reg == 2 || reg == 3)) ||
+		     ((op == 0xfe || op == 0xff) && reg <= 1);
+	}
+	ok = ok && (modrm >> 6) != 3;
+out:
+	cpu->next_ip = ip;
+	cpu->ifetch.paddr = pa;
+	return ok;
+}
+
 static bool IRAM_ATTR fetch8pf(CPUI386 *cpu, u8 *val)
 {
 	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
@@ -1018,6 +1076,8 @@ static inline bool modsib32(CPUI386 *cpu, int mod, int rm, uword *addr, int *seg
 		int i = (sib >> 3) & 7;
 		if (i != 4)
 			*addr += REGi(i) << (sib >> 6);
+		else if (!(b == 5 && mod == 0))
+			*addr <<= sib >> 6; /* letni-pc: no index, the 386 scales the base (SingleStepTests; UPSTREAM.md) */
 	} else if (rm == 5 && mod == 0) {
 		TRY(fetch32(cpu, addr));
 	} else {
@@ -1119,8 +1179,13 @@ static bool set_seg(CPUI386 *cpu, int seg, int sel)
 	if (!(cpu->cr0 & 1) || (cpu->flags & VM)) {
 		cpu->seg[seg].sel = sel;
 		cpu->seg[seg].base = sel << 4;
-		cpu->seg[seg].limit = 0xffff;
-		cpu->seg[seg].flags = 0; // D_BIT is not set
+		/* letni-pc: real mode keeps a data segment's limit and attributes,
+		 * as a 386 does ("unreal mode"); V86 mode, CS and SS get the
+		 * real-mode ones (UPSTREAM.md) */
+		if ((cpu->flags & VM) || seg == SEG_CS || seg == SEG_SS) {
+			cpu->seg[seg].limit = 0xffff;
+			cpu->seg[seg].flags = 0; // D_BIT is not set
+		}
 		if (seg == SEG_CS) {
 			cpu->cpl = cpu->flags & VM ? 3 : 0;
 			cpu->code16 = true;
@@ -1222,7 +1287,10 @@ static inline void clear_segs(CPUI386 *cpu)
 		INST ## SUFFIX(rm, reg, lreg ## BIT, sreg ## BIT, lreg ## BIT, sreg ## BIT) \
 	} else { \
 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		if (BT) addr += lreg ## BIT(reg) / BIT * (BIT / 8); \
+		if (BT) { /* letni-pc: signed, and wrapped as a 16-bit address (UPSTREAM.md) */ \
+			addr += (uword)(((s ## BIT)lreg ## BIT(reg) >> (BIT == 16 ? 4 : 5)) * (BIT / 8)); \
+			if (adsz16) addr &= 0xffff; \
+		} \
 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
 		INST ## SUFFIX(&meml, reg, laddr ## BIT, saddr ## BIT, lreg ## BIT, sreg ## BIT) \
 	}
@@ -1284,6 +1352,14 @@ static inline void clear_segs(CPUI386 *cpu)
 #define EbIb(...) EI_helper(8, , __VA_ARGS__)
 #define EvIv(...) if (opsz16) { EI_helper(16, w, __VA_ARGS__) } else { EI_helper(32, d, __VA_ARGS__) }
 
+/* letni-pc: encodings the 386 refuses with #UD before it computes the
+ * address (UPSTREAM.md): C6/C7 and 8F with reg other than 0, 8C/8E with
+ * segment register 6 or 7 */
+#define UD_IF_REG(test) TRY(peek8a(cpu, &modrm)); if (((modrm >> 3) & 7) test) THROW0(EX_UD);
+#define EbIb0(...) UD_IF_REG(!= 0) EbIb(__VA_ARGS__)
+#define EvIv0(...) UD_IF_REG(!= 0) EvIv(__VA_ARGS__)
+#define POP0(rwm, inst) UD_IF_REG(!= 0) inst()
+
 #define EIb_helper(BT, BIT, SUFFIX, rwm, INST) \
 	TRY(fetch8(cpu, &modrm)); \
 	int mod = modrm >> 6; \
@@ -1298,7 +1374,7 @@ static inline void clear_segs(CPUI386 *cpu)
 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
 		TRY(fetch8(cpu, &imm8)); \
 		imm ## BIT = (s ## BIT) ((s8) imm8); \
-		if (BT) addr += imm ## BIT / BIT * (BIT / 8); \
+		(void)BT; /* letni-pc: an immediate bit offset is masked, never moves the address (UPSTREAM.md) */ \
 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
 		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, saddr ## BIT, limm, 0) \
 	}
@@ -1638,6 +1714,7 @@ static inline void clear_segs(CPUI386 *cpu)
 	}
 
 #define EwSw(rwm, INST) \
+	UD_IF_REG(> 5) \
 	TRY(fetch8(cpu, &modrm)); \
 	int reg = (modrm >> 3) & 7; \
 	int mod = modrm >> 6; \
@@ -1655,6 +1732,7 @@ static inline void clear_segs(CPUI386 *cpu)
 	}
 
 #define SwEw(rwm, INST) \
+	UD_IF_REG(> 5) \
 	TRY(fetch8(cpu, &modrm)); \
 	int reg = (modrm >> 3) & 7; \
 	int mod = modrm >> 6; \
@@ -1828,6 +1906,14 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 #define NEGw(...) NEG_helper(16, __VA_ARGS__)
 #define NEGd(...) NEG_helper(32, __VA_ARGS__)
 
+/* letni-pc: a byte shifted by 16 or 24 takes CF as for a count of 8 and
+ * sets AF on a 386 (SingleStepTests; UPSTREAM.md) */
+#define BYTE_SHIFT_16_24(BIT, y, cf8) \
+		if (BIT == 8 && (y == 16 || y == 24)) { \
+			cpu->cc.dst2 = (cf8) & 1; \
+			cpu->flags |= AF; \
+		}
+
 #define SHL_helper(BIT, a, b, la, sa, lb, sb) \
 	uword x = la(a); \
 	uword y = (lb(b)) & 0x1f; \
@@ -1835,6 +1921,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 		cpu->cc.dst = sext ## BIT(x << y); \
 		/* letni-pc: a count past the width shifts out zeros (UPSTREAM.md) */ \
 		cpu->cc.dst2 = y <= BIT ? ((x >> (BIT - y)) & 1) : 0; \
+		BYTE_SHIFT_16_24(BIT, y, x) \
 		cpu->cc.op = CC_SHL; \
 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
 		sa(a, cpu->cc.dst); \
@@ -1848,7 +1935,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 	uword x = la(a); \
 	uword y0 = lb(b); \
 	uword y = y0 & (BIT - 1); \
-	uword res = x; \
+	uword res = sext ## BIT(x); /* letni-pc: OF from the top bit (UPSTREAM.md) */ \
 	if (y) { \
 		res = sext ## BIT((x << y) | (x >> (BIT - y))); \
 		sa(a, res); \
@@ -1867,7 +1954,8 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 
 #define RCL_helper(BIT, a, b, la, sa, lb, sb) \
 	uword x = la(a); \
-	uword y = ((lb(b)) & 0x1f) % (BIT + 1); \
+	uword y0 = (lb(b)) & 0x1f; \
+	uword y = y0 % (BIT + 1); \
 	if (y) { \
 		uword cf = get_CF(cpu); \
 		uword res = sext ## BIT((x << y) | (cf << (y - 1)) | (y != 1 ? (x >> (BIT + 1 - y)) : 0)); \
@@ -1877,6 +1965,13 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 		SET_BIT(cpu->flags, of1, OF); \
 		cpu->cc.mask &= ~(CF | OF); \
 		sa(a, res); \
+	} else if (y0) { /* letni-pc: a whole turn still sets OF (UPSTREAM.md) */ \
+		uword res = sext ## BIT(x); \
+		int cf1 = get_CF(cpu); \
+		int of1 = (res >> (sizeof(uword) * 8 - 1)) ^ cf1; \
+		SET_BIT(cpu->flags, cf1, CF); \
+		SET_BIT(cpu->flags, of1, OF); \
+		cpu->cc.mask &= ~(CF | OF); \
 	}
 
 #define RCLb(...) RCL_helper(8, __VA_ARGS__)
@@ -1885,7 +1980,8 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 
 #define RCR_helper(BIT, a, b, la, sa, lb, sb) \
 	uword x = la(a); \
-	uword y = ((lb(b)) & 0x1f) % (BIT + 1); \
+	uword y0 = (lb(b)) & 0x1f; \
+	uword y = y0 % (BIT + 1); \
 	if (y) { \
 		uword cf = get_CF(cpu); \
 		uword res = sext ## BIT((x >> y) | (cf << (BIT - y)) | (y != 1 ? (x << (BIT + 1 - y)) : 0)); \
@@ -1895,6 +1991,13 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 		SET_BIT(cpu->flags, of1, OF); \
 		cpu->cc.mask &= ~(CF | OF); \
 		sa(a, res); \
+	} else if (y0) { /* letni-pc: a whole turn still sets OF (UPSTREAM.md) */ \
+		uword res = sext ## BIT(x); \
+		int cf1 = get_CF(cpu); \
+		int of1 = ((res ^ (res << 1)) >> (BIT - 1)) & 1; \
+		SET_BIT(cpu->flags, cf1, CF); \
+		SET_BIT(cpu->flags, of1, OF); \
+		cpu->cc.mask &= ~(CF | OF); \
 	}
 
 #define RCRb(...) RCR_helper(8, __VA_ARGS__)
@@ -1926,9 +2029,12 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 	uword x = la(a); \
 	uword y = (lb(b)) & 0x1f; \
 	if (y) { \
-		cpu->cc.src1 = sext ## BIT(x); \
+		/* letni-pc: OF is the top bit for a count of 1, clear for more, \
+		 * as on a 386 (UPSTREAM.md) */ \
+		cpu->cc.src1 = y == 1 ? sext ## BIT(x) : 0; \
 		cpu->cc.dst = sext ## BIT(x >> y); \
 		cpu->cc.dst2 = (x >> (y - 1)) & 1; \
+		BYTE_SHIFT_16_24(BIT, y, x >> 7) \
 		cpu->cc.op = CC_SHR; \
 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
 		sa(a, cpu->cc.dst); \
@@ -1938,21 +2044,22 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 #define SHRw(...) SHR_helper(16, __VA_ARGS__)
 #define SHRd(...) SHR_helper(32, __VA_ARGS__)
 
+/* letni-pc: a 16-bit SHLD/SHRD shifts the 48 bits dst:src:src (SHRD:
+ * src:src:dst), so a count past 16 gives src rotated, as on a 386; the
+ * count's last step makes CF (UPSTREAM.md) */
 #define SHLD_helper(BIT, a, b, c, la, sa, lb, sb, lc, sc) \
 	int count = (lc(c)) & 0x1f; \
 	uword x = la(a); \
 	uword y = lb(b); \
 	if (count) { \
 		cpu->cc.src1 = sext ## BIT(x); \
-		if (BIT < count) {  /* undocumented */ \
-			uword z = x; x = y; y = z; \
-			count -= BIT; \
-		} \
-		cpu->cc.dst = sext ## BIT((x << count) | (y >> (BIT - count))); \
-		if (count == 1) { \
-			cpu->cc.dst2 = sext ## BIT(x); \
+		if (BIT == 16) { \
+			uint64_t t = ((uint64_t)(x & 0xffff) << 32) | ((uint64_t)(y & 0xffff) << 16) | (y & 0xffff); \
+			cpu->cc.dst = sext ## BIT((uword)(t >> (32 - count))); \
+			cpu->cc.dst2 = sext ## BIT((uword)(t >> (33 - count))); \
 		} else { \
-			cpu->cc.dst2 = sext ## BIT((x << (count - 1)) | (count == 1 ? 0 : (y >> (BIT - (count - 1))))); \
+			cpu->cc.dst = sext ## BIT((x << count) | (y >> (BIT - count))); \
+			cpu->cc.dst2 = count == 1 ? sext ## BIT(x) : sext ## BIT((x << (count - 1)) | (y >> (BIT - (count - 1)))); \
 		} \
 		cpu->cc.op = CC_SHLD; \
 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
@@ -1967,16 +2074,14 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 	uword x = la(a); \
 	uword y = lb(b); \
 	if (count) { \
-		if (BIT < count) {  /* undocumented */ \
-			uword z = x; x = y; y = z; \
-			count -= BIT; \
-		} \
 		cpu->cc.src1 = sext ## BIT(x); \
-		cpu->cc.dst = sext ## BIT((x >> count) | (y << (BIT - count))); \
-		if (count == 1) { \
-			cpu->cc.dst2 = sext ## BIT(x); \
+		if (BIT == 16) { \
+			uint64_t t = ((uint64_t)(y & 0xffff) << 32) | ((uint64_t)(y & 0xffff) << 16) | (x & 0xffff); \
+			cpu->cc.dst = sext ## BIT((uword)(t >> count)); \
+			cpu->cc.dst2 = sext ## BIT((uword)(t >> (count - 1))); \
 		} else { \
-			cpu->cc.dst2 = sext ## BIT((x >> (count - 1)) | (y << (BIT - (count - 1)))); \
+			cpu->cc.dst = sext ## BIT((x >> count) | (y << (BIT - count))); \
+			cpu->cc.dst2 = count == 1 ? sext ## BIT(x) : sext ## BIT((x >> (count - 1)) | (y << (BIT - (count - 1)))); \
 		} \
 		cpu->cc.op = CC_SHRD; \
 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
@@ -2375,6 +2480,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 			uword newip = laddr32(&meml1); \
 			/* cs */ TRY(translate32(cpu, &meml2, 1, SEG_SS, (sp + 4) & sp_mask)); \
 			int newcs = laddr32(&meml2); \
+			if (newip > 0xffff) THROW(EX_GP, 0); /* letni-pc: CS limit (UPSTREAM.md) */ \
 			TRY(set_seg(cpu, SEG_CS, newcs)); \
 			set_sp(sp + 8 + li(i), sp_mask); \
 			cpu->next_ip = newip; \
@@ -2609,6 +2715,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	TRY(translate ## BIT(cpu, &meml1, 1, SEG_SS, (sp + BYTE * 0) & sp_mask)); \
 	TRY(translate ## BIT(cpu, &meml2, 1, SEG_SS, (sp + BYTE * 1) & sp_mask)); \
 	TRY(translate ## BIT(cpu, &meml3, 1, SEG_SS, (sp + BYTE * 2) & sp_mask)); \
+	OptAddr meml8; \
+	TRY(translate ## BIT(cpu, &meml8, 1, SEG_SS, (sp + BYTE * 3) & sp_mask)); \
 	TRY(translate ## BIT(cpu, &meml4, 1, SEG_SS, (sp + BYTE * 4) & sp_mask)); \
 	TRY(translate ## BIT(cpu, &meml5, 1, SEG_SS, (sp + BYTE * 5) & sp_mask)); \
 	TRY(translate ## BIT(cpu, &meml6, 1, SEG_SS, (sp + BYTE * 6) & sp_mask)); \
@@ -2620,7 +2728,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	sreg ## BIT(2, laddr ## BIT(&meml5)); \
 	sreg ## BIT(1, laddr ## BIT(&meml6)); \
 	sreg ## BIT(0, laddr ## BIT(&meml7)); \
-	set_sp(sp + BYTE * 8, sp_mask);
+	set_sp(sp + BYTE * 8, sp_mask); \
+	/* letni-pc: on a 16-bit stack the 386's POPAD takes ESP's top half \
+	 * from the ESP it pops, as SingleStepTests' 386 shows (UPSTREAM.md) */ \
+	if (BIT == 32 && sp_mask == 0xffff) { \
+		sreg32(4, (laddr32(&meml8) & 0xffff0000) | lreg16(4)); \
+	}
 #define POPA() if (opsz16) { POPA_helper(16, 2) } else { POPA_helper(32, 4) }
 
 // string operations
@@ -2655,6 +2768,34 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	sreg ## ABIT(6, lreg ## ABIT(6) + dir); \
 	sreg ## ABIT(7, lreg ## ABIT(7) + dir);
 
+/* letni-pc: how many elements a REP fast path may move from off before
+ * the offset wraps (16-bit addresses) or leaves the segment's limit; the
+ * next one then takes the checked path, which wraps or faults as a 386
+ * does (UPSTREAM.md) */
+static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
+{
+	uword size = dir > 0 ? (uword)dir : (uword)-dir;
+	if ((cpu->seg[seg].flags & 0xc) == 0x4) {
+		return 1; /* expand-down: one at a time */
+	}
+	if (dir < 0) {
+		return off / size + 1;
+	}
+	uword end = cpu->seg[seg].limit;
+	if (a16 && end > 0xffff) {
+		end = 0xffff;
+	}
+	if (off > end || end - off < size - 1) {
+		return 1;
+	}
+	return (end - off - (size - 1)) / size + 1;
+}
+
+#define STR_ROOM(seg, reg, ABIT) { \
+		uword room = str_room(cpu, seg, lreg ## ABIT(reg), ABIT == 16, dir); \
+		if (room < count) count = room; \
+	}
+
 #define xdir8 int dir = (cpu->flags & DF) ? -1 : 1;
 #define xdir16 int dir = (cpu->flags & DF) ? -2 : 2;
 #define xdir32 int dir = (cpu->flags & DF) ? -4 : 4;
@@ -2678,6 +2819,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		else countd = 1 + (memld.addr1 & 4095) / (BIT / 8); \
 		if (countd < count) \
 			count = countd; \
+		STR_ROOM(SEG_ES, 7, ABIT) \
 		for (uword i = 0; i <= count - 1; i++) { \
 			saddr ## BIT(&memld, ax); \
 			memld.addr1 += dir; \
@@ -2787,6 +2929,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 			count = counts; \
 		if (countd < count) \
 			count = countd; \
+		STR_ROOM(curr_seg, 6, ABIT) \
+		STR_ROOM(SEG_ES, 7, ABIT) \
 		if (cpu->cb.iomem_write_string && in_iomem(memld.addr1) && \
 		    dir > 0  && in_iomem(memld.addr1 + count - 1) && \
 		    (memls.addr1 | 4095) <= cpu->phys_mem_last && \
@@ -2897,6 +3041,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		else countd = 1 + (memld.addr1 & 4095) / (BIT / 8); \
 		if (countd < count) \
 			count = countd; \
+		STR_ROOM(SEG_ES, 7, ABIT) \
 		if (cpu->cb.io_read_string && dir > 0 && \
 		    (memld.addr1 | 4095) <= cpu->phys_mem_last && \
 		    !in_iomem(memld.addr1) && !in_iomem(memld.addr1 | 4095)) { \
@@ -2928,7 +3073,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	if (rep == 0) { \
 		if (adsz16) { indxstdi(BIT, 16) } else { indxstdi(BIT, 32) } \
 	} else { \
-		if (rep != 1) THROW0(EX_UD); \
+		/* letni-pc: REPNE repeats string I/O as REP does (UPSTREAM.md) */ \
 		if (adsz16) { INS_helper2(BIT, 16) } else { INS_helper2(BIT, 32) } \
 	}
 
@@ -2960,6 +3105,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		else counts = 1 + (memls.addr1 & 4095) / (BIT / 8); \
 		if (counts < count) \
 			count = counts; \
+		STR_ROOM(curr_seg, 6, ABIT) \
 		if (cpu->cb.io_write_string && dir > 0 && \
 		    (memls.addr1 | 4095) <= cpu->phys_mem_last && \
 		    !in_iomem(memls.addr1) && !in_iomem(memls.addr1 | 4095)) { \
@@ -2992,7 +3138,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	if (rep == 0) { \
 		if (adsz16) { ldsioutdx(BIT, 16) } else { ldsioutdx(BIT, 32) } \
 	} else { \
-		if (rep != 1) THROW0(EX_UD); \
+		/* letni-pc: REPNE repeats string I/O as REP does (UPSTREAM.md) */ \
 		if (adsz16) { \
 			OUTS_helper2(BIT, 16) \
 		} else { \
@@ -3082,6 +3228,10 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	sword d = sext32(li(i)); \
 	JCC_common(d)
 
+/* letni-pc: a near transfer past CS's limit raises #GP before anything
+ * changes (UPSTREAM.md) */
+#define CHECK_IP(nip) if (unlikely((nip) > cpu->seg[SEG_CS].limit)) THROW(EX_GP, 0)
+
 #define JMPb(i, li, _) \
 	sword d = sext8(li(i)); \
 	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
@@ -3098,7 +3248,9 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	cpu->next_ip = li(i);
 
 #define JMPABSd(i, li, _) \
-	cpu->next_ip = li(i);
+	uword nip = li(i); \
+	CHECK_IP(nip); \
+	cpu->next_ip = nip;
 
 #define JMPFAR(addr, seg) \
 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
@@ -3157,6 +3309,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 
 #define CALLABSd(i, li, _) \
 	uword nip = li(i); \
+	CHECK_IP(nip); \
 	uword sp = lreg32(4); \
 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
 	set_sp(sp - 4, sp_mask); \
@@ -3167,70 +3320,68 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	if (opsz16) { \
 		uword sp = lreg32(4); \
 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+		uword nip = laddr16(&meml); \
+		CHECK_IP(nip); \
 		set_sp(sp + 2 + li(i), sp_mask); \
-		cpu->next_ip = laddr16(&meml); \
+		cpu->next_ip = nip; \
 	} else { \
 		uword sp = lreg32(4); \
 		TRY(translate32(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+		uword nip = laddr32(&meml); \
+		CHECK_IP(nip); \
 		set_sp(sp + 4 + li(i), sp_mask); \
-		cpu->next_ip = laddr32(&meml); \
+		cpu->next_ip = nip; \
 	}
 
 #define RET() RETw(0, limm, 0)
 
+/* letni-pc: rewritten as Intel's ENTER (UPSTREAM.md): the nested frames
+ * are copied from [BP - n] and the frame pointer pushed last; registers
+ * change only once every access has succeeded. */
 static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 			 int level, int allocsz)
 {
 	assert(level != 0);
-	uword temp;
-	OptAddr meml1;
-
+	OptAddr meml1, meml2;
+	uword sz = opsz16 ? 2 : 4;
 	uword sp = lreg32(4);
-	if (opsz16) {
-		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
-		set_sp(sp - 2, sp_mask);
-		saddr16(&meml1, lreg16(5));
-		temp = lreg16(4);
-	} else {
-		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
-		set_sp(sp - 4, sp_mask);
-		saddr32(&meml1, lreg32(5));
-		temp = lreg32(4);
-	}
+	uword bp = lreg32(5);
 
-	for (int i = 0; i < level - 1; i++) {
+	sp -= sz;
+	if (opsz16) {
+		TRY(translate16(cpu, &meml1, 2, SEG_SS, sp & sp_mask));
+		saddr16(&meml1, bp);
+	} else {
+		TRY(translate32(cpu, &meml1, 2, SEG_SS, sp & sp_mask));
+		saddr32(&meml1, bp);
+	}
+	uword frame = sp & sp_mask;
+
+	for (int i = 1; i < level; i++) {
+		bp = ((bp - sz) & sp_mask) | (bp & ~sp_mask);
+		sp -= sz;
 		if (opsz16) {
-			if (sp_mask == 0xffff) {
-				sreg16(5, lreg16(5) - 2);
-			} else {
-				sreg32(5, lreg32(5) - 2);
-			}
-			TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
-			set_sp(sp - 2, sp_mask);
-			saddr16(&meml1, lreg16(5));
+			TRY(translate16(cpu, &meml2, 1, SEG_SS, bp & sp_mask));
+			TRY(translate16(cpu, &meml1, 2, SEG_SS, sp & sp_mask));
+			saddr16(&meml1, laddr16(&meml2));
 		} else {
-			if (sp_mask == 0xffff) {
-				sreg16(5, lreg16(5) - 4);
-			} else {
-				sreg32(5, lreg32(5) - 4);
-			}
-			TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
-			set_sp(sp - 4, sp_mask);
-			saddr32(&meml1, lreg32(5));
+			TRY(translate32(cpu, &meml2, 1, SEG_SS, bp & sp_mask));
+			TRY(translate32(cpu, &meml1, 2, SEG_SS, sp & sp_mask));
+			saddr32(&meml1, laddr32(&meml2));
 		}
 	}
 
+	sp -= sz;
 	if (opsz16) {
-		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
-		set_sp(sp - 2 - allocsz, sp_mask);
-		saddr16(&meml1, temp);
-		sreg16(5, temp);
+		TRY(translate16(cpu, &meml1, 2, SEG_SS, sp & sp_mask));
+		saddr16(&meml1, frame);
+		sreg16(5, frame);
 	} else {
-		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
-		set_sp(sp - 4 - allocsz, sp_mask);
-		saddr32(&meml1, temp);
-		sreg32(5, temp);
+		TRY(translate32(cpu, &meml1, 2, SEG_SS, sp & sp_mask));
+		saddr32(&meml1, frame);
+		sreg32(5, frame);
 	}
+	set_sp(sp - allocsz, sp_mask);
 	return true;
 }
 
@@ -3485,7 +3636,16 @@ noinline static void __AAM_helper(CPUI386 *cpu, u8 i)
 	cpu->cc.dst = sext8(res); \
 	cpu->cc.mask = ZF | SF | PF;
 }
-#define AAM(i, li, _) if (li(i) == 0) THROW0(EX_DE); __AAM_helper(cpu, li(i));
+/* letni-pc: AAM 0 clears OF, SF, ZF, AF and CF and sets PF before #DE, as on
+ * a 386 (SingleStepTests; UPSTREAM.md) */
+#define AAM(i, li, _) \
+	if (li(i) == 0) { \
+		refresh_flags(cpu); \
+		cpu->cc.mask = 0; \
+		cpu->flags = (cpu->flags & ~(OF | SF | ZF | AF | CF)) | PF; \
+		THROW0(EX_DE); \
+	} \
+	__AAM_helper(cpu, li(i));
 
 #define SALC() \
 	if (get_CF(cpu)) sreg8(0, 0xff); else sreg8(0, 0x00);
@@ -4028,7 +4188,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 		HANDLE_PREFIX(0x67, adsz16 = !code16)
 		HANDLE_PREFIX(0xf3, rep = 1) // REP
 		HANDLE_PREFIX(0xf2, rep = 2) // REPNE
-		HANDLE_PREFIX(0xf0, /*lock = true*/)
+		HANDLE_PREFIX(0xf0, if (!lock_allowed(cpu)) THROW0(EX_UD))
 #undef HANDLE_PREFIX
 		break;
 	}
@@ -4084,7 +4244,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 		HANDLE_PREFIX(67, adsz16 = !code16)
 		HANDLE_PREFIX(f3, rep = 1) // REP
 		HANDLE_PREFIX(f2, rep = 2) // REPNE
-		HANDLE_PREFIX(f0, /*lock = true*/)
+		HANDLE_PREFIX(f0, if (!lock_allowed(cpu)) THROW0(EX_UD))
 #undef HANDLE_PREFIX
 #endif
 	eswitch(b1) {
@@ -5005,6 +5165,7 @@ noinline static bool __IRETD_real_mode_helper(CPUI386 *cpu)
 	int newcs = laddr32(&meml2) & 0xffff;
 	/* flags */ TRY(translate32(cpu, &meml3, 1, SEG_SS, (sp + 8) & sp_mask));
 	uword newflags = laddr32(&meml3);
+	if (newip > 0xffff) THROW(EX_GP, 0); /* letni-pc: CS limit (UPSTREAM.md) */
 	uword oldflags = cpu->flags;
 	if (cpu->flags & VM) cpu->flags = (newflags & ~(IOPL | VM | 0x180000)) | (cpu->flags & (IOPL | VM | 0x180000));
 	else cpu->flags = (newflags & 0x257fd5) | (cpu->flags & 0x1a0000);
@@ -5241,11 +5402,9 @@ void cpui386_reset(CPUI386 *cpu)
 	for (int i = 0; i < 8; i++) {
 		cpu->seg[i].sel = 0;
 		cpu->seg[i].base = 0;
-		cpu->seg[i].limit = 0;
+		cpu->seg[i].limit = 0xffff; /* letni-pc: as a 386 (UPSTREAM.md) */
 		cpu->seg[i].flags = 0;
 	}
-	cpu->seg[2].flags = (1 << 22);
-	cpu->seg[1].flags = (1 << 22);
 
 	cpu->ip = 0xfff0;
 	cpu->next_ip = cpu->ip;
@@ -5394,8 +5553,9 @@ void cpui386_set_state(CPUI386 *cpu, CPUI386_State *state)
 		cpu->seg[i].sel = state->seg[i];
 		// XXX
 		cpu->seg[i].base = 0;
-		cpu->seg[i].limit = 0xffffffff;
-		cpu->seg[i].flags = SEG_D_BIT;
+		/* letni-pc: real-mode limits in real mode (UPSTREAM.md) */
+		cpu->seg[i].limit = state->cr0 & 1 ? 0xffffffff : 0xffff;
+		cpu->seg[i].flags = state->cr0 & 1 ? SEG_D_BIT : 0;
 	}
 	cpu->code16 = false;
 	cpu->sp_mask = 0xffffffff;

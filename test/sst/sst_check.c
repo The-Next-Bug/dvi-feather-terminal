@@ -176,6 +176,11 @@ sst_result_t sst_run_test(const moo_test *t, uint32_t flags_mask) {
 			*p = t->initial.regs.value[i];
 		}
 	}
+	// The 386EX's states show EFLAGS bits 18-31 set; a 386 has none of
+	// them (PUSHFD pushes them clear), so they are not loaded.
+	if (is32) {
+		s.flags &= 0x0003ffff;
+	}
 	poke_state(&t->initial, wrap);
 	cpui386_set_state(cpu, &s);
 	// Real-mode segments: base selector x 16, CS 16-bit code, SS 16-bit.

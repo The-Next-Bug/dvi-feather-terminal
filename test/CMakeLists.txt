@@ -352,6 +352,19 @@ add_executable(test_cpu test_cpu.c machine_host.c diskio_ram.c)
 dvt_rebuild(test_cpu dvt_common dvt_clock dvt_sound dvt_runner dvt_machine dvt_disks)
 target_compile_options(test_cpu PRIVATE -O2 -Wall -Wextra -Werror)
 target_link_libraries(test_cpu cpu_vendored)
+# pc_bench: letni-pc's machine booting a disk image, optimized and without
+# the sanitizers, for the CPU's speed (built, never run by ctest: see
+# docs/guide/src/hacking/tests.md).
+add_library(pc_bench_vendored STATIC)
+dvt_rebuild(pc_bench_vendored dvt_tiny386 fatfs)
+target_compile_options(pc_bench_vendored PRIVATE -O2 -w)
+add_executable(pc_bench pc_bench.c diskio_ram.c)
+dvt_rebuild(pc_bench dvt_common dvt_clock dvt_gfx dvt_input dvt_screen dvt_runner dvt_disks dvt_pc)
+target_compile_options(pc_bench PRIVATE -O2 -Wall -Wextra -Werror)
+target_compile_definitions(pc_bench PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
+target_link_libraries(pc_bench pc_bench_vendored)
+add_dependencies(pc_bench pc_seabios)
+
 if(CPU_TESTS)
   add_test(NAME cpu COMMAND test_cpu)
   set_tests_properties(cpu PROPERTIES TIMEOUT 3600)

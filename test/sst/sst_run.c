@@ -1,7 +1,8 @@
 // sst_run [-v N] [-c CSV] [-p PASSES] FILE.MOO.gz...: SingleStepTests
 // files on Tiny386's core (sst_check.c); a line per file, "NAME PASS RUN",
 // for scripts/sst.sh to set against test/sst/baseline-*.txt.
-//   -v N    show the first N failures of each file
+//   -v N    show the first N failures of each file (SST_DUMP=1: with
+//           their registers)
 //   -c CSV  the 386 suite's 80386.csv: its undefined flags (f_umask)
 //   -p F    append "NAME i j ..." to F: the passing tests' places in the
 //           file, from which test/sst/sst_subset.py picks the subset
@@ -111,6 +112,20 @@ static int run_file(const char *path, FILE *passes) {
 			fprintf(stderr, "  FAIL %s #%ld %.*s [", base, run, (int)t.name.size, (const char *)t.name.data);
 			for (size_t b = 0; b < t.bytes.size; ++b) {
 				fprintf(stderr, "%02X", t.bytes.data[b]);
+			}
+			if (getenv("SST_DUMP")) {
+				// The test's registers: initial, then final.
+				for (unsigned i = 0; i < moo_register_count(rd.header.cpu); ++i) {
+					if (moo_has_register(&t.initial.regs, i)) {
+						fprintf(stderr, "    %-6s %08X -> %08X\n", sst_reg_name(rd.header.cpu, (int)i),
+							(unsigned)t.initial.regs.value[i], (unsigned)moo_final_register(&t, i));
+					}
+				}
+				for (uint32_t k = 0; k < t.initial.ram_count; ++k) {
+					moo_ram_entry e;
+					moo_ram_at(&t.initial, k, &e);
+					fprintf(stderr, "    ram %06X %02X\n", (unsigned)e.address, (unsigned)e.value);
+				}
 			}
 			if (r.reg == SST_RAM_REG) {
 				fprintf(stderr, "] ram %06X got %02X want %02X\n", (unsigned)r.addr, (unsigned)r.got, (unsigned)r.want);

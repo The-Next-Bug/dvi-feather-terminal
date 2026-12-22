@@ -43,7 +43,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `gen_memory` | the guide's [memory figures](memory.md#each-boards-figures) (`docs/guide/gen/gen_memory.py`): right out of a build, none out of a missing or old one |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep; `tools/trs80basic.py`: each change it makes, and what it refuses |
 | `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, Ctrl+Alt+Del's reboot; FreeDOS when `PC_FREEDOS_IMG` names its image |
-| `sst` | letni-pc's CPU (Tiny386's core) on a subset of the [SingleStepTests](#the-singlesteptests): 8,728 tests from every opcode file of the 8086, 286 and 386 suites, each one the core passed when the subset was made |
+| `sst` | letni-pc's CPU (Tiny386's core) on a subset of the [SingleStepTests](#the-singlesteptests): 8,732 tests from every opcode file of the 8086, 286 and 386 suites, each one the core passed when the subset was made |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
 `CPU_TESTS=1 scripts/test.sh` also runs the Z80 exercisers (EXZ80DOC,
@@ -78,12 +78,32 @@ directories; `sst_run` runs them (it needs zlib's headers; about a minute
 and a half). Each file's passes are set against
 `test/sst/baseline-SUITE.txt`: fewer is a regression and fails, more is
 reported, and `scripts/sst.sh baseline` then takes the new counts. The
-core passes 87.4% of the 8086's (it is a 386: an 8086 mode is for later),
-98.5% of the 286's and 88.8% of the 386's; `docs/ideas/x86.md` says what it
-fails. Without the suites, `test_sst` still runs a few of the passing tests
+CPU is a 386, and the 386's suite is the one that counts: it passes 99.98%
+of it (`lib/tiny386/UPSTREAM.md` says what it still fails). The 8086's
+(85.6%) and the 286's (97.5%) are a rough guide only: where a 386 does
+otherwise (#GP for a word at offset FFFF, #UD for a LOCK it refuses) the
+baselines take the 386's way, until there are other CPU models.
+`SST_DUMP=1 build/test/sst_run -v N FILE` shows the first N failures of a
+file with each test's registers and memory. Without the suites, `test_sst` still runs a few of the passing tests
 of each file, from the repository, with every `scripts/test.sh`, in
 seconds. Remake the subset after a change to the core that the baselines
 take.
+
+### The CPU's speed
+
+`pc_bench` boots a disk image on letni-pc's machine, optimized and without
+the sanitizers, and prints the instructions run and the host's time for
+them. The machine's clock is its own, so the same image runs the same
+instructions on every host: compare the MIPS before and after a change to
+the CPU (the runs differ by a few percent).
+
+```sh
+unzip -p assets/pc/FD14-LiteUSB.zip FD14LITE.img > build/FREEDOS.IMG
+build/test/pc_bench build/FREEDOS.IMG 20   # 20 s of the machine's time: FreeDOS to its installer
+```
+
+The host is not the board: its speed is a guide to a change's cost, and the
+board's status line gives the real one.
 
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'

@@ -40,6 +40,39 @@ changes, each marked `letni-pc` where it is:
   host's results differ from the board's: SHL of a byte or word by more
   than its width (its CF: zeros shifted out), `1 << 31` in BTS/BTR/BTC,
   BSR shifting a signed value, the 16-bit IDIV's dividend.
+- Behavior a 386 has, as SingleStepTests' 386 suite shows (bd adn.13;
+  from 88.8% of its tests passed to 99.98%):
+  - segment limits are checked in every mode (upstream had the check
+    under `#if 0`): a real-mode word at FFFF or a 32-bit offset past it
+    raises #GP, or #SS on SS; expand-down segments take a slow path. A
+    reset leaves every limit at FFFF, and real mode keeps the limit and
+    attributes of DS, ES, FS and GS when they are loaded ("unreal mode");
+  - a near or far transfer past CS's limit (RET, RETF, IRETD, JMP and CALL
+    through a register or memory) raises #GP before anything changes;
+  - ENTER with a nesting level, rewritten as Intel's (it copied the wrong
+    frame pointers from a stale SP);
+  - BT/BTS/BTR/BTC: a register bit offset is signed and moves the address
+    in steps of the operand, wrapped as a 16-bit address; an immediate one
+    is masked and never moves it;
+  - LOCK raises #UD unless the instruction writes memory and may take it;
+  - C6/C7 and 8F with a reg field other than 0, and 8C/8E with segment
+    register 6 or 7, raise #UD before the address is worked out;
+  - REPNE repeats INS and OUTS as REP does (it raised #UD); the REP fast
+    paths stop where the offset wraps (16-bit addresses) or leaves the
+    segment, so the checked path wraps or faults there;
+  - flags: SHR clears OF for counts above 1; a byte shifted by 16 or 24
+    takes CF as for 8 and sets AF; ROL/ROR take OF from the result's top
+    bit when the count is a whole turn; RCL/RCR set OF when it is a whole
+    turn (17 or 9); AAM 0 clears OF, SF, ZF, AF and CF and sets PF before
+    #DE;
+  - a 16-bit SHLD/SHRD shifts the 48 bits dst:src:src (SHRD: src:src:dst),
+    so a count past 16 gives src rotated;
+  - POPAD on a 16-bit stack takes ESP's top half from the ESP it pops;
+  - a SIB byte with no index and a scale other than 0 scales the base.
+
+  Not done: an instruction that runs past CS's limit (its fetch is cached
+  by page and never checks), and the undocumented flags of BT and of
+  shifts by more than the width where the suite's mask does not hide them.
 - Added: `cpui386_waiting` (halted with nothing to wake it), `ide_reset_all`
   (the interfaces allocated again at a reset).
 - `CR0_PG` is unsigned (`1u << 31`); the build defines `I386_ALIGNED_ONLY`

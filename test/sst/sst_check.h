@@ -15,7 +15,7 @@
 
 #include "mooreader.h"
 
-#define SST_GEN 3        // the core as a 386 (Tiny386's cpu_gen)
+#define SST_GEN 3        // the core as a 386, the one CPU modeled (Tiny386's gen)
 #define SST_RAM_REG 31   // sst_result_t.reg for a memory mismatch
 
 typedef struct {
