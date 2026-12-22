@@ -48,12 +48,33 @@ PLATFORM_ROOTS = ('fwupdate_commit_image', 'core1_main', 'dma_irq', 'video_init'
 # program links the function: system_start (src/system, bd c0e.3.1) between
 # the clock change and XIP set up for it.
 PLATFORM_WINDOWS = (('system_start', 'video_init', 'nvflash_retime'),)
-# Cold code patterns of ld/ that may place nothing although the link took
-# the member (an archive member not taken is never an error): libc's
-# strstr is taken for the modem's code, then dropped by --gc-sections in
-# programs whose remaining callers are gone (keyview, letni-pc).
-OPTIONAL_COLD = ('*libg.a:libc_a-strstr.o',)
+# Cold code patterns of ld/ that may place nothing although code of the
+# member they name is in SRAM (none now: see the check below).
+OPTIONAL_COLD = ()
 FLASH_LO, FLASH_HI = 0x10000000, 0x11000000
+
+
+def note_section(line, section, in_sram):
+    """One line of the link map's memory map: adds the archive member of an
+    input section of .text or .rodata placed in SRAM to in_sram. An input
+    section is " .name 0xaddr 0xsize file", or its name alone on a line
+    and the rest on the next: returns that name, to be passed with the
+    next line, else None."""
+    m = re.match(r'^ (\.\S+)(?:\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+(\S.*))?$', line)
+    if m and m.group(2) is None:
+        return m.group(1)
+    n = re.match(r'^\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)\s+(\S.*)$', line)
+    if m:
+        section, addr, size, path = m.groups()
+    elif n and section:
+        addr, size, path = n.groups()
+    else:
+        return None
+    if section.startswith(('.text', '.rodata')) and int(size, 16) and 0x20000000 <= int(addr, 16) < 0x20082000:
+        a = re.match(r'^\S*?([^/\s(]+\.a)\(([^)]+)\)', path)
+        if a:
+            in_sram.add((a.group(1), a.group(2)))
+    return None
 # Flash addresses that code only compares against, never reads or calls.
 ADDRESS_ONLY = {
     '__unhandled_user_irq': 'hardware_irq checks a vector against the default handler',
@@ -172,13 +193,22 @@ def main():
     # the link took none of is no error: ld/ names the platform's
     # libraries, and a program uses only some of them, or only some of a
     # library's files (bd c0e.1.2, c0e.1.6). The map's first part lists
-    # every member taken, as "<path>/libX.a(member)".
+    # every member taken, as "<path>/libX.a(member)". Nor is one whose
+    # members left no .text or .rodata in SRAM: --gc-sections dropped all
+    # of it (a program linking the object for a function it never calls),
+    # or what is left is kept in SRAM on purpose (__not_in_flash_func's
+    # .time_critical sections).
     end, cold, pattern, in_cold, members = None, None, None, False, set()
+    in_map, section, in_sram = False, None, set()
     with open(f'{build}/{program}.elf.map') as f:
         for line in f:
             m = re.match(r'^\S*?([^/\s(]+\.a)\(([^)]+)\)', line)
             if m:
                 members.add((m.group(1), m.group(2)))
+            if line.startswith('Linker script and memory map'):
+                in_map = True
+            elif in_map:
+                section = note_section(line, section, in_sram)
             m = re.match(r'\s+0x([0-9a-f]+)\s+(?:PROVIDE \()?__flash_binary_end\b', line)
             if m:
                 end = int(m.group(1), 16)
@@ -199,6 +229,9 @@ def main():
         archive = re.match(r'^\*([^/:*]+\.a):(\S+)$', p)
         if archive and not any(a == archive.group(1) and fnmatch.fnmatchcase(m, archive.group(2))
                                for a, m in members):
+            continue
+        if archive and not any(a == archive.group(1) and fnmatch.fnmatchcase(m, archive.group(2))
+                               for a, m in in_sram):
             continue
         if not n and p not in OPTIONAL_COLD and p not in settings['optional-cold']:
             errors.append(f'cold code pattern {p} placed nothing (its code left in SRAM?)')
