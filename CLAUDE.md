@@ -58,6 +58,9 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
 
+**Git here (user, 2026-12-22), over the block above:** commit freely on a
+branch, push only when asked ("Git" below).
+
 ## Build & Test
 
 Everything installs under `.toolchain/` (git-ignored); there is no system
@@ -164,23 +167,21 @@ Rules that hold everywhere:
 - No paths outside the project in code, tests or scripts (user,
   2026-12-13); files that must not be published go in a directory git
   ignores, as `roms/`.
-- When writing C sources from a Python script, keep escapes such as `\r`,
-  `\n` and `\x1b` escaped (raw strings or a quoted heredoc); otherwise
-  they become raw control bytes. Check with
+- C written by a Python script keeps `\r`, `\n`, `\x1b` escaped (raw
+  strings or a quoted heredoc), not raw control bytes; check with
   `grep -lP '[\x00-\x08\x0b-\x1f]' src/* test/*`.
-- Git: work on a branch, merge to `main` with `git merge --no-ff`; commit
-  and push only when the user asks (they usually say "commit and push" /
-  "merge"). Chain git steps with `&&`. Remotes: `origin` (GitHub,
-  primary) and `gitlab` (a manual mirror: after pushing to origin, `git
-  push gitlab`). Tags `vX.Y.Z` make a GitHub release and publish the
-  guide to Pages; tags with a hyphen make a pre-release. CI is
+- Git: work on a branch; commit there regularly, unasked, once tests, a
+  build and lint pass (commits stay local). Push (`git push`, `bd dolt
+  push`), merge to `main` (`git merge --no-ff`) and tag only when asked.
+  Chain git steps with `&&`. Remotes: `origin` (GitHub, primary), then
+  `gitlab` (a manual mirror). Tags `vX.Y.Z` make a GitHub release and
+  publish the guide to Pages; with a hyphen, a pre-release. CI is
   `.github/workflows/ci.yml`; its status is not visible from here.
 - About once a release, before the tag, audit this file, `docs/agents/` and
   the guide against the code: stale facts, text repeated between them, and
   this file's length (under 200 lines) (user, 2026-12-19).
-- bd: the pre-commit hook re-exports `.beads/issues.jsonl` after `bd
-  close` in the same command; check `git status` after committing and
-  amend if needed before switching branches.
+- bd: the pre-commit hook re-exports `.beads/issues.jsonl` after `bd close`;
+  check `git status` after a commit, amend if needed before switching.
 
 ### User decisions to respect
 
@@ -190,9 +191,8 @@ Rules that hold everywhere:
   scrollback in PSRAM.
 - No raw TCP (JetDirect) printing; no `+++` at a print job's end
   (Zimodem treats it as data after a backlog).
-- CP/M 3 parts built from DRI's sources are ours to change: the build no
-  longer compares them with picosim's binaries (`dri3.py --compare` does,
-  by hand).
+- CP/M 3 parts built from DRI's sources are ours to change (no compare
+  with picosim's binaries but `dri3.py --compare`, by hand).
 - `WIFI_MODEM` needs PSRAM_BANKS: no SRAM to spare on the other boards.
 - keyview is not packaged; the release has the terminal's ZIP (with the
   guide and the source of everything) and the TRS-80's (its UF2s only; its
