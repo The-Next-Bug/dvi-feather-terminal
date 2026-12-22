@@ -85,7 +85,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   core 1 stops the output and waits while core 0 retunes PLL_SYS and
   renders everything again.
 - Clocks: clk_sys 384 MHz from PLL_USB (`BOARD_SYS_KHZ`, multiple of 48
-  MHz; the Feathers 336, as two hard-faulted at random at 400 MHz) at
+  MHz; the Feathers too since 2026-12-22, after 336: two hard-faulted at
+  random at 400 MHz) at
   1.30 V; PLL_SYS 440/400 MHz feeds only clk_hstx (5 x the pixel clock).
   The user prefers lower clocks over raising the voltage past 1.30 V.
 

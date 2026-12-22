@@ -1,0 +1,99 @@
+# Tiny386, vendored
+
+From [Tiny386](https://github.com/hchunhui/tiny386) by Chunhui He, commit
+10003c36b948662e5851cff5ca448aaeea78c207 (2026-12-20). `LICENSE` is its
+BSD-3-Clause license. The devices are Fabrice Bellard's from TinyEMU and
+QEMU (MIT, in each file's header), as Tiny386 has them.
+
+Only what letni-pc uses is here (bd adn.2):
+
+| File | What |
+|---|---|
+| `i386.c`, `i386.h`, `i386ins.def` | the CPU, 386 to 586 |
+| `i8259.c`, `i8259.h` | the two interrupt controllers |
+| `i8254.c`, `i8254.h` | the timer |
+| `i8042.c`, `i8042.h` | the keyboard controller, the keyboard and the mouse |
+| `ide.c`, `ide.h` | the IDE disks and CD drives |
+
+Upstream moves fast; this copy is ours now and is not kept in step. Our
+changes, each marked `letni-pc` where it is:
+
+- No malloc: the CPU, its TLB, the interrupt controllers, the timer, the
+  keyboard controller and its devices, the IDE interfaces and drives are
+  static (one of each; `IDE_IFS` interfaces).
+- `i386.c`: a halted CPU returns from `cpui386_step` at once (no `usleep`);
+  the machine waits. The time stamp counter is `cpui386_nticks()`, the
+  machine's (ns). `dolog` prints only with `I386_DOLOG`. `I386_SMALL_TLB`
+  halves the TLB (256 entries). IDIV of the most negative number by -1
+  raises #DE before dividing (it traps on an x86 host; on the M33 `sdiv`
+  does not).
+- `ide.c`, `ide.h`: the file, ESP32 SD card and CISO backends, CD changing
+  and the PIIX3 PCI function are gone; `BlockDevice` is in `ide.h`, and the
+  machine attaches its own with `ide_attach_bs` and `ide_attach_cd_bs`.
+- The timer and the keyboard controller read `get_uticks()`, the machine's
+  time in microseconds.
+- `cpu_abort` no longer calls `abort()`: it calls `cpui386_shutdown()`,
+  supplied by the machine (a PC resets), and halts the CPU.
+- `cpui386_get_state` reports `next_ip`, where the CPU goes on (after a
+  step `ip` is still the last instruction's).
+- Undefined behavior the SingleStepTests found under UBSan, which made a
+  host's results differ from the board's: SHL of a byte or word by more
+  than its width (its CF: zeros shifted out), `1 << 31` in BTS/BTR/BTC,
+  BSR shifting a signed value, the 16-bit IDIV's dividend.
+- Behavior a 386 has, as SingleStepTests' 386 suite shows (bd adn.13;
+  from 88.8% of its tests passed to 99.98%):
+  - segment limits are checked in every mode (upstream had the check
+    under `#if 0`): a real-mode word at FFFF or a 32-bit offset past it
+    raises #GP, or #SS on SS; expand-down segments take a slow path. A
+    reset leaves every limit at FFFF, and real mode keeps the limit and
+    attributes of DS, ES, FS and GS when they are loaded ("unreal mode");
+  - a near or far transfer past CS's limit (RET, RETF, IRETD, JMP and CALL
+    through a register or memory) raises #GP before anything changes;
+  - ENTER with a nesting level, rewritten as Intel's (it copied the wrong
+    frame pointers from a stale SP);
+  - BT/BTS/BTR/BTC: a register bit offset is signed and moves the address
+    in steps of the operand, wrapped as a 16-bit address; an immediate one
+    is masked and never moves it;
+  - LOCK raises #UD unless the instruction writes memory and may take it;
+  - C6/C7 and 8F with a reg field other than 0, and 8C/8E with segment
+    register 6 or 7, raise #UD before the address is worked out;
+  - REPNE repeats INS and OUTS as REP does (it raised #UD); the REP fast
+    paths stop where the offset wraps (16-bit addresses) or leaves the
+    segment, so the checked path wraps or faults there;
+  - flags: SHR clears OF for counts above 1; a byte shifted by 16 or 24
+    takes CF as for 8 and sets AF; ROL/ROR take OF from the result's top
+    bit when the count is a whole turn; RCL/RCR set OF when it is a whole
+    turn (17 or 9); AAM 0 clears OF, SF, ZF, AF and CF and sets PF before
+    #DE;
+  - a 16-bit SHLD/SHRD shifts the 48 bits dst:src:src (SHRD: src:src:dst),
+    so a count past 16 gives src rotated;
+  - POPAD on a 16-bit stack takes ESP's top half from the ESP it pops;
+  - a SIB byte with no index and a scale other than 0 scales the base.
+
+  - instructions a later generation added raise #UD below it (G4, G5,
+    G6 in `i386ins.def`): on the 386, CPUID, BSWAP, XADD, CMPXCHG,
+    INVD/WBINVD, INVLPG; RDTSC, RDMSR/WRMSR, CMPXCHG8B on the 486; CMOV,
+    SYSENTER/SYSEXIT and the hint NOPs before the 686. letni-pc runs the
+    core as a 386 (gen 3).
+
+  Not done: an instruction that runs past CS's limit (its fetch is cached
+  by page and never checks), and the undocumented flags of BT and of
+  shifts by more than the width where the suite's mask does not hide them.
+- Added: `cpui386_waiting` (halted with nothing to wake it), `ide_reset_all`
+  (the interfaces allocated again at a reset).
+- `CR0_PG` is unsigned (`1u << 31`); the build defines `I386_ALIGNED_ONLY`
+  (packed-struct loads, not undefined casts). The keyboard controller's two
+  messages on stderr only with `DEBUG_KBD`.
+- Speed on the M33 (bd adn.13; `test/pcbench` on the board), where code
+  runs from SRAM with no cache, so calls and taken branches cost dearly:
+  - `noinline` was defined empty off the ESP32, which also emptied every
+    `__attribute__((noinline))`: it is the attribute again;
+  - `translate` takes the common case (inside the limit, a limit not 0,
+    paging off) in few registers (`translate_fast`) and calls
+    `translate_slow` for the rest; it stays a call at its ~400 sites;
+  - `ea_translate`: a memory operand's ModRM/SIB decoding and translation
+    in one call, for `E_helper` and `EG_helper`; the `__GE_helper`s do both
+    inline;
+  - `fetch8`'s fast path is inline everywhere (`fetch8_slow` the rest);
+  - the gate-type message in `pmcall` goes through `dolog`: its `fprintf`
+    pulled newlib's stdio and float formatting into the firmware.

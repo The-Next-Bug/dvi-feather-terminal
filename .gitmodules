@@ -14,3 +14,6 @@
 [submodule "lib/trs80-diagnosticrom"]
 	path = lib/trs80-diagnosticrom
 	url = https://github.com/misterblack1/trs80-diagnosticrom.git
+[submodule "lib/seabios"]
+	path = lib/seabios
+	url = https://github.com/coreboot/seabios.git

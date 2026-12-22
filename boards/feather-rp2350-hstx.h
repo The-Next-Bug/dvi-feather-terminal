@@ -27,12 +27,10 @@
 
 // --- Video mode ---
 //
-// clk_sys at 336 MHz instead of 384, at either resolution: at 400 MHz (and
-// 1.3 V) two Feathers crashed at random, with or without PSRAM, where the
-// Pico 2 and Frankless do not (bd 1ls.19.8): likely the core supply's
-// parts under that load; they were stable at 354. The headers that
-// include this one inherit it.
-#define BOARD_SYS_KHZ 336000
+// clk_sys at 384 MHz, the default, as the Pico 2 and Frankless. At 400 MHz
+// (and 1.3 V) two Feathers crashed at random (bd 1ls.19.8), and they ran at
+// 336 until 2026-12-22, when 384 proved stable on the PSRAM Adalogger and
+// visibly faster. A board that needs less defines BOARD_SYS_KHZ.
 
 // --- Terminal UART ---
 //

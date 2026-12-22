@@ -70,10 +70,18 @@ const drives_geometry_t *drives_geometry(drives_format_t f) {
 	return f > DRIVES_NONE && f <= config->formats ? &config->geometry[f - 1] : NULL;
 }
 
-// The format of an image of size bytes, DRIVES_NONE if none.
+// The format of an image of size bytes, DRIVES_NONE if none: one of that
+// size, else one taking any size that this one is (a whole number of its
+// sectors, its least size at least).
 static drives_format_t format_of_size(FSIZE_t size) {
 	for (drives_format_t f = 1; f <= config->formats; ++f) {
 		if (drives_geometry(f)->size == size) {
+			return f;
+		}
+	}
+	for (drives_format_t f = 1; f <= config->formats; ++f) {
+		const drives_geometry_t *g = drives_geometry(f);
+		if (g->any_size && size >= g->size && size % g->sector_size == 0) { // FAT32: under 4 GB
 			return f;
 		}
 	}
@@ -148,7 +156,7 @@ drives_format_t drives_format_fit(size_t size) {
 	drives_format_t best = DRIVES_NONE;
 	for (drives_format_t f = 1; f <= config->formats; ++f) {
 		uint32_t n = drives_geometry(f)->size;
-		if (n <= size && (!best || n > drives_geometry(best)->size)) {
+		if (!drives_geometry(f)->any_size && n <= size && (!best || n > drives_geometry(best)->size)) {
 			best = f;
 		}
 	}
@@ -198,6 +206,9 @@ static void map_clusters(unsigned d) {
 static void mounted(unsigned d, const char *upper, drives_format_t f, uint8_t *ram) {
 	drive_t *v = &drives_table[d];
 	v->geometry = drives_geometry(f);
+	v->sectors = !v->geometry ? 0
+		: ram || !v->geometry->any_size ? v->geometry->size / v->geometry->sector_size
+		: (uint32_t)(f_size(&v->file) / v->geometry->sector_size);
 	v->ram = ram;
 	v->format = f;
 	v->dirty = false;

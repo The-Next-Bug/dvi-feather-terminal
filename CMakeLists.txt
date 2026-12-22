@@ -59,7 +59,7 @@ option(COPY_TO_RAM "Run the whole program from SRAM instead of flash" ON)
 # 1024x600 disturbs 2.4 GHz WiFi, bd n0u) or 1024x600, both at 60 Hz. Only the default: the Display
 # setting picks the mode at boot (bd cpx.6). Empty: the board header's,
 # pico_board_cmake_set(BOARD_DVI_MODE, ...), else 800x600. clk_sys is the
-# board's BOARD_SYS_KHZ in both (384 MHz; the Feathers 336).
+# board's BOARD_SYS_KHZ in both (384 MHz).
 set(DVI_MODE "" CACHE STRING "Default DVI mode (the Display setting's): empty the board's (else 800x600), 800x600 or 1024x600")
 set_property(CACHE DVI_MODE PROPERTY STRINGS "" 1024x600 800x600)
 # HSTX_MODE (0-3, until v0.10.0) is gone: its 800x600 fallbacks with lower
@@ -200,4 +200,5 @@ add_subdirectory(apps/keyview)
 add_subdirectory(apps/gfxtest)
 add_subdirectory(apps/demobox)
 add_subdirectory(apps/trs80)
+add_subdirectory(apps/letni-pc)
 dvt_programs_written()

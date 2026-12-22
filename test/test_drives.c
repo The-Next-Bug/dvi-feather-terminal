@@ -294,6 +294,63 @@ static void test_pc(void) {
 	CHECK_EQ(drives_mount(0, "DOS"), DRIVES_NOT_FOUND); // /PC's, not /TRS80's
 }
 
+// letni-pc's (bd adn.4): a format of any size, after the exact ones; its
+// sectors by number (LBA), the image's own size telling how many.
+static void test_any_size(void) {
+	static const drives_geometry_t geometry[] = {
+		DRIVES_GEOMETRY("360 KB", "360", 40, 2, 9, 512, 1, true),
+		{.name = "hard disk", .short_name = "HD", .tracks = 2, .sides = 16, .sectors = 63, .sector_size = 512,
+			.first_sector = 1, .size = 2u * 16 * 63 * 512, .any_size = true},
+	};
+	static const drives_slot_t slots[] = {
+		{"A", DRIVES_TAKES(1), .unit = 0x00},
+		{"C", DRIVES_TAKES(2), .unit = 0x80, .fixed = true},
+	};
+	static const drives_config_t config = {.dir = "/LETNIPC", .ext = "IMG", .drives = 2, .formats = 2,
+		.geometry = geometry, .slots = slots};
+	card();
+	drives_init(&config);
+	CHECK(drives_make_dir());
+	// 3000 sectors (not a size the table has), 1 MB less a sector (too
+	// small), and one not a whole number of sectors.
+	const struct {
+		const char *path;
+		uint32_t bytes;
+	} images[] = {{"/LETNIPC/BIG.IMG", 3000u * 512}, {"/LETNIPC/SMALL.IMG", 2u * 16 * 63 * 512 - 512},
+		{"/LETNIPC/ODD.IMG", 3000u * 512 + 1}};
+	for (unsigned i = 0; i < 3; ++i) {
+		FIL f;
+		CHECK_EQ(f_open(&f, images[i].path, FA_WRITE | FA_CREATE_NEW), FR_OK);
+		CHECK_EQ(f_lseek(&f, images[i].bytes), FR_OK);
+		CHECK_EQ(f_close(&f), FR_OK);
+	}
+	CHECK_EQ(drives_mount(1, "SMALL"), DRIVES_BAD_IMAGE);
+	CHECK_EQ(drives_mount(1, "ODD"), DRIVES_BAD_IMAGE);
+	CHECK_EQ(drives_mount(0, "BIG"), DRIVES_WRONG_KIND);
+	CHECK_EQ(drives_mount(1, "BIG"), DRIVES_OK);
+	CHECK_EQ(drives_format(1), 2);
+	CHECK_EQ(drives_sectors(1), 3000);
+	CHECK_EQ(drives_sectors(0), 0);
+	CHECK_EQ(drives_format_fit(10000000), 1); // never offered for a RAM disk
+	uint8_t buf[512], back[512];
+	fill(buf, sizeof buf, 3);
+	CHECK_EQ(drives_write_lba(1, 2999, buf), DRIVES_ST_OK);
+	CHECK_EQ(drives_write_lba(1, 3000, buf), DRIVES_ST_SECTOR);
+	CHECK_EQ(drives_read_lba(1, 3000, back), DRIVES_ST_SECTOR);
+	CHECK_EQ(drives_read_lba(0, 0, back), DRIVES_ST_NO_DISK);
+	memset(back, 0, sizeof back);
+	CHECK_EQ(drives_read_lba(1, 2999, back), DRIVES_ST_OK);
+	CHECK(memcmp(buf, back, sizeof buf) == 0);
+	drives_unmount_all();
+	FIL f;
+	CHECK_EQ(f_open(&f, "/LETNIPC/BIG.IMG", FA_READ), FR_OK);
+	CHECK_EQ(f_lseek(&f, 2999u * 512), FR_OK);
+	UINT n;
+	CHECK_EQ(f_read(&f, back, sizeof back, &n), FR_OK);
+	CHECK(n == sizeof back && memcmp(buf, back, sizeof buf) == 0);
+	f_close(&f);
+}
+
 // Reads all over the drive in slot d: what they cost the card.
 static unsigned random_reads(unsigned d, unsigned n) {
 	const drives_geometry_t *g = drives_geometry(drives_format(d));
@@ -603,6 +660,7 @@ int main(void) {
 	RUN(test_trs80);
 	RUN(test_trs80_config);
 	RUN(test_pc);
+	RUN(test_any_size);
 	RUN(test_seeks);
 	RUN(test_card_error);
 	RUN(test_dmk_blank);

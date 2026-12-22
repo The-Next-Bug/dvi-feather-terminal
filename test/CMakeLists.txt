@@ -77,6 +77,30 @@ endforeach()
 # The real ROM (lib/trs80-roms).
 target_compile_definitions(test_trs80 PRIVATE
   MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms/model4.rom")
+# letni-pc's machine with SeaBIOS (bd adn.2).
+unit_test(pc dvt_pc dvt_disks)
+target_sources(test_pc PRIVATE diskio_ram.c)
+target_link_libraries(test_pc fatfs)
+target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
+add_dependencies(test_pc pc_seabios)
+# SingleStepTests on Tiny386's core (bd adn.2): test_sst runs the committed
+# subset (test/sst/data); sst_run, optimized and built only with zlib, the
+# whole suites for scripts/sst.sh. The MOO reader is lib/moo's.
+unit_test(sst dvt_tiny386)
+target_sources(test_sst PRIVATE sst/sst_check.c)
+target_include_directories(test_sst PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/../lib/moo)
+target_compile_definitions(test_sst PRIVATE SST_DATA_DIR="${CMAKE_CURRENT_LIST_DIR}/sst/data")
+find_package(ZLIB)
+if(ZLIB_FOUND)
+  add_executable(sst_run sst/sst_run.c sst/sst_check.c ${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386/i386.c)
+  target_include_directories(sst_run PRIVATE ${CMAKE_CURRENT_LIST_DIR}/sst ${CMAKE_CURRENT_LIST_DIR}/../lib/moo
+    ${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386)
+  target_compile_definitions(sst_run PRIVATE I386_SMALL_TLB I386_ALIGNED_ONLY)
+  target_compile_options(sst_run PRIVATE -O2 -Wall -Wextra)
+  set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386/i386.c TARGET_DIRECTORY sst_run
+    PROPERTIES COMPILE_OPTIONS "-w")
+  target_link_libraries(sst_run ZLIB::ZLIB m)
+endif()
 unit_test(hidkeys dvt_input)
 unit_test(hidmouse dvt_input)
 unit_test(keyroute dvt_input)
@@ -328,6 +352,28 @@ add_executable(test_cpu test_cpu.c machine_host.c diskio_ram.c)
 dvt_rebuild(test_cpu dvt_common dvt_clock dvt_sound dvt_runner dvt_machine dvt_disks)
 target_compile_options(test_cpu PRIVATE -O2 -Wall -Wextra -Werror)
 target_link_libraries(test_cpu cpu_vendored)
+# pc_bench: letni-pc's machine booting a disk image, optimized and without
+# the sanitizers, for the CPU's speed (built, never run by ctest: see
+# docs/guide/src/hacking/tests.md).
+add_library(pc_bench_vendored STATIC)
+dvt_rebuild(pc_bench_vendored dvt_tiny386 fatfs)
+target_compile_options(pc_bench_vendored PRIVATE -O2 -w)
+add_executable(pc_bench pc_bench.c diskio_ram.c)
+dvt_rebuild(pc_bench dvt_common dvt_clock dvt_gfx dvt_input dvt_screen dvt_runner dvt_disks dvt_pc)
+target_compile_options(pc_bench PRIVATE -O2 -Wall -Wextra -Werror)
+target_compile_definitions(pc_bench PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
+target_link_libraries(pc_bench pc_bench_vendored)
+add_dependencies(pc_bench pc_seabios pc_bench_image)
+# Its own guest: test/pcbench/build.sh makes BENCH.IMG (nasm, the host's gcc).
+file(GLOB _pcbench_sources "${CMAKE_CURRENT_LIST_DIR}/pcbench/*")
+add_custom_command(
+  OUTPUT ${CMAKE_BINARY_DIR}/pcbench/BENCH.IMG
+  COMMAND ${CMAKE_CURRENT_LIST_DIR}/pcbench/build.sh ${CMAKE_BINARY_DIR}/pcbench
+  DEPENDS ${_pcbench_sources}
+  COMMENT "Building the PC benchmark's image (test/pcbench)"
+  VERBATIM)
+add_custom_target(pc_bench_image DEPENDS ${CMAKE_BINARY_DIR}/pcbench/BENCH.IMG)
+
 if(CPU_TESTS)
   add_test(NAME cpu COMMAND test_cpu)
   set_tests_properties(cpu PROPERTIES TIMEOUT 3600)

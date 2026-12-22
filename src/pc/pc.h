@@ -1,0 +1,88 @@
+#ifndef PC_H
+#define PC_H
+
+// letni-pc's machine (bd adn.2, docs/ideas/x86.md): an AT-class PC that
+// boots SeaBIOS. Its CPU is Tiny386's (lib/tiny386, vendored: 486 by
+// default), with the interrupt controllers, timer, keyboard controller and
+// IDE from there too; the rest is ours, and as small as what the BIOS and
+// DOS look at: CMOS and its clock, VGA text mode (registers and the text
+// memory, no planes or graphics yet), QEMU's firmware configuration ports
+// (SeaBIOS takes the VGA BIOS from there), the POST and debug ports, the
+// system control ports. No floppy, A20 gate, FPU, sound or mouse yet.
+//
+// Its memory is one flat array (PSRAM on the boards): the RAM from 0 up,
+// with the BIOS copied below 1 MB at each reset, as RAM (SeaBIOS writes
+// there), and seen at the top of 4 GB as ROM. The video window
+// (A0000-BFFFF) is in SRAM, where core 1 reads it.
+//
+// Time is the runner's (src/runner), free running; the devices are looked
+// at between slices of instructions and every millisecond.
+//
+// Portable C, host-tested (test_pc); one machine per program.
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "gfx.h"
+#include "hidkeys.h"
+
+#define PC_BIOS_MAX 0x20000u // 128 KB: E0000-FFFFF
+#define PC_RAM_MIN 0x100000u // 1 MB
+#define PC_RAM_MAX 0x1000000u // 16 MB, what the CMOS tells below 16 MB and above it is not needed yet
+#define PC_IDE_DRIVES 2      // the primary channel's master and slave
+#define PC_COLS 80
+#define PC_ROWS 50           // the text rows shown at most (80 x 50)
+
+typedef struct {
+	uint8_t *ram;      // the guest's memory
+	uint32_t ram_size; // bytes: PC_RAM_MIN .. PC_RAM_MAX, a multiple of 64 KB
+	int cpu_gen;       // 3 (386), 4 (486), 5 (586); 0: 3
+	// The BIOS (SeaBIOS's bios.bin): its last bytes end at 1 MB (and 4
+	// GB); up to PC_BIOS_MAX bytes. Read at each reset.
+	const uint8_t *bios;
+	uint32_t bios_size;
+	// The VGA BIOS (SeaBIOS's vgabios.bin), handed to SeaBIOS as
+	// vgaroms/vgabios.bin through the firmware configuration; NULL: none.
+	const uint8_t *vgabios;
+	uint32_t vgabios_size;
+	uint64_t (*clock_us)(void); // the platform's clock
+	// The wall clock for the CMOS (datetime.h's seconds), NULL: datetime's default day.
+	uint32_t (*wall_secs)(void);
+	// SeaBIOS's debug output (port 402h), a character at a time; NULL: none.
+	void (*debug_out)(uint8_t c);
+	// The IDE drives (drives.h's numbers; -1 none): images of 512-byte
+	// sectors, any size. Looked at by pc_init and each reset.
+	int ide[PC_IDE_DRIVES];
+} pc_config_t;
+
+// Switch it on: memory cleared, the BIOS where it goes, the CPU at its
+// reset vector. config stays in use.
+void pc_init(const pc_config_t *config);
+
+// The reset button: the memory stays. The guest's own resets (the keyboard
+// controller's, ports 92h and CF9h) are done in pc_run.
+void pc_reset(void);
+
+// Run for about max_us at most; never waits.
+void pc_run(uint32_t max_us);
+
+// A key event (a key_event_fn): queued for the next pc_run.
+void pc_key(void *ctx, const key_event_t *ev);
+
+// The picture of the text mode for an output of w x h pixels, centered in
+// the lines above the bottom ones (left for a status line; used too if the
+// text does not fit otherwise). For gfx_cells_line; pc_run keeps it up to
+// date. Its font in SRAM.
+gfx_cells_t *pc_video(unsigned w, unsigned h, unsigned bottom);
+
+// For the status line: the last POST code (port 80h), the instructions
+// run since pc_init, whether the CPU waits in HLT.
+uint8_t pc_post_code(void);
+uint64_t pc_instructions(void);
+bool pc_halted(void);
+
+// The text memory's character at a cell of the screen (start address
+// applied), for the tests; 0 outside it.
+char pc_char(unsigned col, unsigned row);
+
+#endif

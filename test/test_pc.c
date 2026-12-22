@@ -1,0 +1,294 @@
+// letni-pc's machine (src/pc, bd adn.2) with SeaBIOS (lib/seabios, built
+// by src/pc/seabios/build.sh into PC_BIOS_DIR): its POST to the VGA BIOS's
+// text and "no bootable device", and a hard disk image of any size, on a
+// RAM card, whose boot sector prints through the BIOS and echoes a key.
+// The clock is the test's own: it moves on with every look at it, and by
+// half a millisecond each pass the CPU waits in HLT.
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "diskio_ram.h"
+#include "drives.h"
+#include "ff.h"
+#include "pc.h"
+#include "test.h"
+
+#define VOLUME_SECTORS 16384u // 8 MB, FAT16
+#define RAM_SIZE (4u << 20)
+
+static const drives_geometry_t geometry[] = {
+	{.name = "hard disk", .short_name = "HD", .tracks = 1, .sides = 1, .sectors = 1, .sector_size = 512,
+		.size = 512, .any_size = true},
+};
+static const drives_slot_t slots[] = {{"C", DRIVES_TAKES(1), .unit = 0x80, .fixed = true}};
+static const drives_config_t disks = {.dir = "/LETNIPC", .ext = "IMG", .drives = 1, .formats = 1,
+	.geometry = geometry, .slots = slots};
+
+static uint64_t now_us;
+static uint8_t *ram, *bios, *vgabios;
+static uint32_t bios_size, vgabios_size;
+static FATFS fs;
+static uint8_t scratch[4096];
+
+static uint64_t clock_us(void) {
+	return now_us += 2;
+}
+
+static uint8_t *load(const char *name, uint32_t *size) {
+	char path[512];
+	snprintf(path, sizeof path, "%s/%s", PC_BIOS_DIR, name);
+	FILE *f = fopen(path, "rb");
+	if (!f) {
+		fprintf(stderr, "%s: missing\n", path);
+		return NULL;
+	}
+	uint8_t *buf = malloc(256 * 1024);
+	*size = (uint32_t)fread(buf, 1, 256 * 1024, f);
+	fclose(f);
+	return buf;
+}
+
+// The screen's text, rows joined by newlines.
+static void screen(char *out) {
+	for (unsigned r = 0; r < PC_ROWS; ++r) {
+		for (unsigned c = 0; c < PC_COLS; ++c) {
+			char ch = pc_char(c, r);
+			*out++ = ch >= ' ' && ch < 127 ? ch : ' ';
+		}
+		*out++ = '\n';
+	}
+	*out = 0;
+}
+
+static char text[PC_ROWS * (PC_COLS + 1) + 1];
+
+// Run until the screen shows what, at most seconds of the machine's time.
+static bool run_until(const char *what, unsigned seconds) {
+	uint64_t end = now_us + seconds * 1000000ull;
+	while (now_us < end) {
+		pc_run(10000);
+		if (pc_halted()) {
+			now_us += 500; // the clock runs on while the CPU waits
+		}
+		screen(text);
+		if (strstr(text, what)) {
+			return true;
+		}
+	}
+	fprintf(stderr, "no \"%s\" on the screen (POST %02x, %llu instructions):\n%s", what, pc_post_code(),
+		(unsigned long long)pc_instructions(), text);
+	return false;
+}
+
+static void debug_out(uint8_t c) {
+	if (getenv("PC_DEBUG")) {
+		fputc(c, stderr);
+	}
+}
+
+static pc_config_t config;
+
+static void start(int drive) {
+	config = (pc_config_t){
+		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
+		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, -1},
+	};
+	pc_init(&config);
+	pc_video(800, 600, 0);
+}
+
+// A RAM card with /LETNIPC/BOOT.IMG, sectors sectors, its first one boot.
+static void card(const uint8_t *boot, uint32_t sectors) {
+	drives_unmount_all();
+	f_unmount("");
+	diskio_ram_init(VOLUME_SECTORS);
+	const MKFS_PARM opt = {.fmt = FM_FAT, .au_size = 512};
+	CHECK_EQ(f_mkfs("", &opt, scratch, sizeof scratch), FR_OK);
+	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
+	drives_init(&disks);
+	CHECK(drives_make_dir());
+	FIL f;
+	CHECK_EQ(f_open(&f, "/LETNIPC/BOOT.IMG", FA_WRITE | FA_CREATE_NEW), FR_OK);
+	UINT n;
+	memset(scratch, 0, 512);
+	memcpy(scratch, boot, 512);
+	CHECK_EQ(f_write(&f, scratch, 512, &n), FR_OK);
+	memset(scratch, 0xe5, 512);
+	for (uint32_t i = 1; i < sectors; ++i) {
+		CHECK_EQ(f_write(&f, scratch, 512, &n), FR_OK);
+	}
+	CHECK_EQ(f_close(&f), FR_OK);
+	CHECK_EQ(drives_mount(0, "BOOT"), DRIVES_OK);
+}
+
+static void test_post(void) {
+	card((const uint8_t[512]){0}, 2048); // no boot signature
+	start(0);
+	CHECK(run_until("SeaBIOS", 5));
+	CHECK(run_until("No bootable device", 20));
+}
+
+// Prints its message through INT 10h, then echoes each key (INT 16h).
+static const uint8_t echo[] = {
+	0x31, 0xc0,             // xor ax, ax
+	0x8e, 0xd8,             // mov ds, ax
+	0x31, 0xdb,             // xor bx, bx
+	0xbe, 0x1e, 0x7c,       // mov si, msg
+	0xac,                   // next: lodsb
+	0x08, 0xc0,             // or al, al
+	0x74, 0x06,             // jz wait
+	0xb4, 0x0e,             // mov ah, 0Eh
+	0xcd, 0x10,             // int 10h
+	0xeb, 0xf5,             // jmp next
+	0x31, 0xc0,             // wait: xor ax, ax
+	0xcd, 0x16,             // int 16h
+	0xb4, 0x0e,             // mov ah, 0Eh
+	0xcd, 0x10,             // int 10h
+	0xeb, 0xf6,             // jmp wait
+	'B', 'O', 'O', 'T', 'E', 'D', ' ', 'F', 'R', 'O', 'M', ' ', 'C', ':', ' ', 0, // msg
+};
+
+static void key(uint8_t usage) {
+	key_event_t ev = {.usage = usage, .down = true};
+	pc_key(NULL, &ev);
+	ev.down = false;
+	pc_key(NULL, &ev);
+}
+
+static void test_boot(void) {
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, echo, sizeof echo);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	card(mbr, 6000); // 3 MB less a little: any size
+	start(0);
+	CHECK(run_until("BOOTED FROM C: ", 30));
+	key(0x1b); // X
+	key(0x1e); // 1
+	CHECK(run_until("BOOTED FROM C: x1", 2));
+}
+
+// The 8x8 font loaded (80 x 50), then a message on the last row.
+static const uint8_t rows50[] = {
+	0xb8, 0x12, 0x11,       // mov ax, 1112h: the 8x8 font, 50 rows
+	0x31, 0xdb,             // xor bx, bx
+	0xcd, 0x10,             // int 10h
+	0xb4, 0x02,             // mov ah, 02h: the cursor to
+	0xba, 0x00, 0x31,       // mov dx, 3100h: row 49, column 0
+	0xcd, 0x10,             // int 10h
+	0x31, 0xc0,             // xor ax, ax
+	0x8e, 0xd8,             // mov ds, ax
+	0xbe, 0x23, 0x7c,       // mov si, msg
+	0xac,                   // next: lodsb
+	0x08, 0xc0,             // or al, al
+	0x74, 0x06,             // jz done
+	0xb4, 0x0e,             // mov ah, 0Eh
+	0xcd, 0x10,             // int 10h
+	0xeb, 0xf5,             // jmp next
+	0xf4,                   // done: hlt
+	0xeb, 0xfd,             // jmp done
+	'R', 'O', 'W', ' ', '5', '0', 0, // msg
+};
+
+static void test_rows50(void) {
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, rows50, sizeof rows50);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	card(mbr, 6000);
+	start(0);
+	gfx_cells_t *cells = pc_video(640, 480, 20); // 50 rows of the smallest font above a status line
+	CHECK(run_until("ROW 50", 30));
+	CHECK_EQ(pc_char(0, 49), 'R');
+	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
+		pc_run(10000);
+		now_us += 10000;
+	}
+	CHECK_EQ(cells->rows, 50);
+	CHECK(cells->rows * cells->font_rows <= 460);
+	CHECK_EQ(cells->cols * cells->cell_w, 640);
+	cells = pc_video(1024, 768, 24); // 8x14 fits
+	CHECK_EQ(cells->font_rows, 14);
+}
+
+// Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
+// triple-faults; either way the machine starts again (it once aborted).
+static void test_ctrl_alt_del(void) {
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, echo, sizeof echo);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	card(mbr, 6000);
+	start(0);
+	CHECK(run_until("BOOTED FROM C: ", 30));
+	key(0x1b); // X
+	CHECK(run_until("BOOTED FROM C: x", 2));
+	static const uint8_t chord[] = {0xe0, 0xe2, 0x4c}; // left Ctrl, left Alt, Delete
+	for (unsigned i = 0; i < sizeof chord; ++i) {
+		pc_key(NULL, &(key_event_t){.usage = chord[i], .down = true});
+	}
+	for (unsigned i = sizeof chord; i-- > 0;) {
+		pc_key(NULL, &(key_event_t){.usage = chord[i], .down = false});
+	}
+	CHECK(run_until("BOOTED FROM C:  ", 30)); // the x gone: booted again
+}
+
+// FreeDOS from the image PC_FREEDOS_IMG names (FD14LITE.img, out of
+// assets/pc/FD14-LiteUSB.zip, say), to its first words; skipped
+// without one.
+static void test_freedos(void) {
+	const char *path = getenv("PC_FREEDOS_IMG");
+	if (!path || !*path) {
+		return;
+	}
+	FILE *in = fopen(path, "rb");
+	CHECK(in);
+	if (!in) {
+		return;
+	}
+	drives_unmount_all();
+	f_unmount("");
+	diskio_ram_init(0x30000); // 96 MB, FAT32
+	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
+	CHECK_EQ(f_mkfs("", &opt, scratch, sizeof scratch), FR_OK);
+	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
+	drives_init(&disks);
+	CHECK(drives_make_dir());
+	FIL f;
+	CHECK_EQ(f_open(&f, "/LETNIPC/FREEDOS.IMG", FA_WRITE | FA_CREATE_NEW), FR_OK);
+	size_t got;
+	while ((got = fread(scratch, 1, sizeof scratch, in)) > 0) {
+		UINT n;
+		CHECK_EQ(f_write(&f, scratch, (UINT)got, &n), FR_OK);
+	}
+	fclose(in);
+	CHECK_EQ(f_close(&f), FR_OK);
+	CHECK_EQ(drives_mount(0, "FREEDOS"), DRIVES_OK);
+	start(0);
+	const char *want = getenv("PC_FREEDOS_TEXT");
+	CHECK(run_until(want && *want ? want : "FreeDOS", 120));
+	screen(text);
+	fputs(text, stderr);
+}
+
+int main(void) {
+	ram = malloc(RAM_SIZE);
+	bios = load("BIOS.BIN", &bios_size);
+	vgabios = load("VGABIOS.BIN", &vgabios_size);
+	if (!bios || !vgabios) {
+		return 1;
+	}
+	RUN(test_post);
+	RUN(test_boot);
+	RUN(test_rows50);
+	RUN(test_ctrl_alt_del);
+	RUN(test_freedos);
+	drives_unmount_all();
+	diskio_ram_free();
+	free(ram);
+	free(bios);
+	free(vgabios);
+	return tests_done();
+}

@@ -4,7 +4,7 @@
 #
 # Usage: scripts/setup-toolchain.sh [component...]
 #   components: cmake arm picotool clang-tidy mdbook doxygen zimodem (default: all),
-#   and zimodem-esp32 (only by name).
+#   and zimodem-esp32 and sst (only by name).
 #   The host-test job only needs cmake; scripts/lint.sh needs clang-tidy,
 #   scripts/docs.sh mdbook and doxygen (and cmake), scripts/build-zimodem.sh zimodem.
 #
@@ -15,6 +15,9 @@
 # zimodem-esp32 (bd xir.17.12.4): the ESP32 Arduino core as well, for
 # MODULE=xhc3f builds (scripts/build-zimodem.sh); about 1.5 GB more, so not
 # in the default set.
+# sst (bd adn.2): the SingleStepTests suites for letni-pc's CPU, cloned
+# into lib/sst (git ignores it) at the commits scripts/sst.sh pins, which
+# does the cloning; about 3.6 GB. SST_TESTS=1 scripts/test.sh runs them.
 #
 # Versions come from toolchain.env; any of its variables can be overridden
 # from the environment (e.g. ARM_GNU_VERSION=... ARM_GNU_SHA256=...).
@@ -218,6 +221,7 @@ for c in "${components[@]}"; do
     doxygen) install_doxygen ;;
     zimodem) install_zimodem ;;
     zimodem-esp32) install_zimodem_esp32 ;;
+    sst) "$ROOT/scripts/sst.sh" fetch ;;
     *) echo "error: unknown component '$c'" >&2; exit 1 ;;
   esac
 done

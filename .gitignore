@@ -10,6 +10,8 @@
 /build/
 /dist/
 /.toolchain/
+# The SingleStepTests suites, cloned by scripts/setup-toolchain.sh sst
+/lib/sst/
 __pycache__/
 *.local.md
 

@@ -249,7 +249,7 @@ static const char *const frankless_rows[] = {
 
 static const char *const adalogger_rows[] = {
 	"Board", "feather-rp2350-hstx-adalogger (simulated)",
-	"CPU", "RP2350A at 336 MHz",
+	"CPU", "RP2350A at 384 MHz",
 	"Flash", "8 MB, quad reads 50 MHz",
 	"Video", "1024x600 at 60 Hz, 132 columns of 7x12",
 	NULL,

@@ -76,6 +76,7 @@
     - [Keyboard](trs80/keyboard.md)
     - [Serial port and printer](trs80/serial.md)
     - [Troubleshooting](trs80/troubleshooting.md)
+- [letni-pc, a PC (in development)](pc/overview.md)
 
 # Building and hacking
 

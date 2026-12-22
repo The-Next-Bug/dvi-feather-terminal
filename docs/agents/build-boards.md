@@ -30,6 +30,10 @@ Useful knobs:
 - `CPU_TESTS=1 scripts/test.sh` adds the Z80 exercisers (~3 min);
   `ALONE_TESTS=1` also runs every test on its own (`test/test_alone.sh`,
   minutes; CI does). Every test must pass alone.
+- `SST_TESTS=1 scripts/test.sh` adds the SingleStepTests on letni-pc's
+  CPU against `test/sst/baseline-*.txt` (~2 min), cloned first into
+  `lib/sst` by `scripts/setup-toolchain.sh sst`; after a core change that
+  moves them, `scripts/sst.sh baseline` then `subset`.
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
@@ -88,7 +92,7 @@ including another restates them.
 | Target | Hardware |
 |---|---|
 | `pico2-dvi-sock` | default: Pico 2 + Pico DVI Sock; UART0 GP0/1 (+CTS/RTS GP2/3), SD SPI0 GP4-7, no RTC/DAC/PSRAM |
-| `feather-rp2350-hstx` | Adafruit Feather RP2350 HSTX; clk_sys 336 MHz |
+| `feather-rp2350-hstx` | Adafruit Feather RP2350 HSTX |
 | `feather-rp2350-hstx-psram` | the same with an 8 MB PSRAM on GP8: `PSRAM_BANKS` |
 | `feather-rp2350-hstx[-psram]-adalogger` | plus the Adalogger FeatherWing's PCF8523 RTC on I2C1 GP2/3, so no RTS/CTS (`BOARD_HAS_RTSCTS` 0) |
 | `frankless` | the user's reworked MicroFRANK (github.com/arlaneenalra/pi-pico-boards, reworked/frankless): PSRAM banks, DS3231 RTC with 1 Hz tick, TDA1387 I2S DAC, the WiFi modem (`WIFI_MODEM`), all of GP0-23 taken |
