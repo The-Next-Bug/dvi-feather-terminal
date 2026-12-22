@@ -49,13 +49,21 @@ The machine's files are in `/LETNIPC` on the card:
 | `BIOS.BIN` | The BIOS: SeaBIOS, 128 KB |
 | `VGABIOS.BIN` | The VGA BIOS: SeaBIOS's |
 | `FREEDOS.IMG` | The disk C: starts with |
+| `BENCH.IMG` | A CPU benchmark: pick it as C: in set-up's Storage tab |
 
 `scripts/pc-card.sh` makes them in `build/letni-pc-card/LETNIPC`: it builds
 SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a
 patch that keeps it to the 386's instructions, and
 takes FreeDOS 1.4's LiteUSB image out of `assets/pc/FD14-LiteUSB.zip`,
-FreeDOS's release as published (checked against its SHA-256).
-Copy the `LETNIPC` folder to the card's root.
+FreeDOS's release as published (checked against its SHA-256), and builds
+the benchmark from `test/pcbench`. Copy the `LETNIPC` folder to the card's
+root.
+
+`BENCH.IMG` runs the same work twice, as 16-bit real-mode code (as DOS
+programs are) and as 32-bit protected-mode code (as DOS extenders'
+games), and shows each one's time in BIOS ticks (18.2 a second) and a
+checksum, which must be `9D6783E3` both times. The status line's MIPS
+while it runs is the CPU's speed on real work.
 
 The LiteUSB image boots into FreeDOS's installer. To get a DOS prompt,
 leave the installer, or install FreeDOS onto a second, larger image on a

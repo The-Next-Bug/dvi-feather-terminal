@@ -363,7 +363,16 @@ dvt_rebuild(pc_bench dvt_common dvt_clock dvt_gfx dvt_input dvt_screen dvt_runne
 target_compile_options(pc_bench PRIVATE -O2 -Wall -Wextra -Werror)
 target_compile_definitions(pc_bench PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
 target_link_libraries(pc_bench pc_bench_vendored)
-add_dependencies(pc_bench pc_seabios)
+add_dependencies(pc_bench pc_seabios pc_bench_image)
+# Its own guest: test/pcbench/build.sh makes BENCH.IMG (nasm, the host's gcc).
+file(GLOB _pcbench_sources "${CMAKE_CURRENT_LIST_DIR}/pcbench/*")
+add_custom_command(
+  OUTPUT ${CMAKE_BINARY_DIR}/pcbench/BENCH.IMG
+  COMMAND ${CMAKE_CURRENT_LIST_DIR}/pcbench/build.sh ${CMAKE_BINARY_DIR}/pcbench
+  DEPENDS ${_pcbench_sources}
+  COMMENT "Building the PC benchmark's image (test/pcbench)"
+  VERBATIM)
+add_custom_target(pc_bench_image DEPENDS ${CMAKE_BINARY_DIR}/pcbench/BENCH.IMG)
 
 if(CPU_TESTS)
   add_test(NAME cpu COMMAND test_cpu)

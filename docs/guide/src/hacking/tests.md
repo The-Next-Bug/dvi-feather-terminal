@@ -95,12 +95,23 @@ take.
 the sanitizers, and prints the instructions run and the host's time for
 them. The machine's clock is its own, so the same image runs the same
 instructions on every host: compare the MIPS before and after a change to
-the CPU (the runs differ by a few percent).
+the CPU, the best of a few runs (they differ by several percent).
+
+Its image is the benchmark in `test/pcbench` (`build.sh`, built into
+`build/test/pcbench/BENCH.IMG` with `pc_bench`; nasm and the host's gcc):
+`work.c`, a mix of a CRC, block moves, string search, a sort, a byte-code
+interpreter and arithmetic, built as 16-bit real-mode code and as 32-bit
+protected-mode code, about 33 million instructions each. `pc_bench` times
+the two phases (between POST codes B1-B2 and B3-B4) and stops at the end;
+both checksums must be `9D6783E3`, which also checks the CPU's arithmetic.
+The same image is on the card (`scripts/pc-card.sh`), for the board's
+speed.
 
 ```sh
-unzip -p assets/pc/FD14-LiteUSB.zip FD14LITE.img > build/FREEDOS.IMG
-build/test/pc_bench build/FREEDOS.IMG 20   # 20 s of the machine's time: FreeDOS to its installer
+build/test/pc_bench build/test/pcbench/BENCH.IMG 300
 ```
+
+FreeDOS's boot is not a measure of the CPU: most of it waits on a port.
 
 The host is not the board: its speed is a guide to a change's cost, and the
 board's status line gives the real one.

@@ -1,10 +1,12 @@
 // pc_bench IMAGE [SECONDS]: letni-pc's machine (src/pc) booting a disk
-// image (FreeDOS's, unzip -p assets/pc/FD14-LiteUSB.zip FD14LITE.img) on
-// a RAM card, built optimized and without the sanitizers: it prints the
-// instructions run and the host's time for them, a measure of the CPU's
-// speed to compare before and after a change to it (and to profile, with
-// perf record). The machine's clock is the bench's own, as in test_pc:
-// the same image runs the same instructions on every host.
+// image on a RAM card, built optimized and without the sanitizers: it
+// prints the instructions run and the host's time for them, a measure of
+// the CPU's speed to compare before and after a change to it (and to
+// profile, with perf record). The machine's clock is the bench's own, as
+// in test_pc: the same image runs the same instructions on every host.
+// With test/pcbench's BENCH.IMG (built into build/test/pcbench) it times
+// each of its phases between their POST codes, B1-B2 (16-bit real mode)
+// and B3-B4 (32-bit protected mode), and stops at BF.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,17 +108,45 @@ int main(int argc, char **argv) {
 	// CPU runs (the waits in HLT are the clock's alone).
 	double busy = 0;
 	uint64_t end = now_us + seconds * 1000000ull;
-	while (now_us < end) {
+	// The benchmark's phases: where each began (instructions, host time).
+	static const char *const names[] = {"16-bit real mode", "32-bit protected mode"};
+	uint64_t phase_n[2] = {0}, start_n = 0;
+	double phase_t[2] = {0}, start_t = 0;
+	uint8_t post = 0;
+	int open = -1; // the phase running, as far as the slices show
+	while (now_us < end && post != 0xbf) {
 		double t0 = host_seconds();
-		pc_run(10000);
+		pc_run(1000);
 		busy += host_seconds() - t0;
 		if (pc_halted()) {
 			now_us += 500;
+		}
+		uint8_t code = pc_post_code();
+		if (code == post) {
+			continue;
+		}
+		post = code;
+		// Any other code ends a phase (B4 and BF can fall in one slice).
+		if (open >= 0) {
+			phase_n[open] = pc_instructions() - start_n;
+			phase_t[open] = busy - start_t;
+			open = -1;
+		}
+		if (code == 0xb1 || code == 0xb3) {
+			open = code == 0xb1 ? 0 : 1;
+			start_n = pc_instructions();
+			start_t = busy;
 		}
 	}
 	uint64_t n = pc_instructions();
 	printf("%llu instructions in %.2f s of the host's time: %.1f MIPS (POST %02x)\n", (unsigned long long)n,
 		busy, busy > 0 ? (double)n / busy / 1e6 : 0.0, pc_post_code());
+	for (int p = 0; p < 2; ++p) {
+		if (phase_n[p]) {
+			printf("%s: %llu instructions in %.2f s: %.1f MIPS\n", names[p], (unsigned long long)phase_n[p],
+				phase_t[p], phase_t[p] > 0 ? (double)phase_n[p] / phase_t[p] / 1e6 : 0.0);
+		}
+	}
 	for (unsigned r = 0; r < PC_ROWS; ++r) {
 		char line[PC_COLS + 1];
 		for (unsigned c = 0; c < PC_COLS; ++c) {

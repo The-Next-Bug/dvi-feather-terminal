@@ -7,6 +7,9 @@
 #                          also leaves you at a DOS prompt), from
 #                          assets/pc/FD14-LiteUSB.zip (FreeDOS's release,
 #                          checked against its SHA-256; see the README there)
+#   BENCH.IMG              the CPU benchmark (test/pcbench, built here: nasm
+#                          and the host's gcc): pick it as C: in set-up's
+#                          Storage tab; it shows each phase's BIOS ticks
 # The machine boots C: from FREEDOS.IMG unless set-up's Storage tab gives
 # it another image.
 set -euo pipefail
@@ -32,4 +35,6 @@ echo "$FREEDOS_SHA256  $ZIP" | sha256sum -c --status || {
   exit 1
 }
 unzip -p "$ZIP" FD14LITE.img > "$OUT/FREEDOS.IMG"
-echo "     $OUT: BIOS.BIN, VGABIOS.BIN, FREEDOS.IMG (copy LETNIPC to the card's root)"
+run_step "letni-pc: the CPU benchmark" build pc-bench.log test/pcbench/build.sh build/pcbench
+cp build/pcbench/BENCH.IMG "$OUT/"
+echo "     $OUT: BIOS.BIN, VGABIOS.BIN, FREEDOS.IMG, BENCH.IMG (copy LETNIPC to the card's root)"
