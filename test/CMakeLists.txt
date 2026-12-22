@@ -77,6 +77,12 @@ endforeach()
 # The real ROM (lib/trs80-roms).
 target_compile_definitions(test_trs80 PRIVATE
   MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms/model4.rom")
+# letni-pc's machine with SeaBIOS (bd adn.2).
+unit_test(pc dvt_pc dvt_disks)
+target_sources(test_pc PRIVATE diskio_ram.c)
+target_link_libraries(test_pc fatfs)
+target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
+add_dependencies(test_pc pc_seabios)
 unit_test(hidkeys dvt_input)
 unit_test(hidmouse dvt_input)
 unit_test(keyroute dvt_input)

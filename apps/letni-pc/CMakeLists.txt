@@ -1,0 +1,50 @@
+# letni-pc (bd adn.4): an AT-class PC (src/pc: Tiny386's CPU, SeaBIOS) in
+# the platform's shell; letnipc.c is the portable part, the harness has it
+# too. On boards with PSRAM only: the guest's memory is there. Its ROMs
+# (BIOS.BIN and VGABIOS.BIN, built from lib/seabios by
+# src/pc/seabios/build.sh into the build's seabios/) and its disk image go
+# in /LETNIPC on the card. Not in the release yet.
+#
+# The name has nothing to do with Lenti, the town in Zala County, Hungary:
+# it was started in winter by someone who doesn't speak a word of Polish.
+dvt_program(letni-pc SOURCES main.c letnipc.c COLD_CODE REQUIRES PSRAM)
+if(NOT TARGET letni-pc)
+  return()
+endif()
+target_compile_definitions(letni-pc PRIVATE
+  PICO_PRINTF_SUPPORT_FLOAT=0
+  PICO_PRINTF_SUPPORT_EXPONENTIAL=0
+)
+# dvt_pc first: dvt_ui and dvt_disks bring dvt_machine, whose Z80 core
+# nothing here may take.
+target_link_libraries(letni-pc
+  dvt_pc
+  dvt_bios_ui
+  dvt_board
+  dvt_disks
+  dvt_gfx
+  dvt_input
+  dvt_platform
+  dvt_render
+  dvt_rtc
+  dvt_screen
+  dvt_settings
+  dvt_storage
+  dvt_system
+  dvt_term
+  dvt_ui
+  dvt_usb
+  dvt_video
+  fatfs
+  hardware_dma
+  hardware_flash
+  hardware_i2c
+  hardware_pio
+  hardware_psram
+  hardware_spi
+  hardware_vreg
+  hardware_watchdog
+  pico_multicore
+  pico_stdlib
+  tinyusb_host
+)

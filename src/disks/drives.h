@@ -60,12 +60,17 @@ typedef struct {
 	uint8_t first_sector;   // the first sector's number, 0 or 1
 	bool mfm;               // double density (an attribute, no more)
 	uint32_t size;          // the image's: tracks x sides x sectors x sector_size
+	// Images of any size (bd adn.4): a whole number of sectors, size bytes
+	// at least; tracks, sides and sectors are then only a nominal geometry,
+	// and the sectors are reached by number (drives_read_lba). Never the
+	// RAM disk's format.
+	bool any_size;
 } drives_geometry_t;
 
 // A drives_geometry_t, its size worked out.
 #define DRIVES_GEOMETRY(name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm) \
 	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
-		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size)}
+		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false}
 
 // A blank DMK disk for that table, where it lists what drives_create can
 // make; 1900h bytes a track are a 5" disk's in double density.
@@ -73,7 +78,7 @@ typedef struct {
 #define DRIVES_DMK_TRACK 0x1900u
 #define DRIVES_DMK_GEOMETRY(name, short_name, tracks, sides) \
 	{name, short_name, tracks, sides, 0, 0, 0, true, \
-		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK}
+		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false}
 
 // A drive (bd c0e.10.1). They are numbered from 0 here, in the order of the
 // description; what the machine calls them is in unit, so its disk
@@ -246,6 +251,13 @@ uint8_t drives_read_sector(unsigned drive, unsigned track, unsigned side, unsign
 // written, so that the caller decides what is lost.
 uint8_t drives_write_sector(unsigned drive, unsigned track, unsigned side, unsigned sector,
 	const uint8_t *buf, const drives_sector_t *attr);
+
+// A flat image's sectors by number from 0, sector_size bytes each (bd
+// adn.4): the PC's disks, whose images have any size. drives_sectors: how
+// many the mounted image has (0: nothing mounted, or a DMK).
+uint32_t drives_sectors(unsigned drive);
+uint8_t drives_read_lba(unsigned drive, uint32_t lba, uint8_t *buf);
+uint8_t drives_write_lba(unsigned drive, uint32_t lba, const uint8_t *buf);
 
 // The DMK on drive, false without one. A track's table at its start is
 // DRIVES_DMK_TABLE bytes: for each of its sectors, in order, where its ID

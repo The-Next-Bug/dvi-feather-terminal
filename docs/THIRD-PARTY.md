@@ -33,6 +33,27 @@ removed: open an issue at
 | misc-fixed 6x12, 6x10 and 6x13 (X.Org) | 132-column glyphs; with the ones we drew (`assets/fonts/trs80-glyphs.txt`) the TRS-80's characters | Public domain | - |
 | newlib and libgcc (Arm GNU Toolchain) | C library and compiler runtime | newlib: BSD-style licenses; libgcc: GPL-3.0 with the GCC Runtime Library Exception | in the toolchain's `license.txt` |
 
+## letni-pc (not released yet)
+
+`letni-pc.uf2` (apps/letni-pc, bd adn), built for the boards with PSRAM,
+is not in a release ZIP yet. Beyond the components above it holds:
+
+| Component | Used for | License | Text |
+|---|---|---|---|
+| [Tiny386](https://github.com/hchunhui/tiny386) (Chunhui He) | The x86 CPU (`i386.c`), vendored with our changes (`lib/tiny386`, see its `UPSTREAM.md`) | BSD-3-Clause | `lib/tiny386/LICENSE` |
+| TinyEMU and QEMU's PC devices (Fabrice Bellard), as Tiny386 has them | The interrupt controllers, timer, keyboard controller and IDE disks (`lib/tiny386/i8259.c`, `i8254.c`, `i8042.c`, `ide.c`) | MIT (each file's header) | in each file |
+| Terminus Font, in code page 437's order | The PC's text-mode characters (generated tables) | SIL OFL 1.1 | `licenses/Terminus-OFL-1.1.txt` |
+| misc-fixed 6x12, 6x10 and 6x9 (X.org `font/misc-misc`, Markus Kuhn), in code page 437's order | The PC's text modes of 43 and 50 rows on smaller screens (generated tables) | Public domain | - |
+
+Not in the firmware: the machine's BIOS and VGA BIOS are
+[SeaBIOS](https://www.seabios.org/) 1.17.0 (`lib/seabios`, a submodule,
+LGPL-3.0), built by `src/pc/seabios/build.sh` into ROM files loaded from
+the card; FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and
+command shell, and its packages under their own licenses) is kept
+unchanged as `assets/pc/FD14-LiteUSB.zip`, whose README gives where it
+came from and where its source code is; `scripts/pc-card.sh` puts its
+image on the card. It is not in the firmware.
+
 ## Built-in CP/M disk images
 
 The firmware carries these disk images, compressed, which the Z80

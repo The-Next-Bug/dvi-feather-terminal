@@ -1,0 +1,176 @@
+// letni-pc (bd adn.4): the PC (src/pc, letnipc.h) in the platform's shell,
+// on boards with PSRAM: the guest's memory and its ROMs are there. Its
+// ROMs (BIOS.BIN and VGABIOS.BIN, SeaBIOS's) and its disk image (C:) are
+// in /LETNIPC on the card. The machine's picture has the text rows above
+// the status line; set-up is text rows over it.
+//
+// The status line has the POST code, the speed (millions of instructions
+// a second, an average over the line's half second), the memory, core 1's
+// longest line, and how much of core 0's stack was ever used.
+#include <stdio.h>
+
+#include "pico/stdlib.h"
+
+#include "bios_board.h"
+#include "bios_store.h"
+#include "crash.h"
+#include "diskcard.h"
+#include "extram.h"
+#include "gfx.h"
+#include "letnipc.h"
+#include "palette.h"
+#include "pc.h"
+#include "raster.h"
+#include "rtc.h"
+#include "screen.h"
+#include "settings.h"
+#include "shell_board.h"
+#include "stackwatch.h"
+#include "system.h"
+#include "usbkbd.h"
+#include "video.h"
+
+#define COLS 80
+#define STATUS_ROW SHELL_STATUS_ROW
+#define ROWS_STATUS (1u << STATUS_ROW)
+#define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
+
+static screen_t screen;
+static video_guest_t guest;
+static bool running; // the machine has started
+
+// ---- the status line
+
+static uint32_t status_at, status_last; // ms
+static uint64_t status_instructions;
+
+static void draw_status(uint32_t now) {
+	if ((int32_t)(now - status_at) < 0) {
+		return;
+	}
+	status_at = now + 500;
+	video_stats_t st = video_stats(); // the worst line since the last call
+	unsigned pct = st.cycles_budget ? st.max_line_cycles * 100u / st.cycles_budget : 0;
+	uint64_t n = pc_instructions();
+	uint32_t ms = now - status_last;
+	unsigned kips = ms ? (unsigned)((n - status_instructions) / ms) : 0; // thousands a second
+	status_last = now;
+	status_instructions = n;
+	char text[COLS + 1];
+	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u",
+		pc_post_code(), kips / 1000, kips % 1000 / 10, pc_halted() ? " (HLT)" : "",
+		(unsigned long)(letnipc_ram_size() >> 10), pct, (unsigned long)st.late, stackwatch_used(),
+		stackwatch_size());
+	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
+	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
+}
+
+// ---- the machine in the shell
+
+static uint64_t clock_us(void) {
+	return time_us_64();
+}
+
+static void machine_start(void) {
+	letnipc_start(clock_us, rtc_now);
+	guest = (video_guest_t){.line = gfx_cells_line,
+		.ctx = letnipc_video(video_width(), video_height(), raster_row_height())};
+	video_set_text_rows(ROWS_STATUS);
+	video_set_guest(&guest);
+	status_at = 0;
+	running = true;
+}
+
+static void machine_cover(unsigned top, unsigned rows) {
+	video_set_text_rows(ROWS_STATUS | ROWS(top, rows));
+}
+
+static void machine_uncover(void) {
+	video_set_text_rows(ROWS_STATUS);
+}
+
+static shell_config_t shell = {
+	.screen = &screen,
+	.title = "letni-pc: a PC on " DVT_BOARD,
+	.starts_now = "Any other key starts the machine now.",
+	.countdown = "The machine starts in %u s.",
+	.guest_key = letnipc_key,
+	.guest_start = machine_start,
+	.cover = machine_cover,
+	.uncover = machine_uncover,
+	.machine = &letnipc_machine,
+	.bios = &letnipc_bios,
+};
+
+static system_start_t start;
+
+static void setup_changed(void) {
+	status_at = 0;
+}
+
+static system_bios_t bios_program = {
+	.settings = &start.settings,
+	.moved = BIOS_MOVED_PLATFORM,
+	.changed = setup_changed,
+	.log_fs = NULL, // set in main: the shell's card
+};
+
+// A key while the screen is blanked only wakes it.
+static void on_usb_key(void *ctx, const key_event_t *ev) {
+	if (!ev->down || !system_wake()) {
+		shell_usb_key(ctx, ev);
+	}
+}
+
+// The PSRAM: the ROM space, then the guest's RAM, all that is left in
+// whole 64 KB, 16 MB at most.
+static void take_memory(void) {
+	uint8_t *rom_space = extram_take(LETNIPC_ROM_SPACE);
+	size_t left = extram_left();
+	uint32_t ram_size = (uint32_t)(left > PC_RAM_MAX ? PC_RAM_MAX : left) & ~0xffffu;
+	uint8_t *ram = ram_size >= PC_RAM_MIN ? extram_take(ram_size) : NULL;
+	if (!rom_space || !ram) {
+		panic("letni-pc needs 2 MB of PSRAM");
+	}
+	letnipc_memory(ram, ram_size, rom_space);
+}
+
+int main(void) {
+	stackwatch_paint();
+	system_start(&(system_config_t){.name = "letni-pc", .rtc = system_rtc,
+		.bios = &letnipc_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
+	system_show_palette(&start.settings);
+
+	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
+	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
+	take_memory();
+	drives_init(&letnipc_disks);
+	shell.previous_crash = start.previous_crash;
+	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
+	shell.box_bg = settings_colors(&start.settings).status_bg;
+	shell.box_fg = settings_colors(&start.settings).status_fg;
+	static shell_platform_t board;
+	board = shell_board;
+	board.bios = &system_bios_board;
+	bios_program.log_fs = diskcard_fs();
+	system_bios_init(&bios_program);
+	shell_init(&shell, &board);
+	usbkbd_init(on_usb_key, NULL);
+	video_start(&screen);
+
+	for (;;) {
+		usbkbd_poll();
+		system_poll();
+		if (crash_redraw_status()) {
+			status_at = 0;
+		}
+		shell_mode_t mode = shell_poll();
+		if (mode == SHELL_GUEST) {
+			letnipc_run(10000);
+		}
+		if (running && mode != SHELL_ROMS) {
+			draw_status(to_ms_since_boot(get_absolute_time()));
+		}
+		video_update(&screen);
+	}
+}

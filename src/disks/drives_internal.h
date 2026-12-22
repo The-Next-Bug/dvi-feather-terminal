@@ -22,6 +22,7 @@ typedef struct {
 	drives_dmk_t dmk;       // a DMK's
 	uint8_t *ram;           // the RAM disk's memory, NULL for a file
 	drives_format_t format; // DRIVES_NONE: not mounted
+	uint32_t sectors;       // a flat image's, in all
 	bool dirty;
 	uint8_t mounts; // images mounted on it (mod 256)
 	char name[DRIVES_NAME_MAX + 1];

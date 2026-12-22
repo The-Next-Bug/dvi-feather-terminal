@@ -1,0 +1,46 @@
+#ifndef PC_INTERNAL_H
+#define PC_INTERNAL_H
+
+// What pc.c and its devices (pc_*.c) share.
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "pc.h"
+
+// The machine's time (the runner's), ns and us; pc.c.
+uint64_t pc_time_ns(void);
+// An interrupt line to the 8259s (level), and a reset of the whole machine
+// asked for by the guest, done between slices; pc.c.
+void pc_set_irq(int irq, int level);
+void pc_request_reset(void);
+
+// CMOS and its clock (pc_cmos.c): ports 70h-71h.
+void pc_cmos_init(uint32_t ram_size, uint32_t (*wall_secs)(void));
+void pc_cmos_set(unsigned addr, uint8_t value);
+uint8_t pc_cmos_read(unsigned port);
+void pc_cmos_write(unsigned port, uint8_t value);
+void pc_cmos_poll(void); // its periodic interrupt
+
+// QEMU's firmware configuration (pc_fwcfg.c): ports 510h-511h.
+void pc_fwcfg_init(const uint8_t *vgabios, uint32_t vgabios_size);
+void pc_fwcfg_select(uint16_t key);
+uint8_t pc_fwcfg_read(void);
+
+// VGA (pc_vga.c): its ports (3B0h-3DFh) and the video window.
+void pc_vga_reset(void);
+uint8_t pc_vga_read(unsigned port);
+void pc_vga_write(unsigned port, uint8_t value);
+uint8_t pc_vga_mem_read(uint32_t addr);
+void pc_vga_mem_write(uint32_t addr, uint8_t value);
+void pc_vga_update(void); // the picture from the registers, between slices
+
+// The keyboard (pc_keys.c): a USB HID usage as the scan code (set 1) the
+// keyboard controller takes, 0xE0xx for the extended ones; 0: none.
+unsigned pc_key_code(uint8_t usage);
+
+// The IDE drives as block devices (pc_disk.c).
+struct BlockDevice;
+struct BlockDevice *pc_disk(unsigned n, int drive); // NULL: no image there
+
+#endif
