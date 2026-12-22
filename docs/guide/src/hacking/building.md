@@ -1,8 +1,9 @@
 # Building from source
 
 Everything installs under `.toolchain/` in the repository (git-ignored);
-the host needs only `curl`, `git`, `python3`, `xz` and a C/C++ compiler
-with `make`.
+the host needs only `curl`, `git`, `python3`, `xz`, a C/C++ compiler
+with `make`, and `nasm` (the PC benchmark's guest, built with the host
+tests).
 
 ```sh
 git submodule update --init      # pico-sdk, TinyUSB, Zimodem, c-ports and trs80-diagnosticrom (not pico-sdk's own submodules)
