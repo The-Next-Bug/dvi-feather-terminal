@@ -81,8 +81,21 @@ target_compile_definitions(test_trs80 PRIVATE
 unit_test(pc dvt_pc dvt_disks)
 target_sources(test_pc PRIVATE diskio_ram.c)
 target_link_libraries(test_pc fatfs)
-target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
-add_dependencies(test_pc pc_seabios)
+target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
+  PC_DOS_IMG="${CMAKE_BINARY_DIR}/freedos/BOOT.IMG")
+# A small FreeDOS boot disk (its kernel and shell from the committed LiteUSB
+# zip) for test_dos: the prompt and DIR.
+set(_fd_zip ${CMAKE_CURRENT_LIST_DIR}/../assets/pc/FD14-LiteUSB.zip)
+add_custom_command(
+  OUTPUT ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/freedos
+  COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
+    ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG
+  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
+  COMMENT "Making the FreeDOS boot disk (test/freedos/mkboot.py)"
+  VERBATIM)
+add_custom_target(pc_dos_image DEPENDS ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG)
+add_dependencies(test_pc pc_seabios pc_dos_image)
 # The guest's VGA, its registers and planes (lib/tiny386/vga.c, bd adn.11).
 unit_test(vga dvt_tiny386)
 # SingleStepTests on Tiny386's core (bd adn.2): test_sst runs the committed

@@ -296,18 +296,13 @@ static void test_ctrl_alt_del(void) {
 	CHECK(run_until("BOOTED FROM C:  ", 30)); // the x gone: booted again
 }
 
-// FreeDOS from the image PC_FREEDOS_IMG names (FD14LITE.img, out of
-// assets/pc/FD14-LiteUSB.zip, say), to its first words; skipped
-// without one.
-static void test_freedos(void) {
-	const char *path = getenv("PC_FREEDOS_IMG");
-	if (!path || !*path) {
-		return;
-	}
+// A RAM card (FAT32) with the image at path as /LETNIPC/name.IMG, mounted
+// as drive 0.
+static bool card_image(const char *path, const char *name) {
 	FILE *in = fopen(path, "rb");
 	CHECK(in);
 	if (!in) {
-		return;
+		return false;
 	}
 	drives_unmount_all();
 	f_unmount("");
@@ -317,8 +312,10 @@ static void test_freedos(void) {
 	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
 	drives_init(&disks);
 	CHECK(drives_make_dir());
+	char file[64];
+	snprintf(file, sizeof file, "/LETNIPC/%s.IMG", name);
 	FIL f;
-	CHECK_EQ(f_open(&f, "/LETNIPC/FREEDOS.IMG", FA_WRITE | FA_CREATE_NEW), FR_OK);
+	CHECK_EQ(f_open(&f, file, FA_WRITE | FA_CREATE_NEW), FR_OK);
 	size_t got;
 	while ((got = fread(scratch, 1, sizeof scratch, in)) > 0) {
 		UINT n;
@@ -326,7 +323,47 @@ static void test_freedos(void) {
 	}
 	fclose(in);
 	CHECK_EQ(f_close(&f), FR_OK);
-	CHECK_EQ(drives_mount(0, "FREEDOS"), DRIVES_OK);
+	CHECK_EQ(drives_mount(0, name), DRIVES_OK);
+	return true;
+}
+
+// Text typed at the keyboard: letters (as capitals: no Shift), digits,
+// space and Enter ('\r').
+static void type(const char *s) {
+	for (; *s; ++s) {
+		uint8_t usage = *s == '\r' ? 0x28 : *s == ' ' ? 0x2c : *s >= '1' && *s <= '9' ? (uint8_t)(0x1e + *s - '1')
+			: *s == '0' ? 0x27 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
+		key(usage);
+		for (int i = 0; i < 3; ++i) {
+			pc_run(10000);
+			now_us += 2000;
+		}
+	}
+}
+
+// FreeDOS from our small boot disk (test/freedos/mkboot.py, out of the
+// LiteUSB zip): the kernel, FreeCOM, AUTOEXEC.BAT, the prompt, and DIR.
+static void test_dos(void) {
+	if (!card_image(PC_DOS_IMG, "DOS")) {
+		return;
+	}
+	start(0);
+	CHECK(run_until("FreeDOS boot disk", 30));
+	CHECK(run_until("C:\\>", 10));
+	type("DIR\r");
+	CHECK(run_until("4 file(s)", 10));
+	CHECK(run_until("COMMAND  COM", 1));
+	CHECK(!strstr(text, "suspect partition")); // the disk's geometry is the drive's
+}
+
+// FreeDOS from the image PC_FREEDOS_IMG names (FD14LITE.img, out of
+// assets/pc/FD14-LiteUSB.zip, say), to its first words; skipped
+// without one.
+static void test_freedos(void) {
+	const char *path = getenv("PC_FREEDOS_IMG");
+	if (!path || !*path || !card_image(path, "FREEDOS")) {
+		return;
+	}
 	start(0);
 	const char *want = getenv("PC_FREEDOS_TEXT");
 	CHECK(run_until(want && *want ? want : "FreeDOS", 120));
@@ -346,6 +383,7 @@ int main(void) {
 	RUN(test_rows50);
 	RUN(test_mode7);
 	RUN(test_ctrl_alt_del);
+	RUN(test_dos);
 	RUN(test_freedos);
 	drives_unmount_all();
 	diskio_ram_free();
