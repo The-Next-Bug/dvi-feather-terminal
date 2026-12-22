@@ -1,9 +1,11 @@
-// src/storage/sdcard.c against a card made up here: an SDHC card in SPI
-// mode, byte by byte, that notes what a real one would not take (a command
-// in the middle of a write, bytes while it is busy). The driver is included,
-// not linked, so that a test can restart the board and not the card.
+// src/storage/sdcard.c and sdinit.c against a card made up here: an SDHC
+// card in SPI mode, byte by byte, that notes what a real one would not
+// take (a command in the middle of a write, bytes while it is busy). The
+// driver is included, not linked, so that a test can restart the board and
+// not the card.
 
 #include "storage/sdcard.c"
+#include "storage/sdinit.c"
 
 #include "test.h"
 

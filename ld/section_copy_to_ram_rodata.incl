@@ -48,6 +48,8 @@ SECTIONS
         *libdvt_settings.a:settings_store.c.o(.text* .rodata*)
         *libdvt_disks.a:xfer.c.o(.text* .rodata*)
         *libdvt_storage.a:sdinfo.c.o(.text* .rodata*)
+        /* The SD card's start-up, from FatFs (bd jey.20). */
+        *libdvt_storage.a:sdinit.c.o(.text* .rodata*)
         *libdvt_storage.a:usbmsc.c.o(.text* .rodata*)
         *libdvt_sound.a:chiptune.c.o(.text* .rodata*)
         *libdvt_sound.a:tune.c.o(.text* .rodata*)

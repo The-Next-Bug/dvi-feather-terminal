@@ -4,6 +4,7 @@
 add_library(dvt_storage STATIC
   diskio.c
   sdcard.c
+  sdinit.c
   sdinfo.c
   usbmsc.c
 )
