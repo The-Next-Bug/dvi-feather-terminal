@@ -222,7 +222,7 @@ static void __not_in_flash_func(pins_connect)(bool on) {
 
 void hstx_dvi_init(void) {
 	const hstx_timing_t *t = &hstx_timing;
-	// clk_sys at 336-384 MHz needs more than the default core voltage. The
+	// clk_sys at 384 MHz needs more than the default core voltage. The
 	// whole program runs from SRAM (COPY_TO_RAM): flash cannot keep up.
 	vreg_set_voltage(VREG_VOLTAGE_1_30);
 	sleep_ms(10);

@@ -81,8 +81,8 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 // #define BOARD_DVI_DRIVE_MA 2
 // #define BOARD_DVI_SLEW_FAST 0
 // Optional: clk_sys, from the USB PLL in both video modes: a multiple of
-// 48 MHz, default 384000 (kHz). Lower for a board unstable at 384 MHz (the
-// Feathers: 336000).
+// 48 MHz, default 384000 (kHz). Lower for a board unstable at 384 MHz
+// (336000, say).
 // #define BOARD_SYS_KHZ 384000
 // Optional: the board's video mode instead of 800x600, as a CMake setting
 // (not a #define): pico_board_cmake_set(BOARD_DVI_MODE, 1024x600).

@@ -9,7 +9,7 @@ per pixel: the CPU supplies RGB565 scanlines and the HSTX serializes them
 - **Clocks**: the HSTX (clk_hstx) runs at 5 x the pixel clock: 220 MHz
   for 1024x600, 200 MHz for 800x600. It is the system PLL's only user,
   which runs at twice that (440 or 400 MHz) and feeds nothing else. The
-  CPU (clk_sys) runs from the USB PLL at 384 MHz (336 on the Feathers),
+  CPU (clk_sys) runs from the USB PLL at 384 MHz,
   which also gives USB, the ADC and the peripherals their clocks. So the
   CPU's speed does not depend on the display mode, and no part of the
   chip is clocked above 384 MHz.

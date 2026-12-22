@@ -67,8 +67,8 @@ A USB keyboard plugs into the Feather's USB-C port through an OTG adapter,
 powered (an adapter with its own supply) or with 5 V fed into the
 Feather's USB pin; see [Keyboard](../platform/keyboard.md).
 
-The Feathers run the CPU at 336 MHz instead of 384: two of them crashed at
-random at 400 MHz. The display is the same; the Z80 runs about 12% slower.
+The Feathers run the CPU at 384 MHz, as the other boards. (Two of them
+crashed at random at 400 MHz, and releases up to v0.22 ran them at 336.)
 
 ### feather-rp2350-hstx
 
