@@ -331,33 +331,40 @@ static unsigned cga_pixel(unsigned bpp, unsigned first, unsigned x, unsigned y) 
 	return cga_byte(o) >> (bpp * (per - 1 - x % per)) & ((1u << bpp) - 1);
 }
 
-// FNV-1a of the last frame cga_diffs drew: pinned once looked at, so a
-// change to the model above cannot hide one of the picture.
+// A picture as it should be: w x h guest pixels, each xs x ys, pixel(x, y)
+// its color.
+typedef struct {
+	unsigned w, h, xs, ys;
+	uint16_t (*pixel)(const void *ctx, unsigned x, unsigned y);
+	const void *ctx;
+} model_t;
+
+// FNV-1a of the last frame frame_diffs drew: pinned once looked at, so a
+// change to a model cannot hide one of the picture.
 static uint64_t frame_hash;
 
-// Pixels of a w x h output that differ from the 640 x 400 picture centered
+// Pixels of an out_w x out_h output that differ from the model centered
 // above the bottom lines (over them where it does not fit), black around.
-static unsigned cga_diffs(unsigned w, unsigned h, unsigned bottom, unsigned bpp, unsigned first,
-	const uint16_t *colors) {
+static unsigned frame_diffs(unsigned out_w, unsigned out_h, unsigned bottom, const model_t *m) {
 	static uint32_t lines[2][1024];
-	gfx_vga_t *v = pc_video(w, h, bottom);
-	const unsigned room = h - bottom >= 400 ? h - bottom : h, x0 = (w - 640) / 2, y0 = (room - 400) / 2;
+	gfx_vga_t *v = pc_video(out_w, out_h, bottom);
+	const unsigned w = m->w * m->xs, h = m->h * m->ys;
+	const unsigned room = out_h - bottom >= h ? out_h - bottom : out_h, x0 = (out_w - w) / 2, y0 = (room - h) / 2;
 	unsigned diffs = 0;
 	frame_hash = 0xcbf29ce484222325u;
-	for (unsigned y = 0; y < h; ++y) {
+	for (unsigned y = 0; y < out_h; ++y) {
 		uint32_t *line = lines[y & 1];
 		memset(line, 0x55, sizeof lines[0]);
 		gfx_vga_line(v, line, y ? lines[~y & 1] : NULL, y); // doubled lines are copies
 		const uint16_t *got = (const uint16_t *)(const void *)line;
-		for (unsigned x = 0; x < w; ++x) {
+		for (unsigned x = 0; x < out_w; ++x) {
 			uint16_t want = 0;
-			if (x >= x0 && x < x0 + 640 && y >= y0 && y < y0 + 400) {
-				unsigned gx = bpp == 2 ? (x - x0) / 2 : x - x0;
-				want = colors[cga_pixel(bpp, first, gx, (y - y0) / 2)];
+			if (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) {
+				want = m->pixel(m->ctx, (x - x0) / m->xs, (y - y0) / m->ys);
 			}
 			if (got[x] != want) {
 				if (diffs < 5) {
-					fprintf(stderr, "  %ux%u: (%u, %u): %04x, not %04x\n", w, h, x, y, got[x], want);
+					fprintf(stderr, "  %ux%u: (%u, %u): %04x, not %04x\n", out_w, out_h, x, y, got[x], want);
 				}
 				++diffs;
 			}
@@ -367,8 +374,24 @@ static unsigned cga_diffs(unsigned w, unsigned h, unsigned bottom, unsigned bpp,
 	return diffs;
 }
 
+typedef struct {
+	unsigned bpp, first;
+	const uint16_t *colors;
+} cga_view_t;
+
+static uint16_t cga_color(const void *ctx, unsigned x, unsigned y) {
+	const cga_view_t *c = ctx;
+	return c->colors[cga_pixel(c->bpp, c->first, x, y)];
+}
+
+static unsigned cga_diffs(unsigned w, unsigned h, unsigned bottom, unsigned bpp, unsigned first,
+	const uint16_t *colors) {
+	const cga_view_t c = {bpp, first, colors};
+	return frame_diffs(w, h, bottom, &(model_t){640 / bpp, 200, bpp, 2, cga_color, &c});
+}
+
 // PC_PICTURES=DIR: the frame as DIR/name.ppm too, to look at.
-static void cga_picture(const char *name) {
+static void save_picture(const char *name) {
 	const char *dir = getenv("PC_PICTURES");
 	if (!dir || !*dir) {
 		return;
@@ -411,7 +434,7 @@ static void test_cga_320(void) {
 		CHECK_EQ(cga_diffs(800, 600, 24, 2, 0, cga_palette1), 0);
 		CHECK_EQ(cga_diffs(1024, 600, 24, 2, 0, cga_palette1), 0);
 		CHECK_EQ(frame_hash, 0x58ea601568fb5d25u);
-		cga_picture(mode == 4 ? "cga-04h" : "cga-05h");
+		save_picture(mode == 4 ? "cga-04h" : "cga-05h");
 	}
 }
 
@@ -423,7 +446,7 @@ static void test_cga_640(void) {
 	CHECK_EQ(cga_diffs(800, 600, 24, 1, 0, cga_two), 0);
 	CHECK_EQ(cga_diffs(1024, 600, 24, 1, 0, cga_two), 0);
 	CHECK_EQ(frame_hash, 0x8d343a725cfdc4a5u);
-	cga_picture("cga-06h");
+	save_picture("cga-06h");
 }
 
 // INT 10h AH=0Bh: the green, red and yellow palette, then a blue background.
@@ -991,6 +1014,124 @@ static void test_ega_palette(void) {
 	}
 }
 
+// ---- EGA's pictures (bd adn.5.11)
+
+// The mode's picture from the planes as they are (pc_vram), start its
+// first byte's address (64 KB, around its end), in these colors.
+typedef struct {
+	const ega_mode_t *m;
+	unsigned start;
+	uint16_t colors[16];
+} ega_view_t;
+
+static uint16_t ega_view_color(const void *ctx, unsigned x, unsigned y) {
+	const ega_view_t *e = ctx;
+	const uint8_t *at = &pc_vram[((e->start + pixel_address(e->m, x, y)) & 0xffff) * 4];
+	unsigned v = 0;
+	for (unsigned p = 0; p < 4; ++p) {
+		v |= (at[p] >> (7 - x % 8) & 1u) << p;
+	}
+	return e->colors[v];
+}
+
+static uint16_t ega_rgb565(uint32_t rgb) { // the DAC's 0-63 each
+	return (uint16_t)((rgb >> 17 & 31) << 11 | (rgb >> 8 & 63) << 5 | (rgb >> 1 & 31));
+}
+
+static ega_view_t ega_view(const ega_mode_t *m) {
+	ega_view_t e = {.m = m};
+	for (unsigned c = 0; c < 16; ++c) {
+		e.colors[c] = ega_rgb565(ega_color(c));
+	}
+	return e;
+}
+
+static unsigned ega_diffs(unsigned w, unsigned h, unsigned bottom, const ega_view_t *e) {
+	const model_t model = {e->m->w, e->m->h, 640u / e->m->w, e->m->h == 200 ? 2 : 1, ega_view_color, e};
+	return frame_diffs(w, h, bottom, &model);
+}
+
+// Bars of the sixteen colors with a line of text, made by the BIOS, then
+// noise: every pixel at each output size.
+static void test_ega_picture(void) {
+	static const uint64_t pinned[EGA_MODES] = {0xfcd2b11d015c4a1du, 0x49bffb08bf8dd0f9u,
+		0x426329ec78bcb845u};
+	static const char *const names[EGA_MODES] = {"ega-0dh", "ega-0eh", "ega-10h"};
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		const ega_view_t e = ega_view(m);
+		const unsigned cols = m->w / 8u, rows = m->h / m->char_h, wide = cols / 16;
+		ega_set(m);
+		for (unsigned c = 0; c < 16; ++c) {
+			int10(0x0600, (uint16_t)(c << 8), (uint16_t)(0x0200 | c * wide),
+				(uint16_t)((rows - 1) << 8 | (c * wide + wide - 1)));
+		}
+		memcpy(pc_ram_at(CALL_DATA), "Sixteen colors", 14);
+		int10(0x1300, 0x000f, 14, 0);
+		CHECK(pc_video(800, 600, 24)->packed_shown);
+		CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+		CHECK_EQ(ega_diffs(1024, 600, 24, &e), 0);
+		CHECK_EQ(frame_hash, pinned[i]);
+		save_picture(names[i]);
+		noise();
+		CHECK_EQ(ega_diffs(640, 480, 20, &e), 0);
+		CHECK_EQ(ega_diffs(720, 400, 16, &e), 0);
+		CHECK_EQ(ega_diffs(720, 576, 23, &e), 0);
+		CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+		CHECK_EQ(ega_diffs(1024, 600, 24, &e), 0);
+	}
+}
+
+// The start address: each page AH=05h shows, and a picture that goes over
+// the end of the 64 KB to their start.
+static void test_ega_start(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		ega_view_t e = ega_view(m);
+		ega_set(m);
+		noise();
+		for (uint16_t p = 0; p < m->pages; ++p) {
+			int10(0x0500 | p, 0, 0, 0);
+			e.start = p * m->page_size;
+			CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+		}
+		pc_vga_write(0x3d4, 0x0c);
+		pc_vga_write(0x3d5, 0xf1);
+		pc_vga_write(0x3d4, 0x0d);
+		pc_vga_write(0x3d5, 0x23);
+		e.start = 0xf123;
+		CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+	}
+}
+
+// Colors changed while the picture stays: a palette register, a DAC
+// register, and planes switched off (AR12h).
+static void test_ega_colors(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		ega_view_t e = ega_view(m);
+		ega_set(m);
+		noise();
+		int10(0x1000, 0x0409, 0, 0); // color 9: red
+		e.colors[9] = ega_rgb565(ega_color(4));
+		CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+		int10(0x1010, 0x0001, 0x2010, 0x3000); // color 1's DAC register
+		e.colors[1] = ega_rgb565(0x302010);
+		CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+		int10(0x1000, 0x0512, 0, 0); // planes 0 and 2
+		ega_view_t two = e;
+		for (unsigned c = 0; c < 16; ++c) {
+			two.colors[c] = e.colors[c & 5];
+		}
+		CHECK_EQ(ega_diffs(800, 600, 24, &two), 0);
+		int10(0x1000, 0x0f12, 0, 0);
+		CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+	}
+}
+
 // Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
 // triple-faults; either way the machine starts again (it once aborted).
 static void test_ctrl_alt_del(void) {
@@ -1083,6 +1224,9 @@ int main(void) {
 	RUN(test_ega_scroll);
 	RUN(test_ega_pages);
 	RUN(test_ega_palette);
+	RUN(test_ega_picture);
+	RUN(test_ega_start);
+	RUN(test_ega_colors);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
 	RUN(test_freedos);
