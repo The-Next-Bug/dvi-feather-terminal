@@ -32,6 +32,8 @@
 //   expect "text"          text shows, or the script fails
 //   absent "text"          it does not
 //   shot NAME              write the picture to NAME.ppm
+//   cellshot NAME          the same, the screen's rows drawn as cells (a
+//                          guest program's renderer, video_cells.c)
 //   printed "text"         the TRS-80's printer got this, as send has it, since
 //                          the last printed, and nothing else
 //   text                   print the screen as text

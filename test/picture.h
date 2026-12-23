@@ -3,7 +3,8 @@
 
 // The DVI output's picture on the host (bd c0e.10.4): the screen's text rows
 // and a guest's video composed line by line as core 1 does it (video.c's
-// compose_line; keep them alike), at the raster's size (text_set_size).
+// compose_line and the text renderers, video_raster.c and video_cells.c;
+// keep them alike), at the size in use (text_set_size).
 // For the harness (harness.h) and the guide's screenshots (docgen.c).
 
 #include <stdbool.h>
@@ -21,6 +22,8 @@ typedef struct {
 	bool cursor;                // the screen's cursor lit, if it shows one
 	unsigned hue;               // palette_build's
 	bool mono;
+	bool cells;                 // the rows drawn as cells (video_cells.c, a guest
+	                            // program's), not by the raster
 } picture_t;
 
 // Compose it: text_height() lines of text_width() RGB565 pixels, two to

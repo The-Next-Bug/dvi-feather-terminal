@@ -71,8 +71,17 @@ and `hacking/source-map.md` first; this section is what they leave out.
   memory (src/gfx), the screen's rows only where `video_set_text_rows`
   says; composers are called through a pointer, so each is a `root` in
   the program's sram_check.txt.
+- **Text renderers**: video.c is the engine; the screen's rows are drawn
+  by one of two object libraries (`src/video/video_internal.h`), chosen
+  by `dvt_program`: `video_raster.c` (raster.c, 113 KB, every layout and
+  132 columns: terminal, TRS-80, keyview) or, with `TEXT_CELLS`,
+  `video_cells.c` (`src/render/textcells.c` through `gfx_cells_line`, 80
+  columns, bold emboldened, ~20 KB: letni-pc, bd adn.20). The logo's
+  memory is the renderer's (`video_text_lend`: the raster's rows, or a
+  20 KB buffer `--gc-sections` drops when unused). The harness's
+  `cellshot` draws set-up through cells.
 - **Core 0** runs the main loop: UART RX ring -> telnet filter -> vtparse
-  -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
+  -> term -> dirty lines rendered (`video_update`) -> USB host poll
   -> in CP/M mode the Z80 through the runner (`machines.md`), by default free
   running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big
   scratch arrays are static. (Scratch Y below it is empty, so 4 KB before

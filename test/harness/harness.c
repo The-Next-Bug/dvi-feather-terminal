@@ -1281,15 +1281,14 @@ static bool do_absent(char **words, unsigned n) {
 	return !shows(words[0]) || fail("\"%s\" shows", words[0]);
 }
 
-static bool do_shot(char **words, unsigned n) {
+static bool shot(char **words, bool cells) {
 	char path[512];
-	(void)n;
 	if (strchr(words[0], '/')) {
 		return fail("shot: a name, not a path: %s", words[0]);
 	}
 	snprintf(path, sizeof path, "%s/%s.ppm", options->out, words[0]);
 	picture_t picture = {.screen = &screen, .guest = running && !machine->text ? &guest : NULL, .text_rows = text_rows,
-		.frame_no = frames, .cursor = true, .hue = look.hue, .mono = look.mono};
+		.frame_no = frames, .cursor = true, .hue = look.hue, .mono = look.mono, .cells = cells};
 	if (look.status_hidden) {
 		picture.text_rows &= ~ROWS_STATUS;
 	}
@@ -1297,6 +1296,18 @@ static bool do_shot(char **words, unsigned n) {
 		machine->program->look(&picture);
 	}
 	return picture_write(&picture, path) || fail("%s: %s", path, strerror(errno));
+}
+
+static bool do_shot(char **words, unsigned n) {
+	(void)n;
+	return shot(words, false);
+}
+
+// As shot, the screen's rows drawn as a guest program draws them
+// (video_cells.c: bold emboldened, 80 columns).
+static bool do_cellshot(char **words, unsigned n) {
+	(void)n;
+	return shot(words, true);
 }
 
 static bool do_tone(char **words, unsigned n) {
@@ -1448,6 +1459,7 @@ static const struct {
 	{"expect", 1, 1, true, do_expect},
 	{"absent", 1, 1, true, do_absent},
 	{"shot", 1, 1, true, do_shot},
+	{"cellshot", 1, 1, true, do_cellshot},
 	{"save", 1, 1, true, do_save},
 	{"printed", 1, 1, true, do_printed},
 	{"text", 0, 0, true, do_text},

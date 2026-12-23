@@ -178,6 +178,7 @@ shot setup
 | `wait "text" MS` | the same until the text shows; fails if it does not in that time |
 | `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
 | `shot NAME` | writes the picture |
+| `cellshot NAME` | writes the picture with the screen's rows drawn as cells, as letni-pc draws them (bold emboldened, 80 columns) |
 | `save PATH` | copies a file of the card's, e.g. `/TRS80/COPY.DMK`, to the output directory |
 | `text` | prints the screen as text |
 | `tone HZ MS` | lets time pass until a tone of HZ sounds; fails if none does in MS milliseconds |

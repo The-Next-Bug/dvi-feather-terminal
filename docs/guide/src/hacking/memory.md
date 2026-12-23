@@ -40,6 +40,12 @@ banks.
 2007F800h. The boards without PSRAM, with two Z80 banks in SRAM, have the
 least free.
 
+letni-pc draws the screen's rows (the status line, set-up) as character
+cells through the composer of the PC's own text, with one font for the
+display mode (`src/video/video_cells.c`), instead of the terminal's
+raster: about 20 KB where the raster takes 113, the difference left to
+the PC's video memory.
+
 ## Each board's figures
 
 The size of the firmware's image in the flash, and the free SRAM between

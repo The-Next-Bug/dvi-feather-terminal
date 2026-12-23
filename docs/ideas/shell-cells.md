@@ -114,7 +114,12 @@ slots that blink, every 500 ms, as now.
    both ways at 640, 720, 800 and 1024, **pixel-identical but for bold
    cells**; connectors joined, cursor, blink, reverse rows, underline.
 4. The engine split, video_raster.c (no change for the terminal, TRS-80,
-   keyview), video_cells.c; letni-pc on cells; the harness command.
+   keyview), video_cells.c; letni-pc on cells; the harness command
+   (done). Measured 2026-12-23: letni-pc 17,584 -> 108,380 bytes free on
+   the frankless, 25,736 -> 116,388 on the PSRAM Feather (90.6 KB); the
+   raster programs 16-96 bytes less (the renderer calls). The harness's
+   set-up pictures through cells differ from the raster's only on rows
+   with bold text (128-286 pixels).
 5. Figures: `__end__` on the frankless and both PSRAM Feathers,
    check_sram_only (core 1 roots in letni-pc's sram_check.txt: the
    renderer's line and frame), core 1 % on a full set-up screen at 1024
