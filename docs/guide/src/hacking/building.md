@@ -2,8 +2,8 @@
 
 Everything installs under `.toolchain/` in the repository (git-ignored);
 the host needs only `curl`, `git`, `python3`, `xz`, a C/C++ compiler
-with `make`, and `nasm` (the PC benchmark's guest, built with the host
-tests).
+with `make`, and `nasm` (the disks built into letni-pc: the host tests,
+the firmware for boards with PSRAM and this guide's pictures need them).
 
 ```sh
 git submodule update --init      # pico-sdk, TinyUSB, Zimodem, c-ports and trs80-diagnosticrom (not pico-sdk's own submodules)
