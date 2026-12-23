@@ -2,7 +2,7 @@
 
 letni-pc turns a board with PSRAM (the Frankless, or the Feather RP2350
 HSTX with PSRAM) into an AT-class PC: a 386 running SeaBIOS, with a VGA
-(text modes so far) on the DVI output, a USB keyboard as its keyboard,
+(text and CGA graphics so far) on the DVI output, a USB keyboard as its keyboard,
 and a hard disk image on the SD card as C:. It boots FreeDOS.
 
 It is early work (bd adn): the first build to try on a board. It is not
@@ -29,8 +29,13 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
   80x50, 40 columns) are drawn as a VGA draws them, from its memory, in
   the VGA BIOS's fonts or the ones a program loads (up to 16 lines tall),
   with the colors, the palette, blink and the cursor. On a 640-pixel-wide
-  output the characters are 8 pixels wide, not 9. There are no graphics
-  modes yet: the screen is black in them.
+  output the characters are 8 pixels wide, not 9. CGA's
+  graphics modes work too (320x200 in 4 colors, 640x200 in 2), as a VGA
+  shows them: 640x400 on the output, their palettes set through the BIOS
+  (`INT 10h`) or the VGA's registers. A VGA has no CGA registers (ports
+  3D8h and 3D9h), so a program that writes them directly gets no color
+  change, as on a real VGA. EGA's and VGA's own graphics modes are not
+  there yet: the screen is black in them.
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
 - **C:**: an IDE hard disk, any image of whole 512-byte sectors, 1 MB to
@@ -38,7 +43,7 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 - **The clock**: the board's, as the CMOS clock. DOS can set it; the change
   lasts until the machine is switched off.
 
-Not yet: floppies, a mouse, sound, an FPU, graphics, serial and parallel
+Not yet: floppies, a mouse, sound, an FPU, EGA and VGA graphics, serial and parallel
 ports, more than one disk, a way to make a new disk image in set-up.
 
 ## The card

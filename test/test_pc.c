@@ -239,7 +239,7 @@ static uint16_t model_pixel(const gfx_vga_text_t *t, unsigned x, unsigned y) {
 // (mode 03h's is out of the cell).
 static unsigned picture_diffs(unsigned w, unsigned h, unsigned bottom) {
 	static uint32_t line[1024];
-	gfx_vga_text_t *t = pc_video(w, h, bottom);
+	gfx_vga_text_t *t = &pc_video(w, h, bottom)->text;
 	t->cursor_hidden = false;
 	t->cursor_row = 1;
 	t->cursor_col = 3;
@@ -299,7 +299,7 @@ static void fill_screen(uint8_t mode, uint16_t cells) {
 // they fit, 8 in 640) and 40 (doubled).
 static void test_planes_picture(void) {
 	fill_screen(0x03, 2000);
-	gfx_vga_text_t *t = pc_video(720, 400, 0);
+	gfx_vga_text_t *t = &pc_video(720, 400, 0)->text;
 	CHECK_EQ(t->rows, 25);
 	CHECK_EQ(t->cols, 80);
 	CHECK_EQ(t->char_h, 16);
@@ -311,10 +311,10 @@ static void test_planes_picture(void) {
 	CHECK_EQ(picture_diffs(800, 600, 24), 0);
 	CHECK_EQ(picture_diffs(1024, 600, 24), 0);
 	CHECK_EQ(picture_diffs(720, 576, 23), 0);
-	pc_video(720, 400, 0)->blink_hidden ^= 1; // the other blink phase
+	pc_video(720, 400, 0)->text.blink_hidden ^= 1; // the other blink phase
 	CHECK_EQ(picture_diffs(720, 400, 0), 0);
 	fill_screen(0x01, 1000);
-	CHECK_EQ(pc_video(720, 400, 0)->place.xs, 2);
+	CHECK_EQ(pc_video(720, 400, 0)->text.place.xs, 2);
 	CHECK_EQ(picture_diffs(720, 400, 0), 0);
 	CHECK_EQ(picture_diffs(1024, 600, 24), 0);
 	CHECK_EQ(picture_diffs(640, 480, 20), 0);
@@ -327,7 +327,7 @@ static void test_rows50(void) {
 	mbr[511] = 0xaa;
 	card(mbr, 6000);
 	start(0);
-	gfx_vga_text_t *t = pc_video(640, 480, 20);
+	gfx_vga_text_t *t = &pc_video(640, 480, 20)->text;
 	CHECK(run_until("ROW 50", 30));
 	CHECK_EQ(pc_char(0, 49), 'R');
 	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
@@ -346,7 +346,7 @@ static void test_rows50(void) {
 	CHECK(lit >= 5); // R's glyph, from the guest's font
 	CHECK_EQ(picture_diffs(640, 480, 20), 0);
 	CHECK_EQ(picture_diffs(1024, 768, 24), 0);
-	t = pc_video(1024, 768, 24); // 9-pixel cells fit
+	t = &pc_video(1024, 768, 24)->text; // 9-pixel cells fit
 	CHECK_EQ(t->cell_w, 9);
 	CHECK_EQ(t->char_h, 8);
 }
@@ -387,7 +387,7 @@ static void test_mode7(void) {
 	mbr[511] = 0xaa;
 	card(mbr, 6000);
 	start(0);
-	gfx_vga_text_t *t = pc_video(800, 600, 20);
+	gfx_vga_text_t *t = &pc_video(800, 600, 20)->text;
 	CHECK(run_until("MDA", 30));
 	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
 		pc_run(10000);
@@ -402,6 +402,234 @@ static void test_mode7(void) {
 	CHECK_EQ(t->underline_row, 16); // CR14h 0Fh, mode 07h's (not 03h's 1Fh)
 	CHECK_EQ(picture_diffs(800, 600, 20), 0);
 	CHECK_EQ(picture_diffs(720, 400, 0), 0);
+}
+
+// ---- the CGA modes (bd adn.5.2, adn.11), set through the VGA BIOS
+
+// A boot sector: mode set, more (its own few instructions), then all 16 KB
+// at B8000h written, offset o with cga_byte(o), and POST code CGA_DONE.
+#define CGA_DONE 0xc6
+static uint8_t cga_byte(unsigned o) {
+	return (uint8_t)(o ^ o >> 8);
+}
+
+static void cga_screen(uint8_t mode, const uint8_t *more, size_t more_size) {
+	const uint8_t set[] = {
+		0xb8, mode, 0x00,       // mov ax, mode
+		0xcd, 0x10,             // int 10h
+	};
+	static const uint8_t fill[] = {
+		0xb8, 0x00, 0xb8,       // mov ax, B800h
+		0x8e, 0xc0,             // mov es, ax
+		0x31, 0xff,             // xor di, di
+		0xb9, 0x00, 0x40,       // mov cx, 4000h
+		0x89, 0xf8,             // next: mov ax, di
+		0x30, 0xe0,             // xor al, ah
+		0xaa,                   // stosb
+		0xe2, 0xf9,             // loop next
+	};
+	static const uint8_t end[] = {
+		0xb0, CGA_DONE,         // mov al, CGA_DONE
+		0xe6, 0x80,             // out 80h, al
+		0xf4,                   // done: hlt
+		0xeb, 0xfd,             // jmp done
+	};
+	uint8_t mbr[512] = {0};
+	size_t n = 0;
+	memcpy(mbr, set, sizeof set);
+	n += sizeof set;
+	memcpy(mbr + n, fill, sizeof fill);
+	n += sizeof fill;
+	if (more_size) {
+		memcpy(mbr + n, more, more_size);
+		n += more_size;
+	}
+	memcpy(mbr + n, end, sizeof end);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	card(mbr, 6000);
+	start(0);
+	for (int i = 0; i < 3000 && pc_post_code() != CGA_DONE; ++i) {
+		pc_run(10000);
+		if (pc_halted()) {
+			now_us += 500;
+		}
+	}
+	CHECK_EQ(pc_post_code(), CGA_DONE);
+}
+
+// What a CGA shows at guest pixel (x, y) with cga_byte's memory, as its
+// manual says: even lines from offset 0, odd ones from 2000h, 80 bytes a
+// line, the leftmost pixel in the high bits; first: the first byte shown.
+static unsigned cga_pixel(unsigned bpp, unsigned first, unsigned x, unsigned y) {
+	unsigned per = 8 / bpp;
+	unsigned o = ((first + y / 2 * 80 + x / per) & 0x1fff) | (y & 1) << 13;
+	return cga_byte(o) >> (bpp * (per - 1 - x % per)) & ((1u << bpp) - 1);
+}
+
+// FNV-1a of the last frame cga_diffs drew: pinned once looked at, so a
+// change to the model above cannot hide one of the picture.
+static uint64_t frame_hash;
+
+// Pixels of a w x h output that differ from the 640 x 400 picture centered
+// above the bottom lines (over them where it does not fit), black around.
+static unsigned cga_diffs(unsigned w, unsigned h, unsigned bottom, unsigned bpp, unsigned first,
+	const uint16_t *colors) {
+	static uint32_t lines[2][1024];
+	gfx_vga_t *v = pc_video(w, h, bottom);
+	const unsigned room = h - bottom >= 400 ? h - bottom : h, x0 = (w - 640) / 2, y0 = (room - 400) / 2;
+	unsigned diffs = 0;
+	frame_hash = 0xcbf29ce484222325u;
+	for (unsigned y = 0; y < h; ++y) {
+		uint32_t *line = lines[y & 1];
+		memset(line, 0x55, sizeof lines[0]);
+		gfx_vga_line(v, line, y ? lines[~y & 1] : NULL, y); // doubled lines are copies
+		const uint16_t *got = (const uint16_t *)(const void *)line;
+		for (unsigned x = 0; x < w; ++x) {
+			uint16_t want = 0;
+			if (x >= x0 && x < x0 + 640 && y >= y0 && y < y0 + 400) {
+				unsigned gx = bpp == 2 ? (x - x0) / 2 : x - x0;
+				want = colors[cga_pixel(bpp, first, gx, (y - y0) / 2)];
+			}
+			if (got[x] != want) {
+				if (diffs < 5) {
+					fprintf(stderr, "  %ux%u: (%u, %u): %04x, not %04x\n", w, h, x, y, got[x], want);
+				}
+				++diffs;
+			}
+			frame_hash = (frame_hash ^ got[x]) * 0x100000001b3u;
+		}
+	}
+	return diffs;
+}
+
+// PC_PICTURES=DIR: the frame as DIR/name.ppm too, to look at.
+static void cga_picture(const char *name) {
+	const char *dir = getenv("PC_PICTURES");
+	if (!dir || !*dir) {
+		return;
+	}
+	char path[512];
+	snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
+	FILE *f = fopen(path, "wb");
+	if (!f) {
+		perror(path);
+		return;
+	}
+	static uint32_t line[400];
+	gfx_vga_t *v = pc_video(800, 600, 24);
+	fprintf(f, "P6\n800 600\n255\n");
+	for (unsigned y = 0; y < 600; ++y) {
+		gfx_vga_line(v, line, NULL, y);
+		for (unsigned x = 0; x < 800; ++x) {
+			unsigned c = line[x / 2] >> (x & 1) * 16 & 0xffff;
+			fputc((int)(c >> 11 << 3), f);
+			fputc((int)((c >> 5 & 63) << 2), f);
+			fputc((int)((c & 31) << 3), f);
+		}
+	}
+	fclose(f);
+}
+
+// Black, bright cyan, bright magenta, white; and the other palette's
+// black, bright green, bright red, yellow.
+static const uint16_t cga_palette1[] = {0x0000, 0x57ff, 0xfabf, 0xffff};
+static const uint16_t cga_palette0[] = {0x0000, 0x57ea, 0xfaaa, 0xffea};
+static const uint16_t cga_two[] = {0x0000, 0xffff};
+
+static void test_cga_320(void) {
+	for (uint8_t mode = 4; mode <= 5; ++mode) { // the same on a VGA
+		cga_screen(mode, NULL, 0);
+		CHECK(pc_video(800, 600, 24)->packed_shown);
+		CHECK_EQ(pc_char(0, 0), 0); // no text to read
+		CHECK_EQ(cga_diffs(640, 480, 20, 2, 0, cga_palette1), 0);
+		CHECK_EQ(cga_diffs(720, 400, 16, 2, 0, cga_palette1), 0);
+		CHECK_EQ(cga_diffs(800, 600, 24, 2, 0, cga_palette1), 0);
+		CHECK_EQ(cga_diffs(1024, 600, 24, 2, 0, cga_palette1), 0);
+		CHECK_EQ(frame_hash, 0x58ea601568fb5d25u);
+		cga_picture(mode == 4 ? "cga-04h" : "cga-05h");
+	}
+}
+
+static void test_cga_640(void) {
+	cga_screen(6, NULL, 0);
+	CHECK(pc_video(800, 600, 24)->packed_shown);
+	CHECK_EQ(cga_diffs(640, 480, 20, 1, 0, cga_two), 0);
+	CHECK_EQ(cga_diffs(720, 400, 16, 1, 0, cga_two), 0);
+	CHECK_EQ(cga_diffs(800, 600, 24, 1, 0, cga_two), 0);
+	CHECK_EQ(cga_diffs(1024, 600, 24, 1, 0, cga_two), 0);
+	CHECK_EQ(frame_hash, 0x8d343a725cfdc4a5u);
+	cga_picture("cga-06h");
+}
+
+// INT 10h AH=0Bh: the green, red and yellow palette, then a blue background.
+static void test_cga_palette(void) {
+	static const uint8_t palette0[] = {
+		0xb4, 0x0b,             // mov ah, 0Bh
+		0xbb, 0x00, 0x01,       // mov bx, 0100h: palette 0
+		0xcd, 0x10,             // int 10h
+	};
+	cga_screen(4, palette0, sizeof palette0);
+	CHECK_EQ(cga_diffs(800, 600, 24, 2, 0, cga_palette0), 0);
+	static const uint8_t blue[] = {
+		0xb4, 0x0b,             // mov ah, 0Bh
+		0xbb, 0x11, 0x00,       // mov bx, 0011h: background 1, bright colors
+		0xcd, 0x10,             // int 10h
+	};
+	cga_screen(4, blue, sizeof blue);
+	uint16_t colors[4];
+	memcpy(colors, cga_palette1, sizeof colors);
+	colors[0] = 0x0015; // blue, 2/3
+	CHECK_EQ(cga_diffs(800, 600, 24, 2, 0, colors), 0);
+}
+
+// The CRTC's start address: each bank wraps in its own 8 KB.
+static void test_cga_start(void) {
+	static const uint8_t scroll[] = {
+		0xba, 0xd4, 0x03,       // mov dx, 3D4h
+		0xb8, 0x0c, 0x0f,       // mov ax, 0F0Ch
+		0xef,                   // out dx, ax
+		0xb8, 0x0d, 0xf0,       // mov ax, F00Dh: word 0FF0h
+		0xef,                   // out dx, ax
+	};
+	cga_screen(4, scroll, sizeof scroll);
+	CHECK_EQ(cga_diffs(800, 600, 24, 2, 0x0ff0 * 2, cga_palette1), 0);
+}
+
+// Pixels written by the BIOS (INT 10h AH=0Ch) land where they show, and
+// going back to text brings the text back.
+static void test_cga_pixel(void) {
+	static const uint8_t dot[] = {
+		0xb8, 0x04, 0x00,       // mov ax, 0004h: again, a clear screen
+		0xcd, 0x10,             // int 10h
+		0xb8, 0x02, 0x0c,       // mov ax, 0C02h: color 2
+		0x31, 0xdb,             // xor bx, bx
+		0xb9, 0x3f, 0x01,       // mov cx, 319
+		0xba, 0xc7, 0x00,       // mov dx, 199
+		0xcd, 0x10,             // int 10h
+	};
+	cga_screen(4, dot, sizeof dot);
+	gfx_vga_t *v = pc_video(640, 400, 0);
+	static uint32_t line[320];
+	unsigned lit = 0;
+	for (unsigned y = 0; y < 400; ++y) {
+		gfx_vga_line(v, line, NULL, y);
+		for (unsigned x = 0; x < 320; ++x) {
+			lit += line[x] != 0;
+		}
+	}
+	CHECK_EQ(lit, 2); // one pixel, on two lines
+	CHECK_EQ(line[319], 0xfabffabfu);
+	static const uint8_t back[] = {
+		0xb8, 0x03, 0x00,       // mov ax, 0003h
+		0xcd, 0x10,             // int 10h
+		0xb8, 0x41, 0x0e,       // mov ax, 0E41h: A
+		0xcd, 0x10,             // int 10h
+	};
+	cga_screen(4, back, sizeof back);
+	CHECK(!pc_video(800, 600, 24)->packed_shown);
+	CHECK_EQ(pc_char(0, 0), 'A');
+	CHECK_EQ(picture_diffs(800, 600, 24), 0);
 }
 
 // Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
@@ -513,6 +741,11 @@ int main(void) {
 	RUN(test_planes_picture);
 	RUN(test_rows50);
 	RUN(test_mode7);
+	RUN(test_cga_320);
+	RUN(test_cga_640);
+	RUN(test_cga_palette);
+	RUN(test_cga_start);
+	RUN(test_cga_pixel);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
 	RUN(test_freedos);

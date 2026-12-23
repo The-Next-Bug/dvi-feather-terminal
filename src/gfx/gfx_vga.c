@@ -1,5 +1,5 @@
-// A VGA's text modes drawn straight from its planes (gfx.h's gfx_vga_text,
-// bd adn.5.5): what the card's CRTC and attribute controller do each scan
+// A VGA's text modes and CGA modes drawn straight from its planes (gfx.h's
+// gfx_vga_text, bd adn.5.5, and gfx_vga_packed, bd adn.5.2): what the card's CRTC and attribute controller do each scan
 // line, on core 1, with nothing decoded ahead, so the picture needs no
 // memory beyond the VGA's own.
 
@@ -148,4 +148,72 @@ void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y
 		}
 	}
 	gfx_fill(o, (unsigned)(q - o), p->out_w, p->border);
+}
+
+void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
+	const gfx_vga_packed_t *g = ctx;
+	const gfx_place_t *p = &g->place;
+	uint16_t *o = (uint16_t *)(void *)px;
+	unsigned gy;
+	if (!gfx_line_start(p, px, prev, y, &gy)) {
+		return;
+	}
+	const unsigned char_h = g->char_h, cols = g->cols;
+	if (!char_h || !cols) {
+		gfx_fill(o, p->x0, p->out_w, p->border);
+		return;
+	}
+	const unsigned row = gy / char_h, xs = p->xs, n = gfx_visible(p, cols, 8);
+	const uint32_t *planes = g->planes, *colors = g->colors;
+	const uint32_t bank = (gy - row * char_h) & 1u ? g->bank : 0, keep = g->mask & ~g->bank;
+	uint32_t a = g->start + row * g->stride;
+	uint32_t *w = (uint32_t *)(void *)(o + p->x0);
+	if (g->bpp == 2 && xs == 2) {
+		// 320 pixels, a word each.
+		for (unsigned col = 0; col < n; ++col, ++a) {
+			const uint32_t v = planes[(a & keep) | bank];
+#pragma GCC unroll 4
+			for (unsigned x = 0; x < 4; ++x) {
+				w[x] = colors[v >> (6u - 2u * x) & 3u];
+				w[x + 4] = colors[v >> (14u - 2u * x) & 3u];
+			}
+			w += 8;
+		}
+	} else if (g->bpp == 1 && xs == 1) {
+		// 640 pixels, two a word.
+		const uint32_t bb = colors[0], diff = colors[1] ^ bb;
+		for (unsigned col = 0; col < n; ++col, ++a) {
+			const uint32_t v = planes[(a & keep) | bank];
+			w[0] = bb ^ (diff & msb_pairs[v >> 6 & 3u]);
+			w[1] = bb ^ (diff & msb_pairs[v >> 4 & 3u]);
+			w[2] = bb ^ (diff & msb_pairs[v >> 2 & 3u]);
+			w[3] = bb ^ (diff & msb_pairs[v & 3u]);
+			w += 4;
+		}
+	} else {
+		// Odd cases (a program's own dot clock): a pixel at a time.
+		const unsigned bpp = g->bpp, pmask = (1u << bpp) - 1u;
+		uint16_t *q = (uint16_t *)(void *)w;
+		for (unsigned col = 0; col < n; ++col, ++a) {
+			uint32_t v = planes[(a & keep) | bank];
+			v = bpp == 2 ? (v & 255u) << 8 | (v >> 8 & 255u) : v & 255u;
+			for (unsigned x = 0; x < 8; ++x) {
+				const uint16_t c = (uint16_t)colors[v >> bpp * (7u - x) & pmask];
+				for (unsigned s = 0; s < xs; ++s) {
+					*q++ = c;
+				}
+			}
+		}
+		w = (uint32_t *)(void *)q; // 8 pixels a column: whole words
+	}
+	gfx_fill(o, (unsigned)((uint16_t *)(void *)w - o), p->out_w, p->border);
+}
+
+void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
+	gfx_vga_t *g = ctx;
+	if (g->packed_shown) {
+		gfx_vga_packed_line(&g->packed, px, prev, y);
+	} else {
+		gfx_vga_text_line(&g->text, px, prev, y);
+	}
 }

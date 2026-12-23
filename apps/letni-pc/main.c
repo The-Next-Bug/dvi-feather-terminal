@@ -77,7 +77,7 @@ static uint64_t clock_us(void) {
 // changes the mode, which takes it off the screen).
 static void show_machine(void) {
 	shown_mode = video_mode();
-	guest = (video_guest_t){.line = gfx_vga_text_line,
+	guest = (video_guest_t){.line = gfx_vga_line,
 		.ctx = letnipc_video(video_width(), video_height(), text_row_height())};
 	// Set-up may still be open over it (a change of the mode, from its
 	// Display tab): its rows stay text.
