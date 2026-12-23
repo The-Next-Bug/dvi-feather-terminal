@@ -1,0 +1,76 @@
+letni-pc, a PC
+==============
+
+An AT-class PC on the boards with PSRAM: a 386 (no FPU) with about 7.7 MB of
+memory, a VGA (text, CGA, EGA and VGA graphics) on the DVI output, a USB
+keyboard and mouse as its PS/2 ones, and a hard disk image on the SD card as
+C:. It runs FreeDOS and other DOSes; Windows 3.11 starts too, slowly. It is
+early work: no floppies, sound, FPU or serial and parallel ports yet, and
+split screens and smooth scrolling are not drawn.
+
+It is a firmware of its own: flashed, it replaces the terminal (or the
+TRS-80) until that is flashed back. They share the board's settings (display,
+clock, sound) and each keeps its own beside them.
+
+The user guide's part "letni-pc, a PC" has all of this in more detail. The
+guide is in the terminal's ZIP of the same release
+(dvi-terminal-<version>.zip, guide/index.html), on its own as
+dvi-terminal-<version>-guide.zip, and online at
+https://the-next-bug.github.io/dvi-feather-terminal/. The terminal's ZIP
+also holds the source of every program, this one included.
+
+Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
+(the firmware), letni-pc.bin and build-info.txt:
+
+  frankless                           Frankless (a reworked MicroFRANK)
+  feather-rp2350-hstx-psram           Adafruit Feather RP2350 with HSTX Port,
+                                      its 8 MB PSRAM fitted
+  feather-rp2350-hstx-psram-adalogger the same with an Adalogger FeatherWing's RTC
+
+It needs an SD card (FAT32), wired as for the terminal's CP/M machine, and a
+USB keyboard.
+
+1. Put a DOS on the card. None is in this ZIP. FreeDOS 1.4's "LiteUSB" does:
+   download https://download.freedos.org/1.4/FD14-LiteUSB.zip, and copy the
+   FD14LITE.img in it to the card as /LETNIPC/FREEDOS.IMG (make the folder).
+   It starts FreeDOS's installer; leave that for a DOS prompt. Any other raw
+   hard disk image of 1 MB to 4 GB does too, named *.IMG in that folder.
+
+2. Flash the firmware, either way:
+   - over USB: hold BOOTSEL, plug the board into a PC, and copy
+     <target>/FIRMWARE.UF2 onto the RP2350 drive;
+   - from the running terminal or TRS-80: copy <target>/FIRMWARE.UF2 from
+     this ZIP to the root of the SD card or a USB stick, open set-up (F12),
+     its Exit tab, Update the firmware. It says "Another firmware" before it
+     asks: Y installs it.
+
+3. At the start press B for set-up: on its Storage tab, The card, Install
+   the built-in disks puts the BIOS and two test disks (BENCH, VIDTEST) into
+   /LETNIPC. DO THIS AGAIN AFTER EVERY UPDATE: the BIOS belongs to the
+   firmware. The same tab picks the image for C:, if it is not FREEDOS.
+   Esc leaves set-up and the PC starts.
+
+4. Ctrl+Alt+Del held for 2 seconds opens set-up while the PC runs (which
+   sees the keys too: DOS restarts). Its Machine tab has the mouse's speed,
+   reset and cold boot.
+
+5. The mouse: DOS needs a driver, as CTMOUSE on FreeDOS's disk; in Windows
+   choose "Microsoft, or IBM PS/2".
+
+Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from
+dvi-terminal-<version>.zip) to the card or a stick, and choose Update the
+firmware on set-up's Exit tab; or flash it with BOOTSEL as above.
+
+The BIN files (<target>/letni-pc.bin) are the same images as raw flash
+contents, for SWD programmers (load at 0x10000000). SHA256SUMS covers the
+UF2 and BIN files.
+
+THIRD-PARTY.md lists the open-source components built into the firmware
+(pico-sdk, TinyUSB, FatFs, Terminus Font, Tiny386 with Fabrice Bellard's PC
+devices, SeaBIOS) and their licenses; the license texts are in licenses/.
+The BIOS and VGA BIOS are SeaBIOS 1.17.0 with our patches, under the GNU
+LGPL version 3 (licenses/SeaBIOS-LGPL-3.0.txt, SeaBIOS-GPL-3.0.txt). Their source is in the
+terminal's ZIP of the same release: source/lib/seabios, and
+source/src/pc/seabios with the patches, the configuration and build.sh. They
+are files on the card: your own build, under another name in /LETNIPC, can be
+picked on set-up's Storage tab.

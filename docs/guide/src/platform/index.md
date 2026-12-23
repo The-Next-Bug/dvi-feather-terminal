@@ -10,9 +10,11 @@ pages in this part are about that platform, whichever firmware runs:
   its [terminal mode](../terminal/index.md), a serial terminal on its own.
 - **The TRS-80 firmware** (`dvi-trs80-<version>.zip`): the
   [TRS-80 Model 4](../trs80/overview.md).
+- **letni-pc** (`dvi-letni-pc-<version>.zip`): [a PC](../pc/overview.md), on
+  the boards with PSRAM.
 
-[Firmware updates](firmware-update.md) change from one to the other; the
-board's settings ([set-up](setup.md)'s) are shared by both, and each keeps
+[Firmware updates](firmware-update.md) change from one to another; the
+board's settings ([set-up](setup.md)'s) are shared by all, and each keeps
 its own beside them.
 
 What the platform gives every firmware:

@@ -33,18 +33,19 @@ removed: open an issue at
 | misc-fixed 6x12, 6x10 and 6x13 (X.Org) | 132-column glyphs; with the ones we drew (`assets/fonts/trs80-glyphs.txt`) the TRS-80's characters | Public domain | - |
 | newlib and libgcc (Arm GNU Toolchain) | C library and compiler runtime | newlib: BSD-style licenses; libgcc: GPL-3.0 with the GCC Runtime Library Exception | in the toolchain's `license.txt` |
 
-## letni-pc (not released yet)
+## letni-pc
 
 `letni-pc.uf2` (apps/letni-pc, bd adn), built for the boards with PSRAM,
-is not in a release ZIP yet. Beyond the components above it holds:
+is in the release's `dvi-letni-pc-<version>.zip`. Beyond pico-sdk, CMSIS,
+TinyUSB, FatFs and the Terminus font above it holds:
 
 | Component | Used for | License | Text |
 |---|---|---|---|
-| [Tiny386](https://github.com/hchunhui/tiny386) (Chunhui He) | The x86 CPU (`i386.c`), vendored with our changes (`lib/tiny386`, see its `UPSTREAM.md`) | BSD-3-Clause | `lib/tiny386/LICENSE` |
+| [Tiny386](https://github.com/hchunhui/tiny386) (Chunhui He) | The x86 CPU (`i386.c`), vendored with our changes (`lib/tiny386`, see its `UPSTREAM.md`) | BSD-3-Clause | `licenses/Tiny386-BSD-3-Clause.txt` |
 | [moo](https://github.com/dbalsom/moo)'s C reader (Daniel Balsom) | Reading the SingleStepTests in the host tests (`lib/moo/mooreader.h`; not in the firmware) | MIT | `lib/moo/LICENSE` |
 | [SingleStepTests](https://github.com/SingleStepTests) 8086, 80286 and 80386 (Daniel Balsom) | A subset of their tests, cut down, for `test_sst` (`test/sst/data`; not in the firmware); the whole suites are cloned into `lib/sst` by `scripts/setup-toolchain.sh sst`, not in the repository | MIT; the 386's data public domain | `test/sst/data/LICENSE-*` |
-| [SeaBIOS](https://www.seabios.org/) 1.17.0 (Kevin O'Connor and others) | The machine's BIOS and VGA BIOS, as ROM files set-up installs on the card (`lib/seabios`, a submodule, with our patches, below) | LGPL-3.0 | `lib/seabios/COPYING.LESSER`, `COPYING` |
-| TinyEMU and QEMU's PC devices (Fabrice Bellard), as Tiny386 has them | The interrupt controllers, timer, keyboard controller, IDE disks and VGA (`lib/tiny386/i8259.c`, `i8254.c`, `i8042.c`, `ide.c`, `vga.c`) | MIT (each file's header) | in each file |
+| [SeaBIOS](https://www.seabios.org/) 1.17.0 (Kevin O'Connor and others) | The machine's BIOS and VGA BIOS, as ROM files set-up installs on the card (`lib/seabios`, a submodule, with our patches, below) | LGPL-3.0 | `licenses/SeaBIOS-LGPL-3.0.txt`, `SeaBIOS-GPL-3.0.txt`; the source is `source/lib/seabios` in the terminal's ZIP |
+| TinyEMU and QEMU's PC devices (Fabrice Bellard), as Tiny386 has them | The interrupt controllers, timer, keyboard controller, IDE disks and VGA (`lib/tiny386/i8259.c`, `i8254.c`, `i8042.c`, `ide.c`, `vga.c`) | MIT | `licenses/Bellard-MIT.txt` |
 
 SeaBIOS is built by `src/pc/seabios/build.sh` into ROM files, which the
 firmware carries as they are and the machine loads from the card (a file of

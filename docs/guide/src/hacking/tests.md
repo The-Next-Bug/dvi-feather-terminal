@@ -156,6 +156,11 @@ VGATEST's menu keys, and checks its fonts screen in all 17 text modes and
 its palettes and test cards in the graphics modes; the CGA
 tester only up to its menu.
 
+`test_pc` boots a small FreeDOS disk (`test/freedos`) for the mouse too:
+`test_mouse` with CuteMouse, and `test_mouse_packets` with a guest of our
+own that takes each byte at interrupt 12, slowly, as Windows does, and
+checks that no motion, click or turn of the wheel is lost.
+
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'
 headers). One that needs a library's internals stays in the library

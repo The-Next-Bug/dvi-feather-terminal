@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Make letni-pc's small FreeDOS boot disk (bd adn.2) from the LiteUSB zip.
 
-Usage: mkboot.py [--autoexec FILE] FD14-LiteUSB.zip OUT.IMG [FILE[=NAME] ...]
+Usage: mkboot.py [--autoexec FILE] [--ctmouse] FD14-LiteUSB.zip OUT.IMG [FILE[=NAME] ...]
 
 A 4 MB hard disk image: an MBR with one FAT16 partition holding only
 FreeDOS's KERNEL.SYS and COMMAND.COM, as the LiteUSB image has them, and an
 FDCONFIG.SYS and AUTOEXEC.BAT of ours (--autoexec: that file, its lines'
-ends made DOS's) and the FILEs, in the root, as NAME or their own names, so it boots straight to the prompt
+ends made DOS's), CuteMouse's CTMOUSE.EXE from the image's package (--ctmouse)
+and the FILEs, in the root, as NAME or their own names, so it boots straight to the prompt
 (no installer, no date and time asked, and no wait for F5 or F8 in the
 kernel: its SkipConfigSeconds is 0). The MBR's code and the partition's
 boot sector (FreeDOS's FAT16 boot code, which finds KERNEL.SYS in the root
@@ -18,6 +19,7 @@ GPL-2.0, as assets/pc/README.md says (its source is there too).
 """
 
 import argparse
+import io
 import os
 import struct
 import sys
@@ -45,8 +47,9 @@ def lite_image(zip_path):
         return z.read(name)
 
 
-def fat16_files(img, names):
-    """The named files of the image's first partition's root (FAT16)."""
+def fat16_files(img, names, path=()):
+    """The named files of the image's first partition (FAT16), in the root or
+    in the directory path (names from the root down)."""
     start = struct.unpack_from("<I", img, 446 + 8)[0] * SECTOR
     bs = img[start : start + SECTOR]
     spc = bs[13]
@@ -57,9 +60,26 @@ def fat16_files(img, names):
     fat = start + reserved * SECTOR
     root = fat + fats * spf * SECTOR
     data = root + root_entries * 32
+
+    def chain(cluster, size=1 << 30):
+        out = bytearray()
+        while 2 <= cluster < 0xFFF8 and len(out) < size:
+            at = data + (cluster - 2) * spc * SECTOR
+            out += img[at : at + spc * SECTOR]
+            cluster, = struct.unpack_from("<H", img, fat + 2 * cluster)
+        return bytes(out[:size])
+
+    entries = img[root:data]
+    for part in path:
+        for i in range(0, len(entries), 32):
+            if entries[i + 11] & 0x10 and entries[i : i + 11] == part.ljust(11).encode():
+                entries = chain(struct.unpack_from("<H", entries, i + 26)[0])
+                break
+        else:
+            sys.exit(f"mkboot.py: no directory {part} in the image")
     found = {}
-    for i in range(root_entries):
-        e = img[root + 32 * i : root + 32 * i + 32]
+    for i in range(len(entries) // 32):
+        e = entries[32 * i : 32 * i + 32]
         if e[0] == 0:
             break
         if e[0] == 0xE5 or e[11] & 0x18:
@@ -68,12 +88,7 @@ def fat16_files(img, names):
         if name not in names:
             continue
         cluster, size = struct.unpack_from("<H", e, 26)[0], struct.unpack_from("<I", e, 28)[0]
-        out = bytearray()
-        while 2 <= cluster < 0xFFF8 and len(out) < size:
-            at = data + (cluster - 2) * spc * SECTOR
-            out += img[at : at + spc * SECTOR]
-            cluster, = struct.unpack_from("<H", img, fat + 2 * cluster)
-        found[name] = bytes(out[:size])
+        found[name] = chain(cluster, size)
     missing = [n for n in names if n not in found]
     if missing:
         sys.exit(f"mkboot.py: not in the image: {', '.join(missing)}")
@@ -106,6 +121,7 @@ def chs(lba):
 def main():
     args = argparse.ArgumentParser(usage=__doc__.split("\n\n")[1].removeprefix("Usage: "))
     args.add_argument("--autoexec")
+    args.add_argument("--ctmouse", action="store_true")
     args.add_argument("zip")
     args.add_argument("out")
     args.add_argument("files", nargs="*")
@@ -118,6 +134,10 @@ def main():
     found, lite_bs = fat16_files(lite, FILES_FROM_LITE)
     files = [("KERNEL.SYS", no_config_wait(found["KERNEL.SYS"])), ("COMMAND.COM", found["COMMAND.COM"]),
              ("FDCONFIG.SYS", FDCONFIG), ("AUTOEXEC.BAT", autoexec)]
+    if args.ctmouse:
+        package = fat16_files(lite, ("CTMOUSE.ZIP",), ("PACKAGES", "BASE"))[0]["CTMOUSE.ZIP"]
+        with zipfile.ZipFile(io.BytesIO(package)) as z:
+            files.append(("CTMOUSE.EXE", z.read("BIN/CTMOUSE.EXE")))
     for arg in args.files:
         path, _, name = arg.partition("=")
         with open(path, "rb") as f:

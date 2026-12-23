@@ -3,7 +3,7 @@
 # too. On boards with PSRAM only: the guest's memory is there. Its ROMs
 # (BIOS.BIN and VGABIOS.BIN, built from lib/seabios by
 # src/pc/seabios/build.sh) are in the firmware (dvt_pc_disks), which
-# installs them in /LETNIPC on the card, where its disk image goes too. Not in the release yet.
+# installs them in /LETNIPC on the card, where its disk image goes too. In the release as dvi-letni-pc-<version>.zip.
 #
 # The name has nothing to do with Lenti, the town in Zala County, Hungary:
 # it was started in winter by someone who doesn't speak a word of Polish.
@@ -14,6 +14,9 @@ endif()
 target_compile_definitions(letni-pc PRIVATE
   PICO_PRINTF_SUPPORT_FLOAT=0
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
+  # Its mouse (usbmouse.h): larger descriptors, more interfaces, as keyview.
+  CFG_TUH_ENUMERATION_BUFSIZE=1024
+  CFG_TUH_HID=12
 )
 # dvt_pc first: dvt_ui and dvt_disks bring dvt_machine, whose Z80 core
 # nothing here may take.

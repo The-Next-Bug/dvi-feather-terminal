@@ -20,7 +20,9 @@ Each release (`dvi-terminal-<version>.zip`) holds:
 The same release has `dvi-trs80-<version>.zip`, the
 [TRS-80 Model 4](../trs80/overview.md): a firmware of its own, its
 `<target>/FIRMWARE.UF2` flashed in the same ways, with `README.txt`, its
-licenses and checksums; its guide and source are the terminal's. The guide
+licenses and checksums; its guide and source are the terminal's. So has it
+`dvi-letni-pc-<version>.zip`, [letni-pc](../pc/overview.md), a PC for the
+boards with PSRAM. The guide
 alone is `dvi-terminal-<version>-guide.zip`.
 
 ## Flashing over USB (BOOTSEL)

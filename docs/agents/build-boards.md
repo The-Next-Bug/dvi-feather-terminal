@@ -15,7 +15,7 @@ scripts/build.sh              # TARGET=<boards/NAME.h> (default pico2-dvi-sock) 
 scripts/harness.sh SCRIPT     # a machine in the shell run by a script (test/harness), its pictures as PNG
 scripts/lint.sh               # clang-tidy over build/test and build/$TARGET (build both first)
 scripts/docs.sh               # the user guide (mdBook) -> build/docs/html
-scripts/package.sh            # every built target -> dist/dvi-terminal-<describe>.zip, dvi-trs80-<describe>.zip (needs docs.sh)
+scripts/package.sh            # every built target -> dist/dvi-terminal-<describe>.zip, dvi-trs80-, dvi-letni-pc- (needs docs.sh)
 scripts/all.sh                # everything CI does: disks, tests, every board, lint, docs, package
 scripts/disks.sh              # only the built-in CP/M disk images -> build/disks/generated
 scripts/build-zimodem.sh      # the WiFi modem's firmware (MODULE=xhc3f for the ESP32-C3 module)
@@ -111,7 +111,7 @@ and docs the same way.
 
 After any change that adds static data or code, build and run
 `python3 docs/guide/gen/gen_memory.py`: each board's image size and free
-SRAM, of the terminal and `trs80`, from `build/<target>/*.elf.map` and
+SRAM, of the terminal, `trs80` and `letni-pc`, from `build/<target>/*.elf.map` and
 `*.bin` (no figures for a board not built at this commit; the guide's memory
 page has the same table, made by `scripts/docs.sh`; CI builds every board
 first and needs them all). No figures are kept here. The link needs a 2 KB
@@ -119,8 +119,8 @@ first and needs them all). No figures are kept here. The link needs a 2 KB
 0x2007f800**. Nothing calls malloc.
 
 The tightest is feather-rp2350-hstx-adalogger for the terminal, the
-frankless (with the WiFi modem) for `trs80`: check them after adding to
-either. The other PSRAM boards have far more room in the terminal.
+frankless for `trs80` and for `letni-pc`: check them after adding to
+one. The other PSRAM boards have far more room in the terminal.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48

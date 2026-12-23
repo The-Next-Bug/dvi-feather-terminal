@@ -16,6 +16,7 @@
 #include "drives.h"
 #include "gfx.h"
 #include "hidkeys.h"
+#include "hidmouse.h"
 #include "shell.h"
 
 #define LETNIPC_ROM_BASE 0xc0000u // the ROM space: C0000h-FFFFFh
@@ -26,6 +27,14 @@
 extern const drives_config_t letnipc_disks;   // for drives_init
 extern const shell_machine_t letnipc_machine; // for shell_config_t
 extern const bios_config_t letnipc_bios;      // its set-up
+
+// Its own settings, on set-up's Machine tab: the settings store's X86
+// section. Keys are never reused.
+typedef struct {
+	uint8_t mouse_speed; // pc_mouse_speed's eighths
+} letnipc_settings_t;
+#define LETNIPC_KEY_MOUSE_SPEED 0x01
+extern letnipc_settings_t letnipc_settings; // in use
 
 // The memory, before drives_init's users and shell_init: ram_size bytes
 // (a multiple of 64 KB, 1 MB at least) of guest RAM and the ROM space's
@@ -41,6 +50,9 @@ void letnipc_run(uint32_t max_us);
 
 // A key event (a key_event_fn).
 void letnipc_key(void *ctx, const key_event_t *ev);
+
+// A mouse event (a mouse_event_fn), once it has started.
+void letnipc_mouse(void *ctx, const mouse_event_t *ev);
 
 // Its picture for an output of w x h pixels, over the bottom lines left
 // for a status line where it fits. For gfx_vga_line.

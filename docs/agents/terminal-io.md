@@ -28,7 +28,7 @@ Moved from `CLAUDE.md`, which says when to read this.
 - **Mice** (bd c0e.11): `hidmouse` (report descriptor -> layout; reports
   -> one `mouse_event_t` each, every button's state in it, so no click is
   merged) -> `src/usb/usbmouse.c`, through `usbkbd_other_hid`'s hooks:
-  linked only by a program calling `usbmouse_init` (keyview), so the
+  linked only by a program calling `usbmouse_init` (keyview, letni-pc), so the
   terminal's USB host is unchanged. Mice are polled only after
   `usbmouse_enable`; a described boot mouse is switched to report protocol
   from the poll (a control transfer: quiet only, as the LEDs). A guest's

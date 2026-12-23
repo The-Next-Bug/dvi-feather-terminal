@@ -8,7 +8,8 @@
 // and as small as what the BIOS and DOS look at: CMOS and its clock, the
 // VGA's picture (from the planes and the guest's fonts), QEMU's firmware configuration ports
 // (SeaBIOS takes the VGA BIOS from there), the POST and debug ports, the
-// system control ports. No floppy, A20 gate, FPU, sound or mouse yet.
+// system control ports. The mouse is a PS/2 one with a wheel. No floppy,
+// A20 gate, FPU or sound yet.
 //
 // Its memory is one flat array (PSRAM on the boards): the RAM from 0 up,
 // with the BIOS copied below 1 MB at each reset, as RAM (SeaBIOS writes
@@ -25,6 +26,7 @@
 
 #include "gfx.h"
 #include "hidkeys.h"
+#include "hidmouse.h"
 
 #define PC_BIOS_MAX 0x20000u // 128 KB: E0000-FFFFF
 #define PC_RAM_MIN 0x100000u // 1 MB
@@ -74,6 +76,15 @@ void pc_run(uint32_t max_us);
 
 // A key event (a key_event_fn): queued for the next pc_run.
 void pc_key(void *ctx, const key_event_t *ev);
+
+// A mouse event (a mouse_event_fn): the PS/2 mouse adds up the motion and
+// sends it at the rate the guest set, a change of buttons at once. Dropped
+// while the guest has not turned the mouse on.
+void pc_mouse(void *ctx, const mouse_event_t *ev);
+
+// How far a USB mouse's motion moves the PC's, in eighths (8, as at the
+// start: as far); what is left over goes with the next.
+void pc_mouse_speed(unsigned eighths);
 
 // The picture (text and graphics) for an output of w x h pixels, centered in
 // the lines above the bottom ones (left for a status line; used too if the

@@ -10,3 +10,7 @@
    task switches, ATAPI's commands. GCC puts such functions in
    .text.unlikely.<name>. The CPU runs on core 0, from the main loop only. */
 *libdvt_tiny386.a:*(.text.unlikely*)
+
+/* Its mouse, as keyview's: from inside TinyUSB's tuh_task, itself in flash. */
+*libdvt_input.a:hidmouse.c.o(.text* .rodata*)
+*libdvt_usb.a:usbmouse.c.o(.text* .rodata*)

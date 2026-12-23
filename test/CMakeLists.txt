@@ -98,14 +98,19 @@ target_link_libraries(test_pc fatfs)
 target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
   PC_DOS_IMG="${CMAKE_BINARY_DIR}/freedos/BOOT.IMG")
 # A small FreeDOS boot disk (its kernel and shell from the committed LiteUSB
-# zip) for test_dos: the prompt and DIR.
+# zip) for test_dos (the prompt and DIR) and test_mouse, test_mouse_packets
+# (CuteMouse, from the same zip; mouse.asm, ps2.asm).
 set(_fd_zip ${CMAKE_CURRENT_LIST_DIR}/../assets/pc/FD14-LiteUSB.zip)
 add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG
   COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/freedos
-  COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
-    ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG
-  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
+  COMMAND nasm -f bin -o ${CMAKE_BINARY_DIR}/freedos/MOUSE.COM ${CMAKE_CURRENT_LIST_DIR}/freedos/mouse.asm
+  COMMAND nasm -f bin -o ${CMAKE_BINARY_DIR}/freedos/PS2.COM ${CMAKE_CURRENT_LIST_DIR}/freedos/ps2.asm
+  COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py --ctmouse ${_fd_zip}
+    ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG ${CMAKE_BINARY_DIR}/freedos/MOUSE.COM
+    ${CMAKE_BINARY_DIR}/freedos/PS2.COM
+  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${CMAKE_CURRENT_LIST_DIR}/freedos/mouse.asm
+    ${CMAKE_CURRENT_LIST_DIR}/freedos/ps2.asm ${_fd_zip}
   COMMENT "Making the FreeDOS boot disk (test/freedos/mkboot.py)"
   VERBATIM)
 add_custom_target(pc_dos_image DEPENDS ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG)
@@ -298,8 +303,9 @@ add_test(NAME harness_start_update COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/har
   ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 # Its Line tab (bd o62.8.4): the RS-232 port and the printer.
 add_test(NAME harness_trs80_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-line.txt ${CMAKE_BINARY_DIR}/harness-out)
-# letni-pc's ROMs from the firmware onto the card (bd adn.19).
-foreach(_t install update)
+# letni-pc's ROMs from the firmware onto the card (bd adn.19), and its own
+# settings (bd adn.28).
+foreach(_t install update settings)
   add_test(NAME harness_pc_${_t} COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/letni-pc-${_t}.txt
     ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 endforeach()

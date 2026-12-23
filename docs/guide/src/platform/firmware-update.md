@@ -44,8 +44,9 @@ letni-pc's BIOS files are updated the same way ([its card](../pc/overview.md#the
 ## Changing to another firmware
 
 The same rows install any firmware for the board, not only a newer
-terminal: the [TRS-80](../trs80/overview.md), released beside it in
-`dvi-trs80-<version>.zip`, and the project's own
+terminal: the [TRS-80](../trs80/overview.md) and [letni-pc](../pc/overview.md),
+released beside it in `dvi-trs80-<version>.zip` and
+`dvi-letni-pc-<version>.zip`, and the project's own
 [test programs](../hacking/building.md#gfxtest). When the file holds
 another program than the one running it says `Another firmware` before it
 asks. The board's settings ([set-up](setup.md)'s: the display, the clock,

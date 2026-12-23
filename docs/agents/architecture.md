@@ -42,7 +42,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   reset; `demobox.c` is portable and tested; not packaged),
   `apps/hstx_test/`. package.sh
   packages the terminal (with the guide and the source) and, in a ZIP of
-  its own (binaries, licenses, `docs/TRS80.txt`), the TRS-80.
+  its own each (binaries, licenses, `docs/TRS80.txt`, `docs/LETNI-PC.txt`), the
+  TRS-80 and letni-pc (`apps/letni-pc/`, PSRAM boards).
 - FatFs is the `fatfs` target (`lib/fatfs.cmake`, R0.16 with its patches 1 and 2, vendored; its
   `ffconf.h` has CRLF line endings: edit it byte-wise). Host tests use
   `test/diskio_ram.c` for volumes 0 (SD) and 1 (USB stick).

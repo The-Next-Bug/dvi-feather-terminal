@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-PROGRAMS = (("dvi_terminal", "Terminal"), ("trs80", "TRS-80"))
+PROGRAMS = (("dvi_terminal", "Terminal"), ("trs80", "TRS-80"), ("letni-pc", "letni-pc"))
 # The link sets a 2 KB .heap aside below the main SRAM's end (20080000h).
 LIMIT = 0x2007f800
 END = re.compile(r"^\s*(0x[0-9a-f]+)\s+__end__ = \.", re.M)
@@ -50,7 +50,9 @@ def board(build, version):
     built = info.get("git_describe", "unknown")
     if built != version:
         raise Missing("%s is of %s, not %s" % (build, built, version))
-    return [program(build, name) for name, _ in PROGRAMS]
+    # A program that needs what the board has not (letni-pc, PSRAM) is skipped there.
+    skipped = [s.split("(")[0] for s in info.get("skipped", "").split()]
+    return [None if name in skipped else program(build, name) for name, _ in PROGRAMS]
 
 
 def table(root, targets, version):
@@ -61,8 +63,9 @@ def table(root, targets, version):
     missing = []
     for target in targets:
         try:
-            cells = ["%.2f MB" % (n / 1e6) if i == 0 else "%.1f KB" % (n / 1024)
-                     for figures in board(os.path.join(root, target), version) for i, n in enumerate(figures)]
+            cells = ["–" if n is None else "%.2f MB" % (n / 1e6) if i == 0 else "%.1f KB" % (n / 1024)
+                     for figures in board(os.path.join(root, target), version)
+                     for i, n in enumerate(figures or (None, None))]
         except Missing as e:
             missing.append(str(e))
             cells = ["not built"] + ["–"] * (2 * len(PROGRAMS) - 1)
