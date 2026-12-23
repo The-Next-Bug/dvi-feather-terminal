@@ -176,7 +176,8 @@ typedef struct {
 	uint32_t start;         // the first row's first cell (CRTC start address)
 	uint32_t stride;        // addresses from a row to the next
 	uint32_t font_a, font_b; // glyph 0's first row in plane 2: attribute bit 3 clear, set
-	uint16_t cols, rows;    // rows 0: nothing shown (the border)
+	uint16_t cols, rows;    // rows 0: nothing shown (the border); up to
+	                        // GFX_VGA_COLS drawn fast
 	uint8_t char_h;         // scan lines a row (1-32), a glyph's rows apart: 32
 	uint8_t cell_w;         // 8, or 9 (the ninth column blank but in line_dup)
 	bool line_dup;          // C0h-DFh repeat their eighth column in the ninth
@@ -188,6 +189,8 @@ typedef struct {
 	uint8_t cursor_top, cursor_bottom; // its scan lines
 	uint32_t colors[16];    // the attribute nibbles' colors, doubled RGB565
 } gfx_vga_text_t;
+
+#define GFX_VGA_COLS 80u
 
 // Rows a glyph takes in its font slot.
 #define GFX_VGA_GLYPH_ROWS 32u

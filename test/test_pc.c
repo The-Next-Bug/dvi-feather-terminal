@@ -144,6 +144,44 @@ static void test_planes_picture(void) {
 	CHECK_EQ(picture_diffs(640, 480, 20), 0);
 }
 
+// What the loops of gfx_vga_text_line treat apart (bd adn.5.17): anything
+// in the planes, a row over the end of the memory, two fonts, both blink
+// phases or bright backgrounds, underlines, the cursor at the edges and
+// between two cells, at each cell width and 80 or 40 columns.
+static void test_text_cases(void) {
+	static const uint16_t outputs[][2] = {{800, 600}, {640, 480}, {1024, 600}};
+	static const uint32_t starts[] = {0, 0xffd7, 0xfff0}; // the last two: rows 0 or 1 wrap
+	static const int16_t cursors[] = {-1, 0, 1, 38, 39, 79};
+	for (uint8_t mode = 0x01; mode <= 0x03; mode += 2) {
+		fill_screen(mode, 1000);
+		uint32_t v = 0x2545f491;
+		for (uint32_t i = 0; i < sizeof pc_vram; ++i) {
+			v ^= v << 13;
+			v ^= v >> 17;
+			v ^= v << 5;
+			pc_vram[i] = (uint8_t)v;
+		}
+		for (unsigned i = 0; i < 36; ++i) {
+			gfx_vga_text_t *t = &pc_video(outputs[i % 3][0], outputs[i % 3][1], 0)->text;
+			t->addresses = 0x10000;
+			t->mask = 0xffff;
+			t->start = starts[i / 3 % 3];
+			t->font_a = i & 1 ? 0x4000 : 0;
+			t->font_b = i & 2 ? 0xe000 : t->font_a; // 0xe000: up to the memory's end
+			t->blink_attr = i % 5 != 0;
+			t->blink_hidden = i & 4;
+			t->line_dup = i % 7 != 0;
+			t->underline_row = i & 8 ? 14 : 0;
+			t->cursor_hidden = false;
+			t->cursor_row = i & 1;
+			t->cursor_col = cursors[i % 6] < t->cols ? cursors[i % 6] : -1;
+			t->cursor_top = 3;
+			t->cursor_bottom = 14;
+			CHECK_EQ(pc_text_diffs(t), 0);
+		}
+	}
+}
+
 static void test_rows50(void) {
 	uint8_t mbr[512] = {0};
 	memcpy(mbr, rows50, sizeof rows50);
@@ -1210,6 +1248,7 @@ int main(void) {
 	RUN(test_post);
 	RUN(test_boot);
 	RUN(test_planes_picture);
+	RUN(test_text_cases);
 	RUN(test_rows50);
 	RUN(test_mode7);
 	RUN(test_bell);
