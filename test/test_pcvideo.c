@@ -205,7 +205,8 @@ static void check_graphics(const screen_t *s, const pc_mode_t *m) {
 		for (unsigned x = 0; x < m->w; ++x) {
 			const unsigned v = pixel(m, x, y);
 			if (y < m->char_h || y >= (unsigned)(m->h - m->char_h)) {
-				lit[y >= m->char_h] += v != 0; // its title and question
+				bool known; // its title and question: in a color that shows
+				lit[y >= m->char_h] += color_of(s, v, &known) != 0 && known;
 			} else if (v != want_pixel(s, m, x, y) && bad++ < 4) {
 				fprintf(stderr, "  mode %02x: (%u, %u) holds %u, not %u\n", m->mode, x, y, v, want_pixel(s, m, x, y));
 			}
