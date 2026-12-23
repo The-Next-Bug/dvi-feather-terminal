@@ -2,134 +2,21 @@
 // by src/pc/seabios/build.sh into PC_BIOS_DIR): its POST to the VGA BIOS's
 // text and "no bootable device", and a hard disk image of any size, on a
 // RAM card, whose boot sector prints through the BIOS and echoes a key.
-// The clock is the test's own: it moves on with every look at it, and by
-// half a millisecond each pass the CPU waits in HLT.
+// The machine around it is pc_host.c's.
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "diskio_ram.h"
-#include "drives.h"
-#include "ff.h"
 #include "pc.h"
+#include "pc_host.h"
 #include "test.h"
 
-#define VOLUME_SECTORS 16384u // 8 MB, FAT16
-#define RAM_SIZE (4u << 20)
-
-static const drives_geometry_t geometry[] = {
-	{.name = "hard disk", .short_name = "HD", .tracks = 1, .sides = 1, .sectors = 1, .sector_size = 512,
-		.size = 512, .any_size = true},
-};
-static const drives_slot_t slots[] = {{"C", DRIVES_TAKES(1), .unit = 0x80, .fixed = true}};
-static const drives_config_t disks = {.dir = "/LETNIPC", .ext = "IMG", .drives = 1, .formats = 1,
-	.geometry = geometry, .slots = slots};
-
-static uint64_t now_us;
-static uint8_t *ram, *bios, *vgabios;
-static uint32_t bios_size, vgabios_size;
-static FATFS fs;
-static uint8_t scratch[4096];
-
-static uint64_t clock_us(void) {
-	return now_us += 2;
-}
-
-static uint8_t *load(const char *name, uint32_t *size) {
-	char path[512];
-	snprintf(path, sizeof path, "%s/%s", PC_BIOS_DIR, name);
-	FILE *f = fopen(path, "rb");
-	if (!f) {
-		fprintf(stderr, "%s: missing\n", path);
-		return NULL;
-	}
-	uint8_t *buf = malloc(256 * 1024);
-	*size = (uint32_t)fread(buf, 1, 256 * 1024, f);
-	fclose(f);
-	return buf;
-}
-
-// The screen's text, rows joined by newlines.
-static void screen(char *out) {
-	for (unsigned r = 0; r < PC_ROWS; ++r) {
-		for (unsigned c = 0; c < PC_COLS; ++c) {
-			char ch = pc_char(c, r);
-			*out++ = ch >= ' ' && ch < 127 ? ch : ' ';
-		}
-		*out++ = '\n';
-	}
-	*out = 0;
-}
-
-static char text[PC_ROWS * (PC_COLS + 1) + 1];
-
-// Run until the screen shows what, at most seconds of the machine's time.
-static bool run_until(const char *what, unsigned seconds) {
-	uint64_t end = now_us + seconds * 1000000ull;
-	while (now_us < end) {
-		pc_run(10000);
-		if (pc_halted()) {
-			now_us += 500; // the clock runs on while the CPU waits
-		}
-		screen(text);
-		if (strstr(text, what)) {
-			return true;
-		}
-	}
-	fprintf(stderr, "no \"%s\" on the screen (POST %02x, %llu instructions):\n%s", what, pc_post_code(),
-		(unsigned long long)pc_instructions(), text);
-	return false;
-}
-
-static void debug_out(uint8_t c) {
-	if (getenv("PC_DEBUG")) {
-		fputc(c, stderr);
-	}
-}
-
-static pc_config_t config;
-static uint8_t vram[160u * 1024u]; // the VGA's planes: up to 640x480x16
-
-static void start(int drive) {
-	config = (pc_config_t){
-		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
-		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, -1},
-		.vram = vram, .vram_size = sizeof vram,
-	};
-	pc_init(&config);
-	pc_video(800, 600, 0);
-}
-
-// A RAM card with /LETNIPC/BOOT.IMG, sectors sectors, its first one boot.
-static void card(const uint8_t *boot, uint32_t sectors) {
-	drives_unmount_all();
-	f_unmount("");
-	diskio_ram_init(VOLUME_SECTORS);
-	const MKFS_PARM opt = {.fmt = FM_FAT, .au_size = 512};
-	CHECK_EQ(f_mkfs("", &opt, scratch, sizeof scratch), FR_OK);
-	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
-	drives_init(&disks);
-	CHECK(drives_make_dir());
-	FIL f;
-	CHECK_EQ(f_open(&f, "/LETNIPC/BOOT.IMG", FA_WRITE | FA_CREATE_NEW), FR_OK);
-	UINT n;
-	memset(scratch, 0, 512);
-	memcpy(scratch, boot, 512);
-	CHECK_EQ(f_write(&f, scratch, 512, &n), FR_OK);
-	memset(scratch, 0xe5, 512);
-	for (uint32_t i = 1; i < sectors; ++i) {
-		CHECK_EQ(f_write(&f, scratch, 512, &n), FR_OK);
-	}
-	CHECK_EQ(f_close(&f), FR_OK);
-	CHECK_EQ(drives_mount(0, "BOOT"), DRIVES_OK);
-}
-
 static void test_post(void) {
-	card((const uint8_t[512]){0}, 2048); // no boot signature
-	start(0);
-	CHECK(run_until("SeaBIOS", 5));
-	CHECK(run_until("No bootable device", 20));
+	pc_card((const uint8_t[512]){0}, 2048); // no boot signature
+	pc_start(0);
+	CHECK(pc_run_until("SeaBIOS", 5));
+	CHECK(pc_run_until("No bootable device", 20));
 }
 
 // Prints its message through INT 10h, then echoes each key (INT 16h).
@@ -152,24 +39,17 @@ static const uint8_t echo[] = {
 	'B', 'O', 'O', 'T', 'E', 'D', ' ', 'F', 'R', 'O', 'M', ' ', 'C', ':', ' ', 0, // msg
 };
 
-static void key(uint8_t usage) {
-	key_event_t ev = {.usage = usage, .down = true};
-	pc_key(NULL, &ev);
-	ev.down = false;
-	pc_key(NULL, &ev);
-}
-
 static void test_boot(void) {
 	uint8_t mbr[512] = {0};
 	memcpy(mbr, echo, sizeof echo);
 	mbr[510] = 0x55;
 	mbr[511] = 0xaa;
-	card(mbr, 6000); // 3 MB less a little: any size
-	start(0);
-	CHECK(run_until("BOOTED FROM C: ", 30));
-	key(0x1b); // X
-	key(0x1e); // 1
-	CHECK(run_until("BOOTED FROM C: x1", 2));
+	pc_card(mbr, 6000); // 3 MB less a little: any size
+	pc_start(0);
+	CHECK(pc_run_until("BOOTED FROM C: ", 30));
+	pc_press(0x1b); // X
+	pc_press(0x1e); // 1
+	CHECK(pc_run_until("BOOTED FROM C: x1", 2));
 }
 
 // The 8x8 font loaded (80 x 50), then a message on the last row.
@@ -194,51 +74,9 @@ static const uint8_t rows50[] = {
 	'R', 'O', 'W', ' ', '5', '0', 0, // msg
 };
 
-// The picture a VGA would show, a pixel at a time from the planes (vram),
-// with the geometry gfx_vga_text_t says (bd adn.5.5): what
-// gfx_vga_text_line must make.
-static uint16_t model_pixel(const gfx_vga_text_t *t, unsigned x, unsigned y) {
-	const gfx_place_t *p = &t->place;
-	if (y < p->y0 || x < p->x0 || (y - p->y0) / p->ys >= p->h || (x - p->x0) / p->xs >= p->w) {
-		return p->border;
-	}
-	unsigned gx = (x - p->x0) / p->xs, gy = (y - p->y0) / p->ys;
-	unsigned col = gx / t->cell_w, px = gx % t->cell_w, row = gy / t->char_h, line = gy % t->char_h;
-	if (!t->rows || row >= t->rows || col >= t->cols) {
-		return p->border;
-	}
-	uint32_t a = (t->start + row * t->stride + col) & t->mask;
-	unsigned ch = vram[a * 4], at = vram[a * 4 + 1];
-	unsigned fg = at & 15, bg = at >> 4;
-	if (t->blink_attr) {
-		bg &= 7;
-		if (at & 0x80 && t->blink_hidden) {
-			fg = bg;
-		}
-	}
-	uint32_t g = (at & 8 ? t->font_b : t->font_a) + ch * 32 + line;
-	unsigned glyph = g * 4 + 2 < sizeof vram ? vram[g * 4 + 2] : 0;
-	bool on;
-	if (px < 8) {
-		on = glyph >> (7 - px) & 1;
-	} else {
-		on = t->line_dup && ch >= 0xc0 && ch <= 0xdf && (glyph & 1);
-	}
-	if (line + 1 == t->underline_row && (at & 0x77) == 0x01) {
-		on = true;
-	}
-	if (!t->cursor_hidden && (int)row == t->cursor_row && (int)col == t->cursor_col && line >= t->cursor_top &&
-		line <= t->cursor_bottom) {
-		on = true;
-	}
-	return (uint16_t)t->colors[on ? fg : bg];
-}
-
-// Lines of w x h drawn by gfx_vga_text_line that differ from the model,
-// the cursor shown (at row 1, column 3) and an underline at scan line 7
-// (mode 03h's is out of the cell).
+// Lines of w x h that differ from the model, the cursor shown (at row 1,
+// column 3) and an underline at scan line 7 (mode 03h's is out of the cell).
 static unsigned picture_diffs(unsigned w, unsigned h, unsigned bottom) {
-	static uint32_t line[1024];
 	gfx_vga_text_t *t = &pc_video(w, h, bottom)->text;
 	t->cursor_hidden = false;
 	t->cursor_row = 1;
@@ -246,22 +84,7 @@ static unsigned picture_diffs(unsigned w, unsigned h, unsigned bottom) {
 	t->cursor_top = 2;
 	t->cursor_bottom = 5;
 	t->underline_row = 7;
-	unsigned diffs = 0;
-	for (unsigned y = 0; y < h; ++y) {
-		memset(line, 0x55, sizeof line);
-		gfx_vga_text_line(t, line, NULL, y);
-		const uint16_t *got = (const uint16_t *)(const void *)line;
-		for (unsigned x = 0; x < w; ++x) {
-			if (got[x] != model_pixel(t, x, y)) {
-				if (diffs < 5) {
-					fprintf(stderr, "  %ux%u: (%u, %u): %04x, not %04x\n", w, h, x, y, got[x], model_pixel(t, x, y));
-				}
-				++diffs;
-				break; // a line at most once
-			}
-		}
-	}
-	return diffs;
+	return pc_text_diffs(t);
 }
 
 // Every character in every attribute, in mode (01h: 40 columns, 03h: 80).
@@ -285,12 +108,12 @@ static void fill_screen(uint8_t mode, uint16_t cells) {
 	memcpy(mbr, prog, sizeof prog);
 	mbr[510] = 0x55;
 	mbr[511] = 0xaa;
-	card(mbr, 6000);
-	start(0);
+	pc_card(mbr, 6000);
+	pc_start(0);
 	pc_video(800, 600, 0);
 	for (int i = 0; i < 300; ++i) {
 		pc_run(10000);
-		now_us += 10000;
+		pc_now_us += 10000;
 	}
 }
 
@@ -325,14 +148,14 @@ static void test_rows50(void) {
 	memcpy(mbr, rows50, sizeof rows50);
 	mbr[510] = 0x55;
 	mbr[511] = 0xaa;
-	card(mbr, 6000);
-	start(0);
+	pc_card(mbr, 6000);
+	pc_start(0);
 	gfx_vga_text_t *t = &pc_video(640, 480, 20)->text;
-	CHECK(run_until("ROW 50", 30));
+	CHECK(pc_run_until("ROW 50", 30));
 	CHECK_EQ(pc_char(0, 49), 'R');
 	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
 		pc_run(10000);
-		now_us += 10000;
+		pc_now_us += 10000;
 	}
 	// The VGA BIOS's 8x8 font in plane 2, as the picture shows it: 50 rows
 	// of 8 lines, 80 columns of 8 pixels in 640 (the ninth column goes).
@@ -341,7 +164,7 @@ static void test_rows50(void) {
 	CHECK_EQ(t->cols * t->cell_w, 640);
 	unsigned lit = 0;
 	for (unsigned r = 0; r < 8; ++r) {
-		lit += vram[(t->font_a + 'R' * 32 + r) * 4 + 2] != 0;
+		lit += pc_vram[(t->font_a + 'R' * 32 + r) * 4 + 2] != 0;
 	}
 	CHECK(lit >= 5); // R's glyph, from the guest's font
 	CHECK_EQ(picture_diffs(640, 480, 20), 0);
@@ -385,19 +208,19 @@ static void test_mode7(void) {
 	memcpy(mbr, mode7, sizeof mode7);
 	mbr[510] = 0x55;
 	mbr[511] = 0xaa;
-	card(mbr, 6000);
-	start(0);
+	pc_card(mbr, 6000);
+	pc_start(0);
 	gfx_vga_text_t *t = &pc_video(800, 600, 20)->text;
-	CHECK(run_until("MDA", 30));
+	CHECK(pc_run_until("MDA", 30));
 	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
 		pc_run(10000);
-		now_us += 10000;
+		pc_now_us += 10000;
 	}
 	// Shown (not blanked): 25 rows of the VGA's 9x16 font, the message lit,
 	// and underlines at the glyphs' last row.
 	CHECK_EQ(t->rows, 25);
 	CHECK_EQ(t->char_h, 16);
-	unsigned at = vram[(t->start & t->mask) * 4 + 1];
+	unsigned at = pc_vram[(t->start & t->mask) * 4 + 1];
 	CHECK(t->colors[at & 15] != t->colors[at >> 4 & 7]);
 	CHECK_EQ(t->underline_row, 16); // CR14h 0Fh, mode 07h's (not 03h's 1Fh)
 	CHECK_EQ(picture_diffs(800, 600, 20), 0);
@@ -447,12 +270,12 @@ static void cga_screen(uint8_t mode, const uint8_t *more, size_t more_size) {
 	memcpy(mbr + n, end, sizeof end);
 	mbr[510] = 0x55;
 	mbr[511] = 0xaa;
-	card(mbr, 6000);
-	start(0);
+	pc_card(mbr, 6000);
+	pc_start(0);
 	for (int i = 0; i < 3000 && pc_post_code() != CGA_DONE; ++i) {
 		pc_run(10000);
 		if (pc_halted()) {
-			now_us += 500;
+			pc_now_us += 500;
 		}
 	}
 	CHECK_EQ(pc_post_code(), CGA_DONE);
@@ -639,11 +462,11 @@ static void test_ctrl_alt_del(void) {
 	memcpy(mbr, echo, sizeof echo);
 	mbr[510] = 0x55;
 	mbr[511] = 0xaa;
-	card(mbr, 6000);
-	start(0);
-	CHECK(run_until("BOOTED FROM C: ", 30));
-	key(0x1b); // X
-	CHECK(run_until("BOOTED FROM C: x", 2));
+	pc_card(mbr, 6000);
+	pc_start(0);
+	CHECK(pc_run_until("BOOTED FROM C: ", 30));
+	pc_press(0x1b); // X
+	CHECK(pc_run_until("BOOTED FROM C: x", 2));
 	static const uint8_t chord[] = {0xe0, 0xe2, 0x4c}; // left Ctrl, left Alt, Delete
 	for (unsigned i = 0; i < sizeof chord; ++i) {
 		pc_key(NULL, &(key_event_t){.usage = chord[i], .down = true});
@@ -651,38 +474,7 @@ static void test_ctrl_alt_del(void) {
 	for (unsigned i = sizeof chord; i-- > 0;) {
 		pc_key(NULL, &(key_event_t){.usage = chord[i], .down = false});
 	}
-	CHECK(run_until("BOOTED FROM C:  ", 30)); // the x gone: booted again
-}
-
-// A RAM card (FAT32) with the image at path as /LETNIPC/name.IMG, mounted
-// as drive 0.
-static bool card_image(const char *path, const char *name) {
-	FILE *in = fopen(path, "rb");
-	CHECK(in);
-	if (!in) {
-		return false;
-	}
-	drives_unmount_all();
-	f_unmount("");
-	diskio_ram_init(0x30000); // 96 MB, FAT32
-	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 512};
-	CHECK_EQ(f_mkfs("", &opt, scratch, sizeof scratch), FR_OK);
-	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
-	drives_init(&disks);
-	CHECK(drives_make_dir());
-	char file[64];
-	snprintf(file, sizeof file, "/LETNIPC/%s.IMG", name);
-	FIL f;
-	CHECK_EQ(f_open(&f, file, FA_WRITE | FA_CREATE_NEW), FR_OK);
-	size_t got;
-	while ((got = fread(scratch, 1, sizeof scratch, in)) > 0) {
-		UINT n;
-		CHECK_EQ(f_write(&f, scratch, (UINT)got, &n), FR_OK);
-	}
-	fclose(in);
-	CHECK_EQ(f_close(&f), FR_OK);
-	CHECK_EQ(drives_mount(0, name), DRIVES_OK);
-	return true;
+	CHECK(pc_run_until("BOOTED FROM C:  ", 30)); // the x gone: booted again
 }
 
 // Text typed at the keyboard: letters (as capitals: no Shift), digits,
@@ -691,10 +483,10 @@ static void type(const char *s) {
 	for (; *s; ++s) {
 		uint8_t usage = *s == '\r' ? 0x28 : *s == ' ' ? 0x2c : *s >= '1' && *s <= '9' ? (uint8_t)(0x1e + *s - '1')
 			: *s == '0' ? 0x27 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
-		key(usage);
+		pc_press(usage);
 		for (int i = 0; i < 3; ++i) {
 			pc_run(10000);
-			now_us += 2000;
+			pc_now_us += 2000;
 		}
 	}
 }
@@ -702,16 +494,17 @@ static void type(const char *s) {
 // FreeDOS from our small boot disk (test/freedos/mkboot.py, out of the
 // LiteUSB zip): the kernel, FreeCOM, AUTOEXEC.BAT, the prompt, and DIR.
 static void test_dos(void) {
-	if (!card_image(PC_DOS_IMG, "DOS")) {
+	if (!pc_card_image(PC_DOS_IMG, "DOS")) {
+		CHECK(!"the FreeDOS boot disk");
 		return;
 	}
-	start(0);
-	CHECK(run_until("FreeDOS boot disk", 30));
-	CHECK(run_until("C:\\>", 10));
+	pc_start(0);
+	CHECK(pc_run_until("FreeDOS boot disk", 30));
+	CHECK(pc_run_until("C:\\>", 10));
 	type("DIR\r");
-	CHECK(run_until("4 file(s)", 10));
-	CHECK(run_until("COMMAND  COM", 1));
-	CHECK(!strstr(text, "suspect partition")); // the disk's geometry is the drive's
+	CHECK(pc_run_until("4 file(s)", 10));
+	CHECK(pc_run_until("COMMAND  COM", 1));
+	CHECK(!strstr(pc_text, "suspect partition")); // the disk's geometry is the drive's
 }
 
 // FreeDOS from the image PC_FREEDOS_IMG names (FD14LITE.img, out of
@@ -719,21 +512,22 @@ static void test_dos(void) {
 // without one.
 static void test_freedos(void) {
 	const char *path = getenv("PC_FREEDOS_IMG");
-	if (!path || !*path || !card_image(path, "FREEDOS")) {
+	if (!path || !*path) {
 		return;
 	}
-	start(0);
+	if (!pc_card_image(path, "FREEDOS")) {
+		CHECK(!"PC_FREEDOS_IMG");
+		return;
+	}
+	pc_start(0);
 	const char *want = getenv("PC_FREEDOS_TEXT");
-	CHECK(run_until(want && *want ? want : "FreeDOS", 120));
-	screen(text);
-	fputs(text, stderr);
+	CHECK(pc_run_until(want && *want ? want : "FreeDOS", 120));
+	pc_screen(pc_text);
+	fputs(pc_text, stderr);
 }
 
 int main(void) {
-	ram = malloc(RAM_SIZE);
-	bios = load("BIOS.BIN", &bios_size);
-	vgabios = load("VGABIOS.BIN", &vgabios_size);
-	if (!bios || !vgabios) {
+	if (!pc_host_begin()) {
 		return 1;
 	}
 	RUN(test_post);
@@ -749,10 +543,6 @@ int main(void) {
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
 	RUN(test_freedos);
-	drives_unmount_all();
-	diskio_ram_free();
-	free(ram);
-	free(bios);
-	free(vgabios);
+	pc_host_end();
 	return tests_done();
 }

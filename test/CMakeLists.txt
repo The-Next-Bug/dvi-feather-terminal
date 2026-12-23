@@ -79,7 +79,7 @@ target_compile_definitions(test_trs80 PRIVATE
   MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms/model4.rom")
 # letni-pc's machine with SeaBIOS (bd adn.2).
 unit_test(pc dvt_pc dvt_disks)
-target_sources(test_pc PRIVATE diskio_ram.c)
+target_sources(test_pc PRIVATE pc_host.c diskio_ram.c)
 target_link_libraries(test_pc fatfs)
 target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
   PC_DOS_IMG="${CMAKE_BINARY_DIR}/freedos/BOOT.IMG")
