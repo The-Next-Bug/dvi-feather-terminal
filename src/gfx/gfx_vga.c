@@ -1,5 +1,5 @@
-// A VGA's text modes (gfx.h's gfx_vga_text, bd adn.5.5), CGA modes and
-// 16-color planar modes (gfx_vga_packed, bd adn.5.2, adn.5.3) drawn straight
+// A VGA's text modes (gfx.h's gfx_vga_text, bd adn.5.5) and graphics modes
+// (gfx_vga_packed, bd adn.5.2, adn.5.3, adn.5.4) drawn straight
 // from its planes: what the card's CRTC and attribute controller do each
 // scan line, on core 1, with nothing decoded ahead, so the picture needs no
 // memory beyond the VGA's own.
@@ -277,9 +277,10 @@ void gfx_vga_packed_colors(gfx_vga_packed_t *g, const uint32_t colors[16]) {
 		same &= g->colors[i] == colors[i];
 		g->colors[i] = colors[i];
 	}
-	if (same) {
-		return; // all 0 (black) to begin with, as pairs
+	if (same && g->pairs_made) {
+		return;
 	}
+	g->pairs_made = true;
 	for (unsigned i = 0; i < 256; ++i) {
 		unsigned left = 0, right = 0;
 		for (unsigned p = 0; p < 4; ++p) {
@@ -288,6 +289,11 @@ void gfx_vga_packed_colors(gfx_vga_packed_t *g, const uint32_t colors[16]) {
 		}
 		g->pairs[i] = (colors[left] & 0xffffu) | (colors[right] & 0xffff0000u);
 	}
+}
+
+void gfx_vga_packed_color(gfx_vga_packed_t *g, uint8_t v, uint32_t color) {
+	g->pairs_made = false;
+	g->pairs[v] = color;
 }
 
 // The planes' bits of two pixels, at shift in each byte of v, side by side:
@@ -310,7 +316,7 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 		gfx_fill(o, p->x0, p->out_w, p->border);
 		return;
 	}
-	const unsigned row = gy / char_h, xs = p->xs, n = gfx_visible(p, cols, 8);
+	const unsigned row = gy / char_h, xs = p->xs, n = gfx_visible(p, cols, g->bpp == 8 ? 4 : 8);
 	const uint32_t *planes = g->planes, *colors = g->colors;
 	const uint32_t bank = (gy - row * char_h) & 1u ? g->bank : 0, keep = g->mask & ~g->bank;
 	uint32_t a = g->start + row * g->stride;
@@ -361,6 +367,29 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 			}
 			w += 8;
 		}
+	} else if (g->bpp == 8 && xs == 2) {
+		// 320 or 360 pixels of 256 colors, a word each.
+		const uint32_t *lut = g->pairs;
+		for (unsigned col = 0; col < n; ++col, ++a) {
+			const uint32_t v = planes[(a & keep) | bank];
+			w[0] = lut[v & 255u];
+			w[1] = lut[v >> 8 & 255u];
+			w[2] = lut[v >> 16 & 255u];
+			w[3] = lut[v >> 24];
+			w += 4;
+		}
+	} else if (g->bpp == 8) {
+		uint16_t *q = (uint16_t *)(void *)w;
+		for (unsigned col = 0; col < n; ++col, ++a) {
+			const uint32_t v = planes[(a & keep) | bank];
+			for (unsigned x = 0; x < 4; ++x) {
+				const uint16_t c = (uint16_t)g->pairs[v >> 8u * x & 255u];
+				for (unsigned s = 0; s < xs; ++s) {
+					*q++ = c;
+				}
+			}
+		}
+		w = (uint32_t *)(void *)q;
 	} else {
 		// Odd cases (a program's own dot clock): a pixel at a time.
 		const unsigned bpp = g->bpp, pmask = (1u << bpp) - 1u;

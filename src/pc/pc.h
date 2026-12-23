@@ -6,8 +6,7 @@
 // default), with the interrupt controllers, timer, keyboard controller,
 // IDE and VGA (its registers and planes) from there too; the rest is ours,
 // and as small as what the BIOS and DOS look at: CMOS and its clock, the
-// VGA's picture (text, CGA and 16-color modes, from the planes and the
-// guest's fonts; no 256-color modes yet), QEMU's firmware configuration ports
+// VGA's picture (from the planes and the guest's fonts), QEMU's firmware configuration ports
 // (SeaBIOS takes the VGA BIOS from there), the POST and debug ports, the
 // system control ports. No floppy, A20 gate, FPU, sound or mouse yet.
 //
@@ -76,7 +75,7 @@ void pc_run(uint32_t max_us);
 // A key event (a key_event_fn): queued for the next pc_run.
 void pc_key(void *ctx, const key_event_t *ev);
 
-// The picture (text, CGA and 16-color modes; 256 colors black) for an output of w x h pixels, centered in
+// The picture (text and graphics) for an output of w x h pixels, centered in
 // the lines above the bottom ones (left for a status line; used too if the
 // text does not fit otherwise): the guest's VGA, its planes and its fonts.
 // For gfx_vga_line; pc_run keeps it up to date.

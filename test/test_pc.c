@@ -387,7 +387,8 @@ static unsigned frame_diffs(unsigned out_w, unsigned out_h, unsigned bottom, con
 	static uint32_t lines[2][1024];
 	gfx_vga_t *v = pc_video(out_w, out_h, bottom);
 	const unsigned w = m->w * m->xs, h = m->h * m->ys;
-	const unsigned room = out_h - bottom >= h ? out_h - bottom : out_h, x0 = (out_w - w) / 2, y0 = (room - h) / 2;
+	const unsigned room = out_h - bottom >= h ? out_h - bottom : out_h, x0 = (out_w - w) / 2,
+		y0 = room > h ? (room - h) / 2 : 0;
 	unsigned diffs = 0;
 	frame_hash = 0xcbf29ce484222325u;
 	for (unsigned y = 0; y < out_h; ++y) {
@@ -557,7 +558,7 @@ static void test_cga_pixel(void) {
 	CHECK_EQ(picture_diffs(800, 600, 24), 0);
 }
 
-// ---- EGA's modes (bd adn.5.10), driven a BIOS call at a time
+// ---- EGA's modes (bd adn.5.10) and VGA's 12h, driven a BIOS call at a time
 
 // A boot sector that makes the INT 10h calls the test asks for: int10 puts
 // the registers in its mailbox at 7D00h, the guest makes the call and puts
@@ -677,6 +678,7 @@ static const ega_mode_t ega_modes[] = {
 	{0x0d, 8, 8, 320, 200, 0x2000, 0x63, 0x09, 0xc0},
 	{0x0e, 8, 4, 640, 200, 0x4000, 0x63, 0x01, 0xc0},
 	{0x10, 14, 2, 640, 350, 0x8000, 0xa3, 0x01, 0x40},
+	{0x12, 16, 1, 640, 480, 0xa000, 0xe3, 0x01, 0x40},
 };
 #define EGA_MODES (sizeof ega_modes / sizeof ega_modes[0])
 
@@ -1093,8 +1095,8 @@ static unsigned ega_diffs(unsigned w, unsigned h, unsigned bottom, const ega_vie
 // noise: every pixel at each output size.
 static void test_ega_picture(void) {
 	static const uint64_t pinned[EGA_MODES] = {0xfcd2b11d015c4a1du, 0x49bffb08bf8dd0f9u,
-		0x426329ec78bcb845u};
-	static const char *const names[EGA_MODES] = {"ega-0dh", "ega-0eh", "ega-10h"};
+		0x426329ec78bcb845u, 0x19dade204287e92eu};
+	static const char *const names[EGA_MODES] = {"ega-0dh", "ega-0eh", "ega-10h", "vga-12h"};
 	start_caller();
 	for (unsigned i = 0; i < EGA_MODES; ++i) {
 		const ega_mode_t *m = &ega_modes[i];
@@ -1168,6 +1170,205 @@ static void test_ega_colors(void) {
 		int10(0x1000, 0x0f12, 0, 0);
 		CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
 	}
+}
+
+// ---- VGA's 256 colors: mode 13h by the BIOS (bd adn.5.12), mode X by the
+// registers, and their pictures (adn.5.13)
+
+// Pixels of both, in the planes as vga.c keeps them: four to an address,
+// plane 0's the first; mode 13h's CPU addresses are then pc_vram's bytes.
+typedef struct {
+	unsigned w, start, stride; // start and stride in addresses
+	uint16_t colors[256];
+} view_256_t;
+
+static uint16_t color_256(const void *ctx, unsigned x, unsigned y) {
+	const view_256_t *v = ctx;
+	return v->colors[pc_vram[((v->start + y * v->stride + x / 4) & 0xffff) * 4 + x % 4]];
+}
+
+static unsigned diffs_256(unsigned w, unsigned h, unsigned bottom, const view_256_t *v, unsigned lines) {
+	const model_t model = {v->w, lines, 2, lines <= 240 ? 2 : 1, color_256, v};
+	return frame_diffs(w, h, bottom, &model);
+}
+
+static view_256_t view_256(unsigned w) { // the DAC's colors, as they are
+	view_256_t v = {.w = w, .stride = w / 4};
+	for (unsigned c = 0; c < 256; ++c) {
+		v.colors[c] = ega_rgb565(dac_reg((uint8_t)c));
+	}
+	return v;
+}
+
+static unsigned bytes_diffs(const char *what) { // planes, 13h's 64 KB
+	static const ega_mode_t mode13 = {.mode = 0x13};
+	return planes_diffs(&mode13, what);
+}
+
+static void test_vga_13h(void) {
+	start_caller();
+	noise();
+	int10(0x0013, 0, 0, 0);
+	memset(planes, 0, 0x10000); // what chain 4 reaches: the rest stays
+	CHECK_EQ(bytes_diffs("cleared"), 0);
+	CHECK_EQ(int10(0x0f00, 0xffff, 0, 0).ax, 0x2813);
+	CHECK_EQ(ram16(0x44a), 40);
+	CHECK_EQ(*pc_ram_at(0x484), 24);
+	CHECK_EQ(ram16(0x485), 8);
+	CHECK_EQ(pc_vga_read(0x3cc), 0x63);
+	CHECK_EQ(seq_reg(1), 0x01);
+	CHECK_EQ(seq_reg(2), 0x0f);
+	CHECK_EQ(seq_reg(4), 0x0e); // chain 4
+	CHECK_EQ(gc_reg(5), 0x40);  // 256 colors
+	CHECK_EQ(gc_reg(6), 0x05);
+	CHECK_EQ(crtc_reg(0x09), 0x41); // each line twice
+	CHECK_EQ(crtc_reg(0x13), 0x28);
+	CHECK_EQ(crtc_reg(0x14), 0x40); // double words
+	CHECK_EQ(attr_reg(0x10), 0x41);
+	for (unsigned c = 0; c < 16; ++c) { // the sixteen, then sixteen grays
+		CHECK_EQ(attr_reg((uint8_t)c), c);
+		CHECK_EQ(dac_reg((uint8_t)c), ega_color(c));
+		const uint32_t gray = dac_reg((uint8_t)(16 + c));
+		CHECK_EQ(gray, (gray & 0xff) * 0x010101);
+	}
+
+	noise();
+	static const uint16_t at[][2] = {{0, 0}, {319, 0}, {0, 199}, {319, 199}, {161, 100}};
+	for (unsigned k = 0; k < 5; ++k) {
+		for (unsigned c = 0; c < 256; c += 51) { // bit 7 is a color's, no exclusive or
+			int10((uint16_t)(0x0c00 | c), 0, at[k][0], at[k][1]);
+			CHECK_EQ(int10(0x0d00, 0, at[k][0], at[k][1]).ax & 0xff, c);
+			planes[at[k][1] * 320 + at[k][0]] = (uint8_t)c;
+		}
+	}
+	CHECK_EQ(bytes_diffs("pixels"), 0);
+
+	int10(0x0200, 0, 0, 0x0305); // a character, row 3, column 5
+	int10(0x0941, 0x00c8, 1, 0);
+	const uint8_t *glyph = pc_ram_at(ram16(0x43 * 4 + 2) * 16u + ram16(0x43 * 4) + 'A' * 8);
+	for (unsigned i = 0; i < 64; ++i) {
+		planes[(24 + i / 8) * 320 + 40 + i % 8] = glyph[i / 8] >> (7 - i % 8) & 1 ? 0xc8 : 0;
+	}
+	CHECK_EQ(int10(0x0800, 0, 0, 0).ax & 0xff, 'A');
+	CHECK_EQ(bytes_diffs("character"), 0);
+
+	int10(0x0601, 0x9c00, 0x0000, 0x1827); // the screen, up a row
+	memmove(planes, planes + 2560, 320 * 192);
+	memset(planes + 320 * 192, 0x9c, 2560);
+	CHECK_EQ(bytes_diffs("up"), 0);
+	int10(0x0701, 0x3300, 0x0204, 0x0609); // a window, down
+	for (unsigned y = 55; y >= 16; --y) {
+		if (y >= 24) {
+			memcpy(planes + y * 320 + 32, planes + (y - 8) * 320 + 32, 48);
+		} else {
+			memset(planes + y * 320 + 32, 0x33, 48);
+		}
+	}
+	CHECK_EQ(bytes_diffs("window down"), 0);
+}
+
+// Mode 13h's picture: the BIOS's 256 colors as blocks, then noise at each
+// output size, and the colors changed under it.
+static void test_vga_13h_picture(void) {
+	start_caller();
+	int10(0x0013, 0, 0, 0);
+	for (unsigned c = 0; c < 256; ++c) {
+		const unsigned row = c / 16 + 4, col = c % 16 * 2 + 4;
+		int10(0x0600, (uint16_t)(c << 8), (uint16_t)(row << 8 | col), (uint16_t)(row << 8 | (col + 1)));
+	}
+	memcpy(pc_ram_at(CALL_DATA), "256 colors", 10);
+	int10(0x1300, 0x000f, 10, 0x0204);
+	view_256_t v = view_256(320);
+	CHECK_EQ(diffs_256(1024, 600, 24, &v, 200), 0);
+	CHECK_EQ(frame_hash, 0x5aff1b1cdec817c9u);
+	save_picture("vga-13h");
+	noise();
+	CHECK_EQ(diffs_256(640, 480, 20, &v, 200), 0);
+	CHECK_EQ(diffs_256(720, 400, 16, &v, 200), 0);
+	CHECK_EQ(diffs_256(720, 576, 23, &v, 200), 0);
+	CHECK_EQ(diffs_256(800, 600, 24, &v, 200), 0);
+	CHECK_EQ(diffs_256(1024, 600, 24, &v, 200), 0);
+
+	uint8_t *data = pc_ram_at(CALL_DATA); // a fade's: all of the DAC
+	for (unsigned i = 0; i < 768; ++i) {
+		data[i] = (uint8_t)(i * 7 % 64);
+	}
+	int10(0x1012, 0, 256, CALL_DATA);
+	for (unsigned c = 0; c < 256; ++c) {
+		v.colors[c] = ega_rgb565((uint32_t)data[c * 3] << 16 | (uint32_t)data[c * 3 + 1] << 8 | data[c * 3 + 2]);
+	}
+	CHECK_EQ(diffs_256(800, 600, 24, &v, 200), 0);
+	int10(0x1018, 0x003f, 0, 0); // the DAC's mask
+	view_256_t masked = v;
+	for (unsigned c = 0; c < 256; ++c) {
+		masked.colors[c] = v.colors[c & 0x3f];
+	}
+	CHECK_EQ(diffs_256(800, 600, 24, &masked, 200), 0);
+
+	// To sixteen colors and back: the two share a table.
+	int10(0x0012, 0, 0, 0);
+	noise();
+	const ega_view_t e = ega_view(&ega_modes[3]);
+	CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+	int10(0x0013, 0, 0, 0);
+	noise();
+	v = view_256(320);
+	CHECK_EQ(diffs_256(800, 600, 24, &v, 200), 0);
+	int10(0x0012, 0, 0, 0); // the same sixteen as the last time
+	noise();
+	CHECK_EQ(ega_diffs(800, 600, 24, &e), 0);
+}
+
+static void set_reg(uint16_t port, uint8_t index, uint8_t v) {
+	pc_vga_write(port, index);
+	pc_vga_write(port + 1u, v);
+}
+
+// Mode X as programs make it from 13h: chain 4 off, bytes for the CRTC,
+// 240 lines of its own timing. Then its pages, and 360 x 480.
+static void test_vga_mode_x(void) {
+	start_caller();
+	int10(0x0013, 0, 0, 0);
+	const view_256_t dac = view_256(320);
+	set_reg(0x3c4, 4, 0x06);
+	set_reg(0x3d4, 0x14, 0x00);
+	set_reg(0x3d4, 0x17, 0xe3);
+	pc_vga_write(0x3c2, 0xe3);
+	static const uint8_t crtc[][2] = {{0x11, 0x2c}, {0x06, 0x0d}, {0x07, 0x3e}, {0x10, 0xea}, {0x11, 0xac},
+		{0x12, 0xdf}, {0x15, 0xe7}, {0x16, 0x06}};
+	for (unsigned i = 0; i < sizeof crtc / sizeof crtc[0]; ++i) {
+		set_reg(0x3d4, crtc[i][0], crtc[i][1]);
+	}
+	noise();
+	view_256_t v = dac;
+	CHECK_EQ(diffs_256(640, 480, 20, &v, 240), 0);
+	CHECK_EQ(diffs_256(800, 600, 24, &v, 240), 0);
+	CHECK_EQ(diffs_256(1024, 600, 24, &v, 240), 0);
+	// The CPU's side: address 80 y + x / 4, the plane by the map mask.
+	set_reg(0x3c4, 2, 1 << (201 % 4));
+	pc_vga_mem_write(0xa0000 + 100 * 80 + 201 / 4, 0x2c);
+	planes[(100 * 80 + 201 / 4) * 4 + 201 % 4] = 0x2c;
+	CHECK_EQ(bytes_diffs("mode X pixel"), 0);
+	set_reg(0x3c4, 2, 0x0f); // and four at once
+	pc_vga_mem_write(0xa0000 + 0x4b00, 0x51);
+	memset(&planes[0x4b00 * 4], 0x51, 4);
+	CHECK_EQ(bytes_diffs("mode X four pixels"), 0);
+	for (unsigned page = 0x4b00; page < 0x10000; page += 0x4b00) { // the last goes over the end
+		set_reg(0x3d4, 0x0c, (uint8_t)(page >> 8));
+		set_reg(0x3d4, 0x0d, (uint8_t)page);
+		v.start = page;
+		CHECK_EQ(diffs_256(800, 600, 24, &v, 240), 0);
+	}
+	// 360 pixels: 90 columns, 28 MHz; 480 lines, each once.
+	pc_vga_write(0x3c2, 0xe7);
+	set_reg(0x3d4, 0x11, 0x2c);
+	set_reg(0x3d4, 0x01, 0x59);
+	set_reg(0x3d4, 0x13, 0x2d);
+	set_reg(0x3d4, 0x09, 0x40);
+	v.w = 360;
+	v.stride = 90;
+	CHECK_EQ(diffs_256(800, 600, 24, &v, 480), 0);
+	CHECK_EQ(diffs_256(1024, 600, 24, &v, 480), 0);
 }
 
 // Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
@@ -1266,6 +1467,9 @@ int main(void) {
 	RUN(test_ega_picture);
 	RUN(test_ega_start);
 	RUN(test_ega_colors);
+	RUN(test_vga_13h);
+	RUN(test_vga_13h_picture);
+	RUN(test_vga_mode_x);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
 	RUN(test_freedos);

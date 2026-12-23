@@ -2,7 +2,7 @@
 
 letni-pc turns a board with PSRAM (the Frankless, or the Feather RP2350
 HSTX with PSRAM) into an AT-class PC: a 386 running SeaBIOS, with a VGA
-(text, and graphics in up to 16 colors so far) on the DVI output, a USB keyboard as its keyboard,
+(text and graphics) on the DVI output, a USB keyboard as its keyboard,
 and a hard disk image on the SD card as C:. It boots FreeDOS.
 
 It is early work (bd adn): the first build to try on a board. It is not
@@ -38,9 +38,10 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
   white, as on a real VGA. The 16-color modes
   of EGA (320x200, 640x200, 640x350) and VGA (640x480) are drawn too, with
   their pages and palettes. On a 640x480 output a 640x480 picture covers the
-  status line. Split screens and smooth panning are not there
-  yet, nor are the 256-color modes (13h and mode X): the screen is black in
-  them.
+  status line. So are its
+  256-color modes: 13h (320x200), and what programs make of it through the
+  registers, known as mode X (320x240, 360x480 and others). Split screens
+  and smooth panning are not there yet.
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
 - **C:**: an IDE hard disk, any image of whole 512-byte sectors, 1 MB to
@@ -48,7 +49,7 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 - **The clock**: the board's, as the CMOS clock. DOS can set it; the change
   lasts until the machine is switched off.
 
-Not yet: floppies, a mouse, sound, an FPU, 256-color graphics, serial and parallel
+Not yet: floppies, a mouse, sound, an FPU, serial and parallel
 ports, more than one disk, a way to make a new disk image in set-up.
 
 ## The card
@@ -94,17 +95,14 @@ sets, attributes and colors of the text modes, a grid in each graphics
 mode, the color palettes, and whole screens of one color. `1` to `8` picks
 one, `A` runs them all. Each screen says what it is: `Y` if it looks
 right, `N` if not, Backspace for the one before, Esc for enough. The
-summary at the end lists the wrong ones. One result is expected for now:
-
-- The grid and the palettes of mode 13h are black, until 256-color graphics
-  are there. The keys work all the same.
+summary at the end lists the wrong ones. All should look right.
 
 `DOSTEST.IMG` boots to a DOS prompt with
 [VGATEST](https://github.com/barotto/VGATEST) by Marco Bortolin (GPL-3.0 or
 later; its source is on the disk): type `VGATEST0`, then the letters and
 mode numbers it lists. Expected for now: its Split & Pan and Scrolling
-screens do not move smoothly or split, the text modes of 200 and 350 lines
-have 400, and the 256-color modes are black.
+screens do not move smoothly or split, and the text modes of 200 and 350
+lines have 400.
 
 It also has Jim Leonard's
 [CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (CC BY-SA

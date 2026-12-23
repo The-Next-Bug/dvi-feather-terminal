@@ -3,9 +3,7 @@
 // VGA BIOS. As each screen comes up (its number at the POST port) its
 // memory is compared with what the screen should hold, worked out here
 // again, and the picture core 1 draws with that memory in the mode's
-// colors, at several output sizes. A mode the renderer does not draw yet
-// must be black: its memory is checked all the same, and when its picture
-// comes (bd adn.5.4) its `drawn` below turns true.
+// colors, at several output sizes.
 
 #include <stdio.h>
 #include <string.h>
@@ -25,25 +23,24 @@ enum { TEXT, CGA, PLANAR, PACKED };
 typedef struct {
 	uint8_t mode, kind, bpp, char_h;
 	uint16_t w, h;
-	bool drawn;
 } pc_mode_t;
 
 static const pc_mode_t modes[] = {
-	{0x00, TEXT, 0, 16, 40, 25, true},
-	{0x01, TEXT, 0, 16, 40, 25, true},
-	{0x02, TEXT, 0, 16, 80, 25, true},
-	{0x03, TEXT, 0, 16, 80, 25, true},
-	{0x07, TEXT, 0, 16, 80, 25, true},
-	{0x04, CGA, 2, 8, 320, 200, true},
-	{0x05, CGA, 2, 8, 320, 200, true},
-	{0x06, CGA, 1, 8, 640, 200, true},
-	{0x0d, PLANAR, 4, 8, 320, 200, true},
-	{0x0e, PLANAR, 4, 8, 640, 200, true},
-	{0x0f, PLANAR, 4, 14, 640, 350, true}, // plane 0 alone, as SeaBIOS sets it
-	{0x10, PLANAR, 4, 14, 640, 350, true},
-	{0x11, PLANAR, 4, 16, 640, 480, true},
-	{0x12, PLANAR, 4, 16, 640, 480, true},
-	{0x13, PACKED, 8, 8, 320, 200, false},
+	{0x00, TEXT, 0, 16, 40, 25},
+	{0x01, TEXT, 0, 16, 40, 25},
+	{0x02, TEXT, 0, 16, 80, 25},
+	{0x03, TEXT, 0, 16, 80, 25},
+	{0x07, TEXT, 0, 16, 80, 25},
+	{0x04, CGA, 2, 8, 320, 200},
+	{0x05, CGA, 2, 8, 320, 200},
+	{0x06, CGA, 1, 8, 640, 200},
+	{0x0d, PLANAR, 4, 8, 320, 200},
+	{0x0e, PLANAR, 4, 8, 640, 200},
+	{0x0f, PLANAR, 4, 14, 640, 350}, // plane 0 alone, as SeaBIOS sets it
+	{0x10, PLANAR, 4, 14, 640, 350},
+	{0x11, PLANAR, 4, 16, 640, 480},
+	{0x12, PLANAR, 4, 16, 640, 480},
+	{0x13, PACKED, 8, 8, 320, 200},
 };
 
 static const pc_mode_t *mode_of(uint8_t mode) {
@@ -235,12 +232,12 @@ static void check_graphics(const screen_t *s, const pc_mode_t *m) {
 				const uint16_t got = (uint16_t)(line[x / 2] >> (x & 1) * 16);
 				uint16_t want = 0;
 				bool known = true;
-				if (m->drawn && x >= x0 && x < x0 + m->w * xs && y >= y0 && y < y0 + m->h * ys) {
+				if (x >= x0 && x < x0 + m->w * xs && y >= y0 && y < y0 + m->h * ys) {
 					want = color_of(s, pixel(m, (x - x0) / xs, (y - y0) / ys), &known);
 				}
 				if (known && got != want && bad++ < 4) {
-					fprintf(stderr, "  mode %02x at %ux%u: (%u, %u) shows %04x, not %04x%s\n", m->mode, w, h, x, y,
-						got, want, m->drawn ? "" : " (drawn now? say so in modes[])");
+					fprintf(stderr, "  mode %02x at %ux%u: (%u, %u) shows %04x, not %04x\n", m->mode, w, h, x, y,
+						got, want);
 				}
 			}
 		}
