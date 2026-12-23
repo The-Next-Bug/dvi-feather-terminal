@@ -6,9 +6,10 @@
 // or a program's), colors from the attribute controller and the DAC,
 // through gfx_vga_text (core 1), which reads the planes each line as the
 // card's CRTC does: nothing is decoded ahead, so the picture needs no
-// memory but the VGA's (bd adn.5.5). The CGA modes (04h-06h) go the same
-// way through gfx_vga_packed (bd adn.5.2). Core 0 sets their state from the
-// registers. The other graphics modes (EGA's, VGA's) show black for now.
+// memory but the VGA's (bd adn.5.5). The CGA modes (04h-06h) and the
+// 16-color planar ones (EGA's 0Dh, 0Eh and 10h, VGA's 11h and 12h) and the
+// 256-color ones (13h, mode X) go the same way through gfx_vga_packed (bd
+// adn.5.2, adn.5.3, adn.5.4). Core 0 sets their state from the registers.
 //
 // The planes are interleaved, address a's byte of plane p at
 // vram[a * 4 + p] (vga.h); their memory is the program's (pc_config_t),
@@ -154,8 +155,9 @@ static void cursor(gfx_vga_text_t *text) {
 
 // w x h guest pixels at the registers' scale, centered over the bottom
 // lines, or over the status line too rather than cut off.
-static void place(gfx_place_t *p, unsigned w, unsigned h) {
-	unsigned xs = vga.sr[1] & 0x08 ? 2u : 1u, ys = vga.cr[9] & 0x80 ? 2u : 1u;
+// dots: the dot clocks a pixel takes (256 colors: 2).
+static void place(gfx_place_t *p, unsigned w, unsigned h, unsigned dots) {
+	unsigned xs = vga.sr[1] & 0x08 ? 2u * dots : dots, ys = vga.cr[9] & 0x80 ? 2u : 1u;
 	unsigned room = out_h - out_bottom;
 	if (h * ys > room) {
 		room = out_h;
@@ -172,7 +174,7 @@ static void update_text(uint64_t now) {
 	if (cell_w == 9 && cols * (vga.sr[1] & 0x08 ? 18u : 9u) > out_w) {
 		cell_w = 8; // a 640-pixel output: the ninth column goes
 	}
-	place(&text->place, cols * cell_w, rows * char_h);
+	place(&text->place, cols * cell_w, rows * char_h, 1);
 	text->planes = (const uint32_t *)(const void *)vga.vga_ram;
 	text->addresses = config_vram_size() / 4u;
 	text->mask = address_mask();
@@ -197,21 +199,35 @@ static void update_text(uint64_t now) {
 	cursor(text);
 }
 
-// The bits a pixel of the graphics mode set, if gfx_vga_packed can draw
-// it: 2 with the shift registers interleaved (GR05h bit 5: modes 04h and
-// 05h), 1 with plane 0 alone (AR12h: mode 06h); else 0.
+// The bits a pixel of the graphics mode set, for gfx_vga_packed: 2 with the
+// shift registers interleaved (GR05h bit 5: modes 04h and 05h), 1 with plane 0 alone (AR12h: modes 06h and 0Fh), 4 with more of
+// the planes, 8 for the 256 colors (GR05h bit 6).
 static unsigned packed_bpp(void) {
 	unsigned shift = vga.gr[5] >> 5 & 3u;
-	return shift == 1 ? 2u : shift == 0 && (vga.ar[0x12] & 15u) == 1u ? 1u : 0;
+	return shift == 1 ? 2u : shift ? 8u : (vga.ar[0x12] & 15u) == 1u ? 1u : 4u;
+}
+
+// Pixel value v's color with 256 of them: each half through the attribute
+// controller's palette (which the BIOS sets to leave it as it is), then the
+// DAC.
+static uint32_t color_256(unsigned v) {
+	const unsigned planes = vga.ar[0x12] & 15u;
+	const unsigned d = (vga.ar[v >> 4 & planes] & 15u) << 4 | (vga.ar[v & planes] & 15u);
+	const uint16_t c = rgb565(&vga.palette[(d & vga.dac_mask) * 3u]);
+	return (uint32_t)c << 16 | c;
 }
 
 static void update_packed(unsigned bpp) {
 	gfx_vga_packed_t *g = &picture.packed;
-	unsigned lines = display_lines(), cols = text_cols();
+	unsigned lines = display_lines(), cols = vga.cr[1] + 1u; // 90 in a 360-pixel mode X
 	if (vga.cr[9] & 0x80) {
 		lines /= 2; // double scan: each line twice
 	}
-	place(&g->place, cols * 8u, lines);
+	if (bpp == 8) {
+		place(&g->place, cols * 4u, lines, 2);
+	} else {
+		place(&g->place, cols * 8u, lines, 1);
+	}
 	g->planes = (const uint32_t *)(const void *)vga.vga_ram;
 	g->mask = address_mask();
 	g->start = start_address();
@@ -222,9 +238,18 @@ static void update_packed(unsigned bpp) {
 	g->bank = vga.cr[0x17] & 0x01 ? 0 : vga.cr[0x17] & 0x40 ? 0x2000u : 0x1000u;
 	g->char_h = (uint8_t)char_height();
 	g->bpp = (uint8_t)bpp;
-	for (unsigned i = 0; i < 4; ++i) {
-		g->colors[i] = color(i & vga.ar[0x12]);
+	if (bpp == 8) {
+		for (unsigned i = 0; i < 256; ++i) {
+			gfx_vga_packed_color(g, (uint8_t)i, color_256(i));
+		}
+		g->cols = (uint16_t)cols;
+		return;
 	}
+	uint32_t colors[16];
+	for (unsigned i = 0; i < 16; ++i) {
+		colors[i] = color(i & vga.ar[0x12]); // a plane not enabled reads 0
+	}
+	gfx_vga_packed_colors(g, colors);
 	g->cols = (uint16_t)cols;
 }
 
@@ -240,14 +265,13 @@ static void update(bool now_anyway) {
 	// Core 1 reads these as they are written: a change of the mode may
 	// show half made for a line or two, as on the card.
 	const bool graphics = vga.gr[6] & 1;
-	const unsigned bpp = graphics ? packed_bpp() : 0;
-	if (!(vga.ar_index & 0x20) || (graphics && !bpp)) {
-		// The attribute controller's palette being loaded (the screen is
-		// blank then), or graphics not drawn yet: black.
+	if (!(vga.ar_index & 0x20)) {
+		// The attribute controller's palette being loaded: the screen is
+		// blank then.
 		picture.text.rows = 0;
 		picture.packed.cols = 0;
 	} else if (graphics) {
-		update_packed(bpp);
+		update_packed(packed_bpp());
 		picture.packed_shown = true;
 	} else {
 		update_text(now);

@@ -55,6 +55,11 @@ static uint8_t *load(const char *name, uint32_t *size) {
 	return buf;
 }
 
+uint8_t *pc_ram_at(uint32_t a) {
+	NEED(a < RAM_SIZE);
+	return ram + a;
+}
+
 uint8_t pc_vram[PC_HOST_VRAM_MAX];
 char pc_text[PC_ROWS * (PC_COLS + 1) + 1];
 

@@ -36,6 +36,9 @@ bool pc_card_image(const char *path, const char *name);
 void pc_start_vram(int drive, uint32_t vram_size);
 void pc_start(int drive);
 
+// The guest's memory from address a (up to 4 MB), between pc_run's.
+uint8_t *pc_ram_at(uint32_t a);
+
 // The screen's text, rows joined by newlines (pc_text's size).
 void pc_screen(char *out);
 

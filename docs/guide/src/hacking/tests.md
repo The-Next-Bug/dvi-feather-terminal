@@ -137,23 +137,23 @@ screen for each thing a VGA does: `video.c` (`build.sh` makes
 `VIDTEST.IMG` of it, with nasm and the host's gcc). It has two users:
 
 - A person, on a board: `scripts/pc-card.sh` puts the image on the card,
-  and [letni-pc's page](../pc/overview.md#the-card) says how to use it. Run
-  it (`A`) before a release.
+  and [the test disks' page](../pc/test-disks.md) says how to use it, with
+  pictures of its screens. Run it (`A`) before a release.
 - `test_pcvideo`, with every `scripts/test.sh`. It types the keys, and as
   each screen comes up (its number goes to the POST port) compares the
   VGA's memory with what the screen should hold, and the picture core 1
   draws with that memory, at three output sizes.
 
-A mode that is not drawn yet must be black; its memory is checked all the
-same. Once the renderer draws it, the test says so: set its `drawn` in
-`modes[]`. A new screen goes into `screens[]` in both files, in the same
-place.
+A new screen goes into `screens[]` in both files, in the same place, and
+on the test disks' page. That page's pictures are taken by
+`scripts/docs.sh`: `pc_bench` runs the image with the keys in
+`docs/guide/gen/vidtest.txt`.
 
 `test_dostests` does the same with a program not ours: it boots
 `DOSTEST.IMG` (`test/dostests`: FreeDOS, VGATEST in `lib/vgatest`, the CGA
 Compatibility Tester in `lib/cga_comp`), types
 VGATEST's menu keys, and checks its fonts screen in all 17 text modes and
-its palettes and test cards in the graphics modes that are drawn; the CGA
+its palettes and test cards in the graphics modes; the CGA
 tester only up to its menu.
 
 Code only the tests use lives in `test/`: helpers built on a library's

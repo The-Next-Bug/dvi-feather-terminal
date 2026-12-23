@@ -94,6 +94,7 @@ static const mode_t modes[] = {
 };
 
 static const mode_t *m; // the one set
+static uint8_t ink; // the text's color in a graphics mode: its white
 
 static void set_mode(uint8_t mode) {
 	for (unsigned i = 0; i < COUNT(modes); ++i) {
@@ -101,6 +102,7 @@ static void set_mode(uint8_t mode) {
 			m = &modes[i];
 		}
 	}
+	ink = m->kind >= PLANAR ? 15 : (uint8_t)((1u << m->bpp) - 1u);
 	int10(mode, 0, 0, 0);
 	video_segment(mode == 0x07 ? 0xb000 : m->kind <= CGA ? 0xb800 : 0xa000);
 }
@@ -113,9 +115,8 @@ static void at(unsigned col, unsigned row) {
 
 static void put(const char *s) {
 	// A graphics mode's color; text modes keep the cells' attributes.
-	const uint8_t color = m->kind == PACKED ? 255 : m->kind == PLANAR ? 15 : (uint8_t)((1u << m->bpp) - 1u);
 	for (; *s; ++s) {
-		int10((uint16_t)(0x0e00 | (uint8_t)*s), color, 0, 0);
+		int10((uint16_t)(0x0e00 | (uint8_t)*s), ink, 0, 0);
 	}
 }
 
@@ -463,6 +464,7 @@ static uint8_t draw_ramps(uint8_t arg) {
 		dac((uint8_t)(128 + i), 0, 0, v);
 		dac((uint8_t)(192 + i), v, v, v);
 	}
+	ink = 255; // white now
 	frame("even ramps", ASK);
 	const unsigned y0 = top(), y1 = bottom();
 	for (unsigned y = y0; y < y1; ++y) {

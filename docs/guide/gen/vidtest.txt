@@ -1,0 +1,57 @@
+# The pictures of VIDTEST's screens in the guide (pc/test-disks.md): a
+# PC_BENCH_SCRIPT for test/pc_bench.c, run by scripts/docs.sh. A digit picks
+# a group in the menu, y goes to its next screen; Esc shows the summary and
+# any key then the menu.
+wait 4000
+shot vidtest-menu.ppm
+# characters, 03h: the fourth
+type 3
+wait 500
+type yyy
+wait 500
+shot vidtest-characters.ppm
+key esc
+wait 500
+key space
+wait 500
+# attributes, 07h: the fifth
+type 4
+wait 500
+type yyyy
+wait 1000
+shot vidtest-attributes.ppm
+key esc
+wait 500
+key space
+wait 500
+# text colors, 03h: the second
+type 5
+wait 500
+type y
+wait 500
+shot vidtest-text-colors.ppm
+key esc
+wait 500
+key space
+wait 500
+# grids, 04h: the first
+type 6
+wait 1000
+shot vidtest-grid.ppm
+key esc
+wait 500
+key space
+wait 500
+# palettes: 04h's first, 12h (the tenth), 13h's two
+type 7
+wait 1000
+shot vidtest-cga.ppm
+type yyyyyyyyy
+wait 1000
+shot vidtest-16-colors.ppm
+type y
+wait 1000
+shot vidtest-256-colors.ppm
+type y
+wait 1000
+shot vidtest-ramps.ppm

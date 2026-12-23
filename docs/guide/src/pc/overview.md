@@ -2,7 +2,7 @@
 
 letni-pc turns a board with PSRAM (the Frankless, or the Feather RP2350
 HSTX with PSRAM) into an AT-class PC: a 386 running SeaBIOS, with a VGA
-(text and CGA graphics so far) on the DVI output, a USB keyboard as its keyboard,
+(text and graphics) on the DVI output, a USB keyboard as its keyboard,
 and a hard disk image on the SD card as C:. It boots FreeDOS.
 
 It is early work (bd adn): the first build to try on a board. It is not
@@ -35,9 +35,13 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
   (`INT 10h`) or the VGA's registers. A VGA has no CGA registers (ports
   3D8h and 3D9h), so a program that writes them directly gets no color
   change, and mode 05h has mode 04h's colors, not a CGA's cyan, red and
-  white, as on a real VGA. Split screens and smooth panning are not there
-  yet. EGA's and VGA's own graphics modes are not
-  there yet: the screen is black in them.
+  white, as on a real VGA. The 16-color modes
+  of EGA (320x200, 640x200, 640x350) and VGA (640x480) are drawn too, with
+  their pages and palettes. On a 640x480 output a 640x480 picture covers the
+  status line. So are its
+  256-color modes: 13h (320x200), and what programs make of it through the
+  registers, known as mode X (320x240, 360x480 and others). Split screens
+  and smooth panning are not there yet.
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
 - **C:**: an IDE hard disk, any image of whole 512-byte sectors, 1 MB to
@@ -45,7 +49,7 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 - **The clock**: the board's, as the CMOS clock. DOS can set it; the change
   lasts until the machine is switched off.
 
-Not yet: floppies, a mouse, sound, an FPU, EGA and VGA graphics, serial and parallel
+Not yet: floppies, a mouse, sound, an FPU, serial and parallel
 ports, more than one disk, a way to make a new disk image in set-up.
 
 ## The card
@@ -79,36 +83,8 @@ the benchmark from `test/pcbench`, the video tests from
 `test/pcvideo` and the DOS tests' disk from `test/dostests`. Copy the `LETNIPC` folder to the card's
 root.
 
-`BENCH.IMG` runs the same work twice, as 16-bit real-mode code (as DOS
-programs are) and as 32-bit protected-mode code (as DOS extenders'
-games), and shows each one's time in BIOS ticks (18.2 a second) and a
-checksum, which must be `9D6783E3` both times. The status line's MIPS
-while it runs is the CPU's speed on real work.
-
-`VIDTEST.IMG` shows what the emulated VGA does, a screen at a time. Its
-menu has eight groups: the video memory, the text pages, the character
-sets, attributes and colors of the text modes, a grid in each graphics
-mode, the color palettes, and whole screens of one color. `1` to `8` picks
-one, `A` runs them all. Each screen says what it is: `Y` if it looks
-right, `N` if not, Backspace for the one before, Esc for enough. The
-summary at the end lists the wrong ones. One result is expected for now:
-
-- The grids of modes 0Dh, 0Eh, 10h, 11h, 12h and 13h and the palettes of
-  0Dh, 0Eh, 10h, 12h and 13h are black, until EGA's and VGA's graphics are
-  there. The keys work all the same.
-
-`DOSTEST.IMG` boots to a DOS prompt with
-[VGATEST](https://github.com/barotto/VGATEST) by Marco Bortolin (GPL-3.0 or
-later; its source is on the disk): type `VGATEST0`, then the letters and
-mode numbers it lists. Expected for now: its Split & Pan and Scrolling
-screens do not move smoothly or split, the text modes of 200 and 350 lines
-have 400, and the EGA and VGA modes are black.
-
-It also has Jim Leonard's
-[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (CC BY-SA
-3.0): type `CGA_COMP`. It is made for a real CGA. What it does through a
-CGA's own ports (3D8h, 3D9h) or CRTC timing does not work on a VGA, and so
-not here.
+What `VIDTEST.IMG`, `BENCH.IMG` and `DOSTEST.IMG` show, with pictures of the
+right screens: [the test disks](test-disks.md).
 
 The LiteUSB image boots into FreeDOS's installer. To get a DOS prompt,
 leave the installer, or install FreeDOS onto a second, larger image on a

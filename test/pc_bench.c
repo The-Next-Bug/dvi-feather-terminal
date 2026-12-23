@@ -105,7 +105,8 @@ static void write_picture(gfx_vga_t *picture, const char *path) {
 		gfx_vga_line(picture, px, NULL, y);
 		for (unsigned x = 0; x < W; ++x) {
 			uint16_t c = (uint16_t)(px[x / 2] >> (x & 1 ? 16 : 0));
-			uint8_t rgb[3] = {(uint8_t)((c >> 11) << 3), (uint8_t)((c >> 5 & 63) << 2), (uint8_t)((c & 31) << 3)};
+			uint8_t rgb[3] = {(uint8_t)((c >> 11) * 255 / 31), (uint8_t)((c >> 5 & 63) * 255 / 63),
+				(uint8_t)((c & 31) * 255 / 31)};
 			fwrite(rgb, 1, 3, f);
 		}
 	}
@@ -237,7 +238,7 @@ int main(int argc, char **argv) {
 	if (!bios || !vgabios || !ram || !copy_image(argv[1])) {
 		return 1;
 	}
-	static uint8_t vram[160u * 1024u];
+	static uint8_t vram[256u * 1024u]; // as the boards have
 	pc_config_t config = {
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
 		.vgabios_size = vgabios_size, .clock_us = clock_us, .ide = {0, -1}, .vram = vram,

@@ -4,7 +4,8 @@
 #
 # Steps: build docgen and the machine harness with the host tests' build
 # (test/CMakeLists.txt) and run them (screenshots from the firmware's own
-# portable code, of the demo machine and the TRS-80 (its keyboard page, trs80-guide.txt)),
+# portable code, of the demo machine, the TRS-80 (its keyboard page, trs80-guide.txt)
+# and letni-pc's video tests (docs/guide/gen/vidtest.txt, by pc_bench)),
 # turn its PPMs into PNGs, write the tables from headers
 # (gen_tables.py: HWINFO items, board pins), the firmware's size and free
 # SRAM from the boards' builds (gen_memory.py) and the version, stage them
@@ -41,7 +42,7 @@ DOXYGEN="$TOOLCHAIN_DIR/doxygen/doxygen"
 # docgen, configured as scripts/test.sh configures the tests.
 "$CMAKE" -S test -B "$TEST_BUILD_DIR" -DCMAKE_BUILD_TYPE=Debug \
   -DCPU_TESTS="$([[ "${CPU_TESTS:-}" == 1 ]] && echo ON || echo OFF)" >/dev/null
-"$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)" --target docgen harness >/dev/null
+"$CMAKE" --build "$TEST_BUILD_DIR" --parallel "$(nproc)" --target docgen harness pc_bench pc_video_image >/dev/null
 
 book="$DOCS_BUILD_DIR/book"
 gen="$DOCS_BUILD_DIR/gen"
@@ -58,6 +59,10 @@ mkdir -p "$generated" "$book/src/images/generated"
 "$TEST_BUILD_DIR/harness" test/harness/demobox.txt "$gen"
 "$TEST_BUILD_DIR/harness" test/harness/trs80-keyboard.txt "$gen" lib/trs80-roms
 "$TEST_BUILD_DIR/harness" test/harness/trs80-guide.txt "$gen" lib/trs80-roms
+# Its "shot" lines name files in the current directory.
+test_build="$(realpath "$TEST_BUILD_DIR")"
+(cd "$gen" && PC_BENCH_SCRIPT="$ROOT/docs/guide/gen/vidtest.txt" \
+  "$test_build/pc_bench" "$test_build/pcvideo/VIDTEST.IMG" 0 >/dev/null)
 python3 -I docs/guide/gen/ppm2png.py "$gen"/*.ppm "$book/src/images/generated"
 python3 -I docs/guide/gen/gen_tables.py "$ROOT" "$generated" "${CC:-cc}"
 memory_args=()

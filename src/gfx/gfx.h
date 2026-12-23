@@ -17,9 +17,10 @@
 //   gfx_vga_text  a VGA's text modes straight from its four planes, as
 //               its CRTC reads them: characters and attributes from planes
 //               0 and 1, glyphs from the fonts in plane 2 (gfx_vga.c)
-//   gfx_vga_packed  a VGA's CGA modes (04h-06h) from the same planes
+//   gfx_vga_packed  a VGA's CGA modes (04h-06h) and its 16-color planar
+//               ones (EGA's 0Dh, 0Eh, 10h, VGA's 11h, 12h) and 256-color
+//               ones (13h, mode X) from the same planes
 //   gfx_vga     either of the two, as core 0 says: a VGA's whole picture
-// Planar graphics modes (EGA, VGA 16-color, mode X) are not here yet.
 //
 // The line functions run on core 1, once per output line: no const
 // tables, no switch statements (GCC makes tables of them, which land in
@@ -175,7 +176,8 @@ typedef struct {
 	uint32_t start;         // the first row's first cell (CRTC start address)
 	uint32_t stride;        // addresses from a row to the next
 	uint32_t font_a, font_b; // glyph 0's first row in plane 2: attribute bit 3 clear, set
-	uint16_t cols, rows;    // rows 0: nothing shown (the border)
+	uint16_t cols, rows;    // rows 0: nothing shown (the border); up to
+	                        // GFX_VGA_COLS drawn fast
 	uint8_t char_h;         // scan lines a row (1-32), a glyph's rows apart: 32
 	uint8_t cell_w;         // 8, or 9 (the ninth column blank but in line_dup)
 	bool line_dup;          // C0h-DFh repeat their eighth column in the ninth
@@ -188,20 +190,26 @@ typedef struct {
 	uint32_t colors[16];    // the attribute nibbles' colors, doubled RGB565
 } gfx_vga_text_t;
 
+#define GFX_VGA_COLS 80u
+
 // Rows a glyph takes in its font slot.
 #define GFX_VGA_GLYPH_ROWS 32u
 
 // As gfx_packed_line, ctx a gfx_vga_text_t.
 void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 
-// ---- gfx_vga_packed: a VGA's CGA modes from its planes (gfx_vga.c)
+// ---- gfx_vga_packed: a VGA's graphics modes from its planes (gfx_vga.c)
 //
 // The same planes, eight pixels an address: 2 bits a pixel from plane 0's
-// byte, then plane 1's (320x200x4), or 1 bit from plane 0 (640x200x2).
-// Straight from the planes and four colors: a table of finished words, as
-// gfx_packed_t's, would take 4 KB of SRAM and save core 1 little.
+// byte, then plane 1's (320x200x4), 1 bit from plane 0 (640x200x2), or a
+// bit from each plane, plane 0's the lowest (EGA's and VGA's 16 colors).
+// CGA's straight from four colors: a table of finished words, as
+// gfx_packed_t's, would take 4 KB of SRAM and save core 1 little. The 16
+// colors go through 1 KB of finished pixel pairs, or 640 pixels would take
+// core 1 most of a line. At 8 bits a pixel (mode 13h and mode X alike) an
+// address has four, a plane's byte each, plane 0's the first.
 typedef struct {
-	gfx_place_t place;      // w = cols x 8 pixels, h the lines
+	gfx_place_t place;      // w = cols x 8 pixels (8 bpp: 4), h the lines
 	const uint32_t *planes; // the VGA's memory, SRAM
 	uint32_t mask;          // of an address (a power of two less one)
 	uint32_t start;         // the first line's address (CRTC start address)
@@ -210,9 +218,21 @@ typedef struct {
 	                        // replaces (CGA's two banks); 0: none
 	uint16_t cols;          // addresses a line; 0: nothing shown (the border)
 	uint8_t char_h;         // lines a character row (CGA: 2, one of each bank)
-	uint8_t bpp;            // 1 or 2
-	uint32_t colors[4];     // the pixel values' colors, doubled RGB565
+	uint8_t bpp;            // 1, 2, 4 or 8
+	bool pairs_made;        // pairs are of colors (gfx_vga_packed_colors)
+	uint32_t colors[16];    // the pixel values' colors, doubled RGB565
+	// bpp 4: two pixels' output word, by their bits: plane p's at 2p, the
+	// left pixel's the higher (gfx_vga_packed_colors); bpp 8: the 256
+	// colors, doubled (gfx_vga_packed_color)
+	uint32_t pairs[256];
 } gfx_vga_packed_t;
+
+// Core 0: g->colors, and g->pairs from them if they changed. A frame being
+// drawn meanwhile shows some of each.
+void gfx_vga_packed_colors(gfx_vga_packed_t *g, const uint32_t colors[16]);
+
+// Core 0, bpp 8: pixel value v's color, doubled RGB565.
+void gfx_vga_packed_color(gfx_vga_packed_t *g, uint8_t v, uint32_t color);
 
 // As gfx_packed_line, ctx a gfx_vga_packed_t.
 void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
