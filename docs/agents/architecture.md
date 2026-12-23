@@ -119,6 +119,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   function they call must be `noinline`, or GCC copies it into them;
   check with `nm`. A pattern whose object left no `.text`/`.rodata` in
   SRAM (all pinned or dropped by `--gc-sections`) is no error.
+- Or the other way round: letni-pc's CPU (`lib/tiny386`) stays in SRAM but
+  for its functions marked `COLD_CODE` (`__cold__`: `.text.unlikely.*`,
+  which its `program_cold.incl` places in flash); which instructions are
+  rare is `COLD` in `i386ins.def` (`UPSTREAM.md` there says how chosen).
 - Cold data can go to the PSRAM on the PSRAM boards: `DVT_PSRAM_BSS(group)`
   (`dvt_macros.h`; SRAM elsewhere and on the host), zeroed by
   `extram_clear` after `nvflash_retime`. Core 0's cold code only:

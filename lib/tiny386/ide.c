@@ -1177,7 +1177,7 @@ static inline uint8_t ide_atapi_set_profile(uint8_t *buf, uint8_t *index,
     return 4;
 }
 
-static void ide_atapi_cmd(IDEState *s)
+static __attribute__((__cold__)) void ide_atapi_cmd(IDEState *s) /* letni-pc: rare, in flash (UPSTREAM.md) */
 {
     const uint8_t *packet;
     uint8_t *buf;

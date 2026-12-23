@@ -107,3 +107,17 @@ changes, each marked `letni-pc` where it is:
   - `fetch8`'s fast path is inline everywhere (`fetch8_slow` the rest);
   - the gate-type message in `pmcall` goes through `dolog`: its `fprintf`
     pulled newlib's stdio and float formatting into the firmware.
+- Rare code apart, so that the firmware can leave it in flash (bd adn.22,
+  adn.5.6; `COLD_CODE`, GCC's `.text.unlikely.*`, placed by
+  `apps/letni-pc/ld/program_cold.incl`; 60 KB of SRAM):
+  - rows of `i386ins.def` marked `COLD` have their handlers in
+    `cpu_exec_cold`, which `cpu_exec1` calls; it returns `COLD_NEXT` to go
+    on. They ran fewer than 15 times in a million instructions in each of
+    BENCH.IMG, the video tests, FreeDOS's boot, JEMM386 with zip,
+    WordStar 7, Word 5.5 and CheckIt with its benchmarks (REP CMPS, 20, is
+    there too), and are 100 bytes or more. To make one hot again, give its
+    row back its table's name (`I`, `I2`, `IG2v`...). A handler that uses
+    `stepcount` cannot be cold: it does not compile;
+  - `call_isr` keeps real mode's interrupts, `call_isr_pm` has the rest;
+  - `pmcall`, `pmret`, `task_switch`, the BCD helpers, IRETD in real mode
+    and `ide.c`'s `ide_atapi_cmd` are cold as they were.

@@ -16,6 +16,9 @@
  * cpu_exec1 (UPSTREAM.md). */
 #define noinline __attribute__((__noinline__))
 #endif
+/* letni-pc: rare code: GCC puts it in .text.unlikely.*, which the firmware
+ * leaves in flash (apps/letni-pc/ld/program_cold.incl, UPSTREAM.md) */
+#define COLD_CODE __attribute__((__cold__, __noinline__))
 
 #define I386_OPT1
 #ifndef __wasm__
@@ -3681,7 +3684,7 @@ static bool check_ioperm(CPUI386 *cpu, int port, int bit)
 	if ((cpu->cr0 & 0xa) == 0xa) THROW0(EX_NM);
 
 // ...
-noinline static void __AAD_helper(CPUI386 *cpu, u8 i)
+static COLD_CODE void __AAD_helper(CPUI386 *cpu, u8 i)
 {
 	u8 al = lreg8(0); \
 	u8 ah = lreg8(4); \
@@ -3695,7 +3698,7 @@ noinline static void __AAD_helper(CPUI386 *cpu, u8 i)
 }
 #define AAD(i, li, _) __AAD_helper(cpu, li(i));
 
-noinline static void __AAM_helper(CPUI386 *cpu, u8 i)
+static COLD_CODE void __AAM_helper(CPUI386 *cpu, u8 i)
 {
 	u8 al = lreg8(0); \
 	u8 imm = i; \
@@ -3739,7 +3742,7 @@ noinline static bool __XLAT_helper(CPUI386 *cpu, int adsz16, int curr_seg)
 }
 #define XLAT() TRY(__XLAT_helper(cpu, adsz16, curr_seg));
 
-noinline static void __DAA_helper(CPUI386 *cpu)
+static COLD_CODE void __DAA_helper(CPUI386 *cpu)
 {
 	u8 al = lreg8(0); \
 	int cf = get_CF(cpu); \
@@ -3760,7 +3763,7 @@ noinline static void __DAA_helper(CPUI386 *cpu)
 }
 #define DAA() __DAA_helper(cpu);
 
-noinline static void __DAS_helper(CPUI386 *cpu)
+static COLD_CODE void __DAS_helper(CPUI386 *cpu)
 {
 	u8 al = lreg8(0);     \
 	int cf = get_CF(cpu); \
@@ -3781,7 +3784,7 @@ noinline static void __DAS_helper(CPUI386 *cpu)
 }
 #define DAS() __DAS_helper(cpu);
 
-noinline static void __AAA_helper(CPUI386 *cpu)
+static COLD_CODE void __AAA_helper(CPUI386 *cpu)
 {
 	if ((lreg8(0) & 0xf) > 9 || get_AF(cpu)) { \
 		sreg16(0, lreg16(0) + 0x106); \
@@ -3794,7 +3797,7 @@ noinline static void __AAA_helper(CPUI386 *cpu)
 }
 #define AAA() __AAA_helper(cpu);
 
-noinline static void __AAS_helper(CPUI386 *cpu)
+static COLD_CODE void __AAS_helper(CPUI386 *cpu)
 {
 	if ((lreg8(0) & 0xf) > 9 || get_AF(cpu)) { \
 		sreg16(0, lreg16(0) - 6); \
@@ -4197,6 +4200,170 @@ static bool verbose;
 #define C_16(_1, ...) CX(_1) C_15(__VA_ARGS__)
 #define C(...) PASTE(C_, ARGCOUNT(__VA_ARGS__))(__VA_ARGS__)
 
+/* letni-pc: the rare rows of i386ins.def (its COLD ones), out of cpu_exec1 so
+ * that the firmware can leave them in flash: some 50 KB of the core's
+ * code, almost never run (UPSTREAM.md). op is the opcode, 0x0fxx for a
+ * two-byte one, fetched already (a group's ModRM is not); COLD_FLAGS and
+ * curr_seg are its prefixes. Returns cpu_exec1's false and true, or
+ * COLD_NEXT to go on with the next instruction. A handler that needs
+ * stepcount cannot be here (it does not compile). */
+enum { COLD_NEXT = 2 };
+#define COLD_FLAGS(opsz16, adsz16, rep) ((opsz16) | (adsz16) << 1 | (rep) << 2)
+
+static COLD_CODE int cpu_exec_cold(CPUI386 *cpu, int op, int flags, int curr_seg)
+{
+	bool opsz16 = flags & 1;
+	bool adsz16 = flags & 2;
+	int rep = flags >> 2;
+	bool code16 = cpu->code16;
+	uword sp_mask = cpu->sp_mask;
+	u8 b1 = op;
+	u8 modrm;
+	OptAddr meml;
+	uword addr;
+
+#undef CX
+#define CX(_1) case _1:
+#define ebreak     return COLD_NEXT
+#define default_ud THROW0(EX_UD)
+#define GRPBEG TRY(peek8a(cpu, &modrm)); switch((modrm >> 3) & 7) {
+#define GRPEND default: default_ud; } ebreak;
+#define COLD(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
+	if (op < 0x100) {
+		switch (op) {
+#define I(...)
+#include "i386ins.def"
+#undef I
+
+	case 0x80: case 0x82: { // G1b
+GRPBEG
+#define IG1b(...)
+#include "i386ins.def"
+#undef IG1b
+GRPEND
+	}
+
+	case 0x81: { // G1v
+GRPBEG
+#define IG1v(...)
+#include "i386ins.def"
+#undef IG1v
+GRPEND
+	}
+
+	case 0x83: { // G1vIb
+GRPBEG
+#define IG1vIb(...)
+#include "i386ins.def"
+#undef IG1vIb
+GRPEND
+	}
+
+	case 0xc0: { // G2b
+GRPBEG
+#define IG2b(...)
+#include "i386ins.def"
+#undef IG2b
+GRPEND
+	}
+
+	case 0xc1: { // G2v
+GRPBEG
+#define IG2v(...)
+#include "i386ins.def"
+#undef IG2v
+GRPEND
+	}
+
+	case 0xd0: { // G2b1
+GRPBEG
+#define IG2b1(...)
+#include "i386ins.def"
+#undef IG2b1
+GRPEND
+	}
+
+	case 0xd1: { // G2v1
+GRPBEG
+#define IG2v1(...)
+#include "i386ins.def"
+#undef IG2v1
+GRPEND
+	}
+
+	case 0xd2: { // G2bC
+GRPBEG
+#define IG2bC(...)
+#include "i386ins.def"
+#undef IG2bC
+GRPEND
+	}
+
+	case 0xd3: { // G2vC
+GRPBEG
+#define IG2vC(...)
+#include "i386ins.def"
+#undef IG2vC
+GRPEND
+	}
+
+	case 0xf6: { // G3b
+GRPBEG
+#define IG3b(...)
+#include "i386ins.def"
+#undef IG3b
+GRPEND
+	}
+
+		default: default_ud;
+		}
+	}
+	switch (b1) {
+#define I2(...)
+#include "i386ins.def"
+#undef I2
+
+	case 0x00: { // G6
+GRPBEG
+#define IG6(...)
+#include "i386ins.def"
+#undef IG6
+GRPEND
+	}
+
+	case 0x01: { // G7
+GRPBEG
+#define IG7(...)
+#include "i386ins.def"
+#undef IG7
+GRPEND
+	}
+
+	case 0xba: { // G8
+GRPBEG
+#define IG8(...)
+#include "i386ins.def"
+#undef IG8
+GRPEND
+	}
+
+	case 0xc7: { // G9
+GRPBEG
+#define IG9(...)
+#include "i386ins.def"
+#undef IG9
+GRPEND
+	}
+
+	default: default_ud;
+	}
+#undef COLD
+#undef GRPBEG
+#undef GRPEND
+#undef ebreak
+#undef default_ud
+}
+
 static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 {
 #ifndef I386_OPT2
@@ -4240,6 +4407,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 	int rep = 0;
 	/*bool lock = false;*/
 	int curr_seg = -1;
+	int b1_cold = 0;
 #ifndef I386_OPT2
 	for (;;) {
 #define HANDLE_PREFIX(C, STMT) \
@@ -4318,6 +4486,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 #undef HANDLE_PREFIX
 #endif
 	eswitch(b1) {
+#define COLD(_case, _rm, _rwm, _op) _case goto cold;
 #define I(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
 #include "i386ins.def"
 #undef I
@@ -4435,6 +4604,8 @@ GRPEND
 	ecase(0x0f): { // two byte
 		TRY(fetch8(cpu, &b1));
 		switch(b1) {
+#undef COLD
+#define COLD(_case, _rm, _rwm, _op) _case goto cold2;
 #define I2(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
 #include "i386ins.def"
 #undef I2
@@ -4497,14 +4668,23 @@ GRPEND
 	}
 
 	edefault: default_ud;
+
+	cold2:
+		b1_cold = 0x0f00;
+	cold: {
+		int r = cpu_exec_cold(cpu, b1_cold | b1, COLD_FLAGS(opsz16, adsz16, rep), curr_seg);
+		if (r != COLD_NEXT) return r;
+		ebreak;
+	}
 	}
 	}
 	return true;
 }
+#undef COLD
 
 // XXX: incomplete
 enum { TS_JMP, TS_CALL, TS_IRET };
-static bool task_switch(CPUI386 *cpu, int tss, int sw_type)
+static COLD_CODE bool task_switch(CPUI386 *cpu, int tss, int sw_type)
 {
 	OptAddr meml;
 	int oldtss = cpu->seg[SEG_TR].sel;
@@ -4586,7 +4766,7 @@ static bool task_switch(CPUI386 *cpu, int tss, int sw_type)
 	return true;
 }
 
-static bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp)
+static COLD_CODE bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp)
 {
 	sel = sel & 0xffff;
 	uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
@@ -4864,6 +5044,8 @@ static int __call_isr_check_cs(CPUI386 *cpu, int sel, int ext, int *csdpl)
 	}
 }
 
+static bool call_isr_pm(CPUI386 *cpu, int no, bool pusherr, int ext);
+
 static bool IRAM_ATTR call_isr(CPUI386 *cpu, int no, bool pusherr, int ext)
 {
 	if (!(cpu->cr0 & 1)) {
@@ -4895,8 +5077,12 @@ static bool IRAM_ATTR call_isr(CPUI386 *cpu, int no, bool pusherr, int ext)
 		cpu->flags &= ~(IF|TF);
 		return true;
 	}
+	return call_isr_pm(cpu, no, pusherr, ext);
+}
 
-	/* PROTECTED-MODE */
+/* PROTECTED-MODE; letni-pc: a cold function of its own (UPSTREAM.md) */
+static COLD_CODE bool call_isr_pm(CPUI386 *cpu, int no, bool pusherr, int ext)
+{
 	OptAddr meml;
 	uword base = cpu->idt.base;
 	int off = no << 3;
@@ -5222,7 +5408,7 @@ static bool __pmiret_check_cs_outer(CPUI386 *cpu, int sel)
 	return true;
 }
 
-noinline static bool __IRETD_real_mode_helper(CPUI386 *cpu)
+static COLD_CODE bool __IRETD_real_mode_helper(CPUI386 *cpu)
 {
 	/* IRETD in real mode (V86 too): EIP, CS in a 32-bit slot, EFLAGS; real mode keeps VM, VIF and VIP, V86 IOPL \
 	   as well (the 386 manual's IRET) */
@@ -5248,7 +5434,7 @@ noinline static bool __IRETD_real_mode_helper(CPUI386 *cpu)
 	return true;
 }
 
-static bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
+static COLD_CODE bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
 {
 	if (isiret) {
 		if ((cpu->flags & VM)) THROW(EX_GP, 0);

@@ -4,3 +4,9 @@
    nothing fails scripts/check_sram_only.py. */
 
 *letni-pc.dir/letnipc_install.c.o(.text* .rodata*)
+
+/* Tiny386's rare code (bd adn.22, adn.5.6): what lib/tiny386 marks cold
+   (COLD_CODE), the rare instructions, protected mode's calls, interrupts and
+   task switches, ATAPI's commands. GCC puts such functions in
+   .text.unlikely.<name>. The CPU runs on core 0, from the main loop only. */
+*libdvt_tiny386.a:*(.text.unlikely*)
