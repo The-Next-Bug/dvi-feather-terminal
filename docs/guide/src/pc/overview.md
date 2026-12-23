@@ -1,12 +1,25 @@
-# letni-pc (in development)
+# letni-pc, a PC
 
 letni-pc turns a board with PSRAM (the Frankless, or the Feather RP2350
 HSTX with PSRAM) into an AT-class PC: a 386 running SeaBIOS, with a VGA
 (text and graphics) on the DVI output, a USB keyboard as its keyboard,
 and a hard disk image on the SD card as C:. It boots FreeDOS.
 
-It is early work (bd adn): the first build to try on a board. It is not
-in a release yet.
+It is a firmware of its own, in the release as
+`dvi-letni-pc-<version>.zip` ([Flashing](../start/flashing.md)). It is early
+work: what is missing is listed [below](#what-it-has).
+
+## Getting started
+
+1. Put a DOS on the SD card (FAT32): the ZIP has none. FreeDOS 1.4's
+   [LiteUSB](https://download.freedos.org/1.4/FD14-LiteUSB.zip) does: copy
+   the `FD14LITE.img` in it to the card as `/LETNIPC/FREEDOS.IMG`.
+2. Flash `<target>/FIRMWARE.UF2`, or install it from another firmware's
+   set-up ([Firmware updates](../platform/firmware-update.md)).
+3. At the start press `B` for set-up: **Storage** tab, **The card**,
+   **Install the built-in disks** puts the BIOS on the card. Again after
+   each update.
+4. Esc leaves set-up, and the PC starts from the image.
 
 The name has nothing to do with [Lenti](https://en.wikipedia.org/wiki/Lenti),
 the town in Zala County, Hungary. The machine was started in winter by
@@ -22,7 +35,8 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 
 - **The CPU**: a 386 without an FPU (Tiny386's core), as fast as the board
   runs it. The status line shows the speed in millions of instructions a
-  second.
+  second: about 1.9 in DOS. Protected mode with paging costs more:
+  Windows for Workgroups 3.11 runs at about 1, and `JEMM386` slows DOS.
 - **Memory**: all of the PSRAM the ROMs leave, in 64 KB steps (about 7.7 MB
   on an 8 MB chip).
 - **The screen**: an emulated VGA. Text modes (80x25, 80x28, 80x43,
@@ -92,6 +106,10 @@ asks before it replaces any; the machine then boots cold. The Storage tab
 says under each ROM's row whether it is `SeaBIOS, this firmware's` or
 `unknown`: another version's, or your own. To keep a BIOS of your own, give
 it another name and pick it there.
+
+The release's ZIP has only the firmware, with the files in it: FreeDOS is a
+download ([Getting started](#getting-started)), and `DOSTEST.IMG` is made
+from the source.
 
 `scripts/pc-card.sh` makes all of them in `build/letni-pc-card/LETNIPC`: it builds
 SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a

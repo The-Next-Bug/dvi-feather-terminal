@@ -22,6 +22,9 @@ and a WiFi modem, with emulated machines built on it:
   to the host, and on the Frankless Telnet and SSH through the WiFi modem.
 - **The TRS-80 Model 4** (`dvi-trs80-<version>.zip`): LS-DOS 6.3.1 and, in
   its Model III mode, LDOS 5.3.1, from DMK disk images on the SD card.
+- **letni-pc, a PC** (`dvi-letni-pc-<version>.zip`, for boards with PSRAM;
+  early work): a 386 with a VGA and a mouse, running DOS from a hard disk
+  image on the SD card.
 
 The name comes from where it started, the Adafruit Feather RP2040 DVI
 (supported up to v0.4.0; the firmware outgrew the RP2040).
@@ -48,6 +51,7 @@ Good places to start:
 | [The platform](docs/guide/src/platform/index.md) | displays, keyboard, SD card and sticks, serial port, drives and disks, firmware updates, troubleshooting |
 | [The Z80 CP/M machine](docs/guide/src/cpm/overview.md) | the CP/M machine; [terminal mode](docs/guide/src/terminal/index.md) and [its set-up](docs/guide/src/terminal/setup.md) are in its chapter |
 | [The TRS-80 Model 4](docs/guide/src/trs80/overview.md) | the TRS-80 firmware |
+| [letni-pc](docs/guide/src/pc/overview.md) | the PC firmware |
 | [Building from source](docs/guide/src/hacking/building.md) | toolchain, scripts and build options |
 | [How it works](docs/guide/src/hacking/how-it-works.md), [Source map](docs/guide/src/hacking/source-map.md) | the design and where each part of it lives |
 
@@ -72,7 +76,7 @@ Everything installs under `.toolchain/` (git-ignored); the host needs only
 `curl`, `git`, `python3`, `xz` and a C/C++ compiler with `make`.
 
 ```sh
-git submodule update --init   # pico-sdk, TinyUSB, Zimodem, c-ports, trs80-diagnosticrom
+git submodule update --init   # pico-sdk, TinyUSB, Zimodem, SeaBIOS, c-ports, trs80-diagnosticrom
 scripts/setup-toolchain.sh    # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, Doxygen
 scripts/test.sh               # host unit tests
 scripts/build.sh              # TARGET=<board> (default pico2-dvi-sock) -> build/<board>/FIRMWARE.UF2
@@ -91,7 +95,7 @@ part. Planned work and known issues are tracked with `bd` (beads):
 The project's own code and documentation are under the MIT license
 ([`LICENSE`](LICENSE)). Third-party parts (pico-sdk, TinyUSB, z80pack,
 FatFs, the Terminus font, Digital Research's CP/M and MP/M, the TRS-80
-ROMs and disks, and others) keep their own licenses:
+ROMs and disks, SeaBIOS, Tiny386, and others) keep their own licenses:
 [`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md) lists each, and the guide's
 [Licenses](docs/guide/src/hacking/licenses.md) page explains them. Release
 ZIPs carry the license texts in `licenses/`.

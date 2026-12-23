@@ -120,7 +120,7 @@ jobs:
           if-no-files-found: ignore
 
   # letni-pc's card (scripts/pc-card.sh): its ROMs, FreeDOS and the test
-  # images, to copy to a card. Not in the release, as letni-pc is not yet.
+  # images, to copy to a card. Not in the release: its ZIP says where FreeDOS is.
   pc-card:
     runs-on: ubuntu-24.04
     steps:
@@ -381,4 +381,5 @@ jobs:
           pre=()
           [[ "$TAG" == *-* ]] && pre=(--prerelease)
           gh release create "$TAG" --title "$TAG" --notes-file dist/CHANGES.md --verify-tag "${pre[@]}" \
-            "dist/dvi-terminal-$TAG.zip" "dist/dvi-trs80-$TAG.zip" "dist/dvi-terminal-$TAG-guide.zip"
+            "dist/dvi-terminal-$TAG.zip" "dist/dvi-trs80-$TAG.zip" "dist/dvi-letni-pc-$TAG.zip" \
+            "dist/dvi-terminal-$TAG-guide.zip"

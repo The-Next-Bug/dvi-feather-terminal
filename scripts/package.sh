@@ -21,8 +21,12 @@
 # its license texts, CHANGES.md and SHA256SUMS. Its guide and source are the
 # terminal ZIP's (one guide, one source tree for every program).
 #
-# Tagged builds (tags like v0.1.0) are named dvi-terminal-<tag> and
-# dvi-trs80-<tag>; anything else dvi-terminal-<git describe>.
+# letni-pc (apps/letni-pc, bd adn.8) is one more, dvi-letni-pc-<version>.zip,
+# for the boards with PSRAM, made the same way: letni-pc.uf2, letni-pc.bin,
+# docs/LETNI-PC.txt as README.txt. Without such a board there is none.
+#
+# Tagged builds (tags like v0.1.0) are named dvi-terminal-<tag>,
+# dvi-trs80-<tag> and dvi-letni-pc-<tag>; anything else has <git describe>.
 #
 # Environment overrides:
 #   BUILD_DIR   build output root from build.sh (default: build)
@@ -63,11 +67,18 @@ done
 
 rev="$(info "${infos[0]}" git_describe)"
 sha="$(info "${infos[0]}" git_sha)"
+pc_infos=()
 for f in "${infos[@]}"; do
   [[ "$(info "$f" git_sha)" == "$sha" ]] || { echo "error: $f is from another commit" >&2; exit 1; }
-  # The terminal and the TRS-80 are packaged (bd c0e.1.7, k3o.11.2); a
-  # build of other programs alone (PROGRAMS=...) would leave older ones there.
-  for program in dvi_terminal trs80; do
+  # The terminal, the TRS-80 and, where the board has the PSRAM it needs,
+  # letni-pc are packaged (bd c0e.1.7, k3o.11.2, adn.8); a build of other
+  # programs alone (PROGRAMS=...) would leave older ones there.
+  needed="dvi_terminal trs80"
+  if [[ "$(info "$f" skipped)" != *"letni-pc("* ]]; then
+    needed+=" letni-pc"
+    pc_infos+=("$f")
+  fi
+  for program in $needed; do
     [[ " $(info "$f" programs) " == *" $program "* ]] || {
       echo "error: $f: $program was not built there; build it without PROGRAMS" >&2
       exit 1
@@ -108,6 +119,10 @@ license docs/licenses/MAME-ay8910-BSD-3-Clause.txt MAME-ay8910-BSD-3-Clause.txt
 license docs/licenses/Ayumi-MIT.txt Ayumi-MIT.txt
 license docs/licenses/xtrs.txt xtrs.txt
 license lib/misosys/NOTICE.txt Misosys.txt
+license lib/tiny386/LICENSE Tiny386-BSD-3-Clause.txt
+license docs/licenses/Bellard-MIT.txt Bellard-MIT.txt
+license lib/seabios/COPYING.LESSER SeaBIOS-LGPL-3.0.txt
+license lib/seabios/COPYING SeaBIOS-GPL-3.0.txt
 
 # The WiFi modem's firmware (bd xir.17.9), built from lib/zimodem.
 zim="$BUILD_DIR/zimodem"
@@ -198,6 +213,35 @@ cp src/trs80/roms/reference/NOTICE.txt "$tstage/licenses/TRS-80-ROM-set.txt"
 (cd "$tstage" && sha256sum -- */FIRMWARE.UF2 */trs80.bin > SHA256SUMS)
 (cd "$DIST_DIR" && rm -f "$trs80.zip" && python3 -m zipfile -c "$trs80.zip" "$trs80")
 
+# letni-pc's ZIP (bd adn.8), as the TRS-80's.
+pc=
+if ((${#pc_infos[@]})); then
+  pc="dvi-letni-pc-$rev"
+  pstage="$DIST_DIR/$pc"
+  rm -rf "$pstage"
+  mkdir -p "$pstage/licenses"
+  for f in "${pc_infos[@]}"; do
+    dir="$(dirname "$f")"
+    target="$(info "$f" target)"
+    mkdir -p "$pstage/$target"
+    cp "$dir/letni-pc.uf2" "$pstage/$target/FIRMWARE.UF2"
+    cp "$dir/letni-pc.bin" "$pstage/$target/letni-pc.bin"
+    cp "$f" "$pstage/$target/build-info.txt"
+  done
+  cp LICENSE docs/THIRD-PARTY.md "$stage/CHANGES.md" "$pstage/"
+  cp docs/LETNI-PC.txt "$pstage/README.txt"
+  # What letni-pc.uf2 holds: no Z80, no CP/M or TRS-80 disks.
+  for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt FatFs-BSD-1-Clause.txt \
+      Terminus-OFL-1.1.txt Tiny386-BSD-3-Clause.txt Bellard-MIT.txt SeaBIOS-LGPL-3.0.txt SeaBIOS-GPL-3.0.txt; do
+    cp "$stage/licenses/$l" "$pstage/licenses/"
+  done
+  (cd "$pstage" && sha256sum -- */FIRMWARE.UF2 */letni-pc.bin > SHA256SUMS)
+  (cd "$DIST_DIR" && rm -f "$pc.zip" && python3 -m zipfile -c "$pc.zip" "$pc")
+else
+  echo "warning: no board with PSRAM among the builds: no letni-pc ZIP" >&2
+fi
+
 echo "$DIST_DIR/$release.zip"
 echo "$DIST_DIR/$trs80.zip"
+[[ -z "$pc" ]] || echo "$DIST_DIR/$pc.zip"
 echo "$DIST_DIR/$guide.zip"

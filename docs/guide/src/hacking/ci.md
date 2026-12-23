@@ -54,12 +54,14 @@ The [TRS-80](../trs80/overview.md) is a ZIP of its own,
 `FIRMWARE.UF2`, `trs80.bin` and `build-info.txt`, `README.txt`
 (`docs/TRS80.txt`), `THIRD-PARTY.md`, the license texts of what it holds,
 `CHANGES.md` and `SHA256SUMS`. Its guide and source are the terminal ZIP's.
-`package.sh` fails when a board's build lacks either program.
+[letni-pc](../pc/overview.md) is another, `dvi-letni-pc-<version>.zip`, with
+the boards that have PSRAM and `docs/LETNI-PC.txt` as its `README.txt`.
+`package.sh` fails when a board's build lacks one of its programs.
 
 ## Releasing
 
-One tag releases every packaged firmware at the same version: the terminal
-and the TRS-80. Push an annotated tag:
+One tag releases every packaged firmware at the same version: the terminal,
+the TRS-80 and letni-pc. Push an annotated tag:
 
 ```sh
 git tag -a vX.Y.Z -m "dvi-feather-terminal X.Y.Z"

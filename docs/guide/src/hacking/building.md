@@ -108,7 +108,8 @@ the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
 which fails the build if code that must never read the flash could reach
 code or data left there (the firmware update's final copy, the video core,
-the clock change, the flash writes). The release has the terminal in its ZIP and the TRS-80 in one of its own
+the clock change, the flash writes). The release has the terminal in its ZIP, and the TRS-80 and letni-pc
+(`apps/letni-pc`, boards with PSRAM only) each in one of its own
 ([CI and releases](ci.md#the-release-zips)).
 
 ### A program's start-up
