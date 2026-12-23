@@ -227,6 +227,46 @@ static void test_mode7(void) {
 	CHECK_EQ(picture_diffs(720, 400, 0), 0);
 }
 
+// A T in the top left corner, the cursor hidden on row 25, below the
+// screen, and three bells (INT 10h AH=0Eh): the VGA BIOS once scrolled the
+// screen up a line at each (bd adn.17: CheckIt, on Tab).
+#define BELL_DONE 0xb7
+static const uint8_t bells[] = {
+	0xb8, 0x03, 0x00,       // mov ax, 0003h
+	0xcd, 0x10,             // int 10h
+	0xb8, 'T', 0x0e,        // mov ax, 0E54h
+	0xcd, 0x10,             // int 10h
+	0xb4, 0x02,             // mov ah, 02h: the cursor to
+	0x31, 0xdb,             // xor bx, bx
+	0xba, 0x00, 0x19,       // mov dx, 1900h: row 25, column 0
+	0xcd, 0x10,             // int 10h
+	0xb9, 0x03, 0x00,       // mov cx, 3
+	0xb8, 0x07, 0x0e,       // next: mov ax, 0E07h: a bell
+	0xcd, 0x10,             // int 10h
+	0xe2, 0xf9,             // loop next
+	0xb0, BELL_DONE,        // mov al, BELL_DONE
+	0xe6, 0x80,             // out 80h, al
+	0xf4,                   // done: hlt
+	0xeb, 0xfd,             // jmp done
+};
+
+static void test_bell(void) {
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, bells, sizeof bells);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	pc_card(mbr, 6000);
+	pc_start(0);
+	for (int i = 0; i < 3000 && pc_post_code() != BELL_DONE; ++i) {
+		pc_run(10000);
+		if (pc_halted()) {
+			pc_now_us += 500;
+		}
+	}
+	CHECK_EQ(pc_post_code(), BELL_DONE);
+	CHECK_EQ(pc_char(0, 0), 'T');
+}
+
 // ---- the CGA modes (bd adn.5.2, adn.11), set through the VGA BIOS
 
 // A boot sector: mode set, more (its own few instructions), then all 16 KB
@@ -535,6 +575,7 @@ int main(void) {
 	RUN(test_planes_picture);
 	RUN(test_rows50);
 	RUN(test_mode7);
+	RUN(test_bell);
 	RUN(test_cga_320);
 	RUN(test_cga_640);
 	RUN(test_cga_palette);

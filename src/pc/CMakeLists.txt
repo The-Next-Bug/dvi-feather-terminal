@@ -38,6 +38,7 @@ add_custom_command(
   COMMAND ${CMAKE_CURRENT_LIST_DIR}/seabios/build.sh ${PC_SEABIOS_OUT}
   DEPENDS ${CMAKE_CURRENT_LIST_DIR}/seabios/build.sh ${CMAKE_CURRENT_LIST_DIR}/seabios/letni-pc.config
     ${CMAKE_CURRENT_LIST_DIR}/seabios/386-no-bswap.patch
+    ${CMAKE_CURRENT_LIST_DIR}/seabios/bell-scroll.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/mono-mode.patch
     ${_seabios_sources}
   COMMENT "Building SeaBIOS for letni-pc"

@@ -52,7 +52,8 @@ the card, from a copy with our patches (`src/pc/seabios/386-no-bswap.patch`:
 its 32-bit byte swap in C, not the 486's BSWAP, so it runs on a 386;
 `mono-mode.patch`: the VGA BIOS in monochrome mode, mode 07h, uses the
 ports a VGA answers there, 3B4h-3BAh: it reset the attribute controller
-through 3DAh, and wrote the CRTC before moving it); FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and
+through 3DAh, and wrote the CRTC before moving it; `bell-scroll.patch`:
+a bell no longer scrolls the screen when the cursor is hidden below it); FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and
 command shell, and its packages under their own licenses) is kept
 unchanged as `assets/pc/FD14-LiteUSB.zip`, whose README gives where it
 came from and where its source code is; `scripts/pc-card.sh` puts its
