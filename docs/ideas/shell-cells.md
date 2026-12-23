@@ -41,11 +41,10 @@ What gfx_cells needs for that:
    them, so a scroll re-decodes only the recycled slot. One load a line.
 4. **`cursor_invert`**: the cursor cell drawn with its bits inverted (the
    terminal's cursor) instead of all foreground; once a line, as now.
-5. **Bold**: a second pass, like underline's, on rows whose bit core 0
-   set in `bold_rows`: bold cells drawn again with `bits | bits << 1`
-   (masked to the cell). Set-up uses bold in its title, tabs and key help,
-   so this runs on a few rows only. It looks unlike the terminal's
-   Terminus bold face: the user's choice in adn.20.
+5. **Bold**: `bits | bits << 1` as each cell is drawn, for a few cycles a
+  cell. (First a second pass a pixel at a time, on the rows with bold
+  cells: a long bold question took 162% of a line, bd adn.25.) It looks unlike the terminal's
+  Terminus bold face: the user's choice in adn.20.
 
 Step 1's object code: every per-cell loop the same length but one
 (32 to 33 instructions); gfx_cells_line 536 bytes larger (the bold
@@ -75,7 +74,7 @@ reads `font[g * row_height + sy]` with nothing to decide per cell.
 
 Dirty slots only, as the raster: per cell the glyph, fg and bg (reverse
 rows swapped, blink phase applied by hiding the glyph), underline and
-bold flags, and the slot's bit in `bold_rows`. The recycle hook fills the
+bold flags. The recycle hook fills the
 slot's words with blanks in the row's color at once. Blink re-decodes the
 slots that blink, every 500 ms, as now.
 

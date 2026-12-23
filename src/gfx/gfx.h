@@ -130,9 +130,6 @@ typedef struct {
 	// Text row r shows decoded row row_map[r] (a terminal's slots, which
 	// scrolling rotates); NULL: decoded row r.
 	const uint8_t *row_map;
-	// Decoded rows (below 32) with GFX_CELL_BOLD cells: only these get the
-	// bold pass.
-	uint32_t bold_rows;
 	uint32_t colors[16]; // lut's colors in both halves of a word (refresh's)
 	// The colors the words' fg and bg index (each in both halves of a
 	// word, SRAM): any number up to 256. NULL: colors.
