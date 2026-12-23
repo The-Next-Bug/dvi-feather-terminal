@@ -2,7 +2,7 @@
 
 letni-pc turns a board with PSRAM (the Frankless, or the Feather RP2350
 HSTX with PSRAM) into an AT-class PC: a 386 running SeaBIOS, with a VGA
-(text modes so far) on the DVI output, a USB keyboard as its keyboard,
+(text and CGA graphics so far) on the DVI output, a USB keyboard as its keyboard,
 and a hard disk image on the SD card as C:. It boots FreeDOS.
 
 It is early work (bd adn): the first build to try on a board. It is not
@@ -26,11 +26,18 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 - **Memory**: all of the PSRAM the ROMs leave, in 64 KB steps (about 7.7 MB
   on an 8 MB chip).
 - **The screen**: an emulated VGA. Text modes (80x25, 80x28, 80x43,
-  80x50, 40 columns) are drawn as a VGA draws them, from its memory, in
+  80x50, 80x60, 40 columns) are drawn as a VGA draws them, from its memory, in
   the VGA BIOS's fonts or the ones a program loads (up to 16 lines tall),
   with the colors, the palette, blink and the cursor. On a 640-pixel-wide
-  output the characters are 8 pixels wide, not 9. There are no graphics
-  modes yet: the screen is black in them.
+  output the characters are 8 pixels wide, not 9. CGA's
+  graphics modes work too (320x200 in 4 colors, 640x200 in 2), as a VGA
+  shows them: 640x400 on the output, their palettes set through the BIOS
+  (`INT 10h`) or the VGA's registers. A VGA has no CGA registers (ports
+  3D8h and 3D9h), so a program that writes them directly gets no color
+  change, and mode 05h has mode 04h's colors, not a CGA's cyan, red and
+  white, as on a real VGA. Split screens and smooth panning are not there
+  yet. EGA's and VGA's own graphics modes are not
+  there yet: the screen is black in them.
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
 - **C:**: an IDE hard disk, any image of whole 512-byte sectors, 1 MB to
@@ -38,7 +45,7 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 - **The clock**: the board's, as the CMOS clock. DOS can set it; the change
   lasts until the machine is switched off.
 
-Not yet: floppies, a mouse, sound, an FPU, graphics, serial and parallel
+Not yet: floppies, a mouse, sound, an FPU, EGA and VGA graphics, serial and parallel
 ports, more than one disk, a way to make a new disk image in set-up.
 
 ## The card
@@ -47,17 +54,29 @@ The machine's files are in `/LETNIPC` on the card:
 
 | File | What |
 |---|---|
-| `BIOS.BIN` | The BIOS: SeaBIOS, 128 KB |
-| `VGABIOS.BIN` | The VGA BIOS: SeaBIOS's |
+| `BIOS.BIN` | The BIOS: SeaBIOS, 128 KB (in the firmware) |
+| `VGABIOS.BIN` | The VGA BIOS: SeaBIOS's (in the firmware) |
 | `FREEDOS.IMG` | The disk C: starts with |
-| `BENCH.IMG` | A CPU benchmark: pick it as C: in set-up's Storage tab |
+| `BENCH.IMG` | A CPU benchmark (in the firmware): pick it as C: in set-up's Storage tab |
+| `VIDTEST.IMG` | Video tests (in the firmware): pick it as C: the same way |
+| `DOSTEST.IMG` | Other people's video tests, on a FreeDOS disk: the same way |
 
-`scripts/pc-card.sh` makes them in `build/letni-pc-card/LETNIPC`: it builds
+Those in the firmware are put on the card by set-up: **Storage** tab, **The
+card**, **Install the built-in disks**. **Do it again after each firmware
+update**: the BIOS belongs to the firmware, and an update does not change
+the card. It writes the ROM files only if they are not this firmware's, and
+asks before it replaces any; the machine then boots cold. The Storage tab
+says under each ROM's row whether it is `SeaBIOS, this firmware's` or
+`unknown`: another version's, or your own. To keep a BIOS of your own, give
+it another name and pick it there.
+
+`scripts/pc-card.sh` makes all of them in `build/letni-pc-card/LETNIPC`: it builds
 SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a
 patch that keeps it to the 386's instructions, and
 takes FreeDOS 1.4's LiteUSB image out of `assets/pc/FD14-LiteUSB.zip`,
 FreeDOS's release as published (checked against its SHA-256), and builds
-the benchmark from `test/pcbench`. Copy the `LETNIPC` folder to the card's
+the benchmark from `test/pcbench`, the video tests from
+`test/pcvideo` and the DOS tests' disk from `test/dostests`. Copy the `LETNIPC` folder to the card's
 root.
 
 `BENCH.IMG` runs the same work twice, as 16-bit real-mode code (as DOS
@@ -65,6 +84,33 @@ programs are) and as 32-bit protected-mode code (as DOS extenders'
 games), and shows each one's time in BIOS ticks (18.2 a second) and a
 checksum, which must be `9D6783E3` both times. The status line's MIPS
 while it runs is the CPU's speed on real work.
+
+`VIDTEST.IMG` shows what the emulated VGA does, a screen at a time. Its
+menu has eight groups: the video memory, the text pages, the character
+sets, attributes and colors of the text modes, a grid in each graphics
+mode, the color palettes, and whole screens of one color. `1` to `8` picks
+one, `A` runs them all. Each screen says what it is: `Y` if it looks
+right, `N` if not, Backspace for the one before, Esc for enough. The
+summary at the end lists the wrong ones. Two results are expected for now:
+
+- The video memory is **SHORT**, 188 KB of a VGA's 256 KB, first bad
+  address `ABC00h`: the board has no more SRAM for it.
+- The grids of modes 0Dh, 0Eh, 10h, 11h, 12h and 13h and the palettes of
+  0Dh, 0Eh, 10h, 12h and 13h are black, until EGA's and VGA's graphics are
+  there. The keys work all the same.
+
+`DOSTEST.IMG` boots to a DOS prompt with
+[VGATEST](https://github.com/barotto/VGATEST) by Marco Bortolin (GPL-3.0 or
+later; its source is on the disk): type `VGATEST0`, then the letters and
+mode numbers it lists. Expected for now: its Split & Pan and Scrolling
+screens do not move smoothly or split, the text modes of 200 and 350 lines
+have 400, and the EGA and VGA modes are black.
+
+It also has Jim Leonard's
+[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (CC BY-SA
+3.0): type `CGA_COMP`. It is made for a real CGA. What it does through a
+CGA's own ports (3D8h, 3D9h) or CRTC timing does not work on a VGA, and so
+not here.
 
 The LiteUSB image boots into FreeDOS's installer. To get a DOS prompt,
 leave the installer, or install FreeDOS onto a second, larger image on a

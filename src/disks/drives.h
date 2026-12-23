@@ -329,6 +329,7 @@ bool drives_set_remove(const char *set);
 // progress: done of total bytes of image name.
 typedef struct {
 	unsigned written, failed;
+	unsigned roms; // ROM files written over others or missing ones, where the machine counts them
 } drives_installed_t;
 typedef void (*drives_step_t)(void *ctx, const char *name, uint32_t done, uint32_t total);
 

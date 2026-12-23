@@ -485,11 +485,6 @@ static void test_cells_own_words(void) {
 	CHECK(all_written());
 	CHECK_EQ(px[x0], 0x200 + 200);
 	CHECK_EQ(px[x0 + 1], 0x200 + 17);
-	// Not in bold_rows: the bold flag is not looked at.
-	CHECK_EQ(px[x0 + 10 + 1], 0x200 + 18);
-	g.bold_rows = 1u << 3;
-	sentinel();
-	gfx_cells_line(&g, line, NULL, y);
 	CHECK_EQ(px[x0 + 10 + 0], 0x200 + 201);
 	CHECK_EQ(px[x0 + 10 + 1], 0x200 + 201);
 	CHECK_EQ(px[x0 + 10 + 2], 0x200 + 18);

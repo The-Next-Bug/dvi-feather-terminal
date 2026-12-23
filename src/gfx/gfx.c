@@ -346,12 +346,16 @@ typedef struct {
 } cells_run_t;
 
 // A cell's pixel bits on this line: its glyph row, and with dup (a
-// constant in each caller) the ninth column carried on.
+// constant in each caller) the ninth column carried on, then bold. Bits past
+// the cell's width may be set: the callers draw only the cell's. Bold is
+// here, for a few cycles a cell, as cells drawn again a pixel at a time took
+// a long bold row to 162% of a line (bd adn.25).
 static inline __attribute__((always_inline)) unsigned cell_bits(const cells_run_t *r, uint32_t v, bool dup) {
 	unsigned bits = r->rows[v & (GFX_CELL_OFFSET_LIMIT - 1)] & r->gmask;
 	if (dup && v & GFX_CELL_DUP) {
 		bits |= bits >> (r->gw - 1) & 1 ? ~0u << r->gw : 0;
 	}
+	bits |= bits << ((v & GFX_CELL_BOLD) / GFX_CELL_BOLD);
 	return bits;
 }
 
@@ -401,15 +405,6 @@ static inline __attribute__((always_inline)) uint32_t *cells_words(const cells_r
 		}
 	}
 	return w;
-}
-
-// A cell's bits as shown, bold included (the passes after the first).
-static unsigned shown_bits(const cells_run_t *r, uint32_t v, bool dup, unsigned cw) {
-	unsigned bits = cell_bits(r, v, dup);
-	if (v & GFX_CELL_BOLD) {
-		bits = (bits | bits << 1) & ((1u << cw) - 1);
-	}
-	return bits;
 }
 
 // Cell col's pixels from q with these bits, at any width and scale (the
@@ -487,15 +482,6 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 		}
 	}
 	gfx_fill(o, (unsigned)(q - o), p->out_w, p->border);
-	// Bold cells again, emboldened: only on rows that have them.
-	if (drow < 32 && g->bold_rows >> drow & 1) {
-		for (unsigned col = 0; col < r.n; ++col) {
-			uint32_t v = r.d[col];
-			if (v & GFX_CELL_BOLD) {
-				cell_pixels(o + p->x0 + col * cw * xs, v, shown_bits(&r, v, dup, cw), &r, cw, xs);
-			}
-		}
-	}
 	// Underlined cells again, all foreground: only on their line.
 	if (frow + 1u == g->underline_row) {
 		for (unsigned col = 0; col < r.n; ++col) {
@@ -509,6 +495,6 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 		g->cursor_col >= 0 && (unsigned)g->cursor_col < r.n) {
 		unsigned c = (unsigned)g->cursor_col;
 		uint32_t v = r.d[c];
-		cell_pixels(o + p->x0 + c * cw * xs, v, g->cursor_invert ? ~shown_bits(&r, v, dup, cw) : ~0u, &r, cw, xs);
+		cell_pixels(o + p->x0 + c * cw * xs, v, g->cursor_invert ? ~cell_bits(&r, v, dup) : ~0u, &r, cw, xs);
 	}
 }

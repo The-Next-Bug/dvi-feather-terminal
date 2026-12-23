@@ -32,7 +32,7 @@
 #define PC_RAM_MAX 0x1000000u // 16 MB, what the CMOS tells below 16 MB and above it is not needed yet
 #define PC_IDE_DRIVES 2      // the primary channel's master and slave
 #define PC_COLS 80
-#define PC_ROWS 50           // the text rows shown at most (80 x 50)
+#define PC_ROWS 60           // the text rows shown at most (8 lines each in 640x480)
 
 typedef struct {
 	uint8_t *ram;      // the guest's memory
@@ -76,11 +76,11 @@ void pc_run(uint32_t max_us);
 // A key event (a key_event_fn): queued for the next pc_run.
 void pc_key(void *ctx, const key_event_t *ev);
 
-// The picture of the text mode for an output of w x h pixels, centered in
+// The picture (text and CGA modes; others black) for an output of w x h pixels, centered in
 // the lines above the bottom ones (left for a status line; used too if the
 // text does not fit otherwise): the guest's VGA, its planes and its fonts.
-// For gfx_vga_text_line; pc_run keeps it up to date.
-gfx_vga_text_t *pc_video(unsigned w, unsigned h, unsigned bottom);
+// For gfx_vga_line; pc_run keeps it up to date.
+gfx_vga_t *pc_video(unsigned w, unsigned h, unsigned bottom);
 
 // For the status line: the last POST code (port 80h), the instructions
 // run since pc_init, whether the CPU waits in HLT.

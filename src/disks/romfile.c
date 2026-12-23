@@ -31,14 +31,13 @@ static FRESULT open_file(FIL *f, const char *dir, const char *file) {
 	return f_open(f, path, FA_READ);
 }
 
-// The file's size and checksum, through the scratch buffer.
-static rom_result_t checksum(const char *dir, const char *file, uint32_t *size, uint32_t *crc) {
+// The file's size and checksum, through buf (SCRATCH_SIZE; NULL: it is taken).
+static rom_result_t checksum(const char *dir, const char *file, uint8_t *buf, uint32_t *size, uint32_t *crc) {
 	FIL f;
 	FRESULT r = open_file(&f, dir, file);
 	if (r != FR_OK) {
 		return failed(r);
 	}
-	uint8_t *buf = scratch_acquire();
 	if (!buf) {
 		f_close(&f);
 		return ROM_IO_ERROR;
@@ -53,19 +52,28 @@ static rom_result_t checksum(const char *dir, const char *file, uint32_t *size, 
 			*size += got;
 		}
 	}
-	scratch_release(buf);
 	f_close(&f);
 	return r == FR_OK ? ROM_OK : failed(r);
 }
 
-rom_result_t rom_identify(const char *dir, const char *file, const rom_t *known, unsigned n, rom_report_t *report) {
+rom_result_t rom_identify_in(const char *dir, const char *file, const rom_t *known, unsigned n, rom_report_t *report,
+	uint8_t *buf) {
 	memset(report, 0, sizeof *report);
 	snprintf(report->file, sizeof report->file, "%s", file);
-	rom_result_t r = checksum(dir, file, &report->size, &report->crc);
+	rom_result_t r = checksum(dir, file, buf, &report->size, &report->crc);
 	if (r == ROM_OK) {
 		for (unsigned i = 0; i < n && !report->rom; ++i) {
 			report->rom = known[i].size == report->size && known[i].crc == report->crc ? &known[i] : NULL;
 		}
+	}
+	return r;
+}
+
+rom_result_t rom_identify(const char *dir, const char *file, const rom_t *known, unsigned n, rom_report_t *report) {
+	uint8_t *buf = scratch_acquire();
+	rom_result_t r = rom_identify_in(dir, file, known, n, report, buf);
+	if (buf) {
+		scratch_release(buf);
 	}
 	return r;
 }

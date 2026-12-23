@@ -17,6 +17,8 @@
 //   gfx_vga_text  a VGA's text modes straight from its four planes, as
 //               its CRTC reads them: characters and attributes from planes
 //               0 and 1, glyphs from the fonts in plane 2 (gfx_vga.c)
+//   gfx_vga_packed  a VGA's CGA modes (04h-06h) from the same planes
+//   gfx_vga     either of the two, as core 0 says: a VGA's whole picture
 // Planar graphics modes (EGA, VGA 16-color, mode X) are not here yet.
 //
 // The line functions run on core 1, once per output line: no const
@@ -128,9 +130,6 @@ typedef struct {
 	// Text row r shows decoded row row_map[r] (a terminal's slots, which
 	// scrolling rotates); NULL: decoded row r.
 	const uint8_t *row_map;
-	// Decoded rows (below 32) with GFX_CELL_BOLD cells: only these get the
-	// bold pass.
-	uint32_t bold_rows;
 	uint32_t colors[16]; // lut's colors in both halves of a word (refresh's)
 	// The colors the words' fg and bg index (each in both halves of a
 	// word, SRAM): any number up to 256. NULL: colors.
@@ -194,5 +193,38 @@ typedef struct {
 
 // As gfx_packed_line, ctx a gfx_vga_text_t.
 void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
+
+// ---- gfx_vga_packed: a VGA's CGA modes from its planes (gfx_vga.c)
+//
+// The same planes, eight pixels an address: 2 bits a pixel from plane 0's
+// byte, then plane 1's (320x200x4), or 1 bit from plane 0 (640x200x2).
+// Straight from the planes and four colors: a table of finished words, as
+// gfx_packed_t's, would take 4 KB of SRAM and save core 1 little.
+typedef struct {
+	gfx_place_t place;      // w = cols x 8 pixels, h the lines
+	const uint32_t *planes; // the VGA's memory, SRAM
+	uint32_t mask;          // of an address (a power of two less one)
+	uint32_t start;         // the first line's address (CRTC start address)
+	uint32_t stride;        // addresses from a character row to the next
+	uint32_t bank;          // the address bit that the scan line's bit 0
+	                        // replaces (CGA's two banks); 0: none
+	uint16_t cols;          // addresses a line; 0: nothing shown (the border)
+	uint8_t char_h;         // lines a character row (CGA: 2, one of each bank)
+	uint8_t bpp;            // 1 or 2
+	uint32_t colors[4];     // the pixel values' colors, doubled RGB565
+} gfx_vga_packed_t;
+
+// As gfx_packed_line, ctx a gfx_vga_packed_t.
+void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
+
+// A VGA's picture, whichever kind its mode is.
+typedef struct {
+	volatile bool packed_shown; // packed; else text
+	gfx_vga_text_t text;
+	gfx_vga_packed_t packed;
+} gfx_vga_t;
+
+// As gfx_packed_line, ctx a gfx_vga_t.
+void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 
 #endif

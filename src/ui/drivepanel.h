@@ -57,6 +57,9 @@ typedef struct {
 	// and writing them, also over those on the card already.
 	bool (*builtin)(const char *name);
 	drives_installed_t (*install)(uint8_t *buf, drives_step_t step, void *ctx);
+	// What to ask before it, for more than the built-in disks there (a
+	// machine whose ROMs it replaces). It or its answer NULL: only those.
+	const char *(*replaces)(void);
 	// Formatting the card (card NULL: no F): "SDHC, 7.4 GB, as FAT32", say,
 	// into text, false if there is none; and doing it, leaving the card
 	// mounted and the drives empty, step told how far it is. False: it failed.
@@ -87,6 +90,7 @@ typedef struct {
 	unsigned disk;       // the disk selected (index into images)
 	drives_format_t new_format; // the new disk's
 	bool restart;        // the disks changed under the machine: restart it
+	bool other_roms;     // ... and its ROMs: from power-on
 	const char *message;
 	char message_buf[76]; // what the last change did
 } drivepanel_t;

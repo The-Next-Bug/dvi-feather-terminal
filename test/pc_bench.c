@@ -92,7 +92,7 @@ static bool copy_image(const char *path) {
 }
 
 // The picture as core 1 draws it, line by line, into a binary PPM.
-static void write_picture(gfx_vga_text_t *text, const char *path) {
+static void write_picture(gfx_vga_t *picture, const char *path) {
 	enum { W = 800, H = 600 };
 	FILE *f = fopen(path, "wb");
 	if (!f) {
@@ -102,7 +102,7 @@ static void write_picture(gfx_vga_text_t *text, const char *path) {
 	fprintf(f, "P6\n%d %d\n255\n", W, H);
 	static uint32_t px[W / 2];
 	for (unsigned y = 0; y < H; ++y) {
-		gfx_vga_text_line(text, px, NULL, y);
+		gfx_vga_line(picture, px, NULL, y);
 		for (unsigned x = 0; x < W; ++x) {
 			uint16_t c = (uint16_t)(px[x / 2] >> (x & 1 ? 16 : 0));
 			uint8_t rgb[3] = {(uint8_t)((c >> 11) << 3), (uint8_t)((c >> 5 & 63) << 2), (uint8_t)((c & 31) << 3)};
@@ -195,7 +195,7 @@ static bool key_named(const char *name) {
 	return false;
 }
 
-static void run_script(const char *path, gfx_vga_text_t *text) {
+static void run_script(const char *path, gfx_vga_t *picture) {
 	FILE *f = fopen(path, "r");
 	if (!f) {
 		perror(path);
@@ -216,7 +216,7 @@ static void run_script(const char *path, gfx_vga_text_t *text) {
 			}
 		} else if (!strncmp(line, "shot ", 5)) {
 			run_ms(50); // the picture follows at most 60 times a second
-			write_picture(text, line + 5);
+			write_picture(picture, line + 5);
 		} else if (line[0] && line[0] != '#') {
 			fprintf(stderr, "%s: what is \"%s\"?\n", path, line);
 		}
@@ -244,10 +244,10 @@ int main(int argc, char **argv) {
 		.vram_size = sizeof vram,
 	};
 	pc_init(&config);
-	gfx_vga_text_t *text = pc_video(800, 600, 0);
+	gfx_vga_t *picture = pc_video(800, 600, 0);
 	const char *script = getenv("PC_BENCH_SCRIPT");
 	if (script && *script) {
-		run_script(script, text);
+		run_script(script, picture);
 	}
 
 	// The machine's time, on the bench's clock; the host's, only while the
@@ -304,7 +304,7 @@ int main(int argc, char **argv) {
 	}
 	const char *ppm = getenv("PC_BENCH_PPM");
 	if (ppm && *ppm) {
-		write_picture(text, ppm);
+		write_picture(picture, ppm);
 	}
 	return 0;
 }

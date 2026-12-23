@@ -342,9 +342,10 @@ void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progre
 
 // The panel again, after a job that mounts and unmounts drives itself.
 static void reopen(drivepanel_t *p) {
-	bool restart = p->restart;
+	bool restart = p->restart, other_roms = p->other_roms;
 	drivepanel_open(p, p->program);
 	p->restart = restart;
+	p->other_roms = other_roms;
 	p->message = p->message_buf;
 }
 
@@ -368,9 +369,14 @@ void drivepanel_install(drivepanel_t *p, const drivepanel_progress_t *progress) 
 	drives_installed_t r = p->program->install(buf, write_step, &c);
 	scratch_release(buf);
 	p->restart |= drivepanel_has_builtin(p); // the machine may be using one that was replaced
+	p->other_roms |= r.roms > 0;
 	reopen(p);
 	if (r.failed) {
-		snprintf(p->message_buf, sizeof p->message_buf, "%u written, %u could not be (card full?)", r.written, r.failed);
+		snprintf(p->message_buf, sizeof p->message_buf, "%u written, %u could not be (card full?)", r.written + r.roms,
+			r.failed);
+	} else if (r.roms) {
+		snprintf(p->message_buf, sizeof p->message_buf, "Installed: %u disk%s and %u ROM%s written", r.written,
+			r.written == 1 ? "" : "s", r.roms, r.roms == 1 ? "" : "s");
 	} else {
 		snprintf(p->message_buf, sizeof p->message_buf, "Installed: %u disk%s written", r.written,
 			r.written == 1 ? "" : "s");

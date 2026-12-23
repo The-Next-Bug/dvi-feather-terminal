@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every test of every test_* binary alone (bd 55t): TEST_LIST=1 names them,
 # TEST_ONLY==<name> runs just that one. A test that needs another's state
-# fails here though the full run passes.
+# fails here though the full run passes. JOBS at a time (default: a core each).
 #   test/test_alone.sh [build/test] [binary ...]   (default: every test
 #   ctest has but test_cpu, the exercisers, and the board script)
 set -uo pipefail
@@ -19,27 +19,35 @@ else
     [[ -x "$ctest" ]] || ctest=ctest
   fi
   bins=()
-  for t in $("$ctest" --test-dir "$dir" -N | sed -n 's/^ *Test *#[0-9]*: *//p'); do
+  # A slow program is several of ctest's tests, <name>.<i>of<n>: once here.
+  for t in $("$ctest" --test-dir "$dir" -N | sed -n 's/^ *Test *#[0-9]*: *//p' |
+    sed 's/\.[0-9]*of[0-9]*$//' | awk '!seen[$0]++'); do
     [[ "$t" != cpu && -x "$dir/test_$t" ]] && bins+=("test_$t")
   done
 fi
 
-failed=0
-total=0
+export dir
+# One test: "ok" or FAIL and why. (The jobs' output comes whole: one echo.)
+one() {
+  local out
+  if ! out=$(cd "$dir" && TEST_ONLY="=$2" "./$1" 2>&1); then
+    echo "FAIL $1 $2"$'\n'"$(tail -5 <<<"$out" | sed 's/^/    /')"
+  elif ! grep -q "^ok   $2\$" <<<"$out"; then
+    echo "FAIL $1 $2: did not run"
+  else
+    echo "ok"
+  fi
+}
+export -f one
+
+list=""
 for bin in "${bins[@]}"; do
-  listing=$(cd "$dir" && TEST_LIST=1 "./$bin") || { echo "FAIL $bin: listing"; failed=$((failed + 1)); continue; }
-  names=$(sed -n 's/^test: //p' <<<"$listing" | awk '!seen[$0]++')
-  for name in $names; do
-    total=$((total + 1))
-    if ! out=$(cd "$dir" && TEST_ONLY="=$name" "./$bin" 2>&1); then
-      echo "FAIL $bin $name"
-      printf '%s\n' "$out" | tail -5 | sed 's/^/    /'
-      failed=$((failed + 1))
-    elif ! grep -q "^ok   $name\$" <<<"$out"; then
-      echo "FAIL $bin $name: did not run"
-      failed=$((failed + 1))
-    fi
-  done
+  listing=$(cd "$dir" && TEST_LIST=1 "./$bin") || { echo "FAIL $bin: listing"; exit 1; }
+  list+=$(sed -n "s/^test: /$bin /p" <<<"$listing" | awk '!seen[$0]++')$'\n'
 done
-echo "$((total - failed))/$total tests pass alone"
-[[ $failed -eq 0 ]]
+results=$(printf '%s' "$list" | sed '/^$/d' | xargs -P "${JOBS:-$(nproc)}" -L 1 bash -c 'one "$1" "$2"' one)
+grep -v '^ok$' <<<"$results"
+total=$(grep -c . <<<"$list")
+passed=$(grep -c '^ok$' <<<"$results")
+echo "$passed/$total tests pass alone"
+[[ $passed -eq $total ]]

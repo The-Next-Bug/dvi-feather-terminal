@@ -80,6 +80,38 @@ static void test_text_odd_even(void) {
 	CHECK_EQ(vga_mem_read(&vga, 0xa0000), 0xff);
 }
 
+// The CGA modes' memory (bd adn.11), the registers as the VGA BIOS sets
+// them: 04h and 05h odd/even, even bytes in plane 0 and odd ones in plane
+// 1, packed as in text (see above), so the odd lines' bank (offset 2000h)
+// is at address 1000h; 06h all in plane 0, a byte an address.
+static void test_cga_memory(void) {
+	vga_init(&vga, ram, VRAM);
+	memset(ram, 0, sizeof ram);
+	seq(2, 0x03);
+	seq(4, 0x02);
+	gc(5, 0x30);
+	gc(6, 0x0f);
+	vga_mem_write(&vga, 0xb8000, 0x1b);
+	vga_mem_write(&vga, 0xb8001, 0xe4);
+	vga_mem_write(&vga, 0xba000, 0x55);
+	vga_mem_write16(&vga, 0xbbffe, 0xaa99);
+	CHECK(planes_are(0, 0x1b, 0xe4, 0, 0));
+	CHECK(planes_are(0x1000, 0x55, 0, 0, 0));
+	CHECK(planes_are(0x1fff, 0x99, 0xaa, 0, 0));
+	CHECK_EQ(vga_mem_read(&vga, 0xb8001), 0xe4);
+	CHECK_EQ(vga_mem_read(&vga, 0xba000), 0x55);
+	memset(ram, 0, sizeof ram);
+	seq(2, 0x01);
+	seq(4, 0x06);
+	gc(5, 0x00);
+	gc(6, 0x0d);
+	vga_mem_write(&vga, 0xb8001, 0xe4);
+	vga_mem_write(&vga, 0xba000, 0x55);
+	CHECK(planes_are(1, 0xe4, 0, 0, 0));
+	CHECK(planes_are(0x2000, 0x55, 0, 0, 0));
+	CHECK_EQ(vga_mem_read(&vga, 0xba000), 0x55);
+}
+
 static void test_font_plane(void) {
 	vga_init(&vga, ram, VRAM);
 	memset(ram, 0, sizeof ram);
@@ -374,6 +406,7 @@ static void test_retrace(void) {
 
 int main(void) {
 	RUN(test_text_odd_even);
+	RUN(test_cga_memory);
 	RUN(test_font_plane);
 	RUN(test_chain4);
 	RUN(test_write_mode0);

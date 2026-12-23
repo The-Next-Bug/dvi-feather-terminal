@@ -42,7 +42,8 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `pages_site` | the [guide's versions online](ci.md#the-guide-online): where each goes, the old addresses |
 | `gen_memory` | the guide's [memory figures](memory.md#each-boards-figures) (`docs/guide/gen/gen_memory.py`): right out of a build, none out of a missing or old one |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep; `tools/trs80basic.py`: each change it makes, and what it refuses |
-| `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, mode 07h, Ctrl+Alt+Del's reboot; FreeDOS from a small boot disk to its prompt and `DIR` (`test/freedos/mkboot.py` makes the disk at build time from the LiteUSB zip's kernel and shell); the whole LiteUSB image when `PC_FREEDOS_IMG` names it |
+| `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, mode 07h, a bell with the cursor hidden below the screen, Ctrl+Alt+Del's reboot; FreeDOS from a small boot disk to its prompt and `DIR` (`test/freedos/mkboot.py` makes the disk at build time from the LiteUSB zip's kernel and shell); the whole LiteUSB image when `PC_FREEDOS_IMG` names it |
+| `harness_pc_install`, `harness_pc_update` | letni-pc in the harness: its BIOS files and test disks installed from the firmware on a new card, and over another version's (asked first), then SeaBIOS booting from them |
 | `sst` | letni-pc's CPU (Tiny386's core) on a subset of the [SingleStepTests](#the-singlesteptests): 8,732 tests from every opcode file of the 8086, 286 and 386 suites, each one the core passed when the subset was made |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
@@ -50,10 +51,15 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 EXZ80ALL, CPUTEST under CP/M; about 3 minutes, optimized, no sanitizers).
 `SST_TESTS=1` also runs the [SingleStepTests](#the-singlesteptests) when
 they are cloned. `ALONE_TESTS=1` also runs every test on its own (`test/test_alone.sh`,
-some minutes; CI does): a test must not lean on what another left behind.
+some minutes; CI does; `ALONE_TESTS=only`: nothing else): a test must not lean on what another left behind.
 Inside one test program, `TEST_ONLY=mpm ./build/test/test_machine` runs the
 tests whose names contain a word (a comma list), `TEST_ONLY==test_wordstar`
 exactly one, and `TEST_LIST=1` lists them.
+
+As many tests run at once as there are cores (`JOBS=2` for fewer). The slow
+programs are several of ctest's tests each, `machine.1of12` and so on
+(`SPLIT_machine` in `test/CMakeLists.txt`): `TEST_SHARD=1/12` runs every
+12th of a program's tests from the first. So tests must not share files.
 
 ### The SingleStepTests
 
@@ -123,6 +129,32 @@ board's status line gives the real one.
 `tab`, `space`, `backspace`, the arrows, `f1` to `f10`, with `s-` for
 Shift or `a-` for Alt in front) and `shot FILE.ppm`.
 `docs/guide/gen/ppm2png.py` turns the pictures into PNGs.
+
+### The PC's video tests
+
+`test/pcvideo` is a guest of our own that boots by itself and shows a known
+screen for each thing a VGA does: `video.c` (`build.sh` makes
+`VIDTEST.IMG` of it, with nasm and the host's gcc). It has two users:
+
+- A person, on a board: `scripts/pc-card.sh` puts the image on the card,
+  and [letni-pc's page](../pc/overview.md#the-card) says how to use it. Run
+  it (`A`) before a release.
+- `test_pcvideo`, with every `scripts/test.sh`. It types the keys, and as
+  each screen comes up (its number goes to the POST port) compares the
+  VGA's memory with what the screen should hold, and the picture core 1
+  draws with that memory, at three output sizes.
+
+A mode that is not drawn yet must be black; its memory is checked all the
+same. Once the renderer draws it, the test says so: set its `drawn` in
+`modes[]`. A new screen goes into `screens[]` in both files, in the same
+place.
+
+`test_dostests` does the same with a program not ours: it boots
+`DOSTEST.IMG` (`test/dostests`: FreeDOS, VGATEST in `lib/vgatest`, the CGA
+Compatibility Tester in `lib/cga_comp`), types
+VGATEST's menu keys, and checks its fonts screen in all 17 text modes and
+its palettes and test cards in the graphics modes that are drawn; the CGA
+tester only up to its menu.
 
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'

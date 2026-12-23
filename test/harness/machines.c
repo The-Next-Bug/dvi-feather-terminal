@@ -12,7 +12,9 @@
 #include "keyview_bios.h"
 #include "keyview_storage.h"
 #include "palette.h"
+#include "letnipc.h"
 #include "model4.h"
+#include "pc.h"
 #include "textrows.h"
 #include "speaker.h"
 #include "trs80.h"
@@ -184,6 +186,53 @@ static const harness_machine_t terminal = {
 	.name = "terminal", .program = &terminal_program, .files = ".", .bios_changed = terminal_bios_changed,
 };
 
+// letni-pc (apps/letni-pc), as its main.c has it: the memory in the PSRAM
+// there, less of it here.
+#define PC_RAM_SIZE (2u << 20)
+
+static bool pc_power_on(bool new_board) {
+	static uint8_t ram[PC_RAM_SIZE], rom_space[LETNIPC_ROM_SPACE];
+	letnipc_memory(ram, sizeof ram, rom_space);
+	if (new_board) {
+		harness_store_clear();
+	}
+	const uint8_t mode = harness_display();
+	const bool saved = bios_store_bind(&letnipc_bios, &harness_store_slots);
+	if (!saved) {
+		bios_display.display = mode;
+	}
+	const bios_board_t *board = harness_bios_board();
+	board->video_mode(bios_display.display);
+	board->colors(bios_display.colors, bios_display.palette);
+	board->status_line(bios_display.status_line);
+	return saved;
+}
+
+static void pc_switch_on(uint64_t (*clock_us)(void)) {
+	letnipc_start(clock_us, NULL);
+}
+
+static void pc_picture(video_guest_t *guest, unsigned w, unsigned h, unsigned bottom) {
+	*guest = (video_guest_t){.line = gfx_vga_line, .ctx = letnipc_video(w, h, bottom)};
+}
+
+static const harness_machine_t letnipc = {
+	.name = "letni-pc",
+	.machine = &letnipc_machine,
+	.disks = &letnipc_disks,
+	.files = HARNESS_FILES,
+	.power_on = pc_power_on,
+	.clear_settings = harness_store_clear,
+	.start = pc_switch_on,
+	.video = pc_picture,
+	.run = letnipc_run,
+	.key = letnipc_key,
+	.character = pc_char,
+	.cols = 80,
+	.rows = 25,
+	.bios = &letnipc_bios,
+};
+
 // keyview (apps/keyview), the set-up frame's test bed (bd o62.1): its key
 // events as lines in the screen's rows, as keyview.c draws them, and its
 // set-up (keyview_bios.c, the same as on a board).
@@ -254,4 +303,4 @@ static const harness_machine_t keyview = {
 	.bios = &keyview_bios,
 };
 
-const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &trs80_64, &terminal, &keyview, NULL};
+const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &trs80_64, &terminal, &keyview, &letnipc, NULL};

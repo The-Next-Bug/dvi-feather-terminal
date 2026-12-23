@@ -1,0 +1,16 @@
+letni-pc: SeaBIOS's VGA BIOS leaves the screen and the cursor alone on a
+bell (INT 10h AH=0Eh, AL=07h), as IBM's does (bd adn.17). It went on to
+the check for a cursor below the last row, where programs put it to hide
+it, and so each beep scrolled the whole screen up a line (CheckIt, on
+Tab). Still no sound.
+--- a/vgasrc/vgabios.c
++++ b/vgasrc/vgabios.c
+@@ -175,7 +175,7 @@
+     switch (ca.car) {
+     case 7:
+         //FIXME should beep
+-        break;
++        return; // letni-pc: no scroll, even with the cursor off the screen
+     case 8:
+         if (pcp->x > 0)
+             pcp->x--;

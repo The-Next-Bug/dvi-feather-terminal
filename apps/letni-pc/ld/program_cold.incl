@@ -1,0 +1,6 @@
+/* letni-pc's own cold code, INCLUDEd by ld/section_copy_to_ram_rodata.incl:
+   the install of its ROMs and disks (letnipc_install.c), from the start
+   before video_init and from set-up, never on core 1. A pattern placing
+   nothing fails scripts/check_sram_only.py. */
+
+*letni-pc.dir/letnipc_install.c.o(.text* .rodata*)

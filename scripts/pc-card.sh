@@ -2,7 +2,9 @@
 # What letni-pc needs on a card (bd adn.4), in build/letni-pc-card/LETNIPC:
 # copy that folder to the card's root.
 #   BIOS.BIN, VGABIOS.BIN  SeaBIOS (lib/seabios), built here by
-#                          src/pc/seabios/build.sh (the host's gcc)
+#                          src/pc/seabios/build.sh (the host's gcc); these,
+#                          BENCH and VIDTEST are in the firmware too, and
+#                          set-up installs them (bd adn.19)
 #   FREEDOS.IMG            FreeDOS 1.4's LiteUSB image (its installer, which
 #                          also leaves you at a DOS prompt), from
 #                          assets/pc/FD14-LiteUSB.zip (FreeDOS's release,
@@ -10,6 +12,11 @@
 #   BENCH.IMG              the CPU benchmark (test/pcbench, built here: nasm
 #                          and the host's gcc): pick it as C: in set-up's
 #                          Storage tab; it shows each phase's BIOS ticks
+#   VIDTEST.IMG            the video tests (test/pcvideo, built here the same
+#                          way): pick it as C: too
+#   DOSTEST.IMG            other people's DOS video tests on a FreeDOS disk
+#                          (test/dostests): VGATEST and the CGA
+#                          Compatibility Tester
 # The machine boots C: from FREEDOS.IMG unless set-up's Storage tab gives
 # it another image.
 set -euo pipefail
@@ -37,4 +44,8 @@ echo "$FREEDOS_SHA256  $ZIP" | sha256sum -c --status || {
 unzip -p "$ZIP" FD14LITE.img > "$OUT/FREEDOS.IMG"
 run_step "letni-pc: the CPU benchmark" build pc-bench.log test/pcbench/build.sh build/pcbench
 cp build/pcbench/BENCH.IMG "$OUT/"
-echo "     $OUT: BIOS.BIN, VGABIOS.BIN, FREEDOS.IMG, BENCH.IMG (copy LETNIPC to the card's root)"
+run_step "letni-pc: the video tests" build pc-video.log test/pcvideo/build.sh build/pcvideo
+cp build/pcvideo/VIDTEST.IMG "$OUT/"
+run_step "letni-pc: the DOS video tests" build pc-dostests.log test/dostests/build.sh build/dostests
+cp build/dostests/DOSTEST.IMG "$OUT/"
+echo "     $OUT: BIOS.BIN, VGABIOS.BIN, FREEDOS.IMG, BENCH.IMG, VIDTEST.IMG, DOSTEST.IMG (copy LETNIPC to the card's root)"

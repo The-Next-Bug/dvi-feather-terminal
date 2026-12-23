@@ -28,8 +28,9 @@ dvt_compile_options(dvt_pc)
 
 # SeaBIOS for the machine (lib/seabios, LGPL-3.0; seabios/build.sh with
 # seabios/letni-pc.config): BIOS.BIN and VGABIOS.BIN in
-# ${CMAKE_BINARY_DIR}/seabios, for the tests and the harness, built on
-# demand with the host's gcc. The boards load them from the card.
+# ${CMAKE_BINARY_DIR}/seabios, for the tests, the harness and the
+# firmware (dvt_pc_disks), built on demand with the host's gcc. The boards
+# load them from the card.
 set(PC_SEABIOS_OUT "${CMAKE_BINARY_DIR}/seabios")
 file(GLOB_RECURSE _seabios_sources "${CMAKE_CURRENT_LIST_DIR}/../../lib/seabios/src/*.[chS]"
   "${CMAKE_CURRENT_LIST_DIR}/../../lib/seabios/vgasrc/*.[chS]")
@@ -38,8 +39,33 @@ add_custom_command(
   COMMAND ${CMAKE_CURRENT_LIST_DIR}/seabios/build.sh ${PC_SEABIOS_OUT}
   DEPENDS ${CMAKE_CURRENT_LIST_DIR}/seabios/build.sh ${CMAKE_CURRENT_LIST_DIR}/seabios/letni-pc.config
     ${CMAKE_CURRENT_LIST_DIR}/seabios/386-no-bswap.patch
+    ${CMAKE_CURRENT_LIST_DIR}/seabios/bell-scroll.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/mono-mode.patch
     ${_seabios_sources}
   COMMENT "Building SeaBIOS for letni-pc"
   VERBATIM)
 add_custom_target(pc_seabios DEPENDS ${PC_SEABIOS_OUT}/BIOS.BIN ${PC_SEABIOS_OUT}/VGABIOS.BIN)
+
+# What the firmware installs on the card (pc_disks.h, bd adn.19): those ROMs,
+# and our benchmark's and video tests' disks (nasm, the host's gcc),
+# compressed; mostly empty, so small. Built only for what links it.
+set(PC_DISKS "${CMAKE_CURRENT_BINARY_DIR}/disks")
+set(PC_GUESTS "${CMAKE_CURRENT_LIST_DIR}/../../test")
+set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/../disks/diskimg_gen.py")
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+file(GLOB _pc_guest_sources "${PC_GUESTS}/pcbench/*" "${PC_GUESTS}/pcvideo/*")
+add_custom_command(
+  OUTPUT ${PC_DISKS}/pc_disks.c
+  COMMAND ${PC_GUESTS}/pcbench/build.sh ${PC_DISKS}/bench
+  COMMAND ${PC_GUESTS}/pcvideo/build.sh ${PC_DISKS}/video
+  COMMAND Python3::Interpreter ${DISKIMG_GEN} ${PC_DISKS}/pc_disks.c --list pc_disks
+    BENCH=${PC_DISKS}/bench/BENCH.IMG VIDTEST=${PC_DISKS}/video/VIDTEST.IMG
+    BIOS.BIN=${PC_SEABIOS_OUT}/BIOS.BIN VGABIOS.BIN=${PC_SEABIOS_OUT}/VGABIOS.BIN
+  DEPENDS ${DISKIMG_GEN} ${_pc_guest_sources} ${PC_SEABIOS_OUT}/BIOS.BIN ${PC_SEABIOS_OUT}/VGABIOS.BIN
+  COMMENT "Packing letni-pc's ROMs and disks"
+  VERBATIM)
+add_library(dvt_pc_disks STATIC EXCLUDE_FROM_ALL ${PC_DISKS}/pc_disks.c)
+add_dependencies(dvt_pc_disks pc_seabios)
+target_include_directories(dvt_pc_disks PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(dvt_pc_disks PUBLIC dvt_disks)
+dvt_compile_options(dvt_pc_disks)

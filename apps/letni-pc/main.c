@@ -1,7 +1,8 @@
 // letni-pc (bd adn.4): the PC (src/pc, letnipc.h) in the platform's shell,
 // on boards with PSRAM: the guest's memory and its ROMs are there. Its
 // ROMs (BIOS.BIN and VGABIOS.BIN, SeaBIOS's) and its disk image (C:) are
-// in /LETNIPC on the card. The machine's picture has the text rows above
+// in /LETNIPC on the card, the ROMs put there from the firmware by set-up
+// (letnipc_install.c). The machine's picture has the text rows above
 // the status line; set-up is text rows over it.
 //
 // The status line has the POST code, the speed (millions of instructions
@@ -77,7 +78,7 @@ static uint64_t clock_us(void) {
 // changes the mode, which takes it off the screen).
 static void show_machine(void) {
 	shown_mode = video_mode();
-	guest = (video_guest_t){.line = gfx_vga_text_line,
+	guest = (video_guest_t){.line = gfx_vga_line,
 		.ctx = letnipc_video(video_width(), video_height(), text_row_height())};
 	// Set-up may still be open over it (a change of the mode, from its
 	// Display tab): its rows stay text.

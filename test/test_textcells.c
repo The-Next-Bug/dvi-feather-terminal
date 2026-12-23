@@ -128,7 +128,6 @@ static void test_bold(void) {
 		}
 		fill_screen(bold);
 		render_both(false);
-		CHECK(textcells_cells()->bold_rows != 0);
 		unsigned bad = 0;
 		for (unsigned y = 0; y < SCREEN_ROWS * rh; ++y) {
 			gfx_cells_line(textcells_cells(), by_cells, NULL, y);
@@ -163,7 +162,6 @@ static void test_blank(void) {
 	render_both(false);
 	textcells_cells()->row_map = NULL;
 	textcells_blank(3, 9); // slot 3, filled as row 4 (bold)
-	CHECK_EQ(textcells_cells()->bold_rows >> 3 & 1, 0u);
 	textcells_cells()->cursor_row = -1;
 	for (unsigned y = 3 * 24; y < 4 * 24; ++y) {
 		gfx_cells_line(textcells_cells(), by_cells, NULL, y);

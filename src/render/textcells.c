@@ -98,7 +98,7 @@ bool textcells_decode(unsigned slot, const screen_line_t *line, bool reverse, bo
 	textcells_select_font();
 	const unsigned rh = text_row_height();
 	uint32_t *d = &decoded[slot * TEXTCELLS_COLS];
-	bool any_blink = false, any_bold = false;
+	bool any_blink = false;
 	for (unsigned c = 0; c < TEXTCELLS_COLS; ++c) {
 		const uint8_t fg = reverse ? line->bg[c] : line->fg[c], bg = reverse ? line->fg[c] : line->bg[c];
 		uint8_t g = line->glyph[c];
@@ -112,18 +112,12 @@ bool textcells_decode(unsigned slot, const screen_line_t *line, bool reverse, bo
 			// Line drawing keeps its shape in bold, so it still joins.
 			if (attr & SCREEN_ATTR_BOLD && !glyph_is_connector(g)) {
 				flags |= GFX_CELL_BOLD;
-				any_bold = true;
 			}
 			if (attr & SCREEN_ATTR_UNDERLINE) {
 				flags |= GFX_CELL_UNDERLINE;
 			}
 		}
 		d[c] = gfx_cell_colors(g, rh, fg, bg) | flags;
-	}
-	if (any_bold) {
-		cells.bold_rows |= 1u << slot;
-	} else {
-		cells.bold_rows &= ~(1u << slot);
 	}
 	return any_blink;
 }
@@ -134,5 +128,4 @@ void textcells_blank(unsigned slot, uint8_t color) {
 	for (unsigned c = 0; c < TEXTCELLS_COLS; ++c) {
 		d[c] = blank;
 	}
-	cells.bold_rows &= ~(1u << slot);
 }

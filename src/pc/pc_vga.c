@@ -6,8 +6,9 @@
 // or a program's), colors from the attribute controller and the DAC,
 // through gfx_vga_text (core 1), which reads the planes each line as the
 // card's CRTC does: nothing is decoded ahead, so the picture needs no
-// memory but the VGA's (bd adn.5.5). Core 0 sets its state from the
-// registers. Graphics modes show black for now.
+// memory but the VGA's (bd adn.5.5). The CGA modes (04h-06h) go the same
+// way through gfx_vga_packed (bd adn.5.2). Core 0 sets their state from the
+// registers. The other graphics modes (EGA's, VGA's) show black for now.
 //
 // The planes are interleaved, address a's byte of plane p at
 // vram[a * 4 + p] (vga.h); their memory is the program's (pc_config_t),
@@ -21,7 +22,7 @@
 #define FONT_SLOT_ADDRESSES 8192u // a font slot's addresses in plane 2 (8 KB)
 
 static VGAState vga;
-static gfx_vga_text_t text;
+static gfx_vga_t picture;
 static unsigned out_w, out_h, out_bottom; // pc_video's
 static uint64_t refreshed_ns;
 
@@ -114,15 +115,14 @@ static uint16_t rgb565(const uint8_t *c) {
 	return (uint16_t)((c[0] >> 1) << 11 | (c[1] & 0x3f) << 5 | c[2] >> 1);
 }
 
-// The attribute controller and the DAC: an attribute nibble's color.
-static void colors(void) {
-	uint8_t mode = vga.ar[0x10], select = vga.ar[0x14];
-	for (unsigned i = 0; i < 16; ++i) {
-		unsigned v = vga.ar[i];
-		v = mode & 0x80 ? (select & 0x0fu) << 4 | (v & 0x0fu) : (select & 0x0cu) << 4 | (v & 0x3fu);
-		uint16_t c = rgb565(&vga.palette[(v & vga.dac_mask) * 3u]);
-		text.colors[i] = (uint32_t)c << 16 | c;
-	}
+// The attribute controller and the DAC: a pixel value's (an attribute
+// nibble's) color, doubled.
+static uint32_t color(unsigned i) {
+	const uint8_t mode = vga.ar[0x10], select = vga.ar[0x14];
+	unsigned v = vga.ar[i];
+	v = mode & 0x80 ? (select & 0x0fu) << 4 | (v & 0x0fu) : (select & 0x0cu) << 4 | (v & 0x3fu);
+	uint16_t c = rgb565(&vga.palette[(v & vga.dac_mask) * 3u]);
+	return (uint32_t)c << 16 | c;
 }
 
 // SR03h's character map select: font A (attribute bit 3 clear) and B,
@@ -137,19 +137,95 @@ static unsigned slot_b(void) {
 	return (v >> 4 & 1u) | (v << 1 & 6u);
 }
 
-static void cursor(void) {
+static void cursor(gfx_vga_text_t *text) {
 	uint32_t off = (uint32_t)(vga.cr[0x0e] << 8 | vga.cr[0x0f]) - start_address();
 	uint32_t per_row = row_addresses();
 	unsigned row = per_row ? off / per_row : 0, col = per_row ? off % per_row : 0;
 	unsigned top = vga.cr[0x0a] & 31u, bottom = vga.cr[0x0b] & 31u;
-	if (bottom >= text.char_h) {
-		bottom = text.char_h - 1u;
+	if (bottom >= text->char_h) {
+		bottom = text->char_h - 1u;
 	}
-	bool off_screen = (vga.cr[0x0a] & 0x20) || row >= text.rows || col >= text.cols || top > bottom;
-	text.cursor_row = off_screen ? -1 : (int16_t)row;
-	text.cursor_col = off_screen ? -1 : (int16_t)col;
-	text.cursor_top = (uint8_t)top;
-	text.cursor_bottom = (uint8_t)bottom;
+	bool off_screen = (vga.cr[0x0a] & 0x20) || row >= text->rows || col >= text->cols || top > bottom;
+	text->cursor_row = off_screen ? -1 : (int16_t)row;
+	text->cursor_col = off_screen ? -1 : (int16_t)col;
+	text->cursor_top = (uint8_t)top;
+	text->cursor_bottom = (uint8_t)bottom;
+}
+
+// w x h guest pixels at the registers' scale, centered over the bottom
+// lines, or over the status line too rather than cut off.
+static void place(gfx_place_t *p, unsigned w, unsigned h) {
+	unsigned xs = vga.sr[1] & 0x08 ? 2u : 1u, ys = vga.cr[9] & 0x80 ? 2u : 1u;
+	unsigned room = out_h - out_bottom;
+	if (h * ys > room) {
+		room = out_h;
+	}
+	gfx_place_center(p, out_w, room, w, h, xs, ys);
+	p->out_h = (uint16_t)out_h;
+}
+
+static void update_text(uint64_t now) {
+	gfx_vga_text_t *text = &picture.text;
+	unsigned char_h = char_height();
+	unsigned cols = text_cols(), rows = text_rows();
+	unsigned cell_w = vga.sr[1] & 0x01 ? 8u : 9u;
+	if (cell_w == 9 && cols * (vga.sr[1] & 0x08 ? 18u : 9u) > out_w) {
+		cell_w = 8; // a 640-pixel output: the ninth column goes
+	}
+	place(&text->place, cols * cell_w, rows * char_h);
+	text->planes = (const uint32_t *)(const void *)vga.vga_ram;
+	text->addresses = config_vram_size() / 4u;
+	text->mask = address_mask();
+	text->start = start_address();
+	text->stride = row_addresses();
+	text->font_a = slot_a() * FONT_SLOT_ADDRESSES;
+	text->font_b = slot_b() * FONT_SLOT_ADDRESSES;
+	text->cols = (uint16_t)cols;
+	text->rows = (uint16_t)rows;
+	text->char_h = (uint8_t)char_h;
+	text->cell_w = (uint8_t)cell_w;
+	text->line_dup = (vga.ar[0x10] & 0x04) && cell_w == 9;
+	text->blink_attr = vga.ar[0x10] & 0x08;
+	// The VGA underlines at CR14h's row; colors put it out of the cell (1Fh).
+	text->underline_row = (uint8_t)((vga.cr[0x14] & 31u) + 1u);
+	uint64_t frames = now / 14285714u; // 70 Hz
+	text->cursor_hidden = frames >> 3 & 1;
+	text->blink_hidden = frames >> 4 & 1;
+	for (unsigned i = 0; i < 16; ++i) {
+		text->colors[i] = color(i);
+	}
+	cursor(text);
+}
+
+// The bits a pixel of the graphics mode set, if gfx_vga_packed can draw
+// it: 2 with the shift registers interleaved (GR05h bit 5: modes 04h and
+// 05h), 1 with plane 0 alone (AR12h: mode 06h); else 0.
+static unsigned packed_bpp(void) {
+	unsigned shift = vga.gr[5] >> 5 & 3u;
+	return shift == 1 ? 2u : shift == 0 && (vga.ar[0x12] & 15u) == 1u ? 1u : 0;
+}
+
+static void update_packed(unsigned bpp) {
+	gfx_vga_packed_t *g = &picture.packed;
+	unsigned lines = display_lines(), cols = text_cols();
+	if (vga.cr[9] & 0x80) {
+		lines /= 2; // double scan: each line twice
+	}
+	place(&g->place, cols * 8u, lines);
+	g->planes = (const uint32_t *)(const void *)vga.vga_ram;
+	g->mask = address_mask();
+	g->start = start_address();
+	g->stride = row_addresses();
+	// CR17h bit 0 clear: the scan line's bit 0 for address bit 13, CGA's
+	// two banks. vga.c packs odd/even memory (CR17h bit 6 clear: the CRTC
+	// counts words) at half the address.
+	g->bank = vga.cr[0x17] & 0x01 ? 0 : vga.cr[0x17] & 0x40 ? 0x2000u : 0x1000u;
+	g->char_h = (uint8_t)char_height();
+	g->bpp = (uint8_t)bpp;
+	for (unsigned i = 0; i < 4; ++i) {
+		g->colors[i] = color(i & vga.ar[0x12]);
+	}
+	g->cols = (uint16_t)cols;
 }
 
 static void update(bool now_anyway) {
@@ -161,58 +237,37 @@ static void update(bool now_anyway) {
 		return; // 60 times a second is enough: the characters show at once
 	}
 	refreshed_ns = now;
-	if (vga.gr[6] & 1 || !(vga.ar_index & 0x20)) {
-		// Graphics (not drawn yet), or the attribute controller's palette
-		// being loaded (the screen is blank then): black.
-		text.rows = 0;
-		return;
-	}
-	unsigned char_h = char_height();
-	unsigned cols = text_cols(), rows = text_rows();
-	unsigned cell_w = vga.sr[1] & 0x01 ? 8u : 9u;
-	unsigned xs = vga.sr[1] & 0x08 ? 2u : 1u, ys = vga.cr[9] & 0x80 ? 2u : 1u;
-	if (cell_w == 9 && cols * 9u * xs > out_w) {
-		cell_w = 8; // a 640-pixel output: the ninth column goes
-	}
-	unsigned room = out_h - out_bottom;
-	if (rows * char_h * ys > room) {
-		room = out_h; // over the status line rather than cut off
-	}
 	// Core 1 reads these as they are written: a change of the mode may
 	// show half made for a line or two, as on the card.
-	gfx_place_center(&text.place, out_w, room, cols * cell_w, rows * char_h, xs, ys);
-	text.place.out_h = (uint16_t)out_h;
-	text.planes = (const uint32_t *)(const void *)vga.vga_ram;
-	text.addresses = config_vram_size() / 4u;
-	text.mask = address_mask();
-	text.start = start_address();
-	text.stride = row_addresses();
-	text.font_a = slot_a() * FONT_SLOT_ADDRESSES;
-	text.font_b = slot_b() * FONT_SLOT_ADDRESSES;
-	text.cols = (uint16_t)cols;
-	text.rows = (uint16_t)rows;
-	text.char_h = (uint8_t)char_h;
-	text.cell_w = (uint8_t)cell_w;
-	text.line_dup = (vga.ar[0x10] & 0x04) && cell_w == 9;
-	text.blink_attr = vga.ar[0x10] & 0x08;
-	// The VGA underlines at CR14h's row; colors put it out of the cell (1Fh).
-	text.underline_row = (uint8_t)((vga.cr[0x14] & 31u) + 1u);
-	uint64_t frames = now / 14285714u; // 70 Hz
-	text.cursor_hidden = frames >> 3 & 1;
-	text.blink_hidden = frames >> 4 & 1;
-	colors();
-	cursor();
+	const bool graphics = vga.gr[6] & 1;
+	const unsigned bpp = graphics ? packed_bpp() : 0;
+	if (!(vga.ar_index & 0x20) || (graphics && !bpp)) {
+		// The attribute controller's palette being loaded (the screen is
+		// blank then), or graphics not drawn yet: black.
+		picture.text.rows = 0;
+		picture.packed.cols = 0;
+	} else if (graphics) {
+		update_packed(bpp);
+		picture.packed_shown = true;
+	} else {
+		update_text(now);
+		picture.packed_shown = false;
+	}
 }
 
 void pc_vga_update(void) {
 	update(false);
 }
 
-gfx_vga_text_t *pc_video(unsigned w, unsigned h, unsigned bottom) {
+gfx_vga_t *pc_video(unsigned w, unsigned h, unsigned bottom) {
 	out_w = w;
 	out_h = h;
 	out_bottom = bottom;
-	text = (gfx_vga_text_t){.cursor_row = -1, .cursor_col = -1};
+	picture = (gfx_vga_t){.text = {.cursor_row = -1, .cursor_col = -1}};
+	// All border until a mode is drawn: the guest's may be one that is not
+	// (update), and core 1 needs the output's size for black lines too.
+	gfx_place_center(&picture.text.place, w, h, 0, 0, 1, 1);
+	picture.packed.place = picture.text.place;
 	update(true);
-	return &text;
+	return &picture;
 }

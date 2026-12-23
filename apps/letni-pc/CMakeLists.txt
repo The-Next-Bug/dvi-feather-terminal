@@ -2,12 +2,12 @@
 # the platform's shell; letnipc.c is the portable part, the harness has it
 # too. On boards with PSRAM only: the guest's memory is there. Its ROMs
 # (BIOS.BIN and VGABIOS.BIN, built from lib/seabios by
-# src/pc/seabios/build.sh into the build's seabios/) and its disk image go
-# in /LETNIPC on the card. Not in the release yet.
+# src/pc/seabios/build.sh) are in the firmware (dvt_pc_disks), which
+# installs them in /LETNIPC on the card, where its disk image goes too. Not in the release yet.
 #
 # The name has nothing to do with Lenti, the town in Zala County, Hungary:
 # it was started in winter by someone who doesn't speak a word of Polish.
-dvt_program(letni-pc SOURCES main.c letnipc.c COLD_CODE REQUIRES PSRAM TEXT_CELLS)
+dvt_program(letni-pc SOURCES main.c letnipc.c letnipc_install.c COLD_CODE REQUIRES PSRAM TEXT_CELLS)
 if(NOT TARGET letni-pc)
   return()
 endif()
@@ -19,6 +19,7 @@ target_compile_definitions(letni-pc PRIVATE
 # nothing here may take.
 target_link_libraries(letni-pc
   dvt_pc
+  dvt_pc_disks
   dvt_bios_ui
   dvt_board
   dvt_disks

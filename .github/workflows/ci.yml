@@ -64,10 +64,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Host unit tests for the portable code, then clang-tidy over them.
+  # Host unit tests for the portable code, in two jobs at the same time:
+  # the suite, then clang-tidy over it; and each test again on its own (bd
+  # 55t). Both use every core (scripts/test.sh, JOBS).
   test:
     runs-on: ubuntu-24.04
     needs: [disks]
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [suite, alone]
     env:
       DISKIMG_DIR: ${{ github.workspace }}/build/disks/generated
     steps:
@@ -91,7 +97,7 @@ jobs:
             !.toolchain/downloads
           key: toolchain-test-${{ hashFiles('toolchain.env') }}-${{ steps.sdk.outputs.sha }}
       - run: scripts/setup-toolchain.sh cmake clang-tidy
-      # nasm: the PC benchmark's guest (test/pcbench, built with pc_bench).
+      # nasm: the PC's guests (test/pcbench, test/pcvideo).
       - name: Install nasm
         run: sudo apt-get update -q && sudo apt-get install -y -q nasm
       - name: The CP/M disk images (disks job)
@@ -99,16 +105,38 @@ jobs:
         with:
           name: disks
           path: build/disks/generated
-      # ALONE_TESTS: each test again on its own (bd 55t).
-      - run: ALONE_TESTS=1 scripts/test.sh
-      - run: scripts/lint.sh build/test
+      - if: matrix.part == 'suite'
+        run: scripts/test.sh
+      - if: matrix.part == 'suite'
+        run: scripts/lint.sh build/test
+      - if: matrix.part == 'alone'
+        run: ALONE_TESTS=only scripts/test.sh
       - name: Test report
-        if: always()
+        if: always() && matrix.part == 'suite'
         uses: actions/upload-artifact@v7
         with:
           name: junit
           path: build/test/junit.xml
           if-no-files-found: ignore
+
+  # letni-pc's card (scripts/pc-card.sh): its ROMs, FreeDOS and the test
+  # images, to copy to a card. Not in the release, as letni-pc is not yet.
+  pc-card:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: "Check out (top-level submodules: SeaBIOS)"
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Install nasm
+        run: sudo apt-get update -q && sudo apt-get install -y -q nasm
+      - run: scripts/pc-card.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: letni-pc-card
+          path: build/letni-pc-card
+          if-no-files-found: error
+          retention-days: 30
 
   # The firmware for each board, and clang-tidy over its build.
   build:
@@ -292,7 +320,7 @@ jobs:
   # (bd k3o.11.2); the other programs are in the build-<target> artifacts only.
   package:
     runs-on: ubuntu-24.04
-    needs: [test, build, zimodem, zimodem-xhc3f, docs]
+    needs: [test, pc-card, build, zimodem, zimodem-xhc3f, docs]
     steps:
       - name: "Check out (full history for git describe, top-level submodules)"
         uses: actions/checkout@v7
