@@ -87,7 +87,7 @@ slots that blink, every 500 ms, as now.
   `text_row_height()` become `text_set_size`, `text_width()`,
   `text_row_height()` (6 call sites in apps, splash.c, the tests);
   raster.c uses them.
-- **`src/render/textcells.c`** (new, portable, host-tested): bake the
+- **`src/render/textcells.c`** (done, step 3; portable, host-tested): bake the
   font for a size, decode a slot, blank a slot, the `gfx_cells_t` setup.
 - **`src/video/`**: video.c keeps the engine (line ring, core 1 loop,
   palette, blank, mode changes, guest, text rows) and calls a small text
@@ -110,7 +110,7 @@ slots that blink, every 500 ms, as now.
 1. gfx_cells: word layout, colors pointer, row_map, cursor_invert, bold
    pass; users and test_gfx updated (done).
 2. textrows.c: the geometry out of raster.c, renamed (done).
-3. textcells.c and its tests: every screen of test_raster's kind drawn
+3. textcells.c and its tests (done): every screen of test_raster's kind drawn
    both ways at 640, 720, 800 and 1024, **pixel-identical but for bold
    cells**; connectors joined, cursor, blink, reverse rows, underline.
 4. The engine split, video_raster.c (no change for the terminal, TRS-80,

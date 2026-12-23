@@ -12,7 +12,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `screen`, `palette` | the cell buffer, saved rows, the palettes |
 | `vtparse`, `term` | the escape sequence parser and the terminal personalities |
 | `telnet` | telnet's negotiation and the dial's result |
-| `raster`, `splash` | lines to pixels at both widths (every pixel of the demo checked), the logo |
+| `raster`, `splash`, `textcells` | lines to pixels at both widths (every pixel of the demo checked), the logo; the rows as cells drawn as the raster draws them, every pixel at every size (bold emboldened) |
 | `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
 | `keyroute`, `bios_keys` | keys split between a guest and its set-up, the escape chord; set-up's key decoder |
 | `gfx`, `gfx_lines` | a machine's picture: the guest composers, lines drawn scanline by scanline |
