@@ -56,8 +56,8 @@ const drives_config_t letnipc_disks = {
 // ---- the machine
 
 static pc_config_t config;
-// The VGA's planes (SRAM: core 1 reads them): text and CGA modes, with
-// room for EGA's and VGA's to come (bd adn.5).
+// The VGA's planes (SRAM: core 1 reads them): all of a VGA's 256 KB
+// (bd adn.5).
 static uint8_t vram[LETNIPC_VRAM_SIZE];
 
 void letnipc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom_space) {

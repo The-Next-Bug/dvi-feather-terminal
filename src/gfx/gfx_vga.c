@@ -1,6 +1,7 @@
-// A VGA's text modes and CGA modes drawn straight from its planes (gfx.h's
-// gfx_vga_text, bd adn.5.5, and gfx_vga_packed, bd adn.5.2): what the card's CRTC and attribute controller do each scan
-// line, on core 1, with nothing decoded ahead, so the picture needs no
+// A VGA's text modes (gfx.h's gfx_vga_text, bd adn.5.5), CGA modes and
+// 16-color planar modes (gfx_vga_packed, bd adn.5.2, adn.5.3) drawn straight
+// from its planes: what the card's CRTC and attribute controller do each
+// scan line, on core 1, with nothing decoded ahead, so the picture needs no
 // memory beyond the VGA's own.
 
 #include "gfx.h"
@@ -150,6 +151,32 @@ void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y
 	gfx_fill(o, (unsigned)(q - o), p->out_w, p->border);
 }
 
+void gfx_vga_packed_colors(gfx_vga_packed_t *g, const uint32_t colors[16]) {
+	bool same = true;
+	for (unsigned i = 0; i < 16; ++i) {
+		same &= g->colors[i] == colors[i];
+		g->colors[i] = colors[i];
+	}
+	if (same) {
+		return; // all 0 (black) to begin with, as pairs
+	}
+	for (unsigned i = 0; i < 256; ++i) {
+		unsigned left = 0, right = 0;
+		for (unsigned p = 0; p < 4; ++p) {
+			right |= (i >> 2 * p & 1u) << p;
+			left |= (i >> (2 * p + 1) & 1u) << p;
+		}
+		g->pairs[i] = (colors[left] & 0xffffu) | (colors[right] & 0xffff0000u);
+	}
+}
+
+// The planes' bits of two pixels, at shift in each byte of v, side by side:
+// an index of gfx_vga_packed_t's pairs. The product's bytes add up without
+// carries: each plane's two bits land in places of their own.
+static inline __attribute__((always_inline)) uint32_t planar_pair(uint32_t v, unsigned shift) {
+	return (v >> shift & 0x03030303u) * 0x01041040u >> 24;
+}
+
 void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	const gfx_vga_packed_t *g = ctx;
 	const gfx_place_t *p = &g->place;
@@ -190,15 +217,41 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 			w[3] = bb ^ (diff & msb_pairs[v & 3u]);
 			w += 4;
 		}
+	} else if (g->bpp == 4 && xs == 1) {
+		// 640 pixels of 16 colors, two a word.
+		const uint32_t *pairs = g->pairs;
+		for (unsigned col = 0; col < n; ++col, ++a) {
+			const uint32_t v = planes[(a & keep) | bank];
+			w[0] = pairs[planar_pair(v, 6)];
+			w[1] = pairs[planar_pair(v, 4)];
+			w[2] = pairs[planar_pair(v, 2)];
+			w[3] = pairs[planar_pair(v, 0)];
+			w += 4;
+		}
+	} else if (g->bpp == 4 && xs == 2) {
+		// 320 pixels, a word each.
+		const uint32_t *pairs = g->pairs;
+		for (unsigned col = 0; col < n; ++col, ++a) {
+			const uint32_t v = planes[(a & keep) | bank];
+#pragma GCC unroll 4
+			for (unsigned x = 0; x < 4; ++x) {
+				const uint32_t two = pairs[planar_pair(v, 6u - 2u * x)];
+				w[2 * x] = (two & 0xffffu) | two << 16;
+				w[2 * x + 1] = (two & 0xffff0000u) | two >> 16;
+			}
+			w += 8;
+		}
 	} else {
 		// Odd cases (a program's own dot clock): a pixel at a time.
 		const unsigned bpp = g->bpp, pmask = (1u << bpp) - 1u;
 		uint16_t *q = (uint16_t *)(void *)w;
 		for (unsigned col = 0; col < n; ++col, ++a) {
-			uint32_t v = planes[(a & keep) | bank];
-			v = bpp == 2 ? (v & 255u) << 8 | (v >> 8 & 255u) : v & 255u;
+			const uint32_t all = planes[(a & keep) | bank];
+			const uint32_t v = bpp == 2 ? (all & 255u) << 8 | (all >> 8 & 255u) : all & 255u;
 			for (unsigned x = 0; x < 8; ++x) {
-				const uint16_t c = (uint16_t)colors[v >> bpp * (7u - x) & pmask];
+				const uint32_t two = planar_pair(all, 6u - (x & 6u));
+				const uint16_t c = bpp == 4 ? (uint16_t)(g->pairs[two] >> (x & 1u) * 16u)
+					: (uint16_t)colors[v >> bpp * (7u - x) & pmask];
 				for (unsigned s = 0; s < xs; ++s) {
 					*q++ = c;
 				}

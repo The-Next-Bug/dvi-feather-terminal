@@ -6,9 +6,11 @@
 // or a program's), colors from the attribute controller and the DAC,
 // through gfx_vga_text (core 1), which reads the planes each line as the
 // card's CRTC does: nothing is decoded ahead, so the picture needs no
-// memory but the VGA's (bd adn.5.5). The CGA modes (04h-06h) go the same
-// way through gfx_vga_packed (bd adn.5.2). Core 0 sets their state from the
-// registers. The other graphics modes (EGA's, VGA's) show black for now.
+// memory but the VGA's (bd adn.5.5). The CGA modes (04h-06h) and the
+// 16-color planar ones (EGA's 0Dh, 0Eh and 10h, VGA's 11h and 12h) go the
+// same way through gfx_vga_packed (bd adn.5.2, adn.5.3). Core 0 sets their
+// state from the registers. The 256-color modes (13h, mode X) show black
+// for now.
 //
 // The planes are interleaved, address a's byte of plane p at
 // vram[a * 4 + p] (vga.h); their memory is the program's (pc_config_t),
@@ -199,10 +201,11 @@ static void update_text(uint64_t now) {
 
 // The bits a pixel of the graphics mode set, if gfx_vga_packed can draw
 // it: 2 with the shift registers interleaved (GR05h bit 5: modes 04h and
-// 05h), 1 with plane 0 alone (AR12h: mode 06h); else 0.
+// 05h), 1 with plane 0 alone (AR12h: modes 06h and 0Fh), 4 with more of
+// the planes; 0 for the 256 colors (GR05h bit 6).
 static unsigned packed_bpp(void) {
 	unsigned shift = vga.gr[5] >> 5 & 3u;
-	return shift == 1 ? 2u : shift == 0 && (vga.ar[0x12] & 15u) == 1u ? 1u : 0;
+	return shift == 1 ? 2u : shift ? 0 : (vga.ar[0x12] & 15u) == 1u ? 1u : 4u;
 }
 
 static void update_packed(unsigned bpp) {
@@ -222,9 +225,11 @@ static void update_packed(unsigned bpp) {
 	g->bank = vga.cr[0x17] & 0x01 ? 0 : vga.cr[0x17] & 0x40 ? 0x2000u : 0x1000u;
 	g->char_h = (uint8_t)char_height();
 	g->bpp = (uint8_t)bpp;
-	for (unsigned i = 0; i < 4; ++i) {
-		g->colors[i] = color(i & vga.ar[0x12]);
+	uint32_t colors[16];
+	for (unsigned i = 0; i < 16; ++i) {
+		colors[i] = color(i & vga.ar[0x12]); // a plane not enabled reads 0
 	}
+	gfx_vga_packed_colors(g, colors);
 	g->cols = (uint16_t)cols;
 }
 

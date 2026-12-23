@@ -5,7 +5,7 @@
 // again, and the picture core 1 draws with that memory in the mode's
 // colors, at several output sizes. A mode the renderer does not draw yet
 // must be black: its memory is checked all the same, and when its picture
-// comes (bd adn.5.3, adn.5.4) its `drawn` below turns true.
+// comes (bd adn.5.4) its `drawn` below turns true.
 
 #include <stdio.h>
 #include <string.h>
@@ -37,12 +37,12 @@ static const pc_mode_t modes[] = {
 	{0x04, CGA, 2, 8, 320, 200, true},
 	{0x05, CGA, 2, 8, 320, 200, true},
 	{0x06, CGA, 1, 8, 640, 200, true},
-	{0x0d, PLANAR, 4, 8, 320, 200, false},
-	{0x0e, PLANAR, 4, 8, 640, 200, false},
+	{0x0d, PLANAR, 4, 8, 320, 200, true},
+	{0x0e, PLANAR, 4, 8, 640, 200, true},
 	{0x0f, PLANAR, 4, 14, 640, 350, true}, // plane 0 alone, as SeaBIOS sets it
-	{0x10, PLANAR, 4, 14, 640, 350, false},
-	{0x11, PLANAR, 4, 16, 640, 480, false},
-	{0x12, PLANAR, 4, 16, 640, 480, false},
+	{0x10, PLANAR, 4, 14, 640, 350, true},
+	{0x11, PLANAR, 4, 16, 640, 480, true},
+	{0x12, PLANAR, 4, 16, 640, 480, true},
 	{0x13, PACKED, 8, 8, 320, 200, false},
 };
 
@@ -332,7 +332,7 @@ static void check_text(const screen_t *s, const pc_mode_t *m) {
 // Group n's screens in order, each checked and called right, then the
 // summary.
 static void run_group(unsigned n) {
-	if (!boot(160 * 1024)) {
+	if (!boot(256 * 1024)) { // letni-pc's; 640x480 needs addresses past 32K
 		return;
 	}
 	pc_press((uint8_t)(KEY_1 + n - 1));
