@@ -96,6 +96,22 @@ add_custom_command(
   VERBATIM)
 add_custom_target(pc_dos_image DEPENDS ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG)
 add_dependencies(test_pc pc_seabios pc_dos_image)
+# letni-pc's video tests (bd adn.18): test/pcvideo's own guest, the image a
+# person runs on a board (scripts/pc-card.sh), each screen checked.
+unit_test(pcvideo dvt_pc dvt_disks)
+target_sources(test_pcvideo PRIVATE pc_host.c diskio_ram.c)
+target_link_libraries(test_pcvideo fatfs)
+target_compile_definitions(test_pcvideo PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
+  PC_VIDTEST_IMG="${CMAKE_BINARY_DIR}/pcvideo/VIDTEST.IMG")
+file(GLOB _pcvideo_sources "${CMAKE_CURRENT_LIST_DIR}/pcvideo/*")
+add_custom_command(
+  OUTPUT ${CMAKE_BINARY_DIR}/pcvideo/VIDTEST.IMG
+  COMMAND ${CMAKE_CURRENT_LIST_DIR}/pcvideo/build.sh ${CMAKE_BINARY_DIR}/pcvideo
+  DEPENDS ${_pcvideo_sources} ${CMAKE_CURRENT_LIST_DIR}/pcbench/link.ld
+  COMMENT "Building the PC's video tests (test/pcvideo)"
+  VERBATIM)
+add_custom_target(pc_video_image DEPENDS ${CMAKE_BINARY_DIR}/pcvideo/VIDTEST.IMG)
+add_dependencies(test_pcvideo pc_seabios pc_video_image)
 # The guest's VGA, its registers and planes (lib/tiny386/vga.c, bd adn.11).
 unit_test(vga dvt_tiny386)
 # SingleStepTests on Tiny386's core (bd adn.2): test_sst runs the committed

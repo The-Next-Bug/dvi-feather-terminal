@@ -124,6 +124,25 @@ board's status line gives the real one.
 Shift or `a-` for Alt in front) and `shot FILE.ppm`.
 `docs/guide/gen/ppm2png.py` turns the pictures into PNGs.
 
+### The PC's video tests
+
+`test/pcvideo` is a guest of our own that boots by itself and shows a known
+screen for each thing a VGA does: `video.c` (`build.sh` makes
+`VIDTEST.IMG` of it, with nasm and the host's gcc). It has two users:
+
+- A person, on a board: `scripts/pc-card.sh` puts the image on the card,
+  and [letni-pc's page](../pc/overview.md#the-card) says how to use it. Run
+  it (`A`) before a release.
+- `test_pcvideo`, with every `scripts/test.sh`. It types the keys, and as
+  each screen comes up (its number goes to the POST port) compares the
+  VGA's memory with what the screen should hold, and the picture core 1
+  draws with that memory, at three output sizes.
+
+A mode that is not drawn yet must be black; its memory is checked all the
+same. Once the renderer draws it, the test says so: set its `drawn` in
+`modes[]`. A new screen goes into `screens[]` in both files, in the same
+place.
+
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'
 headers). One that needs a library's internals stays in the library

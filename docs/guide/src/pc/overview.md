@@ -56,13 +56,15 @@ The machine's files are in `/LETNIPC` on the card:
 | `VGABIOS.BIN` | The VGA BIOS: SeaBIOS's |
 | `FREEDOS.IMG` | The disk C: starts with |
 | `BENCH.IMG` | A CPU benchmark: pick it as C: in set-up's Storage tab |
+| `VIDTEST.IMG` | Video tests: pick it as C: the same way |
 
 `scripts/pc-card.sh` makes them in `build/letni-pc-card/LETNIPC`: it builds
 SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a
 patch that keeps it to the 386's instructions, and
 takes FreeDOS 1.4's LiteUSB image out of `assets/pc/FD14-LiteUSB.zip`,
 FreeDOS's release as published (checked against its SHA-256), and builds
-the benchmark from `test/pcbench`. Copy the `LETNIPC` folder to the card's
+the benchmark from `test/pcbench` and the video tests from
+`test/pcvideo`. Copy the `LETNIPC` folder to the card's
 root.
 
 `BENCH.IMG` runs the same work twice, as 16-bit real-mode code (as DOS
@@ -70,6 +72,20 @@ programs are) and as 32-bit protected-mode code (as DOS extenders'
 games), and shows each one's time in BIOS ticks (18.2 a second) and a
 checksum, which must be `9D6783E3` both times. The status line's MIPS
 while it runs is the CPU's speed on real work.
+
+`VIDTEST.IMG` shows what the emulated VGA does, a screen at a time. Its
+menu has eight groups: the video memory, the text pages, the character
+sets, attributes and colors of the text modes, a grid in each graphics
+mode, the color palettes, and whole screens of one color. `1` to `8` picks
+one, `A` runs them all. Each screen says what it is: `Y` if it looks
+right, `N` if not, Backspace for the one before, Esc for enough. The
+summary at the end lists the wrong ones. Two results are expected for now:
+
+- The video memory is **SHORT**, 188 KB of a VGA's 256 KB, first bad
+  address `ABC00h`: the board has no more SRAM for it.
+- The grids of modes 0Dh, 0Eh, 10h, 11h, 12h and 13h and the palettes of
+  0Dh, 0Eh, 10h, 12h and 13h are black, until EGA's and VGA's graphics are
+  there. The keys work all the same.
 
 The LiteUSB image boots into FreeDOS's installer. To get a DOS prompt,
 leave the installer, or install FreeDOS onto a second, larger image on a
