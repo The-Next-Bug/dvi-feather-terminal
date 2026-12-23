@@ -81,7 +81,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Video modes have IDs (`src/video/video_mode.h`), all in the Display
   setting (and hstx_test's keys 1-6, gfxtest's M): 640x480, 720x400,
   720x480 and 720x576 have 80 columns of 8x16 only and no logo, text rows
-  `raster_row_height()` high. `video_set_mode` changes mode while running:
+  `text_row_height()` high. `video_set_mode` changes mode while running:
   core 1 stops the output and waits while core 0 retunes PLL_SYS and
   renders everything again.
 - Clocks: clk_sys 384 MHz from PLL_USB (`BOARD_SYS_KHZ`, multiple of 48

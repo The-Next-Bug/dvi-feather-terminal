@@ -3,7 +3,7 @@
 
 // The DVI output's picture on the host (bd c0e.10.4): the screen's text rows
 // and a guest's video composed line by line as core 1 does it (video.c's
-// compose_line; keep them alike), at the raster's size (raster_set_size).
+// compose_line; keep them alike), at the raster's size (text_set_size).
 // For the harness (harness.h) and the guide's screenshots (docgen.c).
 
 #include <stdbool.h>
@@ -23,7 +23,7 @@ typedef struct {
 	bool mono;
 } picture_t;
 
-// Compose it: raster_height() lines of raster_width() RGB565 pixels, two to
+// Compose it: text_height() lines of text_width() RGB565 pixels, two to
 // a word, the first in the low half; until the next call.
 const uint32_t (*picture_compose(const picture_t *p))[RASTER_LINE_WORDS];
 

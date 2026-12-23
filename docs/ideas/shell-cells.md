@@ -59,7 +59,7 @@ At `video_init` and each `video_set_mode`, core 0 copies the size's
 scanline of the text row** baked in: padding rows blank, or the edge row
 repeated for `glyph_is_connector` glyphs, as the raster does. Core 1 then
 reads `font[g * row_height + sy]` with nothing to decide per cell.
-`font_rows` = `raster_row_height()` (16 to 24), `ys` 1.
+`font_rows` = `text_row_height()` (16 to 24), `ys` 1.
 
 | width | face | cell | table |
 |---|---|---|---|
@@ -81,10 +81,10 @@ slots that blink, every 500 ms, as now.
 
 ## Where the code goes
 
-- **`src/render/textrows.c`** (new, portable): the size and row height,
+- **`src/render/textrows.c`** (done, step 2; portable): the size and row height,
   out of raster.c, so a program that asks for the row height does not
-  link raster.c's `font_copy`. `raster_set_size`, `raster_width()`,
-  `raster_row_height()` become `text_set_size`, `text_width()`,
+  link raster.c's `font_copy`. `text_set_size`, `text_width()`,
+  `text_row_height()` become `text_set_size`, `text_width()`,
   `text_row_height()` (6 call sites in apps, splash.c, the tests);
   raster.c uses them.
 - **`src/render/textcells.c`** (new, portable, host-tested): bake the
@@ -109,7 +109,7 @@ slots that blink, every 500 ms, as now.
 
 1. gfx_cells: word layout, colors pointer, row_map, cursor_invert, bold
    pass; users and test_gfx updated (done).
-2. textrows.c: the geometry out of raster.c, renamed.
+2. textrows.c: the geometry out of raster.c, renamed (done).
 3. textcells.c and its tests: every screen of test_raster's kind drawn
    both ways at 640, 720, 800 and 1024, **pixel-identical but for bold
    cells**; connectors joined, cursor, blink, reverse rows, underline.

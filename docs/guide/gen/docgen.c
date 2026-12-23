@@ -99,7 +99,7 @@ static void start_terminal(unsigned cols) {
 }
 
 static void shot_demo(unsigned width, unsigned height, unsigned cols, const char *name) {
-	raster_set_size(width, height);
+	text_set_size(width, height);
 	char mode[24];
 	snprintf(mode, sizeof mode, "%ux%up60", width, height);
 	char status[SCREEN_MAX_COLS + 1];
@@ -109,7 +109,7 @@ static void shot_demo(unsigned width, unsigned height, unsigned cols, const char
 }
 
 static void shot_terminal(const char *name, unsigned hue, bool mono) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	text_set_size(TEXT_WIDTH_1024, TEXT_MAX_HEIGHT);
 	settings.colors = (uint8_t)hue;
 	settings.palette = mono;
 	start_terminal(80);
@@ -169,7 +169,7 @@ static const char *dial(const terminal_call_t *c) {
 static const terminal_calls_t calls = {.type = call_type, .call = no_call, .dial = dial, .hang_up = no_call};
 
 static void shot_bios(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	text_set_size(TEXT_WIDTH_1024, TEXT_MAX_HEIGHT);
 	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .calls = &calls});
 	open_bios();
 	write_ppm("terminal-setup-display.ppm", false);
@@ -186,7 +186,7 @@ static void shot_bios(void) {
 // The Line tab: in terminal mode on a WiFi modem, the host's rows under
 // the Line's; in CP/M mode TTY2's printer.
 static void shot_line(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	text_set_size(TEXT_WIDTH_1024, TEXT_MAX_HEIGHT);
 	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .calls = &calls});
 	open_bios();
 	bios_serial.mode = SETTINGS_LINE_MODEM;
@@ -209,7 +209,7 @@ static void shot_line(void) {
 
 // The call window (F11), over the terminal: the host's rows as set.
 static void shot_call(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	text_set_size(TEXT_WIDTH_1024, TEXT_MAX_HEIGHT);
 	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .calls = &calls});
 	start_terminal(80);
 	bios_serial.mode = SETTINGS_LINE_MODEM;
@@ -225,7 +225,7 @@ static void shot_call(void) {
 // The question after a new Display mode, over the set-up frame's rows
 // (w_display.c, displayask.h).
 static void shot_display_prompt(void) {
-	raster_set_size(RASTER_WIDTH_800, RASTER_MAX_HEIGHT);
+	text_set_size(TEXT_WIDTH_800, TEXT_MAX_HEIGHT);
 	open_bios();
 	displayask_t ask;
 	displayask_open(&ask, "800x600", "1024x600", 0);
@@ -292,7 +292,7 @@ static bool card_format(uint8_t *buf, sdformat_step_t step, void *ctx) {
 }
 
 static void start_cpm(void) {
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	text_set_size(TEXT_WIDTH_1024, TEXT_MAX_HEIGHT);
 	colors = settings_colors(&settings);
 	screen_init(&screen, 80, PALETTE_TEXT, PALETTE_BACKGROUND);
 	term_init(&term, &screen, 0, TERM_ROWS);
@@ -361,7 +361,7 @@ static void shot_card(void) {
 
 // The 256 glyph codes as a 16 x 16 table, at cols (the layout's font).
 static void shot_charset(unsigned width, unsigned cols, const char *name) {
-	raster_set_size(width, RASTER_MAX_HEIGHT);
+	text_set_size(width, TEXT_MAX_HEIGHT);
 	colors = settings_colors(&settings);
 	screen_init(&screen, cols, PALETTE_TEXT, PALETTE_BACKGROUND);
 	static const char hex[] = "0123456789ABCDEF";
@@ -390,9 +390,9 @@ int main(int argc, char **argv) {
 	}
 	out_dir = argv[1];
 	settings_defaults(&settings);
-	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 80, "demo-1024-80.ppm");
-	shot_demo(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT, 132, "demo-1024-132.ppm");
-	shot_demo(RASTER_WIDTH_800, RASTER_MAX_HEIGHT, 80, "demo-800-80.ppm");
+	shot_demo(TEXT_WIDTH_1024, TEXT_MAX_HEIGHT, 80, "demo-1024-80.ppm");
+	shot_demo(TEXT_WIDTH_1024, TEXT_MAX_HEIGHT, 132, "demo-1024-132.ppm");
+	shot_demo(TEXT_WIDTH_800, TEXT_MAX_HEIGHT, 80, "demo-800-80.ppm");
 	shot_demo(720, 480, 80, "demo-720x480.ppm");
 	shot_terminal("terminal.ppm", 0, false);
 	shot_terminal("terminal-green.ppm", 1, true);
@@ -402,7 +402,7 @@ int main(int argc, char **argv) {
 	shot_call();
 	shot_display_prompt();
 	shot_card();
-	shot_charset(RASTER_WIDTH_1024, 80, "charset-80.ppm");
-	shot_charset(RASTER_WIDTH_1024, 132, "charset-132.ppm");
+	shot_charset(TEXT_WIDTH_1024, 80, "charset-80.ppm");
+	shot_charset(TEXT_WIDTH_1024, 132, "charset-132.ppm");
 	return 0;
 }

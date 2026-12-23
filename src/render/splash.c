@@ -7,7 +7,7 @@
 #include "dvt_macros.h"
 
 bool splash_check(const splash_image_t *img) {
-	if (img->width % 2 || img->width > raster_width() || img->height > splash_height()) {
+	if (img->width % 2 || img->width > text_width() || img->height > splash_height()) {
 		return false;
 	}
 	size_t pixels = 0;
@@ -24,7 +24,7 @@ splash_decoder_t splash_decoder_init(const splash_image_t *img, const uint8_t *d
 		.width = img->width,
 		.height = img->height,
 		// Even, so the image starts on a whole word of pixels.
-		.x0 = (uint16_t)((raster_width() - img->width) / 4 * 2),
+		.x0 = (uint16_t)((text_width() - img->width) / 4 * 2),
 		.y0 = (uint16_t)((splash_height() - img->height) / 2),
 	};
 	return d;
@@ -54,7 +54,7 @@ void __not_in_flash_func(splash_compose)(uint16_t *px, splash_decoder_t *d, unsi
 			todo -= n;
 		}
 	}
-	for (; x < raster_width(); ++x) {
+	for (; x < text_width(); ++x) {
 		px[x] = 0;
 	}
 }

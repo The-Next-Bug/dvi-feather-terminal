@@ -16,7 +16,7 @@
 #include "video_mode.h"
 
 // Use this mode (the DVI timing and the raster's layouts: hstx_dvi_select,
-// raster_set_size), raise the core
+// text_set_size), raise the core
 // voltage, set the clocks and set up the HSTX. Call before any peripheral
 // that depends on clk_sys/clk_peri (e.g. the UART) is initialized.
 void video_init(video_mode_t mode);
@@ -81,7 +81,7 @@ typedef struct {
 	void *ctx;
 } video_guest_t;
 
-// Every text row: the screen's SCREEN_ROWS rows of raster_row_height()
+// Every text row: the screen's SCREEN_ROWS rows of text_row_height()
 // scanlines each, from the top (24 at 600 lines: row r covers lines r * 24
 // to r * 24 + 23). Lines left below the last row (5 at 480) are the
 // guest's, or black.

@@ -20,13 +20,13 @@
 #include "letnipc.h"
 #include "palette.h"
 #include "pc.h"
-#include "raster.h"
 #include "rtc.h"
 #include "screen.h"
 #include "settings.h"
 #include "shell_board.h"
 #include "stackwatch.h"
 #include "system.h"
+#include "textrows.h"
 #include "usbkbd.h"
 #include "video.h"
 
@@ -77,7 +77,7 @@ static uint64_t clock_us(void) {
 static void show_machine(void) {
 	shown_mode = video_mode();
 	guest = (video_guest_t){.line = gfx_cells_line,
-		.ctx = letnipc_video(video_width(), video_height(), raster_row_height())};
+		.ctx = letnipc_video(video_width(), video_height(), text_row_height())};
 	video_set_text_rows(ROWS_STATUS);
 	video_set_guest(&guest);
 	status_at = 0;

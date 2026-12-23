@@ -181,7 +181,7 @@ static void demo(unsigned cols, const char *what) {
 	char status[SCREEN_MAX_COLS + 1], mode[24];
 	cols = raster_layouts() > RASTER_132 ? cols : 80;
 	snprintf(status, sizeof status, " demo | %u x 24 | %s", cols, what);
-	snprintf(mode, sizeof mode, "%ux%u", raster_width(), raster_height());
+	snprintf(mode, sizeof mode, "%ux%u", text_width(), text_height());
 	demo_draw(screen, cols, mode, raster_font_name(raster_layout(cols)), raster_layouts() > RASTER_132, status);
 }
 
@@ -286,8 +286,8 @@ static void draw_status(void) {
 	}
 	char text[81];
 	const uint32_t ms = harness_ms();
-	snprintf(text, sizeof text, " %s on the host  %ux%u  %u x 24  %lu.%lu s", call_type(), raster_width(),
-		raster_height(), screen->cols, (unsigned long)(ms / 1000), (unsigned long)(ms / 100 % 10));
+	snprintf(text, sizeof text, " %s on the host  %ux%u  %u x 24  %lu.%lu s", call_type(), text_width(),
+		text_height(), screen->cols, (unsigned long)(ms / 1000), (unsigned long)(ms / 100 % 10));
 	screen_clear_line(screen, STATUS_ROW, c.status_fg, c.status_bg);
 	screen_puts(screen, 0, STATUS_ROW, text, c.status_fg, c.status_bg);
 }

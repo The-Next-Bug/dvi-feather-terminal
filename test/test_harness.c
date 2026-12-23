@@ -146,19 +146,19 @@ static void test_sound(void) {
 // Simulated time: hours of it take no time, and all is the same again.
 static void test_time(void) {
 	static const char script[] = ON "run 2000\nshot again\n";
-	static uint32_t first[RASTER_MAX_HEIGHT][RASTER_LINE_WORDS];
+	static uint32_t first[TEXT_MAX_HEIGHT][RASTER_LINE_WORDS];
 	CHECK(run(ON "run 600000\nexpect \"Running for 600.\"\n"));
 	CHECK(run(ON "hold ctrl+alt+del 2100\nrun 60000\nkey esc\nexpect \"Running for 2.\"\n"));
 	CHECK(run(script));
-	for (unsigned y = 0; y < RASTER_MAX_HEIGHT; ++y) {
-		for (unsigned x = 0; x < RASTER_MAX_WIDTH; ++x) {
+	for (unsigned y = 0; y < TEXT_MAX_HEIGHT; ++y) {
+		for (unsigned x = 0; x < TEXT_MAX_WIDTH; ++x) {
 			first[y][x / 2] |= (uint32_t)picture_pixel(x, y) << 16 * (x & 1);
 		}
 	}
 	CHECK(run(script));
 	unsigned other = 0;
-	for (unsigned y = 0; y < RASTER_MAX_HEIGHT; ++y) {
-		for (unsigned x = 0; x < RASTER_MAX_WIDTH; ++x) {
+	for (unsigned y = 0; y < TEXT_MAX_HEIGHT; ++y) {
+		for (unsigned x = 0; x < TEXT_MAX_WIDTH; ++x) {
 			other += (uint16_t)(first[y][x / 2] >> 16 * (x & 1)) != picture_pixel(x, y);
 		}
 	}
@@ -178,7 +178,7 @@ static void test_picture(void) {
 		snprintf(script, sizeof script, "machine demobox\nmode %s\ncard BOX11.ROM\nkey return\nshot size\n",
 			modes[i].mode);
 		CHECK(run(script));
-		CHECK_EQ(raster_width(), modes[i].w);
+		CHECK_EQ(text_width(), modes[i].w);
 		FILE *f = fopen("size.ppm", "rb");
 		CHECK(f != NULL);
 		if (!f) {

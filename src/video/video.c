@@ -14,8 +14,8 @@
 #include "splash.h"
 #include "video_internal.h"
 
-_Static_assert(RASTER_MAX_HEIGHT == HSTX_MAX_HEIGHT, "the raster takes the tallest mode");
-_Static_assert(RASTER_MAX_WIDTH == HSTX_MAX_WIDTH, "line buffers for the widest mode");
+_Static_assert(TEXT_MAX_HEIGHT == HSTX_MAX_HEIGHT, "the raster takes the tallest mode");
+_Static_assert(TEXT_MAX_WIDTH == HSTX_MAX_WIDTH, "line buffers for the widest mode");
 
 // Cursor blink: on for 32 frames, off for 32 (about 1 Hz at 60 Hz).
 #define CURSOR_BLINK_FRAMES 32
@@ -141,7 +141,7 @@ static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
 		video_splash_line(px, y);
 		return;
 	}
-	uint row = y / raster_row_height();
+	uint row = y / text_row_height();
 	if (row >= SCREEN_ROWS && !frame.guest) {
 		video_black_line(px); // below the last row
 		return;
@@ -155,7 +155,7 @@ static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
 		return;
 	}
 	const raster_line_t *line = &raster[frame.s->row_map[row]];
-	uint sr = raster_stored_row(frame.layout, y - row * raster_row_height());
+	uint sr = raster_stored_row(frame.layout, y - row * text_row_height());
 	raster_compose(px, line, frame.layout, sr, row == frame.cursor_row ? frame.cursor_col : -1,
 		frame.palette);
 }
@@ -316,7 +316,7 @@ static void mode_size(video_mode_t mode) {
 	mode_now = mode;
 	video_w = hstx_timing.h_active;
 	video_h = hstx_timing.v_active;
-	raster_set_size(video_w, video_h);
+	text_set_size(video_w, video_h);
 }
 
 void video_init(video_mode_t mode) {

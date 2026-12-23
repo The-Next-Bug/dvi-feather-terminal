@@ -15,11 +15,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "raster.h"
+#include "screen.h"
+#include "textrows.h"
 
 // The logo covers the text rows; the status line stays below it.
 static inline unsigned splash_height(void) {
-	return raster_row_height() * (SCREEN_ROWS - 1);
+	return text_row_height() * (SCREEN_ROWS - 1);
 }
 
 typedef struct {
@@ -29,7 +30,7 @@ typedef struct {
 	size_t size;
 } splash_image_t;
 
-// Whether img fits (at most raster_width() x splash_height(), width
+// Whether img fits (at most text_width() x splash_height(), width
 // even) and its runs cover exactly width x height pixels.
 bool splash_check(const splash_image_t *img);
 
@@ -47,7 +48,7 @@ typedef struct {
 splash_decoder_t splash_decoder_init(const splash_image_t *img, const uint8_t *data);
 
 // Scanline y (0 .. splash_height() - 1, called in order) into
-// raster_width() pixels: colors[level] inside the image, 0 (black)
+// text_width() pixels: colors[level] inside the image, 0 (black)
 // around it.
 void splash_compose(uint16_t *px, splash_decoder_t *d, unsigned y, const uint16_t colors[4]);
 
