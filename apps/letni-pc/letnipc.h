@@ -43,8 +43,8 @@ void letnipc_run(uint32_t max_us);
 void letnipc_key(void *ctx, const key_event_t *ev);
 
 // Its picture for an output of w x h pixels, over the bottom lines left
-// for a status line where it fits. For gfx_cells_line.
-gfx_cells_t *letnipc_video(unsigned w, unsigned h, unsigned bottom);
+// for a status line where it fits. For gfx_vga_text_line.
+gfx_vga_text_t *letnipc_video(unsigned w, unsigned h, unsigned bottom);
 
 // The guest RAM's size, for the status line.
 uint32_t letnipc_ram_size(void);

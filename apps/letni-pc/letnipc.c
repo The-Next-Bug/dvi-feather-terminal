@@ -102,7 +102,7 @@ void letnipc_key(void *ctx, const key_event_t *ev) {
 	pc_key(ctx, ev);
 }
 
-gfx_cells_t *letnipc_video(unsigned w, unsigned h, unsigned bottom) {
+gfx_vga_text_t *letnipc_video(unsigned w, unsigned h, unsigned bottom) {
 	return pc_video(w, h, bottom);
 }
 

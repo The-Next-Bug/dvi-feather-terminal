@@ -79,8 +79,8 @@ void pc_key(void *ctx, const key_event_t *ev);
 // The picture of the text mode for an output of w x h pixels, centered in
 // the lines above the bottom ones (left for a status line; used too if the
 // text does not fit otherwise): the guest's VGA, its planes and its fonts.
-// For gfx_cells_line; pc_run keeps it up to date.
-gfx_cells_t *pc_video(unsigned w, unsigned h, unsigned bottom);
+// For gfx_vga_text_line; pc_run keeps it up to date.
+gfx_vga_text_t *pc_video(unsigned w, unsigned h, unsigned bottom);
 
 // For the status line: the last POST code (port 80h), the instructions
 // run since pc_init, whether the CPU waits in HLT.

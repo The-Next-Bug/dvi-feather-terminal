@@ -1,4 +1,5 @@
 #include "gfx.h"
+#include "gfx_internal.h"
 
 // Core 1's: see gfx.h. A line is made in two steps where that is quicker:
 // the guest line's colors first (one per guest pixel), then those
@@ -27,7 +28,7 @@ static inline uint32_t pair(unsigned a, unsigned b) {
 	return a | (uint32_t)b << 16;
 }
 
-static void fill(uint16_t *o, unsigned from, unsigned to, uint16_t c) {
+void gfx_fill(uint16_t *o, unsigned from, unsigned to, uint16_t c) {
 	unsigned i = from;
 	if (i & 1 && i < to) {
 		o[i++] = c;
@@ -72,26 +73,26 @@ static int guest_line(const gfx_place_t *p, unsigned y, bool *repeat) {
 
 // Guest units (pixels or cells, each `unit` guest pixels wide) of n that
 // fit from x0 to the output's right edge.
-static unsigned visible(const gfx_place_t *p, unsigned n, unsigned unit) {
+unsigned gfx_visible(const gfx_place_t *p, unsigned n, unsigned unit) {
 	unsigned fit = (unsigned)(p->out_w - p->x0) / (unit * p->xs);
 	return n < fit ? n : fit;
 }
 
 // The common start of a line: the border all along, a copy of the line
 // above, or the left border drawn and the image to do (returns true).
-static bool line_start(const gfx_place_t *p, uint32_t *px, const uint32_t *prev, unsigned y, unsigned *gy) {
+bool gfx_line_start(const gfx_place_t *p, uint32_t *px, const uint32_t *prev, unsigned y, unsigned *gy) {
 	uint16_t *o = (uint16_t *)(void *)px;
 	bool repeat = false;
 	int l = guest_line(p, y, &repeat);
 	if (l < 0) {
-		fill(o, 0, p->out_w, p->border);
+		gfx_fill(o, 0, p->out_w, p->border);
 		return false;
 	}
 	if (repeat && prev) {
 		copy_words(px, prev, p->out_w / 2u);
 		return false;
 	}
-	fill(o, 0, p->x0, p->border);
+	gfx_fill(o, 0, p->x0, p->border);
 	*gy = (unsigned)l;
 	return true;
 }
@@ -242,12 +243,12 @@ void gfx_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) 
 	const gfx_place_t *p = &g->place;
 	uint16_t *o = (uint16_t *)(void *)px;
 	unsigned gy;
-	if (!line_start(p, px, prev, y, &gy)) {
+	if (!gfx_line_start(p, px, prev, y, &gy)) {
 		return;
 	}
 	const uint32_t *t = g->expand;
 	if (!t) {
-		fill(o, p->x0, p->out_w, p->border);
+		gfx_fill(o, p->x0, p->out_w, p->border);
 		return;
 	}
 	uint32_t base = g->start;
@@ -259,7 +260,7 @@ void gfx_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) 
 	uint32_t a = base + (gy & ((1u << bank_shift) - 1)) * g->bank_size + (gy >> bank_shift) * g->stride;
 	const uint32_t m = g->mem_mask;
 	const unsigned bpp = g->bpp, per = 8u / bpp;
-	unsigned n = visible(p, p->w, 1);
+	unsigned n = gfx_visible(p, p->w, 1);
 	n = n < sizeof colors / sizeof colors[0] ? n : sizeof colors / sizeof colors[0];
 	// The line's bytes in one run: in place, or copied out where they wrap.
 	unsigned nbytes = (n + per - 1) / per;
@@ -288,7 +289,7 @@ void gfx_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) 
 		}
 		end = widen(o + p->x0, colors, n, p->xs);
 	}
-	fill(o, (unsigned)(end - o), p->out_w, p->border);
+	gfx_fill(o, (unsigned)(end - o), p->out_w, p->border);
 }
 
 void gfx_cells_refresh(gfx_cells_t *g) {
@@ -430,12 +431,12 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	const gfx_place_t *p = &g->place;
 	uint16_t *o = (uint16_t *)(void *)px;
 	unsigned gy;
-	if (!line_start(p, px, prev, y, &gy)) {
+	if (!gfx_line_start(p, px, prev, y, &gy)) {
 		return;
 	}
 	const unsigned frows = g->font_rows, trow = gy / frows, frow = gy - trow * frows;
 	if (!g->decoded || trow >= g->rows) {
-		fill(o, p->x0, p->out_w, p->border);
+		gfx_fill(o, p->x0, p->out_w, p->border);
 		return;
 	}
 	const unsigned cw = g->cell_w, xs = p->xs;
@@ -444,7 +445,7 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 		.d = g->decoded + drow * g->cols,
 		.rows = g->font + frow,
 		.colors = g->palette ? g->palette : g->colors,
-		.n = visible(p, g->cols, cw),
+		.n = gfx_visible(p, g->cols, cw),
 		.gw = g->glyph_w,
 		.gmask = (1u << g->glyph_w) - 1,
 	};
@@ -485,7 +486,7 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 			q = cell_pixels(q, r.d[col], cell_bits(&r, r.d[col], dup), &r, cw, xs);
 		}
 	}
-	fill(o, (unsigned)(q - o), p->out_w, p->border);
+	gfx_fill(o, (unsigned)(q - o), p->out_w, p->border);
 	// Bold cells again, emboldened: only on rows that have them.
 	if (drow < 32 && g->bold_rows >> drow & 1) {
 		for (unsigned col = 0; col < r.n; ++col) {

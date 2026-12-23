@@ -194,6 +194,132 @@ static const uint8_t rows50[] = {
 	'R', 'O', 'W', ' ', '5', '0', 0, // msg
 };
 
+// The picture a VGA would show, a pixel at a time from the planes (vram),
+// with the geometry gfx_vga_text_t says (bd adn.5.5): what
+// gfx_vga_text_line must make.
+static uint16_t model_pixel(const gfx_vga_text_t *t, unsigned x, unsigned y) {
+	const gfx_place_t *p = &t->place;
+	if (y < p->y0 || x < p->x0 || (y - p->y0) / p->ys >= p->h || (x - p->x0) / p->xs >= p->w) {
+		return p->border;
+	}
+	unsigned gx = (x - p->x0) / p->xs, gy = (y - p->y0) / p->ys;
+	unsigned col = gx / t->cell_w, px = gx % t->cell_w, row = gy / t->char_h, line = gy % t->char_h;
+	if (!t->rows || row >= t->rows || col >= t->cols) {
+		return p->border;
+	}
+	uint32_t a = (t->start + row * t->stride + col) & t->mask;
+	unsigned ch = vram[a * 4], at = vram[a * 4 + 1];
+	unsigned fg = at & 15, bg = at >> 4;
+	if (t->blink_attr) {
+		bg &= 7;
+		if (at & 0x80 && t->blink_hidden) {
+			fg = bg;
+		}
+	}
+	uint32_t g = (at & 8 ? t->font_b : t->font_a) + ch * 32 + line;
+	unsigned glyph = g * 4 + 2 < sizeof vram ? vram[g * 4 + 2] : 0;
+	bool on;
+	if (px < 8) {
+		on = glyph >> (7 - px) & 1;
+	} else {
+		on = t->line_dup && ch >= 0xc0 && ch <= 0xdf && (glyph & 1);
+	}
+	if (line + 1 == t->underline_row && (at & 0x77) == 0x01) {
+		on = true;
+	}
+	if (!t->cursor_hidden && (int)row == t->cursor_row && (int)col == t->cursor_col && line >= t->cursor_top &&
+		line <= t->cursor_bottom) {
+		on = true;
+	}
+	return (uint16_t)t->colors[on ? fg : bg];
+}
+
+// Lines of w x h drawn by gfx_vga_text_line that differ from the model,
+// the cursor shown (at row 1, column 3) and an underline at scan line 7
+// (mode 03h's is out of the cell).
+static unsigned picture_diffs(unsigned w, unsigned h, unsigned bottom) {
+	static uint32_t line[1024];
+	gfx_vga_text_t *t = pc_video(w, h, bottom);
+	t->cursor_hidden = false;
+	t->cursor_row = 1;
+	t->cursor_col = 3;
+	t->cursor_top = 2;
+	t->cursor_bottom = 5;
+	t->underline_row = 7;
+	unsigned diffs = 0;
+	for (unsigned y = 0; y < h; ++y) {
+		memset(line, 0x55, sizeof line);
+		gfx_vga_text_line(t, line, NULL, y);
+		const uint16_t *got = (const uint16_t *)(const void *)line;
+		for (unsigned x = 0; x < w; ++x) {
+			if (got[x] != model_pixel(t, x, y)) {
+				if (diffs < 5) {
+					fprintf(stderr, "  %ux%u: (%u, %u): %04x, not %04x\n", w, h, x, y, got[x], model_pixel(t, x, y));
+				}
+				++diffs;
+				break; // a line at most once
+			}
+		}
+	}
+	return diffs;
+}
+
+// Every character in every attribute, in mode (01h: 40 columns, 03h: 80).
+static void fill_screen(uint8_t mode, uint16_t cells) {
+	const uint8_t prog[] = {
+		0xb8, mode, 0x00,       // mov ax, mode
+		0xcd, 0x10,             // int 10h
+		0xb8, 0x00, 0xb8,       // mov ax, B800h
+		0x8e, 0xc0,             // mov es, ax
+		0x31, 0xff,             // xor di, di
+		0xb9, (uint8_t)cells, (uint8_t)(cells >> 8), // mov cx, cells
+		0x31, 0xc0,             // xor ax, ax
+		0xab,                   // next: stosw
+		0xfe, 0xc0,             // inc al
+		0x80, 0xc4, 0x07,       // add ah, 7
+		0xe2, 0xf8,             // loop next
+		0xf4,                   // done: hlt
+		0xeb, 0xfd,             // jmp done
+	};
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, prog, sizeof prog);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	card(mbr, 6000);
+	start(0);
+	pc_video(800, 600, 0);
+	for (int i = 0; i < 300; ++i) {
+		pc_run(10000);
+		now_us += 10000;
+	}
+}
+
+// The text as core 1 draws it, straight from the planes: every character
+// in every attribute at each output size, 80 columns (9-pixel cells where
+// they fit, 8 in 640) and 40 (doubled).
+static void test_planes_picture(void) {
+	fill_screen(0x03, 2000);
+	gfx_vga_text_t *t = pc_video(720, 400, 0);
+	CHECK_EQ(t->rows, 25);
+	CHECK_EQ(t->cols, 80);
+	CHECK_EQ(t->char_h, 16);
+	CHECK_EQ(t->cell_w, 9);
+	CHECK(t->line_dup);
+	CHECK(t->blink_attr);
+	CHECK_EQ(picture_diffs(720, 400, 0), 0);
+	CHECK_EQ(picture_diffs(640, 480, 20), 0);
+	CHECK_EQ(picture_diffs(800, 600, 24), 0);
+	CHECK_EQ(picture_diffs(1024, 600, 24), 0);
+	CHECK_EQ(picture_diffs(720, 576, 23), 0);
+	pc_video(720, 400, 0)->blink_hidden ^= 1; // the other blink phase
+	CHECK_EQ(picture_diffs(720, 400, 0), 0);
+	fill_screen(0x01, 1000);
+	CHECK_EQ(pc_video(720, 400, 0)->place.xs, 2);
+	CHECK_EQ(picture_diffs(720, 400, 0), 0);
+	CHECK_EQ(picture_diffs(1024, 600, 24), 0);
+	CHECK_EQ(picture_diffs(640, 480, 20), 0);
+}
+
 static void test_rows50(void) {
 	uint8_t mbr[512] = {0};
 	memcpy(mbr, rows50, sizeof rows50);
@@ -201,7 +327,7 @@ static void test_rows50(void) {
 	mbr[511] = 0xaa;
 	card(mbr, 6000);
 	start(0);
-	gfx_cells_t *cells = pc_video(640, 480, 20);
+	gfx_vga_text_t *t = pc_video(640, 480, 20);
 	CHECK(run_until("ROW 50", 30));
 	CHECK_EQ(pc_char(0, 49), 'R');
 	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
@@ -210,17 +336,19 @@ static void test_rows50(void) {
 	}
 	// The VGA BIOS's 8x8 font in plane 2, as the picture shows it: 50 rows
 	// of 8 lines, 80 columns of 8 pixels in 640 (the ninth column goes).
-	CHECK_EQ(cells->rows, 50);
-	CHECK_EQ(cells->font_rows, 8);
-	CHECK_EQ(cells->cols * cells->cell_w, 640);
+	CHECK_EQ(t->rows, 50);
+	CHECK_EQ(t->char_h, 8);
+	CHECK_EQ(t->cols * t->cell_w, 640);
 	unsigned lit = 0;
 	for (unsigned r = 0; r < 8; ++r) {
-		lit += cells->font['R' * 8 + r] != 0;
+		lit += vram[(t->font_a + 'R' * 32 + r) * 4 + 2] != 0;
 	}
 	CHECK(lit >= 5); // R's glyph, from the guest's font
-	cells = pc_video(1024, 768, 24); // 9-pixel cells fit
-	CHECK_EQ(cells->cell_w, 9);
-	CHECK_EQ(cells->font_rows, 8);
+	CHECK_EQ(picture_diffs(640, 480, 20), 0);
+	CHECK_EQ(picture_diffs(1024, 768, 24), 0);
+	t = pc_video(1024, 768, 24); // 9-pixel cells fit
+	CHECK_EQ(t->cell_w, 9);
+	CHECK_EQ(t->char_h, 8);
 }
 
 // Mode 07h, the MDA's 80 x 25 (its memory at B0000h, the CRTC at 3B4h),
@@ -259,7 +387,7 @@ static void test_mode7(void) {
 	mbr[511] = 0xaa;
 	card(mbr, 6000);
 	start(0);
-	gfx_cells_t *cells = pc_video(800, 600, 20);
+	gfx_vga_text_t *t = pc_video(800, 600, 20);
 	CHECK(run_until("MDA", 30));
 	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
 		pc_run(10000);
@@ -267,11 +395,13 @@ static void test_mode7(void) {
 	}
 	// Shown (not blanked): 25 rows of the VGA's 9x16 font, the message lit,
 	// and underlines at the glyphs' last row.
-	CHECK_EQ(cells->rows, 25);
-	CHECK_EQ(cells->font_rows, 16);
-	uint32_t w = cells->decoded[0];
-	CHECK(cells->lut[w >> 16 & 15] != cells->lut[w >> 20 & 15]);
-	CHECK_EQ(cells->underline_row, 16); // CR14h 0Fh, mode 07h's (not 03h's 1Fh)
+	CHECK_EQ(t->rows, 25);
+	CHECK_EQ(t->char_h, 16);
+	unsigned at = vram[(t->start & t->mask) * 4 + 1];
+	CHECK(t->colors[at & 15] != t->colors[at >> 4 & 7]);
+	CHECK_EQ(t->underline_row, 16); // CR14h 0Fh, mode 07h's (not 03h's 1Fh)
+	CHECK_EQ(picture_diffs(800, 600, 20), 0);
+	CHECK_EQ(picture_diffs(720, 400, 0), 0);
 }
 
 // Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
@@ -380,6 +510,7 @@ int main(void) {
 	}
 	RUN(test_post);
 	RUN(test_boot);
+	RUN(test_planes_picture);
 	RUN(test_rows50);
 	RUN(test_mode7);
 	RUN(test_ctrl_alt_del);
