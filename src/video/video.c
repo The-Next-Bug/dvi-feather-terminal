@@ -12,6 +12,7 @@
 #include "palette.h"
 #include "raster.h"
 #include "splash.h"
+#include "video_internal.h"
 
 _Static_assert(RASTER_MAX_HEIGHT == HSTX_MAX_HEIGHT, "the raster takes the tallest mode");
 _Static_assert(RASTER_MAX_WIDTH == HSTX_MAX_WIDTH, "line buffers for the widest mode");
@@ -77,19 +78,10 @@ static screen_t *video_screen;
 // One raster line per screen line slot (indexed like screen_t.lines).
 static raster_line_t raster[SCREEN_ROWS];
 
-// The splash (video_splash) keeps a copy of its image data in the raster
-// memory of the text rows' slots, which are not rendered meanwhile. At
-// startup the status line is in the last slot, clear of it.
+// The splash (video_splash.c) borrows the raster memory of the text rows'
+// slots (video_text_lend), which are not rendered meanwhile. At startup
+// the status line is in the last slot, clear of them.
 #define SPLASH_SLOTS (SCREEN_ROWS - 1)
-static uint8_t *const splash_data = (uint8_t *)(void *)raster;
-#define SPLASH_DATA_MAX (SPLASH_SLOTS * sizeof(raster_line_t))
-// Core 1 shows the splash for the text rows unless SPLASH_OFF: black while
-// SPLASH_BLACK (the data is being written), the image while SPLASH_SHOW,
-// decoded from splash_start with splash_colors per level.
-enum { SPLASH_OFF, SPLASH_BLACK, SPLASH_SHOW };
-static volatile uint8_t splash_state;
-static splash_decoder_t splash_start;
-static uint16_t splash_colors[4];
 // Core 0: the splash owns those slots (video_update leaves them alone).
 static bool splash_holds_raster;
 
@@ -98,12 +90,10 @@ static bool splash_holds_raster;
 static struct {
 	const screen_t *s;
 	bool blank;
-	uint8_t splash;
+	bool splash; // the splash covers the text rows
 	raster_layout_t layout;
 	uint cursor_row;
 	int cursor_col; // -1: not shown this frame
-	splash_decoder_t decoder;
-	uint16_t colors[4];
 	const uint32_t *palette;
 	const video_guest_t *guest; // NULL: text rows only
 	uint32_t text_rows;         // with a guest: the rows that are text
@@ -118,7 +108,7 @@ static void __not_in_flash_func(start_frame)(uint32_t n) {
 	frame.cursor_row = s->cursor_row;
 	frame.cursor_col = cursor_on ? (int)s->cursor_col : -1;
 	frame.blank = blank_next;
-	frame.splash = splash_state;
+	frame.splash = video_splash_frame();
 	uint8_t p = palette_next;
 	palette_used = p;
 	frame.palette = palette_words[p];
@@ -128,15 +118,9 @@ static void __not_in_flash_func(start_frame)(uint32_t n) {
 	if (frame.guest && frame.guest->frame) {
 		frame.guest->frame(frame.guest->ctx, n);
 	}
-	if (frame.splash == SPLASH_SHOW) {
-		frame.decoder = splash_start;
-		for (int i = 0; i < 4; ++i) {
-			frame.colors[i] = splash_colors[i];
-		}
-	}
 }
 
-static void __not_in_flash_func(black_line)(uint32_t *px) {
+void __not_in_flash_func(video_black_line)(uint32_t *px) {
 	for (uint i = 0; i < video_w / 2u; ++i) {
 		px[i] = 0;
 	}
@@ -150,20 +134,16 @@ static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
 	bool guest_prev = frame.guest_prev;
 	frame.guest_prev = false;
 	if (frame.blank) {
-		black_line(px);
+		video_black_line(px);
 		return;
 	}
-	if (frame.splash != SPLASH_OFF && y < splash_height()) {
-		if (frame.splash == SPLASH_SHOW) {
-			splash_compose((uint16_t *)px, &frame.decoder, y, frame.colors);
-		} else {
-			black_line(px);
-		}
+	if (frame.splash && y < splash_height()) {
+		video_splash_line(px, y);
 		return;
 	}
 	uint row = y / raster_row_height();
 	if (row >= SCREEN_ROWS && !frame.guest) {
-		black_line(px); // below the last row
+		video_black_line(px); // below the last row
 		return;
 	}
 	if (frame.guest && (row >= SCREEN_ROWS || !(frame.text_rows >> row & 1))) {
@@ -324,7 +304,7 @@ static void __not_in_flash_func(core1_main)(void) {
 
 // Wait until core 1 has finished a frame after this call, so any frame it
 // composes next latched the current state.
-static void wait_frame(void) {
+void video_wait_frame(void) {
 	uint32_t frame = diag_frames;
 	while (diag_frames == frame) {
 		tight_loop_contents();
@@ -396,7 +376,7 @@ unsigned video_height(void) {
 void video_set_guest(const video_guest_t *guest) {
 	guest_next = guest;
 	if (core1_launched) {
-		wait_frame(); // the old guest no longer in use
+		video_wait_frame(); // the old guest no longer in use
 	}
 }
 
@@ -498,32 +478,18 @@ void video_start(screen_t *screen) {
 	multicore_launch_core1(core1_main);
 }
 
-bool video_splash(const splash_image_t *img, const splash_tint_t *tint) {
-	if (!splash_check(img) || img->size > SPLASH_DATA_MAX) {
-		return false;
+// The raster's side of video_internal.h: the text rows' slots, all but the
+// last (the status line's at startup).
+uint8_t *video_text_lend(size_t size) {
+	if (size > SPLASH_SLOTS * sizeof(raster_line_t)) {
+		return NULL;
 	}
-	// Black while the data is copied, so no half-written logo shows.
-	splash_state = SPLASH_BLACK;
-	wait_frame();
 	splash_holds_raster = true;
-	// With LOGO_IN_FLASH this reads flash: after nvflash_retime (main.c).
-	memcpy(splash_data, img->data, img->size);
-	splash_start = splash_decoder_init(img, splash_data);
-	for (unsigned l = 0; l < 4; ++l) {
-		splash_colors[l] = hstx_rgb565(splash_tint_color(tint, l));
-	}
-	__dmb(); // all of that before core 1 can see SPLASH_SHOW
-	splash_state = SPLASH_SHOW;
-	return true;
+	return (uint8_t *)(void *)raster;
 }
 
-void video_splash_end(void) {
-	// Black again until the text rows are rendered back over the splash.
-	splash_state = SPLASH_BLACK;
-	wait_frame();
+void video_text_reclaim(void) {
 	splash_holds_raster = false;
 	video_screen->dirty = (1u << SCREEN_ROWS) - 1;
 	video_update(video_screen);
-	__dmb();
-	splash_state = SPLASH_OFF;
 }
