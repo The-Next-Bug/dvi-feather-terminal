@@ -123,5 +123,6 @@ changes, each marked `letni-pc` where it is:
     and `ide.c`'s `ide_atapi_cmd` are cold as they were;
   - with fewer handlers GCC kept `cpu_exec1`'s `cpu` in r11 (4% slower on
     the board): the firmware compiles `i386.c` with `-fira-region=one`
-    (`src/pc/CMakeLists.txt`), which puts it in r4. After a change to
+    (`src/pc/CMakeLists.txt`), which puts it in r4, and with `-O2` (18 KB
+    less than `-O3`, 2% slower). After a change to
     `cpu_exec1`, look in the .dis that it is in r0-r7.
