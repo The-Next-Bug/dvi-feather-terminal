@@ -10,6 +10,7 @@
 
 #include "pc.h"
 #include "pc_host.h"
+#include "pc_internal.h"
 #include "test.h"
 
 static void test_post(void) {
@@ -495,6 +496,501 @@ static void test_cga_pixel(void) {
 	CHECK_EQ(picture_diffs(800, 600, 24), 0);
 }
 
+// ---- EGA's modes (bd adn.5.10), driven a BIOS call at a time
+
+// A boot sector that makes the INT 10h calls the test asks for: int10 puts
+// the registers in its mailbox at 7D00h, the guest makes the call and puts
+// back what it returned.
+#define CALL_BOX 0x7d00u
+#define CALL_DATA 0x8000u // room for the calls' tables and strings (ES 0)
+static const uint8_t caller[] = {
+	0x31, 0xc0,                   // xor ax, ax
+	0x8e, 0xd8,                   // mov ds, ax
+	0x80, 0x3e, 0x00, 0x7d, 0x00, // wait: cmp byte [7D00h], 0
+	0x74, 0xf9,                   // jz wait
+	0xa1, 0x02, 0x7d,             // mov ax, [7D02h]
+	0x8b, 0x1e, 0x04, 0x7d,       // mov bx, [7D04h]
+	0x8b, 0x0e, 0x06, 0x7d,       // mov cx, [7D06h]
+	0x8b, 0x16, 0x08, 0x7d,       // mov dx, [7D08h]
+	0x8b, 0x2e, 0x0a, 0x7d,       // mov bp, [7D0Ah]
+	0x8e, 0x06, 0x0c, 0x7d,       // mov es, [7D0Ch]
+	0xcd, 0x10,                   // int 10h
+	0xa3, 0x02, 0x7d,             // mov [7D02h], ax
+	0x89, 0x1e, 0x04, 0x7d,       // mov [7D04h], bx
+	0x89, 0x0e, 0x06, 0x7d,       // mov [7D06h], cx
+	0x89, 0x16, 0x08, 0x7d,       // mov [7D08h], dx
+	0xc6, 0x06, 0x00, 0x7d, 0x00, // mov byte [7D00h], 0
+	0xeb, 0xca,                   // jmp wait
+};
+
+typedef struct {
+	uint16_t ax, bx, cx, dx;
+} regs_t;
+
+static uint16_t ram16(uint32_t a) {
+	const uint8_t *p = pc_ram_at(a);
+	return (uint16_t)(p[0] | p[1] << 8);
+}
+
+static void set_ram16(uint32_t a, uint16_t v) {
+	uint8_t *p = pc_ram_at(a);
+	p[0] = (uint8_t)v;
+	p[1] = (uint8_t)(v >> 8);
+}
+
+// ES:BP is 0:CALL_DATA, for AH=13h's string.
+static regs_t int10(uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx) {
+	const uint16_t box[] = {ax, bx, cx, dx, CALL_DATA, 0};
+	for (unsigned i = 0; i < 6; ++i) {
+		set_ram16(CALL_BOX + 2 + i * 2, box[i]);
+	}
+	*pc_ram_at(CALL_BOX) = 1;
+	const uint64_t end = pc_now_us + 10000000u;
+	while (*pc_ram_at(CALL_BOX) && pc_now_us < end) {
+		pc_run(10); // short: the guest only spins once it is back
+	}
+	if (*pc_ram_at(CALL_BOX)) {
+		fprintf(stderr, "INT 10h AX=%04x did not return\n", ax);
+		CHECK(!"INT 10h");
+	}
+	return (regs_t){ram16(CALL_BOX + 2), ram16(CALL_BOX + 4), ram16(CALL_BOX + 6), ram16(CALL_BOX + 8)};
+}
+
+// The guest up and waiting for calls, with all of a VGA's memory.
+static void start_caller(void) {
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, caller, sizeof caller);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	pc_card(mbr, 6000);
+	pc_start_vram(0, PC_HOST_VRAM_MAX);
+	const uint64_t end = pc_now_us + 30000000u;
+	while (memcmp(pc_ram_at(0x7c00), caller, sizeof caller) != 0 && pc_now_us < end) {
+		pc_run(10000);
+		if (pc_halted()) {
+			pc_now_us += 500;
+		}
+	}
+	CHECK_EQ(int10(0x0f00, 0, 0, 0).ax, 0x5003); // it answers: mode 03h, 80 columns
+}
+
+// The VGA's registers through its ports, as a program reads them (the
+// guest waits in its loop, its index registers not in use).
+static uint8_t seq_reg(uint8_t i) {
+	pc_vga_write(0x3c4, i);
+	return pc_vga_read(0x3c5);
+}
+
+static uint8_t gc_reg(uint8_t i) {
+	pc_vga_write(0x3ce, i);
+	return pc_vga_read(0x3cf);
+}
+
+static uint8_t crtc_reg(uint8_t i) {
+	pc_vga_write(0x3d4, i);
+	return pc_vga_read(0x3d5);
+}
+
+static uint8_t attr_reg(uint8_t i) {
+	(void)pc_vga_read(0x3da);
+	pc_vga_write(0x3c0, i | 0x20); // bit 5: the screen stays on
+	const uint8_t v = pc_vga_read(0x3c1);
+	(void)pc_vga_read(0x3da);
+	return v;
+}
+
+static uint32_t dac_reg(uint8_t i) { // r, g, b, 0-63 each, as 0xrrggbb
+	pc_vga_write(0x3c7, i);
+	const uint32_t r = pc_vga_read(0x3c9), g = pc_vga_read(0x3c9), b = pc_vga_read(0x3c9);
+	return r << 16 | g << 8 | b;
+}
+
+typedef struct {
+	uint8_t mode, char_h, pages;
+	uint16_t w, h, page_size;
+	uint8_t misc, clocking, max_scan; // misc output, SR01h, CR09h
+} ega_mode_t;
+
+// 200 lines are each scanned twice, 350 are the monitor's own.
+static const ega_mode_t ega_modes[] = {
+	{0x0d, 8, 8, 320, 200, 0x2000, 0x63, 0x09, 0xc0},
+	{0x0e, 8, 4, 640, 200, 0x4000, 0x63, 0x01, 0xc0},
+	{0x10, 14, 2, 640, 350, 0x8000, 0xa3, 0x01, 0x40},
+};
+#define EGA_MODES (sizeof ega_modes / sizeof ega_modes[0])
+
+// What the planes should hold, laid out as pc_vram: each test draws in it
+// what it asks the BIOS for.
+static uint8_t planes[PC_HOST_VRAM_MAX];
+
+static unsigned planes_diffs(const ega_mode_t *m, const char *what) {
+	unsigned diffs = 0;
+	for (uint32_t i = 0; i < sizeof planes; ++i) {
+		if (pc_vram[i] != planes[i] && diffs++ < 4) {
+			fprintf(stderr, "  mode %02x, %s: plane %u at %04x holds %02x, not %02x\n", m->mode, what,
+				(unsigned)(i & 3), (unsigned)(i >> 2), pc_vram[i], planes[i]);
+		}
+	}
+	return diffs;
+}
+
+static uint32_t pixel_address(const ega_mode_t *m, unsigned x, unsigned y) {
+	return y * (m->w / 8u) + x / 8;
+}
+
+static void plot(const ega_mode_t *m, unsigned x, unsigned y, unsigned color) {
+	for (unsigned p = 0; p < 4; ++p) {
+		uint8_t *b = &planes[pixel_address(m, x, y) * 4 + p];
+		const uint8_t bit = (uint8_t)(0x80 >> x % 8);
+		*b = (uint8_t)(color >> p & 1 ? *b | bit : *b & ~bit);
+	}
+}
+
+static unsigned plotted(const ega_mode_t *m, unsigned x, unsigned y) {
+	unsigned v = 0;
+	for (unsigned p = 0; p < 4; ++p) {
+		v |= (planes[pixel_address(m, x, y) * 4 + p] >> (7 - x % 8) & 1u) << p;
+	}
+	return v;
+}
+
+// A character in the font at INT 43h; color bit 7: exclusive or.
+static void plot_char(const ega_mode_t *m, unsigned col, unsigned row, uint8_t ch, unsigned color) {
+	const uint8_t *glyph = pc_ram_at(ram16(0x43 * 4 + 2) * 16u + ram16(0x43 * 4) + ch * m->char_h);
+	for (unsigned y = 0; y < m->char_h; ++y) {
+		for (unsigned x = 0; x < 8; ++x) {
+			const unsigned gx = col * 8 + x, gy = row * m->char_h + y;
+			const unsigned ink = glyph[y] >> (7 - x) & 1 ? color & 15 : 0;
+			plot(m, gx, gy, color & 0x80 ? plotted(m, gx, gy) ^ ink : ink);
+		}
+	}
+}
+
+// Something else in every byte near another, in the planes and the model.
+static void noise(void) {
+	uint32_t v = 0x2545f491;
+	for (uint32_t i = 0; i < sizeof planes; ++i) {
+		v ^= v << 13;
+		v ^= v >> 17;
+		v ^= v << 5;
+		planes[i] = (uint8_t)v;
+	}
+	memcpy(pc_vram, planes, sizeof planes);
+}
+
+static void ega_set(const ega_mode_t *m) {
+	int10(m->mode, 0, 0, 0);
+	memset(planes, 0, sizeof planes);
+}
+
+// The sixteen colors of a CGA, as the DAC holds them.
+static uint32_t ega_color(unsigned c) {
+	const uint32_t low = c & 8 ? 0x15 : 0, on = c & 8 ? 0x3f : 0x2a;
+	return c == 6 ? 0x2a1500 : (c & 4 ? on : low) << 16 | (c & 2 ? on : low) << 8 | (c & 1 ? on : low);
+}
+
+// The mode sets: the registers, the BIOS's own variables, the colors, and
+// the memory, cleared or (bit 7 of the mode) kept.
+static void test_ega_modes(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		noise();
+		ega_set(m);
+		CHECK_EQ(planes_diffs(m, "cleared"), 0);
+		const regs_t r = int10(0x0f00, 0xffff, 0, 0);
+		CHECK_EQ(r.ax, m->w / 8 << 8 | m->mode);
+		CHECK_EQ(r.bx >> 8, 0);
+		CHECK_EQ(*pc_ram_at(0x449), m->mode);
+		CHECK_EQ(ram16(0x44a), m->w / 8);
+		CHECK_EQ(ram16(0x44c), m->page_size);
+		CHECK_EQ(ram16(0x44e), 0);
+		CHECK_EQ(*pc_ram_at(0x484), m->h / m->char_h - 1);
+		CHECK_EQ(ram16(0x485), m->char_h);
+
+		CHECK_EQ(pc_vga_read(0x3cc), m->misc);
+		CHECK_EQ(seq_reg(1), m->clocking);
+		CHECK_EQ(seq_reg(2), 0x0f); // all planes written
+		CHECK_EQ(seq_reg(4), 0x06); // 256 KB, no odd/even, no chain 4
+		CHECK_EQ(gc_reg(0), 0);
+		CHECK_EQ(gc_reg(1), 0);
+		CHECK_EQ(gc_reg(3), 0);
+		CHECK_EQ(gc_reg(4), 0);
+		CHECK_EQ(gc_reg(5), 0);    // write mode 0, read mode 0
+		CHECK_EQ(gc_reg(6), 0x05); // graphics, A0000h for 64 KB
+		CHECK_EQ(gc_reg(7), 0x0f);
+		CHECK_EQ(gc_reg(8), 0xff);
+		CHECK_EQ(crtc_reg(0x01) + 1, m->w / 8);
+		CHECK_EQ(crtc_reg(0x13) * 2, m->w / 8);
+		CHECK_EQ(crtc_reg(0x09), m->max_scan);
+		CHECK_EQ(crtc_reg(0x0c) << 8 | crtc_reg(0x0d), 0);
+		CHECK_EQ(crtc_reg(0x17), 0xe3); // bytes, no CGA banks
+		const unsigned lines = (crtc_reg(0x12) | (crtc_reg(7) & 0x02) << 7 | (crtc_reg(7) & 0x40) << 3) + 1u;
+		CHECK_EQ(lines, m->h == 200 ? 400 : m->h);
+		CHECK_EQ(attr_reg(0x10), 0x01); // graphics, no blink
+		CHECK_EQ(attr_reg(0x12), 0x0f);
+		CHECK_EQ(attr_reg(0x13), 0);
+		CHECK_EQ(attr_reg(0x14), 0);
+		CHECK_EQ(pc_vga_read(0x3c6), 0xff);
+		for (unsigned c = 0; c < 16; ++c) {
+			CHECK_EQ(dac_reg(attr_reg((uint8_t)c)), ega_color(c));
+		}
+		CHECK_EQ(pc_char(0, 0), 0); // no text to read
+
+		noise();
+		int10(m->mode | 0x80, 0, 0, 0);
+		CHECK_EQ(planes_diffs(m, "kept"), 0);
+		CHECK_EQ(int10(0x0f00, 0, 0, 0).ax, m->w / 8 << 8 | 0x80 | m->mode);
+	}
+	// Back to text: its characters, and its font in plane 2 again.
+	int10(0x0003, 0, 0, 0);
+	int10(0x0e41, 0, 0, 0);
+	CHECK(!pc_video(800, 600, 24)->packed_shown);
+	CHECK_EQ(pc_char(0, 0), 'A');
+	CHECK_EQ(pc_vram[('A' * 32 + 7) * 4 + 2], 0xfe); // its bar
+	CHECK_EQ(picture_diffs(800, 600, 24), 0);
+}
+
+// AH=0Ch and 0Dh: every color, at the corners and across a byte, over
+// what was there; bit 7 is exclusive or. The other pixels stay.
+static void test_ega_pixels(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		ega_set(m);
+		noise();
+		const uint16_t right = m->w - 1, bottom = m->h - 1;
+		const uint16_t at[][2] = {{0, 0}, {right, 0}, {0, bottom}, {right, bottom}, {m->w / 2, m->h / 2}};
+		for (unsigned k = 0; k < sizeof at / sizeof at[0]; ++k) {
+			for (uint8_t c = 0; c < 16; ++c) {
+				int10(0x0c00 | c, 0, at[k][0], at[k][1]);
+				plot(m, at[k][0], at[k][1], c);
+				CHECK_EQ(int10(0x0d00, 0, at[k][0], at[k][1]).ax & 0xff, c);
+			}
+			int10(0x0c8a, 0, at[k][0], at[k][1]); // 15 ^ 10
+			plot(m, at[k][0], at[k][1], 5);
+			CHECK_EQ(int10(0x0d00, 0, at[k][0], at[k][1]).ax & 0xff, 5);
+		}
+		for (uint16_t x = 0; x < 16; ++x) {
+			int10(0x0c00 | x, 0, 100 + x, 50);
+			plot(m, 100u + x, 50, x);
+		}
+		CHECK_EQ(planes_diffs(m, "pixels"), 0);
+		// Read back from memory the BIOS did not write.
+		unsigned bad = 0;
+		for (uint16_t k = 0; k < 64; ++k) {
+			const uint16_t x = (uint16_t)(k * 37 % m->w), y = (uint16_t)(k * 53 % m->h);
+			bad += (int10(0x0d00, 0, x, y).ax & 0xff) != plotted(m, x, y);
+		}
+		CHECK_EQ(bad, 0);
+	}
+}
+
+// AH=09h, 0Ah, 0Eh and 13h: the font's glyphs in a color on black, or
+// exclusive or; the cursor; AH=08h reads them back.
+static void test_ega_text(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		const unsigned cols = m->w / 8u, rows = m->h / m->char_h;
+		ega_set(m);
+		noise();
+		int10(0x0200, 0, 0, 0x0305); // row 3, column 5
+		int10(0x0941, 0x000e, 3, 0); // AAA, yellow; the cursor stays
+		CHECK_EQ(int10(0x0300, 0, 0, 0).dx, 0x0305);
+		for (unsigned k = 0; k < 3; ++k) {
+			plot_char(m, 5 + k, 3, 'A', 0x0e);
+		}
+		CHECK_EQ(int10(0x0800, 0, 0, 0).ax & 0xff, 'A');
+		int10(0x0a67, 0x0089, 1, 0); // g, exclusive or
+		plot_char(m, 5, 3, 'g', 0x89);
+		int10(0x0967, 0x0089, 1, 0); // and again: the A back
+		plot_char(m, 5, 3, 'g', 0x89);
+		CHECK_EQ(int10(0x0800, 0, 0, 0).ax & 0xff, 'A');
+		CHECK_EQ(planes_diffs(m, "characters"), 0);
+
+		int10(0x0200, 0, 0, (uint16_t)(0x0600 | (cols - 2))); // teletype, over the line's end
+		for (const char *s = "Ega"; *s; ++s) {
+			int10((uint16_t)(0x0e00 | (uint8_t)*s), 0x0003, 0, 0);
+		}
+		plot_char(m, cols - 2, 6, 'E', 3);
+		plot_char(m, cols - 1, 6, 'g', 3);
+		plot_char(m, 0, 7, 'a', 3);
+		CHECK_EQ(int10(0x0300, 0, 0, 0).dx, 0x0701);
+
+		memcpy(pc_ram_at(CALL_DATA), "String", 6);
+		int10(0x1301, 0x000c, 6, 0x0903); // at row 9, column 3, the cursor moved
+		for (unsigned k = 0; k < 6; ++k) {
+			plot_char(m, 3 + k, 9, (uint8_t)"String"[k], 0x0c);
+		}
+		CHECK_EQ(int10(0x0300, 0, 0, 0).dx, 0x0909);
+		CHECK_EQ(planes_diffs(m, "teletype and string"), 0);
+
+		// A line feed on the last row: up a row, the new one black.
+		int10(0x0200, 0, 0, (uint16_t)((rows - 1) << 8 | 2));
+		int10(0x0e0a, 0x0007, 0, 0);
+		const uint32_t row = m->char_h * cols * 4u;
+		memmove(planes, planes + row, row * (rows - 1));
+		memset(planes + row * (rows - 1), 0, row);
+		CHECK_EQ(int10(0x0300, 0, 0, 0).dx, (rows - 1) << 8 | 2);
+		CHECK_EQ(planes_diffs(m, "line feed"), 0);
+	}
+}
+
+// A window scrolled by lines (up; down if negative; 0: cleared), as the
+// model's planes should be: whole character cells, all four planes.
+static void scroll(const ega_mode_t *m, unsigned left, unsigned top, unsigned right, unsigned bottom, int lines,
+	unsigned color) {
+	static uint8_t before[sizeof planes];
+	memcpy(before, planes, sizeof before);
+	for (unsigned y = top * m->char_h; y < (bottom + 1) * m->char_h; ++y) {
+		const int from = (int)y + lines * m->char_h;
+		const bool moved = lines && from >= (int)(top * m->char_h) && from < (int)((bottom + 1) * m->char_h);
+		for (unsigned c = left; c <= right; ++c) {
+			for (unsigned p = 0; p < 4; ++p) {
+				planes[pixel_address(m, c * 8, y) * 4 + p] = moved
+					? before[pixel_address(m, c * 8, (unsigned)from) * 4 + p]
+					: color >> p & 1 ? 0xff : 0;
+			}
+		}
+	}
+}
+
+static void test_ega_scroll(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		const unsigned right = m->w / 8u - 1, bottom = m->h / m->char_h - 1u;
+		const uint16_t corner = (uint16_t)(bottom << 8 | right);
+		ega_set(m);
+		noise();
+		int10(0x0601, 0x0000, 0x0000, corner); // the screen, up a row
+		scroll(m, 0, 0, right, bottom, 1, 0);
+		CHECK_EQ(planes_diffs(m, "up"), 0);
+		int10(0x0702, 0x0900, 0x0000, corner); // down two, blue below
+		scroll(m, 0, 0, right, bottom, -2, 9);
+		CHECK_EQ(planes_diffs(m, "down"), 0);
+		int10(0x0603, 0x0600, 0x0407, 0x0c15); // a window
+		scroll(m, 7, 4, 21, 12, 3, 6);
+		CHECK_EQ(planes_diffs(m, "window up"), 0);
+		int10(0x0701, 0x0500, 0x0407, 0x0c15);
+		scroll(m, 7, 4, 21, 12, -1, 5);
+		CHECK_EQ(planes_diffs(m, "window down"), 0);
+		int10(0x0600, 0x0a00, 0x0203, 0x0505); // and one cleared
+		scroll(m, 3, 2, 5, 5, 0, 10);
+		CHECK_EQ(planes_diffs(m, "window cleared"), 0);
+	}
+}
+
+// AH=05h shows each page the mode has, and changes no memory; the cursors
+// are each page's own. (Drawing goes to page 0 whatever BH or the page
+// shown says, unlike IBM's BIOS: not tested, bd adn.5.16.)
+static void test_ega_pages(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		ega_set(m);
+		noise();
+		for (uint16_t p = 0; p < m->pages; ++p) {
+			int10(0x0200, (uint16_t)(p << 8), 0, (uint16_t)(0x0101 * (p + 1)));
+		}
+		for (uint16_t p = m->pages; p-- > 0;) {
+			int10(0x0500 | p, 0, 0, 0);
+			CHECK_EQ(crtc_reg(0x0c) << 8 | crtc_reg(0x0d), p * m->page_size);
+			CHECK_EQ(ram16(0x44e), p * m->page_size);
+			CHECK_EQ(int10(0x0f00, 0, 0, 0).bx >> 8, p);
+			CHECK_EQ(int10(0x0300, (uint16_t)(p << 8), 0, 0).dx, 0x0101 * (p + 1));
+		}
+		CHECK_EQ(planes_diffs(m, "pages"), 0);
+	}
+}
+
+// AH=10h: the attribute controller's palette, the border, the DAC and its
+// pages, set and read back, by the call and in the registers.
+static void test_ega_palette(void) {
+	start_caller();
+	uint8_t *data = pc_ram_at(CALL_DATA);
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		ega_set(m);
+		const uint8_t two = attr_reg(2);
+		int10(0x1000, 0x2a03, 0, 0); // one register
+		CHECK_EQ(attr_reg(3), 0x2a);
+		CHECK_EQ(attr_reg(2), two);
+		CHECK_EQ(int10(0x1007, 0x0003, 0, 0).bx, 0x2a03);
+		int10(0x1001, 0x1500, 0, 0); // the border
+		CHECK_EQ(attr_reg(0x11), 0x15);
+		CHECK_EQ(int10(0x1008, 0, 0, 0).bx >> 8, 0x15);
+
+		for (unsigned c = 0; c < 17; ++c) { // all sixteen, and the border
+			data[c] = (uint8_t)(0x3f - c * 3);
+		}
+		int10(0x1002, 0, 0, CALL_DATA);
+		for (unsigned c = 0; c < 17; ++c) {
+			CHECK_EQ(attr_reg((uint8_t)(c < 16 ? c : 0x11)), 0x3f - c * 3);
+		}
+		memset(data, 0xee, 18);
+		int10(0x1009, 0, 0, CALL_DATA);
+		for (unsigned c = 0; c < 17; ++c) {
+			CHECK_EQ(data[c], 0x3f - c * 3);
+		}
+		CHECK_EQ(data[17], 0xee);
+
+		int10(0x1003, 0x0001, 0, 0); // blink, or bright backgrounds
+		CHECK_EQ(attr_reg(0x10), 0x09);
+		int10(0x1003, 0x0000, 0, 0);
+		CHECK_EQ(attr_reg(0x10), 0x01);
+
+		const uint32_t next = dac_reg(0x15);
+		int10(0x1010, 0x0014, 0x2b0c, 0x3f00); // a DAC register: DH, CH, CL
+		CHECK_EQ(dac_reg(0x14), 0x3f2b0c);
+		CHECK_EQ(dac_reg(0x15), next);
+		const regs_t r = int10(0x1015, 0x0014, 0, 0);
+		CHECK_EQ(r.dx >> 8, 0x3f);
+		CHECK_EQ(r.cx, 0x2b0c);
+		for (unsigned c = 0; c < 12; ++c) { // four of them
+			data[c] = (uint8_t)(c * 5);
+		}
+		int10(0x1012, 0x0080, 4, CALL_DATA);
+		CHECK_EQ(dac_reg(0x80), 0x00050a);
+		CHECK_EQ(dac_reg(0x83), 0x2d3237);
+		memset(data, 0xee, 13);
+		int10(0x1017, 0x0080, 4, CALL_DATA);
+		for (unsigned c = 0; c < 12; ++c) {
+			CHECK_EQ(data[c], c * 5);
+		}
+		CHECK_EQ(data[12], 0xee);
+
+		int10(0x1013, 0x0201, 0, 0); // four pages of 64: the third
+		CHECK_EQ(attr_reg(0x14), 0x08);
+		CHECK_EQ(int10(0x101a, 0, 0, 0).bx, 0x0200);
+		int10(0x1013, 0x0100, 0, 0); // sixteen pages of 16
+		CHECK_EQ(attr_reg(0x10), 0x81);
+		int10(0x1013, 0x0b01, 0, 0);
+		CHECK_EQ(attr_reg(0x14), 0x0b);
+		CHECK_EQ(int10(0x101a, 0, 0, 0).bx, 0x0b01);
+
+		int10(0x1018, 0x000f, 0, 0); // the DAC's mask
+		CHECK_EQ(pc_vga_read(0x3c6), 0x0f);
+		CHECK_EQ(int10(0x1019, 0, 0, 0).bx & 0xff, 0x0f);
+
+		int10(0x1010, 0x0020, 0x0000, 0x3f00); // red, and its gray: 30 percent
+		int10(0x101b, 0x0020, 1, 0);
+		CHECK_EQ(dac_reg(0x20), 0x131313);
+		CHECK_EQ(dac_reg(0x14), 0x3f2b0c);
+
+		// The next mode set puts all of it back.
+		int10(m->mode, 0, 0, 0);
+		CHECK_EQ(pc_vga_read(0x3c6), 0xff);
+		CHECK_EQ(attr_reg(0x10), 0x01);
+		CHECK_EQ(attr_reg(0x11), 0);
+		CHECK_EQ(attr_reg(0x14), 0);
+		for (unsigned c = 0; c < 16; ++c) {
+			CHECK_EQ(dac_reg(attr_reg((uint8_t)c)), ega_color(c));
+		}
+	}
+}
+
 // Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
 // triple-faults; either way the machine starts again (it once aborted).
 static void test_ctrl_alt_del(void) {
@@ -581,6 +1077,12 @@ int main(void) {
 	RUN(test_cga_palette);
 	RUN(test_cga_start);
 	RUN(test_cga_pixel);
+	RUN(test_ega_modes);
+	RUN(test_ega_pixels);
+	RUN(test_ega_text);
+	RUN(test_ega_scroll);
+	RUN(test_ega_pages);
+	RUN(test_ega_palette);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
 	RUN(test_freedos);
