@@ -303,8 +303,9 @@ add_test(NAME harness_start_update COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/har
   ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 # Its Line tab (bd o62.8.4): the RS-232 port and the printer.
 add_test(NAME harness_trs80_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-line.txt ${CMAKE_BINARY_DIR}/harness-out)
-# letni-pc's ROMs from the firmware onto the card (bd adn.19).
-foreach(_t install update)
+# letni-pc's ROMs from the firmware onto the card (bd adn.19), and its own
+# settings (bd adn.28).
+foreach(_t install update settings)
   add_test(NAME harness_pc_${_t} COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/letni-pc-${_t}.txt
     ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 endforeach()

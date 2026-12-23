@@ -1,0 +1,33 @@
+# letni-pc's own setting (bd adn.28): the mouse's speed on set-up's Machine
+# tab, saved in the store's X86 section and there again after a restart. No
+# ROMs on the card, so the PC, slow to run here, never starts.
+machine letni-pc
+mode 800x600
+card
+
+# A new board: set-up first, its defaults
+key return
+key b
+expect "letni-pc set-up"
+key tab 4
+expect "The PC"
+expect "Mouse speed              [1/2]"
+key left 2
+expect "Mouse speed              [1/4]"
+key f10
+absent "letni-pc set-up"
+
+# Kept, and there again after a restart from the Exit tab
+key b
+expect "letni-pc set-up"
+key tab 4
+expect "Mouse speed              [1/4]"
+key shift+tab 5
+key down 3
+key return
+run 100
+expect "The machine starts in"
+key b
+expect "letni-pc set-up"
+key tab 4
+expect "Mouse speed              [1/4]"

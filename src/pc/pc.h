@@ -82,6 +82,10 @@ void pc_key(void *ctx, const key_event_t *ev);
 // while the guest has not turned the mouse on.
 void pc_mouse(void *ctx, const mouse_event_t *ev);
 
+// How far a USB mouse's motion moves the PC's, in eighths (8, as at the
+// start: as far); what is left over goes with the next.
+void pc_mouse_speed(unsigned eighths);
+
 // The picture (text and graphics) for an output of w x h pixels, centered in
 // the lines above the bottom ones (left for a status line; used too if the
 // text does not fit otherwise): the guest's VGA, its planes and its fonts.

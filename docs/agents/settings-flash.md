@@ -184,7 +184,7 @@ At the top level, the body holds only lists:
 
 Machine tags (`machine_tag.h`, 1 to 3FFEh): `0001` Z80_CPM (the terminal
 firmware: the terminal and the CP/M machine), `0002` TRS80_M4, `0003`
-KEYVIEW, `0004` GFXTEST, `0005` X86 (reserved). So Z80_CPM's section is
+KEYVIEW, `0004` GFXTEST, `0005` X86 (letni-pc). So Z80_CPM's section is
 tagged `C001`, the TRS-80's `C002`.
 
 Inside a section, a field's tag is its key, `0001`-`7FFF`, never reused or

@@ -8,6 +8,7 @@
 #include "bios_widgets.h"
 #include "dvt_macros.h"
 #include "letnipc_install.h"
+#include "machine_tag.h"
 #include "pc.h"
 #include "romslots.h"
 #include "w_storage.h"
@@ -87,6 +88,7 @@ static void reset(void) {
 }
 
 void letnipc_start(uint64_t (*clock_us)(void), uint32_t (*wall_secs)(void)) {
+	pc_mouse_speed(letnipc_settings.mouse_speed);
 	config.clock_us = clock_us;
 	config.wall_secs = wall_secs;
 	config.cpu_gen = 3; // the 386, the CPU the SingleStepTests check (bd adn.13)
@@ -123,17 +125,37 @@ const shell_machine_t letnipc_machine = {
 };
 
 // ---- its set-up: the platform's widgets, the Storage tab for its drive
-// and ROMs, its reset and cold boot on the Machine tab. No settings of its
-// own yet, so no section of its own either.
+// and ROMs, and the Machine tab: the mouse's speed, kept in the settings
+// store's X86 section, its reset and cold boot.
+
+letnipc_settings_t letnipc_settings;
+static letnipc_settings_t opened;
 
 enum { ACTION_RESET, ACTION_COLD_BOOT };
 
+static const bios_choice_t mouse_speeds = {8, {1, 2, 3, 4, 6, 8, 12, 16},
+	{"1/8", "1/4", "3/8", "1/2", "3/4", "1", "1 1/2", "2"}};
+
 static const bios_field_t machine_fields[] = {
+	{.kind = BIOS_FIELD_CHOICE, .name = "Mouse speed", .offset = BIOS_AT(letnipc_settings_t, mouse_speed),
+		.key = LETNIPC_KEY_MOUSE_SPEED, .flags = BIOS_LIVE, .choice = &mouse_speeds,
+		.help = "How far the PC's mouse moves for the USB one's motion. Today's mice are finer than those "
+			"DOS and Windows 3 were made for: a lower speed makes up for it."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Reset the machine", .id = ACTION_RESET,
 		.help = "As its reset button, when set-up closes: the memory stays."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Cold boot", .id = ACTION_COLD_BOOT,
 		.help = "As from power-on, its ROMs loaded again, when set-up closes."},
 };
+
+static void machine_defaults(void *work) {
+	*(letnipc_settings_t *)work = (letnipc_settings_t){.mouse_speed = 4};
+}
+
+static void machine_apply(bios_t *b, const bios_widget_t *w) {
+	(void)b;
+	(void)w;
+	pc_mouse_speed(letnipc_settings.mouse_speed);
+}
 
 static void machine_action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 	(void)w;
@@ -146,6 +168,12 @@ static const bios_widget_t machine_widget = {
 	.title = "The PC",
 	.tab = BIOS_TAB_MACHINE,
 	.pane = {.fields = machine_fields, .n = COUNT(machine_fields)},
+	.section = SETTINGS_SECTION_MACHINE(MACHINE_TAG_X86),
+	.work = &letnipc_settings,
+	.opened = &opened,
+	.size = sizeof letnipc_settings,
+	.defaults = machine_defaults,
+	.apply = machine_apply,
 	.action = machine_action,
 };
 
@@ -161,4 +189,5 @@ const bios_config_t letnipc_bios = {
 	.n = COUNT(widgets),
 	.save = bios_store_bound_save,
 	.clear_all = true,
+	.machine = MACHINE_TAG_X86,
 };

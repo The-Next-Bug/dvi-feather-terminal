@@ -1568,6 +1568,27 @@ static void test_mouse_packets(void) {
 	run_ms(100);
 	CHECK_EQ(seen(0x4fe), 2);
 
+	// Slower and faster (set-up's Mouse speed), nothing lost to rounding.
+	const int at_x = seen(0x4f8), at_y = seen(0x4fa);
+	pc_mouse_speed(1);
+	for (int i = 0; i < 80; ++i) {
+		mouse(1, -3, 0, 0);
+	}
+	run_ms(100);
+	CHECK_EQ(seen(0x4f8) - at_x, 10);
+	CHECK_EQ(seen(0x4fa) - at_y, 30);
+	pc_mouse_speed(12);
+	for (int i = 0; i < 20; ++i) {
+		mouse(i & 1 ? 0 : -1, 1, 0, 0);
+	}
+	run_ms(100);
+	CHECK_EQ(seen(0x4f8) - at_x, 10 - 15);
+	CHECK_EQ(seen(0x4fa) - at_y, 30 - 30);
+	pc_mouse_speed(8);
+	mouse(5, 0, 0, 0);
+	run_ms(100);
+	CHECK_EQ(seen(0x4f8), at_x);
+
 	// Keys while a packet is being read, more or less far into it: neither
 	// takes the other's bytes. After 30 ms at rest a packet goes at once.
 	for (int i = 0; i < 100; ++i) {

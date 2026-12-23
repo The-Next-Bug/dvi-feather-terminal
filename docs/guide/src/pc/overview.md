@@ -37,8 +37,8 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
   change, and mode 05h has mode 04h's colors, not a CGA's cyan, red and
   white, as on a real VGA. The 16-color modes
   of EGA (320x200, 640x200, 640x350) and VGA (640x480) are drawn too, with
-  their pages and palettes. On a 640x480 output a 640x480 picture covers the
-  status line. So are its
+  their pages and palettes. On a 640x480 output the [status
+  line](#status-line) covers the last lines of a 640x480 picture. So are its
   256-color modes: 13h (320x200), and what programs make of it through the
   registers, known as mode X (320x240, 360x480 and others). Split screens
   and smooth panning are not there yet.
@@ -62,12 +62,14 @@ blanked screen.
 
 - **DOS** needs a mouse driver. FreeDOS's is CuteMouse, `CTMOUSE.EXE`
   (package `CTMOUSE` on its installation disk): run `CTMOUSE`, or put it in
-  `AUTOEXEC.BAT`. It says `Installed at PS/2 port`. If the pointer is too
-  fast, as with many USB mice, `CTMOUSE /R11` makes it slower: the two
-  digits are the speed across and down, 1 to 9.
+  `AUTOEXEC.BAT`. It says `Installed at PS/2 port`.
 - **Windows 3.1** has a driver of its own and needs none in DOS: in
   Windows Setup choose `Microsoft, or IBM PS/2` as the mouse. Its Control
-  Panel sets the speed. This has not been tried on a board yet.
+  Panel sets the speed too, but its slowest is still fast for many USB mice.
+
+If the pointer is too fast or too slow, set-up's **Machine** tab has the
+**Mouse speed**, from 1/8 to 2 (1/2 unless you change it). It works at once;
+F10 keeps it.
 
 ## The card
 
@@ -108,7 +110,8 @@ leave the installer, or install FreeDOS onto a second, larger image on a
 PC and use that as C:.
 
 Set-up's Storage tab gives C: another image and picks other ROM files.
-Its Machine tab resets the machine or boots it cold. Hold
+Its Machine tab has the [mouse's speed](#the-mouse), and resets the machine
+or boots it cold. Hold
 Ctrl+Alt+Del for 2 seconds to open set-up. The PC sees the keys too, as it
 does a short press: DOS restarts once set-up closes.
 
@@ -121,3 +124,7 @@ For example `POST 00  1.90 MIPS  7936 KB  core 1 50%  late 0  stack 2192/4096`:
   for an interrupt.
 - The guest's memory, core 1's longest line, the lines it was late for,
   and how much of core 0's stack has been used.
+
+Set-up's **Display** tab can hide it: **Status line**, `hidden`. The picture
+then has the whole screen, which at 640x480 shows the last lines of a
+640x480 picture.

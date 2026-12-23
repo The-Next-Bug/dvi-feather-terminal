@@ -416,11 +416,26 @@ void pc_key(void *ctx, const key_event_t *ev) {
 	}
 }
 
+static int mouse_eighths = 8;
+static int mouse_rest_x, mouse_rest_y; // eighths not yet sent
+
+void pc_mouse_speed(unsigned eighths) {
+	mouse_eighths = (int)eighths;
+	mouse_rest_x = mouse_rest_y = 0;
+}
+
+static int mouse_scaled(int delta, int *rest) {
+	const int all = delta * mouse_eighths + *rest;
+	*rest = all % 8;
+	return all / 8;
+}
+
 void pc_mouse(void *ctx, const mouse_event_t *ev) {
 	(void)ctx;
+	const int dx = mouse_scaled(ev->dx, &mouse_rest_x), dy = mouse_scaled(ev->dy, &mouse_rest_y);
 	// The buttons' bits are PS/2's too: left, right, middle, and the two an
 	// IntelliMouse Explorer has. Its wheel is positive toward the user.
-	ps2_mouse_event(mouse, ev->dx, ev->dy, -ev->wheel, ev->buttons & 0x1f);
+	ps2_mouse_event(mouse, dx, dy, -ev->wheel, ev->buttons & 0x1f);
 }
 
 uint8_t pc_post_code(void) {

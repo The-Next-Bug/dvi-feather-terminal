@@ -28,6 +28,14 @@ extern const drives_config_t letnipc_disks;   // for drives_init
 extern const shell_machine_t letnipc_machine; // for shell_config_t
 extern const bios_config_t letnipc_bios;      // its set-up
 
+// Its own settings, on set-up's Machine tab: the settings store's X86
+// section. Keys are never reused.
+typedef struct {
+	uint8_t mouse_speed; // pc_mouse_speed's eighths
+} letnipc_settings_t;
+#define LETNIPC_KEY_MOUSE_SPEED 0x01
+extern letnipc_settings_t letnipc_settings; // in use
+
 // The memory, before drives_init's users and shell_init: ram_size bytes
 // (a multiple of 64 KB, 1 MB at least) of guest RAM and the ROM space's
 // LETNIPC_ROM_SPACE (romslots load there). The PSRAM on the boards.
