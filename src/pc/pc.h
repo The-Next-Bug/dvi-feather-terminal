@@ -32,7 +32,7 @@
 #define PC_RAM_MAX 0x1000000u // 16 MB, what the CMOS tells below 16 MB and above it is not needed yet
 #define PC_IDE_DRIVES 2      // the primary channel's master and slave
 #define PC_COLS 80
-#define PC_ROWS 50           // the text rows shown at most (80 x 50)
+#define PC_ROWS 60           // the text rows shown at most (8 lines each in 640x480)
 
 typedef struct {
 	uint8_t *ram;      // the guest's memory

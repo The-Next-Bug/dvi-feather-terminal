@@ -26,7 +26,7 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 - **Memory**: all of the PSRAM the ROMs leave, in 64 KB steps (about 7.7 MB
   on an 8 MB chip).
 - **The screen**: an emulated VGA. Text modes (80x25, 80x28, 80x43,
-  80x50, 40 columns) are drawn as a VGA draws them, from its memory, in
+  80x50, 80x60, 40 columns) are drawn as a VGA draws them, from its memory, in
   the VGA BIOS's fonts or the ones a program loads (up to 16 lines tall),
   with the colors, the palette, blink and the cursor. On a 640-pixel-wide
   output the characters are 8 pixels wide, not 9. CGA's
@@ -34,7 +34,9 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
   shows them: 640x400 on the output, their palettes set through the BIOS
   (`INT 10h`) or the VGA's registers. A VGA has no CGA registers (ports
   3D8h and 3D9h), so a program that writes them directly gets no color
-  change, as on a real VGA. EGA's and VGA's own graphics modes are not
+  change, and mode 05h has mode 04h's colors, not a CGA's cyan, red and
+  white, as on a real VGA. Split screens and smooth panning are not there
+  yet. EGA's and VGA's own graphics modes are not
   there yet: the screen is black in them.
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
@@ -57,14 +59,15 @@ The machine's files are in `/LETNIPC` on the card:
 | `FREEDOS.IMG` | The disk C: starts with |
 | `BENCH.IMG` | A CPU benchmark: pick it as C: in set-up's Storage tab |
 | `VIDTEST.IMG` | Video tests: pick it as C: the same way |
+| `DOSTEST.IMG` | Other people's video tests, on a FreeDOS disk: the same way |
 
 `scripts/pc-card.sh` makes them in `build/letni-pc-card/LETNIPC`: it builds
 SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a
 patch that keeps it to the 386's instructions, and
 takes FreeDOS 1.4's LiteUSB image out of `assets/pc/FD14-LiteUSB.zip`,
 FreeDOS's release as published (checked against its SHA-256), and builds
-the benchmark from `test/pcbench` and the video tests from
-`test/pcvideo`. Copy the `LETNIPC` folder to the card's
+the benchmark from `test/pcbench`, the video tests from
+`test/pcvideo` and the DOS tests' disk from `test/dostests`. Copy the `LETNIPC` folder to the card's
 root.
 
 `BENCH.IMG` runs the same work twice, as 16-bit real-mode code (as DOS
@@ -86,6 +89,19 @@ summary at the end lists the wrong ones. Two results are expected for now:
 - The grids of modes 0Dh, 0Eh, 10h, 11h, 12h and 13h and the palettes of
   0Dh, 0Eh, 10h, 12h and 13h are black, until EGA's and VGA's graphics are
   there. The keys work all the same.
+
+`DOSTEST.IMG` boots to a DOS prompt with
+[VGATEST](https://github.com/barotto/VGATEST) by Marco Bortolin (GPL-3.0 or
+later; its source is on the disk): type `VGATEST0`, then the letters and
+mode numbers it lists. Expected for now: its Split & Pan and Scrolling
+screens do not move smoothly or split, the text modes of 200 and 350 lines
+have 400, and the EGA and VGA modes are black.
+
+It also has Jim Leonard's
+[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (CC BY-SA
+3.0): type `CGA_COMP`. It is made for a real CGA. What it does through a
+CGA's own ports (3D8h, 3D9h) or CRTC timing does not work on a VGA, and so
+not here.
 
 The LiteUSB image boots into FreeDOS's installer. To get a DOS prompt,
 leave the installer, or install FreeDOS onto a second, larger image on a

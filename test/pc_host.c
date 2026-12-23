@@ -31,13 +31,14 @@ static const drives_config_t disks = {.dir = "/LETNIPC", .ext = "IMG", .drives =
 	.geometry = geometry, .slots = slots};
 
 uint64_t pc_now_us;
+unsigned pc_clock_step_us = 2;
 static uint8_t *ram, *bios, *vgabios;
 static uint32_t bios_size, vgabios_size;
 static FATFS fs;
 static uint8_t scratch[4096];
 
 static uint64_t clock_us(void) {
-	return pc_now_us += 2;
+	return pc_now_us += pc_clock_step_us;
 }
 
 static uint8_t *load(const char *name, uint32_t *size) {

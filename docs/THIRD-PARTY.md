@@ -58,6 +58,21 @@ unchanged as `assets/pc/FD14-LiteUSB.zip`, whose README gives where it
 came from and where its source code is; `scripts/pc-card.sh` puts its
 image on the card. It is not in the firmware.
 
+The card's `DOSTEST.IMG` (`test/dostests`, not in the firmware or a
+release ZIP) has FreeDOS's kernel and shell and
+[VGATEST](https://github.com/barotto/VGATEST) 1.5 (Marco Bortolin; parts by
+Robert C. Pendleton, public domain), GPL-3.0-or-later: `lib/vgatest` has its
+source, its license (`COPYING`) and the author's 16-bit program; the disk
+holds all three.
+
+It also has Jim Leonard's
+[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) 1.32,
+unchanged (`lib/cga_comp`), under CC BY-SA 3.0
+(<http://creativecommons.org/licenses/by-sa/3.0/>): his site's
+[notice](http://www.oldskool.org/copyright) gives that license for all his
+material there, and the program's page links to this release. The release
+itself states none; it is removed on request.
+
 ## Built-in CP/M disk images
 
 The firmware carries these disk images, compressed, which the Z80

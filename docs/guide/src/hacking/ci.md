@@ -7,7 +7,8 @@ local build. Its runners install the pinned toolchain with
 | Job | What it does |
 |---|---|
 | `disks` | the built-in CP/M disk images, once (`scripts/disks.sh`): `test` and `build` wait for it and compile its output in (`DISKIMG_DIR`) instead of each making them |
-| `test` | the host tests (JUnit report) and lint over them; installs nasm (apt) for the PC benchmark's guest |
+| `test` | the host tests, two jobs at once: `suite`, all of them (JUnit report) and lint; `alone`, each test on its own. Both use every core; nasm (apt) for the PC's guests |
+| `pc-card` | letni-pc's card (`scripts/pc-card.sh`): its ROMs, FreeDOS and the test images, as `letni-pc-card` |
 | `build` | the firmware programs for each target (a matrix of the six boards), lint; installs nasm too (apt; for x86 guest code, not used by the firmware yet); keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. keyview too (set-up's test bed); the extras (gfxtest, demobox) are not built: `PROGRAMS=gfxtest` locally |
 | `zimodem`, `zimodem-xhc3f` | the WiFi modem's firmware for the ESP-12F and the XH-C3F (`scripts/build-zimodem.sh`), with its own cached toolchain |
 | `docs` | this guide (`scripts/docs.sh`), after `build`: the [memory figures](memory.md#each-boards-figures) come from every board's build |

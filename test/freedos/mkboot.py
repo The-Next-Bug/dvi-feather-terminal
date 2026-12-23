@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 """Make letni-pc's small FreeDOS boot disk (bd adn.2) from the LiteUSB zip.
 
-Usage: mkboot.py FD14-LiteUSB.zip OUT.IMG
+Usage: mkboot.py [--autoexec FILE] FD14-LiteUSB.zip OUT.IMG [FILE[=NAME] ...]
 
 A 4 MB hard disk image: an MBR with one FAT16 partition holding only
 FreeDOS's KERNEL.SYS and COMMAND.COM, as the LiteUSB image has them, and an
-FDCONFIG.SYS and AUTOEXEC.BAT of ours, so it boots straight to the prompt
+FDCONFIG.SYS and AUTOEXEC.BAT of ours (--autoexec: that file, its lines'
+ends made DOS's) and the FILEs, in the root, as NAME or their own names, so it boots straight to the prompt
 (no installer, no date and time asked, and no wait for F5 or F8 in the
 kernel: its SkipConfigSeconds is 0). The MBR's code and the partition's
 boot sector (FreeDOS's FAT16 boot code, which finds KERNEL.SYS in the root
 and follows its clusters) are the LiteUSB image's, the boot sector's BIOS
 parameter block written for this partition. For test_pc's test_dos: the
-FreeDOS prompt and DIR, quickly enough for every test run. FreeDOS is
+FreeDOS prompt and DIR, quickly enough for every test run; and for
+test/dostests's disk. FreeDOS is
 GPL-2.0, as assets/pc/README.md says (its source is there too).
 """
 
+import argparse
+import os
 import struct
 import sys
 import zipfile
@@ -100,12 +104,24 @@ def chs(lba):
 
 
 def main():
-    if len(sys.argv) != 3:
-        sys.exit(__doc__.split("\n\n")[1])
-    lite = lite_image(sys.argv[1])
+    args = argparse.ArgumentParser(usage=__doc__.split("\n\n")[1].removeprefix("Usage: "))
+    args.add_argument("--autoexec")
+    args.add_argument("zip")
+    args.add_argument("out")
+    args.add_argument("files", nargs="*")
+    args = args.parse_args()
+    autoexec = AUTOEXEC
+    if args.autoexec:
+        with open(args.autoexec, "rb") as f:
+            autoexec = f.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    lite = lite_image(args.zip)
     found, lite_bs = fat16_files(lite, FILES_FROM_LITE)
     files = [("KERNEL.SYS", no_config_wait(found["KERNEL.SYS"])), ("COMMAND.COM", found["COMMAND.COM"]),
-             ("FDCONFIG.SYS", FDCONFIG), ("AUTOEXEC.BAT", AUTOEXEC)]
+             ("FDCONFIG.SYS", FDCONFIG), ("AUTOEXEC.BAT", autoexec)]
+    for arg in args.files:
+        path, _, name = arg.partition("=")
+        with open(path, "rb") as f:
+            files.append((name or os.path.basename(path), f.read()))
 
     # The partition: FAT16, a sector a cluster (at least 4085 clusters), up
     # to the last cylinder, which the BIOS keeps back (SeaBIOS's INT 13h
@@ -154,6 +170,10 @@ def main():
     for i, (name, body) in enumerate(files, start=1):
         base, ext = name.split(".")
         n = max(1, -(-len(body) // SECTOR))
+        if len(base) > 8 or len(ext) > 3 or name != name.upper():
+            sys.exit(f"mkboot.py: not a DOS name: {name}")
+        if cluster + n > clusters + 2:
+            sys.exit(f"mkboot.py: no room for {name}")
         for k in range(n):
             struct.pack_into("<H", fat, 2 * (cluster + k), 0xFFFF if k == n - 1 else cluster + k + 1)
         at = data + (cluster - 2) * SECTOR
@@ -167,7 +187,7 @@ def main():
     at = part + (reserved + fats * spf) * SECTOR
     disk[at : at + len(root)] = root
 
-    with open(sys.argv[2], "wb") as f:
+    with open(args.out, "wb") as f:
         f.write(disk)
 
 

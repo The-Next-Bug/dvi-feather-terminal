@@ -31,6 +31,7 @@ set(SPLIT_machine 12)
 set(SPLIT_pc 4)
 set(SPLIT_pcvideo 4)
 set(SPLIT_runner 3)
+set(SPLIT_dostests 5)
 function(unit_test name)
   set(srcs "")
   set(libs "")
@@ -125,6 +126,23 @@ add_custom_command(
   VERBATIM)
 add_custom_target(pc_video_image DEPENDS ${CMAKE_BINARY_DIR}/pcvideo/VIDTEST.IMG)
 add_dependencies(test_pcvideo pc_seabios pc_video_image)
+# Other people's DOS video tests on letni-pc (bd adn.18.10): VGATEST on a
+# FreeDOS disk, the one a person runs on a board.
+unit_test(dostests dvt_pc dvt_disks)
+target_sources(test_dostests PRIVATE pc_host.c diskio_ram.c)
+target_link_libraries(test_dostests fatfs)
+target_compile_definitions(test_dostests PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
+  PC_DOSTEST_IMG="${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG")
+file(GLOB_RECURSE _dostests_sources "${CMAKE_CURRENT_LIST_DIR}/dostests/*" "${CMAKE_CURRENT_LIST_DIR}/../lib/vgatest/*"
+  "${CMAKE_CURRENT_LIST_DIR}/../lib/cga_comp/*")
+add_custom_command(
+  OUTPUT ${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG
+  COMMAND ${CMAKE_CURRENT_LIST_DIR}/dostests/build.sh ${CMAKE_BINARY_DIR}/dostests
+  DEPENDS ${_dostests_sources} ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
+  COMMENT "Making the DOS video tests' disk (test/dostests)"
+  VERBATIM)
+add_custom_target(pc_dostest_image DEPENDS ${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG)
+add_dependencies(test_dostests pc_seabios pc_dostest_image)
 # The guest's VGA, its registers and planes (lib/tiny386/vga.c, bd adn.11).
 unit_test(vga dvt_tiny386)
 # SingleStepTests on Tiny386's core (bd adn.2): test_sst runs the committed

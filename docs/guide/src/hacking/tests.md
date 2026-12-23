@@ -50,10 +50,15 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 EXZ80ALL, CPUTEST under CP/M; about 3 minutes, optimized, no sanitizers).
 `SST_TESTS=1` also runs the [SingleStepTests](#the-singlesteptests) when
 they are cloned. `ALONE_TESTS=1` also runs every test on its own (`test/test_alone.sh`,
-some minutes; CI does): a test must not lean on what another left behind.
+some minutes; CI does; `ALONE_TESTS=only`: nothing else): a test must not lean on what another left behind.
 Inside one test program, `TEST_ONLY=mpm ./build/test/test_machine` runs the
 tests whose names contain a word (a comma list), `TEST_ONLY==test_wordstar`
 exactly one, and `TEST_LIST=1` lists them.
+
+As many tests run at once as there are cores (`JOBS=2` for fewer). The slow
+programs are several of ctest's tests each, `machine.1of12` and so on
+(`SPLIT_machine` in `test/CMakeLists.txt`): `TEST_SHARD=1/12` runs every
+12th of a program's tests from the first. So tests must not share files.
 
 ### The SingleStepTests
 
@@ -142,6 +147,13 @@ A mode that is not drawn yet must be black; its memory is checked all the
 same. Once the renderer draws it, the test says so: set its `drawn` in
 `modes[]`. A new screen goes into `screens[]` in both files, in the same
 place.
+
+`test_dostests` does the same with a program not ours: it boots
+`DOSTEST.IMG` (`test/dostests`: FreeDOS, VGATEST in `lib/vgatest`, the CGA
+Compatibility Tester in `lib/cga_comp`), types
+VGATEST's menu keys, and checks its fonts screen in all 17 text modes and
+its palettes and test cards in the graphics modes that are drawn; the CGA
+tester only up to its menu.
 
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'

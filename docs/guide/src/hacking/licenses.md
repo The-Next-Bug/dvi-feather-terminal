@@ -29,6 +29,8 @@ picosim.
 | moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
 | SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files for the card, not into the firmware) | LGPL-3.0; a submodule, its source also in the terminal's ZIP, with our patches (`src/pc/seabios/*.patch`) |
 | FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; not in the firmware) | GPL-2.0 for its kernel and FreeCOM; its packages' own licenses, in the image |
+| VGATEST 1.5 (letni-pc's test disk `DOSTEST.IMG`: `lib/vgatest`; not in the firmware) | GPL-3.0-or-later (Marco Bortolin, `lib/vgatest/COPYING`); its source is on the disk too |
+| The CGA Compatibility Tester 1.32 (the same disk: `lib/cga_comp`; not in the firmware) | CC BY-SA 3.0 (Jim Leonard), by his [site's notice](http://www.oldskool.org/copyright); the release itself states none (`docs/THIRD-PARTY.md`) |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |
 | F83 | public domain |

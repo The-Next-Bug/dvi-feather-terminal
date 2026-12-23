@@ -16,6 +16,9 @@
 #define PC_HOST_VRAM_MAX (256u * 1024u)
 
 extern uint64_t pc_now_us;
+// What each look at the clock adds to it: the more, the fewer instructions a
+// second of the machine's time has (2: some 100 million).
+extern unsigned pc_clock_step_us;
 extern uint8_t pc_vram[PC_HOST_VRAM_MAX]; // the VGA's planes: address a's byte of plane p at a * 4 + p
 extern char pc_text[PC_ROWS * (PC_COLS + 1) + 1]; // pc_run_until's last screen
 
