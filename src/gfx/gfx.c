@@ -316,8 +316,8 @@ void gfx_cells_refresh(gfx_cells_t *g) {
 					fg = bg;
 				}
 			}
-			unsigned dup = g->line_dup && ch >= 0xC0 && ch <= 0xDF;
-			*d++ = gfx_cell_word(ch, g->font_rows, bg << 4 | fg) | dup << 24;
+			bool dup = g->line_dup && ch >= 0xC0 && ch <= 0xDF;
+			*d++ = gfx_cell_word(ch, g->font_rows, bg << 4 | fg) | (dup ? GFX_CELL_DUP : 0);
 		}
 	}
 }
@@ -347,8 +347,8 @@ typedef struct {
 // A cell's pixel bits on this line: its glyph row, and with dup (a
 // constant in each caller) the ninth column carried on.
 static inline __attribute__((always_inline)) unsigned cell_bits(const cells_run_t *r, uint32_t v, bool dup) {
-	unsigned bits = r->rows[v & 0xffff] & r->gmask;
-	if (dup && v >> 24 & 1) {
+	unsigned bits = r->rows[v & (GFX_CELL_OFFSET_LIMIT - 1)] & r->gmask;
+	if (dup && v & GFX_CELL_DUP) {
 		bits |= bits >> (r->gw - 1) & 1 ? ~0u << r->gw : 0;
 	}
 	return bits;
@@ -359,7 +359,7 @@ static inline __attribute__((always_inline)) uint32_t *cells_pairs(const cells_r
 	bool dup) {
 	for (unsigned col = 0; col < r->n; ++col) {
 		uint32_t v = r->d[col];
-		uint32_t bb = r->colors[v >> 20 & 15], diff = r->colors[v >> 16 & 15] ^ bb;
+		uint32_t bb = r->colors[v >> 24], diff = r->colors[v >> 16 & 255] ^ bb;
 		w = cell_pairs(w, cell_bits(r, v, dup), bb, diff, np);
 	}
 	return w;
@@ -370,8 +370,8 @@ static inline __attribute__((always_inline)) uint32_t *cells_pairs(const cells_r
 static inline __attribute__((always_inline)) uint32_t *cells_nines(const cells_run_t *r, uint32_t *w, bool dup) {
 	for (unsigned col = 0; col + 1 < r->n; col += 2) {
 		uint32_t v = r->d[col], u = r->d[col + 1];
-		uint32_t bg0 = r->colors[v >> 20 & 15], diff0 = r->colors[v >> 16 & 15] ^ bg0;
-		uint32_t bg1 = r->colors[u >> 20 & 15], diff1 = r->colors[u >> 16 & 15] ^ bg1;
+		uint32_t bg0 = r->colors[v >> 24], diff0 = r->colors[v >> 16 & 255] ^ bg0;
+		uint32_t bg1 = r->colors[u >> 24], diff1 = r->colors[u >> 16 & 255] ^ bg1;
 		unsigned b0 = cell_bits(r, v, dup), b1 = cell_bits(r, u, dup);
 		w = cell_pairs(w, b0, bg0, diff0, 4);
 		*w++ = ((bg0 ^ (diff0 & pair_masks[b0 >> 8 & 1])) & 0xffff) |
@@ -388,7 +388,7 @@ static inline __attribute__((always_inline)) uint32_t *cells_words(const cells_r
 	unsigned words) {
 	for (unsigned col = 0; col < r->n; ++col) {
 		uint32_t v = r->d[col];
-		uint32_t bb = r->colors[v >> 20 & 15], diff = r->colors[v >> 16 & 15] ^ bb;
+		uint32_t bb = r->colors[v >> 24], diff = r->colors[v >> 16 & 255] ^ bb;
 		unsigned bits = cell_bits(r, v, false);
 #pragma GCC unroll 8
 		for (unsigned x = 0; x < cw; ++x) {
@@ -402,11 +402,20 @@ static inline __attribute__((always_inline)) uint32_t *cells_words(const cells_r
 	return w;
 }
 
+// A cell's bits as shown, bold included (the passes after the first).
+static unsigned shown_bits(const cells_run_t *r, uint32_t v, bool dup, unsigned cw) {
+	unsigned bits = cell_bits(r, v, dup);
+	if (v & GFX_CELL_BOLD) {
+		bits = (bits | bits << 1) & ((1u << cw) - 1);
+	}
+	return bits;
+}
+
 // Cell col's pixels from q with these bits, at any width and scale (the
 // slow path, and the cursor's cell drawn again).
 static uint16_t *cell_pixels(uint16_t *q, uint32_t v, unsigned bits, const cells_run_t *r, unsigned cw,
 	unsigned xs) {
-	uint16_t bb = (uint16_t)r->colors[v >> 20 & 15], ff = (uint16_t)r->colors[v >> 16 & 15];
+	uint16_t bb = (uint16_t)r->colors[v >> 24], ff = (uint16_t)r->colors[v >> 16 & 255];
 	for (unsigned x = 0; x < cw; ++x, bits >>= 1) {
 		uint16_t c = bits & 1 ? ff : bb;
 		for (unsigned s = 0; s < xs; ++s) {
@@ -430,10 +439,11 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 		return;
 	}
 	const unsigned cw = g->cell_w, xs = p->xs;
+	const unsigned drow = g->row_map ? g->row_map[trow] : trow;
 	const cells_run_t r = {
-		.d = g->decoded + trow * g->cols,
+		.d = g->decoded + drow * g->cols,
 		.rows = g->font + frow,
-		.colors = g->colors,
+		.colors = g->palette ? g->palette : g->colors,
 		.n = visible(p, g->cols, cw),
 		.gw = g->glyph_w,
 		.gmask = (1u << g->glyph_w) - 1,
@@ -462,7 +472,7 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	} else if (xs == 2) {
 		for (unsigned col = 0; col < r.n; ++col) {
 			uint32_t v = r.d[col];
-			uint32_t bb = r.colors[v >> 20 & 15], ff = r.colors[v >> 16 & 15];
+			uint32_t bb = r.colors[v >> 24], ff = r.colors[v >> 16 & 255];
 			unsigned bits = cell_bits(&r, v, dup);
 			for (unsigned x = 0; x < cw; ++x, bits >>= 1) {
 				*w++ = bits & 1 ? ff : bb;
@@ -476,6 +486,15 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 		}
 	}
 	fill(o, (unsigned)(q - o), p->out_w, p->border);
+	// Bold cells again, emboldened: only on rows that have them.
+	if (drow < 32 && g->bold_rows >> drow & 1) {
+		for (unsigned col = 0; col < r.n; ++col) {
+			uint32_t v = r.d[col];
+			if (v & GFX_CELL_BOLD) {
+				cell_pixels(o + p->x0 + col * cw * xs, v, shown_bits(&r, v, dup, cw), &r, cw, xs);
+			}
+		}
+	}
 	// Underlined cells again, all foreground: only on their line.
 	if (frow + 1u == g->underline_row) {
 		for (unsigned col = 0; col < r.n; ++col) {
@@ -488,6 +507,7 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	if (!g->cursor_hidden && (int)trow == g->cursor_row && frow >= g->cursor_top && frow <= g->cursor_bottom &&
 		g->cursor_col >= 0 && (unsigned)g->cursor_col < r.n) {
 		unsigned c = (unsigned)g->cursor_col;
-		cell_pixels(o + p->x0 + c * cw * xs, r.d[c], ~0u, &r, cw, xs);
+		uint32_t v = r.d[c];
+		cell_pixels(o + p->x0 + c * cw * xs, v, g->cursor_invert ? ~shown_bits(&r, v, dup, cw) : ~0u, &r, cw, xs);
 	}
 }

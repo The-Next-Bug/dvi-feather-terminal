@@ -28,12 +28,11 @@ whose `decoded` words core 0 makes from `screen_t`. Core 1 runs the same
 and its fast paths (8, 9, 10, 12-pixel cells at x1) are already measured.
 What gfx_cells needs for that:
 
-1. **Word layout** (all users): glyph *index* bits 0-8 (512: PC's two
-   fonts, TRS-80's 320, the shell's 256), flags 9-11 (ninth-column dup,
-   underline, bold), fg bits 16-23, bg 24-31. Core 1 then multiplies the
-   index by `font_rows` (one MUL a cell) where it now masks an offset.
-   `gfx_cell_word()` keeps its arguments; pc_vga.c, trs80_picture.c,
-   demobox and gfxtest change only where they OR in flags.
+1. **Word layout** (all users): glyph offset bits 0-12 (the largest
+   today: the PC's 512 x 16 = 8192, the TRS-80's 320 x 12, the shell's
+   256 x 24; static asserts guard them), flags 13-15 (ninth-column dup,
+   underline, bold), fg bits 16-23, bg 24-31. No multiply: core 1's
+   per-cell loops are as long as before (done, step 1).
 2. **`colors` a pointer** to doubled RGB565 words: the PC's and TRS-80's
    16 (refresh fills them, as now), the shell's video.c's
    `palette_words[256]`, swapped by core 1 at each frame. No second
@@ -48,10 +47,10 @@ What gfx_cells needs for that:
    so this runs on a few rows only. It looks unlike the terminal's
    Terminus bold face: the user's choice in adn.20.
 
-Measure before and after step 1 with gfxtest's text pages and the PC's
-status line (core 1 %): the MUL and the 8-bit fields must not cost the
-guest's text. If they do, the shell gets its own instance of the inline
-helpers instead (more SRAM code, same words).
+Step 1's object code: every per-cell loop the same length but one
+(32 to 33 instructions); gfx_cells_line 536 bytes larger (the bold
+pass). Check gfxtest's text pages and the PC's status line (core 1 %) on
+hardware all the same.
 
 ## The font, baked per output size
 
@@ -109,7 +108,7 @@ slots that blink, every 500 ms, as now.
 ## Steps (a commit each)
 
 1. gfx_cells: word layout, colors pointer, row_map, cursor_invert, bold
-   pass; users and test_gfx updated; core 1 measured (gfxtest, PC).
+   pass; users and test_gfx updated (done).
 2. textrows.c: the geometry out of raster.c, renamed.
 3. textcells.c and its tests: every screen of test_raster's kind drawn
    both ways at 640, 720, 800 and 1024, **pixel-identical but for bold

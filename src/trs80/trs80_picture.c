@@ -31,6 +31,7 @@ static const cells_t stretched_80[] = {
 };
 
 static uint16_t font[TRS80_GLYPHS * CELL_ROWS_MAX];
+_Static_assert(TRS80_GLYPHS * CELL_ROWS_MAX <= GFX_CELL_OFFSET_LIMIT, "glyph offsets fit gfx_cells' words");
 static const uint16_t *font_from; // which of them
 static uint32_t codes[256];
 static uint32_t decoded[80 * 24];

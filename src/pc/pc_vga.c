@@ -30,6 +30,7 @@
 static VGAState vga;
 // The last glyph's rows past the stride (a taller font) stay inside.
 static uint16_t font[FONT_WORDS + 32u];
+_Static_assert(FONT_WORDS <= GFX_CELL_OFFSET_LIMIT, "glyph offsets fit gfx_cells' words");
 static uint32_t decoded[PC_COLS * PC_ROWS];
 static uint16_t lut[16];
 static gfx_cells_t cells;
@@ -224,7 +225,7 @@ static void decode_cells(void) {
 			// and intensity aside) at CR14h's row; colors put it out of the
 			// cell (1Fh).
 			uint32_t ul = (at & 0x77u) == 0x01u ? GFX_CELL_UNDERLINE : 0;
-			*d++ = gfx_cell_word(glyph, glyph_stride, bg << 4 | fg) | dup << 24 | ul;
+			*d++ = gfx_cell_word(glyph, glyph_stride, bg << 4 | fg) | (dup ? GFX_CELL_DUP : 0) | ul;
 		}
 	}
 }

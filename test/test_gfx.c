@@ -458,6 +458,64 @@ static void test_cells_paths(void) {
 	}
 }
 
+// The shell's use (bd adn.20): words made by the program, not refresh;
+// colors from a 256-entry table; rows through row_map; bold cells and an
+// inverted cursor. 10-pixel cells of an 8-pixel glyph.
+static void test_cells_own_words(void) {
+	static uint32_t palette[256];
+	for (unsigned i = 0; i < 256; ++i) {
+		palette[i] = (0x200u + i) * 0x10001u;
+	}
+	static const uint8_t map[25] = {3, 0, 1, 2}; // text row 0 shows decoded row 3
+	gfx_cells_t g = text_mode();
+	g.cell_w = 10;
+	g.line_dup = false;
+	g.blink_attr = false;
+	g.palette = palette;
+	g.row_map = map;
+	gfx_place_center(&g.place, OUT_W, OUT_H, 80 * 10, 25 * 2, 1, 1);
+	g.place.border = BORDER;
+	memset(decoded, 0, sizeof decoded);
+	decoded[3 * 80 + 0] = gfx_cell_colors(0x01, 2, 200, 17);                 // pixel 0
+	decoded[3 * 80 + 1] = gfx_cell_colors(0x81, 2, 201, 18) | GFX_CELL_BOLD; // pixels 0, 7 -> 0, 1, 7, 8
+	decoded[3 * 80 + 2] = gfx_cell_colors(0x05, 2, 202, 19);                 // pixels 0, 2
+	unsigned x0 = g.place.x0, y = g.place.y0;
+	sentinel();
+	gfx_cells_line(&g, line, NULL, y);
+	CHECK(all_written());
+	CHECK_EQ(px[x0], 0x200 + 200);
+	CHECK_EQ(px[x0 + 1], 0x200 + 17);
+	// Not in bold_rows: the bold flag is not looked at.
+	CHECK_EQ(px[x0 + 10 + 1], 0x200 + 18);
+	g.bold_rows = 1u << 3;
+	sentinel();
+	gfx_cells_line(&g, line, NULL, y);
+	CHECK_EQ(px[x0 + 10 + 0], 0x200 + 201);
+	CHECK_EQ(px[x0 + 10 + 1], 0x200 + 201);
+	CHECK_EQ(px[x0 + 10 + 2], 0x200 + 18);
+	CHECK_EQ(px[x0 + 10 + 7], 0x200 + 201);
+	CHECK_EQ(px[x0 + 10 + 8], 0x200 + 201);
+	CHECK_EQ(px[x0 + 10 + 9], 0x200 + 18);
+	CHECK_EQ(px[x0 + 20 + 1], 0x200 + 19); // the next cell untouched
+	// The cursor on the bold cell, inverted: bold bits background.
+	g.cursor_row = 0;
+	g.cursor_col = 1;
+	g.cursor_top = 0;
+	g.cursor_bottom = 1;
+	g.cursor_invert = true;
+	sentinel();
+	gfx_cells_line(&g, line, NULL, y);
+	CHECK_EQ(px[x0 + 10 + 0], 0x200 + 18);
+	CHECK_EQ(px[x0 + 10 + 1], 0x200 + 18);
+	CHECK_EQ(px[x0 + 10 + 2], 0x200 + 201);
+	CHECK_EQ(px[x0 + 10 + 9], 0x200 + 201);
+	CHECK_EQ(px[x0 + 20 + 0], 0x200 + 202);
+	// Text row 1 shows decoded row 0: blank cells in color 0.
+	sentinel();
+	gfx_cells_line(&g, line, NULL, y + 2);
+	CHECK_EQ(px[x0 + 5], 0x200);
+}
+
 int main(void) {
 	RUN(test_place_center);
 	RUN(test_packed_cga_banks);
@@ -473,5 +531,6 @@ int main(void) {
 	RUN(test_cells_attributes);
 	RUN(test_cells_blink_and_cursor);
 	RUN(test_cells_char_only);
+	RUN(test_cells_own_words);
 	return tests_done();
 }
