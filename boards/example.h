@@ -136,6 +136,10 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 // QSPI data lines reach the flash and it reads back the same as in serial
 // (03h) mode, else serial. Set 0 to always stay serial.
 // #define BOARD_FLASH_QUAD 1
+// Quad reads run at up to 50 MHz. A flash rated for more (EBh, 104-133 MHz
+// on most parts) can run faster; try it on the board first. If the first
+// 1 KB reads back differently, the firmware goes back to 50 MHz.
+// #define BOARD_FLASH_QUAD_MAX_HZ 100000000u
 
 // --- PSRAM (optional) ---
 //

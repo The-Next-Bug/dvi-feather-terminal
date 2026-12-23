@@ -104,7 +104,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Everything runs from SRAM (`COPY_TO_RAM`, must stay ON): the boot XIP
   setup assumes clk_sys <= 150 MHz.
 - Cold code is the exception: `ld/section_copy_to_ram_rodata.incl` keeps
-  whole objects' .text/.rodata in flash, run through XIP at 50 MHz after
+  whole objects' .text/.rodata in flash, run through XIP at 50 MHz (frankless: 96) after
   `nvflash_retime()` (FatFs, parts of TinyUSB, set-up and the rest of src/ui,
   settings, status.c, telnet, the modem code, ...). A program's own cold
   objects go in `apps/<name>/ld/program_cold.incl`. Patterns name

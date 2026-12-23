@@ -23,6 +23,7 @@ crystal: include one of the SDK's, as the Pico DVI Sock's includes
 | `BOARD_AUDIO_I2S_{BCK,WS,DATA}_PIN`, `BOARD_AUDIO_I2S_NAME` | no | an I2S DAC for sound (WS = BCK + 1) |
 | `BOARD_SYS_KHZ` | no | the CPU clock, a multiple of 48 MHz (default 384000) |
 | `BOARD_FLASH_QUAD` | no | 0 keeps the flash in serial reads; by default quad reads once they read back the same |
+| `BOARD_FLASH_QUAD_MAX_HZ` | no | the fastest clock for quad reads, 50 MHz by default (the frankless: 100 MHz, so 96); back to 50 MHz if they read back differently |
 | `BOARD_MODEM_ESP8266`, `BOARD_MODEM_ESP32C3` (each with `_NAME`, `_FLASH_KB`), `BOARD_MODEM_{DCD,DTR,RST,BOOT}_PIN`, `BOARD_MODEM_BAUD` | no | a [WiFi modem](../platform/wifi-modem.md) on the UART: the modules it takes, its four control lines, its fixed rate; needs CTS/RTS and `WIFI_MODEM` |
 | `BOARD_TRS80_RAM_KB` | no | the RAM of the [TRS-80](../trs80/overview.md), 128 KB (the default) or 64 |
 

@@ -241,7 +241,7 @@ static const char *const sock_rows[] = {
 static const char *const frankless_rows[] = {
 	"Board", "frankless (simulated)",
 	"CPU", "RP2350B at 384 MHz",
-	"Flash", "16 MB, quad reads 50 MHz",
+	"Flash", "16 MB, quad reads 96 MHz",
 	"PSRAM", "8192 KB",
 	"Video", "1024x600 at 60 Hz, 132 columns of 7x12",
 	NULL,

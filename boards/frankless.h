@@ -33,7 +33,9 @@ pico_board_cmake_set(WIFI_MODEM, 1)
 
 #define PICO_RP2350A 1
 
-// W25Q128JV.
+// W25Q128JV: EBh reads to 133 MHz; 96 (clk_sys / 4) tried on the board (bd
+// adn.5.6).
+#define BOARD_FLASH_QUAD_MAX_HZ 100000000u
 #define PICO_BOOT_STAGE2_CHOOSE_W25Q080 1
 #ifndef PICO_FLASH_SPI_CLKDIV
 #define PICO_FLASH_SPI_CLKDIV 2
