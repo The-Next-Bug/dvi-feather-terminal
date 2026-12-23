@@ -54,6 +54,22 @@ static inline __attribute__((always_inline)) uint32_t pixel_pair(const vga_cell_
 	return c->bb ^ ((c->bb ^ c->ff) & msb_pairs[c->bits >> shift & 3u]);
 }
 
+// Cells doubled across (40 columns: xs 2), cw pixels each (a constant in
+// each caller): a pixel is a whole word.
+static inline __attribute__((always_inline)) uint32_t *doubled_cells(const vga_run_t *r, uint32_t *w, unsigned n,
+	unsigned cw) {
+	for (unsigned col = 0; col < n; ++col) {
+		const vga_cell_t c = cell_at(r, col);
+		const uint32_t diff = c.ff ^ c.bb;
+#pragma GCC unroll 9
+		for (unsigned x = 0; x < cw; ++x) {
+			w[x] = c.bb ^ (diff & (0u - (c.bits >> (8u - x) & 1u)));
+		}
+		w += cw;
+	}
+	return w;
+}
+
 void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	const gfx_vga_text_t *g = ctx;
 	const gfx_place_t *p = &g->place;
@@ -115,8 +131,12 @@ void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y
 			w += 9;
 		}
 		q = (uint16_t *)(void *)w;
+	} else if (xs == 2 && cw == 9) {
+		q = (uint16_t *)(void *)doubled_cells(&r, (uint32_t *)(void *)q, n, 9);
+	} else if (xs == 2 && cw == 8) {
+		q = (uint16_t *)(void *)doubled_cells(&r, (uint32_t *)(void *)q, n, 8);
 	} else {
-		// 40 columns (xs 2) and odd cases: a pixel at a time.
+		// Odd cases: a pixel at a time.
 		for (unsigned col = 0; col < n; ++col) {
 			const vga_cell_t c = cell_at(&r, col);
 			for (unsigned x = 0; x < cw; ++x) {
