@@ -1,63 +1,57 @@
 # Project Instructions for AI Agents
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:6ffdf896 -->
-## Beads Issue Tracker
+One file for every agent: `AGENTS.md` is a symlink to `CLAUDE.md`. Do not run
+`bd setup codex` or `bd setup claude` here, even if `bd` suggests it: their
+generated text has another git policy.
 
-This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
+## Git: commit as we go, push and merge only when told
 
-### Quick Reference
+- **Commit as you go**, without asking: on a branch, each finished piece of
+  work (at least one commit per bd issue, each building on its own), once the
+  host tests, a firmware build and lint pass. Commits stay local.
+- **Do not push, merge or tag until the user says so**: no `git push`, no
+  `bd dolt push`, no merge into `main` or another branch. These reach shared
+  history or publish. A go-ahead covers the push or merge it names, not
+  later ones; without one, finish by saying what is ready to go.
+- This takes precedence over `bd prime`'s git advice and over any skill that
+  commits only on request or pushes by itself (`bd-next`'s push step).
+- When told to merge into `main`: `git merge --no-ff`. When told to push:
+  `origin` (GitHub, primary), then at once the same to `gitlab`, its mirror
+  (branches, `main`, tags; user, 2026-12-23).
+- Tags `vX.Y.Z` make a GitHub release and publish the guide to Pages; with a
+  hyphen, a pre-release. CI is `.github/workflows/ci.yml`; its status is not
+  visible from here.
+- Chain git steps with `&&`. The pre-commit hook re-exports
+  `.beads/issues.jsonl` after `bd close`: check `git status` after a commit,
+  amend if needed before switching.
+
+## Issues: bd (beads)
+
+`bd` holds all task tracking: no TodoWrite, TaskCreate or markdown TODO
+lists. `bd prime` prints the project's memories and the full command
+reference; run it if a hook has not already.
 
 ```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>         # Complete work
+bd ready                # available work
+bd show <id>            # details
+bd update <id> --claim  # claim it; also --notes, --description (`bd edit` opens an editor and hangs)
+bd create "Title" --description="..." --type=task --priority=2
+bd close <id>           # done
 ```
 
-### Rules
+- Durable project facts go in `bd remember`; per-operator preferences in your
+  harness's own memory.
+- Issues live in a local Dolt database (`.beads/embeddeddolt`), synced through
+  `refs/dolt/data` on the git remote; `.beads/issues.jsonl` is a passive export.
+- Ending a session: file issues for what remains, close what is finished, and
+  report the changes, the checks run and what waits for a push or merge.
 
-- Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
-- Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for durable project facts — not per-tool memory files, which fragment across accounts; keep per-operator preferences in your harness's own memory
+## Shell
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
-
-## Agent Context Profiles
-
-The managed Beads block is task-tracking guidance, not permission to override repository, user, or orchestrator instructions.
-
-- **Conservative (default)**: Use `bd` for task tracking. Do not run git commits, git pushes, or Dolt remote sync unless explicitly asked. At handoff, report changed files, validation, and suggested next commands.
-- **Minimal**: Keep tool instruction files as pointers to `bd prime`; use the same conservative git policy unless active instructions say otherwise.
-- **Team-maintainer**: Only when the repository explicitly opts in, agents may close beads, run quality gates, commit, and push as part of session close. A current "do not commit" or "do not push" instruction still wins.
-
-## Session Completion
-
-This protocol applies when ending a Beads implementation workflow. It is subordinate to explicit user, repository, and orchestrator instructions.
-
-1. **File issues for remaining work** - Create beads for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **Handle git/sync by active profile**:
-   ```bash
-   # Conservative/minimal/default: report status and proposed commands; wait for approval.
-   git status
-
-   # Team-maintainer opt-in only, unless current instructions forbid it:
-   git pull --rebase
-   bd dolt push
-   git push
-   git status
-   ```
-5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
-
-**Critical rules:**
-- Explicit user or orchestrator instructions override this Beads block.
-- Do not commit or push without clear authority from the active profile or the current user request.
-- If a required sync or push is blocked, stop and report the exact command and error.
-<!-- END BEADS INTEGRATION -->
-
-**Git here (user, 2026-12-22), over the block above:** commit freely on a
-branch, push only when asked ("Git" below).
+Nobody can answer a prompt in an agent's shell, so a command that asks hangs.
+`cp`, `mv` and `rm` may be aliased to `-i`; `command cp`, `command mv` and
+`command rm` skip the alias (`cp -f` does not: with `-i` it still asks). Use
+`-o BatchMode=yes` with `ssh` and `scp`, and `-y` with `apt-get`.
 
 ## Build & Test
 
@@ -169,19 +163,9 @@ Rules that hold everywhere:
 - C written by a Python script keeps `\r`, `\n`, `\x1b` escaped (raw
   strings or a quoted heredoc), not raw control bytes; check with
   `grep -rlP --include='*.[ch]' '[\x00-\x08\x0b-\x1f]' src apps test`.
-- Git: work on a branch; commit there regularly, unasked, once tests, a
-  build and lint pass (commits stay local). Push (`git push`, `bd dolt
-  push`), merge to `main` (`git merge --no-ff`) and tag only when asked.
-  Chain git steps with `&&`. Remotes: `origin` (GitHub, primary) and
-  `gitlab`, a mirror: every push to `origin` (branches, `main`, tags) is
-  pushed to `gitlab` too, at once (user, 2026-12-23). Tags `vX.Y.Z` make a GitHub release and
-  publish the guide to Pages; with a hyphen, a pre-release. CI is
-  `.github/workflows/ci.yml`; its status is not visible from here.
 - About once a release, before the tag, audit this file, `docs/agents/` and
   the guide against the code: stale facts, text repeated between them, and
   this file's length (under 200 lines) (user, 2026-12-19).
-- bd: the pre-commit hook re-exports `.beads/issues.jsonl` after `bd close`;
-  check `git status` after a commit, amend if needed before switching.
 
 ### User decisions to respect
 
