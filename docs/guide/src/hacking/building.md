@@ -635,7 +635,8 @@ CPMRUN=$G/cpm3/cpmrun PLM80=$G/plm80 src/machine/cpm/cpm3/dri3.py --compare /tmp
 `scripts/docs.sh` builds the guide: it builds `docgen` with the host tests
 (`docs/guide/gen/docgen.c`), which renders the screenshots with the
 firmware's own display code; runs the demo
-machine's [script](tests.md#a-machine-run-by-a-script) for its pictures; turns the
+machine's [script](tests.md#a-machine-run-by-a-script) for its pictures, and
+letni-pc's video tests for theirs (`docs/guide/gen/vidtest.txt`); turns the
 screenshots into PNGs; writes the tables from headers (`gen_tables.py`:
 the board pins, the hardware information items) and the [memory
 figures](memory.md#each-boards-figures) from the boards' builds

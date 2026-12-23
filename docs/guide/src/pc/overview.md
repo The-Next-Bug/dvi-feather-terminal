@@ -83,32 +83,8 @@ the benchmark from `test/pcbench`, the video tests from
 `test/pcvideo` and the DOS tests' disk from `test/dostests`. Copy the `LETNIPC` folder to the card's
 root.
 
-`BENCH.IMG` runs the same work twice, as 16-bit real-mode code (as DOS
-programs are) and as 32-bit protected-mode code (as DOS extenders'
-games), and shows each one's time in BIOS ticks (18.2 a second) and a
-checksum, which must be `9D6783E3` both times. The status line's MIPS
-while it runs is the CPU's speed on real work.
-
-`VIDTEST.IMG` shows what the emulated VGA does, a screen at a time. Its
-menu has eight groups: the video memory, the text pages, the character
-sets, attributes and colors of the text modes, a grid in each graphics
-mode, the color palettes, and whole screens of one color. `1` to `8` picks
-one, `A` runs them all. Each screen says what it is: `Y` if it looks
-right, `N` if not, Backspace for the one before, Esc for enough. The
-summary at the end lists the wrong ones. All should look right.
-
-`DOSTEST.IMG` boots to a DOS prompt with
-[VGATEST](https://github.com/barotto/VGATEST) by Marco Bortolin (GPL-3.0 or
-later; its source is on the disk): type `VGATEST0`, then the letters and
-mode numbers it lists. Expected for now: its Split & Pan and Scrolling
-screens do not move smoothly or split, and the text modes of 200 and 350
-lines have 400.
-
-It also has Jim Leonard's
-[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (CC BY-SA
-3.0): type `CGA_COMP`. It is made for a real CGA. What it does through a
-CGA's own ports (3D8h, 3D9h) or CRTC timing does not work on a VGA, and so
-not here.
+What `VIDTEST.IMG`, `BENCH.IMG` and `DOSTEST.IMG` show, with pictures of the
+right screens: [the test disks](test-disks.md).
 
 The LiteUSB image boots into FreeDOS's installer. To get a DOS prompt,
 leave the installer, or install FreeDOS onto a second, larger image on a
