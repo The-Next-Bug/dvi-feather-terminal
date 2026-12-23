@@ -25,7 +25,12 @@ add_subdirectory(../src src)
 
 # unit_test(<name> <sources or libraries>...): builds test_<name> from
 # test_<name>.c, the given src/ files and dvt_* libraries, and registers it
-# with CTest.
+# with CTest: as SPLIT_<name> tests (<name>.<i>of<n>, TEST_SHARD in test.h)
+# that can run at the same time, for the slow ones.
+set(SPLIT_machine 12)
+set(SPLIT_pc 4)
+set(SPLIT_pcvideo 4)
+set(SPLIT_runner 3)
 function(unit_test name)
   set(srcs "")
   set(libs "")
@@ -41,7 +46,15 @@ function(unit_test name)
   target_include_directories(test_${name} PRIVATE ${SRC})
   target_compile_options(test_${name} PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
   target_link_options(test_${name} PRIVATE -fsanitize=address,undefined)
-  add_test(NAME ${name} COMMAND test_${name})
+  if(NOT SPLIT_${name})
+    add_test(NAME ${name} COMMAND test_${name})
+    return()
+  endif()
+  set(n ${SPLIT_${name}})
+  foreach(i RANGE 1 ${n})
+    add_test(NAME ${name}.${i}of${n} COMMAND test_${name})
+    set_tests_properties(${name}.${i}of${n} PROPERTIES ENVIRONMENT "TEST_SHARD=${i}/${n}")
+  endforeach()
 endfunction()
 
 # src/board/board.h's pin checks against every boards/*.h and some mistakes.

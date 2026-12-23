@@ -29,7 +29,10 @@ Useful knobs:
 
 - `CPU_TESTS=1 scripts/test.sh` adds the Z80 exercisers (~3 min);
   `ALONE_TESTS=1` also runs every test on its own (`test/test_alone.sh`,
-  minutes; CI does). Every test must pass alone.
+  minutes; CI does, as a job of its own: `=only`). Every test must pass alone.
+- Tests run a core each (`JOBS=N`); the slow programs are split into
+  ctest's `<name>.<i>of<n>` (`SPLIT_<name>` in `test/CMakeLists.txt`,
+  `TEST_SHARD=I/N`).
 - `SST_TESTS=1 scripts/test.sh` adds the SingleStepTests on letni-pc's
   CPU against `test/sst/baseline-*.txt` (~2 min), cloned first into
   `lib/sst` by `scripts/setup-toolchain.sh sst`; after a core change that
