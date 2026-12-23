@@ -264,6 +264,10 @@ gfx_vga_t *pc_video(unsigned w, unsigned h, unsigned bottom) {
 	out_h = h;
 	out_bottom = bottom;
 	picture = (gfx_vga_t){.text = {.cursor_row = -1, .cursor_col = -1}};
+	// All border until a mode is drawn: the guest's may be one that is not
+	// (update), and core 1 needs the output's size for black lines too.
+	gfx_place_center(&picture.text.place, w, h, 0, 0, 1, 1);
+	picture.packed.place = picture.text.place;
 	update(true);
 	return &picture;
 }
