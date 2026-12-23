@@ -39,6 +39,7 @@ static screen_t screen;
 static video_guest_t guest;
 static bool running; // the machine has started
 static video_mode_t shown_mode; // the mode the machine's picture was made for
+static uint32_t covered;         // the rows the shell's boxes (set-up) take over the picture
 
 // ---- the status line
 
@@ -78,7 +79,9 @@ static void show_machine(void) {
 	shown_mode = video_mode();
 	guest = (video_guest_t){.line = gfx_cells_line,
 		.ctx = letnipc_video(video_width(), video_height(), text_row_height())};
-	video_set_text_rows(ROWS_STATUS);
+	// Set-up may still be open over it (a change of the mode, from its
+	// Display tab): its rows stay text.
+	video_set_text_rows(ROWS_STATUS | covered);
 	video_set_guest(&guest);
 	status_at = 0;
 }
@@ -90,10 +93,12 @@ static void machine_start(void) {
 }
 
 static void machine_cover(unsigned top, unsigned rows) {
-	video_set_text_rows(ROWS_STATUS | ROWS(top, rows));
+	covered = ROWS(top, rows);
+	video_set_text_rows(ROWS_STATUS | covered);
 }
 
 static void machine_uncover(void) {
+	covered = 0;
 	video_set_text_rows(ROWS_STATUS);
 }
 
