@@ -123,7 +123,10 @@ slots that blink, every 500 ms, as now.
 5. Figures: `__end__` on the frankless and both PSRAM Feathers,
    check_sram_only (core 1 roots in letni-pc's sram_check.txt: the
    renderer's line and frame), core 1 % on a full set-up screen at 1024
-   and 720, the guide's memory page. Your hardware check.
+   and 720, the guide's memory page. Your hardware check (done,
+   2026-12-23: the terminal, the TRS-80 and letni-pc look right; a mode
+   change with the PC running hid set-up behind its picture, a bug of
+   letni-pc's own since adn.5, fixed in 2f7b9c7).
 
 Then adn.5's step 3 (LETNIPC_VRAM_SIZE to 160 KB) is its own ticket.
 
