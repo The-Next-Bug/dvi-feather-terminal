@@ -9,6 +9,13 @@ The question: a stock VGA has 256 KB of video memory. What would it take
 to give letni-pc all of it, can it live in the PSRAM instead, and how does
 frank-386 do it?
 
+Since then: lever 1 is done (bd adn.20), VRAM is 188 KB (adn.5.1), and
+lever 2 took 60 KB out of SRAM (adn.22, 2026-12-23): Tiny386's rare
+instructions, protected-mode calls and interrupts and ATAPI's commands run
+from flash. With the core at -O2 (18 KB for 2% of its speed) VRAM is all
+256 KB (adn.5.6). The whole core in flash was tried: 1.5 to 1.6 times as
+slow with the flash at 96 MHz, twice at 48.
+
 ## The memory as built
 
 `lib/tiny386/vga.c` keeps the four planes interleaved: address a's byte of

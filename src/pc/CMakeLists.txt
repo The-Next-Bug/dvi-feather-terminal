@@ -19,6 +19,13 @@ dvt_compile_options(dvt_tiny386 THIRD_PARTY)
 # through packed structs, which C allows (the M33 still does them in one
 # access; i386.c's casts are undefined behavior).
 target_compile_definitions(dvt_tiny386 PRIVATE I386_SMALL_TLB I386_ALIGNED_ONLY)
+# One region for GCC's register allocator: with its default, cpu_exec1 keeps
+# the cpu pointer in r11, whose loads and stores are all 32-bit instructions
+# (BENCH 4% slower, 4 KB more SRAM); so, in r4 (bd adn.5.6). -O2, not the
+# build's -O3: 18 KB of SRAM less, 2% slower on the board.
+if(DVT_FIRMWARE)
+  set_source_files_properties(${TINY386_DIR}/i386.c PROPERTIES COMPILE_OPTIONS "-fira-region=one;-O2")
+endif()
 
 add_library(dvt_pc STATIC pc.c pc_cmos.c pc_disk.c pc_fwcfg.c pc_keys.c pc_vga.c)
 target_include_directories(dvt_pc PUBLIC ${CMAKE_CURRENT_LIST_DIR})

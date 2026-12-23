@@ -18,14 +18,14 @@ volatile bool nvflash_busy;
 // 03h reads (XIP after nvflash_retime) are rated to 50 MHz on the usual QSPI
 // parts.
 #define READ_SCK_MAX_HZ 50000000u
-// EBh quad reads (bd cpx.2) are rated to 104-133 MHz, but past ~66 MHz the
-// QMI may need its RX delay tuned: start at the 03h clock, which already
-// moves 4x the bits per clock and so speeds up the cold code in flash.
-#define QUAD_SCK_MAX_HZ 50000000u
+// EBh quad reads (bd cpx.2) are rated to 104-133 MHz: the board says how
+// fast (BOARD_FLASH_QUAD_MAX_HZ). Past this one the round trip through the
+// pads needs the QMI to sample later (its RX delay, bd adn.5.6).
+#define QUAD_SCK_PLAIN_HZ 50000000u
 // Where nvflash_retime compares an 03h read with a quad one: the image's
-// first bytes (the vector table), never all 0xFF or all 0.
+// first bytes (the vector table and code), never all 0xFF or all 0.
 #define CHECK_OFFSET 0u
-#define CHECK_WORDS 16u
+#define CHECK_WORDS 256u
 
 // Below the last sector (nvflash.h). The old layout's first sector is now
 // the second, so a record saved there is still found.
@@ -82,6 +82,31 @@ uint32_t nvflash_read_hz(void) {
 	return read_hz;
 }
 
+// A sum of the check words, read uncached, that any changed, missing or
+// swapped bit changes.
+static uint32_t __no_inline_not_in_flash_func(check_sum)(void) {
+	const volatile uint32_t *check = (const volatile uint32_t *)(XIP_NOCACHE_NOALLOC_BASE + CHECK_OFFSET);
+	uint32_t sum = 0;
+	for (unsigned i = 0; i < CHECK_WORDS; ++i) {
+		sum = (sum ^ check[i]) * 0x01000193u; // FNV-1a's step, by words
+		sum ^= sum >> 15;
+	}
+	return sum;
+}
+
+// EBh reads at clk_sys / div; whether they read what 03h did.
+static bool __no_inline_not_in_flash_func(quad_reads)(unsigned div, bool delayed, uint32_t want) {
+	rom_flash_select_xip_read_mode(BOOTROM_XIP_MODE_EBH_QUAD, (uint8_t)div);
+	if (delayed) {
+		// Half an SCK period later (in half clk_sys cycles), as the SDK
+		// does for the PSRAM.
+		hw_write_masked(&qmi_hw->m[0].timing, (div < 7 ? div : 7) << QMI_M0_TIMING_RXDELAY_LSB,
+			QMI_M0_TIMING_RXDELAY_BITS);
+		(void)qmi_hw->m[0].timing;
+	}
+	return check_sum() == want;
+}
+
 // The ROM's read mode setup may configure the QMI's second chip select too:
 // a PSRAM there (extram.h) keeps its own timing and commands.
 //
@@ -89,7 +114,7 @@ uint32_t nvflash_read_hz(void) {
 // a board without all four data lines wired, or a part without QE set,
 // reads something else, and stays at 03h. All of this runs from SRAM with
 // no flash reads but the uncached check ones, so a failed switch cannot
-// hang.
+// hang. A clock past 50 MHz that fails the check falls back to 50.
 void __no_inline_not_in_flash_func(nvflash_retime)(void) {
 	uint32_t timing = qmi_hw->m[1].timing, rfmt = qmi_hw->m[1].rfmt, rcmd = qmi_hw->m[1].rcmd;
 	uint32_t wfmt = qmi_hw->m[1].wfmt, wcmd = qmi_hw->m[1].wcmd;
@@ -97,16 +122,12 @@ void __no_inline_not_in_flash_func(nvflash_retime)(void) {
 	rom_flash_select_xip_read_mode(BOOTROM_XIP_MODE_03H_SERIAL, (uint8_t)div);
 	quad = false;
 	if (BOARD_FLASH_QUAD) {
-		const volatile uint32_t *check = (const volatile uint32_t *)(XIP_NOCACHE_NOALLOC_BASE + CHECK_OFFSET);
-		uint32_t want[CHECK_WORDS];
-		for (unsigned i = 0; i < CHECK_WORDS; ++i) {
-			want[i] = check[i];
-		}
-		unsigned qdiv = divisor(QUAD_SCK_MAX_HZ);
-		rom_flash_select_xip_read_mode(BOOTROM_XIP_MODE_EBH_QUAD, (uint8_t)qdiv);
-		quad = true;
-		for (unsigned i = 0; i < CHECK_WORDS; ++i) {
-			quad = quad && check[i] == want[i];
+		uint32_t want = check_sum();
+		unsigned qdiv = divisor(BOARD_FLASH_QUAD_MAX_HZ), plain = divisor(QUAD_SCK_PLAIN_HZ);
+		quad = quad_reads(qdiv, qdiv < plain, want);
+		if (!quad && qdiv < plain) {
+			qdiv = plain;
+			quad = quad_reads(qdiv, false, want);
 		}
 		if (quad) {
 			div = qdiv;

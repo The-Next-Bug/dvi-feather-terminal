@@ -383,11 +383,11 @@ static void test_memory_160(void) {
 	memory(160 * 1024, (const char *const[]){"160 KB good of a VGA's 256 KB.", "four planes: AA000h", "SHORT", NULL});
 }
 
-static void test_memory_188(void) { // letni-pc's (LETNIPC_VRAM_SIZE)
+static void test_memory_188(void) { // planes that are no power of two
 	memory(188 * 1024, (const char *const[]){"188 KB good of a VGA's 256 KB.", "four planes: ABC00h", "SHORT", NULL});
 }
 
-static void test_memory_256(void) {
+static void test_memory_256(void) { // letni-pc's (LETNIPC_VRAM_SIZE)
 	memory(256 * 1024, (const char *const[]){"256 KB good of a VGA's 256 KB.", "PASS: all of it.", NULL});
 }
 

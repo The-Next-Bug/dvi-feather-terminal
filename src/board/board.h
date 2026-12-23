@@ -41,6 +41,11 @@
 #ifndef BOARD_FLASH_QUAD
 #define BOARD_FLASH_QUAD 1
 #endif
+// The fastest clock for quad reads, Hz (nvflash.c, bd adn.5.6): 50 MHz
+// everywhere unless the board has been tried faster.
+#ifndef BOARD_FLASH_QUAD_MAX_HZ
+#define BOARD_FLASH_QUAD_MAX_HZ 50000000u
+#endif
 // The TRS-80's RAM (apps/trs80), in KB: the Model 4's 128, or 64, without
 // its two banks, for a board whose SRAM has other uses.
 #ifndef BOARD_TRS80_RAM_KB

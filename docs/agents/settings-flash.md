@@ -33,7 +33,8 @@ Moved from `CLAUDE.md`, which says when to read this.
 - `src/platform/nvflash.c`: raw erase/program with interrupts off per
   operation (no flash_safe_execute; core 1 is in RAM); afterwards
   `rom_flash_select_xip_read_mode` back to 03h at <= 50 MHz, then quad
-  EBh if a read-back matches. Callers silence the audio first
+  EBh if a read-back matches, at the board's `BOARD_FLASH_QUAD_MAX_HZ`
+  (50 MHz; the frankless 96, with the QMI's RX delay). Callers silence the audio first
   (`audio_silence`).
 - Firmware identity (`src/settings/firmware_id.h`, bd c0e.2): every image
   carries name, version, board; uf2.c finds it, set-up shows it and says

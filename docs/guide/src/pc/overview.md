@@ -91,10 +91,8 @@ sets, attributes and colors of the text modes, a grid in each graphics
 mode, the color palettes, and whole screens of one color. `1` to `8` picks
 one, `A` runs them all. Each screen says what it is: `Y` if it looks
 right, `N` if not, Backspace for the one before, Esc for enough. The
-summary at the end lists the wrong ones. Two results are expected for now:
+summary at the end lists the wrong ones. One result is expected for now:
 
-- The video memory is **SHORT**, 188 KB of a VGA's 256 KB, first bad
-  address `ABC00h`: the board has no more SRAM for it.
 - The grids of modes 0Dh, 0Eh, 10h, 11h, 12h and 13h and the palettes of
   0Dh, 0Eh, 10h, 12h and 13h are black, until EGA's and VGA's graphics are
   there. The keys work all the same.

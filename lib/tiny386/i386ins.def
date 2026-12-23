@@ -1,11 +1,13 @@
 // 0: X 1: R 2: W 3: RW
+// letni-pc: COLD(...) is a row of the table it stands in whose handler is
+// rare: it is in cpu_exec_cold, not in cpu_exec1 (UPSTREAM.md)
 
 #ifdef I
 I(C(0x00), EbGb, 3, ADDb)
 I(C(0x01), EvGv, 3, ADD)
 I(C(0x02), GbEb, 1, ADDb)
 I(C(0x03), GvEv, 1, ADD)
-I(C(0x04), ALIb, 0, ADDb)
+COLD(C(0x04), ALIb, 0, ADDb)
 I(C(0x05), AXIv, 0, ADD)
 I(C(0x06), _,    0, PUSH_ES)
 I(C(0x07), _,    0, POP_ES)
@@ -20,24 +22,24 @@ I(C(0x0e), _,    0, PUSH_CS)
 
 I(C(0x10), EbGb, 3, ADCb)
 I(C(0x11), EvGv, 3, ADC)
-I(C(0x12), GbEb, 1, ADCb)
+COLD(C(0x12), GbEb, 1, ADCb)
 I(C(0x13), GvEv, 1, ADC)
-I(C(0x14), ALIb, 0, ADCb)
-I(C(0x15), AXIv, 0, ADC)
+COLD(C(0x14), ALIb, 0, ADCb)
+COLD(C(0x15), AXIv, 0, ADC)
 I(C(0x16), _,    0, PUSH_SS)
 I(C(0x17), _,    0, POP_SS)
-I(C(0x18), EbGb, 3, SBBb)
+COLD(C(0x18), EbGb, 3, SBBb)
 I(C(0x19), EvGv, 3, SBB)
-I(C(0x1a), GbEb, 1, SBBb)
+COLD(C(0x1a), GbEb, 1, SBBb)
 I(C(0x1b), GvEv, 1, SBB)
-I(C(0x1c), ALIb, 0, SBBb)
+COLD(C(0x1c), ALIb, 0, SBBb)
 I(C(0x1d), AXIv, 0, SBB)
 I(C(0x1e), _,    0, PUSH_DS)
 I(C(0x1f), _,    0, POP_DS)
 
 I(C(0x20), EbGb, 3, ANDb)
 I(C(0x21), EvGv, 3, AND)
-I(C(0x22), GbEb, 1, ANDb)
+COLD(C(0x22), GbEb, 1, ANDb)
 I(C(0x23), GvEv, 1, AND)
 I(C(0x24), ALIb, 0, ANDb)
 I(C(0x25), AXIv, 0, AND)
@@ -77,8 +79,8 @@ I(C(0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f), PlusRegv, 0, POPReg)
 
 I(C(0x60), _,      0, PUSHA)
 I(C(0x61), _,      0, POPA)
-I(C(0x62), GvMa,   0, BOUND)
-I(C(0x63), PMEwGw,   0, ARPL)
+COLD(C(0x62), GvMa,   0, BOUND)
+COLD(C(0x63), PMEwGw,   0, ARPL)
 //  0x64   SEG FS
 //  0x65   SEG GS
 //  0x66   Operand Size
@@ -87,10 +89,10 @@ I(C(0x68), Iv,     0, PUSH)
 I(C(0x69), GvEvIv, 1, IMUL2)
 I(C(0x6a), Ib,     0, PUSHb)
 I(C(0x6b), GvEvIb, 1, IMUL2)
-I(C(0x6c), _,      0, INSb)
-I(C(0x6d), _,      0, INS)
-I(C(0x6e), _,      0, OUTSb)
-I(C(0x6f), _,      0, OUTS)
+COLD(C(0x6c), _,      0, INSb)
+COLD(C(0x6d), _,      0, INS)
+COLD(C(0x6e), _,      0, OUTSb)
+COLD(C(0x6f), _,      0, OUTS)
 
 I(C(0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77,
     0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d, 0x7e, 0x7f), Jb, 0, JCCb)
@@ -130,15 +132,15 @@ I(C(0xa3), OvAX,   2, MOV)
 I(C(0xa4), _,      0, MOVSb)
 I(C(0xa5), _,      0, MOVS)
 I(C(0xa6), _,      0, CMPSb)
-I(C(0xa7), _,      0, CMPS)
+COLD(C(0xa7), _,      0, CMPS)
 I(C(0xa8), ALIb,   0, TESTb)
-I(C(0xa9), AXIv,   0, TEST)
+COLD(C(0xa9), AXIv,   0, TEST)
 I(C(0xaa), _,      0, STOSb)
 I(C(0xab), _,      0, STOS)
 I(C(0xac), _,      0, LODSb)
 I(C(0xad), _,      0, LODS)
 I(C(0xae), _,      0, SCASb)
-I(C(0xaf), _,      0, SCAS)
+COLD(C(0xaf), _,      0, SCAS)
 
 I(C(0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7), PlusRegIb, 0, MOVb)
 I(C(0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf), PlusRegIv, 0, MOV)
@@ -164,20 +166,20 @@ I(C(0xcf), _,      0, IRET)
 //  0xd1   GRP2 Ev1
 //  0xd2   GRP2 EbCL
 //  0xd3   GRP2 EvCL
-I(C(0xd4), Ib,     0, AAM)
+COLD(C(0xd4), Ib,     0, AAM)
 I(C(0xd5), Ib,     0, AAD)
 I(C(0xd6), _,      0, SALC) // undocumented
 I(C(0xd7), _,      0, XLAT)
-I(C(0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf), _, 0, ESC)
+COLD(C(0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf), _, 0, ESC)
 
-I(C(0xe0), Jb,     0, LOOPNEb)
-I(C(0xe1), Jb,     0, LOOPEb)
+COLD(C(0xe0), Jb,     0, LOOPNEb)
+COLD(C(0xe1), Jb,     0, LOOPEb)
 I(C(0xe2), Jb,     0, LOOPb)
 I(C(0xe3), Jb,     0, JCXZb)
 I(C(0xe4), ALIb,   0, INb)
-I(C(0xe5), AXIb,   0, IN)
+COLD(C(0xe5), AXIb,   0, IN)
 I(C(0xe6), IbAL,   0, OUTb)
-I(C(0xe7), IbAX,   0, OUT)
+COLD(C(0xe7), IbAX,   0, OUT)
 I(C(0xe8), Av,     0, CALL)
 I(C(0xe9), Jv,     0, JMP)
 I(C(0xea), Ap,     0, JMPFAR)
@@ -207,8 +209,8 @@ I(C(0xfd), _,      0, STD)
 #ifdef I2
 //   0x00   GRP6
 //   0x01   GRP7
-I2(C(0x02), GvEw, 1, LAR)
-I2(C(0x03), GvEw, 1, LSL)
+COLD(C(0x02), GvEw, 1, LAR)
+COLD(C(0x03), GvEw, 1, LSL)
 I2(C(0x06), _, 0, CLTS)
 
 I2(C(0x20), _, 0, MOVFC) // Move control register to r32
@@ -225,26 +227,26 @@ I2(C(0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97,
 
 I2(C(0xa0), _,      0, PUSH_FS)
 I2(C(0xa1), _,      0, POP_FS)
-I2(C(0xa3), BTEvGv, 1, BT)
-I2(C(0xa4), EvGvIb, 3, SHLD)
-I2(C(0xa5), EvGvCL, 3, SHLD)
+COLD(C(0xa3), BTEvGv, 1, BT)
+COLD(C(0xa4), EvGvIb, 3, SHLD)
+COLD(C(0xa5), EvGvCL, 3, SHLD)
 I2(C(0xa8), _,      0, PUSH_GS)
 I2(C(0xa9), _,      0, POP_GS)
-I2(C(0xab), BTEvGv, 3, BTS)
-I2(C(0xac), EvGvIb, 3, SHRD)
-I2(C(0xad), EvGvCL, 3, SHRD)
+COLD(C(0xab), BTEvGv, 3, BTS)
+COLD(C(0xac), EvGvIb, 3, SHRD)
+COLD(C(0xad), EvGvCL, 3, SHRD)
 I2(C(0xaf), GvEv,   1, IMUL2)
 
-I2(C(0xb2), GvMp,   1, LSS)
-I2(C(0xb3), BTEvGv, 3, BTR)
-I2(C(0xb4), GvMp,   1, LFS)
+COLD(C(0xb2), GvMp,   1, LSS)
+COLD(C(0xb3), BTEvGv, 3, BTR)
+COLD(C(0xb4), GvMp,   1, LFS)
 I2(C(0xb5), GvMp,   1, LGS)
 I2(C(0xb6), GvEb,   1, MOVZX)
 I2(C(0xb7), GvEw,   1, MOVZX)
 //   0xba   GRP8
-I2(C(0xbb), BTEvGv, 3, BTC)
-I2(C(0xbc), GvEv,   1, BSF)
-I2(C(0xbd), GvEv,   1, BSR)
+COLD(C(0xbb), BTEvGv, 3, BTC)
+COLD(C(0xbc), GvEv,   1, BSF)
+COLD(C(0xbd), GvEv,   1, BSR)
 I2(C(0xbe), GvEb,   1, MOVSX)
 I2(C(0xbf), GvEw,   1, MOVSX)
 #endif
@@ -252,19 +254,19 @@ I2(C(0xbf), GvEw,   1, MOVSX)
 #ifdef IG1b
 IG1b(C(0x00), EbIb, 3, ADDb)
 IG1b(C(0x01), EbIb, 3, ORb)
-IG1b(C(0x02), EbIb, 3, ADCb)
-IG1b(C(0x03), EbIb, 3, SBBb)
+COLD(C(0x02), EbIb, 3, ADCb)
+COLD(C(0x03), EbIb, 3, SBBb)
 IG1b(C(0x04), EbIb, 3, ANDb)
 IG1b(C(0x05), EbIb, 3, SUBb)
-IG1b(C(0x06), EbIb, 3, XORb)
+COLD(C(0x06), EbIb, 3, XORb)
 IG1b(C(0x07), EbIb, 1, CMPb)
 #endif
 
 #ifdef IG1v
 IG1v(C(0x00), EvIv, 3, ADD)
 IG1v(C(0x01), EvIv, 3, OR)
-IG1v(C(0x02), EvIv, 3, ADC)
-IG1v(C(0x03), EvIv, 3, SBB)
+COLD(C(0x02), EvIv, 3, ADC)
+COLD(C(0x03), EvIv, 3, SBB)
 IG1v(C(0x04), EvIv, 3, AND)
 IG1v(C(0x05), EvIv, 3, SUB)
 IG1v(C(0x06), EvIv, 3, XOR)
@@ -278,53 +280,53 @@ IG1vIb(C(0x02), EvIb, 3, ADC)
 IG1vIb(C(0x03), EvIb, 3, SBB)
 IG1vIb(C(0x04), EvIb, 3, AND)
 IG1vIb(C(0x05), EvIb, 3, SUB)
-IG1vIb(C(0x06), EvIb, 3, XOR)
+COLD(C(0x06), EvIb, 3, XOR)
 IG1vIb(C(0x07), EvIb, 1, CMP)
 #endif
 
 #ifdef IG2b
-IG2b(C(0x00), EbIb, 3, ROLb)
-IG2b(C(0x01), EbIb, 3, RORb)
-IG2b(C(0x02), EbIb, 3, RCLb)
-IG2b(C(0x03), EbIb, 3, RCRb)
-IG2b(C(0x04, 0x06), EbIb, 3, SHLb)
-IG2b(C(0x05), EbIb, 3, SHRb)
-IG2b(C(0x07), EbIb, 3, SARb)
+COLD(C(0x00), EbIb, 3, ROLb)
+COLD(C(0x01), EbIb, 3, RORb)
+COLD(C(0x02), EbIb, 3, RCLb)
+COLD(C(0x03), EbIb, 3, RCRb)
+COLD(C(0x04, 0x06), EbIb, 3, SHLb)
+COLD(C(0x05), EbIb, 3, SHRb)
+COLD(C(0x07), EbIb, 3, SARb)
 #endif
 
 #ifdef IG2b1
-IG2b1(C(0x00), Eb1, 3, ROLb)
+COLD(C(0x00), Eb1, 3, ROLb)
 IG2b1(C(0x01), Eb1, 3, RORb)
-IG2b1(C(0x02), Eb1, 3, RCLb)
-IG2b1(C(0x03), Eb1, 3, RCRb)
+COLD(C(0x02), Eb1, 3, RCLb)
+COLD(C(0x03), Eb1, 3, RCRb)
 IG2b1(C(0x04, 0x06), Eb1, 3, SHLb)
 IG2b1(C(0x05), Eb1, 3, SHRb)
-IG2b1(C(0x07), Eb1, 3, SARb)
+COLD(C(0x07), Eb1, 3, SARb)
 #endif
 
 #ifdef IG2bC
-IG2bC(C(0x00), EbCL, 3, ROLb)
-IG2bC(C(0x01), EbCL, 3, RORb)
-IG2bC(C(0x02), EbCL, 3, RCLb)
-IG2bC(C(0x03), EbCL, 3, RCRb)
-IG2bC(C(0x04, 0x06), EbCL, 3, SHLb)
-IG2bC(C(0x05), EbCL, 3, SHRb)
-IG2bC(C(0x07), EbCL, 3, SARb)
+COLD(C(0x00), EbCL, 3, ROLb)
+COLD(C(0x01), EbCL, 3, RORb)
+COLD(C(0x02), EbCL, 3, RCLb)
+COLD(C(0x03), EbCL, 3, RCRb)
+COLD(C(0x04, 0x06), EbCL, 3, SHLb)
+COLD(C(0x05), EbCL, 3, SHRb)
+COLD(C(0x07), EbCL, 3, SARb)
 #endif
 
 #ifdef IG2v
-IG2v(C(0x00), EvIb, 3, ROL)
-IG2v(C(0x01), EvIb, 3, ROR)
-IG2v(C(0x02), EvIb, 3, RCL)
-IG2v(C(0x03), EvIb, 3, RCR)
+COLD(C(0x00), EvIb, 3, ROL)
+COLD(C(0x01), EvIb, 3, ROR)
+COLD(C(0x02), EvIb, 3, RCL)
+COLD(C(0x03), EvIb, 3, RCR)
 IG2v(C(0x04, 0x06), EvIb, 3, SHL)
 IG2v(C(0x05), EvIb, 3, SHR)
 IG2v(C(0x07), EvIb, 3, SAR)
 #endif
 
 #ifdef IG2v1
-IG2v1(C(0x00), Ev1, 3, ROL)
-IG2v1(C(0x01), Ev1, 3, ROR)
+COLD(C(0x00), Ev1, 3, ROL)
+COLD(C(0x01), Ev1, 3, ROR)
 IG2v1(C(0x02), Ev1, 3, RCL)
 IG2v1(C(0x03), Ev1, 3, RCR)
 IG2v1(C(0x04, 0x06), Ev1, 3, SHL)
@@ -333,10 +335,10 @@ IG2v1(C(0x07), Ev1, 3, SAR)
 #endif
 
 #ifdef IG2vC
-IG2vC(C(0x00), EvCL, 3, ROL)
-IG2vC(C(0x01), EvCL, 3, ROR)
-IG2vC(C(0x02), EvCL, 3, RCL)
-IG2vC(C(0x03), EvCL, 3, RCR)
+COLD(C(0x00), EvCL, 3, ROL)
+COLD(C(0x01), EvCL, 3, ROR)
+COLD(C(0x02), EvCL, 3, RCL)
+COLD(C(0x03), EvCL, 3, RCR)
 IG2vC(C(0x04, 0x06), EvCL, 3, SHL)
 IG2vC(C(0x05), EvCL, 3, SHR)
 IG2vC(C(0x07), EvCL, 3, SAR)
@@ -345,11 +347,11 @@ IG2vC(C(0x07), EvCL, 3, SAR)
 #ifdef IG3b
 IG3b(C(0x00, 0x01), EbIb, 1, TESTb)
 IG3b(C(0x02), Eb, 3, NOTb)
-IG3b(C(0x03), Eb, 3, NEGb)
+COLD(C(0x03), Eb, 3, NEGb)
 IG3b(C(0x04), Eb, 1, MULb)
-IG3b(C(0x05), Eb, 1, IMULb)
-IG3b(C(0x06), Eb, 1, DIVb)
-IG3b(C(0x07), Eb, 1, IDIVb)
+COLD(C(0x05), Eb, 1, IMULb)
+COLD(C(0x06), Eb, 1, DIVb)
+COLD(C(0x07), Eb, 1, IDIVb)
 #endif
 
 #ifdef IG3v
@@ -378,70 +380,70 @@ IG5(C(0x06), Ev, 1, PUSH)
 #endif
 
 #ifdef IG6
-IG6(C(0x00), Ew, 2, SLDT)
-IG6(C(0x01), Ew, 2, STR)
-IG6(C(0x02), Ew, 1, LLDT)
-IG6(C(0x03), Ew, 1, LTR)
-IG6(C(0x04), Ew, 1, VERR)
-IG6(C(0x05), Ew, 1, VERW)
+COLD(C(0x00), Ew, 2, SLDT)
+COLD(C(0x01), Ew, 2, STR)
+COLD(C(0x02), Ew, 1, LLDT)
+COLD(C(0x03), Ew, 1, LTR)
+COLD(C(0x04), Ew, 1, VERR)
+COLD(C(0x05), Ew, 1, VERW)
 #endif
 
 #ifdef IG7
 IG7(C(0x00), Ms, 2, SGDT)
-IG7(C(0x01), Ms, 2, SIDT)
+COLD(C(0x01), Ms, 2, SIDT)
 IG7(C(0x02), Ms, 1, LGDT)
 IG7(C(0x03), Ms, 1, LIDT)
-IG7(C(0x04), Ew, 2, SMSW)
-IG7(C(0x06), Ew, 1, LMSW)
+COLD(C(0x04), Ew, 2, SMSW)
+COLD(C(0x06), Ew, 1, LMSW)
 #endif
 
 #ifdef IG8
-IG8(C(0x04), BTEvIb, 1, BT)
-IG8(C(0x05), BTEvIb, 3, BTS)
-IG8(C(0x06), BTEvIb, 3, BTR)
-IG8(C(0x07), BTEvIb, 3, BTC)
+COLD(C(0x04), BTEvIb, 1, BT)
+COLD(C(0x05), BTEvIb, 3, BTS)
+COLD(C(0x06), BTEvIb, 3, BTR)
+COLD(C(0x07), BTEvIb, 3, BTC)
 #endif
 
 #ifdef I2
 #ifndef BUILD_ESP32
-I2(C(0x0d, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f), G6_, 0, NOP_Ev)
+COLD(C(0x0d, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f), G6_, 0, NOP_Ev)
 #endif
 I2(C(0xff), _,       0, UD0)
 #endif
 
 //486 (not in 386 ISA); letni-pc: G4/G5/G6 raise #UD below that generation (UPSTREAM.md)
 #ifdef I2
-I2(C(0xb0), G4EbGb,  3, CMPXCHb)
-I2(C(0xb1), G4EvGv,  3, CMPXCH)
-I2(C(0xc0), G4EbGb,  3, XADDb)
-I2(C(0xc1), G4EvGv,  3, XADD)
+COLD(C(0xb0), G4EbGb,  3, CMPXCHb)
+COLD(C(0xb1), G4EvGv,  3, CMPXCH)
+COLD(C(0xc0), G4EbGb,  3, XADDb)
+COLD(C(0xc1), G4EvGv,  3, XADD)
 I2(C(0xc8, 0xc9, 0xca, 0xcb, 0xcc, 0xcd, 0xce, 0xcf), G4PlusRegv, _, BSWAP)
 I2(C(0x09), G4_,     0, WBINVD)
 #endif
 #ifdef IG7
-IG7(C(0x07), G4Ms,   0, INVLPG)
+COLD(C(0x07), G4Ms,   0, INVLPG)
 #endif
 
 //used by win98se
 #ifdef I2
-I2(C(0xa2), G4_,     0, CPUID) // CPUID
+COLD(C(0xa2), G4_,     0, CPUID) // CPUID
 #endif
 
 //used by winXP
 #ifdef IG9
-IG9(C(0x01), G5Mq,   0, CMPXCH8B)
+COLD(C(0x01), G5Mq,   0, CMPXCH8B)
 #endif
 #ifdef I2
-I2(C(0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
+COLD(C(0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
     0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f), G6GvEv, 0, CMOV)
 I2(C(0x31), G5_,     0, RDTSC)
 #endif
 
 #ifdef I2
-I2(C(0x30), G5_,     0, WRMSR)
-I2(C(0x32), G5_,     0, RDMSR)
-I2(C(0x34), G6_,     0, SYSENTER)
-I2(C(0x35), G6_,     0, SYSEXIT)
+COLD(C(0x30), G5_,     0, WRMSR)
+COLD(C(0x32), G5_,     0, RDMSR)
+COLD(C(0x34), G6_,     0, SYSENTER)
+COLD(C(0x35), G6_,     0, SYSEXIT)
 #endif
 
 #if defined(I386_ENABLE_MMX) || defined(I386_ENABLE_SSE)

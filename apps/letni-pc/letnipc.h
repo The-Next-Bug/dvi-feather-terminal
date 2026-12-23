@@ -21,7 +21,7 @@
 #define LETNIPC_ROM_BASE 0xc0000u // the ROM space: C0000h-FFFFFh
 #define LETNIPC_ROM_SPACE 0x40000u
 #define LETNIPC_UNIT_C 0x80
-#define LETNIPC_VRAM_SIZE 0x2f000u // the VGA's planes in SRAM, 188 KB (bd adn.5.1, adn.5.5)
+#define LETNIPC_VRAM_SIZE 0x40000u // the VGA's planes in SRAM, all 256 KB (bd adn.5.6)
 
 extern const drives_config_t letnipc_disks;   // for drives_init
 extern const shell_machine_t letnipc_machine; // for shell_config_t
