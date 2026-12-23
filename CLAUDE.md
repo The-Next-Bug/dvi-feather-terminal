@@ -1,7 +1,5 @@
 # Project Instructions for AI Agents
 
-This file provides instructions and context for AI coding agents working on this project.
-
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:6ffdf896 -->
 ## Beads Issue Tracker
 
@@ -107,6 +105,7 @@ load the others.
 | settings, the store, the flash map, firmware update or identity | `docs/agents/settings-flash.md` |
 | set-up (`src/bios-ui`, `src/ui`), the shell, saving settings, the host harness | `docs/agents/setup-ui.md` |
 | `src/machine`, `src/trs80`, `src/runner`, `src/disks`, ROMs, CP/M disks, PSRAM, sound | `docs/agents/machines.md` |
+| `src/pc`, `apps/letni-pc`, `lib/tiny386`, SeaBIOS | `docs/guide/src/pc/overview.md` (no `docs/agents/` file yet) |
 | `src/term`, screen/raster, keys, USB, UART, modem, telnet, printer; any hardware oddity | `docs/agents/terminal-io.md` |
 | boards and pins, build knobs, the guide's structure, packaging, SRAM headroom | `docs/agents/build-boards.md` |
 
@@ -124,9 +123,9 @@ and `experimental/*` (never run, not in CI).
 
 A VT100 serial terminal with DVI output on the RP2350 (no RP2040). A second
 mode turns the screen and keyboard into the console of a Z80 CP/M machine;
-`apps/trs80/` is a TRS-80 Model 4. Libraries are `src/<name>/`, each a static
-`dvt_<name>`; most are portable and host-tested, with no pico-sdk includes.
-Only programs (`apps/`) link SDK libraries.
+`apps/trs80/` is a TRS-80 Model 4, `apps/letni-pc/` a 386 PC (PSRAM boards,
+unreleased). Libraries are `src/<name>/` (static `dvt_<name>`), most portable
+and host-tested, with no pico-sdk includes; only `apps/` link SDK libraries.
 
 Rules that hold everywhere:
 
@@ -169,7 +168,7 @@ Rules that hold everywhere:
   ignores, as `roms/`.
 - C written by a Python script keeps `\r`, `\n`, `\x1b` escaped (raw
   strings or a quoted heredoc), not raw control bytes; check with
-  `grep -lP '[\x00-\x08\x0b-\x1f]' src/* test/*`.
+  `grep -rlP --include='*.[ch]' '[\x00-\x08\x0b-\x1f]' src apps test`.
 - Git: work on a branch; commit there regularly, unasked, once tests, a
   build and lint pass (commits stay local). Push (`git push`, `bd dolt
   push`), merge to `main` (`git merge --no-ff`) and tag only when asked.
