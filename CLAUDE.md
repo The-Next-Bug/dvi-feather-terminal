@@ -173,8 +173,9 @@ Rules that hold everywhere:
 - Git: work on a branch; commit there regularly, unasked, once tests, a
   build and lint pass (commits stay local). Push (`git push`, `bd dolt
   push`), merge to `main` (`git merge --no-ff`) and tag only when asked.
-  Chain git steps with `&&`. Remotes: `origin` (GitHub, primary), then
-  `gitlab` (a manual mirror). Tags `vX.Y.Z` make a GitHub release and
+  Chain git steps with `&&`. Remotes: `origin` (GitHub, primary) and
+  `gitlab`, a mirror: every push to `origin` (branches, `main`, tags) is
+  pushed to `gitlab` too, at once (user, 2026-12-23). Tags `vX.Y.Z` make a GitHub release and
   publish the guide to Pages; with a hyphen, a pre-release. CI is
   `.github/workflows/ci.yml`; its status is not visible from here.
 - About once a release, before the tag, audit this file, `docs/agents/` and
