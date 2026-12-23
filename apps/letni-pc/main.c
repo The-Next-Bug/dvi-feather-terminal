@@ -14,6 +14,7 @@
 
 #include "bios_board.h"
 #include "bios_store.h"
+#include "bios_widgets.h"
 #include "crash.h"
 #include "diskcard.h"
 #include "extram.h"
@@ -41,7 +42,18 @@ static screen_t screen;
 static video_guest_t guest;
 static bool running; // the machine has started
 static video_mode_t shown_mode; // the mode the machine's picture was made for
+static bool shown_status;       // and whether with the status line under it
 static uint32_t covered;         // the rows the shell's boxes (set-up) take over the picture
+
+// The status line, unless set-up's Display tab hides it: then the row is
+// the picture's.
+static bool status_wanted(void) {
+	return bios_display.status_line != 0;
+}
+
+static void show_text_rows(void) {
+	video_set_text_rows((status_wanted() ? ROWS_STATUS : 0) | covered);
+}
 
 // ---- the status line
 
@@ -49,7 +61,7 @@ static uint32_t status_at, status_last; // ms
 static uint64_t status_instructions;
 
 static void draw_status(uint32_t now) {
-	if ((int32_t)(now - status_at) < 0) {
+	if (!status_wanted() || (int32_t)(now - status_at) < 0) {
 		return;
 	}
 	status_at = now + 500;
@@ -76,14 +88,15 @@ static uint64_t clock_us(void) {
 }
 
 // The machine's picture for the video mode in use (again after set-up
-// changes the mode, which takes it off the screen).
+// changes the mode, which takes it off the screen, or the status line).
 static void show_machine(void) {
 	shown_mode = video_mode();
+	shown_status = status_wanted();
 	guest = (video_guest_t){.line = gfx_vga_line,
-		.ctx = letnipc_video(video_width(), video_height(), text_row_height())};
+		.ctx = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0)};
 	// Set-up may still be open over it (a change of the mode, from its
 	// Display tab): its rows stay text.
-	video_set_text_rows(ROWS_STATUS | covered);
+	show_text_rows();
 	video_set_guest(&guest);
 	status_at = 0;
 }
@@ -96,12 +109,12 @@ static void machine_start(void) {
 
 static void machine_cover(unsigned top, unsigned rows) {
 	covered = ROWS(top, rows);
-	video_set_text_rows(ROWS_STATUS | covered);
+	show_text_rows();
 }
 
 static void machine_uncover(void) {
 	covered = 0;
-	video_set_text_rows(ROWS_STATUS);
+	show_text_rows();
 }
 
 static shell_config_t shell = {
@@ -119,10 +132,11 @@ static shell_config_t shell = {
 
 static system_start_t start;
 
-// Set-up changed something: a new video mode took the picture off.
+// Set-up changed something: a new video mode took the picture off, or the
+// status line came or went.
 static void setup_changed(void) {
 	status_at = 0;
-	if (running && video_mode() != shown_mode) {
+	if (running && (video_mode() != shown_mode || status_wanted() != shown_status)) {
 		show_machine();
 	}
 }
