@@ -44,7 +44,7 @@ letni-pc draws the screen's rows (the status line, set-up) as character
 cells through the composer of the PC's own text, with one font for the
 display mode (`src/video/video_cells.c`), instead of the terminal's
 raster: about 20 KB where the raster takes 113, the difference left to
-the PC's video memory.
+the PC's video memory, 160 KB of SRAM (`LETNIPC_VRAM_SIZE`).
 
 ## Each board's figures
 
