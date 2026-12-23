@@ -56,6 +56,9 @@ static const pc_mode_t *mode_of(uint8_t mode) {
 
 typedef enum { RAM, PAGES, CHARSET, ATTRIBUTES, COLORS, GRID, PALETTE, RAMPS, PURITY } kind_t;
 
+// A CGA palette screen's arg: the color set, and CGA_DIM.
+enum { CGA_GREEN, CGA_CYAN, CGA_CYAN_RED, CGA_DIM = 4 };
+
 // The guest's screens[], in its order: a screen's code is its place here
 // plus one. group: the menu's number.
 typedef struct {
@@ -74,7 +77,9 @@ static const screen_t screens[] = {
 	{5, 0x01, COLORS, 0}, {5, 0x03, COLORS, 0},
 	{6, 0x04, GRID, 0}, {6, 0x05, GRID, 0}, {6, 0x06, GRID, 0}, {6, 0x0d, GRID, 0}, {6, 0x0e, GRID, 0},
 	{6, 0x0f, GRID, 0}, {6, 0x10, GRID, 0}, {6, 0x11, GRID, 0}, {6, 0x12, GRID, 0}, {6, 0x13, GRID, 0},
-	{7, 0x04, PALETTE, 1}, {7, 0x04, PALETTE, 0}, {7, 0x0d, PALETTE, 0}, {7, 0x0e, PALETTE, 0},
+	{7, 0x04, PALETTE, CGA_CYAN}, {7, 0x04, PALETTE, CGA_GREEN}, {7, 0x05, PALETTE, CGA_CYAN_RED},
+	{7, 0x04, PALETTE, CGA_CYAN | CGA_DIM}, {7, 0x04, PALETTE, CGA_GREEN | CGA_DIM},
+	{7, 0x05, PALETTE, CGA_CYAN_RED | CGA_DIM}, {7, 0x0d, PALETTE, 0}, {7, 0x0e, PALETTE, 0},
 	{7, 0x10, PALETTE, 0}, {7, 0x12, PALETTE, 0}, {7, 0x13, PALETTE, 0}, {7, 0x13, RAMPS, 0},
 	{8, 0x03, PURITY, 1}, {8, 0x03, PURITY, 2}, {8, 0x03, PURITY, 4}, {8, 0x03, PURITY, 7},
 };
@@ -131,10 +136,12 @@ static uint16_t color_of(const screen_t *s, unsigned v, bool *known) {
 	*known = true;
 	switch (s->mode) {
 	case 0x04:
-	case 0x05:
-		// Palette 1 (the default) bright cyan, magenta, white; palette 0
-		// bright green, red, yellow.
-		return v ? sixteen(8 + v * 2 + (s->kind == PALETTE && !s->arg ? 0 : 1)) : 0;
+	case 0x05: {
+		// The default in both, as on a VGA: bright cyan, magenta, white.
+		static const uint8_t sets[3][4] = {{0, 2, 4, 6}, {0, 3, 5, 7}, {0, 3, 4, 7}};
+		const unsigned set = s->kind == PALETTE ? s->arg : CGA_CYAN;
+		return v ? sixteen(sets[set & 3][v] + (set & CGA_DIM ? 0 : 8)) : 0;
+	}
 	case 0x06:
 	case 0x11:
 		return v ? 0xffff : 0;
@@ -288,8 +295,14 @@ static void check_text(const screen_t *s, const pc_mode_t *m) {
 			bad += cell(t, left + a % 16 * 2 + 1, 5 + a / 16) != ((uint8_t)"0123456789ABCDEF"[a % 16] | a << 8);
 		}
 	} else if (s->kind == PURITY) {
-		for (unsigned i = 0; i < 2000; ++i) {
-			bad += cell(t, i % 80, i / 80) != 0x1020;
+		const char *name = s->arg == 1 ? "RED" : s->arg == 2 ? "GREEN" : s->arg == 4 ? "BLUE" : "WHITE";
+		const unsigned ink = s->arg & 2 ? 0x10 : 0x1f;
+		check_cells(t, 0, 0, "The whole screen is pure", ink);
+		check_cells(t, 25, 0, name, ink);
+		check_cells(t, 0, 24, "Right?", ink);
+		for (unsigned i = 0; i < 2000; ++i) { // and the color behind it all
+			const unsigned c = cell(t, i % 80, i / 80);
+			bad += c >> 12 != 1 || (i >= 80 && i < 1920 && c != 0x1020);
 		}
 		CHECK_EQ((uint16_t)t->colors[1], rgb(s->arg & 1 ? 63 : 0, s->arg & 2 ? 63 : 0, s->arg & 4 ? 63 : 0));
 		CHECK_EQ(t->cursor_row, -1);
@@ -448,7 +461,7 @@ static void test_answers(void) {
 	if (!wait_code(CODE_SUMMARY)) {
 		return;
 	}
-	CHECK(pc_run_until("1 right, 1 wrong, 34 not judged", 2));
+	CHECK(pc_run_until("1 right, 1 wrong, 38 not judged", 2));
 	CHECK(pc_run_until("Wrong: Character sets, mode 01h", 2));
 	pc_press(KEY_Y);
 	CHECK(wait_code(CODE_MENU));

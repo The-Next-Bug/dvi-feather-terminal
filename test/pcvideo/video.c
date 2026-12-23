@@ -428,10 +428,24 @@ static void bars(void) {
 	}
 }
 
+// CGA's three color sets, a CGA_DIM one in the darker colors. The BIOS
+// call chooses between the first two. The third is a CGA's mode 05h, which
+// an EGA and a VGA show in mode 04h's colors: there it takes the palette
+// registers, as here.
+enum { CGA_GREEN, CGA_CYAN, CGA_CYAN_RED, CGA_DIM = 4 };
+
 static uint8_t draw_palette(uint8_t arg) {
 	if (m->kind == CGA) {
-		int10(0x0b00, (uint16_t)(0x0100 | arg), 0, 0);
-		frame(arg ? "cyan magenta white" : "green red yellow", ASK);
+		static const char *const names[] = {
+			[CGA_GREEN] = "green red yellow", [CGA_CYAN] = "cyan magenta white", [CGA_CYAN_RED] = "cyan red white",
+			[CGA_DIM | CGA_GREEN] = "dim green red brown", [CGA_DIM | CGA_CYAN] = "dim cyan magenta gray",
+			[CGA_DIM | CGA_CYAN_RED] = "dim cyan red gray"};
+		int10(0x0b00, (uint16_t)(0x0100 | (arg & 3 ? 1 : 0)), 0, 0);
+		int10(0x0b00, arg & CGA_DIM ? 0x00 : 0x10, 0, 0); // black behind, dim or bright
+		if ((arg & 3) == CGA_CYAN_RED) {
+			int10(0x1000, arg & CGA_DIM ? 0x0402 : 0x1402, 0, 0); // color 2 red
+		}
+		frame(names[arg], ASK);
 	} else {
 		frame("colors", ASK);
 	}
@@ -460,18 +474,24 @@ static uint8_t draw_ramps(uint8_t arg) {
 	return UNSEEN;
 }
 
-// The whole screen in one pure color: background 1, its DAC entry set.
+// The whole screen in one pure color: background 1, its DAC entry set. Its
+// name and the question on it, in black or white, whichever shows.
 static uint8_t draw_purity(uint8_t arg) {
 	int10(0x0100, 0, 0x2000, 0); // no cursor
 	dac(1, arg & 1 ? 63 : 0, arg & 2 ? 63 : 0, arg & 4 ? 63 : 0);
 	for (unsigned i = 0; i < 2000; ++i) {
 		cell(i % 80, i / 80, ' ', 0x10);
 	}
+	static const char *const names[8] = {[1] = "RED", [2] = "GREEN", [4] = "BLUE", [7] = "WHITE"};
+	const uint8_t ink = arg & 2 ? 0x10 : 0x1f;
+	cells(0, 0, "The whole screen is pure", ink);
+	cells(25, 0, names[arg], ink);
+	cells(0, 24, ASK, ink);
 	return UNSEEN;
 }
 
 static const char *const groups[] = {"Video memory", "Pages", "Character sets", "Character attributes",
-	"Text colors", "Graphics grids", "Color palettes", "Color purity (one color all over, no text)"};
+	"Text colors", "Graphics grids", "Color palettes", "Color purity (one color all over)"};
 
 // test/test_pcvideo.c has this list too: the numbers must match.
 static const screen_t screens[] = {
@@ -499,8 +519,12 @@ static const screen_t screens[] = {
 	{5, 0x11, draw_grid, 0},
 	{5, 0x12, draw_grid, 0},
 	{5, 0x13, draw_grid, 0},
-	{6, 0x04, draw_palette, 1},
-	{6, 0x04, draw_palette, 0},
+	{6, 0x04, draw_palette, CGA_CYAN},
+	{6, 0x04, draw_palette, CGA_GREEN},
+	{6, 0x05, draw_palette, CGA_CYAN_RED},
+	{6, 0x04, draw_palette, CGA_CYAN | CGA_DIM},
+	{6, 0x04, draw_palette, CGA_GREEN | CGA_DIM},
+	{6, 0x05, draw_palette, CGA_CYAN_RED | CGA_DIM},
 	{6, 0x0d, draw_palette, 0},
 	{6, 0x0e, draw_palette, 0},
 	{6, 0x10, draw_palette, 0},
