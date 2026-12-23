@@ -14,6 +14,7 @@ Only what letni-pc uses is here (bd adn.2):
 | `i8254.c`, `i8254.h` | the timer |
 | `i8042.c`, `i8042.h` | the keyboard controller, the keyboard and the mouse |
 | `ide.c`, `ide.h` | the IDE disks and CD drives |
+| `vga.c`, `vga.h` | the VGA: its registers and planes, as the CPU reaches them (bd adn.5) |
 
 Upstream moves fast; this copy is ours now and is not kept in step. Our
 changes, each marked `letni-pc` where it is:
@@ -30,7 +31,16 @@ changes, each marked `letni-pc` where it is:
 - `ide.c`, `ide.h`: the file, ESP32 SD card and CISO backends, CD changing
   and the PIIX3 PCI function are gone; `BlockDevice` is in `ide.h`, and the
   machine attaches its own with `ide_attach_bs` and `ide_attach_cd_bs`.
-- The timer and the keyboard controller read `get_uticks()`, the machine's
+- `vga.c`, `vga.h`: only the guest's half is kept (registers, the planes
+  and every way the CPU reaches them, the retraces): the frame drawing,
+  scaling, VBE (Bochs' interface), the PCI function, the text hooks, the
+  NTSC composite filter and the font loading are gone, and `VGAState` is
+  public in `vga.h`, set up by `vga_init` over the machine's memory. The
+  chain-4 and string writes are bounds-checked (a smaller VRAM), the
+  planes written are flagged in `plane_updated` (upstream's, commented
+  out: the picture decodes plane 2's fonts again), and a read of 3C0h
+  returns the index on either side of the flip-flop.
+- The timer, the keyboard controller and the VGA read `get_uticks()`, the machine's
   time in microseconds.
 - `cpu_abort` no longer calls `abort()`: it calls `cpui386_shutdown()`,
   supplied by the machine (a PC resets), and halts the CPU.

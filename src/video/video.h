@@ -2,10 +2,12 @@
 #define VIDEO_H
 
 // DVI output in one of video_mode.h's modes through the RP2350 HSTX (hstx_dvi.c).
-// Changed screen lines are rasterized on core 0 (video_update); core 1
-// composes each scanline into RGB565 from them (raster_compose, with the
-// cursor and the startup logo) or from a guest's video (video_set_guest),
-// and the HSTX's TMDS encoder does the rest.
+// Changed screen lines are prepared on core 0 (video_update) by the
+// program's text renderer: the raster (video_raster.c) or, for guest
+// programs, character cells (video_cells.c, dvt_program's TEXT_CELLS).
+// Core 1 composes each scanline into RGB565 from them (with the cursor
+// and the startup logo) or from a guest's video (video_set_guest), and
+// the HSTX's TMDS encoder does the rest.
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -15,8 +17,8 @@
 #include "splash.h"
 #include "video_mode.h"
 
-// Use this mode (the DVI timing and the raster's layouts: hstx_dvi_select,
-// raster_set_size), raise the core
+// Use this mode (the DVI timing and the text rows' size: hstx_dvi_select,
+// text_set_size), raise the core
 // voltage, set the clocks and set up the HSTX. Call before any peripheral
 // that depends on clk_sys/clk_peri (e.g. the UART) is initialized.
 void video_init(video_mode_t mode);
@@ -81,7 +83,7 @@ typedef struct {
 	void *ctx;
 } video_guest_t;
 
-// Every text row: the screen's SCREEN_ROWS rows of raster_row_height()
+// Every text row: the screen's SCREEN_ROWS rows of text_row_height()
 // scanlines each, from the top (24 at 600 lines: row r covers lines r * 24
 // to r * 24 + 23). Lines left below the last row (5 at 480) are the
 // guest's, or black.
@@ -106,7 +108,7 @@ typedef struct {
 	uint32_t late;             // scanlines not composed in time for the DMA
 	uint32_t cycles_budget;    // system clock cycles per scanline
 	uint32_t core1_stage;      // 1 started, 2 starting HSTX, 3 HSTX started, 4 in frame loop
-	uint32_t max_render_us;    // longest raster_render_line (core 0) since the last call
+	uint32_t max_render_us;    // longest row drawn by video_update (core 0) since the last call
 } video_stats_t;
 
 // Read the diagnostics and reset max_line_cycles and max_render_us.
@@ -118,9 +120,10 @@ void video_start(screen_t *screen);
 
 // Show img (see splash.h) in place of the text rows until video_splash_end;
 // the status line is still the screen's. For startup, after video_start and
-// before the text rows scroll (a copy of the image data goes in the text
-// rows' raster memory, as core 1 must not read flash; the status line must
-// still be in its own, last, slot). Returns false, showing the screen as
+// before the text rows scroll (a copy of the image data goes in memory the
+// text renderer lends, as core 1 must not read flash: the raster's text
+// rows, the status line still in its own, last, slot; or the cells
+// renderer's buffer). Returns false, showing the screen as
 // before, if img cannot be shown. tint (splash_tint) gives its colors.
 bool video_splash(const splash_image_t *img, const splash_tint_t *tint);
 

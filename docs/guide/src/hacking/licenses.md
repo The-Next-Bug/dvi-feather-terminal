@@ -12,8 +12,8 @@ picosim.
 
 | Component | License |
 |---|---|
-| Terminus Font (the 80-column fonts, and letni-pc's text modes) | SIL Open Font License 1.1 (`assets/fonts/Terminus-OFL.txt`); the tables generated from it stay under it |
-| misc-fixed 6x12, 6x10 and 6x9 (the 132-column font, the TRS-80's characters, and letni-pc's 43- and 50-row text modes) | public domain |
+| Terminus Font (the 80-column fonts) | SIL Open Font License 1.1 (`assets/fonts/Terminus-OFL.txt`); the tables generated from it stay under it |
+| misc-fixed 6x12 (the 132-column font, and the TRS-80's characters) | public domain |
 | pico-sdk | BSD-3-Clause; its CMSIS headers Apache-2.0 |
 | TinyUSB | MIT |
 | z80pack (the Z80 core, picosim, z80asm) | MIT; its CPU core's `log.h` Apache-2.0 |
@@ -25,9 +25,9 @@ picosim.
 | The Adrian Black diagnostic ROM for the Model 4P (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`; a submodule, its source also in the terminal's ZIP) |
 | The Model 4's second-generation ROM, XDROM, XROM and the XDROM Diagnostic (`src/trs80/roms`, installed with its disks; their reference data in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the code is Tandy's and Microsoft's and, XDROM, XROM and the Diagnostic, Frank Durda's (M.A.D. Software); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
-| Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices from TinyEMU and QEMU, MIT (Fabrice Bellard, in each file) |
+| Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices and VGA from TinyEMU and QEMU, MIT (Fabrice Bellard, in each file) |
 | moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
-| SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files for the card, not into the firmware) | LGPL-3.0; a submodule, its source also in the terminal's ZIP, with our patch (`src/pc/seabios/386-no-bswap.patch`) |
+| SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files for the card, not into the firmware) | LGPL-3.0; a submodule, its source also in the terminal's ZIP, with our patches (`src/pc/seabios/*.patch`) |
 | FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; not in the firmware) | GPL-2.0 for its kernel and FreeCOM; its packages' own licenses, in the image |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |

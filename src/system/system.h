@@ -91,6 +91,10 @@ uint8_t system_display_setting(video_mode_t mode);
 // modem's control lines (modem_lines_init, WIFI_MODEM boards).
 void system_serial(const settings_t *s);
 void system_rtc(void);
+// After screen_init and crash_set_display, before drives_init or anything
+// else that may touch the PSRAM's statics (DVT_PSRAM_BSS): a PSRAM build
+// on a board without the chip says so on screen and stops there.
+void system_need_psram(screen_t *screen);
 void system_sound(const settings_t *s);
 void system_modem(void);
 // Whether system_sound started the audio (the program named it), and its

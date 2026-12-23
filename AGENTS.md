@@ -18,6 +18,12 @@ Beads keeps its issues in an embedded Dolt database (`.beads/embeddeddolt`);
 `.beads/issues.jsonl` is a passive export. The bd-managed blocks below
 (and `bd prime`) have the commands and the sync model.
 
+**Git, over the bd-managed blocks' profiles** (user, 2026-12-22): work on a
+branch and commit there regularly without being asked, once the host
+tests, a firmware build and lint pass; commits stay local. Push (`git
+push`, `bd dolt push`), merge to `main` and tag only when the user asks.
+Details: "Git" in CLAUDE.md's "Conventions & Patterns".
+
 ## Non-Interactive Shell Commands
 
 **ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.

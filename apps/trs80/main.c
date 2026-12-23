@@ -33,7 +33,6 @@
 #include "gfx.h"
 #include "model4.h"
 #include "palette.h"
-#include "raster.h"
 #include "screen.h"
 #include "serial_glue.h"
 #include "settings.h"
@@ -42,6 +41,7 @@
 #include "splash.h"
 #include "stackwatch.h"
 #include "system.h"
+#include "textrows.h"
 #include "trs80.h"
 #include "trs80_picture.h"
 #include "usbkbd.h"
@@ -97,7 +97,7 @@ static void draw_status(uint32_t now) {
 // ---- the machine in the shell
 
 static bool status_shown(void) {
-	return model4_status_shown(video_height(), raster_row_height());
+	return model4_status_shown(video_height(), text_row_height());
 }
 
 static uint64_t clock_us(void) {
@@ -116,7 +116,7 @@ static void machine_cover(unsigned top, unsigned rows) {
 // Its picture in the output there is; no guest is shown.
 static void show_machine(void) {
 	shown_mode = video_mode();
-	model4_apply(video_height(), raster_row_height());
+	model4_apply(video_height(), text_row_height());
 	guest = (video_guest_t){.frame = trs80_picture_frame, .line = gfx_cells_line,
 		.ctx = trs80_picture_init(video_width(), video_height())};
 	video_set_guest(&guest);
@@ -155,7 +155,7 @@ static void settings_show(void) {
 
 static void settings_changed(void) {
 	settings_show();
-	model4_apply(video_height(), raster_row_height());
+	model4_apply(video_height(), text_row_height());
 	serial_glue_apply(model4_printing());
 	status_at = 0;
 }
@@ -259,6 +259,7 @@ int main(void) {
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
+	system_need_psram(&screen);
 	drives_init(&model4_disks);
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first

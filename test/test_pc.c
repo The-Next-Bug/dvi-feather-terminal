@@ -89,11 +89,13 @@ static void debug_out(uint8_t c) {
 }
 
 static pc_config_t config;
+static uint8_t vram[160u * 1024u]; // the VGA's planes: up to 640x480x16
 
 static void start(int drive) {
 	config = (pc_config_t){
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
 		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, -1},
+		.vram = vram, .vram_size = sizeof vram,
 	};
 	pc_init(&config);
 	pc_video(800, 600, 0);
@@ -192,6 +194,132 @@ static const uint8_t rows50[] = {
 	'R', 'O', 'W', ' ', '5', '0', 0, // msg
 };
 
+// The picture a VGA would show, a pixel at a time from the planes (vram),
+// with the geometry gfx_vga_text_t says (bd adn.5.5): what
+// gfx_vga_text_line must make.
+static uint16_t model_pixel(const gfx_vga_text_t *t, unsigned x, unsigned y) {
+	const gfx_place_t *p = &t->place;
+	if (y < p->y0 || x < p->x0 || (y - p->y0) / p->ys >= p->h || (x - p->x0) / p->xs >= p->w) {
+		return p->border;
+	}
+	unsigned gx = (x - p->x0) / p->xs, gy = (y - p->y0) / p->ys;
+	unsigned col = gx / t->cell_w, px = gx % t->cell_w, row = gy / t->char_h, line = gy % t->char_h;
+	if (!t->rows || row >= t->rows || col >= t->cols) {
+		return p->border;
+	}
+	uint32_t a = (t->start + row * t->stride + col) & t->mask;
+	unsigned ch = vram[a * 4], at = vram[a * 4 + 1];
+	unsigned fg = at & 15, bg = at >> 4;
+	if (t->blink_attr) {
+		bg &= 7;
+		if (at & 0x80 && t->blink_hidden) {
+			fg = bg;
+		}
+	}
+	uint32_t g = (at & 8 ? t->font_b : t->font_a) + ch * 32 + line;
+	unsigned glyph = g * 4 + 2 < sizeof vram ? vram[g * 4 + 2] : 0;
+	bool on;
+	if (px < 8) {
+		on = glyph >> (7 - px) & 1;
+	} else {
+		on = t->line_dup && ch >= 0xc0 && ch <= 0xdf && (glyph & 1);
+	}
+	if (line + 1 == t->underline_row && (at & 0x77) == 0x01) {
+		on = true;
+	}
+	if (!t->cursor_hidden && (int)row == t->cursor_row && (int)col == t->cursor_col && line >= t->cursor_top &&
+		line <= t->cursor_bottom) {
+		on = true;
+	}
+	return (uint16_t)t->colors[on ? fg : bg];
+}
+
+// Lines of w x h drawn by gfx_vga_text_line that differ from the model,
+// the cursor shown (at row 1, column 3) and an underline at scan line 7
+// (mode 03h's is out of the cell).
+static unsigned picture_diffs(unsigned w, unsigned h, unsigned bottom) {
+	static uint32_t line[1024];
+	gfx_vga_text_t *t = pc_video(w, h, bottom);
+	t->cursor_hidden = false;
+	t->cursor_row = 1;
+	t->cursor_col = 3;
+	t->cursor_top = 2;
+	t->cursor_bottom = 5;
+	t->underline_row = 7;
+	unsigned diffs = 0;
+	for (unsigned y = 0; y < h; ++y) {
+		memset(line, 0x55, sizeof line);
+		gfx_vga_text_line(t, line, NULL, y);
+		const uint16_t *got = (const uint16_t *)(const void *)line;
+		for (unsigned x = 0; x < w; ++x) {
+			if (got[x] != model_pixel(t, x, y)) {
+				if (diffs < 5) {
+					fprintf(stderr, "  %ux%u: (%u, %u): %04x, not %04x\n", w, h, x, y, got[x], model_pixel(t, x, y));
+				}
+				++diffs;
+				break; // a line at most once
+			}
+		}
+	}
+	return diffs;
+}
+
+// Every character in every attribute, in mode (01h: 40 columns, 03h: 80).
+static void fill_screen(uint8_t mode, uint16_t cells) {
+	const uint8_t prog[] = {
+		0xb8, mode, 0x00,       // mov ax, mode
+		0xcd, 0x10,             // int 10h
+		0xb8, 0x00, 0xb8,       // mov ax, B800h
+		0x8e, 0xc0,             // mov es, ax
+		0x31, 0xff,             // xor di, di
+		0xb9, (uint8_t)cells, (uint8_t)(cells >> 8), // mov cx, cells
+		0x31, 0xc0,             // xor ax, ax
+		0xab,                   // next: stosw
+		0xfe, 0xc0,             // inc al
+		0x80, 0xc4, 0x07,       // add ah, 7
+		0xe2, 0xf8,             // loop next
+		0xf4,                   // done: hlt
+		0xeb, 0xfd,             // jmp done
+	};
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, prog, sizeof prog);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	card(mbr, 6000);
+	start(0);
+	pc_video(800, 600, 0);
+	for (int i = 0; i < 300; ++i) {
+		pc_run(10000);
+		now_us += 10000;
+	}
+}
+
+// The text as core 1 draws it, straight from the planes: every character
+// in every attribute at each output size, 80 columns (9-pixel cells where
+// they fit, 8 in 640) and 40 (doubled).
+static void test_planes_picture(void) {
+	fill_screen(0x03, 2000);
+	gfx_vga_text_t *t = pc_video(720, 400, 0);
+	CHECK_EQ(t->rows, 25);
+	CHECK_EQ(t->cols, 80);
+	CHECK_EQ(t->char_h, 16);
+	CHECK_EQ(t->cell_w, 9);
+	CHECK(t->line_dup);
+	CHECK(t->blink_attr);
+	CHECK_EQ(picture_diffs(720, 400, 0), 0);
+	CHECK_EQ(picture_diffs(640, 480, 20), 0);
+	CHECK_EQ(picture_diffs(800, 600, 24), 0);
+	CHECK_EQ(picture_diffs(1024, 600, 24), 0);
+	CHECK_EQ(picture_diffs(720, 576, 23), 0);
+	pc_video(720, 400, 0)->blink_hidden ^= 1; // the other blink phase
+	CHECK_EQ(picture_diffs(720, 400, 0), 0);
+	fill_screen(0x01, 1000);
+	CHECK_EQ(pc_video(720, 400, 0)->place.xs, 2);
+	CHECK_EQ(picture_diffs(720, 400, 0), 0);
+	CHECK_EQ(picture_diffs(1024, 600, 24), 0);
+	CHECK_EQ(picture_diffs(640, 480, 20), 0);
+}
+
 static void test_rows50(void) {
 	uint8_t mbr[512] = {0};
 	memcpy(mbr, rows50, sizeof rows50);
@@ -199,18 +327,81 @@ static void test_rows50(void) {
 	mbr[511] = 0xaa;
 	card(mbr, 6000);
 	start(0);
-	gfx_cells_t *cells = pc_video(640, 480, 20); // 50 rows of the smallest font above a status line
+	gfx_vga_text_t *t = pc_video(640, 480, 20);
 	CHECK(run_until("ROW 50", 30));
 	CHECK_EQ(pc_char(0, 49), 'R');
 	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
 		pc_run(10000);
 		now_us += 10000;
 	}
-	CHECK_EQ(cells->rows, 50);
-	CHECK(cells->rows * cells->font_rows <= 460);
-	CHECK_EQ(cells->cols * cells->cell_w, 640);
-	cells = pc_video(1024, 768, 24); // 8x14 fits
-	CHECK_EQ(cells->font_rows, 14);
+	// The VGA BIOS's 8x8 font in plane 2, as the picture shows it: 50 rows
+	// of 8 lines, 80 columns of 8 pixels in 640 (the ninth column goes).
+	CHECK_EQ(t->rows, 50);
+	CHECK_EQ(t->char_h, 8);
+	CHECK_EQ(t->cols * t->cell_w, 640);
+	unsigned lit = 0;
+	for (unsigned r = 0; r < 8; ++r) {
+		lit += vram[(t->font_a + 'R' * 32 + r) * 4 + 2] != 0;
+	}
+	CHECK(lit >= 5); // R's glyph, from the guest's font
+	CHECK_EQ(picture_diffs(640, 480, 20), 0);
+	CHECK_EQ(picture_diffs(1024, 768, 24), 0);
+	t = pc_video(1024, 768, 24); // 9-pixel cells fit
+	CHECK_EQ(t->cell_w, 9);
+	CHECK_EQ(t->char_h, 8);
+}
+
+// Mode 07h, the MDA's 80 x 25 (its memory at B0000h, the CRTC at 3B4h),
+// two palette registers set through the VGA BIOS (it once reset the
+// attribute controller's flip-flop through 3DAh, which a VGA in monochrome
+// mode does not answer: the second write went astray and blanked the
+// screen; and it wrote the CRTC before moving it to 3B4h, leaving mode
+// 03h's underline row), then a message on the first row.
+static const uint8_t mode7[] = {
+	0xb8, 0x07, 0x00,       // mov ax, 0007h
+	0xcd, 0x10,             // int 10h
+	0xb8, 0x00, 0x10,       // mov ax, 1000h: a palette register
+	0xbb, 0x01, 0x08,       // mov bx, 0801h: 1 = 08h
+	0xcd, 0x10,             // int 10h
+	0xb8, 0x00, 0x10,       // mov ax, 1000h: and another (each leaves the
+	0xbb, 0x02, 0x08,       // mov bx, 0802h: flip-flop the other way)
+	0xcd, 0x10,             // int 10h
+	0x31, 0xc0,             // xor ax, ax
+	0x8e, 0xd8,             // mov ds, ax
+	0xbe, 0x2a, 0x7c,       // mov si, msg
+	0xac,                   // next: lodsb
+	0x08, 0xc0,             // or al, al
+	0x74, 0x06,             // jz done
+	0xb4, 0x0e,             // mov ah, 0Eh
+	0xcd, 0x10,             // int 10h
+	0xeb, 0xf5,             // jmp next
+	0xf4,                   // done: hlt
+	0xeb, 0xfd,             // jmp done
+	'M', 'D', 'A', 0,       // msg
+};
+
+static void test_mode7(void) {
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, mode7, sizeof mode7);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	card(mbr, 6000);
+	start(0);
+	gfx_vga_text_t *t = pc_video(800, 600, 20);
+	CHECK(run_until("MDA", 30));
+	for (int i = 0; i < 10; ++i) { // the picture follows at most 60 times a second
+		pc_run(10000);
+		now_us += 10000;
+	}
+	// Shown (not blanked): 25 rows of the VGA's 9x16 font, the message lit,
+	// and underlines at the glyphs' last row.
+	CHECK_EQ(t->rows, 25);
+	CHECK_EQ(t->char_h, 16);
+	unsigned at = vram[(t->start & t->mask) * 4 + 1];
+	CHECK(t->colors[at & 15] != t->colors[at >> 4 & 7]);
+	CHECK_EQ(t->underline_row, 16); // CR14h 0Fh, mode 07h's (not 03h's 1Fh)
+	CHECK_EQ(picture_diffs(800, 600, 20), 0);
+	CHECK_EQ(picture_diffs(720, 400, 0), 0);
 }
 
 // Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
@@ -235,18 +426,13 @@ static void test_ctrl_alt_del(void) {
 	CHECK(run_until("BOOTED FROM C:  ", 30)); // the x gone: booted again
 }
 
-// FreeDOS from the image PC_FREEDOS_IMG names (FD14LITE.img, out of
-// assets/pc/FD14-LiteUSB.zip, say), to its first words; skipped
-// without one.
-static void test_freedos(void) {
-	const char *path = getenv("PC_FREEDOS_IMG");
-	if (!path || !*path) {
-		return;
-	}
+// A RAM card (FAT32) with the image at path as /LETNIPC/name.IMG, mounted
+// as drive 0.
+static bool card_image(const char *path, const char *name) {
 	FILE *in = fopen(path, "rb");
 	CHECK(in);
 	if (!in) {
-		return;
+		return false;
 	}
 	drives_unmount_all();
 	f_unmount("");
@@ -256,8 +442,10 @@ static void test_freedos(void) {
 	CHECK_EQ(f_mount(&fs, "", 1), FR_OK);
 	drives_init(&disks);
 	CHECK(drives_make_dir());
+	char file[64];
+	snprintf(file, sizeof file, "/LETNIPC/%s.IMG", name);
 	FIL f;
-	CHECK_EQ(f_open(&f, "/LETNIPC/FREEDOS.IMG", FA_WRITE | FA_CREATE_NEW), FR_OK);
+	CHECK_EQ(f_open(&f, file, FA_WRITE | FA_CREATE_NEW), FR_OK);
 	size_t got;
 	while ((got = fread(scratch, 1, sizeof scratch, in)) > 0) {
 		UINT n;
@@ -265,7 +453,47 @@ static void test_freedos(void) {
 	}
 	fclose(in);
 	CHECK_EQ(f_close(&f), FR_OK);
-	CHECK_EQ(drives_mount(0, "FREEDOS"), DRIVES_OK);
+	CHECK_EQ(drives_mount(0, name), DRIVES_OK);
+	return true;
+}
+
+// Text typed at the keyboard: letters (as capitals: no Shift), digits,
+// space and Enter ('\r').
+static void type(const char *s) {
+	for (; *s; ++s) {
+		uint8_t usage = *s == '\r' ? 0x28 : *s == ' ' ? 0x2c : *s >= '1' && *s <= '9' ? (uint8_t)(0x1e + *s - '1')
+			: *s == '0' ? 0x27 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
+		key(usage);
+		for (int i = 0; i < 3; ++i) {
+			pc_run(10000);
+			now_us += 2000;
+		}
+	}
+}
+
+// FreeDOS from our small boot disk (test/freedos/mkboot.py, out of the
+// LiteUSB zip): the kernel, FreeCOM, AUTOEXEC.BAT, the prompt, and DIR.
+static void test_dos(void) {
+	if (!card_image(PC_DOS_IMG, "DOS")) {
+		return;
+	}
+	start(0);
+	CHECK(run_until("FreeDOS boot disk", 30));
+	CHECK(run_until("C:\\>", 10));
+	type("DIR\r");
+	CHECK(run_until("4 file(s)", 10));
+	CHECK(run_until("COMMAND  COM", 1));
+	CHECK(!strstr(text, "suspect partition")); // the disk's geometry is the drive's
+}
+
+// FreeDOS from the image PC_FREEDOS_IMG names (FD14LITE.img, out of
+// assets/pc/FD14-LiteUSB.zip, say), to its first words; skipped
+// without one.
+static void test_freedos(void) {
+	const char *path = getenv("PC_FREEDOS_IMG");
+	if (!path || !*path || !card_image(path, "FREEDOS")) {
+		return;
+	}
 	start(0);
 	const char *want = getenv("PC_FREEDOS_TEXT");
 	CHECK(run_until(want && *want ? want : "FreeDOS", 120));
@@ -282,8 +510,11 @@ int main(void) {
 	}
 	RUN(test_post);
 	RUN(test_boot);
+	RUN(test_planes_picture);
 	RUN(test_rows50);
+	RUN(test_mode7);
 	RUN(test_ctrl_alt_del);
+	RUN(test_dos);
 	RUN(test_freedos);
 	drives_unmount_all();
 	diskio_ram_free();

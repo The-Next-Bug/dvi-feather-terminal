@@ -7,7 +7,7 @@
 #
 # The name has nothing to do with Lenti, the town in Zala County, Hungary:
 # it was started in winter by someone who doesn't speak a word of Polish.
-dvt_program(letni-pc SOURCES main.c letnipc.c COLD_CODE REQUIRES PSRAM)
+dvt_program(letni-pc SOURCES main.c letnipc.c COLD_CODE REQUIRES PSRAM TEXT_CELLS)
 if(NOT TARGET letni-pc)
   return()
 endif()

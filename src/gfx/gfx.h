@@ -14,7 +14,10 @@
 //               text modes), or a character alone (TRS-80), through a
 //               character generator, with 8- or 9-pixel cells, blink and a
 //               cursor
-// Planar modes (EGA, VGA 16-color, mode X) are not here yet.
+//   gfx_vga_text  a VGA's text modes straight from its four planes, as
+//               its CRTC reads them: characters and attributes from planes
+//               0 and 1, glyphs from the fonts in plane 2 (gfx_vga.c)
+// Planar graphics modes (EGA, VGA 16-color, mode X) are not here yet.
 //
 // The line functions run on core 1, once per output line: no const
 // tables, no switch statements (GCC makes tables of them, which land in
@@ -113,18 +116,42 @@ typedef struct {
 	int16_t cursor_row, cursor_col; // -1: no cursor
 	uint8_t cursor_top, cursor_bottom; // glyph rows the cursor covers (inclusive)
 	bool cursor_hidden;  // cursor blink phase
+	bool cursor_invert;  // the cursor shows the cell inverted (a terminal's);
+	                     // false: all foreground (a PC's)
+	// The glyph row plus one that cells with GFX_CELL_UNDERLINE show all
+	// foreground (VGA's underline, CR14h); 0: none.
+	uint8_t underline_row;
 	const uint16_t *lut; // 16 colors: the attribute's low nibble foreground, high background
-	// gfx_cells_refresh's (cols x rows words, SRAM): a cell's glyph (its
-	// offset in font), foreground and background (blink applied), and
-	// ninth-column flag.
+	// gfx_cells_refresh's (cols x rows words, SRAM): gfx_cell_word's, blink
+	// applied; a program's own decoding may add the GFX_CELL_ flags.
 	uint32_t *decoded;
+	// Text row r shows decoded row row_map[r] (a terminal's slots, which
+	// scrolling rotates); NULL: decoded row r.
+	const uint8_t *row_map;
+	// Decoded rows (below 32) with GFX_CELL_BOLD cells: only these get the
+	// bold pass.
+	uint32_t bold_rows;
 	uint32_t colors[16]; // lut's colors in both halves of a word (refresh's)
+	// The colors the words' fg and bg index (each in both halves of a
+	// word, SRAM): any number up to 256. NULL: colors.
+	const uint32_t *palette;
 } gfx_cells_t;
 
-// A cell in gfx_cells_t's decoded and codes: this glyph of a font of
-// font_rows rows, in this attribute.
+// A cell in gfx_cells_t's decoded and codes: glyph g's offset in font
+// (g x the glyph's rows, below GFX_CELL_OFFSET_LIMIT: 512 glyphs of 16
+// rows), flags, and fg and bg as indices of the colors.
+#define GFX_CELL_OFFSET_LIMIT (1u << 13)
+#define GFX_CELL_DUP (1u << 13)       // VGA's ninth column (line_dup)
+#define GFX_CELL_UNDERLINE (1u << 14) // underlined at underline_row
+#define GFX_CELL_BOLD (1u << 15)      // emboldened: each pixel also to its right
+
+static inline uint32_t gfx_cell_colors(unsigned glyph, unsigned font_rows, unsigned fg, unsigned bg) {
+	return glyph * font_rows | (fg & 255) << 16 | (uint32_t)(bg & 255) << 24;
+}
+
+// As gfx_cell_colors, with a PC's attribute: fg its low nibble, bg its high.
 static inline uint32_t gfx_cell_word(unsigned glyph, unsigned font_rows, unsigned attr) {
-	return glyph * font_rows | (attr & 15) << 16 | (attr >> 4 & 15) << 20;
+	return gfx_cell_colors(glyph, font_rows, attr & 15, attr >> 4 & 15);
 }
 
 // Core 0: decode the text memory (and lut) for core 1; see above.
@@ -132,5 +159,40 @@ void gfx_cells_refresh(gfx_cells_t *g);
 
 // As gfx_packed_line, ctx a gfx_cells_t.
 void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
+
+// ---- gfx_vga_text: a VGA's text modes from its planes (gfx_vga.c)
+//
+// The planes interleaved as Tiny386's vga.c keeps them: address a's bytes
+// of planes 0-3 in planes[a], plane 0 the low byte. Nothing is decoded
+// ahead: core 1 reads a cell's character (plane 0) and attribute (plane 1)
+// in one word, and the glyph's row from its font in plane 2 (bit 7 the
+// leftmost pixel), each line, as the card does. Core 0 sets the rest from
+// the registers (any time: a change shows from the next line).
+typedef struct {
+	gfx_place_t place;      // w = cols x cell_w, h = rows x char_h
+	const uint32_t *planes; // the VGA's memory, SRAM
+	uint32_t addresses;     // in planes: glyph rows past it read as blank
+	uint32_t mask;          // of a cell's address (a power of two less one)
+	uint32_t start;         // the first row's first cell (CRTC start address)
+	uint32_t stride;        // addresses from a row to the next
+	uint32_t font_a, font_b; // glyph 0's first row in plane 2: attribute bit 3 clear, set
+	uint16_t cols, rows;    // rows 0: nothing shown (the border)
+	uint8_t char_h;         // scan lines a row (1-32), a glyph's rows apart: 32
+	uint8_t cell_w;         // 8, or 9 (the ninth column blank but in line_dup)
+	bool line_dup;          // C0h-DFh repeat their eighth column in the ninth
+	bool blink_attr;        // attribute bit 7 blinks (else bright background)
+	bool blink_hidden;      // blinking cells now show their background
+	bool cursor_hidden;     // the cursor's blink phase
+	uint8_t underline_row;  // scan line + 1 underlined (x001 on x000), 0: none
+	int16_t cursor_row, cursor_col; // -1: none
+	uint8_t cursor_top, cursor_bottom; // its scan lines
+	uint32_t colors[16];    // the attribute nibbles' colors, doubled RGB565
+} gfx_vga_text_t;
+
+// Rows a glyph takes in its font slot.
+#define GFX_VGA_GLYPH_ROWS 32u
+
+// As gfx_packed_line, ctx a gfx_vga_text_t.
+void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 
 #endif

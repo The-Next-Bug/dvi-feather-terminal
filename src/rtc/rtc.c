@@ -1,9 +1,15 @@
+// The real-time clock (rtc.h). Cold code in flash
+// (ld/section_copy_to_ram_rodata.incl, bd adn.21): the chip is set up and
+// set rarely. What runs with interrupts off (rtc_now, rtc_fraction_us) and
+// the 1 Hz edge's interrupt stay in SRAM (__not_in_flash_func).
+
 #include "rtc.h"
 
 #include <stdbool.h>
 #include <string.h>
 
 #include "hardware/sync.h"
+#include "pico/platform/sections.h"
 #include "hardware/timer.h"
 
 #include "board.h"
@@ -54,7 +60,7 @@ static bool i2c_write(void *ctx, uint8_t addr, uint8_t reg, const uint8_t *buf, 
 static const rtc_bus_t bus = {i2c_read, i2c_write, NULL};
 
 #ifdef BOARD_RTC_SQW_PIN
-static void sqw_irq(void) {
+static void __not_in_flash_func(sqw_irq)(void) {
 	if (gpio_get_irq_event_mask(BOARD_RTC_SQW_PIN) & GPIO_IRQ_EDGE_FALL) {
 		gpio_acknowledge_irq(BOARD_RTC_SQW_PIN, GPIO_IRQ_EDGE_FALL);
 		wallclock_edge(&clock, time_us_64());
@@ -105,14 +111,14 @@ void rtc_init(void) {
 #endif
 }
 
-uint32_t rtc_now(void) {
+uint32_t __not_in_flash_func(rtc_now)(void) {
 	uint32_t irq = save_and_disable_interrupts();
 	uint32_t secs = wallclock_now(&clock, time_us_64());
 	restore_interrupts(irq);
 	return secs;
 }
 
-uint32_t rtc_fraction_us(void) {
+uint32_t __not_in_flash_func(rtc_fraction_us)(void) {
 	uint32_t irq = save_and_disable_interrupts();
 	uint32_t us = wallclock_fraction(&clock, time_us_64());
 	restore_interrupts(irq);

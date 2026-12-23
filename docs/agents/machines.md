@@ -78,8 +78,11 @@ Moved from `CLAUDE.md`, which says when to read this.
   stay <= 0300H or GENCPM takes a page off the TPA. MP/M II's XIOS common
   part must be >= C000H.
 - **PSRAM boards** (`PSRAM_BANKS`): Z80 banks (up to 15 x 48 KB) then the
-  RAM disk (largest format that fits) are taken from `extram`; a new
-  PSRAM user goes between them. Core 1 never touches the PSRAM.
+  RAM disk (largest format that fits) are taken from `extram`, after the
+  statics marked `DVT_PSRAM_BSS` (set-up's cold data); a new PSRAM user
+  goes between them. Core 1 never touches the PSRAM. A PSRAM build stops
+  at start-up without the chip (`system_need_psram`, called by every
+  program before `drives_init`).
 - **Sound**: `src/platform/audio.c` builds a 9-instruction I2S PIO
   program at runtime (no pioasm), 32 kHz, two DMA channels each reading a
   1 KB block as a ring (so interrupts off repeat a block rather than run

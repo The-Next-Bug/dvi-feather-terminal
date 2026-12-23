@@ -76,7 +76,7 @@ static struct {
 	char current[DRIVES_NAME_MAX + 1];
 	romslot_choice_t current_roms[ROMSLOTS_MAX];
 	bool current_has_roms;
-} st;
+} st DVT_PSRAM_BSS(w_storage); // set-up's, cold code only
 
 static const char *say(bios_t *b, const char *fmt, const char *a, const char *c) {
 	snprintf(st.message, sizeof st.message, fmt, a, c);

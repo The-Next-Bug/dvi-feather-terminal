@@ -12,7 +12,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `screen`, `palette` | the cell buffer, saved rows, the palettes |
 | `vtparse`, `term` | the escape sequence parser and the terminal personalities |
 | `telnet` | telnet's negotiation and the dial's result |
-| `raster`, `splash` | lines to pixels at both widths (every pixel of the demo checked), the logo |
+| `raster`, `splash`, `textcells` | lines to pixels at both widths (every pixel of the demo checked), the logo; the rows as cells drawn as the raster draws them, every pixel at every size (bold emboldened) |
 | `hidkeys`, `vtkeys`, `blank`, `keyname` | key events from keyboard reports, the key codes sent, screen blanking, key names |
 | `keyroute`, `bios_keys` | keys split between a guest and its set-up, the escape chord; set-up's key decoder |
 | `gfx`, `gfx_lines` | a machine's picture: the guest composers, lines drawn scanline by scanline |
@@ -42,7 +42,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `pages_site` | the [guide's versions online](ci.md#the-guide-online): where each goes, the old addresses |
 | `gen_memory` | the guide's [memory figures](memory.md#each-boards-figures) (`docs/guide/gen/gen_memory.py`): right out of a build, none out of a missing or old one |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep; `tools/trs80basic.py`: each change it makes, and what it refuses |
-| `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, Ctrl+Alt+Del's reboot; FreeDOS when `PC_FREEDOS_IMG` names its image |
+| `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, mode 07h, Ctrl+Alt+Del's reboot; FreeDOS from a small boot disk to its prompt and `DIR` (`test/freedos/mkboot.py` makes the disk at build time from the LiteUSB zip's kernel and shell); the whole LiteUSB image when `PC_FREEDOS_IMG` names it |
 | `sst` | letni-pc's CPU (Tiny386's core) on a subset of the [SingleStepTests](#the-singlesteptests): 8,732 tests from every opcode file of the 8086, 286 and 386 suites, each one the core passed when the subset was made |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
@@ -116,6 +116,14 @@ FreeDOS's boot is not a measure of the CPU: most of it waits on a port.
 The host is not the board: its speed is a guide to a change's cost, and the
 board's status line gives the real one.
 
+`pc_bench` is also a way to look into a DOS program by hand on the host.
+`PC_BENCH_PPM=FILE.ppm` saves the picture at the end, as core 1 draws it.
+`PC_BENCH_SCRIPT=FILE` drives the machine first, a line at a time:
+`wait MS` (the machine's time), `type TEXT`, `key NAME` (`enter`, `esc`,
+`tab`, `space`, `backspace`, the arrows, `f1` to `f10`, with `s-` for
+Shift or `a-` for Alt in front) and `shot FILE.ppm`.
+`docs/guide/gen/ppm2png.py` turns the pictures into PNGs.
+
 Code only the tests use lives in `test/`: helpers built on a library's
 public API go in `test/test_helpers.h` (included after the libraries'
 headers). One that needs a library's internals stays in the library
@@ -170,6 +178,7 @@ shot setup
 | `wait "text" MS` | the same until the text shows; fails if it does not in that time |
 | `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
 | `shot NAME` | writes the picture |
+| `cellshot NAME` | writes the picture with the screen's rows drawn as cells, as letni-pc draws them (bold emboldened, 80 columns) |
 | `save PATH` | copies a file of the card's, e.g. `/TRS80/COPY.DMK`, to the output directory |
 | `text` | prints the screen as text |
 | `tone HZ MS` | lets time pass until a tone of HZ sounds; fails if none does in MS milliseconds |

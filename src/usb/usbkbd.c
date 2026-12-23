@@ -1,3 +1,10 @@
+// The USB keyboards (usbkbd.h). This object is cold code, in flash
+// (ld/section_copy_to_ram_rodata.incl, bd jey.19): TinyUSB's tuh_task,
+// which calls its callbacks, is in flash too. What runs on every main
+// loop pass, and the text log TinyUSB's interrupt handler writes to, stay
+// in SRAM (__not_in_flash_func): a cold static function they call must be
+// noinline, or it is copied into them.
+
 #include "usbkbd.h"
 
 #include <stdarg.h>
@@ -99,13 +106,13 @@ static const tusb_control_request_t probe_request = {
 };
 static uint8_t probe_status[2] __attribute__((aligned(4)));
 
-static uint32_t now_ms(void) {
+static uint32_t __not_in_flash_func(now_ms)(void) {
 	return to_ms_since_boot(get_absolute_time());
 }
 
 // Appends s to the text log; interrupts must be off. A message that does
 // not fit is dropped whole (and noted), not cut.
-static void text_put(const char *s) {
+static void __not_in_flash_func(text_put)(const char *s) {
 	char stamp[16];
 	uint32_t ms = now_ms();
 	int stamp_len = snprintf(stamp, sizeof stamp, "%lu.%03lu ", (unsigned long)(ms / 1000),
@@ -136,7 +143,7 @@ static void text_put(const char *s) {
 	text_magic = TEXT_MAGIC ^ (uint32_t)text_len;
 }
 
-static int text_vprintf(const char *format, va_list ap) {
+static int __not_in_flash_func(text_vprintf)(const char *format, va_list ap) {
 	static char line[96]; // static: the 2 KB stack is shared with the interrupts
 	uint32_t irq = save_and_disable_interrupts();
 	int n = vsnprintf(line, sizeof line, format, ap);
@@ -154,7 +161,7 @@ static void text_printf(const char *format, ...) {
 
 // TinyUSB's messages (CFG_TUSB_DEBUG_PRINTF, tusb_config.h): its errors and
 // failed checks. Also called from its interrupt handler.
-int usbkbd_tusb_printf(const char *format, ...) {
+int __not_in_flash_func(usbkbd_tusb_printf)(const char *format, ...) {
 	va_list ap;
 	va_start(ap, format);
 	int n = text_vprintf(format, ap);
@@ -231,7 +238,7 @@ void usbkbd_log_text(char *out, size_t size) {
 	}
 }
 
-bool usbkbd_device_ready(uint8_t dev_addr) {
+bool __not_in_flash_func(usbkbd_device_ready)(uint8_t dev_addr) {
 	if (dev_addr > CFG_TUH_DEVICE_MAX && dev_addr <= ADDRESSES) {
 		return tuh_mounted(dev_addr);
 	}
@@ -248,7 +255,7 @@ bool usbkbd_device_ready(uint8_t dev_addr) {
 // stays there for good, as TinyUSB never finishes its setup, and every
 // device plugged in later waits behind it; counting it lets the watchdog
 // refuse it after STUCK_SETUP_MS (refuse_dev0, bd rsu).
-static bool usb_quiet(void) {
+static bool __not_in_flash_func(usb_quiet)(void) {
 	if (tuh_connected(0)) {
 		return false;
 	}
@@ -289,7 +296,7 @@ static bool usb_quiet(void) {
 #define USB_WA_CONTROL_WAIT 0
 #endif
 
-uint32_t usbkbd_polls_pause(void) {
+uint32_t __not_in_flash_func(usbkbd_polls_pause)(void) {
 #if !USB_WA_POLL_PAUSE
 	return 0; // TinyUSB's driver pauses them itself (#4313)
 #endif
@@ -303,7 +310,7 @@ uint32_t usbkbd_polls_pause(void) {
 	return saved;
 }
 
-void usbkbd_polls_resume(uint32_t saved) {
+void __not_in_flash_func(usbkbd_polls_resume)(uint32_t saved) {
 #if !USB_WA_POLL_PAUSE
 	(void)saved;
 	return;
@@ -349,7 +356,7 @@ void tuh_hid_set_report_complete_cb(uint8_t dev_addr, uint8_t idx, uint8_t repor
 
 // Send the lock LEDs to every keyboard, once nothing is being set up
 // (quiet: usb_quiet); tried again on a later poll if TinyUSB was busy.
-static void send_leds(bool quiet) {
+static __attribute__((noinline)) void send_leds(bool quiet) {
 	if (!leds_pending || !quiet) {
 		return;
 	}
@@ -410,7 +417,7 @@ static void host_start(void) {
 #endif
 }
 
-bool usbkbd_data_seq_error(void) {
+bool __not_in_flash_func(usbkbd_data_seq_error)(void) {
 #if !USB_WA_DATASEQ
 	return false; // the driver clears the error itself; ours could catch it first and restart the host
 #endif
@@ -442,7 +449,7 @@ static void log_devices(void) {
 // up again, as at power-on. usbkbd_poll does it by itself when the host
 // looks stuck (a device being set up for over 20 s, or the hub not
 // answering); why is logged.
-static void usbkbd_reset(const char *why) {
+static __attribute__((noinline)) void usbkbd_reset(const char *why) {
 	usbkbd_log(why, dog.addr);
 	log_devices();
 	// Every device goes (their unmount callbacks run, so a stick's volume
@@ -577,9 +584,9 @@ unsigned usbkbd_refused(uint8_t *hub, uint8_t *port) {
 }
 
 // Restart the USB host if it looks stuck (see STUCK_SETUP_MS); a device
-// stuck at address 0 behind a hub is refused instead.
-static void watchdog(bool quiet) {
-	uint32_t now = now_ms();
+// stuck at address 0 behind a hub is refused instead. Its times are in ms:
+// usbkbd_poll calls it once a millisecond at most.
+static __attribute__((noinline)) void watchdog(bool quiet, uint32_t now) {
 	uint32_t backoff = dog.backoff;
 	if (!quiet) {
 		dog.healthy = false;
@@ -677,7 +684,7 @@ void usbkbd_set_leds(uint8_t leds) {
 	}
 }
 
-void usbkbd_poll(void) {
+void __not_in_flash_func(usbkbd_poll)(void) {
 	tuh_task();
 	usbkbd_data_seq_error();
 	if (reset_requested) {
@@ -694,11 +701,19 @@ void usbkbd_poll(void) {
 		}
 	}
 	bool quiet = usb_quiet();
-	send_leds(quiet);
+	if (leds_pending && quiet) {
+		send_leds(quiet);
+	}
 	if (other_hid) {
 		other_hid->poll(quiet);
 	}
-	watchdog(quiet);
+	// In flash: not on every pass of the main loop.
+	static uint32_t dog_ms;
+	const uint32_t now = now_ms();
+	if (now != dog_ms) {
+		dog_ms = now;
+		watchdog(quiet, now);
+	}
 }
 
 unsigned usbkbd_count(void) {

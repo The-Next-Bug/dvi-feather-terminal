@@ -5,12 +5,8 @@
 
 #include "font.h"
 
-uint16_t raster_active_width = RASTER_WIDTH_800, raster_active_height = RASTER_MAX_HEIGHT;
-uint8_t raster_active_row_height = RASTER_MAX_HEIGHT / SCREEN_ROWS;
-
-// Each width's layouts' fonts as generated (in flash on the board):
-// [0] 800, [1] 1024, [2] 640, [3] 720 pixels wide (the last two have no
-// 132 columns).
+// Each size's layouts' fonts as generated (in flash on the board), by
+// text_size_t (640 and 720 have no 132 columns).
 typedef struct {
 	const void *normal, *bold; // bold NULL: no bold face
 	bool wide;                 // 16-bit rows (otherwise 8-bit)
@@ -18,7 +14,7 @@ typedef struct {
 	const char *name;
 } font_set_t;
 
-static const font_set_t fonts[4][RASTER_LAYOUTS] = {
+static const font_set_t fonts[TEXT_SIZES][RASTER_LAYOUTS] = {
 	{
 		[RASTER_80] = {font_10x20, font_10x20_bold, true, FONT_10X20_HEIGHT, "Terminus 10x20"},
 		[RASTER_132] = {font_132, NULL, false, FONT_132_HEIGHT, "misc-fixed 6x12"},
@@ -35,13 +31,12 @@ static const font_set_t fonts[4][RASTER_LAYOUTS] = {
 	},
 };
 
-// The row of fonts[] in use (raster_set_size). Kept, not worked out from
-// the width here: GCC then put addresses of flash tables into this code,
-// which a crash report's redraw reaches (check_sram_only.py).
-static uint8_t font_sets;
-
+// The row of fonts[] by the size in use, kept as a variable (textrows.c),
+// not worked out from the width here: GCC then put addresses of flash
+// tables into this code, which a crash report's redraw reaches
+// (check_sram_only.py).
 static const font_set_t *font_set(raster_layout_t l) {
-	return &fonts[font_sets][l];
+	return &fonts[text_size()][l];
 }
 
 // The active layout's fonts in SRAM, one 16-bit word per glyph row
@@ -53,18 +48,6 @@ static const font_set_t *font_copied; // the fonts copied, NULL: none yet
 
 static unsigned source_row(const void *table, bool wide, unsigned i) {
 	return wide ? ((const uint16_t *)table)[i] : ((const uint8_t *)table)[i];
-}
-
-void raster_set_size(unsigned w, unsigned h) {
-	bool small = (w == 640 || w == 720) && h >= SCREEN_ROWS * FONT_8X16_HEIGHT && h <= RASTER_MAX_HEIGHT;
-	if (!small) {
-		w = w == RASTER_WIDTH_1024 && h == RASTER_MAX_HEIGHT ? RASTER_WIDTH_1024 : RASTER_WIDTH_800;
-		h = RASTER_MAX_HEIGHT;
-	}
-	raster_active_width = (uint16_t)w;
-	raster_active_height = (uint16_t)h;
-	raster_active_row_height = (uint8_t)(h / SCREEN_ROWS);
-	font_sets = w == RASTER_WIDTH_1024 ? 1 : w == 640 ? 2 : w == 720 ? 3 : 0;
 }
 
 void raster_select_font(raster_layout_t l) {
@@ -252,20 +235,20 @@ void raster_compose(uint32_t *px, const raster_line_t *line, raster_layout_t l, 
 		const uint32_t colors[256]) {
 	// One loop per width and layout (cell widths and counts constants).
 	const uint8_t *row = line->bits[sr];
-	if (raster_width() == RASTER_WIDTH_1024) {
+	if (text_width() == TEXT_WIDTH_1024) {
 		if (l == RASTER_132) {
-			compose_layout(px, line, row, RASTER_WIDTH_1024, 7, 132, colors);
+			compose_layout(px, line, row, TEXT_WIDTH_1024, 7, 132, colors);
 		} else {
-			compose_layout(px, line, row, RASTER_WIDTH_1024, 12, 80, colors);
+			compose_layout(px, line, row, TEXT_WIDTH_1024, 12, 80, colors);
 		}
-	} else if (raster_width() == 640) {
+	} else if (text_width() == 640) {
 		compose_layout(px, line, row, 640, 8, 80, colors);
-	} else if (raster_width() == 720) {
+	} else if (text_width() == 720) {
 		compose_layout(px, line, row, 720, 9, 80, colors);
 	} else if (l == RASTER_132) {
-		compose_layout(px, line, row, RASTER_WIDTH_800, 6, 132, colors);
+		compose_layout(px, line, row, TEXT_WIDTH_800, 6, 132, colors);
 	} else {
-		compose_layout(px, line, row, RASTER_WIDTH_800, 10, 80, colors);
+		compose_layout(px, line, row, TEXT_WIDTH_800, 10, 80, colors);
 	}
 	if (cursor_col >= 0 && (unsigned)cursor_col < raster_cols(l)) {
 		compose_cursor(px, line, row, l, (unsigned)cursor_col, colors);

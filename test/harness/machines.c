@@ -13,7 +13,7 @@
 #include "keyview_storage.h"
 #include "palette.h"
 #include "model4.h"
-#include "raster.h"
+#include "textrows.h"
 #include "speaker.h"
 #include "trs80.h"
 #include "trs80_picture.h"
@@ -113,7 +113,7 @@ static void trs80_64_switch_on(uint64_t (*clock_us)(void)) {
 }
 
 static void trs80_apply(void) {
-	model4_apply(raster_height(), raster_row_height());
+	model4_apply(text_height(), text_row_height());
 }
 
 // In use at once, also under set-up.

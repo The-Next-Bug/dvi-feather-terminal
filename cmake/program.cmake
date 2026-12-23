@@ -15,7 +15,7 @@ add_custom_target(build_info
 
 # dvt_program(<target> SOURCES <source>... [COLD_CODE] [STDIO_UART]
 #             [CARD_NAME <8.3 name>] [REQUIRES <feature>...] [EXTRA]
-#             [NO_UPDATE])
+#             [NO_UPDATE] [TEXT_CELLS])
 #
 # Makes the executable <target> (outputs <target>.uf2, .elf, .bin, .dis,
 # .elf.map next to the build's top, where scripts/build.sh, CI and
@@ -44,13 +44,18 @@ add_custom_target(build_info
 #               when named in PROGRAMS.
 #   NO_UPDATE   it has no firmware update (hstx_test): said in its identity,
 #               so the panel that installs it can warn.
+#   TEXT_CELLS  the screen's rows drawn as cells (dvt_video_cells: 80
+#               columns, about 20 KB, bd adn.20) rather than by the raster
+#               (dvt_video_raster, 113 KB): for guest programs, whose
+#               machines want the SRAM. A program that links dvt_video
+#               links one of the two.
 # Every image carries its identity (apps/firmware_id.c, bd c0e.2): <target>,
 # the build and the board, which set-up's firmware update shows. <target> is also
 # how the panel tells a new version from another firmware: do not rename one.
 # The program is recorded for scripts/build.sh in <build>/programs.txt
 # (dvt_programs_written).
 function(dvt_program target)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART;EXTRA;NO_UPDATE" "CARD_NAME" "SOURCES;REQUIRES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "COLD_CODE;STDIO_UART;EXTRA;NO_UPDATE;TEXT_CELLS" "CARD_NAME" "SOURCES;REQUIRES")
   set(missing "")
   foreach(feature IN LISTS arg_REQUIRES)
     if(feature STREQUAL "PSRAM")
@@ -80,6 +85,18 @@ function(dvt_program target)
     DVT_PROGRAM="${target}" DVT_BOARD="${PICO_BOARD}" DVT_PROGRAM_FLAGS=${id_flags})
   # Kept although a program may not use it.
   target_link_options(${target} PRIVATE -Wl,-u,firmware_id)
+  # Its text renderer: unused (dropped by --gc-sections) without video.c.
+  if(arg_TEXT_CELLS)
+    target_link_libraries(${target} dvt_video_cells)
+  else()
+    target_link_libraries(${target} dvt_video_raster)
+  endif()
+  # The PSRAM's region for its statics (DVT_PSRAM_BSS, dvt_macros.h): the
+  # SDK's is empty otherwise. 8 MB, the boards' chip; the start-up checks
+  # the chip is there (system_need_psram).
+  if(PSRAM_BANKS)
+    pico_override_psram_size(${target} 0x800000)
+  endif()
   if(arg_EXTRA)
     set_target_properties(${target} PROPERTIES EXCLUDE_FROM_ALL TRUE)
   endif()

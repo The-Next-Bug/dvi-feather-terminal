@@ -633,18 +633,18 @@ static bool on, running; // the board; the machine
 static uint32_t frames;
 
 static uint32_t status_rows(void) {
-	return !machine->status || machine->status(raster_height(), raster_row_height()) ? ROWS_STATUS : 0;
+	return !machine->status || machine->status(text_height(), text_row_height()) ? ROWS_STATUS : 0;
 }
 
 static void place_guest(void) {
 	if (!machine->video) {
 		return;
 	}
-	machine->video(&guest, raster_width(), raster_height(), status_rows() ? raster_row_height() : 0);
+	machine->video(&guest, text_width(), text_height(), status_rows() ? text_row_height() : 0);
 }
 
 void harness_mode(unsigned w, unsigned h) {
-	raster_set_size(w, h);
+	text_set_size(w, h);
 	if (running) {
 		place_guest();
 	}
@@ -659,7 +659,7 @@ void harness_set_display(uint8_t display) {
 
 uint8_t harness_display(void) {
 	char size[20];
-	snprintf(size, sizeof size, "%ux%u", raster_width(), raster_height());
+	snprintf(size, sizeof size, "%ux%u", text_width(), text_height());
 	const settings_field_t *field = &settings_fields[offsetof(settings_t, display)];
 	unsigned i = 0;
 	while (i + 1 < field->n_choices && strcmp(field->labels[i], size) != 0) {
@@ -693,7 +693,7 @@ screen_t *harness_screen(void) {
 
 static void draw_status(void) {
 	char text[COLS + 1];
-	snprintf(text, sizeof text, " %s on the host  %ux%u  %lu.%lu s", machine->name, raster_width(), raster_height(),
+	snprintf(text, sizeof text, " %s on the host  %ux%u  %lu.%lu s", machine->name, text_width(), text_height(),
 		(unsigned long)(harness_ms() / 1000), (unsigned long)(harness_ms() / 100 % 10));
 	screen_clear_line(&screen, SHELL_STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	screen_puts(&screen, 0, SHELL_STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
@@ -1281,15 +1281,14 @@ static bool do_absent(char **words, unsigned n) {
 	return !shows(words[0]) || fail("\"%s\" shows", words[0]);
 }
 
-static bool do_shot(char **words, unsigned n) {
+static bool shot(char **words, bool cells) {
 	char path[512];
-	(void)n;
 	if (strchr(words[0], '/')) {
 		return fail("shot: a name, not a path: %s", words[0]);
 	}
 	snprintf(path, sizeof path, "%s/%s.ppm", options->out, words[0]);
 	picture_t picture = {.screen = &screen, .guest = running && !machine->text ? &guest : NULL, .text_rows = text_rows,
-		.frame_no = frames, .cursor = true, .hue = look.hue, .mono = look.mono};
+		.frame_no = frames, .cursor = true, .hue = look.hue, .mono = look.mono, .cells = cells};
 	if (look.status_hidden) {
 		picture.text_rows &= ~ROWS_STATUS;
 	}
@@ -1297,6 +1296,18 @@ static bool do_shot(char **words, unsigned n) {
 		machine->program->look(&picture);
 	}
 	return picture_write(&picture, path) || fail("%s: %s", path, strerror(errno));
+}
+
+static bool do_shot(char **words, unsigned n) {
+	(void)n;
+	return shot(words, false);
+}
+
+// As shot, the screen's rows drawn as a guest program draws them
+// (video_cells.c: bold emboldened, 80 columns).
+static bool do_cellshot(char **words, unsigned n) {
+	(void)n;
+	return shot(words, true);
 }
 
 static bool do_tone(char **words, unsigned n) {
@@ -1448,6 +1459,7 @@ static const struct {
 	{"expect", 1, 1, true, do_expect},
 	{"absent", 1, 1, true, do_absent},
 	{"shot", 1, 1, true, do_shot},
+	{"cellshot", 1, 1, true, do_cellshot},
 	{"save", 1, 1, true, do_save},
 	{"printed", 1, 1, true, do_printed},
 	{"text", 0, 0, true, do_text},
@@ -1527,7 +1539,7 @@ bool harness_run(const char *script, const harness_options_t *o) {
 	machine = NULL;
 	error_text[0] = '\0';
 	power_off();
-	raster_set_size(RASTER_WIDTH_1024, RASTER_MAX_HEIGHT);
+	text_set_size(TEXT_WIDTH_1024, TEXT_MAX_HEIGHT);
 	now_us = 1000000;
 	frames = 0;
 	mixer_init(&mix);

@@ -327,6 +327,7 @@ int main(void) {
 	diag_mark("usbkbd_init done");
 
 	screen_init(&screen, TERM_COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
+	system_need_psram(&screen);
 	video_start(&screen);
 	diag_mark("video_start done (core 1 launched)");
 

@@ -1,7 +1,13 @@
+// The startup logo (splash.h). Cold code in flash
+// (ld/section_copy_to_ram_rodata.incl, bd jey.21): its checks, decoder and
+// tint run once on core 0; splash_compose runs on core 1 and stays in SRAM.
+
 #include "splash.h"
 
+#include "dvt_macros.h"
+
 bool splash_check(const splash_image_t *img) {
-	if (img->width % 2 || img->width > raster_width() || img->height > splash_height()) {
+	if (img->width % 2 || img->width > text_width() || img->height > splash_height()) {
 		return false;
 	}
 	size_t pixels = 0;
@@ -18,13 +24,13 @@ splash_decoder_t splash_decoder_init(const splash_image_t *img, const uint8_t *d
 		.width = img->width,
 		.height = img->height,
 		// Even, so the image starts on a whole word of pixels.
-		.x0 = (uint16_t)((raster_width() - img->width) / 4 * 2),
+		.x0 = (uint16_t)((text_width() - img->width) / 4 * 2),
 		.y0 = (uint16_t)((splash_height() - img->height) / 2),
 	};
 	return d;
 }
 
-void splash_compose(uint16_t *px, splash_decoder_t *d, unsigned y, const uint16_t colors[4]) {
+void __not_in_flash_func(splash_compose)(uint16_t *px, splash_decoder_t *d, unsigned y, const uint16_t colors[4]) {
 	unsigned x = 0;
 	if (y >= d->y0 && y < d->y0 + d->height) {
 		for (; x < d->x0; ++x) {
@@ -48,7 +54,7 @@ void splash_compose(uint16_t *px, splash_decoder_t *d, unsigned y, const uint16_
 			todo -= n;
 		}
 	}
-	for (; x < raster_width(); ++x) {
+	for (; x < text_width(); ++x) {
 		px[x] = 0;
 	}
 }

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "drives.h"
+#include "dvt_macros.h"
 #include "ff.h"
 
 static const romslots_config_t *config;
@@ -101,8 +102,9 @@ static size_t write_line(char *text, size_t size, const char *prefix, unsigned i
 	return n < 0 ? 0 : (size_t)n < size ? (size_t)n : size - 1;
 }
 
-// A set file's text, read and written: static, as core 0's stack is small.
-static char set_text[DRIVES_SET_TEXT + 1];
+// A set file's text, read and written: static, as core 0's stack is small;
+// in the PSRAM where there is one.
+static char set_text[DRIVES_SET_TEXT + 1] DVT_PSRAM_BSS(romslots);
 
 // Whether a line starts with the set's ROM prefix (in capitals or not).
 static bool rom_line(const char *line) {

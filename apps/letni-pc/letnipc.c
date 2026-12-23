@@ -55,6 +55,10 @@ const drives_config_t letnipc_disks = {
 // ---- the machine
 
 static pc_config_t config;
+// The VGA's planes (SRAM: core 1 reads them): 64 KB holds text modes with
+// fonts in slots 0 and 1, and mode 13h. More once the shell's raster can
+// lend its memory (bd adn.5).
+static uint8_t vram[LETNIPC_VRAM_SIZE];
 
 void letnipc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom_space) {
 	config.ram = ram;
@@ -85,6 +89,8 @@ void letnipc_start(uint64_t (*clock_us)(void), uint32_t (*wall_secs)(void)) {
 	config.clock_us = clock_us;
 	config.wall_secs = wall_secs;
 	config.cpu_gen = 3; // the 386, the CPU the SingleStepTests check (bd adn.13)
+	config.vram = vram;
+	config.vram_size = sizeof vram;
 	cold_boot();
 }
 
@@ -96,7 +102,7 @@ void letnipc_key(void *ctx, const key_event_t *ev) {
 	pc_key(ctx, ev);
 }
 
-gfx_cells_t *letnipc_video(unsigned w, unsigned h, unsigned bottom) {
+gfx_vga_text_t *letnipc_video(unsigned w, unsigned h, unsigned bottom) {
 	return pc_video(w, h, bottom);
 }
 

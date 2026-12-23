@@ -71,8 +71,17 @@ and `hacking/source-map.md` first; this section is what they leave out.
   memory (src/gfx), the screen's rows only where `video_set_text_rows`
   says; composers are called through a pointer, so each is a `root` in
   the program's sram_check.txt.
+- **Text renderers**: video.c is the engine; the screen's rows are drawn
+  by one of two object libraries (`src/video/video_internal.h`), chosen
+  by `dvt_program`: `video_raster.c` (raster.c, 113 KB, every layout and
+  132 columns: terminal, TRS-80, keyview) or, with `TEXT_CELLS`,
+  `video_cells.c` (`src/render/textcells.c` through `gfx_cells_line`, 80
+  columns, bold emboldened, ~20 KB: letni-pc, bd adn.20). The logo's
+  memory is the renderer's (`video_text_lend`: the raster's rows, or a
+  20 KB buffer `--gc-sections` drops when unused). The harness's
+  `cellshot` draws set-up through cells.
 - **Core 0** runs the main loop: UART RX ring -> telnet filter -> vtparse
-  -> term -> dirty lines rendered (`raster_render_line`) -> USB host poll
+  -> term -> dirty lines rendered (`video_update`) -> USB host poll
   -> in CP/M mode the Z80 through the runner (`machines.md`), by default free
   running in 10 ms slices (new core 0 work costs Z80 speed). Its stack is 2 KB: big
   scratch arrays are static. (Scratch Y below it is empty, so 4 KB before
@@ -81,7 +90,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - Video modes have IDs (`src/video/video_mode.h`), all in the Display
   setting (and hstx_test's keys 1-6, gfxtest's M): 640x480, 720x400,
   720x480 and 720x576 have 80 columns of 8x16 only and no logo, text rows
-  `raster_row_height()` high. `video_set_mode` changes mode while running:
+  `text_row_height()` high. `video_set_mode` changes mode while running:
   core 1 stops the output and waits while core 0 retunes PLL_SYS and
   renders everything again.
 - Clocks: clk_sys 384 MHz from PLL_USB (`BOARD_SYS_KHZ`, multiple of 48
@@ -101,6 +110,20 @@ and `hacking/source-map.md` first; this section is what they leave out.
   objects go in `apps/<name>/ld/program_cold.incl`. Patterns name
   `*libdvt_<name>.a:<file>.c.o`; one that places nothing (a renamed file)
   fails the build.
+- A cold object may keep a few functions in SRAM with
+  `__not_in_flash_func` (its `.time_critical` section is not matched):
+  `src/usb/usbkbd.c` keeps `usbkbd_poll`'s pass and the text log TinyUSB's
+  interrupt writes to; `src/render/splash.c` keeps core 1's
+  `splash_compose`. Portable libraries take the macro from `dvt_macros.h`
+  (the SDK's section on the device, nothing on the host). A cold static
+  function they call must be `noinline`, or GCC copies it into them;
+  check with `nm`. A pattern whose object left no `.text`/`.rodata` in
+  SRAM (all pinned or dropped by `--gc-sections`) is no error.
+- Cold data can go to the PSRAM on the PSRAM boards: `DVT_PSRAM_BSS(group)`
+  (`dvt_macros.h`; SRAM elsewhere and on the host), zeroed by
+  `extram_clear` after `nvflash_retime`. Core 0's cold code only:
+  `check_sram_only.py` flags PSRAM addresses in the same roots as flash
+  ones.
 - Nothing may run from flash on core 1, between `video_init` and
   `nvflash_retime`, while flash is erased/programmed, or in the firmware
   update's final copy. `scripts/check_sram_only.py` (run by build.sh)

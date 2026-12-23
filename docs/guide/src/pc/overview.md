@@ -1,9 +1,9 @@
 # letni-pc (in development)
 
 letni-pc turns a board with PSRAM (the Frankless, or the Feather RP2350
-HSTX with PSRAM) into an AT-class PC: a 386 running SeaBIOS, with VGA
-text mode on the DVI output, a USB keyboard as its keyboard, and a hard
-disk image on the SD card as C:. It boots FreeDOS.
+HSTX with PSRAM) into an AT-class PC: a 386 running SeaBIOS, with a VGA
+(text modes so far) on the DVI output, a USB keyboard as its keyboard,
+and a hard disk image on the SD card as C:. It boots FreeDOS.
 
 It is early work (bd adn): the first build to try on a board. It is not
 in a release yet.
@@ -25,11 +25,12 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
   second.
 - **Memory**: all of the PSRAM the ROMs leave, in 64 KB steps (about 7.7 MB
   on an 8 MB chip).
-- **The screen**: VGA text modes (80x25, 80x28, 80x43 and 80x50, the
-  colors, blink and the cursor) in the code page 437 characters, drawn
-  with Terminus and, for the taller modes on smaller screens, misc-fixed.
-  The largest font that fits the screen is used. Fonts a program loads
-  into the VGA are not shown, and there are no graphics modes yet.
+- **The screen**: an emulated VGA. Text modes (80x25, 80x28, 80x43,
+  80x50, 40 columns) are drawn as a VGA draws them, from its memory, in
+  the VGA BIOS's fonts or the ones a program loads (up to 16 lines tall),
+  with the colors, the palette, blink and the cursor. On a 640-pixel-wide
+  output the characters are 8 pixels wide, not 9. There are no graphics
+  modes yet: the screen is black in them.
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
 - **C:**: an IDE hard disk, any image of whole 512-byte sectors, 1 MB to

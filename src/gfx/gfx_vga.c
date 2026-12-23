@@ -1,0 +1,151 @@
+// A VGA's text modes drawn straight from its planes (gfx.h's gfx_vga_text,
+// bd adn.5.5): what the card's CRTC and attribute controller do each scan
+// line, on core 1, with nothing decoded ahead, so the picture needs no
+// memory beyond the VGA's own.
+
+#include "gfx.h"
+#include "gfx_internal.h"
+
+// The pixel-pair masks of two glyph bits, the first pixel the higher bit
+// (a VGA glyph row's bit 7 is its leftmost pixel). Not const: core 1
+// reads it.
+static uint32_t msb_pairs[4] = {0, 0xffff0000u, 0x0000ffffu, 0xffffffffu};
+
+// One cell as core 1 draws it: its 9 pixels (bit 8 the leftmost, bit 0 the
+// ninth column) and its colors.
+typedef struct {
+	unsigned bits;
+	uint32_t ff, bb;
+} vga_cell_t;
+
+// The line's state, worked out once.
+typedef struct {
+	const uint32_t *planes, *colors;
+	uint32_t mask, limit, row, font_a, font_b;
+	int cursor; // the column the cursor covers on this line, or -1
+	bool underline, blink_attr, blink_hidden, dup;
+} vga_run_t;
+
+static inline __attribute__((always_inline)) vga_cell_t cell_at(const vga_run_t *r, unsigned col) {
+	const uint32_t w = r->planes[(r->row + col) & r->mask];
+	const unsigned ch = w & 255u, at = w >> 8 & 255u;
+	unsigned fg = at & 15u, bg = at >> 4;
+	if (r->blink_attr) {
+		bg &= 7u;
+		if (at & 0x80u && r->blink_hidden) {
+			fg = bg;
+		}
+	}
+	const uint32_t ga = (at & 8u ? r->font_b : r->font_a) + ch * GFX_VGA_GLYPH_ROWS;
+	unsigned bits = ga < r->limit ? (r->planes[ga] >> 15 & 0x1feu) : 0;
+	if (r->dup && ch - 0xc0u < 0x20u) {
+		bits |= bits >> 1 & 1u; // line graphics: the eighth column again
+	}
+	// The VGA underlines foreground x001 on background x000 (blink and
+	// intensity aside); the cursor's lines are all foreground.
+	if ((r->underline && (at & 0x77u) == 0x01u) || (int)col == r->cursor) {
+		bits = 0x1ffu;
+	}
+	return (vga_cell_t){bits, r->colors[fg], r->colors[bg]};
+}
+
+// Two pixels, the higher of the two bits at shift the first.
+static inline __attribute__((always_inline)) uint32_t pixel_pair(const vga_cell_t *c, unsigned shift) {
+	return c->bb ^ ((c->bb ^ c->ff) & msb_pairs[c->bits >> shift & 3u]);
+}
+
+// Cells doubled across (40 columns: xs 2), cw pixels each (a constant in
+// each caller): a pixel is a whole word.
+static inline __attribute__((always_inline)) uint32_t *doubled_cells(const vga_run_t *r, uint32_t *w, unsigned n,
+	unsigned cw) {
+	for (unsigned col = 0; col < n; ++col) {
+		const vga_cell_t c = cell_at(r, col);
+		const uint32_t diff = c.ff ^ c.bb;
+#pragma GCC unroll 9
+		for (unsigned x = 0; x < cw; ++x) {
+			w[x] = c.bb ^ (diff & (0u - (c.bits >> (8u - x) & 1u)));
+		}
+		w += cw;
+	}
+	return w;
+}
+
+void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
+	const gfx_vga_text_t *g = ctx;
+	const gfx_place_t *p = &g->place;
+	uint16_t *o = (uint16_t *)(void *)px;
+	unsigned gy;
+	if (!gfx_line_start(p, px, prev, y, &gy)) {
+		return;
+	}
+	const unsigned char_h = g->char_h;
+	const unsigned trow = char_h ? gy / char_h : 0, frow = gy - trow * char_h;
+	if (!char_h || trow >= g->rows) {
+		gfx_fill(o, p->x0, p->out_w, p->border);
+		return;
+	}
+	const unsigned cw = g->cell_w, xs = p->xs, n = gfx_visible(p, g->cols, cw);
+	const bool cursor_line = !g->cursor_hidden && (int)trow == g->cursor_row && frow >= g->cursor_top &&
+		frow <= g->cursor_bottom;
+	const vga_run_t r = {
+		.planes = g->planes,
+		.colors = g->colors,
+		.mask = g->mask,
+		.limit = g->addresses,
+		.row = g->start + trow * g->stride,
+		.font_a = g->font_a + frow,
+		.font_b = g->font_b + frow,
+		.cursor = cursor_line ? g->cursor_col : -1,
+		.underline = frow + 1u == g->underline_row,
+		.blink_attr = g->blink_attr,
+		.blink_hidden = g->blink_hidden,
+		.dup = cw == 9 && g->line_dup,
+	};
+	uint16_t *q = o + p->x0;
+	if (xs == 1 && cw == 8) {
+		uint32_t *w = (uint32_t *)(void *)q;
+		for (unsigned col = 0; col < n; ++col) {
+			const vga_cell_t c = cell_at(&r, col);
+			w[0] = pixel_pair(&c, 7);
+			w[1] = pixel_pair(&c, 5);
+			w[2] = pixel_pair(&c, 3);
+			w[3] = pixel_pair(&c, 1);
+			w += 4;
+		}
+		q = (uint16_t *)(void *)w;
+	} else if (xs == 1 && cw == 9 && !(n & 1)) {
+		// Two cells, 18 pixels, in 9 words: the middle one the first's
+		// ninth pixel and the second's first.
+		uint32_t *w = (uint32_t *)(void *)q;
+		for (unsigned col = 0; col < n; col += 2) {
+			const vga_cell_t a = cell_at(&r, col), b = cell_at(&r, col + 1);
+			w[0] = pixel_pair(&a, 7);
+			w[1] = pixel_pair(&a, 5);
+			w[2] = pixel_pair(&a, 3);
+			w[3] = pixel_pair(&a, 1);
+			w[4] = ((a.bits & 1u ? a.ff : a.bb) & 0xffffu) | ((b.bits & 0x100u ? b.ff : b.bb) & 0xffff0000u);
+			w[5] = pixel_pair(&b, 6);
+			w[6] = pixel_pair(&b, 4);
+			w[7] = pixel_pair(&b, 2);
+			w[8] = pixel_pair(&b, 0);
+			w += 9;
+		}
+		q = (uint16_t *)(void *)w;
+	} else if (xs == 2 && cw == 9) {
+		q = (uint16_t *)(void *)doubled_cells(&r, (uint32_t *)(void *)q, n, 9);
+	} else if (xs == 2 && cw == 8) {
+		q = (uint16_t *)(void *)doubled_cells(&r, (uint32_t *)(void *)q, n, 8);
+	} else {
+		// Odd cases: a pixel at a time.
+		for (unsigned col = 0; col < n; ++col) {
+			const vga_cell_t c = cell_at(&r, col);
+			for (unsigned x = 0; x < cw; ++x) {
+				const uint16_t px16 = (uint16_t)(c.bits >> (8u - x) & 1u ? c.ff : c.bb);
+				for (unsigned s = 0; s < xs; ++s) {
+					*q++ = px16;
+				}
+			}
+		}
+	}
+	gfx_fill(o, (unsigned)(q - o), p->out_w, p->border);
+}
