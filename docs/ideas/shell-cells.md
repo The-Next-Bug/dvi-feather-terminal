@@ -1,6 +1,7 @@
 # The shell's rows without the raster (bd adn.20): design for review
 
-Status: plan (2026-12-22, branch pc-sram after adn.21). No code yet.
+Status: plan (2026-12-22, branch pc-sram after adn.21). Done so far: the
+splash out of video.c (adn.23).
 Background: [pc-vga-sram.md](pc-vga-sram.md) (lever 1), the user's
 decisions in adn.20 (option A; screen_t is the contract; bios-ui, src/ui
 and the shell unchanged; the renderer chosen per program at link time).
@@ -93,11 +94,13 @@ slots that blink, every 500 ms, as now.
   palette, blank, mode changes, guest, text rows) and calls a small text
   renderer interface (`video_text.h`: size, start, frame latch, line,
   update, recycle). Two implementations, each an OBJECT library so the
-  link needs no group: **`video_raster.c`** (raster[], the splash and
-  `video_splash*`, which live in raster memory) and **`video_cells.c`**.
-  `dvt_program(... TEXT cells)` picks one; raster is the default. A cells
-  program that calls `video_splash` fails to link: the contract is
-  explicit.
+  link needs no group: **`video_raster.c`** (raster[]) and
+  **`video_cells.c`**. `dvt_program(... TEXT cells)` picks one; raster is
+  the default. The splash is out of video.c already (adn.23,
+  `video_splash.c`): it asks the renderer for memory
+  (`video_text_lend`). The raster lends its text rows; the cells renderer
+  gives a static buffer of the logo's size (about 19 KB), which
+  --gc-sections drops from programs that never show the logo (letni-pc).
 - **`test/picture.c`** takes the same choice, and the harness gets a
   script command to draw through cells, so the terminal's and the
   TRS-80's set-up pictures can be drawn both ways (letni-pc is not in
@@ -122,6 +125,6 @@ Then adn.5's step 3 (LETNIPC_VRAM_SIZE to 160 KB) is its own ticket.
 
 ## Left for later
 
-- The TRS-80 on cells needs a home for its logo (the splash's data is in
-  raster memory now): a follow-up ticket, with the TRS-80's own figures.
+- The TRS-80 on cells: its logo then takes the cells renderer's static
+  buffer (it has the SRAM to spare: user, 2026-12-22).
 - 132 columns in the cells renderer: not needed by any guest program.
