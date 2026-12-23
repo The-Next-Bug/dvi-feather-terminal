@@ -168,8 +168,7 @@ jobs:
             !.toolchain/downloads
           key: toolchain-build-${{ hashFiles('toolchain.env') }}-${{ steps.sdk.outputs.sha }}
       - run: scripts/setup-toolchain.sh cmake arm picotool clang-tidy
-      # nasm: x86 guest code for letni-pc (the test job's benchmark needs
-      # it today; the firmware build does not yet).
+      # nasm: letni-pc's built-in disks (src/pc's dvt_pc_disks).
       - name: Install nasm
         run: sudo apt-get update -q && sudo apt-get install -y -q nasm
       - name: The CP/M disk images (disks job)
@@ -297,6 +296,10 @@ jobs:
             !.toolchain/downloads
           key: toolchain-docs-${{ hashFiles('toolchain.env') }}-${{ steps.sdk.outputs.sha }}
       - run: scripts/setup-toolchain.sh cmake mdbook doxygen
+      # nasm: the harness, which makes the guide's pictures, has letni-pc
+      # with its built-in disks (src/pc's dvt_pc_disks).
+      - name: Install nasm
+        run: sudo apt-get update -q && sudo apt-get install -y -q nasm
       - name: The builds, back into build/<target>
         uses: actions/download-artifact@v8
         with:
