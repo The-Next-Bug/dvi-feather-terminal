@@ -29,6 +29,7 @@
 #include "system.h"
 #include "textrows.h"
 #include "usbkbd.h"
+#include "usbmouse.h"
 #include "video.h"
 
 #define COLS 80
@@ -140,6 +141,13 @@ static void on_usb_key(void *ctx, const key_event_t *ev) {
 	}
 }
 
+// The mouse, while the machine has the keys: it wakes the screen as they do.
+static void on_usb_mouse(void *ctx, const mouse_event_t *ev) {
+	if (running && !system_wake()) {
+		letnipc_mouse(ctx, ev);
+	}
+}
+
 // The PSRAM: the ROM space, then the guest's RAM, all that is left in
 // whole 64 KB, 16 MB at most.
 static void take_memory(void) {
@@ -174,6 +182,7 @@ int main(void) {
 	bios_program.log_fs = diskcard_fs();
 	system_bios_init(&bios_program);
 	shell_init(&shell, &board);
+	usbmouse_init(on_usb_mouse, NULL); // before the host starts: the mice already attached too
 	usbkbd_init(on_usb_key, NULL);
 	video_start(&screen);
 
@@ -184,6 +193,7 @@ int main(void) {
 			status_at = 0;
 		}
 		shell_mode_t mode = shell_poll();
+		usbmouse_enable(mode == SHELL_GUEST);
 		if (mode == SHELL_GUEST) {
 			letnipc_run(10000);
 		}

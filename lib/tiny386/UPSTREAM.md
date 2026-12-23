@@ -42,6 +42,11 @@ changes, each marked `letni-pc` where it is:
   returns the index on either side of the flip-flop.
 - The timer, the keyboard controller and the VGA read `get_uticks()`, the machine's
   time in microseconds.
+- `i8042.c`, the mouse (bd adn.7): motion left unsent goes out from
+  `kbd_step` when it may, not with the next event (the end of a movement
+  waited for the next one); before a change of buttons, the motion that adds
+  up to more than a packet; and a mouse byte in the output buffer stays there
+  until it is read, though a key comes meanwhile.
 - `cpu_abort` no longer calls `abort()`: it calls `cpui386_shutdown()`,
   supplied by the machine (a PC resets), and halts the CPU.
 - `cpui386_get_state` reports `next_ip`, where the CPU goes on (after a

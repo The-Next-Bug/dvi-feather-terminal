@@ -14,6 +14,9 @@ endif()
 target_compile_definitions(letni-pc PRIVATE
   PICO_PRINTF_SUPPORT_FLOAT=0
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
+  # Its mouse (usbmouse.h): larger descriptors, more interfaces, as keyview.
+  CFG_TUH_ENUMERATION_BUFSIZE=1024
+  CFG_TUH_HID=12
 )
 # dvt_pc first: dvt_ui and dvt_disks bring dvt_machine, whose Z80 core
 # nothing here may take.

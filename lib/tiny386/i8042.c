@@ -129,11 +129,16 @@ static void kbd_update_irq(KBDState *s)
 
     irq_kbd_level = 0;
     irq_mouse_level = 0;
+    /* letni-pc: the mouse's byte in the output buffer stays there until it
+       is read, as in the chip, though a key comes meanwhile: its interrupt
+       may be under way, and would read the key's (UPSTREAM.md) */
+    int aux = s->pending == KBD_PENDING_AUX ||
+        ((s->pending & KBD_PENDING_AUX) && (s->status & KBD_STAT_MOUSE_OBF));
     s->status &= ~(KBD_STAT_OBF | KBD_STAT_MOUSE_OBF);
     if (s->pending) {
         s->status |= KBD_STAT_OBF;
         /* kbd data takes priority over aux data.  */
-        if (s->pending == KBD_PENDING_AUX) {
+        if (aux) {
             s->status |= KBD_STAT_MOUSE_OBF;
             if (s->mode & KBD_MODE_MOUSE_INT)
                 irq_mouse_level = 1;
@@ -266,7 +271,7 @@ uint32_t kbd_read_data(void *opaque, uint32_t addr)
 {
     KBDState *s = opaque;
     uint32_t val;
-    if (s->pending == KBD_PENDING_AUX)
+    if (s->status & KBD_STAT_MOUSE_OBF) /* letni-pc: the byte shown */
         val = ps2_read_data(s->mouse);
     else
         val = ps2_read_data(s->kbd);
@@ -668,10 +673,13 @@ out:;
 #endif
 }
 
+static void ps2_mouse_step(PS2MouseState *s);
+
 /* to be called in main loop */
 void kbd_step(void *opaque)
 {
     KBDState *s = opaque;
+    ps2_mouse_step(s->mouse);
     PS2KbdState *kbd = s->kbd;
 #ifdef THREAD_SAFE
     if (!atomic_flag_test_and_set_explicit(&(kbd->delay_flag),
@@ -896,6 +904,31 @@ static int ps2_mouse_send_packet(PS2MouseState *s, int headroom)
     return 1;
 }
 
+/* letni-pc: what an event left unsent (the rate, a packet not read yet, no
+   room), sent once it may be, not with the next event: the end of a movement
+   would wait for the mouse to move again (UPSTREAM.md) */
+static void ps2_mouse_step(PS2MouseState *s)
+{
+    if (!s->mouse_pending && !s->mouse_dx && !s->mouse_dy && !s->mouse_dz)
+        return;
+    if (!(s->mouse_status & MOUSE_STATUS_ENABLED) || (s->mouse_status & MOUSE_STATUS_REMOTE))
+        return;
+    uint32_t now = get_uticks();
+    int rate = s->mouse_sample_rate ? s->mouse_sample_rate : 100;
+    if (!s->mouse_pending &&
+        (s->common.queue.count || now - s->last_report < 900000u / rate))
+        return;
+    if (ps2_mouse_send_packet(s, 16)) {
+        s->mouse_pending = 0;
+        s->last_report = now;
+    }
+}
+
+static int ps2_mouse_far(const PS2MouseState *s) /* more than a packet holds */
+{
+    return s->mouse_dx > 127 || s->mouse_dx < -127 || s->mouse_dy > 127 || s->mouse_dy < -127;
+}
+
 void ps2_mouse_event(PS2MouseState *s,
                      int dx, int dy, int dz, int buttons_state)
 {
@@ -911,6 +944,10 @@ void ps2_mouse_event(PS2MouseState *s,
         s->mouse_buttons == buttons_state && !s->mouse_pending)
         return;
     int changed = s->mouse_buttons != buttons_state;
+    /* letni-pc: a button changes where the mouse is by then: what it moved
+       before goes first, if a guest slow to read has let it add up */
+    if (changed && !(s->mouse_status & MOUSE_STATUS_REMOTE))
+        while (ps2_mouse_far(s) && ps2_mouse_send_packet(s, 16)) {}
     s->mouse_buttons = buttons_state;
 
     /* As a mouse reports at its sample rate and adds up what it moved

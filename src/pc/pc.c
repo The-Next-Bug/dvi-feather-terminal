@@ -416,6 +416,13 @@ void pc_key(void *ctx, const key_event_t *ev) {
 	}
 }
 
+void pc_mouse(void *ctx, const mouse_event_t *ev) {
+	(void)ctx;
+	// The buttons' bits are PS/2's too: left, right, middle, and the two an
+	// IntelliMouse Explorer has. Its wheel is positive toward the user.
+	ps2_mouse_event(mouse, ev->dx, ev->dy, -ev->wheel, ev->buttons & 0x1f);
+}
+
 uint8_t pc_post_code(void) {
 	return post;
 }

@@ -103,6 +103,10 @@ void letnipc_key(void *ctx, const key_event_t *ev) {
 	pc_key(ctx, ev);
 }
 
+void letnipc_mouse(void *ctx, const mouse_event_t *ev) {
+	pc_mouse(ctx, ev);
+}
+
 gfx_vga_t *letnipc_video(unsigned w, unsigned h, unsigned bottom) {
 	return pc_video(w, h, bottom);
 }

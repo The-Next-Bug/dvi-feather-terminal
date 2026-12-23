@@ -98,14 +98,19 @@ target_link_libraries(test_pc fatfs)
 target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
   PC_DOS_IMG="${CMAKE_BINARY_DIR}/freedos/BOOT.IMG")
 # A small FreeDOS boot disk (its kernel and shell from the committed LiteUSB
-# zip) for test_dos: the prompt and DIR.
+# zip) for test_dos (the prompt and DIR) and test_mouse, test_mouse_packets
+# (CuteMouse, from the same zip; mouse.asm, ps2.asm).
 set(_fd_zip ${CMAKE_CURRENT_LIST_DIR}/../assets/pc/FD14-LiteUSB.zip)
 add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG
   COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/freedos
-  COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
-    ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG
-  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
+  COMMAND nasm -f bin -o ${CMAKE_BINARY_DIR}/freedos/MOUSE.COM ${CMAKE_CURRENT_LIST_DIR}/freedos/mouse.asm
+  COMMAND nasm -f bin -o ${CMAKE_BINARY_DIR}/freedos/PS2.COM ${CMAKE_CURRENT_LIST_DIR}/freedos/ps2.asm
+  COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py --ctmouse ${_fd_zip}
+    ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG ${CMAKE_BINARY_DIR}/freedos/MOUSE.COM
+    ${CMAKE_BINARY_DIR}/freedos/PS2.COM
+  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${CMAKE_CURRENT_LIST_DIR}/freedos/mouse.asm
+    ${CMAKE_CURRENT_LIST_DIR}/freedos/ps2.asm ${_fd_zip}
   COMMENT "Making the FreeDOS boot disk (test/freedos/mkboot.py)"
   VERBATIM)
 add_custom_target(pc_dos_image DEPENDS ${CMAKE_BINARY_DIR}/freedos/BOOT.IMG)

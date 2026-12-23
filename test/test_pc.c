@@ -1394,11 +1394,11 @@ static void test_ctrl_alt_del(void) {
 }
 
 // Text typed at the keyboard: letters (as capitals: no Shift), digits,
-// space and Enter ('\r').
+// space, / and Enter ('\r').
 static void type(const char *s) {
 	for (; *s; ++s) {
 		uint8_t usage = *s == '\r' ? 0x28 : *s == ' ' ? 0x2c : *s >= '1' && *s <= '9' ? (uint8_t)(0x1e + *s - '1')
-			: *s == '0' ? 0x27 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
+			: *s == '0' ? 0x27 : *s == '/' ? 0x38 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
 		pc_press(usage);
 		for (int i = 0; i < 3; ++i) {
 			pc_run(10000);
@@ -1418,9 +1418,175 @@ static void test_dos(void) {
 	CHECK(pc_run_until("FreeDOS boot disk", 30));
 	CHECK(pc_run_until("C:\\>", 10));
 	type("DIR\r");
-	CHECK(pc_run_until("4 file(s)", 10));
+	CHECK(pc_run_until("7 file(s)", 10));
 	CHECK(pc_run_until("COMMAND  COM", 1));
 	CHECK(!strstr(pc_text, "suspect partition")); // the disk's geometry is the drive's
+}
+
+// ---- the mouse, under DOS
+
+static void run_ms(unsigned ms) {
+	const uint64_t end = pc_now_us + ms * 1000u;
+	while (pc_now_us < end) {
+		pc_run(1000);
+	}
+}
+
+static void mouse(int dx, int dy, int wheel, uint8_t buttons) {
+	pc_mouse(NULL, &(mouse_event_t){.dx = (int16_t)dx, .dy = (int16_t)dy, .wheel = (int8_t)wheel, .buttons = buttons});
+}
+
+// What the guest's programs keep at 4F0h (test/freedos/mouse.asm, ps2.asm).
+static int seen(uint32_t a) {
+	return (int16_t)ram16(a);
+}
+
+static bool dos(void) {
+	if (!pc_card_image(PC_DOS_IMG, "DOS")) {
+		CHECK(!"the FreeDOS boot disk");
+		return false;
+	}
+	pc_clock_step_us = 40; // some 5 million instructions a second, as a board; DOS waits busily
+	pc_start(0);
+	mouse(50, 50, 0, HIDMOUSE_LEFT); // nobody listens yet: dropped
+	mouse(0, 0, 0, 0);
+	CHECK(pc_run_until("C:\\>", 40));
+	return true;
+}
+
+// DOS's driver, CuteMouse, over the BIOS's INT 15h C2h, and what INT 33h
+// says. It scales the motion its own way: only the directions are checked.
+static void test_mouse(void) {
+	if (!dos()) {
+		return;
+	}
+	type("CTMOUSE\r");
+	CHECK(pc_run_until("Installed at PS/2", 10));
+	type("MOUSE\r");
+	CHECK(pc_run_until("Mouse test", 10));
+	run_ms(200);
+	CHECK_EQ(ram16(0x4f0), 0xffff); // there is a driver
+	CHECK_EQ(seen(0x4f8), 0);
+	CHECK_EQ(*pc_ram_at(0x4fc), 0);
+
+	int x = seen(0x4f4), y = seen(0x4f6);
+	mouse(40, 0, 0, 0);
+	run_ms(200);
+	CHECK(seen(0x4f4) > x && seen(0x4f6) == y);
+	x = seen(0x4f4);
+	mouse(0, 24, 0, 0); // down the screen
+	run_ms(200);
+	CHECK(seen(0x4f4) == x && seen(0x4f6) > y);
+	y = seen(0x4f6);
+	mouse(-20, -12, 0, 0);
+	run_ms(200);
+	CHECK(seen(0x4f4) < x && seen(0x4f6) < y);
+
+	static const uint8_t buttons[] = {HIDMOUSE_LEFT, HIDMOUSE_RIGHT, HIDMOUSE_LEFT | HIDMOUSE_RIGHT};
+	for (unsigned i = 0; i < sizeof buttons; ++i) {
+		mouse(0, 0, 0, buttons[i]);
+		run_ms(200);
+		CHECK_EQ(seen(0x4f2), buttons[i]);
+		mouse(0, 0, 0, 0);
+		run_ms(200);
+		CHECK_EQ(seen(0x4f2), 0);
+	}
+	CHECK_EQ(*pc_ram_at(0x4fc), 2); // the left one down, and up
+	CHECK_EQ(*pc_ram_at(0x4fd), 2);
+	mouse(0, 0, 0, HIDMOUSE_LEFT); // a click between two looks of the guest's
+	mouse(0, 0, 0, 0);
+	run_ms(200);
+	CHECK_EQ(*pc_ram_at(0x4fc), 3);
+	CHECK_EQ(*pc_ram_at(0x4fd), 3);
+	type("\r");
+	CHECK(pc_run_until("Bye", 5));
+	pc_clock_step_us = 2;
+}
+
+// The packets themselves, 40 a second as Windows 3.1 has them: every count
+// of the motion and the wheel arrives, and each packet in step.
+static void test_mouse_packets(void) {
+	if (!dos()) {
+		return;
+	}
+	type("PS2\r");
+	CHECK(pc_run_until("Packets", 10));
+	CHECK_EQ(seen(0x4f6), 3); // a wheel
+	CHECK_EQ(seen(0x4f0), 0);
+
+	mouse(40, 24, 0, 0); // one event alone
+	run_ms(100);
+	CHECK_EQ(seen(0x4f0), 1);
+	CHECK_EQ(seen(0x4f8), 40);
+	CHECK_EQ(seen(0x4fa), -24); // up is positive
+	mouse(-40, -24, 0, 0);
+	run_ms(100);
+	CHECK_EQ(seen(0x4f8), 0);
+	CHECK_EQ(seen(0x4fa), 0);
+
+	// Faster than the packets, then nothing more: the end arrives too.
+	for (int i = 0; i < 100; ++i) {
+		mouse(9, -5, 0, 0);
+	}
+	run_ms(500);
+	CHECK_EQ(seen(0x4f8), 900);
+	CHECK_EQ(seen(0x4fa), 500);
+	const int packets = seen(0x4f0);
+	run_ms(200);
+	CHECK_EQ(seen(0x4f0), packets); // at rest, silent
+
+	// At the rate asked for, not the USB mouse's.
+	const uint64_t from = pc_now_us;
+	for (int i = 0; i < 500; ++i) {
+		mouse(-1, 1, 0, 0);
+		run_ms(2);
+	}
+	const int due = (int)((pc_now_us - from) * 40 / 1000000u); // in that time
+	run_ms(100);
+	CHECK_EQ(seen(0x4f8), 400);
+	CHECK_EQ(seen(0x4fa), 0);
+	const int came = seen(0x4f0) - packets; // a tenth faster is allowed for (i8042.c)
+	CHECK(came >= due * 8 / 10 && came <= due * 12 / 10 + 2);
+
+	// A button after motion the guest has not had: the motion first.
+	mouse(500, 0, 0, 0);
+	mouse(0, 0, 0, HIDMOUSE_LEFT);
+	const uint64_t end = pc_now_us + 1000000u;
+	while (!seen(0x4f4) && pc_now_us < end) {
+		pc_run(10);
+	}
+	CHECK_EQ(seen(0x4f8), 900);
+	mouse(0, 0, 0, 0);
+	run_ms(100);
+	CHECK_EQ(seen(0x4fc), 2);
+
+	// The wheel, away from the user: negative in a packet.
+	mouse(0, 0, 1, 0);
+	run_ms(100);
+	CHECK_EQ(seen(0x4fe), -1);
+	mouse(0, 0, -3, 0);
+	run_ms(100);
+	CHECK_EQ(seen(0x4fe), 2);
+
+	// Keys while a packet is being read, more or less far into it: neither
+	// takes the other's bytes. After 30 ms at rest a packet goes at once.
+	for (int i = 0; i < 100; ++i) {
+		run_ms(30);
+		mouse(-8, 4, 0, 0);
+		for (int k = 0; k < i / 2; ++k) {
+			pc_run(10);
+		}
+		pc_key(NULL, &(key_event_t){.usage = 0x50, .down = !(i & 1)}); // left arrow: two bytes
+	}
+	run_ms(200);
+	CHECK_EQ(seen(0x4f8), 100);
+	CHECK_EQ(seen(0x4fa), -400);
+	CHECK_EQ(seen(0x4fe), 2);
+	CHECK_EQ(seen(0x4fc), 2);
+	CHECK_EQ(seen(0x4f2), 0); // all in step
+	type("\r");
+	CHECK(pc_run_until("Bye", 5));
+	pc_clock_step_us = 2;
 }
 
 // FreeDOS from the image PC_FREEDOS_IMG names (FD14LITE.img, out of
@@ -1472,6 +1638,8 @@ int main(void) {
 	RUN(test_vga_mode_x);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
+	RUN(test_mouse);
+	RUN(test_mouse_packets);
 	RUN(test_freedos);
 	pc_host_end();
 	return tests_done();

@@ -44,13 +44,30 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
   and smooth panning are not there yet.
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
+- **The mouse**: a USB mouse as a PS/2 one with a wheel ([below](#the-mouse)).
 - **C:**: an IDE hard disk, any image of whole 512-byte sectors, 1 MB to
   4 GB (FAT32's limit for a file on the card).
 - **The clock**: the board's, as the CMOS clock. DOS can set it; the change
   lasts until the machine is switched off.
 
-Not yet: floppies, a mouse, sound, an FPU, serial and parallel
+Not yet: floppies, sound, an FPU, serial and parallel
 ports, more than one disk, a way to make a new disk image in set-up.
+
+## The mouse
+
+A USB mouse or trackball, plugged in at any time, is the PC's PS/2 mouse:
+up to five buttons and the wheel, for a guest that asks for them. It works
+while the machine has the keyboard, not in set-up. Moving it wakes a
+blanked screen.
+
+- **DOS** needs a mouse driver. FreeDOS's is CuteMouse, `CTMOUSE.EXE`
+  (package `CTMOUSE` on its installation disk): run `CTMOUSE`, or put it in
+  `AUTOEXEC.BAT`. It says `Installed at PS/2 port`. If the pointer is too
+  fast, as with many USB mice, `CTMOUSE /R11` makes it slower: the two
+  digits are the speed across and down, 1 to 9.
+- **Windows 3.1** has a driver of its own and needs none in DOS: in
+  Windows Setup choose `Microsoft, or IBM PS/2` as the mouse. Its Control
+  Panel sets the speed. This has not been tried on a board yet.
 
 ## The card
 
