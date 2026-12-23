@@ -38,6 +38,9 @@ typedef struct {
 // File in dir: its size and checksum, and which of the known ROMs it is.
 // ROM_OK also if it is none.
 rom_result_t rom_identify(const char *dir, const char *file, const rom_t *known, unsigned n, rom_report_t *report);
+// The same for a job that has the scratch buffer (scratch.h) already: buf.
+rom_result_t rom_identify_in(const char *dir, const char *file, const rom_t *known, unsigned n, rom_report_t *report,
+	uint8_t *buf);
 
 // The first size bytes of it into buf.
 rom_result_t rom_read(const char *dir, const char *file, uint8_t *buf, uint32_t size);

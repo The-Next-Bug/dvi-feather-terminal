@@ -54,14 +54,23 @@ The machine's files are in `/LETNIPC` on the card:
 
 | File | What |
 |---|---|
-| `BIOS.BIN` | The BIOS: SeaBIOS, 128 KB |
-| `VGABIOS.BIN` | The VGA BIOS: SeaBIOS's |
+| `BIOS.BIN` | The BIOS: SeaBIOS, 128 KB (in the firmware) |
+| `VGABIOS.BIN` | The VGA BIOS: SeaBIOS's (in the firmware) |
 | `FREEDOS.IMG` | The disk C: starts with |
-| `BENCH.IMG` | A CPU benchmark: pick it as C: in set-up's Storage tab |
-| `VIDTEST.IMG` | Video tests: pick it as C: the same way |
+| `BENCH.IMG` | A CPU benchmark (in the firmware): pick it as C: in set-up's Storage tab |
+| `VIDTEST.IMG` | Video tests (in the firmware): pick it as C: the same way |
 | `DOSTEST.IMG` | Other people's video tests, on a FreeDOS disk: the same way |
 
-`scripts/pc-card.sh` makes them in `build/letni-pc-card/LETNIPC`: it builds
+Those in the firmware are put on the card by set-up: **Storage** tab, **The
+card**, **Install the built-in disks**. **Do it again after each firmware
+update**: the BIOS belongs to the firmware, and an update does not change
+the card. It writes the ROM files only if they are not this firmware's, and
+asks before it replaces any; the machine then boots cold. The Storage tab
+says under each ROM's row whether it is `SeaBIOS, this firmware's` or
+`unknown`: another version's, or your own. To keep a BIOS of your own, give
+it another name and pick it there.
+
+`scripts/pc-card.sh` makes all of them in `build/letni-pc-card/LETNIPC`: it builds
 SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a
 patch that keeps it to the 386's instructions, and
 takes FreeDOS 1.4's LiteUSB image out of `assets/pc/FD14-LiteUSB.zip`,

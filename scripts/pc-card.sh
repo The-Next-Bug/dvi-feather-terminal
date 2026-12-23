@@ -2,7 +2,9 @@
 # What letni-pc needs on a card (bd adn.4), in build/letni-pc-card/LETNIPC:
 # copy that folder to the card's root.
 #   BIOS.BIN, VGABIOS.BIN  SeaBIOS (lib/seabios), built here by
-#                          src/pc/seabios/build.sh (the host's gcc)
+#                          src/pc/seabios/build.sh (the host's gcc); these,
+#                          BENCH and VIDTEST are in the firmware too, and
+#                          set-up installs them (bd adn.19)
 #   FREEDOS.IMG            FreeDOS 1.4's LiteUSB image (its installer, which
 #                          also leaves you at a DOS prompt), from
 #                          assets/pc/FD14-LiteUSB.zip (FreeDOS's release,

@@ -1,7 +1,8 @@
 // letni-pc (bd adn.4): the PC (src/pc, letnipc.h) in the platform's shell,
 // on boards with PSRAM: the guest's memory and its ROMs are there. Its
 // ROMs (BIOS.BIN and VGABIOS.BIN, SeaBIOS's) and its disk image (C:) are
-// in /LETNIPC on the card. The machine's picture has the text rows above
+// in /LETNIPC on the card, the ROMs put there from the firmware by set-up
+// (letnipc_install.c). The machine's picture has the text rows above
 // the status line; set-up is text rows over it.
 //
 // The status line has the POST code, the speed (millions of instructions

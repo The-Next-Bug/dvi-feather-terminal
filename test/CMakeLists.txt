@@ -265,17 +265,19 @@ add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/term
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox/demobox.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4.c ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_bios.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/letni-pc/letnipc.c ${CMAKE_CURRENT_LIST_DIR}/../apps/letni-pc/letnipc_install.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview ${CMAKE_CURRENT_LIST_DIR}/../apps/letni-pc
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
   TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms" HARNESS_FILES="${CMAKE_CURRENT_LIST_DIR}/harness/files")
 target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=address,undefined)
 target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
 # dvt_trs80 before dvt_ui, which brings dvt_machine: both have z80pack's CPU,
 # and only one of them may be used here (as in apps/trs80).
-target_link_libraries(harness_lib PUBLIC dvt_trs80 dvt_trs80_disks dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound dvt_term dvt_clock m)
+target_link_libraries(harness_lib PUBLIC dvt_trs80 dvt_trs80_disks dvt_pc dvt_pc_disks dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound dvt_term dvt_clock m)
 # For the TRS-80 a ROM of the tests' own.
 add_custom_target(trs80_roms
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/trs80_rom.py ${CMAKE_BINARY_DIR}/trs80-roms
@@ -296,6 +298,11 @@ add_test(NAME harness_start_update COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/har
   ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 # Its Line tab (bd o62.8.4): the RS-232 port and the printer.
 add_test(NAME harness_trs80_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-line.txt ${CMAKE_BINARY_DIR}/harness-out)
+# letni-pc's ROMs from the firmware onto the card (bd adn.19).
+foreach(_t install update)
+  add_test(NAME harness_pc_${_t} COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/letni-pc-${_t}.txt
+    ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
+endforeach()
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
 # A tour of every tab of its set-up (bd o62.5.8); the TRS-80's is below.
 add_test(NAME harness_terminal_tour COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-tour.txt ${CMAKE_BINARY_DIR}/harness-out)

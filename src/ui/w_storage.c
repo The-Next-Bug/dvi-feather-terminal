@@ -359,6 +359,9 @@ static void job(bios_t *b, drivepanel_action_t a) {
 	if (st.dp.restart) {
 		bios_after(b, BIOS_AFTER_RESET);
 	}
+	if (st.dp.other_roms) {
+		bios_after(b, BIOS_AFTER_COLD_BOOT);
+	}
 	snprintf(st.message, sizeof st.message, "%s", st.dp.message ? st.dp.message : "");
 	if (a == DRIVEPANEL_FORMAT || a == DRIVEPANEL_LOOK_AGAIN) {
 		read_card();
@@ -437,8 +440,8 @@ static const bios_pane_t stick_pane = {.title = "ROMs from a USB stick", .fields
 static const bios_field_t card_fields[] = {
 	{.kind = BIOS_FIELD_INFO, .name = "SD card", .id = ID_CARD},
 	{.kind = BIOS_FIELD_ACTION, .name = "Install the built-in disks", .id = ID_INSTALL,
-		.help = "Writes the machine's own disks to the card. Those there already are REPLACED: what was saved on "
-			"them is lost (asked first). Other disks are kept."},
+		.help = "Writes the machine's own disks (and ROMs, if it has any) to the card. Those there already are "
+			"REPLACED: what was saved on them is lost (asked first). Other disks are kept."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Format the card", .id = ID_FORMAT_CARD,
 		.help = "Everything on the card goes, every machine's disks too. Asked first."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Look at the card again", .id = ID_LOOK,
@@ -784,13 +787,19 @@ static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 	case ID_REPLACE_YES:
 		stick_enter(b, id == ID_REPLACE_YES);
 		break;
-	case ID_INSTALL:
+	case ID_INSTALL: {
+		const char *question = st.program->replaces ? st.program->replaces() : NULL;
+		if (question) {
+			bios_ask(b, w, question, ID_INSTALL_YES);
+			break;
+		}
 		if (drivepanel_has_builtin(&st.dp)) {
 			bios_ask(b, w, "Replace the built-in disks? What was saved on them is lost. Y / N", ID_INSTALL_YES);
 			break;
 		}
 		job(b, DRIVEPANEL_INSTALL);
 		break;
+	}
 	case ID_INSTALL_YES:
 		job(b, DRIVEPANEL_INSTALL);
 		break;

@@ -1,0 +1,32 @@
+# letni-pc with another BIOS on the card (bd adn.19), as after a firmware
+# update: set-up says it is not the firmware's, and its install asks first,
+# replaces only what differs, and the machine boots cold with it.
+machine letni-pc
+mode 800x600
+card MODEL4.ROM=BIOS.BIN MODEL4.ROM=VGABIOS.BIN
+
+# A new board opens set-up before the machine starts
+key return
+expect "letni-pc set-up"
+key tab 3
+expect "[BIOS.BIN]"
+expect "unknown"
+key end
+key return
+key return
+expect "Replace BIOS.BIN, VGABIOS.BIN, BENCH and VIDTEST with this firmware's? Y / N"
+key n
+absent "Replace BIOS.BIN"
+key esc
+expect "unknown"
+key end
+key return
+key return
+key y
+run 3000
+expect "Installed: 2 disks and 2 ROMs written"
+key esc
+absent "unknown"
+expect "  SeaBIOS, this firmware's"
+key esc
+wait "SeaBIOS (version 1.17.0-letni-pc" 20000
