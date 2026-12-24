@@ -23,6 +23,8 @@ extern unsigned pc_clock_step_us;
 // the second hard disk (drive 1), -1 for none.
 extern bool pc_floppies;
 extern int pc_second;
+extern uint8_t pc_sound_card; // PC_SOUND_*: pc_start's
+void pc_pick_sound(uint8_t card); // from the next reset, as set-up's setting
 extern uint8_t pc_vram[PC_HOST_VRAM_MAX]; // the VGA's planes: address a's byte of plane p at a * 4 + p
 extern char pc_text[PC_ROWS * (PC_COLS + 1) + 1]; // pc_run_until's last screen
 

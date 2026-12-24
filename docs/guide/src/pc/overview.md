@@ -106,7 +106,9 @@ Frankless has one. The others run the same programs, unheard.
 
 - **The PC speaker** always works, also for programs that play samples on it.
 - **The sound card** is picked on set-up's **Machine** tab, **Sound card**,
-  from the PC's next restart:
+  from the PC's next restart (**Reset the machine** there, or
+  Ctrl+Alt+Del). FM plays with either card, as a Sound Blaster has the
+  AdLib's chip too; samples only with the Sound Blaster:
 
 | Sound card | What programs find |
 |---|---|

@@ -152,7 +152,7 @@ expect "Set                      [none of them]"
 # one deleted
 key return
 expect "Disks on the card"
-expect "Disk                     [LDOS] in 1"
+expect "Disk                     [LDOS] in 1, "
 expect "Its format               40 tracks, 1 side, blank"
 key right
 expect "Disk                     [LSDOS] in 0"

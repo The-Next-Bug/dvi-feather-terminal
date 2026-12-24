@@ -2009,6 +2009,65 @@ static void test_adlib(void) {
 	end_sound();
 }
 
+// What a program finds at the card's ports.
+static bool finds_sb(void) {
+	out(0x226, 1);
+	out(0x226, 0);
+	pc_run(2000);
+	return pc_in(0x22a) == 0xaa;
+}
+
+static bool finds_opl(int port) {
+	out(port, 4);
+	out(port + 1, 0x60);
+	out(port, 4);
+	out(port + 1, 0x80);
+	const uint8_t before = pc_in(port);
+	out(port, 2);
+	out(port + 1, 0xff);
+	out(port, 4);
+	out(port + 1, 0x21);
+	pc_now_us += 100;
+	pc_run(100);
+	return (before & 0xe0) == 0 && (pc_in(port) & 0xe0) == 0xc0;
+}
+
+// Set-up's Sound card: each has its own ports and no others, a change from
+// the next reset on, Ctrl+Alt+Del's too.
+static void test_sound_cards(void) {
+	static const struct {
+		uint8_t card;
+		bool adlib, sb;
+	} cards[] = {{PC_SOUND_SB16, true, true}, {PC_SOUND_ADLIB, true, false}, {PC_SOUND_NONE, false, false}};
+	start_sound();
+	for (unsigned i = 0; i < 3; ++i) {
+		pc_pick_sound(cards[i].card);
+		if (i) {
+			CHECK_EQ(finds_sb(), cards[i - 1].sb); // not yet
+		}
+		const uint64_t end = pc_now_us + 30000000u;
+		pc_ram_at(0x7c00)[0] ^= 0xff; // loaded again: the PC restarted
+		pc_key(NULL, &(key_event_t){.usage = 0xe0, .down = true});
+		pc_key(NULL, &(key_event_t){.usage = 0xe2, .down = true});
+		pc_press(0x4c);
+		pc_key(NULL, &(key_event_t){.usage = 0xe0, .down = false});
+		pc_key(NULL, &(key_event_t){.usage = 0xe2, .down = false});
+		while (memcmp(pc_ram_at(0x7c00), caller, sizeof caller) != 0 && pc_now_us < end) {
+			pc_run(10000);
+			if (pc_halted()) {
+				pc_now_us += 500;
+			}
+		}
+		CHECK(pc_now_us < end);
+		CHECK_EQ(finds_opl(0x388), cards[i].adlib);
+		CHECK_EQ(finds_opl(0x220), cards[i].sb);
+		CHECK_EQ(finds_opl(0x228), cards[i].sb);
+		CHECK_EQ(finds_sb(), cards[i].sb);
+	}
+	pc_sound_card = PC_SOUND_SB16;
+	end_sound();
+}
+
 // ---- the mouse, under DOS
 
 static void run_ms(unsigned ms) {
@@ -2248,6 +2307,7 @@ int main(void) {
 	RUN(test_speaker);
 	RUN(test_sb16);
 	RUN(test_adlib);
+	RUN(test_sound_cards);
 	RUN(test_new_images);
 	RUN(test_floppy_boot);
 	RUN(test_floppy_bios);

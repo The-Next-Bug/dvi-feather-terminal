@@ -16,7 +16,8 @@ formatting the card).
 ![The Storage tab over the demo machine](../images/generated/demobox-roms.png)
 
 Each drive has a row: **Left** and **Right** pick one of the images on the
-card it takes, or `none`, and a `*` marks a pick not in yet. **Return** (or
+card it takes, or `none`, with its size beside it (`[FREEDOS] 32 MB`), and a
+`*` marks a pick not in yet. **Return** (or
 **F10**) puts the picks in, and keeps them for the next start. Leaving with
 **Esc** asks first; **N** puts the picks back as they were.
 
@@ -30,8 +31,8 @@ directory on the card.
 ## The disks on the card
 
 **Disks on the card >** lists every disk image on the card, one at a time
-on its **Disk** row (Left and Right), with its format and the drive it is
-in.
+on its **Disk** row (Left and Right), with its size, its format and the
+drive it is in.
 
 ![The disks on the card](../images/generated/demobox-disks.png)
 

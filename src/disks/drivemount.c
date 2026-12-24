@@ -353,25 +353,37 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 }
 
 drives_format_t drives_image_format(const char *name) {
+	uint32_t size;
+	return drives_image_look(name, &size);
+}
+
+drives_format_t drives_image_look(const char *name, uint32_t *size) {
+	*size = 0;
 	char upper[DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
 	FILINFO info;
 	if (!drives_normalize(name, upper)) {
 		return DRIVES_NONE;
 	}
 	if (strcmp(upper, DRIVES_RAMDISK) == 0) {
+		const drives_geometry_t *g = drives_geometry(ramdisk.format);
+		*size = g ? g->size : 0;
 		return ramdisk.format;
 	}
 	drives_image_path(path, upper);
+	if (f_stat(path, &info) != FR_OK) {
+		return DRIVES_NONE;
+	}
+	*size = (uint32_t)info.fsize;
 	if (config->dmk) {
 		drives_dmk_t k;
-		if (f_stat(path, &info) != FR_OK || f_open(&work, path, FA_READ) != FR_OK) {
+		if (f_open(&work, path, FA_READ) != FR_OK) {
 			return DRIVES_NONE;
 		}
 		drives_format_t f = dmk_format(&work, &k);
 		f_close(&work);
 		return f && info.fattrib & AM_RDO ? f | DRIVES_DMK_PROTECTED : f;
 	}
-	return f_stat(path, &info) == FR_OK ? format_of_size(info.fsize) : DRIVES_NONE;
+	return format_of_size(info.fsize);
 }
 
 drives_result_t drives_protect(const char *name, bool on) {

@@ -191,6 +191,8 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 // if it is not there or not an image. A DMK whose file ends before its last
 // track, as other emulators make them, is none: mounted files do not grow.
 drives_format_t drives_image_format(const char *name);
+// The same, and its size in bytes (0: not there).
+drives_format_t drives_image_look(const char *name, uint32_t *size);
 
 // name (an image's, without extension) in upper case; false if it cannot be
 // one (empty, over 8 characters, or . / \\ : * ? or a blank in it).

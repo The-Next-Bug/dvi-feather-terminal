@@ -25,6 +25,14 @@ run 3000
 expect "Installed: 2 disks written"
 key esc
 expect "  SeaBIOS, this firmware's"
+# The images' sizes, beside their names (a disk picked, not in yet)
+key home
+key down 3
+key right
+expect "Drive C                  [BENCH] * 1024 KB"
+shot letni-pc-sizes
+key left
+expect "Drive C                  [none]"
 absent "missing"
 key esc
 wait "SeaBIOS (version 1.17.0-letni-pc" 20000

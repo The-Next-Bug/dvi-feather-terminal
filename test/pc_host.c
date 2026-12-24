@@ -40,6 +40,7 @@ uint64_t pc_now_us;
 unsigned pc_clock_step_us = 2;
 bool pc_floppies;
 int pc_second = -1;
+uint8_t pc_sound_card = PC_SOUND_SB16;
 static uint8_t *ram, *bios, *vgabios;
 static uint32_t bios_size, vgabios_size;
 static FATFS fs;
@@ -113,11 +114,16 @@ void pc_start_vram(int drive, uint32_t vram_size) {
 	config = (pc_config_t){
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
 		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, pc_second},
-		.floppy = {pc_floppies ? 2 : -1, pc_floppies ? 3 : -1}, .boot_floppy = pc_floppies, .sound_card = PC_SOUND_SB16,
+		.floppy = {pc_floppies ? 2 : -1, pc_floppies ? 3 : -1}, .boot_floppy = pc_floppies, .sound_card = pc_sound_card,
 		.vram = pc_vram, .vram_size = vram_size,
 	};
 	pc_init(&config);
 	pc_video(800, 600, 0);
+}
+
+// Picked in set-up while the PC runs.
+void pc_pick_sound(uint8_t card) {
+	config.sound_card = pc_sound_card = card;
 }
 
 void pc_start(int drive) {
