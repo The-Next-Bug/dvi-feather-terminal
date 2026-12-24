@@ -622,6 +622,19 @@ static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text
 	}
 }
 
+// An image's size, as "1440 KB", "32 MB" or "2.0 GB".
+static void size_text(uint32_t bytes, char *text, size_t n) {
+	const uint32_t kb = (bytes + 512) >> 10, mb = (kb + 512) >> 10;
+	if (kb < 10240) {
+		snprintf(text, n, "%lu KB", (unsigned long)kb);
+	} else if (mb < 1024) {
+		snprintf(text, n, "%lu MB", (unsigned long)mb);
+	} else {
+		const uint32_t tenths = (mb * 10 + 512) >> 10;
+		snprintf(text, n, "%lu.%lu GB", (unsigned long)(tenths / 10), (unsigned long)(tenths % 10));
+	}
+}
+
 static const char *note(const bios_t *b, const bios_widget_t *w, const bios_field_t *f) {
 	(void)b;
 	(void)w;
@@ -640,7 +653,15 @@ static const char *note(const bios_t *b, const bios_widget_t *w, const bios_fiel
 	}
 	if (f->id >= ID_DRIVE && f->id < ID_DRIVE + DRIVES) {
 		const unsigned d = (unsigned)(f->id - ID_DRIVE);
-		return st.dp.choice[d] != st.dp.mounted[d] ? "*" : NULL;
+		static char text[24];
+		const char *star = st.dp.choice[d] != st.dp.mounted[d] ? "*" : "";
+		if (st.dp.choice[d] < 0) {
+			return *star ? star : NULL;
+		}
+		char size[16];
+		size_text(st.dp.sizes[st.dp.choice[d]], size, sizeof size);
+		snprintf(text, sizeof text, "%s%s%s", star, *star ? " " : "", size);
+		return text;
 	}
 	if (f->id >= ID_ROM && f->id < ID_ROM + ROMSLOTS_MAX && st.has_roms) {
 		const unsigned slot = (unsigned)(f->id - ID_ROM);
@@ -648,12 +669,16 @@ static const char *note(const bios_t *b, const bios_widget_t *w, const bios_fiel
 	}
 	if (f->id == ID_DISK && st.dp.disk < st.dp.n_images) {
 		static char text[24];
+		char size[16];
+		size_text(st.dp.sizes[st.dp.disk], size, sizeof size);
 		for (unsigned d = 0; d < drives_count(); ++d) {
 			if (st.dp.mounted[d] == (int)st.dp.disk) {
-				snprintf(text, sizeof text, "in %s", drives_slot(d)->label);
+				snprintf(text, sizeof text, "in %s, %s", drives_slot(d)->label, size);
 				return text;
 			}
 		}
+		snprintf(text, sizeof text, "%s", size);
+		return text;
 	}
 	return NULL;
 }
@@ -687,7 +712,9 @@ static void step(bios_t *b, const bios_widget_t *w, const bios_field_t *f, int d
 			++n;
 		}
 		if (n) {
-			st.new_format = (drives_format_t)((st.new_format - 1 + n + (unsigned)dir) % n + 1);
+			do { // one of any size is no size to make
+				st.new_format = (drives_format_t)((st.new_format - 1 + n + (unsigned)dir) % n + 1);
+			} while (drives_geometry(st.new_format)->any_size && n > 1);
 		}
 	} else if (f->id == ID_STICK) {
 		const unsigned n = st.n_stick + (strcmp(st.stick_dir, "1:") == 0 ? 0 : 1);

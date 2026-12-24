@@ -12,7 +12,7 @@
 #define CARD_MB 40
 #define SECTORS (CARD_MB * 2048u)
 
-enum { COMMANDS, WRITE_ONE, WRITE_MANY }; // what the card waits for
+enum { COMMANDS, WRITE_ONE, WRITE_MANY, READ_MANY }; // what the card waits for
 
 static struct {
 	uint8_t *data;
@@ -30,7 +30,8 @@ static struct {
 	int reject;             // refuse this many blocks from now, after `accept` good ones
 	unsigned accept;
 	// Counted
-	unsigned cmd24, cmd25, stops, reads, wrong;
+	unsigned cmd24, cmd25, stops, reads, cmd18, read_stops, wrong;
+	unsigned read_fails; // the block of a CMD18 that ends in an error, from 1; 0: none
 } card;
 
 static uint64_t now_us;
@@ -56,6 +57,19 @@ static void say1(uint8_t b) {
 	say(&b, 1);
 }
 
+// The next block of a CMD18, on and on until its CMD12.
+static void say_next(void) {
+	card.out_n = card.out_at = 0;
+	say1(0xff);
+	if ((card.read_fails && --card.read_fails == 0) || card.sector >= SECTORS) {
+		say1(0x08); // an error token: out of range
+		return;
+	}
+	say1(TOKEN_START);
+	say(card.data + card.sector++ * BLOCK, BLOCK);
+	say((const uint8_t[]){0, 0}, 2);
+}
+
 static void do_command(void) {
 	const unsigned cmd = card.frame[0] & 0x3f;
 	const uint32_t arg = (uint32_t)card.frame[1] << 24 | (uint32_t)card.frame[2] << 16 |
@@ -63,6 +77,14 @@ static void do_command(void) {
 	const bool app = card.app;
 	card.app = false;
 	card.out_n = card.out_at = 0;
+	if (card.state == READ_MANY) {
+		card.wrong += cmd != CMD12;
+		++card.read_stops;
+		card.state = COMMANDS;
+		say((const uint8_t[]){0x3f, 0xff, 0}, 3); // the byte after a CMD12 is anything
+		card.busy = 8;
+		return;
+	}
 	say1(0xff); // it takes a byte to answer
 	if (cmd == CMD0) {
 		card.spi_mode = true;
@@ -101,6 +123,11 @@ static void do_command(void) {
 		say1(TOKEN_START);
 		say(card.data + arg * BLOCK, BLOCK);
 		say((const uint8_t[]){0, 0}, 2);
+	} else if (cmd == CMD18) {
+		++card.cmd18;
+		card.state = READ_MANY;
+		card.sector = arg;
+		say1(0);
 	} else if (cmd == CMD24 || cmd == CMD25) {
 		++*(cmd == CMD24 ? &card.cmd24 : &card.cmd25);
 		card.state = cmd == CMD24 ? WRITE_ONE : WRITE_MANY;
@@ -141,6 +168,9 @@ static uint8_t byte(uint8_t in) {
 		return 0xff;
 	}
 	uint8_t out = 0xff;
+	if (card.state == READ_MANY && card.out_at == card.out_n) {
+		say_next();
+	}
 	if (card.out_at < card.out_n) {
 		out = card.out[card.out_at++];
 	} else if (card.busy) {
@@ -151,12 +181,13 @@ static uint8_t byte(uint8_t in) {
 		}
 		return out;
 	}
-	if (card.state != COMMANDS && card.blocked >= 0) {
+	const bool writing = card.state == WRITE_ONE || card.state == WRITE_MANY;
+	if (writing && card.blocked >= 0) {
 		card.block[card.blocked++] = in;
 		if (card.blocked == BLOCK + 2) {
 			take_block();
 		}
-	} else if (card.state != COMMANDS) {
+	} else if (writing) {
 		if (in == (card.state == WRITE_ONE ? TOKEN_START : TOKEN_START_MULTI)) {
 			card.blocked = 0;
 		} else if (card.state == WRITE_MANY && in == TOKEN_STOP) {
@@ -209,6 +240,7 @@ void gpio_put(unsigned pin, bool value) {
 		if (card.state == WRITE_MANY && !card.busy) {
 			++card.wrong; // let go in an open CMD25
 		}
+		card.wrong += card.state == READ_MANY;
 	}
 	card.selected = !value;
 }
@@ -270,6 +302,32 @@ static void test_one_stream(void) {
 	CHECK(holds(1200, 1, 100));
 	CHECK_EQ(sdcard_disk_ioctl(CTRL_SYNC, NULL), RES_OK); // nothing open
 	CHECK_EQ(card.stops, 1);
+	CHECK_EQ(card.wrong, 0);
+}
+
+// Several blocks are one command, stopped after the last; a single one
+// needs no stop. An error in the middle fails the read, and the next works.
+static void test_reads(void) {
+	new_card();
+	CHECK_EQ(sdcard_disk_write(pattern(16, 1), 200, 16), RES_OK);
+	static uint8_t got[16 * BLOCK];
+	CHECK_EQ(sdcard_disk_read(got, 200, 16), RES_OK);
+	CHECK(memcmp(got, pattern(16, 1), sizeof got) == 0);
+	CHECK_EQ(card.cmd18, 1);
+	CHECK_EQ(card.read_stops, 1);
+	CHECK_EQ(card.reads, 0);
+	memset(got, 0, sizeof got);
+	CHECK_EQ(sdcard_disk_read(got, 200, 1), RES_OK);
+	CHECK(memcmp(got, pattern(1, 1), BLOCK) == 0);
+	CHECK_EQ(card.reads, 1);
+	CHECK_EQ(card.cmd18, 1);
+	card.read_fails = 3;
+	CHECK_EQ(sdcard_disk_read(got, 200, 8), RES_ERROR);
+	CHECK_EQ(card.read_stops, 2);
+	CHECK_EQ(sdcard_disk_read(got, SECTORS - 2, 2), RES_OK); // the card's last
+	CHECK_EQ(sdcard_disk_read(got, SECTORS, 2), RES_ERROR);
+	CHECK_EQ(sdcard_disk_read(got, 208, 8), RES_OK);
+	CHECK(memcmp(got, pattern(16, 1) + 8 * BLOCK, 8 * BLOCK) == 0);
 	CHECK_EQ(card.wrong, 0);
 }
 
@@ -409,6 +467,7 @@ static void test_big_file(void) {
 int main(void) {
 	RUN(test_start);
 	RUN(test_one_stream);
+	RUN(test_reads);
 	RUN(test_stream_ends);
 	RUN(test_rejected);
 	RUN(test_stuck_end);

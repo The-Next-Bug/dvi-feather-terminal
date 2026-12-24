@@ -138,6 +138,7 @@ extern last_key_t last_key;
 void reset_key(void *ctx);
 void dial_key(void *ctx);
 void keyboard_poll(void);
+void keys_release(void); // no key repeats any more
 // Start the USB host with the keys going to the host (or SET-UP) and
 // SET-UP's key opening it; F11 calls reset (NULL: sends its sequence).
 void keys_init(void);

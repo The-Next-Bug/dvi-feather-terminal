@@ -28,6 +28,7 @@ directory in <build dir>/programs.txt):
   require NAME...      platform roots the program must link (a renamed
                        function then fails instead of going unchecked)
   root NAME...         roots of its own
+  optional-root NAME... the same, on the boards that have them
   window FUNC A B      calls FUNC makes between A and B are roots
   optional-cold PAT... cold code patterns that may place nothing
 A program built all in SRAM (kind ram: no cold code) gets the roots
@@ -115,7 +116,7 @@ def program_settings(build, program):
                 kind, srcdir = words[1], words[2] if len(words) > 2 else None
     if kind is None:
         sys.exit(f'check_sram_only: {program} not in {build}/programs.txt')
-    settings = {'require': [], 'root': [], 'window': [], 'optional-cold': []}
+    settings = {'require': [], 'root': [], 'window': [], 'optional-cold': [], 'optional-root': []}
     path = os.path.join(srcdir, 'sram_check.txt') if srcdir else None
     if path and os.path.exists(path):
         with open(path) as f:
@@ -150,7 +151,8 @@ def main():
             errors.append(f'require {r}: not a platform root (root for its own)')
         elif r not in funcs:
             errors.append(f'{r} not found in the disassembly')
-    roots = [r for r in PLATFORM_ROOTS if r in funcs] + settings['root']
+    roots = [r for r in PLATFORM_ROOTS if r in funcs] + settings['root'] + [
+        r for r in settings['optional-root'] if r in funcs]
     windows = [w for w in PLATFORM_WINDOWS if w[0] in funcs] + settings['window']
     for func, start, end in windows:
         calls = [t.group(1) for line in funcs.get(func, (0, []))[1]

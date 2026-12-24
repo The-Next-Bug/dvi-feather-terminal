@@ -8,9 +8,9 @@ whether the machine is at fault.
 |---|---|---|
 | `VIDTEST.IMG` | Our own video tests, a known screen for each thing the VGA does | from the firmware |
 | `BENCH.IMG` | A benchmark of the CPU | from the firmware |
-| `DOSTEST.IMG` | Other people's video tests, on a FreeDOS disk | copied by you, from `scripts/pc-card.sh` |
+| `DOSTEST.IMG` | Other people's video tests and our AdLib one, on a FreeDOS disk | from the firmware |
 
-The two in the firmware are put on the card by set-up: **Storage** tab,
+They are put on the card by set-up: **Storage** tab,
 **The card**, **Install the built-in disks**. Do it again after a firmware
 update, or you run the old tests. Then pick the image as C: in the
 **Storage** tab.
@@ -144,10 +144,22 @@ screens do not move smoothly or split, and the text modes of 200 and 350
 lines have 400.
 
 It also has Jim Leonard's
-[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (CC BY-SA
-3.0): type `CGA_COMP`. It is made for a real CGA. What it does through a
+[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (MIT
+license): type `CGA_COMP`. It is made for a real CGA. What it does through a
 CGA's own ports (3D8h, 3D9h) or CRTC timing does not work on a VGA, and so
 not here.
+
+And one of ours, for the ear: `FMTEST` plays a test piece on the AdLib's FM
+chip, 24 seconds long. Set-up's **Sound card** has to be `AdLib` or
+`Sound Blaster 16`. It names what it plays:
+
+- five voices, each a scale and a chord: a plain sine, a bright one, a bell,
+  an organ, and slow strings that waver a little;
+- the drums, four strokes each: bass drum, snare drum, tom-tom, cymbal,
+  hi-hat.
+
+**Esc** ends it. It works on any PC with an AdLib or Sound Blaster, so a real
+one can be compared.
 
 How the images are made, and how the build runs them by itself:
 [Tests and lint](../hacking/tests.md#the-pcs-video-tests).

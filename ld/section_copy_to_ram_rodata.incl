@@ -58,6 +58,7 @@ SECTIONS
         *libdvt_storage.a:sdinit.c.o(.text* .rodata*)
         *libdvt_storage.a:usbmsc.c.o(.text* .rodata*)
         *libdvt_sound.a:chiptune.c.o(.text* .rodata*)
+        *libdvt_sound.a:opl2_init.c.o(.text* .rodata*)
         *libdvt_sound.a:tune.c.o(.text* .rodata*)
         *libdvt_system.a:bios_board.c.o(.text* .rodata*)
         *libdvt_system.a:boardinfo.c.o(.text* .rodata*)

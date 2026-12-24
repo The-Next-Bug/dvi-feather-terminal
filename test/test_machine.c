@@ -2549,7 +2549,8 @@ static void cpm3_boot(void) {
 	CHECK_EQ(run_until("RSX loaded and initialized.", 30), MACHINE_RUNNING);
 	const char *banner = strstr(screen, "RSX loaded and initialized.");
 	if (!banner || !strstr(banner, "A>")) { // the prompt may have come with it
-		CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
+		// Not "A>": its A may have, and run_until looks only at what is new.
+		CHECK_EQ(run_until(">", 10), MACHINE_RUNNING);
 	}
 }
 

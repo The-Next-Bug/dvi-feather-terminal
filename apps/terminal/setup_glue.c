@@ -168,6 +168,14 @@ static const setupflow_config_t config = {
 	.call = &terminal_call,
 };
 
+// During the Storage tab's long work: the keyboards' reports taken, or a key
+// let go meanwhile would stay down; what is typed is dropped.
+static void job_busy(void) {
+	keyboard_poll();
+	keys_release();
+	setupflow_drop_keys();
+}
+
 void setup_glue_init(void) {
 	setupflow_init(&config, cpm.on ? &machine : NULL);
 	terminal_bios_init(&(terminal_bios_board_t){.settings = &settings, .cpm = cpm.on, .width = setupflow_width,
@@ -175,7 +183,7 @@ void setup_glue_init(void) {
 	if (!cpm.on) {
 		cpmboot_card(&cpm_start); // in CP/M mode cpmboot_init's
 	}
-	bios_storage_init(&cpm_drivepanel, crash_heartbeat); // set-up's Storage tab, in both modes
+	bios_storage_init(&cpm_drivepanel, job_busy); // set-up's Storage tab, in both modes
 }
 
 void setup_feed(const uint8_t *data, size_t len) {

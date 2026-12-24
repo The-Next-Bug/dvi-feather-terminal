@@ -59,13 +59,85 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
 - **The mouse**: a USB mouse as a PS/2 one with a wheel ([below](#the-mouse)).
-- **C:**: an IDE hard disk, any image of whole 512-byte sectors, 1 MB to
-  4 GB (FAT32's limit for a file on the card).
+- **C: and D:**: IDE hard disks, any images of whole 512-byte sectors, 1 MB
+  to 4 GB (FAT32's limit for a file on the card).
+- **A: and B:**: floppy drives, for images of 360 KB, 720 KB, 1.2 MB and
+  1.44 MB, changed while the PC runs ([below](#disks)).
 - **The clock**: the board's, as the CMOS clock. DOS can set it; the change
   lasts until the machine is switched off.
 
-Not yet: floppies, sound, an FPU, serial and parallel
-ports, more than one disk, a way to make a new disk image in set-up.
+- **Sound**, on a board with a DAC (the Frankless): the PC speaker, and a
+  Sound Blaster 16 with an AdLib's FM ([below](#sound)).
+
+Not yet: an FPU, serial and parallel ports.
+
+## Disks
+
+Set-up's Storage tab puts an image in each drive. The drives and how to
+change, make, rename and protect images are as [on every
+machine](../platform/drives.md); this is what is the PC's own.
+
+- **Floppies** are told by the image's size: exactly 360, 720, 1,200 or
+  1,440 KB. Either drive takes any of them. To change a floppy while a
+  program waits for it, press Ctrl+Alt+F12, pick the image in the Storage
+  tab and leave set-up; DOS notices.
+- **Hard disks** belong to the machine: another image in C: or D: restarts
+  it.
+- **What it boots from**: A: if there is a disk in it, then C:. Set-up's
+  **Machine** tab, **Boot from**, can leave A: out (`C: only`). A floppy with
+  no system on it says `Not a system disk`: take it out in set-up and press
+  a key.
+- **A new disk**: the Storage tab makes blank images, floppies of the four
+  sizes and hard disks from 20 MB to 2 GB. A new floppy is formatted, ready
+  for files. A new hard disk is not, as a real one: put it in D:, run
+  `FDISK` in DOS to partition it, restart the PC, then `FORMAT D:`. Only the
+  start of a hard disk is written when it is made, so that it does not take
+  minutes: the rest holds what the card had there before.
+
+DOS up to 6.22 wants partitions of 2 GB at most; versions before 4, 32 MB.
+Programs that copy-protect a floppy by its format do not work: an image has
+only the sectors' data.
+
+## Sound
+
+The board needs its I2S DAC (**Clock & Sound** in set-up has it and the
+volumes; the **Sound chip** level is the PC's). Of the PC's boards only the
+Frankless has one. The others run the same programs, unheard.
+
+- **The PC speaker** always works, also for programs that play samples on it.
+- **The sound card** is picked on set-up's **Machine** tab, **Sound card**,
+  from the PC's next restart (**Reset the machine** there, or
+  Ctrl+Alt+Del). FM plays with either card, as a Sound Blaster has the
+  AdLib's chip too; samples only with the Sound Blaster:
+
+| Sound card | What programs find |
+|---|---|
+| `Sound Blaster 16` | At 220h, IRQ 5, DMA 1 (8 bits) and 5 (16 bits): samples up to 48 kHz, mono and stereo; its mixer; FM as the AdLib's; its MIDI port (MPU-401) at 330h, with nothing connected |
+| `AdLib` | FM music at 388h (an OPL2: nine voices, or six and drums) |
+| `none` | The speaker only |
+
+DOS programs that ask want those numbers, or read them from a line in
+`AUTOEXEC.BAT` (`FDAUTO.BAT` in FreeDOS):
+
+```
+SET BLASTER=A220 I5 D1 H5 P330 T6
+```
+
+No driver is needed in DOS. Windows 3.1 has one for the older Sound Blasters,
+with FM (`Creative Labs Sound Blaster 1.5`: port 220, interrupt 5).
+
+Creative's own drivers for the Sound Blaster 16 and AWE work too: the basic set,
+`SBBASIC.EXE`, from [Phil's Computer
+Lab](https://www.philscomputerlab.com/creative-labs-drivers.html). Its
+`DIAGNOSE` finds everything at the numbers above, which it offers itself
+(MIDI port 330H, IRQ 5, DMA channels 1 and 5).
+
+Not there: recording (programs get silence), compressed (ADPCM) samples,
+General MIDI (what is sent to the MIDI port is dropped, so pick AdLib or
+Sound Blaster for a game's music), the 16's OPL3 (stereo FM; programs find
+an OPL2).
+
+The FM is made by core 1, between the lines of the picture.
 
 ## The mouse
 
@@ -96,7 +168,7 @@ The machine's files are in `/LETNIPC` on the card:
 | `FREEDOS.IMG` | The disk C: starts with |
 | `BENCH.IMG` | A CPU benchmark (in the firmware): pick it as C: in set-up's Storage tab |
 | `VIDTEST.IMG` | Video tests (in the firmware): pick it as C: the same way |
-| `DOSTEST.IMG` | Other people's video tests, on a FreeDOS disk: the same way |
+| `DOSTEST.IMG` | Other people's video tests and our AdLib one, on a small FreeDOS disk (in the firmware): the same way |
 
 Those in the firmware are put on the card by set-up: **Storage** tab, **The
 card**, **Install the built-in disks**. **Do it again after each firmware
@@ -107,9 +179,8 @@ says under each ROM's row whether it is `SeaBIOS, this firmware's` or
 `unknown`: another version's, or your own. To keep a BIOS of your own, give
 it another name and pick it there.
 
-The release's ZIP has only the firmware, with the files in it: FreeDOS is a
-download ([Getting started](#getting-started)), and `DOSTEST.IMG` is made
-from the source.
+The release's ZIP has only the firmware, with the files in it: a full FreeDOS
+is a download ([Getting started](#getting-started)).
 
 `scripts/pc-card.sh` makes all of them in `build/letni-pc-card/LETNIPC`: it builds
 SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a
@@ -127,11 +198,14 @@ The LiteUSB image boots into FreeDOS's installer. To get a DOS prompt,
 leave the installer, or install FreeDOS onto a second, larger image on a
 PC and use that as C:.
 
-Set-up's Storage tab gives C: another image and picks other ROM files.
-Its Machine tab has the [mouse's speed](#the-mouse), and resets the machine
-or boots it cold. Hold
-Ctrl+Alt+Del for 2 seconds to open set-up. The PC sees the keys too, as it
-does a short press: DOS restarts once set-up closes.
+Set-up's Storage tab gives the drives other images and picks other ROM files.
+Its Machine tab has the [mouse's speed](#the-mouse), what the PC [boots
+from](#disks), and resets the machine
+or boots it cold.
+
+**Ctrl+Alt+F12** opens set-up while the PC runs. The PC does not see the
+F12, stands still while set-up is open and goes on where it was.
+**Ctrl+Alt+Del** is the PC's own, as on any: DOS restarts.
 
 ## Status line
 

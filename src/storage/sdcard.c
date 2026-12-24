@@ -3,8 +3,8 @@
 //
 // The SD Physical Layer Simplified Specification's SPI mode: CMD0 into
 // SPI mode, CMD8 for v2 cards, ACMD41 until ready, CMD58 for the
-// addressing (sdinit.c), then CMD17 per block read, CMD24 for a single
-// block written and CMD25 for several.
+// addressing (sdinit.c), then CMD17 for a single block read and CMD18
+// for several (bd adn.24), CMD24 for one written and CMD25 for several.
 //
 // A CMD25 stays open after the write that started it: the next write goes on
 // in it where it follows in sequence, however little it brings (bd dlu: an
@@ -158,19 +158,36 @@ DSTATUS sdcard_disk_initialize(void) {
 	return sdcard_disk_status();
 }
 
+// End a CMD18 (CMD12, in the middle of the next block's data: the card stays
+// selected, and the byte after the command is not the answer yet). Whether
+// the card took it.
+static bool read_stop(void) {
+	const uint8_t frame[6] = {0x40 | CMD12, 0, 0, 0, 0, 0x01};
+	spi_write_blocking(SD_SPI, frame, sizeof frame);
+	sd_xfer(0xff);
+	uint8_t r = 0xff;
+	for (int i = 0; i < 10 && (r & 0x80); ++i) {
+		r = sd_xfer(0xff);
+	}
+	return r == 0 && sd_wait_ready(500);
+}
+
 DRESULT sdcard_disk_read(BYTE *buff, LBA_t sector, UINT count) {
 	if (type == SDCARD_NONE) {
 		return RES_NOTRDY;
 	}
 	stream_end();
-	for (; count; --count, ++sector, buff += BLOCK) {
-		bool ok = sd_command(CMD17, address(sector)) == 0 && sd_read_data(buff, BLOCK, 200);
-		sd_deselect();
-		if (!ok) {
-			return RES_ERROR;
-		}
+	const bool many = count > 1;
+	bool ok = sd_command(many ? CMD18 : CMD17, address(sector)) == 0;
+	const bool started = ok;
+	for (; ok && count; --count, buff += BLOCK) {
+		ok = sd_read_data(buff, BLOCK, 200);
 	}
-	return RES_OK;
+	if (many && started) {
+		ok = read_stop() && ok;
+	}
+	sd_deselect();
+	return ok ? RES_OK : RES_ERROR;
 }
 
 // Send a data block after a write command: the card answers with a data

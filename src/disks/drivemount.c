@@ -192,6 +192,10 @@ bool drives_normalize(const char *in, char out[DRIVES_NAME_MAX + 1]) {
 	return strpbrk(out, "./\\:*? ") == NULL;
 }
 
+#define ROUGH 0x100000u // what is written of a new drives_geometry_t.rough
+#define CLUSTERS 0x400000u // its clusters: so many bytes of them between two calls of progress
+#define WRITTEN 256u // a byte written takes as long as those of about this many
+
 // Map the clusters of drive d's file for fast seeks, if they fit.
 static void map_clusters(unsigned d) {
 	drive_t *v = &drives_table[d];
@@ -321,15 +325,34 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 		dmk_header(buf, g);
 	}
 	bool ok = true;
-	for (uint32_t done = 0; ok && done < g->size;) {
-		UINT n = g->size - done < buf_size ? (UINT)(g->size - done) : (UINT)buf_size, written;
+	const uint32_t size = g->rough && g->size > ROUGH ? ROUGH : g->size;
+	// Its clusters first, a piece at a time: seconds for 2 GB. The progress
+	// then counts both, in KB.
+	const uint32_t clusters = size < g->size ? g->size / 1024 : 0;
+	const uint32_t total = clusters + (clusters ? size / 1024 * WRITTEN : size);
+	for (uint32_t at = 0; ok && clusters && at < g->size;) {
+		at = g->size - at > CLUSTERS ? at + CLUSTERS : g->size;
+		ok = f_lseek(&work, at) == FR_OK && f_tell(&work) == at;
+		if (progress) {
+			progress(ctx, at / 1024, total);
+		}
+	}
+	ok = ok && f_lseek(&work, 0) == FR_OK;
+	for (uint32_t done = 0; ok && done < size;) {
+		UINT n = size - done < buf_size ? (UINT)(size - done) : (UINT)buf_size, written;
+		if (config->fresh) {
+			memset(buf, config->blank, n);
+			for (UINT at = 0; at + g->sector_size <= n; at += g->sector_size) {
+				config->fresh(g, (done + at) / g->sector_size, buf + at);
+			}
+		}
 		ok = f_write(&work, buf, n, &written) == FR_OK && written == n;
 		done += n;
 		if (config->dmk) {
 			memset(buf, 0, DRIVES_DMK_HEADER);
 		}
 		if (progress) {
-			progress(ctx, done, g->size);
+			progress(ctx, clusters ? clusters + done / 1024 * WRITTEN : done, total);
 		}
 	}
 	ok = f_close(&work) == FR_OK && ok;
@@ -341,25 +364,37 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 }
 
 drives_format_t drives_image_format(const char *name) {
+	uint32_t size;
+	return drives_image_look(name, &size);
+}
+
+drives_format_t drives_image_look(const char *name, uint32_t *size) {
+	*size = 0;
 	char upper[DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
 	FILINFO info;
 	if (!drives_normalize(name, upper)) {
 		return DRIVES_NONE;
 	}
 	if (strcmp(upper, DRIVES_RAMDISK) == 0) {
+		const drives_geometry_t *g = drives_geometry(ramdisk.format);
+		*size = g ? g->size : 0;
 		return ramdisk.format;
 	}
 	drives_image_path(path, upper);
+	if (f_stat(path, &info) != FR_OK) {
+		return DRIVES_NONE;
+	}
+	*size = (uint32_t)info.fsize;
 	if (config->dmk) {
 		drives_dmk_t k;
-		if (f_stat(path, &info) != FR_OK || f_open(&work, path, FA_READ) != FR_OK) {
+		if (f_open(&work, path, FA_READ) != FR_OK) {
 			return DRIVES_NONE;
 		}
 		drives_format_t f = dmk_format(&work, &k);
 		f_close(&work);
 		return f && info.fattrib & AM_RDO ? f | DRIVES_DMK_PROTECTED : f;
 	}
-	return f_stat(path, &info) == FR_OK ? format_of_size(info.fsize) : DRIVES_NONE;
+	return format_of_size(info.fsize);
 }
 
 drives_result_t drives_protect(const char *name, bool on) {

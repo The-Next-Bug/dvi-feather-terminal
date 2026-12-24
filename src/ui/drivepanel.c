@@ -8,7 +8,7 @@
 static void read_images(drivepanel_t *p) {
 	p->n_images = drives_list(p->images, DRIVES_LIST_MAX);
 	for (unsigned i = 0; i < p->n_images; ++i) {
-		p->formats[i] = drives_image_format(p->images[i]);
+		p->formats[i] = drives_image_look(p->images[i], &p->sizes[i]);
 	}
 }
 

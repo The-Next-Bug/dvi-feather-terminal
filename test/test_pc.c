@@ -9,8 +9,11 @@
 #include <string.h>
 
 #include "pc.h"
+#include "fm.h"
+#include "pc_fat12.h"
 #include "pc_host.h"
 #include "pc_internal.h"
+#include "speaker.h"
 #include "test.h"
 
 static void test_post(void) {
@@ -1394,12 +1397,14 @@ static void test_ctrl_alt_del(void) {
 }
 
 // Text typed at the keyboard: letters (as capitals: no Shift), digits,
-// space, / and Enter ('\r').
+// space, / . : and Enter ('\r').
 static void type(const char *s) {
 	for (; *s; ++s) {
 		uint8_t usage = *s == '\r' ? 0x28 : *s == ' ' ? 0x2c : *s >= '1' && *s <= '9' ? (uint8_t)(0x1e + *s - '1')
-			: *s == '0' ? 0x27 : *s == '/' ? 0x38 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
+			: *s == '0' ? 0x27 : *s == '/' ? 0x38 : *s == '.' ? 0x37 : *s == ':' ? 0x33 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
+		pc_key(NULL, &(key_event_t){.usage = 0xe1, .down = *s == ':'}); // Shift
 		pc_press(usage);
+		pc_key(NULL, &(key_event_t){.usage = 0xe1, .down = false});
 		for (int i = 0; i < 3; ++i) {
 			pc_run(10000);
 			pc_now_us += 2000;
@@ -1421,6 +1426,703 @@ static void test_dos(void) {
 	CHECK(pc_run_until("7 file(s)", 10));
 	CHECK(pc_run_until("COMMAND  COM", 1));
 	CHECK(!strstr(pc_text, "suspect partition")); // the disk's geometry is the drive's
+}
+
+// ---- floppies and D: (bd adn.3)
+
+static const drives_geometry_t floppies[] = {
+	DRIVES_GEOMETRY("360", "", 40, 2, 9, 512, 1, true), DRIVES_GEOMETRY("720", "", 80, 2, 9, 512, 1, true),
+	DRIVES_GEOMETRY("1.2", "", 80, 2, 15, 512, 1, true), DRIVES_GEOMETRY("1.44", "", 80, 2, 18, 512, 1, true),
+};
+#define A_DRIVE 2
+#define B_DRIVE 3
+static uint8_t floppy[2880 * 512];
+
+// A floppy with DOS's file system, or its sectors numbered.
+static uint32_t make_floppy(const drives_geometry_t *g, bool dos_disk, uint8_t seed) {
+	memset(floppy, 0, sizeof floppy);
+	for (uint32_t s = 0; s < g->size / 512; ++s) {
+		if (dos_disk) {
+			pc_fat12_fresh(g, s, floppy + s * 512);
+		} else {
+			for (unsigned i = 0; i < 512; ++i) {
+				floppy[s * 512 + i] = (uint8_t)(s * 3 + i * 7 + (s >> 8) + seed);
+			}
+		}
+	}
+	return g->size;
+}
+
+// The boot sector's INT 10h made another.
+static regs_t bios_call(uint8_t n, uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx) {
+	uint8_t *number = pc_ram_at(0x7c00 + 35);
+	CHECK_EQ(number[-1], 0xcd);
+	*number = n;
+	const regs_t r = int10(ax, bx, cx, dx);
+	*number = 0x10;
+	return r;
+}
+
+// INT 13h on unit: AH's answer (0: done).
+static unsigned disk_call(uint8_t ah, uint8_t count, uint32_t buffer, unsigned c, unsigned h, unsigned s, uint8_t unit) {
+	return bios_call(0x13, (uint16_t)(ah << 8 | count), (uint16_t)buffer, (uint16_t)(c << 8 | s),
+		(uint16_t)(h << 8 | unit)).ax >> 8;
+}
+
+// Set-up's new images: a floppy with DOS's file system, a hard disk of its
+// full size, blank where a partition table goes (bd adn.3.3).
+// How far a new image is: never back, never far at once, to the end.
+typedef struct {
+	unsigned calls, percent, most;
+	bool back;
+} steps_t;
+
+static void new_image_step(void *ctx, uint32_t done, uint32_t total) {
+	steps_t *s = ctx;
+	const unsigned percent = (unsigned)((uint64_t)done * 100 / total);
+	s->back |= percent < s->percent;
+	s->most = percent - s->percent > s->most ? percent - s->percent : s->most;
+	s->percent = percent;
+	++s->calls;
+}
+
+static void test_new_images(void) {
+	static const drives_geometry_t sizes[] = {
+		DRIVES_GEOMETRY("1.44 MB floppy", "", 80, 2, 18, 512, 1, true),
+		{"20 MB hard disk", "", 40, 16, 63, 512, 1, false, 40u * 16 * 63 * 512, false, true},
+	};
+	static const drives_slot_t slot[] = {{"A", DRIVES_TAKES(1) | DRIVES_TAKES(2), .unit = 0}};
+	static const drives_config_t config = {.dir = "/LETNIPC", .ext = "IMG", .drives = 1, .formats = 2,
+		.geometry = sizes, .slots = slot, .fresh = pc_fat12_fresh};
+	static uint8_t buf[4096];
+	CHECK(pc_card_image(PC_DOS_IMG, "DOS"));
+	drives_init(&config);
+	make_floppy(&floppies[3], true, 0);
+	CHECK_EQ(drives_create("NEWA", 1, buf, sizeof buf, NULL, NULL), DRIVES_OK);
+	steps_t steps = {0};
+	CHECK_EQ(drives_create("NEWC", 2, buf, sizeof buf, new_image_step, &steps), DRIVES_OK);
+	CHECK(steps.calls >= 5 + 256 && !steps.back && steps.most <= 5); // its clusters 4 MB at a time, then 1 MB written
+	CHECK_EQ(steps.percent, 100);
+	CHECK_EQ(drives_mount(0, "NEWA"), DRIVES_OK);
+	uint8_t s[512];
+	bool same = true;
+	for (uint32_t k = 0; k < 2880; ++k) {
+		same &= drives_read_lba(0, k, 1, s) == DRIVES_ST_OK && memcmp(s, floppy + k * 512, 512) == 0;
+	}
+	CHECK(same);
+	CHECK_EQ(drives_mount(0, "NEWC"), DRIVES_OK);
+	CHECK_EQ(drives_format(0), 2);
+	CHECK_EQ(drives_read_lba(0, 0, 1, s), DRIVES_ST_OK);
+	CHECK(!s[0] && !s[510] && !s[511]);
+	CHECK_EQ(drives_write_lba(0, 40u * 16 * 63 - 1, 1, s), DRIVES_ST_OK); // its last sector
+	CHECK(drives_read_lba(0, 40u * 16 * 63, 1, s) != DRIVES_ST_OK);
+}
+
+static void test_floppy_boot(void) {
+	uint8_t mbr[512] = {0};
+	pc_card(mbr, 2100); // C: is no system
+	make_floppy(&floppies[3], true, 0);
+	memset(floppy, 0, 510);
+	memcpy(floppy, echo, sizeof echo);
+	pc_floppies = true;
+	pc_add_image(A_DRIVE, "BOOTA", floppy, floppies[3].size);
+	pc_start(0);
+	CHECK(pc_run_until("BOOTED FROM C: ", 30)); // its message
+	// A new blank one says what it is.
+	pc_add_image(A_DRIVE, "BLANK", floppy, make_floppy(&floppies[0], true, 0));
+	pc_start(0);
+	CHECK(pc_run_until("Not a system disk", 30));
+	pc_floppies = false;
+}
+
+// Every size in either drive: whole tracks read and written, a track
+// formatted, disks changed under the BIOS, none in the drive.
+static void test_floppy_bios(void) {
+	pc_floppies = true;
+	start_caller();
+	const uint32_t buf = 0x9000;
+	static const char *const names[] = {"D360", "D720", "D12", "D144"};
+	for (unsigned i = 0; i < 8; ++i) {
+		const drives_geometry_t *g = &floppies[i & 3];
+		const uint8_t unit = i >> 2;
+		const unsigned drive = A_DRIVE + unit, n = g->sectors;
+		pc_add_image(drive, names[i & 3], floppy, make_floppy(g, false, (uint8_t)i));
+		CHECK_EQ(disk_call(0x15, 0, 0, 0, 0, 0, unit), 2); // has a change line
+		CHECK_EQ(disk_call(0x16, 0, 0, 0, 0, 0, unit), 6); // on
+		CHECK_EQ(disk_call(2, 1, buf, 0, 0, 1, unit), 6);  // told once
+		CHECK_EQ(disk_call(0x16, 0, 0, 0, 0, 0, unit), 0);
+		static const unsigned heads[] = {0, 1, 0, 1};
+		const unsigned cylinders[] = {0, 0, 1, g->tracks - 1u};
+		for (unsigned t = 0; t < 4; ++t) {
+			const uint32_t lba = (cylinders[t] * 2 + heads[t]) * n;
+			memset(pc_ram_at(buf), 0, 18 * 512);
+			CHECK_EQ(disk_call(2, (uint8_t)n, buf, cylinders[t], heads[t], 1, unit), 0);
+			CHECK(memcmp(pc_ram_at(buf), floppy + lba * 512, n * 512) == 0);
+			CHECK_EQ(disk_call(2, 1, buf, cylinders[t], heads[t], n, unit), 0); // the last sector alone
+			CHECK(memcmp(pc_ram_at(buf), floppy + (lba + n - 1) * 512, 512) == 0);
+		}
+		// Written, the image has it, and its neighbors as they were.
+		memset(pc_ram_at(buf), 0x5a, 3 * 512);
+		CHECK_EQ(disk_call(3, 3, buf, 5, 1, 4, unit), 0);
+		uint8_t s[512];
+		const uint32_t at = (5 * 2 + 1) * n + 3;
+		for (uint32_t k = at - 1; k <= at + 3; ++k) {
+			CHECK_EQ(drives_read_lba(drive, k, 1, s), DRIVES_ST_OK);
+			CHECK(k >= at && k < at + 3 ? s[0] == 0x5a && s[511] == 0x5a : memcmp(s, floppy + k * 512, 512) == 0);
+		}
+		// A track formatted: its sectors' C, H, R, N.
+		for (unsigned k = 0; k < n; ++k) {
+			memcpy(pc_ram_at(buf + k * 4), (const uint8_t[]){7, 0, (uint8_t)(k + 1), 2}, 4);
+		}
+		CHECK_EQ(disk_call(5, (uint8_t)n, buf, 7, 0, 1, unit), 0);
+		CHECK_EQ(drives_read_lba(drive, 7 * 2 * n + n - 1, 1, s), DRIVES_ST_OK);
+		CHECK(s[0] == 0xf6 && s[511] == 0xf6);
+		CHECK_EQ(drives_read_lba(drive, (7 * 2 + 1) * n, 1, s), DRIVES_ST_OK);
+		CHECK(memcmp(s, floppy + (7 * 2 + 1) * n * 512, 512) == 0);
+		if (n < 18) { // past the track's end
+			CHECK(disk_call(2, 1, buf, 0, 0, n + 1, unit) != 0);
+		}
+		drives_unmount(drive);
+		CHECK_EQ(disk_call(2, 1, buf, 0, 0, 1, unit), 0x80); // no disk: not ready
+	}
+	CHECK_EQ(bios_call(0x11, 0, 0, 0, 0).ax & 0xc1, 0x41); // two drives
+	pc_floppies = false;
+}
+
+// The controller's registers by themselves: a reset's four interrupts to
+// sense, a seek's end, the change line, a command that is none.
+static void test_floppy_registers(void) {
+	pc_card((const uint8_t[512]){0}, 2100);
+	pc_floppies = true;
+	pc_start(-1);
+	pc_add_image(A_DRIVE, "D144", floppy, make_floppy(&floppies[3], false, 0));
+	pc_fdc_write(0x3f2, 0x00);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0); // held in reset
+	pc_fdc_write(0x3f2, 0x1c);       // A:'s motor
+	for (unsigned u = 0; u < 4; ++u) {
+		pc_fdc_write(0x3f5, 0x08);
+		CHECK_EQ(pc_fdc_read(0x3f4), 0xd0);
+		CHECK_EQ(pc_fdc_read(0x3f5), 0xc0 | u);
+		CHECK_EQ(pc_fdc_read(0x3f5), 0);
+		CHECK_EQ(pc_fdc_read(0x3f4), 0x80);
+	}
+	pc_fdc_write(0x3f5, 0x08); // none left
+	CHECK_EQ(pc_fdc_read(0x3f5), 0x80);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0x80);
+	CHECK_EQ(pc_fdc_read(0x3f7), 0x80); // a disk put in
+	pc_fdc_write(0x3f5, 0x0f);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0x90);
+	pc_fdc_write(0x3f5, 0);
+	pc_fdc_write(0x3f5, 33);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0x10); // at work
+	pc_run(5000);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0x80);
+	pc_fdc_write(0x3f5, 0x08);
+	CHECK_EQ(pc_fdc_read(0x3f5), 0x20);
+	CHECK_EQ(pc_fdc_read(0x3f5), 33);
+	CHECK_EQ(pc_fdc_read(0x3f7), 0); // the step took the change line back
+	drives_unmount(A_DRIVE);
+	CHECK_EQ(pc_fdc_read(0x3f7), 0x80);
+	pc_fdc_write(0x3f5, 0x1f);
+	CHECK_EQ(pc_fdc_read(0x3f5), 0x80);
+	pc_floppies = false;
+}
+
+// FreeDOS with floppies as set-up makes them, one taken out for another,
+// and a second hard disk.
+#define NEXT(ok) \
+	do { \
+		const bool ok_ = (ok); \
+		CHECK(ok_); \
+		if (!ok_) { \
+			return; /* the rest would only wait */ \
+		} \
+	} while (0)
+static void floppy_dos(void) {
+	if (!pc_card_image(PC_DOS_IMG, "DOS")) {
+		CHECK(!"the FreeDOS boot disk");
+		return;
+	}
+	static uint8_t second[8u << 20];
+	FILE *f = fopen(PC_DOS_IMG, "rb");
+	const uint32_t size = (uint32_t)fread(second, 1, sizeof second, f);
+	fclose(f);
+	pc_add_image(1, "SECOND", second, size);
+	pc_clock_step_us = 40; // as dos()
+	pc_floppies = true;
+	pc_second = 1;
+	pc_add_image(A_DRIVE, "D144", floppy, make_floppy(&floppies[3], true, 0));
+	drives_unmount(A_DRIVE); // C: boots
+	pc_start(0);
+	NEXT(pc_run_until("C:\\>", 40));
+	CHECK_EQ(drives_mount(A_DRIVE, "D144"), DRIVES_OK);
+	type("COPY FDCONFIG.SYS A:ONE.TXT\r");
+	NEXT(pc_run_until("=>> a:one.txt", 20));
+	type("CLS\rDIR A:\r");
+	NEXT(pc_run_until("1 file(s)", 20));
+	NEXT(pc_run_until("1,457,1", 5)); // free, of 1.44 MB
+	pc_add_image(A_DRIVE, "D360", floppy, make_floppy(&floppies[0], true, 0));
+	type("CLS\rCOPY FDCONFIG.SYS A:TWO.TXT\r");
+	NEXT(pc_run_until("=>> a:two.txt", 20));
+	type("CLS\rDIR A:\r");
+	NEXT(pc_run_until("1 file(s)", 20));
+	NEXT(pc_run_until("361,", 5));
+	CHECK(strstr(pc_text, "TWO") && !strstr(pc_text, "ONE"));
+	type("CLS\rDIR D:\r");
+	NEXT(pc_run_until("7 file(s)", 20));
+}
+#undef NEXT
+
+static void test_floppy_dos(void) {
+	floppy_dos();
+	pc_floppies = false;
+	pc_second = -1;
+	pc_clock_step_us = 2;
+}
+
+// ---- sound (bd adn.6)
+
+#define SOUND_RATE 32000u
+static speaker_t sound_left, sound_right;
+static int32_t heard[2][SOUND_RATE]; // the samples of the last listen
+static uint64_t listen_from, listened; // us, samples since then
+
+// The machine up, waiting for calls, its sound listened to.
+static void start_sound(void) {
+	speaker_init(&sound_left);
+	speaker_init(&sound_right);
+	pc_set_sound(&sound_left, &sound_right);
+	pc_clock_step_us = 20;
+	start_caller();
+	speaker_init(&sound_left); // nobody listened while it started
+	speaker_init(&sound_right);
+	listen_from = pc_now_us;
+	listened = 0;
+}
+
+static void end_sound(void) {
+	pc_set_sound(NULL, NULL);
+	pc_clock_step_us = 2;
+}
+
+// The next ms of it, as the mixer takes it. Returns the samples.
+static unsigned listen(unsigned ms) {
+	unsigned n = 0;
+	const unsigned want = ms * (SOUND_RATE / 1000);
+	while (n + 256 <= want) {
+		while ((pc_now_us - listen_from) * SOUND_RATE / 1000000 < listened + 256) {
+			pc_run(2000);
+		}
+		speaker_render(&sound_left, heard[0] + n, 256);
+		speaker_render(&sound_right, heard[1] + n, 256);
+		listened += 256;
+		n += 256;
+	}
+	return n;
+}
+
+// Of samples from on: the tone's frequency by its rises through 0, and how
+// far it goes.
+static unsigned hertz(const int32_t *s, unsigned from, unsigned n) {
+	unsigned rises = 0, first = 0, last = 0;
+	for (unsigned i = from + 1; i < n; ++i) {
+		if (s[i - 1] < 0 && s[i] >= 0) {
+			first = rises++ ? first : i;
+			last = i;
+		}
+	}
+	return rises > 1 ? (rises - 1) * SOUND_RATE / (last - first) : 0;
+}
+
+static int32_t loudest(const int32_t *s, unsigned from, unsigned n) {
+	int32_t most = 0;
+	for (unsigned i = from; i < n; ++i) {
+		most = abs(s[i]) > most ? abs(s[i]) : most;
+	}
+	return most;
+}
+
+static bool near(unsigned got, unsigned want) {
+	const bool ok = got * 100 >= want * 98 && got * 100 <= want * 102;
+	if (!ok) {
+		fprintf(stderr, "%u, not %u\n", got, want);
+	}
+	return ok;
+}
+
+static void out(int port, uint8_t value) {
+	pc_out(port, value);
+}
+
+static void test_speaker(void) {
+	start_sound();
+	listen(200);
+	CHECK_EQ(loudest(heard[0], 3200, 6400), 0);
+	out(0x43, 0xb6); // channel 2, a square wave
+	static const unsigned tones[] = {100, 440, 1000, 4000};
+	for (unsigned i = 0; i < 4; ++i) {
+		const unsigned count = 1193182 / tones[i];
+		out(0x42, (uint8_t)count);
+		out(0x42, (uint8_t)(count >> 8));
+		out(0x61, 3);
+		unsigned n = listen(400);
+		CHECK(near(hertz(heard[0], n / 2, n), tones[i]));
+		CHECK(loudest(heard[0], n / 2, n) > SPEAKER_ONE / 3);
+		CHECK(memcmp(heard[0], heard[1], n * sizeof heard[0][0]) == 0);
+	}
+	out(0x42, 20); // 60 kHz: nothing to hear
+	out(0x42, 0);
+	unsigned n = listen(400);
+	CHECK(loudest(heard[0], n / 2, n) < 200);
+	out(0x61, 0);
+	n = listen(400);
+	CHECK(loudest(heard[0], n / 2, n) < 200);
+	// By bit 1 alone, every 2 ms or so: what the CPU does comes out.
+	for (unsigned i = 0; i < 40; ++i) {
+		out(0x61, i & 1 ? 2 : 0);
+		pc_run(2000);
+	}
+	n = listen(40);
+	CHECK(loudest(heard[0], 0, n) > SPEAKER_ONE / 3);
+	end_sound();
+}
+
+static void dsp(uint8_t value) {
+	CHECK(!(pc_in(0x22c) & 0x80));
+	out(0x22c, value);
+}
+
+static void dsp_len(uint8_t cmd, unsigned transfers) {
+	dsp(cmd);
+	dsp((uint8_t)(transfers - 1));
+	dsp((uint8_t)((transfers - 1) >> 8));
+}
+
+static void dsp_reset(void) {
+	out(0x226, 1);
+	out(0x226, 0);
+	CHECK_EQ(pc_in(0x22e) & 0x80, 0x80);
+	CHECK_EQ(pc_in(0x22a), 0xaa);
+}
+
+static uint8_t mixer_reg(uint8_t r) {
+	out(0x224, r);
+	return pc_in(0x225);
+}
+
+// An auto-initialized buffer for channel 1 or 5.
+static void dma_buffer(unsigned channel, uint32_t at, unsigned bytes) {
+	const unsigned n = channel < 4 ? bytes : bytes / 2;
+	const uint32_t a = channel < 4 ? at : at >> 1;
+	const int two = channel >= 4, base = two ? 0xc0 : 0, c = (int)(channel & 3) * 2;
+	out(two ? 0xd4 : 0x0a, (uint8_t)(4 | (channel & 3)));
+	out(two ? 0xd8 : 0x0c, 0);
+	out(two ? 0xd6 : 0x0b, (uint8_t)(0x58 | (channel & 3)));
+	out(base + (c << two), (uint8_t)a);
+	out(base + (c << two), (uint8_t)(a >> 8));
+	out(base + ((c + 1) << two), (uint8_t)(n - 1));
+	out(base + ((c + 1) << two), (uint8_t)((n - 1) >> 8));
+	out(two ? 0x8b : 0x83, (uint8_t)(at >> 16));
+	out(two ? 0xd4 : 0x0a, (uint8_t)(channel & 3));
+}
+
+// Counts IRQ 5s at 4F0h, taking them at 22Eh and 22Fh.
+static void count_irqs(void) {
+	static const uint8_t handler[] = {
+		0x50, 0x52, 0x1e,             // push ax, dx, ds
+		0x31, 0xc0, 0x8e, 0xd8,       // xor ax, ax; mov ds, ax
+		0xff, 0x06, 0xf0, 0x04,       // inc word [4F0h]
+		0xba, 0x2e, 0x02, 0xec, 0x42, 0xec, // mov dx, 22Eh; in al, dx; inc dx; in al, dx
+		0xb0, 0x20, 0xe6, 0x20,       // mov al, 20h; out 20h, al
+		0x1f, 0x5a, 0x58, 0xcf,       // pop ds, dx, ax; iret
+	};
+	memcpy(pc_ram_at(0x7e00), handler, sizeof handler);
+	set_ram16(0x0d * 4, 0x7e00);
+	set_ram16(0x0d * 4 + 2, 0);
+	set_ram16(0x4f0, 0);
+	out(0x21, pc_in(0x21) & 0xdf);
+}
+
+#define SB_BUF 0x20000u
+
+static void test_sb16(void) {
+	start_sound();
+	listen(100);
+	dsp_reset();
+	dsp(0xe1);
+	CHECK_EQ(pc_in(0x22a), 4);
+	CHECK_EQ(pc_in(0x22a), 5);
+	dsp(0xe0);
+	dsp(0x55);
+	CHECK_EQ(pc_in(0x22a), 0xaa);
+	CHECK_EQ(pc_in(0x22e) & 0x80, 0);
+	CHECK_EQ(mixer_reg(0x80), 2);
+	CHECK_EQ(mixer_reg(0x81), 0x22);
+	count_irqs();
+
+	// Every way to play a tone: 8 and 16 bits, mono and stereo (left 500 Hz,
+	// right 1000), the older commands and the 16's.
+	static const struct {
+		uint8_t cmd, mode;
+		bool wide, stereo, is_signed;
+		unsigned rate;
+	} ways[] = {
+		{0x1c, 0, false, false, false, 10000},  {0x90, 0, false, false, false, 20000}, {0x90, 0, false, true, false, 20000},
+		{0xc6, 0x00, false, false, false, 16000}, {0xc6, 0x30, false, true, true, 22000},
+		{0xb6, 0x10, true, false, true, 44000}, {0xb6, 0x30, true, true, true, 44000}, {0xb6, 0x20, true, true, false, 32000},
+	};
+	for (unsigned w = 0; w < sizeof ways / sizeof ways[0]; ++w) {
+		const unsigned one = ways[w].wide ? 2 : 1, sides = ways[w].stereo ? 2 : 1;
+		const unsigned frames = ways[w].rate / 50, bytes = frames * one * sides; // 20 ms: whole periods
+		for (unsigned i = 0; i < frames; ++i) {
+			for (unsigned side = 0; side < sides; ++side) {
+				const unsigned period = ways[w].rate / (side ? 1000 : 500);
+				const int v = (i % period < period / 2 ? 24000 : -24000) + (ways[w].is_signed ? 0 : 32768);
+				uint8_t *p = pc_ram_at(SB_BUF + (i * sides + side) * one);
+				if (ways[w].wide) {
+					p[0] = (uint8_t)v;
+					p[1] = (uint8_t)(v >> 8);
+				} else {
+					p[0] = (uint8_t)(v >> 8);
+				}
+			}
+		}
+		dma_buffer(ways[w].wide ? 5 : 1, SB_BUF, bytes);
+		const bool old = ways[w].cmd < 0xb0;
+		if (old) {
+			out(0x224, 0x0e);
+			out(0x225, ways[w].stereo ? 2 : 0);
+			dsp(0x40); // both sides' rate
+			dsp((uint8_t)(256 - 1000000 / (ways[w].rate * sides)));
+			dsp_len(0x48, bytes / 2);
+			dsp(ways[w].cmd);
+		} else {
+			dsp(0x41);
+			dsp((uint8_t)(ways[w].rate >> 8));
+			dsp((uint8_t)ways[w].rate);
+			dsp(ways[w].cmd);
+			dsp(ways[w].mode);
+			dsp((uint8_t)(bytes / one / 2 - 1));
+			dsp((uint8_t)((bytes / one / 2 - 1) >> 8));
+		}
+		listen(60);
+		const uint16_t irqs = ram16(0x4f0);
+		const unsigned n = listen(240);
+		const unsigned got = ram16(0x4f0) - irqs; // one each half buffer, 10 ms
+		CHECK(got >= 22 && got <= 26);
+		CHECK(near(hertz(heard[0], n / 2, n), 500));
+		CHECK(near(hertz(heard[1], n / 2, n), ways[w].stereo ? 1000 : 500));
+		const int32_t most = loudest(heard[0], n / 2, n);
+		CHECK(most > 11000 && most < 14000); // half of 24000, and the high-pass's swing
+		dsp(ways[w].wide ? 0xd9 : 0xda); // ends after a block
+		listen(40);
+		const uint16_t ended = ram16(0x4f0);
+		listen(60);
+		CHECK_EQ(ram16(0x4f0), ended);
+		if (test_failures) {
+			fprintf(stderr, "way %u: %u interrupts\n", w, got);
+			break;
+		}
+	}
+	CHECK_EQ(sound_left.dropped, 0);
+
+	// One block, then nothing; and the volumes.
+	out(0x224, 0x22);
+	out(0x225, 0x00);
+	CHECK_EQ(mixer_reg(0x30), 8);
+	out(0x225, 0x00);
+	set_ram16(0x4f0, 0);
+	dma_buffer(1, SB_BUF, 1000);
+	dsp(0x40);
+	dsp(156); // 10 kHz
+	dsp_len(0x14, 1000); // 100 ms
+	listen(90);
+	CHECK_EQ(ram16(0x4f0), 0);
+	const unsigned n = listen(200);
+	CHECK_EQ(ram16(0x4f0), 1);
+	CHECK(loudest(heard[0], 0, n) < 500); // the master at its lowest
+	dsp(0xf2); // an interrupt by itself, as drivers look for it
+	listen(20);
+	CHECK_EQ(ram16(0x4f0), 2);
+	dsp(0xe2); // the DMA check
+	dsp(0x12);
+	listen(20);
+	end_sound();
+}
+
+// What a program finds at 330h: an MPU-401 that answers.
+static bool finds_mpu(void) {
+	if (pc_in(0x331) & 0x40) { // takes no command
+		return false;
+	}
+	out(0x331, 0xff);
+	return !(pc_in(0x331) & 0x80) && pc_in(0x330) == 0xfe;
+}
+
+// The MIDI port: its answers in the status and once each, none to what it
+// does not know nor to MIDI; and no interrupt, so the samples' keep coming.
+static void test_mpu401(void) {
+	start_sound();
+	dsp_reset();
+	count_irqs();
+	CHECK_EQ(pc_in(0x331) & 0xc0, 0x80); // nothing waits, a byte can go
+	CHECK(finds_mpu());
+	CHECK_EQ(pc_in(0x331) & 0xc0, 0x80);
+	out(0x331, 0x3f); // UART mode
+	CHECK_EQ(pc_in(0x331) & 0xc0, 0);
+	CHECK_EQ(pc_in(0x330), 0xfe);
+	static const uint8_t note[] = {0x90, 0x3c, 0x7f, 0xff};
+	for (unsigned i = 0; i < sizeof note; ++i) {
+		out(0x330, note[i]);
+		CHECK_EQ(pc_in(0x331) & 0xc0, 0x80);
+	}
+	out(0x331, 0xd0);
+	CHECK_EQ(pc_in(0x331) & 0x80, 0x80);
+	out(0x331, 0xff); // out of UART mode, its answer left there
+	listen(20);
+	CHECK_EQ(ram16(0x4f0), 0);
+	CHECK_EQ(mixer_reg(0x82), 0);
+	dsp(0xf2);
+	listen(20);
+	CHECK_EQ(ram16(0x4f0), 1);
+	end_sound();
+}
+
+static fm_t fm;
+static uint16_t fm_left, fm_right;
+
+static void set_gain(uint16_t left, uint16_t right) {
+	fm_left = left;
+	fm_right = right;
+}
+
+static void adlib(uint8_t reg, uint8_t value) {
+	out(0x388, reg);
+	out(0x389, value);
+}
+
+// ms of the FM into heard, played by the clock as core 1 does.
+static unsigned listen_fm(unsigned ms) {
+	unsigned n = 0;
+	while (n + 32 <= ms * 32) {
+		const uint32_t from = fm.out.head;
+		while (fm.out.head - from < 32) {
+			pc_run(500);
+			for (unsigned i = 0; i < 4 && fm.out.head - from < 32; ++i) {
+				fm_play(&fm, (uint32_t)pc_now_us);
+			}
+		}
+		for (unsigned i = 0; i < 32; ++i) {
+			heard[0][n + i] = fm.out.ring[(from + i) % SPEAKER_RING];
+		}
+		fm.out.tail = from + 32;
+		n += 32;
+	}
+	return n;
+}
+
+// The AdLib: found by its timers as programs do, a note at 440 Hz, its end;
+// its volume by the Sound Blaster's mixer.
+static void test_adlib(void) {
+	fm_init(&fm);
+	pc_set_fm(&fm, set_gain);
+	start_sound();
+	CHECK_EQ(fm_left, 256);
+	listen_fm(100); // the reset's writes taken
+	adlib(4, 0x60);
+	adlib(4, 0x80);
+	CHECK_EQ(pc_in(0x388) & 0xe0, 0);
+	adlib(2, 0xff);
+	adlib(4, 0x21);
+	CHECK_EQ(pc_in(0x388) & 0xe0, 0);
+	pc_now_us += 100;
+	pc_run(100);
+	CHECK_EQ(pc_in(0x388) & 0xe0, 0xc0);
+	adlib(4, 0x60);
+	adlib(4, 0x80);
+	CHECK_EQ(pc_in(0x388), 0x06); // an OPL2
+	CHECK_EQ(pc_in(0x228), 0x06); // the card's own ports too
+
+	adlib(0x23, 0x21); // the carrier: itself, held
+	adlib(0x43, 0x00);
+	adlib(0x63, 0xf0);
+	adlib(0x83, 0x05);
+	adlib(0x20, 0x21);
+	adlib(0x40, 0x3f); // the modulator: silent
+	adlib(0xa0, 0x44); // 440 Hz: F 580, block 4
+	adlib(0xb0, 0x32);
+	unsigned n = listen_fm(500);
+	CHECK(near(hertz(heard[0], n / 2, n), 440));
+	CHECK(loudest(heard[0], n / 2, n) > 7500);
+	adlib(0xb0, 0x12); // the key up
+	n = listen_fm(900);
+	CHECK(loudest(heard[0], n * 3 / 4, n) < 600);
+	CHECK_EQ(fm.lost, 0);
+	out(0x224, 0x26);
+	out(0x225, 0x80);
+	CHECK(fm_left > 0 && fm_left < 60 && fm_right == 0);
+	pc_set_fm(NULL, NULL);
+	end_sound();
+}
+
+// What a program finds at the card's ports.
+static bool finds_sb(void) {
+	out(0x226, 1);
+	out(0x226, 0);
+	pc_run(2000);
+	return pc_in(0x22a) == 0xaa;
+}
+
+static bool finds_opl(int port) {
+	out(port, 4);
+	out(port + 1, 0x60);
+	out(port, 4);
+	out(port + 1, 0x80);
+	const uint8_t before = pc_in(port);
+	out(port, 2);
+	out(port + 1, 0xff);
+	out(port, 4);
+	out(port + 1, 0x21);
+	pc_now_us += 100;
+	pc_run(100);
+	return (before & 0xe0) == 0 && (pc_in(port) & 0xe0) == 0xc0;
+}
+
+// Set-up's Sound card: each has its own ports and no others, a change from
+// the next reset on, Ctrl+Alt+Del's too.
+static void test_sound_cards(void) {
+	static const struct {
+		uint8_t card;
+		bool adlib, sb;
+	} cards[] = {{PC_SOUND_SB16, true, true}, {PC_SOUND_ADLIB, true, false}, {PC_SOUND_NONE, false, false}};
+	start_sound();
+	for (unsigned i = 0; i < 3; ++i) {
+		pc_pick_sound(cards[i].card);
+		if (i) {
+			CHECK_EQ(finds_sb(), cards[i - 1].sb); // not yet
+		}
+		const uint64_t end = pc_now_us + 30000000u;
+		pc_ram_at(0x7c00)[0] ^= 0xff; // loaded again: the PC restarted
+		pc_key(NULL, &(key_event_t){.usage = 0xe0, .down = true});
+		pc_key(NULL, &(key_event_t){.usage = 0xe2, .down = true});
+		pc_press(0x4c);
+		pc_key(NULL, &(key_event_t){.usage = 0xe0, .down = false});
+		pc_key(NULL, &(key_event_t){.usage = 0xe2, .down = false});
+		while (memcmp(pc_ram_at(0x7c00), caller, sizeof caller) != 0 && pc_now_us < end) {
+			pc_run(10000);
+			if (pc_halted()) {
+				pc_now_us += 500;
+			}
+		}
+		CHECK(pc_now_us < end);
+		CHECK_EQ(finds_opl(0x388), cards[i].adlib);
+		CHECK_EQ(finds_opl(0x220), cards[i].sb);
+		CHECK_EQ(finds_opl(0x228), cards[i].sb);
+		CHECK_EQ(finds_sb(), cards[i].sb);
+		CHECK_EQ(finds_mpu(), cards[i].sb);
+	}
+	pc_sound_card = PC_SOUND_SB16;
+	end_sound();
 }
 
 // ---- the mouse, under DOS
@@ -1659,6 +2361,16 @@ int main(void) {
 	RUN(test_vga_mode_x);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
+	RUN(test_speaker);
+	RUN(test_sb16);
+	RUN(test_mpu401);
+	RUN(test_adlib);
+	RUN(test_sound_cards);
+	RUN(test_new_images);
+	RUN(test_floppy_boot);
+	RUN(test_floppy_bios);
+	RUN(test_floppy_registers);
+	RUN(test_floppy_dos);
 	RUN(test_mouse);
 	RUN(test_mouse_packets);
 	RUN(test_freedos);

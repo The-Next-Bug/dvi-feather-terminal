@@ -29,6 +29,7 @@
 #include <assert.h>
 
 //#include "cutils.h"
+#include "dvt_macros.h"
 #include "ide.h"
 
 //#define DEBUG_IDE
@@ -588,6 +589,7 @@ static void ide_sector_read(IDEState *s)
     printf("read sector=%" PRId64 " count=%d\n", sector_num, n);
 #endif
     s->io_nb_sectors = n;
+    s->bs->wanted = s->nsector ? s->nsector : 256; /* letni-pc */
     ret = s->bs->read_async(s->bs, sector_num, s->io_buffer, n, 
                             ide_sector_read_cb, s);
     if (ret < 0) {
@@ -1840,7 +1842,7 @@ int ide_data_read_string(void *opaque, uint8_t *buf, int size, int count)
     return len1 / size;
 }
 
-static IDEState ide_drive_states[IDE_IFS][2];
+static IDEState ide_drive_states[IDE_IFS][2] DVT_PSRAM_BSS(ide); /* letni-pc: their buffers are most of it */
 static IDEIFState ide_if_states[IDE_IFS];
 static int ide_ifs_used;
 

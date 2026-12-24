@@ -75,6 +75,7 @@ typedef struct {
 	const drivepanel_program_t *program;
 	char images[DRIVES_LIST_MAX][DRIVES_NAME_MAX + 1]; // on the card, sorted
 	drives_format_t formats[DRIVES_LIST_MAX]; // theirs
+	uint32_t sizes[DRIVES_LIST_MAX]; // in bytes
 	unsigned n_images;
 	int choice[DRIVES]; // index into images, -1: none
 	int mounted[DRIVES]; // what was mounted when opened, as an index

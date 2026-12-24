@@ -17,7 +17,7 @@
 //     mounted, under such a set-up too; a crash report the last run ended
 //     with is shown.
 //   - While the guest runs, its escape (Ctrl+Alt+Del held for 2 s,
-//     KEYROUTE_ESCAPE_DEFAULT) opens set-up
+//     KEYROUTE_ESCAPE_DEFAULT, or the program's own) opens set-up
 //     over every row but the status line, the guest standing still;
 //     closed, it goes back to the guest. Its Exit tab's restart is the
 //     shell's.
@@ -83,7 +83,10 @@ typedef struct {
 	const char *card_pins;          // said when there is none
 	hwlist_fn hardware; // the board's rows on the start screen (NULL: none)
 	void (*show)(screen_t *s); // show the screen now, during long work
-	void (*busy)(void);        // called during long work (the hang check)
+	void (*busy)(void);        // called during long work: the hang check, the keyboards (usbkbd_poll)
+	// Not idle: called by each shell_poll that leaves the keys with the shell,
+	// so the screen does not blank under set-up or its update (NULL: nothing).
+	void (*keep_lit)(void);
 	void (*restart)(void);     // restart the board; does not return there
 	// Set-up's firmware update, as fwflow_platform_t's.
 	const firmware_id_t *firmware;
@@ -146,6 +149,7 @@ typedef struct {
 	// The guest's key events (inside usbkbd_poll).
 	key_event_fn guest_key;
 	void *guest_ctx;
+	const keyroute_escape_t *escape; // what opens set-up while it runs; NULL: KEYROUTE_ESCAPE_DEFAULT
 	// The guest starts (the start screen is over, its rows cleared): draw
 	// its screen. From shell_poll; a machine's card is mounted, if it can
 	// be (diskcard_problem).

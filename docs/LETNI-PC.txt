@@ -3,9 +3,9 @@ letni-pc, a PC
 
 An AT-class PC on the boards with PSRAM: a 386 (no FPU) with about 7.7 MB of
 memory, a VGA (text, CGA, EGA and VGA graphics) on the DVI output, a USB
-keyboard and mouse as its PS/2 ones, and a hard disk image on the SD card as
-C:. It runs FreeDOS and other DOSes; Windows 3.11 starts too, slowly. It is
-early work: no floppies, sound, FPU or serial and parallel ports yet, and
+keyboard and mouse as its PS/2 ones, and images on the SD card as its floppy
+(A:, B:) and hard disks (C:, D:). It runs FreeDOS and other DOSes; Windows 3.11 starts too, slowly. It is
+early work: no FPU or serial and parallel ports yet, and
 split screens and smooth scrolling are not drawn.
 
 It is a firmware of its own: flashed, it replaces the terminal (or the
@@ -30,7 +30,8 @@ Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
 It needs an SD card (FAT32), wired as for the terminal's CP/M machine, and a
 USB keyboard.
 
-1. Put a DOS on the card. None is in this ZIP. FreeDOS 1.4's "LiteUSB" does:
+1. Put a DOS on the card. Built in is only a small FreeDOS disk with test
+   programs (DOSTEST, step 3). FreeDOS 1.4's "LiteUSB" does:
    download https://download.freedos.org/1.4/FD14-LiteUSB.zip, and copy the
    FD14LITE.img in it to the card as /LETNIPC/FREEDOS.IMG (make the folder).
    It starts FreeDOS's installer; leave that for a DOS prompt. Any other raw
@@ -45,16 +46,22 @@ USB keyboard.
      asks: Y installs it.
 
 3. At the start press B for set-up: on its Storage tab, The card, Install
-   the built-in disks puts the BIOS and two test disks (BENCH, VIDTEST) into
-   /LETNIPC. DO THIS AGAIN AFTER EVERY UPDATE: the BIOS belongs to the
-   firmware. The same tab picks the image for C:, if it is not FREEDOS.
+   the built-in disks puts the BIOS and three test disks (BENCH, VIDTEST, DOSTEST)
+   into /LETNIPC. DO THIS AGAIN AFTER EVERY UPDATE: the BIOS belongs to the
+   firmware. The same tab picks the images for C: (if it is not FREEDOS),
+   D:, A: and B:, and makes new ones.
    Esc leaves set-up and the PC starts.
 
-4. Ctrl+Alt+Del held for 2 seconds opens set-up while the PC runs (which
-   sees the keys too: DOS restarts). Its Machine tab has the mouse's speed,
-   reset and cold boot.
+4. Ctrl+Alt+F12 opens set-up while the PC runs, which stands still until it
+   closes. Ctrl+Alt+Del is the PC's own: DOS restarts. Set-up's
+   Machine tab has the mouse's speed, what the PC boots from, reset and cold
+   boot.
 
-5. The mouse: DOS needs a driver, as CTMOUSE on FreeDOS's disk; in Windows
+5. Sound, on the Frankless's DAC: the PC speaker and a Sound Blaster 16 (220h,
+   IRQ 5, DMA 1 and 5) with AdLib FM; set-up's Machine tab picks the card.
+   For programs that ask: SET BLASTER=A220 I5 D1 H5 P330 T6
+
+6. The mouse: DOS needs a driver, as CTMOUSE on FreeDOS's disk; in Windows
    choose "Microsoft, or IBM PS/2".
 
 Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from
@@ -74,3 +81,9 @@ terminal's ZIP of the same release: source/lib/seabios, and
 source/src/pc/seabios with the patches, the configuration and build.sh. They
 are files on the card: your own build, under another name in /LETNIPC, can be
 picked on set-up's Storage tab.
+
+The built-in disk DOSTEST has FreeDOS's kernel 2043 (its two-second wait for
+F5 and F8 set to none, otherwise unchanged) and FreeCom 0.86a, under the GNU
+GPL version 2 (licenses/GPL-2.0.txt): FreeDOS's packages with their source
+are in source/. It also has VGATEST 1.5 (GPL version 3 or later, its source
+on the disk) and the CGA Compatibility Tester 1.34 (MIT).

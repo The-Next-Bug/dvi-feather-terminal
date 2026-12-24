@@ -3,7 +3,7 @@
 
 // letni-pc's program around the machine (src/pc, bd adn.4): its ROM slots
 // (SeaBIOS's BIOS.BIN and VGABIOS.BIN, from /LETNIPC on the card), its
-// drive (C:, an image of any size), its set-up, and the machine's memory.
+// drives (floppies A: and B:, hard disks C: and D:), its set-up, and the machine's memory.
 // Portable C (the harness has it too); main.c is the board's side.
 //
 // The name has nothing to do with Lenti, the town in Zala County, Hungary:
@@ -17,23 +17,36 @@
 #include "gfx.h"
 #include "hidkeys.h"
 #include "hidmouse.h"
+#include "keyroute.h"
 #include "shell.h"
 
 #define LETNIPC_ROM_BASE 0xc0000u // the ROM space: C0000h-FFFFFh
 #define LETNIPC_ROM_SPACE 0x40000u
+#define LETNIPC_UNIT_A 0x00 // the BIOS's numbers
+#define LETNIPC_UNIT_B 0x01
 #define LETNIPC_UNIT_C 0x80
+#define LETNIPC_UNIT_D 0x81
 #define LETNIPC_VRAM_SIZE 0x40000u // the VGA's planes in SRAM, all 256 KB (bd adn.5.6)
 
 extern const drives_config_t letnipc_disks;   // for drives_init
 extern const shell_machine_t letnipc_machine; // for shell_config_t
 extern const bios_config_t letnipc_bios;      // its set-up
+// What opens set-up while the PC runs: Ctrl+Alt+F12, at once, and F12 is
+// kept from the PC (bd adn.12: Ctrl+Alt+Del is DOS's own restart).
+extern const keyroute_escape_t letnipc_escape;
 
 // Its own settings, on set-up's Machine tab: the settings store's X86
 // section. Keys are never reused.
 typedef struct {
 	uint8_t mouse_speed; // pc_mouse_speed's eighths
+	uint8_t boot;        // LETNIPC_BOOT_*
+	uint8_t sound;       // pc.h's PC_SOUND_*
 } letnipc_settings_t;
 #define LETNIPC_KEY_MOUSE_SPEED 0x01
+#define LETNIPC_KEY_BOOT 0x02
+#define LETNIPC_KEY_SOUND 0x03
+#define LETNIPC_BOOT_A 0 // A:, if it has a disk, then C:
+#define LETNIPC_BOOT_C 1
 extern letnipc_settings_t letnipc_settings; // in use
 
 // The memory, before drives_init's users and shell_init: ram_size bytes

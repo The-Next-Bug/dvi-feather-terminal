@@ -113,6 +113,7 @@ typedef struct {
 	// The set-up frame's board changed the display (colors, status line):
 	// the machine's picture made again (NULL: nothing to do).
 	void (*bios_changed)(void);
+	const keyroute_escape_t *escape; // shell_config_t's
 } harness_machine_t;
 
 // Have the output in this mode, the machine's picture placed for it.

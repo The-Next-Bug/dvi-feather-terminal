@@ -52,6 +52,7 @@ typedef struct PITChannelState {
 	uint16_t stopped_count;
 	uint32_t count_load_time;
 	uint32_t last_irq_count;
+	uint32_t loads; /* letni-pc: counts loaded, for the speaker */
 	int irq;
 } PITChannelState;
 
@@ -137,6 +138,7 @@ static inline void pit_load_count(PITState *pit, PITChannelState *s, int val)
 	s->count_load_time = get_uticks();
 	s->last_irq_count = 0;
 	s->count = val;
+	++s->loads;
 }
 
 /* if already latched, do not latch again */
@@ -402,6 +404,11 @@ int pit_get_initial_count(PITState *pit, int channel)
 {
 	PITChannelState *s = &pit->channels[channel];
 	return s->count;
+}
+
+uint32_t pit_get_loads(PITState *pit, int channel)
+{
+	return pit->channels[channel].loads;
 }
 
 int pit_get_mode(PITState *pit, int channel)

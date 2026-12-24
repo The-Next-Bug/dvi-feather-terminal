@@ -38,7 +38,9 @@ static pio_program_t program;
 static bool ready;   // bell_init has run: the clocks are final
 static bool fitted = true; // the Sound DAC setting
 static bool ay_attached;
-static speaker_t *speaker; // a machine's, or NULL
+static speaker_t *speaker, *speaker_right; // a machine's, or NULL
+static speaker_t *fm;
+static uint16_t fm_gain[2] = {256, 256};
 static volatile uint32_t busy_us; // in audio_irq, since boot
 static uint8_t level = SETTINGS_BELL_DEFAULT, ay_level = SETTINGS_SOUND_DEFAULT;
 static uint8_t stereo = SETTINGS_STEREO_MONO;
@@ -157,6 +159,9 @@ static void start(void) {
 	apply_levels();
 	mix.ay = ay_attached ? &ay : NULL;
 	mix.speaker = speaker;
+	mix.speaker_right = speaker_right;
+	mix.fm = fm;
+	audio_set_fm_gain(fm_gain[0], fm_gain[1]);
 	for (unsigned i = 0; i < 2; ++i) {
 		mixer_fill(&mix, blocks[i], BLOCK); // silence
 		dma_channel_config d = dma_channel_get_default_config((uint)dma[i]);
@@ -262,9 +267,25 @@ bool audio_attach_ay(bool on) {
 	return was;
 }
 
+void audio_attach_speakers(speaker_t *left, speaker_t *right) {
+	speaker = left;
+	speaker_right = right;
+	mix.speaker = left; // plain stores: the interrupt reads them per block
+	mix.speaker_right = right;
+}
+
 void audio_attach_speaker(speaker_t *s) {
-	speaker = s;
-	mix.speaker = s; // a plain store: the interrupt reads it per block
+	audio_attach_speakers(s, NULL);
+}
+
+void audio_attach_fm(speaker_t *out) {
+	fm = out;
+	mix.fm = out;
+}
+
+void audio_set_fm_gain(uint16_t left, uint16_t right) {
+	mix.fm_gain[0] = fm_gain[0] = left;
+	mix.fm_gain[1] = fm_gain[1] = right;
 }
 
 void audio_ay_write(uint8_t reg, uint8_t value) {
@@ -300,6 +321,20 @@ bool audio_attach_ay(bool on) {
 
 void audio_attach_speaker(struct speaker *s) {
 	(void)s;
+}
+
+void audio_attach_speakers(struct speaker *left, struct speaker *right) {
+	(void)left;
+	(void)right;
+}
+
+void audio_attach_fm(struct speaker *out) {
+	(void)out;
+}
+
+void audio_set_fm_gain(uint16_t left, uint16_t right) {
+	(void)left;
+	(void)right;
 }
 
 void audio_set_fitted(bool on) {

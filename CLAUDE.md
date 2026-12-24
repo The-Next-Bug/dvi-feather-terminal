@@ -123,7 +123,8 @@ and host-tested, with no pico-sdk includes; only `apps/` link SDK libraries.
 
 Rules that hold everywhere:
 
-- **Core 1** does only video. It must never touch flash, `const` data (which
+- **Core 1** does only video, and between its lines letni-pc's FM chip
+  (`video_set_idle`). It must never touch flash, `const` data (which
   lands in flash) or the PSRAM: its code is `__not_in_flash_func`, its data
   non-const.
 - **Core 0** runs the main loop on a 2 KB stack: big scratch arrays are
@@ -135,7 +136,7 @@ Rules that hold everywhere:
   SRAM.
 - **SRAM is nearly full**: after adding static data or code, check `__end__`
   in `build/<target>/dvi_terminal.elf.map` is **<= 0x2007f800** (tightest:
-  feather-rp2350-hstx-adalogger; for `trs80`, the frankless).
+  letni-pc on the frankless).
 - **Section tags and field keys of the settings store are never reused or
   given another meaning.** Flash pairs 0-2 stay reserved. Only set-up's save
   (F10 or its Exit tab) writes settings.
@@ -181,4 +182,5 @@ Rules that hold everywhere:
 - keyview is not packaged; the release has the terminal's ZIP (with the
   guide and the source of everything), the TRS-80's (its UF2s only; its
   ROMs and GAMES stay inside trs80.uf2: user, 2026-12-15, bd k3o.11.3) and
-  letni-pc's (user, 2026-12-23; no DOS in it).
+  letni-pc's (user, 2026-12-23; the only DOS in
+  it is the built-in test disk DOSTEST, with its source: 2026-12-24).

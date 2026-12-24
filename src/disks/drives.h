@@ -65,12 +65,15 @@ typedef struct {
 	// and the sectors are reached by number (drives_read_lba). Never the
 	// RAM disk's format.
 	bool any_size;
+	// A new image is only blank at its start (a megabyte); the rest is what
+	// the card had there: hard disks, too large to write whole (bd adn.3.3).
+	bool rough;
 } drives_geometry_t;
 
 // A drives_geometry_t, its size worked out.
 #define DRIVES_GEOMETRY(name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm) \
 	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
-		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false}
+		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false, false}
 
 // A blank DMK disk for that table, where it lists what drives_create can
 // make; 1900h bytes a track are a 5" disk's in double density.
@@ -78,7 +81,7 @@ typedef struct {
 #define DRIVES_DMK_TRACK 0x1900u
 #define DRIVES_DMK_GEOMETRY(name, short_name, tracks, sides) \
 	{name, short_name, tracks, sides, 0, 0, 0, true, \
-		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false}
+		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false, false}
 
 // A drive (bd c0e.10.1). They are numbered from 0 here, in the order of the
 // description; what the machine calls them is in unit, so its disk
@@ -110,6 +113,9 @@ typedef struct {
 	// (not DMKs: what new disks can be).
 	const drives_geometry_t *geometry;
 	const drives_slot_t *slots;
+	// What sector lba of a new image of g holds, buf blank until then: a file
+	// system's start (NULL: blank disks).
+	void (*fresh)(const drives_geometry_t *g, uint32_t lba, uint8_t *buf);
 } drives_config_t;
 
 // The firmware's disks; config stays in use. Before all else here (until
@@ -185,6 +191,8 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 // if it is not there or not an image. A DMK whose file ends before its last
 // track, as other emulators make them, is none: mounted files do not grow.
 drives_format_t drives_image_format(const char *name);
+// The same, and its size in bytes (0: not there).
+drives_format_t drives_image_look(const char *name, uint32_t *size);
 
 // name (an image's, without extension) in upper case; false if it cannot be
 // one (empty, over 8 characters, or . / \\ : * ? or a blank in it).
@@ -254,10 +262,12 @@ uint8_t drives_write_sector(unsigned drive, unsigned track, unsigned side, unsig
 
 // A flat image's sectors by number from 0, sector_size bytes each (bd
 // adn.4): the PC's disks, whose images have any size. drives_sectors: how
-// many the mounted image has (0: nothing mounted, or a DMK).
+// many the mounted image has (0: nothing mounted, or a DMK). count of them
+// in one go, all there or none done: the card reads a run much faster than
+// its sectors one by one (bd adn.24).
 uint32_t drives_sectors(unsigned drive);
-uint8_t drives_read_lba(unsigned drive, uint32_t lba, uint8_t *buf);
-uint8_t drives_write_lba(unsigned drive, uint32_t lba, const uint8_t *buf);
+uint8_t drives_read_lba(unsigned drive, uint32_t lba, unsigned count, uint8_t *buf);
+uint8_t drives_write_lba(unsigned drive, uint32_t lba, unsigned count, const uint8_t *buf);
 
 // The DMK on drive, false without one. A track's table at its start is
 // DRIVES_DMK_TABLE bytes: for each of its sectors, in order, where its ID

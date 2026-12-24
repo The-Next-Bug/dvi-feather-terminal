@@ -14,6 +14,7 @@ int pit_get_out(PITState *pit, int channel);
 int pit_get_gate(PITState *pit, int channel);
 int pit_get_initial_count(PITState *pit, int channel);
 int pit_get_mode(PITState *pit, int channel);
+uint32_t pit_get_loads(PITState *pit, int channel); /* letni-pc */
 void pit_set_gate(PITState *pit, int channel, int val);
 
 #endif /* I8254_H */

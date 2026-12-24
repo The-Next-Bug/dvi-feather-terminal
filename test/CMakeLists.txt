@@ -28,7 +28,7 @@ add_subdirectory(../src src)
 # with CTest: as SPLIT_<name> tests (<name>.<i>of<n>, TEST_SHARD in test.h)
 # that can run at the same time, for the slow ones.
 set(SPLIT_machine 12)
-set(SPLIT_pc 4)
+set(SPLIT_pc 6)
 set(SPLIT_pcvideo 4)
 set(SPLIT_runner 3)
 set(SPLIT_dostests 5)
@@ -92,7 +92,7 @@ endforeach()
 target_compile_definitions(test_trs80 PRIVATE
   MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms/model4.rom")
 # letni-pc's machine with SeaBIOS (bd adn.2).
-unit_test(pc dvt_pc dvt_disks)
+unit_test(pc dvt_pc dvt_disks dvt_sound)
 target_sources(test_pc PRIVATE pc_host.c diskio_ram.c)
 target_link_libraries(test_pc fatfs)
 target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
@@ -133,9 +133,9 @@ add_custom_target(pc_video_image DEPENDS ${CMAKE_BINARY_DIR}/pcvideo/VIDTEST.IMG
 add_dependencies(test_pcvideo pc_seabios pc_video_image)
 # Other people's DOS video tests on letni-pc (bd adn.18.10): VGATEST on a
 # FreeDOS disk, the one a person runs on a board.
-unit_test(dostests dvt_pc dvt_disks)
+unit_test(dostests dvt_pc dvt_disks dvt_sound)
 target_sources(test_dostests PRIVATE pc_host.c diskio_ram.c)
-target_link_libraries(test_dostests fatfs)
+target_link_libraries(test_dostests fatfs m)
 target_compile_definitions(test_dostests PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
   PC_DOSTEST_IMG="${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG")
 file(GLOB_RECURSE _dostests_sources "${CMAKE_CURRENT_LIST_DIR}/dostests/*" "${CMAKE_CURRENT_LIST_DIR}/../lib/vgatest/*"
@@ -435,7 +435,7 @@ add_library(pc_bench_vendored STATIC)
 dvt_rebuild(pc_bench_vendored dvt_tiny386 fatfs)
 target_compile_options(pc_bench_vendored PRIVATE -O2 -w)
 add_executable(pc_bench pc_bench.c diskio_ram.c)
-dvt_rebuild(pc_bench dvt_common dvt_clock dvt_gfx dvt_input dvt_screen dvt_runner dvt_disks dvt_pc)
+dvt_rebuild(pc_bench dvt_common dvt_clock dvt_gfx dvt_input dvt_screen dvt_runner dvt_disks dvt_sound dvt_pc)
 target_compile_options(pc_bench PRIVATE -O2 -Wall -Wextra -Werror)
 target_compile_definitions(pc_bench PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
 target_link_libraries(pc_bench pc_bench_vendored)

@@ -239,6 +239,12 @@ static __attribute__((noinline)) uint32_t __not_in_flash_func(mode_switch)(uint3
 
 // signal_on, signal_off and mode_switch are noinline (signal_off noclone
 // too): rare, and each inlined or cloned copy took SRAM (bd jey.21).
+static void (*volatile idle)(void); // video_set_idle's
+
+void video_set_idle(void (*fn)(void)) {
+	idle = fn;
+}
+
 static void __not_in_flash_func(core1_main)(void) {
 	diag_core1_stage = 1;
 	// Free-running 24-bit down-counter at the core clock (core 1's own
@@ -271,7 +277,10 @@ static void __not_in_flash_func(core1_main)(void) {
 			next = signal_off(next, RESYNC_OFF_US);
 		}
 		while ((int32_t)(next - requested) > AHEAD) {
-			tight_loop_contents();
+			void (*fn)(void) = idle;
+			if (fn) {
+				fn();
+			}
 		}
 		// Includes the DMA interrupts taken meanwhile: they share core 1.
 		uint32_t start = systick_hw->cvr;

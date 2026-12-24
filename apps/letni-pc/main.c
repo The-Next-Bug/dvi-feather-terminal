@@ -10,14 +10,18 @@
 // longest line, and how much of core 0's stack was ever used.
 #include <stdio.h>
 
+#include "hardware/timer.h"
 #include "pico/stdlib.h"
 
+#include "audio.h"
 #include "bios_board.h"
 #include "bios_store.h"
 #include "bios_widgets.h"
+#include "board.h"
 #include "crash.h"
 #include "diskcard.h"
 #include "extram.h"
+#include "fm.h"
 #include "gfx.h"
 #include "letnipc.h"
 #include "palette.h"
@@ -26,6 +30,7 @@
 #include "screen.h"
 #include "settings.h"
 #include "shell_board.h"
+#include "speaker.h"
 #include "stackwatch.h"
 #include "system.h"
 #include "textrows.h"
@@ -33,6 +38,9 @@
 #include "usbmouse.h"
 #include "video.h"
 
+#ifndef LETNIPC_FM_CORE1
+#define LETNIPC_FM_CORE1 1
+#endif
 #define COLS 80
 #define STATUS_ROW SHELL_STATUS_ROW
 #define ROWS_STATUS (1u << STATUS_ROW)
@@ -101,6 +109,33 @@ static void show_machine(void) {
 	status_at = 0;
 }
 
+#if BOARD_AUDIO_I2S
+static fm_t fm;
+
+// The FM chip plays on core 1, a sample at a time while no line of the
+// picture is due (bd adn.6.2), or with LETNIPC_FM_CORE1=0 in the main loop.
+static void __not_in_flash_func(fm_idle)(void) {
+	fm_play(&fm, timer_hw->timerawl);
+}
+#endif
+
+// The machine's sound, on a board with a DAC.
+static void sound_start(void) {
+#if BOARD_AUDIO_I2S
+	static speaker_t left, right;
+	speaker_init(&left);
+	speaker_init(&right);
+	pc_set_sound(&left, &right);
+	audio_attach_speakers(&left, &right);
+	fm_init(&fm);
+	pc_set_fm(&fm, audio_set_fm_gain);
+	audio_attach_fm(&fm.out);
+	if (LETNIPC_FM_CORE1) {
+		video_set_idle(fm_idle);
+	}
+#endif
+}
+
 static void machine_start(void) {
 	letnipc_start(clock_us, rtc_now);
 	show_machine();
@@ -123,6 +158,7 @@ static shell_config_t shell = {
 	.starts_now = "Any other key starts the machine now.",
 	.countdown = "The machine starts in %u s.",
 	.guest_key = letnipc_key,
+	.escape = &letnipc_escape,
 	.guest_start = machine_start,
 	.cover = machine_cover,
 	.uncover = machine_uncover,
@@ -177,7 +213,7 @@ static void take_memory(void) {
 
 int main(void) {
 	stackwatch_paint();
-	system_start(&(system_config_t){.name = "letni-pc", .rtc = system_rtc,
+	system_start(&(system_config_t){.name = "letni-pc", .rtc = system_rtc, .sound = system_sound,
 		.bios = &letnipc_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
 	system_show_palette(&start.settings);
 
@@ -186,6 +222,7 @@ int main(void) {
 	system_need_psram(&screen);
 	take_memory();
 	drives_init(&letnipc_disks);
+	sound_start();
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	shell.box_bg = settings_colors(&start.settings).status_bg;
@@ -211,6 +248,10 @@ int main(void) {
 		if (mode == SHELL_GUEST) {
 			letnipc_run(10000);
 		}
+#if BOARD_AUDIO_I2S
+		while (!LETNIPC_FM_CORE1 && fm_play(&fm, time_us_32())) {
+		}
+#endif
 		if (running && mode != SHELL_ROMS) {
 			draw_status(to_ms_since_boot(get_absolute_time()));
 		}

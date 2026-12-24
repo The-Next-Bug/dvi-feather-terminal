@@ -2,7 +2,8 @@
 # SeaBIOS for letni-pc (bd adn.2): build.sh OUT, from lib/seabios (a
 # submodule, LGPL-3.0) with letni-pc.config and our patches (*.patch
 # here: 386-no-bswap.patch, so that it runs on a 386; mono-mode.patch,
-# the VGA BIOS in mode 07h; bell-scroll.patch, its bell), into OUT
+# the VGA BIOS in mode 07h; bell-scroll.patch, its bell;
+# any-floppy.patch, any disk in a floppy drive and its change line), into OUT
 # (bios.bin, 128 KB, and vgabios.bin). The submodule is left untouched:
 # OUT/src is a patched copy, made again when the patches or the
 # submodule's commit change. SeaBIOS's own build: the host's gcc (it

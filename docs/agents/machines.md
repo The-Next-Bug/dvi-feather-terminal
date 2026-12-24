@@ -78,7 +78,7 @@ Moved from `CLAUDE.md`, which says when to read this.
   stay <= 0300H or GENCPM takes a page off the TPA. MP/M II's XIOS common
   part must be >= C000H.
 - **letni-pc's ROMs** (`apps/letni-pc/letnipc_install.c`, `dvt_pc_disks`,
-  bd adn.19): SeaBIOS's two files, BENCH and VIDTEST are in the firmware;
+  bd adn.19): SeaBIOS's two files, BENCH, VIDTEST and DOSTEST are in the firmware;
   the same Install writes them, the ROMs over those of other versions (the
   TRS-80's only where missing). The slots' known ROM is the firmware's CRC,
   so `seabios/build.sh` must make the same bytes each time (no date, no

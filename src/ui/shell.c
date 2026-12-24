@@ -72,6 +72,17 @@ static void keys_reset(void) {
 	key_head = key_tail = 0;
 }
 
+// Long work of set-up's: the board's part, which takes the keyboards' reports
+// too, or a key let go meanwhile would stay down. What is typed is dropped.
+static void job_busy(void) {
+	if (plat->busy) {
+		plat->busy();
+	}
+	key_head = key_tail;
+	shell_keys.repeat_key = 0;
+	setup_dismissed = false;
+}
+
 static void on_escape(void *ctx) {
 	(void)ctx;
 	setup_requested = true;
@@ -168,7 +179,7 @@ static void disks_init(void) {
 	if (!disks_program.look_again) {
 		disks_program.look_again = card_check;
 	}
-	bios_storage_init(&disks_program, plat->busy); // the set-up frame's Storage widget, where the program lists it
+	bios_storage_init(&disks_program, job_busy); // the set-up frame's Storage widget, where the program lists it
 }
 
 // ---- the board behind set-up's firmware update: a machine's card is mounted
@@ -406,7 +417,7 @@ static void guest_open(bool look) {
 		(m->cold_boot ? m->cold_boot : m->reset)();
 		return;
 	}
-	keyroute_escape_t escape = KEYROUTE_ESCAPE_DEFAULT;
+	keyroute_escape_t escape = cfg->escape ? *cfg->escape : KEYROUTE_ESCAPE_DEFAULT;
 	keyroute_set_escape(&route, &escape, on_escape, NULL);
 	started = true;
 	cfg->guest_start();
@@ -706,6 +717,10 @@ shell_mode_t shell_poll(void) {
 	}
 	if (cfg->machine) {
 		drives_poll(now);
+	}
+	// Last: long work above (an update's file read) is not idle time either.
+	if (mode != SHELL_GUEST && plat->keep_lit) {
+		plat->keep_lit();
 	}
 	return mode;
 }

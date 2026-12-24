@@ -722,7 +722,7 @@ static void power_on(void) {
 		.starts_now = "Any other key starts the machine now.", .countdown = "The machine starts in %u s.",
 		.box_bg = settings_colors(&settings).status_bg, .box_fg = settings_colors(&settings).status_fg,
 		.bios = machine->bios, .bios_closed = machine->bios_closed,
-		.guest_key = machine->key, .guest_start = machine_start,
+		.guest_key = machine->key, .escape = machine->escape, .guest_start = machine_start,
 		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
 		.page = machine->page,
 	};

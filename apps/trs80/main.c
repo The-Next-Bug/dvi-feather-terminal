@@ -282,8 +282,6 @@ int main(void) {
 		shell_mode_t mode = shell_poll();
 		if (mode == SHELL_GUEST) {
 			trs80_run(10000);
-		} else {
-			system_keep_lit();
 		}
 		if (running && mode != SHELL_ROMS) { // that screen has its own
 			trs80_picture_update(); // a reset as set-up closed too

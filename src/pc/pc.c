@@ -137,7 +137,7 @@ static u8 io_read8(void *opaque, int port) {
 	case 0x511:
 		return pc_fwcfg_read();
 	default:
-		return 0xff; // nothing there (PCI's configuration ports too: no PCI)
+		return pc_isa_read((unsigned)port); // FFh where nothing is (PCI's configuration ports too: no PCI)
 	}
 }
 
@@ -163,6 +163,9 @@ static void io_write8(void *opaque, int port, u8 value) {
 	case 0x42:
 	case 0x43:
 		i8254_ioport_write(pit, (uint32_t)port, value);
+		if (port >= 0x42) {
+			pc_speaker_timer();
+		}
 		break;
 	case 0x60:
 		kbd_write_data(kbc, (uint32_t)port, value);
@@ -172,6 +175,7 @@ static void io_write8(void *opaque, int port, u8 value) {
 		break;
 	case 0x61:
 		port61 = value;
+		pc_speaker_port61(value);
 		pit_set_gate(pit, 2, value & 1);
 		break;
 	case 0x70:
@@ -204,9 +208,20 @@ static void io_write8(void *opaque, int port, u8 value) {
 		}
 		break;
 	default:
+		pc_isa_write((unsigned)port, value);
 		break;
 	}
 }
+
+#ifdef DVT_TESTING
+uint8_t pc_in(int port) {
+	return io_read8(NULL, port);
+}
+
+void pc_out(int port, uint8_t value) {
+	io_write8(NULL, port, value);
+}
+#endif
 
 static u16 io_read16(void *opaque, int port) {
 	if (port == 0x1f0) {
@@ -303,6 +318,7 @@ static void poll(void) {
 	i8254_update_irq(pit);
 	kbd_step(kbc);
 	pc_cmos_poll();
+	pc_isa_poll();
 }
 
 static void poll_fn(void) {
@@ -331,11 +347,14 @@ static void machine_reset(void) {
 	for (unsigned d = 0; d < PC_IDE_DRIVES; ++d) {
 		ide_attach_bs(ide, (int)d, pc_disk(d, config->ide[d]));
 	}
-	pc_cmos_init(config->ram_size, config->wall_secs);
+	pc_isa_init(config);
+	pc_cmos_init(config->ram_size, config->wall_secs, config->floppy[0] >= 0,
+		config->boot_floppy && pc_fdc_disk(0));
 	ide_fill_cmos(ide, NULL, cmos_set);
 	pc_fwcfg_init(config->vgabios, config->vgabios_size);
 	pc_vga_reset();
 	port61 = port92 = post = 0;
+	pc_speaker_reset(pit);
 	cpui386_reset(cpu);
 }
 
@@ -402,6 +421,7 @@ void pc_reset(void) {
 
 void pc_run(uint32_t max_us) {
 	runner_run(&runner, max_us);
+	pc_sound_advance(pc_time_ns());
 	if (reset_requested) {
 		machine_reset();
 	}

@@ -23,15 +23,24 @@
 #define RAM_SIZE (4u << 20)
 
 static const drives_geometry_t geometry[] = {
+	DRIVES_GEOMETRY("360 KB", "360", 40, 2, 9, 512, 1, true), DRIVES_GEOMETRY("720 KB", "720", 80, 2, 9, 512, 1, true),
+	DRIVES_GEOMETRY("1.2 MB", "1.2", 80, 2, 15, 512, 1, true), DRIVES_GEOMETRY("1.44 MB", "1.44", 80, 2, 18, 512, 1, true),
 	{.name = "hard disk", .short_name = "HD", .tracks = 1, .sides = 1, .sectors = 1, .sector_size = 512,
 		.size = 512, .any_size = true},
 };
-static const drives_slot_t slots[] = {{"C", DRIVES_TAKES(1), .unit = 0x80, .fixed = true}};
-static const drives_config_t disks = {.dir = "/LETNIPC", .ext = "IMG", .drives = 1, .formats = 1,
+#define FLOPPY (DRIVES_TAKES(1) | DRIVES_TAKES(2) | DRIVES_TAKES(3) | DRIVES_TAKES(4))
+static const drives_slot_t slots[] = {
+	{"C", DRIVES_TAKES(5), .unit = 0x80, .fixed = true}, {"D", DRIVES_TAKES(5), .unit = 0x81, .fixed = true},
+	{"A", FLOPPY, .unit = 0}, {"B", FLOPPY, .unit = 1},
+};
+static const drives_config_t disks = {.dir = "/LETNIPC", .ext = "IMG", .drives = 4, .formats = 5,
 	.geometry = geometry, .slots = slots};
 
 uint64_t pc_now_us;
 unsigned pc_clock_step_us = 2;
+bool pc_floppies;
+int pc_second = -1;
+uint8_t pc_sound_card = PC_SOUND_SB16;
 static uint8_t *ram, *bios, *vgabios;
 static uint32_t bios_size, vgabios_size;
 static FATFS fs;
@@ -104,11 +113,17 @@ static pc_config_t config;
 void pc_start_vram(int drive, uint32_t vram_size) {
 	config = (pc_config_t){
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
-		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, -1},
+		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, pc_second},
+		.floppy = {pc_floppies ? 2 : -1, pc_floppies ? 3 : -1}, .boot_floppy = pc_floppies, .sound_card = pc_sound_card,
 		.vram = pc_vram, .vram_size = vram_size,
 	};
 	pc_init(&config);
 	pc_video(800, 600, 0);
+}
+
+// Picked in set-up while the PC runs.
+void pc_pick_sound(uint8_t card) {
+	config.sound_card = pc_sound_card = card;
 }
 
 void pc_start(int drive) {
@@ -168,6 +183,17 @@ bool pc_card_image(const char *path, const char *name) {
 	NEED(f_close(&f) == FR_OK);
 	NEED(drives_mount(0, name) == DRIVES_OK);
 	return true;
+}
+
+void pc_add_image(unsigned drive, const char *name, const uint8_t *data, uint32_t size) {
+	char file[64];
+	snprintf(file, sizeof file, "/LETNIPC/%s.IMG", name);
+	FIL f;
+	UINT n;
+	NEED(f_open(&f, file, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK);
+	NEED(f_write(&f, data, size, &n) == FR_OK && n == size);
+	NEED(f_close(&f) == FR_OK);
+	NEED(drives_mount(drive, name) == DRIVES_OK);
 }
 
 void pc_press(uint8_t usage) {

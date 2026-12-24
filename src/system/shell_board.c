@@ -33,6 +33,12 @@ static void show(screen_t *s) {
 	video_update(s);
 }
 
+// Between two pieces of long work, from the main loop.
+static void busy(void) {
+	crash_heartbeat();
+	usbkbd_poll();
+}
+
 static void restart(void) {
 	watchdog_reboot(0, 0, 0);
 	for (;;) {
@@ -83,7 +89,8 @@ const shell_platform_t shell_board = {
 	.card_pins = BOARD_SD_PINS_TEXT,
 	.hardware = hardware,
 	.show = show,
-	.busy = crash_heartbeat,
+	.busy = busy,
+	.keep_lit = system_keep_lit,
 	.restart = restart,
 	.firmware = &firmware_id,
 	.check = fwupdate_check,

@@ -4,11 +4,14 @@
 // size each of VGATEST's modes should have, and the picture against the
 // model of a VGA (pc_text_diffs). Graphics: points of its palette and test
 // card screens. What the renderer does not do yet (split screen, panning:
-// bd adn.5.7) is not looked at.
+// bd adn.5.7) is not looked at. And our FMTEST, listened to.
 
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "fm.h"
 #include "gfx.h"
 #include "pc.h"
 #include "pc_host.h"
@@ -37,8 +40,8 @@ static void type(const char *s) { // small letters and digits
 	}
 }
 
-// To the prompt, and from it into a program (its name in small letters).
-static bool run_program(const char *name, const char *title) {
+// To the prompt, and a program's name typed (in small letters), without Enter.
+static bool type_program(const char *name) {
 	if (!pc_card_image(PC_DOSTEST_IMG, "DOSTEST")) {
 		CHECK(!"DOSTEST.IMG");
 		return false;
@@ -57,9 +60,17 @@ static bool run_program(const char *name, const char *title) {
 				type((const char[]){*c, 0});
 			}
 		}
-		press(KEY_ENTER);
-		ok = pc_run_until(title, 20);
 	}
+	CHECK(ok);
+	return ok;
+}
+
+static bool run_program(const char *name, const char *title) {
+	if (!type_program(name)) {
+		return false;
+	}
+	press(KEY_ENTER);
+	const bool ok = pc_run_until(title, 20);
 	CHECK(ok);
 	return ok;
 }
@@ -191,6 +202,104 @@ static void test_cga_comp(void) {
 	CHECK_EQ(pc_text_diffs(&pc_video(800, 600, 24)->text), 0);
 }
 
+// ---- FMTEST: the FM chip as core 1 plays it, recorded
+
+#define FM_RATE 32000u
+static fm_t fm;
+static int16_t heard[26 * FM_RATE];
+
+// The loudness of ms from `at` ms on, and its pitch by the rises through 0.
+static double loudness(unsigned at, unsigned ms) {
+	double sum = 0;
+	for (unsigned i = at * 32; i < (at + ms) * 32; ++i) {
+		sum += (double)heard[i] * heard[i];
+	}
+	return sqrt(sum / (ms * 32));
+}
+
+static double pitch(unsigned at, unsigned ms) {
+	unsigned rises = 0, first = 0, last = 0;
+	for (unsigned i = at * 32 + 1; i < (at + ms) * 32; ++i) {
+		if (heard[i - 1] < 0 && heard[i] >= 0) {
+			first = rises++ ? first : i;
+			last = i;
+		}
+	}
+	return rises > 1 ? (rises - 1) * (double)FM_RATE / (last - first) : 0;
+}
+
+static void test_fmtest(void) {
+	fm_init(&fm);
+	pc_set_fm(&fm, NULL);
+	pc_sound_card = PC_SOUND_ADLIB;
+	if (!type_program("fmtest")) {
+		return;
+	}
+	while (fm_play(&fm, (uint32_t)pc_now_us) || fm.head != fm.tail) { // the start's writes, unheard
+		pc_now_us += 100;
+	}
+	fm.out.tail = fm.out.head;
+	fm.lost = 0;
+	pc_press(KEY_ENTER);
+	// Each voice and drum by its name on the screen: when it began, in ms
+	// (the BIOS's waits are a little long).
+	static const char *const names[] = {"plain sine", "bright", "bell", "organ", "strings", "bass drum", "snare",
+		"tom-tom", "cymbal", "hi-hat", "The end."};
+	enum { NAMES = sizeof names / sizeof names[0] };
+	unsigned at[NAMES] = {0}, next = 1, n = 0;
+	bool begun = false;
+	const uint64_t end = pc_now_us + 30000000u;
+	for (unsigned pass = 0; next < NAMES && pc_now_us < end; ++pass) {
+		pc_run(250);
+		if (pc_halted()) {
+			pc_now_us += 250;
+		}
+		while (fm_play(&fm, (uint32_t)pc_now_us)) {
+		}
+		for (; fm.out.tail != fm.out.head; ++fm.out.tail) {
+			const int16_t v = fm.out.ring[fm.out.tail % SPEAKER_RING];
+			begun |= abs(v) > 200;
+			if (begun && n < sizeof heard / sizeof heard[0]) {
+				heard[n++] = v;
+			}
+		}
+		if (pass % 20 == 0) {
+			pc_screen(pc_text);
+			if (strstr(pc_text, names[next])) {
+				at[next++] = n / 32;
+			}
+		}
+	}
+	CHECK_EQ(next, NAMES);
+	CHECK_EQ(fm.lost, 0);
+	CHECK(n > 23 * FM_RATE);
+	// The plain sine's scale: C4 to C5 and back.
+	static const double scale[] = {261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 440.0, 329.6};
+	for (unsigned i = 0; i < 8; ++i) {
+		const double got = pitch(i * 250 + 40, 140);
+		CHECK(fabs(got / scale[i] - 1) < 0.02);
+	}
+	for (unsigned voice = 0; voice < 5; ++voice) { // each one's chord, and quieter before the next
+		CHECK(loudness(at[voice] + 2200, 600) > 800);
+	}
+	for (unsigned drum = 5; next == NAMES && drum < 10; ++drum) {
+		CHECK(at[drum + 1] - at[drum] > 1100 && at[drum + 1] - at[drum] < 1400);
+		CHECK(loudness(at[drum], 1100) > 50);
+	}
+	const char *file = getenv("FM_WAV"); // to listen to: 32 kHz, 16 bits, mono, no header
+	FILE *out = file ? fopen(file, "wb") : NULL;
+	if (out) {
+		for (unsigned i = 0; i < next; ++i) {
+			fprintf(stderr, "%s: %u ms, loudness %.0f\n", names[i], at[i],
+				i + 1 < next ? loudness(at[i], at[i + 1] - at[i]) : 0);
+		}
+		fwrite(heard, sizeof heard[0], n, out);
+		fclose(out);
+	}
+	pc_set_fm(NULL, NULL);
+	pc_sound_card = PC_SOUND_SB16;
+}
+
 int main(void) {
 	if (!pc_host_begin()) {
 		return 1;
@@ -203,6 +312,7 @@ int main(void) {
 	RUN(test_palette);
 	RUN(test_card);
 	RUN(test_cga_comp);
+	RUN(test_fmtest);
 	pc_host_end();
 	return tests_done();
 }

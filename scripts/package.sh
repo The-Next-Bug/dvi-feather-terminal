@@ -121,6 +121,10 @@ license docs/licenses/xtrs.txt xtrs.txt
 license lib/misosys/NOTICE.txt Misosys.txt
 license lib/tiny386/LICENSE Tiny386-BSD-3-Clause.txt
 license docs/licenses/Bellard-MIT.txt Bellard-MIT.txt
+license docs/licenses/QEMU-DMA-MIT.txt QEMU-DMA-MIT.txt
+license docs/licenses/emu8950-MIT.txt emu8950-MIT.txt
+license lib/vgatest/COPYING VGATEST-GPL-3.0.txt
+license lib/cga_comp/LICENSE CGA_COMP-MIT.txt
 license lib/seabios/COPYING.LESSER SeaBIOS-LGPL-3.0.txt
 license lib/seabios/COPYING SeaBIOS-GPL-3.0.txt
 
@@ -232,9 +236,15 @@ if ((${#pc_infos[@]})); then
   cp docs/LETNI-PC.txt "$pstage/README.txt"
   # What letni-pc.uf2 holds: no Z80, no CP/M or TRS-80 disks.
   for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt FatFs-BSD-1-Clause.txt \
-      Terminus-OFL-1.1.txt Tiny386-BSD-3-Clause.txt Bellard-MIT.txt SeaBIOS-LGPL-3.0.txt SeaBIOS-GPL-3.0.txt; do
+      Terminus-OFL-1.1.txt Tiny386-BSD-3-Clause.txt Bellard-MIT.txt QEMU-DMA-MIT.txt emu8950-MIT.txt SeaBIOS-LGPL-3.0.txt SeaBIOS-GPL-3.0.txt \
+      GPL-2.0.txt VGATEST-GPL-3.0.txt CGA_COMP-MIT.txt; do
     cp "$stage/licenses/$l" "$pstage/licenses/"
   done
+  # The built-in disk DOSTEST has FreeDOS's kernel and shell (GPL-2.0): their
+  # packages with the sources, as FreeDOS's release has them. (VGATEST's
+  # source is on the disk itself.)
+  mkdir -p "$pstage/source"
+  python3 -B test/freedos/packages.py assets/pc/FD14-LiteUSB.zip "$pstage/source" KERNEL FREECOM
   (cd "$pstage" && sha256sum -- */FIRMWARE.UF2 */letni-pc.bin > SHA256SUMS)
   (cd "$DIST_DIR" && rm -f "$pc.zip" && python3 -m zipfile -c "$pc.zip" "$pc")
 else

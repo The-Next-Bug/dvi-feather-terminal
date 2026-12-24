@@ -46,6 +46,8 @@ TinyUSB, FatFs and the Terminus font above it holds:
 | [SingleStepTests](https://github.com/SingleStepTests) 8086, 80286 and 80386 (Daniel Balsom) | A subset of their tests, cut down, for `test_sst` (`test/sst/data`; not in the firmware); the whole suites are cloned into `lib/sst` by `scripts/setup-toolchain.sh sst`, not in the repository | MIT; the 386's data public domain | `test/sst/data/LICENSE-*` |
 | [SeaBIOS](https://www.seabios.org/) 1.17.0 (Kevin O'Connor and others) | The machine's BIOS and VGA BIOS, as ROM files set-up installs on the card (`lib/seabios`, a submodule, with our patches, below) | LGPL-3.0 | `licenses/SeaBIOS-LGPL-3.0.txt`, `SeaBIOS-GPL-3.0.txt`; the source is `source/lib/seabios` in the terminal's ZIP |
 | TinyEMU and QEMU's PC devices (Fabrice Bellard), as Tiny386 has them | The interrupt controllers, timer, keyboard controller, IDE disks and VGA (`lib/tiny386/i8259.c`, `i8254.c`, `i8042.c`, `ide.c`, `vga.c`) | MIT | `licenses/Bellard-MIT.txt` |
+| [emu8950](https://github.com/digital-sound-antiques/emu8950) (Mitsutaka Okazaki) | A reference for the AdLib's FM chip, which is our own code (`src/sound/opl2.c`) | MIT | `licenses/emu8950-MIT.txt` |
+| QEMU's DMA controller (Vassili Karpov), as Tiny386 has it | The PC's two DMA controllers (`lib/tiny386/i8257.c`) | MIT | `licenses/QEMU-DMA-MIT.txt` |
 
 SeaBIOS is built by `src/pc/seabios/build.sh` into ROM files, which the
 firmware carries as they are and the machine loads from the card (a file of
@@ -54,28 +56,31 @@ its 32-bit byte swap in C, not the 486's BSWAP, so it runs on a 386;
 `mono-mode.patch`: the VGA BIOS in monochrome mode, mode 07h, uses the
 ports a VGA answers there, 3B4h-3BAh: it reset the attribute controller
 through 3DAh, and wrote the CRTC before moving it; `bell-scroll.patch`:
-a bell no longer scrolls the screen when the cursor is hidden below it).
+a bell no longer scrolls the screen when the cursor is hidden below it;
+`any-floppy.patch`: a floppy drive takes disks of any size, and its change
+line is looked at).
 
-Not in the firmware: FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and
-command shell, and its packages under their own licenses) is kept
-unchanged as `assets/pc/FD14-LiteUSB.zip`, whose README gives where it
-came from and where its source code is; `scripts/pc-card.sh` puts its
-image on the card.
+FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and command shell,
+and its packages under their own licenses) is kept unchanged as
+`assets/pc/FD14-LiteUSB.zip`, whose README gives where it came from;
+`scripts/pc-card.sh` puts its image on the card. The image is not in the
+firmware.
 
-The card's `DOSTEST.IMG` (`test/dostests`, not in the firmware or a
-release ZIP) has FreeDOS's kernel and shell and
+The built-in disk `DOSTEST` (`test/dostests`) has two files of it, FreeDOS's
+kernel 2043 (with no wait for F5 and F8: one byte of its settings, as its SYS
+CONFIG sets it) and FreeCom 0.86a, both GPL-2.0 (`licenses/GPL-2.0.txt`).
+FreeDOS's packages of the two, with their source, are in letni-pc's ZIP as
+`source/FreeDOS-KERNEL.zip` and `source/FreeDOS-FREECOM.zip`, and in the
+LiteUSB zip. The disk also has
 [VGATEST](https://github.com/barotto/VGATEST) 1.5 (Marco Bortolin; parts by
 Robert C. Pendleton, public domain), GPL-3.0-or-later: `lib/vgatest` has its
 source, its license (`COPYING`) and the author's 16-bit program; the disk
 holds all three.
 
 It also has Jim Leonard's
-[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) 1.32,
-unchanged (`lib/cga_comp`), under CC BY-SA 3.0
-(<http://creativecommons.org/licenses/by-sa/3.0/>): his site's
-[notice](http://www.oldskool.org/copyright) gives that license for all his
-material there, and the program's page links to this release. The release
-itself states none; it is removed on request.
+[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) 1.34,
+unchanged, under the MIT license (`lib/cga_comp/LICENSE`, from its
+[repository](https://github.com/MobyGamer/CGACompatibilityTester)).
 
 ## Built-in CP/M disk images
 

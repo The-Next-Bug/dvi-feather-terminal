@@ -1,6 +1,6 @@
 # letni-pc on a new card (bd adn.19): no ROMs, so the ROMs' screen's B opens
 # set-up, whose Storage tab (The card) writes the firmware's own BIOS.BIN and
-# VGABIOS.BIN and the disks BENCH and VIDTEST; it boots with them. Then a
+# VGABIOS.BIN and the disks BENCH, VIDTEST and DOSTEST; it boots with them. Then a
 # card with another BIOS.BIN, as after a firmware update.
 machine letni-pc
 mode 800x600
@@ -16,15 +16,23 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 2 disks and 2 ROMs written"
+expect "Installed: 3 disks and 2 ROMs written"
 # Again: only the disks would be replaced
 key return
 expect "Replace the built-in disks? What was saved on them is lost. Y / N"
 key y
 run 3000
-expect "Installed: 2 disks written"
+expect "Installed: 3 disks written"
 key esc
 expect "  SeaBIOS, this firmware's"
+# The images' sizes, beside their names (a disk picked, not in yet)
+key home
+key down 3
+key right
+expect "Drive C                  [BENCH] * 1024 KB"
+shot letni-pc-sizes
+key left
+expect "Drive C                  [none]"
 absent "missing"
 key esc
 wait "SeaBIOS (version 1.17.0-letni-pc" 20000

@@ -25,12 +25,13 @@ picosim.
 | The Adrian Black diagnostic ROM for the Model 4P (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`; a submodule, its source also in the terminal's ZIP) |
 | The Model 4's second-generation ROM, XDROM, XROM and the XDROM Diagnostic (`src/trs80/roms`, installed with its disks; their reference data in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the code is Tandy's and Microsoft's and, XDROM, XROM and the Diagnostic, Frank Durda's (M.A.D. Software); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
-| Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices and VGA from TinyEMU and QEMU, MIT (Fabrice Bellard, in each file) |
+| Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices and VGA from TinyEMU and QEMU, MIT (Fabrice Bellard, and Vassili Karpov for the DMA controller, in each file) |
+| emu8950 (a reference for letni-pc's FM chip, `src/sound/opl2.c`, our own code) | MIT (Mitsutaka Okazaki) |
 | moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
 | SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files the firmware carries and installs on the card) | LGPL-3.0; a submodule, its source also in the terminal's ZIP, with our patches (`src/pc/seabios/*.patch`) |
-| FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; not in the firmware) | GPL-2.0 for its kernel and FreeCOM; its packages' own licenses, in the image |
-| VGATEST 1.5 (letni-pc's test disk `DOSTEST.IMG`: `lib/vgatest`; not in the firmware) | GPL-3.0-or-later (Marco Bortolin, `lib/vgatest/COPYING`); its source is on the disk too |
-| The CGA Compatibility Tester 1.32 (the same disk: `lib/cga_comp`; not in the firmware) | CC BY-SA 3.0 (Jim Leonard), by his [site's notice](http://www.oldskool.org/copyright); the release itself states none (`docs/THIRD-PARTY.md`) |
+| FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; in the firmware only its kernel and FreeCOM, on the test disk `DOSTEST.IMG`) | GPL-2.0 for its kernel and FreeCOM, whose packages with the source are in letni-pc's ZIP (`source/`); its packages' own licenses, in the image |
+| VGATEST 1.5 (letni-pc's test disk `DOSTEST.IMG`: `lib/vgatest`) | GPL-3.0-or-later (Marco Bortolin, `lib/vgatest/COPYING`); its source is on the disk too |
+| The CGA Compatibility Tester 1.34 (the same disk: `lib/cga_comp`) | MIT (Jim Leonard, `lib/cga_comp/LICENSE`) |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |
 | F83 | public domain |
