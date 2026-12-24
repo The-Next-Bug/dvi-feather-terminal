@@ -1,8 +1,8 @@
 # letni-pc: the PSRAM, the XIP cache and the VGA's memory
 
-Status: analysis (2026-12-24, at 14573c6). No code changed and nothing
+Status: analysis (2026-12-24, at c65d0a5). No code changed and nothing
 measured on a board for it: figures marked *est.* are arithmetic. The work
-is bd adn.30, deferred until the pc-disks branch is tested (user). Background:
+is bd adn.30, deferred until the user starts it. Background:
 [pc-vga-sram.md](pc-vga-sram.md) ("The PSRAM instead" is where this
 starts), [x86.md](x86.md).
 
