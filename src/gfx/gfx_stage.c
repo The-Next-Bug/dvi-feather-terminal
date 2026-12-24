@@ -71,10 +71,30 @@ static gfx_stage_slot_t *slot(gfx_stage_t *s, unsigned i) {
 
 // Only the newest slot can be unfinished.
 static void count_ready(gfx_stage_t *s) {
-	s->ready = s->count && !slot(s, s->count - 1u)->ready ? s->count - 1u : s->count;
+	s->ready = s->whole ? GFX_STAGE_SLOTS : s->count && !slot(s, s->count - 1u)->ready ? s->count - 1u : s->count;
+}
+
+// A new frame: what is left of the last one's may have been written since. A
+// copy still running goes on, but matches no line.
+static void new_frame(gfx_stage_t *s, uint32_t frame) {
+	s->frame = frame;
+	s->next_line = 0;
+	s->last_line = -1;
+	s->whole = false;
+	if (s->count) {
+		s->first = (s->first + s->count - 1u) % GFX_STAGE_SLOTS;
+		s->count = 1;
+		gfx_stage_slot_t *k = slot(s, 0);
+		k->run.n = k->done;
+		k->run.at = UINT32_MAX;
+	}
+	count_ready(s);
 }
 
 void gfx_stage_pump(gfx_stage_t *s, const gfx_vga_t *g) {
+	if (g->frames != s->frame) {
+		new_frame(s, g->frames);
+	}
 	if (s->busy()) {
 		return;
 	}
@@ -89,13 +109,11 @@ void gfx_stage_pump(gfx_stage_t *s, const gfx_vga_t *g) {
 			return;
 		}
 		const unsigned lines = lines_of(place_of(g));
-		if (s->next_line >= lines) {
-			s->next_line = 0; // the next frame's
-		}
 		k = slot(s, s->count);
-		const unsigned same = lines ? run_of(g, s->next_line, &k->run) : 0;
+		const unsigned same = s->next_line < lines ? run_of(g, s->next_line, &k->run) : 0;
 		if (!same) {
-			s->next_line = 0;
+			s->whole = true;
+			count_ready(s);
 			return;
 		}
 		s->next_line += same;
@@ -113,6 +131,9 @@ void gfx_stage_pump(gfx_stage_t *s, const gfx_vga_t *g) {
 
 const uint32_t *gfx_stage_line(gfx_stage_t *s, const gfx_vga_t *g, unsigned y, gfx_stage_run_t *run) {
 	const gfx_place_t *p = place_of(g);
+	if (g->frames != s->frame) {
+		new_frame(s, g->frames);
+	}
 	if (y < p->y0 || !p->ys) {
 		return NULL;
 	}
@@ -137,6 +158,7 @@ const uint32_t *gfx_stage_line(gfx_stage_t *s, const gfx_vga_t *g, unsigned y, g
 	if (!s->count || !same_run(&k->run, run)) {
 		++s->missed;
 		s->next_line = gy + same;
+		s->whole = false;
 		return NULL;
 	}
 	if (!k->ready) {

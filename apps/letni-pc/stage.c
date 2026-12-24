@@ -32,6 +32,10 @@ static volatile uint32_t differ;        // lines that came with other words than
 #define HOLD_US 300u
 static uint32_t bell; // its doorbell's bit
 static volatile uint32_t held_us;
+static uint32_t frame_seen, frame_at; // core 1's: the frame being fetched, since when (us)
+static struct {
+	uint32_t ring, late, missed, differed, held;
+} worst; // of the half seconds since stage_on
 
 // Core 0, below every other interrupt. Nothing here may touch the flash or the
 // PSRAM: that is the point.
@@ -43,6 +47,19 @@ static void __not_in_flash_func(stage_hold)(void) {
 		took = timer_hw->timerawl - since;
 	} while (shown && stage.ready < HOLD_UNTIL && took < HOLD_US);
 	held_us += took;
+}
+
+// Core 1: hold the 386 if lines run short: while they are drawn, and between
+// the frames only if the ring has not filled after a while.
+static void __not_in_flash_func(ask_hold)(void) {
+	const uint32_t now = timer_hw->timerawl;
+	if (stage.frame != frame_seen) {
+		frame_seen = stage.frame;
+		frame_at = now;
+	}
+	if (stage.ready < HOLD_BELOW && (stage.last_line >= 0 || now - frame_at > HOLD_US)) {
+		sio_hw->doorbell_out_set = bell;
+	}
 }
 
 static bool __not_in_flash_func(copy_busy)(void) {
@@ -93,6 +110,7 @@ void __not_in_flash_func(stage_idle)(void) {
 	const gfx_vga_t *g = shown;
 	if (g) {
 		gfx_stage_pump(&stage, g);
+		ask_hold();
 	}
 	pumping = false;
 }
@@ -113,9 +131,7 @@ void __not_in_flash_func(stage_line)(void *ctx, uint32_t *px, const uint32_t *pr
 		differ += other != 0; // written since it was fetched, or a view gone stale
 #endif
 		gfx_stage_pump(&stage, ctx);
-		if (stage.ready < HOLD_BELOW) {
-			sio_hw->doorbell_out_set = bell;
-		}
+		ask_hold();
 	}
 	pumping = false;
 	gfx_vga_line(ctx, px, prev, y);
@@ -124,6 +140,8 @@ void __not_in_flash_func(stage_line)(void *ctx, uint32_t *px, const uint32_t *pr
 void stage_on(const gfx_vga_t *g) {
 	stage_off();
 	gfx_stage_init(&stage, copy_busy, copy_fetch);
+	memset(&worst, 0, sizeof worst);
+	worst.ring = GFX_STAGE_SLOTS;
 	__dmb();
 	shown = g;
 }
@@ -136,18 +154,25 @@ void stage_off(void) {
 	}
 }
 
+// The count since the last call: a stage_on begins them at 0 again.
+static uint32_t since(uint32_t now, uint32_t *last, uint32_t *most) {
+	const uint32_t n = now >= *last ? now - *last : now;
+	*last = now;
+	*most = n > *most ? n : *most;
+	return n;
+}
+
 void stage_text(char *text, size_t n) {
 	static uint32_t late, missed, differed, held;
-	const uint32_t l = stage.late, m = stage.missed, d = differ, least = stage.least, h = held_us;
+	const uint32_t least = stage.least;
 	stage.least = GFX_STAGE_SLOTS;
-	// After a stage_on they begin at 0 again.
-	snprintf(text, n, "ring %lu late %lu miss %lu diff %lu hold %lu", (unsigned long)least,
-		(unsigned long)(l >= late ? l - late : l), (unsigned long)(m >= missed ? m - missed : m),
-		(unsigned long)(d - differed), (unsigned long)(h - held));
-	late = l;
-	missed = m;
-	differed = d;
-	held = h;
+	worst.ring = least < worst.ring ? least : worst.ring;
+	const uint32_t l = since(stage.late, &late, &worst.late), m = since(stage.missed, &missed, &worst.missed);
+	const uint32_t d = since(differ, &differed, &worst.differed), h = since(held_us, &held, &worst.held);
+	snprintf(text, n, "ring %lu/%lu late %lu/%lu miss %lu/%lu diff %lu/%lu hold %lu/%lu", (unsigned long)least,
+		(unsigned long)worst.ring, (unsigned long)l, (unsigned long)worst.late, (unsigned long)m,
+		(unsigned long)worst.missed, (unsigned long)d, (unsigned long)worst.differed, (unsigned long)h,
+		(unsigned long)worst.held);
 }
 
 #endif

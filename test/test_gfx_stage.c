@@ -62,6 +62,11 @@ static void packed(unsigned h, unsigned bpp, unsigned char_h, uint32_t bank) {
 // lines that were there.
 static unsigned frame(unsigned pumps) {
 	unsigned got = 0;
+	++g.frames;
+	for (unsigned i = 0; i < 2 * pumps; ++i) { // between the frames
+		gfx_stage_pump(&s, &g);
+		finish();
+	}
 	for (unsigned y = 0; y < 600; ++y) {
 		gfx_stage_run_t run;
 		const uint32_t *w = gfx_stage_line(&s, &g, y, &run);
@@ -147,6 +152,7 @@ static void test_late(void) {
 	CHECK_EQ(s.late, 0);
 	CHECK(s.least >= 1);
 	unsigned got = 0;
+	++g.frames;
 	for (unsigned y = 0; y < 600; ++y) {
 		gfx_stage_run_t run;
 		got += gfx_stage_line(&s, &g, y, &run) != NULL;
@@ -171,9 +177,12 @@ static void test_page(void) {
 	frame(2);
 	frame(2);
 	const uint32_t missed = s.missed;
-	g.packed.start = 0x9000;
-	CHECK(frame(2) >= 470); // the words are checked in frame
-	CHECK(s.missed > missed);
+	g.packed.start = 0x9000; // as the frame ended: nothing of it fetched yet
+	CHECK_EQ(frame(2), 480); // the words are checked in frame
+	CHECK_EQ(s.missed, missed);
+	for (unsigned i = 0; i < 480 * 80; ++i) {
+		planes[(0x9000 + i) % WORDS] ^= 0x5a5a5a5au; // drawn in: no words of the old frame
+	}
 	CHECK_EQ(frame(2), 480);
 	// And no picture at all.
 	g.packed.cols = 0;

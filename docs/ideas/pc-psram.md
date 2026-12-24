@@ -132,7 +132,8 @@ wrong pixels, now and then, on the board only. The rules (user, 2026-12-24):
 5. **Order.** The CPU's write buffer: a barrier (`__dmb`) after the guest's
    writes and before a DMA of the same bytes is started, where it matters
    (a page flip); a line read a moment too early only shows a frame late.
-6. **What was read ahead.** The ring's lines, and the XIP streamer's FIFO, are
+6. **What was read ahead.** A frame's lines are fetched only once the one before
+   has ended and its start address is taken (`gfx_vga_t`'s `frames`). The ring's lines, and the XIP streamer's FIFO, are
    copies too: both are dropped when the mode, the start address or the
    memory's owner changes, or the old picture's bytes come out first.
 7. **Flash.** Before an erase or program the DMA stops and the stream is
@@ -203,7 +204,11 @@ large step; if not, it is saved.
    late; Windows' start, though, starved the streamer for a second or so, some
    140 late lines each half second. So with fewer than 6 lines ready core 1
    rings a doorbell, and core 0 holds the 386 in an interrupt until 12 are
-   (300 us at most); the status line's `hold` is the time it took, in us. To pass: no late lines while the CPU
+   (300 us at most); the status line's `hold` is the time it took, in us.
+   With it (same day): no late lines in either build, Windows' start included,
+   at up to 4 ms of `hold` in half a second; no difference in speed to be
+   felt; lines that differ from the SRAM only while the guest writes, none on a
+   still screen, so the two views stay in step. To pass: no late lines while the CPU
    copies in the PSRAM, and the CPU slower by less than about 10%.
 4. Only then letni-pc: the fonts' copy, the VGA's memory, and the core and
    perhaps the low RAM in what that frees.

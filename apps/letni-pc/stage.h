@@ -41,7 +41,8 @@ extern uint8_t *vga_mirror;
 // user, 2026-12-24). So with few lines ready core 1 rings a doorbell, and core
 // 0 holds the 386 in an interrupt, from the SRAM, until enough are there again.
 
-// The counts since the last call, for the status line.
+// For the status line: the counts since the last call, each after a / with the
+// worst since the picture came on (set-up closed).
 void stage_text(char *text, size_t n);
 
 #endif
