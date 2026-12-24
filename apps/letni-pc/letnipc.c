@@ -86,6 +86,7 @@ static pc_config_t config;
 // The VGA's planes (SRAM: core 1 reads them): all of a VGA's 256 KB
 // (bd adn.5).
 _Alignas(uint32_t) uint8_t letnipc_vram[LETNIPC_VRAM_SIZE];
+static uint8_t fonts[PC_FONTS_SIZE]; // its packed fonts
 static uint8_t lent[LETNIPC_LEND_MAX] DVT_PSRAM_BSS(letnipc); // what was there
 static size_t lent_size;
 
@@ -140,6 +141,7 @@ void letnipc_start(uint64_t (*clock_us)(void), uint32_t (*wall_secs)(void)) {
 	config.cpu_gen = 3; // the 386, the CPU the SingleStepTests check (bd adn.13)
 	config.vram = letnipc_vram;
 	config.vram_size = sizeof letnipc_vram;
+	config.fonts = fonts;
 	cold_boot();
 }
 

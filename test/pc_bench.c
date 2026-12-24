@@ -240,10 +240,11 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 	static uint8_t vram[256u * 1024u]; // as the boards have
+	static uint8_t fonts[PC_FONTS_SIZE];
 	pc_config_t config = {
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
 		.vgabios_size = vgabios_size, .clock_us = clock_us, .ide = {0, -1}, .vram = vram,
-		.vram_size = sizeof vram,
+		.vram_size = sizeof vram, .fonts = fonts,
 	};
 	pc_init(&config);
 	gfx_vga_t *picture = pc_video(800, 600, 0);

@@ -70,6 +70,7 @@ uint8_t *pc_ram_at(uint32_t a) {
 }
 
 uint8_t pc_vram[PC_HOST_VRAM_MAX];
+static uint8_t fonts[PC_FONTS_SIZE];
 char pc_text[PC_ROWS * (PC_COLS + 1) + 1];
 
 // The screen's text, rows joined by newlines.
@@ -115,7 +116,7 @@ void pc_start_vram(int drive, uint32_t vram_size) {
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
 		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, pc_second},
 		.floppy = {pc_floppies ? 2 : -1, pc_floppies ? 3 : -1}, .boot_floppy = pc_floppies, .sound_card = pc_sound_card,
-		.vram = pc_vram, .vram_size = vram_size,
+		.vram = pc_vram, .vram_size = vram_size, .fonts = fonts,
 	};
 	pc_init(&config);
 	pc_video(800, 600, 0);
@@ -225,8 +226,7 @@ static uint16_t model_pixel(const gfx_vga_text_t *t, unsigned x, unsigned y) {
 			fg = bg;
 		}
 	}
-	uint32_t g = (at & 8 ? t->font_b : t->font_a) + ch * 32 + line;
-	unsigned glyph = g * 4 + 2 < sizeof pc_vram ? pc_vram[g * 4 + 2] : 0;
+	unsigned glyph = (at & 8 ? t->font_b : t->font_a)[ch * 32 + line];
 	bool on;
 	if (px < 8) {
 		on = glyph >> (7 - px) & 1;
@@ -243,7 +243,7 @@ static uint16_t model_pixel(const gfx_vga_text_t *t, unsigned x, unsigned y) {
 	return (uint16_t)t->colors[on ? fg : bg];
 }
 
-unsigned pc_text_diffs(gfx_vga_text_t *t) {
+unsigned pc_line_diffs(gfx_vga_text_t *t) {
 	static uint32_t line[1024];
 	const unsigned w = t->place.out_w, h = t->place.out_h;
 	unsigned diffs = 0;
@@ -262,6 +262,23 @@ unsigned pc_text_diffs(gfx_vga_text_t *t) {
 		}
 	}
 	return diffs;
+}
+
+unsigned pc_text_diffs(gfx_vga_text_t *t) {
+	unsigned diffs = 0;
+	for (unsigned b = 0; b < 2; ++b) {
+		const uint8_t *font = b ? t->font_b : t->font_a;
+		const uint32_t from = pc_font_address(b);
+		for (unsigned i = 0; i < 256 * 32; ++i) {
+			const uint32_t at = (from + i) * 4 + 2;
+			const uint8_t want = at < config.vram_size ? pc_vram[at] : 0;
+			if (i % 32 < t->char_h && font[i] != want && diffs++ < 5) {
+				fprintf(stderr, "  font %c: glyph %02x row %u: %02x, not %02x\n", b ? 'B' : 'A', i / 32, i % 32,
+					font[i], want);
+			}
+		}
+	}
+	return diffs + pc_line_diffs(t);
 }
 
 bool pc_host_begin(void) {

@@ -38,6 +38,10 @@ uint8_t *config_vram(void) {
 	return config->vram;
 }
 
+uint8_t *config_fonts(void) {
+	return config->fonts;
+}
+
 uint32_t config_vram_size(void) {
 	return config->vram_size;
 }

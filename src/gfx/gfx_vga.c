@@ -22,7 +22,8 @@ typedef struct {
 // The line's state, worked out once.
 typedef struct {
 	const uint32_t *planes, *colors;
-	uint32_t mask, limit, row, font_a, font_b;
+	uint32_t mask, row;
+	const uint8_t *font_a, *font_b; // glyph 0's byte for this line
 	int cursor; // the column the cursor covers on this line, or -1
 	bool underline, blink_attr, blink_hidden, dup;
 } vga_run_t;
@@ -37,8 +38,7 @@ static inline __attribute__((always_inline)) vga_cell_t cell_at(const vga_run_t 
 			fg = bg;
 		}
 	}
-	const uint32_t ga = (at & 8u ? r->font_b : r->font_a) + ch * GFX_VGA_GLYPH_ROWS;
-	unsigned bits = ga < r->limit ? (r->planes[ga] >> 15 & 0x1feu) : 0;
+	unsigned bits = (unsigned)(at & 8u ? r->font_b : r->font_a)[ch * GFX_VGA_GLYPH_ROWS] << 1;
 	if (r->dup && ch - 0xc0u < 0x20u) {
 		bits |= bits >> 1 & 1u; // line graphics: the eighth column again
 	}
@@ -77,8 +77,8 @@ typedef struct {
 	// to this is then the table's too, an instruction less for each pair.
 	uint32_t pairs[4];
 	const uint32_t *cells;  // the row's, one after the other
-	const uint8_t *glyphs;  // font A's glyph 0's row, in plane 2
-	uint32_t to_b;          // bytes from there to font B's
+	const uint8_t *glyphs;  // font A's glyph 0's row
+	uintptr_t to_b;         // bytes from there to font B's
 	const uint32_t *colors;
 	unsigned bg_mask, hide; // of an attribute: its background, what hides the glyph now
 	unsigned dup;           // the character code's top three bits that repeat
@@ -102,12 +102,12 @@ static inline __attribute__((always_inline)) void attribute_pairs(fast_run_t *r,
 }
 
 // The cell's glyph row, bit 7 the leftmost pixel.
-static inline __attribute__((always_inline)) unsigned glyph_row(const uint8_t *glyphs, uint32_t to_b, uint32_t cell) {
-	const uint8_t *g = glyphs + (cell & 255u) * (GFX_VGA_GLYPH_ROWS * 4u);
+static inline __attribute__((always_inline)) unsigned glyph_row(const uint8_t *glyphs, uintptr_t to_b, uint32_t cell) {
+	uintptr_t g = (uintptr_t)glyphs + (cell & 255u) * GFX_VGA_GLYPH_ROWS;
 	if (cell & 0x800u) {
-		g += to_b;
+		g += to_b; // wraps if B is the lower one
 	}
-	return *g;
+	return *(const uint8_t *)g;
 }
 
 // The same with the ninth column as bit 0.
@@ -118,7 +118,7 @@ static inline __attribute__((always_inline)) unsigned nine_bits(unsigned bits, u
 static __attribute__((noinline)) uint32_t *fast_cells_8(fast_run_t *r, uint32_t *w, unsigned n) {
 	const uint32_t *cell = r->cells, *const end = cell + n;
 	const uint8_t *const glyphs = r->glyphs;
-	const uint32_t to_b = r->to_b;
+	const uintptr_t to_b = r->to_b;
 	unsigned last = *cell >> 8 & 255u;
 	attribute_pairs(r, last);
 	while (cell != end) {
@@ -143,7 +143,7 @@ static __attribute__((noinline)) uint32_t *fast_cells_8(fast_run_t *r, uint32_t 
 static __attribute__((noinline)) uint32_t *fast_cells_9(fast_run_t *r, uint32_t *w, unsigned n) {
 	const uint32_t *cell = r->cells, *const end = cell + n;
 	const uint8_t *const glyphs = r->glyphs;
-	const uint32_t to_b = r->to_b;
+	const uintptr_t to_b = r->to_b;
 	const unsigned dup = r->dup;
 	unsigned last = *cell >> 8 & 255u;
 	attribute_pairs(r, last);
@@ -225,7 +225,6 @@ void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y
 		.planes = g->planes,
 		.colors = g->colors,
 		.mask = g->mask,
-		.limit = g->addresses,
 		.row = g->start + trow * g->stride,
 		.font_a = g->font_a + frow,
 		.font_b = g->font_b + frow,
@@ -236,16 +235,16 @@ void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y
 		.dup = cw == 9 && g->line_dup,
 	};
 	uint16_t *q = o + p->x0;
-	const uint32_t first = r.row & r.mask, last_glyph = 255u * GFX_VGA_GLYPH_ROWS;
-	const bool plain = n <= GFX_VGA_COLS && r.font_a + last_glyph < r.limit && r.font_b + last_glyph < r.limit &&
+	const uint32_t first = r.row & r.mask;
+	const bool plain = n <= GFX_VGA_COLS &&
 		((xs == 1 && (cw == 8 || (cw == 9 && !(n & 1)))) || (xs == 2 && (cw == 8 || cw == 9)));
 	if (!plain) {
 		q = any_cells(&r, q, 0, n, cw, xs);
 	} else {
 		fast_run_t f = {
 			.cells = r.planes + first,
-			.glyphs = (const uint8_t *)(r.planes + r.font_a) + 2,
-			.to_b = (r.font_b - r.font_a) * 4u,
+			.glyphs = r.font_a,
+			.to_b = (uintptr_t)r.font_b - (uintptr_t)r.font_a,
 			.colors = r.colors,
 			.bg_mask = r.blink_attr ? 7u : 15u,
 			.hide = r.blink_attr && r.blink_hidden ? 0x80u : 0,

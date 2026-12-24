@@ -165,20 +165,22 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 // The planes interleaved as Tiny386's vga.c keeps them: address a's bytes
 // of planes 0-3 in planes[a], plane 0 the low byte. Nothing is decoded
 // ahead: core 1 reads a cell's character (plane 0) and attribute (plane 1)
-// in one word, and the glyph's row from its font in plane 2 (bit 7 the
-// leftmost pixel), each line, as the card does. Core 0 sets the rest from
-// the registers (any time: a change shows from the next line).
+// in one word, each line, as the card does. The fonts, plane 2's on the card,
+// are packed copies (bd adn.30.7): core 1 would have to read all over the
+// plane for a line. Core 0 sets the rest from the registers (any time: a
+// change shows from the next line).
 typedef struct {
 	gfx_place_t place;      // w = cols x cell_w, h = rows x char_h
 	const uint32_t *planes; // the VGA's memory, SRAM
-	uint32_t addresses;     // in planes: glyph rows past it read as blank
 	uint32_t mask;          // of a cell's address (a power of two less one)
 	uint32_t start;         // the first row's first cell (CRTC start address)
 	uint32_t stride;        // addresses from a row to the next
-	uint32_t font_a, font_b; // glyph 0's first row in plane 2: attribute bit 3 clear, set
+	// The fonts for attribute bit 3 clear and set, SRAM: 256 glyphs of
+	// GFX_VGA_GLYPH_ROWS bytes, bit 7 the leftmost pixel.
+	const uint8_t *font_a, *font_b;
 	uint16_t cols, rows;    // rows 0: nothing shown (the border); up to
 	                        // GFX_VGA_COLS drawn fast
-	uint8_t char_h;         // scan lines a row (1-32), a glyph's rows apart: 32
+	uint8_t char_h;         // scan lines a row (1-32)
 	uint8_t cell_w;         // 8, or 9 (the ninth column blank but in line_dup)
 	bool line_dup;          // C0h-DFh repeat their eighth column in the ninth
 	bool blink_attr;        // attribute bit 7 blinks (else bright background)
@@ -192,8 +194,9 @@ typedef struct {
 
 #define GFX_VGA_COLS 80u
 
-// Rows a glyph takes in its font slot.
+// Rows a glyph takes in its font, and the font's bytes.
 #define GFX_VGA_GLYPH_ROWS 32u
+#define GFX_VGA_FONT_SIZE (256u * GFX_VGA_GLYPH_ROWS)
 
 // As gfx_packed_line, ctx a gfx_vga_text_t.
 void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);

@@ -46,7 +46,7 @@ changes, each marked `letni-pc` where it is:
   public in `vga.h`, set up by `vga_init` over the machine's memory. The
   chain-4 and string writes are bounds-checked (a smaller VRAM), the
   planes written are flagged in `plane_updated` (upstream's, commented
-  out: the picture decodes plane 2's fonts again), and a read of 3C0h
+  out: the picture's copies of plane 2's fonts are made again), and a read of 3C0h
   returns the index on either side of the flip-flop.
 - The timer, the keyboard controller and the VGA read `get_uticks()`, the machine's
   time in microseconds.

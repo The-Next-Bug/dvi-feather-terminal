@@ -58,7 +58,10 @@ bool pc_run_until(const char *what, unsigned seconds);
 void pc_press(uint8_t usage);
 
 // Lines of t's picture (pc_video's) as core 1 draws them that differ from
-// what a VGA would show with the planes as they are.
+// what a VGA would show with the planes as they are, and glyphs' rows shown
+// that are not plane 2's.
 unsigned pc_text_diffs(gfx_vga_text_t *t);
+// The lines alone, for a t with fonts of the test's own.
+unsigned pc_line_diffs(gfx_vga_text_t *t);
 
 #endif

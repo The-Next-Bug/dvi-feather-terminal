@@ -36,6 +36,7 @@
 #define PC_SOUND_ADLIB 1     // FM: 388h
 #define PC_SOUND_SB16 2      // 220h, IRQ 5, DMA 1 and 5, with FM
 #define PC_FLOPPIES 2        // A: and B:
+#define PC_FONTS_SIZE (2u * GFX_VGA_FONT_SIZE) // pc_config_t's fonts
 #define PC_COLS 80
 #define PC_ROWS 60           // the text rows shown at most (8 lines each in 640x480)
 
@@ -71,6 +72,9 @@ typedef struct {
 	// modes with fonts in slots 0 and 1, mode 13h; 160 KB: 640x480x16).
 	uint8_t *vram;
 	uint32_t vram_size; // a multiple of 4
+	// PC_FONTS_SIZE bytes for packed copies of the two fonts a text mode
+	// shows (bd adn.30.7), in SRAM: core 1 reads them.
+	uint8_t *fonts;
 } pc_config_t;
 
 // Switch it on: memory cleared, the BIOS where it goes, the CPU at its
@@ -120,5 +124,9 @@ bool pc_halted(void);
 // The text memory's character at a cell of the screen (start address
 // applied), for the tests; 0 outside it.
 char pc_char(unsigned col, unsigned row);
+
+// Where in plane 2 the font starts that attribute bit 3 clear (false) or set
+// picks, for the tests.
+uint32_t pc_font_address(bool b);
 
 #endif

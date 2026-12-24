@@ -15,7 +15,9 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   a sample a call). The Sound Blaster stays on core 0: its samples are in the
   guest's memory, in PSRAM, which core 1 never touches.
 - **PSRAM**: the ROMs, the guest's RAM, the disks' and floppy controller's
-  buffers, the shell's screen cells (core 1 reads only `screen_t` itself). **SRAM**: the VGA's 256 KB, the CPU's hot code.
+  buffers, the shell's screen cells (core 1 reads only `screen_t` itself). **SRAM**: the VGA's 256 KB, packed copies of the
+  two fonts shown (16 KB, `load_fonts` in `pc_vga.c`: loaded again after a
+  write to plane 2, a change of SR03h or a taller mode), the CPU's hot code.
 - **Flash**: what `apps/letni-pc/ld/program_cold.incl` lists: the rare
   instructions (`COLD` in `i386ins.def`), DMA, floppies, sound cards, set-up.
   A new device's code goes there unless it runs every few instructions.

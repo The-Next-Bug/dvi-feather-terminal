@@ -3,7 +3,7 @@
 // it and the picture. Text modes are drawn as the VGA would draw them:
 // characters and attributes from planes 0 and 1 at the CRTC's start
 // address and row offset, glyphs from the fonts in plane 2 (the VGA BIOS's,
-// or a program's), colors from the attribute controller and the DAC,
+// or a program's; packed copies of the two in use, load_fonts), colors from the attribute controller and the DAC,
 // through gfx_vga_text (core 1), which reads the planes each line as the
 // card's CRTC does: nothing is decoded ahead, so the picture needs no
 // memory but the VGA's (bd adn.5.5). The CGA modes (04h-06h) and the
@@ -149,6 +149,55 @@ static unsigned slot_b(void) {
 	return (v >> 4 & 1u) | (v << 1 & 6u);
 }
 
+uint32_t pc_font_address(bool b) {
+	return (b ? slot_b() : slot_a()) * FONT_SLOT_ADDRESSES;
+}
+
+// The copies core 1 draws text with (bd adn.30.7). Each keeps its slot when
+// the guest swaps the two, so nothing is copied then and no line shows the
+// wrong one.
+#define NO_SLOT 0xffu
+static uint8_t copy_slot[2] = {NO_SLOT, NO_SLOT};
+static unsigned copy_rows; // of each glyph
+
+static uint8_t *copy_at(unsigned i) {
+	return config_fonts() + i * GFX_VGA_FONT_SIZE;
+}
+
+static void load_font(unsigned i, unsigned slot, bool again) {
+	if (copy_slot[i] == slot && !again) {
+		return;
+	}
+	copy_slot[i] = (uint8_t)slot;
+	uint8_t *to = copy_at(i);
+	const uint32_t from = slot * FONT_SLOT_ADDRESSES, end = config_vram_size() / 4u;
+	for (uint32_t glyph = 0; glyph < GFX_VGA_FONT_SIZE; glyph += GFX_VGA_GLYPH_ROWS) {
+		for (uint32_t a = glyph; a < glyph + copy_rows; ++a) {
+			to[a] = from + a < end ? vga.vga_ram[(from + a) * 4u + 2u] : 0;
+		}
+	}
+}
+
+// Again after a write to plane 2 (in a graphics mode too: seen once text is
+// back), only the rows the mode shows.
+static void load_fonts(gfx_vga_text_t *text) {
+	const bool again = vga.plane_updated & 4u || text->char_h > copy_rows;
+	if (again) {
+		vga.plane_updated &= (uint8_t)~4u;
+		copy_rows = text->char_h;
+	}
+	const unsigned a = slot_a(), b = slot_b();
+	const unsigned at = copy_slot[0] == a ? 0 : copy_slot[1] == a || copy_slot[0] == b ? 1 : 0;
+	load_font(at, a, again);
+	if (a != b) {
+		load_font(at ^ 1u, b, again);
+	} else if (again) {
+		copy_slot[at ^ 1u] = NO_SLOT;
+	}
+	text->font_a = copy_at(at);
+	text->font_b = copy_at(a != b ? at ^ 1u : at);
+}
+
 static void cursor(gfx_vga_text_t *text) {
 	uint32_t off = (uint32_t)(vga.cr[0x0e] << 8 | vga.cr[0x0f]) - start_address();
 	uint32_t per_row = row_addresses();
@@ -187,14 +236,12 @@ static void update_text(uint64_t now) {
 	}
 	place(&text->place, cols * cell_w, rows * char_h, 1);
 	text->planes = (const uint32_t *)(const void *)vga.vga_ram;
-	text->addresses = config_vram_size() / 4u;
 	text->mask = address_mask();
 	text->stride = row_addresses();
-	text->font_a = slot_a() * FONT_SLOT_ADDRESSES;
-	text->font_b = slot_b() * FONT_SLOT_ADDRESSES;
 	text->cols = (uint16_t)cols;
 	text->rows = (uint16_t)rows;
 	text->char_h = (uint8_t)char_h;
+	load_fonts(text);
 	text->cell_w = (uint8_t)cell_w;
 	text->line_dup = (vga.ar[0x10] & 0x04) && cell_w == 9;
 	text->blink_attr = vga.ar[0x10] & 0x08;

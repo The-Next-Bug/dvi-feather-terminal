@@ -164,13 +164,16 @@ static void test_text_cases(void) {
 			v ^= v << 5;
 			pc_vram[i] = (uint8_t)v;
 		}
+		static uint8_t fonts[3][256 * 32];
+		for (unsigned i = 0; i < sizeof fonts; ++i) {
+			fonts[i / sizeof fonts[0]][i % sizeof fonts[0]] = pc_vram[i * 4 + 2];
+		}
 		for (unsigned i = 0; i < 36; ++i) {
 			gfx_vga_text_t *t = &pc_video(outputs[i % 3][0], outputs[i % 3][1], 0)->text;
-			t->addresses = 0x10000;
 			t->mask = 0xffff;
 			t->start = starts[i / 3 % 3];
-			t->font_a = i & 1 ? 0x4000 : 0;
-			t->font_b = i & 2 ? 0xe000 : t->font_a; // 0xe000: up to the memory's end
+			t->font_a = fonts[i & 1];
+			t->font_b = fonts[i & 2 ? 2 : i & 1]; // above, below or the same
 			t->blink_attr = i % 5 != 0;
 			t->blink_hidden = i & 4;
 			t->line_dup = i % 7 != 0;
@@ -180,9 +183,113 @@ static void test_text_cases(void) {
 			t->cursor_col = cursors[i % 6] < t->cols ? cursors[i % 6] : -1;
 			t->cursor_top = 3;
 			t->cursor_bottom = 14;
-			CHECK_EQ(pc_text_diffs(t), 0);
+			CHECK_EQ(pc_line_diffs(t), 0);
 		}
 	}
+}
+
+// A byte of the fonts as a program loads it: plane 2 alone, addressed in
+// sequence at A0000h (the VGA BIOS's INT 10h AH=11h does the same).
+static const uint8_t load_fonts[] = {
+	0xb8, 0x03, 0x00,       // mov ax, 0003h
+	0xcd, 0x10,             // int 10h
+	0xb8, 0x00, 0xb8,       // mov ax, B800h
+	0x8e, 0xc0,             // mov es, ax
+	0x31, 0xff,             // xor di, di
+	0xb9, 0xd0, 0x07,       // mov cx, 2000
+	0x31, 0xc0,             // xor ax, ax
+	0xab,                   // cell: stosw
+	0xfe, 0xc0,             // inc al
+	0x80, 0xc4, 0x07,       // add ah, 7
+	0xe2, 0xf8,             // loop cell
+	0x31, 0xc0,             // xor ax, ax
+	0xcd, 0x16,             // int 16h: a key
+	0xba, 0xc4, 0x03,       // mov dx, 3C4h
+	0xb8, 0x02, 0x04,       // mov ax, 0402h: plane 2
+	0xef,                   // out dx, ax
+	0xb8, 0x04, 0x07,       // mov ax, 0704h: in sequence
+	0xef,                   // out dx, ax
+	0xb2, 0xce,             // mov dl, CEh
+	0xb8, 0x05, 0x00,       // mov ax, 0005h: no odd and even
+	0xef,                   // out dx, ax
+	0xb8, 0x06, 0x04,       // mov ax, 0406h: at A0000h
+	0xef,                   // out dx, ax
+	0xb8, 0x00, 0xa0,       // mov ax, A000h
+	0x8e, 0xc0,             // mov es, ax
+	0xbf, 0x00, 0x40,       // mov di, 4000h: slot 1
+	0xb9, 0x00, 0x20,       // mov cx, 2000h
+	0x89, 0xf8,             // row: mov ax, di
+	0x30, 0xe0,             // xor al, ah
+	0x34, 0x5a,             // xor al, 5Ah
+	0xaa,                   // stosb
+	0xe2, 0xf7,             // loop row
+	0xb8, 0x05, 0x10,       // mov ax, 1005h: as mode 03h has them
+	0xef,                   // out dx, ax
+	0xb8, 0x06, 0x0e,       // mov ax, 0E06h
+	0xef,                   // out dx, ax
+	0xb2, 0xc4,             // mov dl, C4h
+	0xb8, 0x02, 0x03,       // mov ax, 0302h
+	0xef,                   // out dx, ax
+	0xb8, 0x04, 0x02,       // mov ax, 0204h
+	0xef,                   // out dx, ax
+	0xb8, 0x03, 0x04,       // mov ax, 0403h: B from slot 1, A from 0
+	0xef,                   // out dx, ax
+	0x31, 0xc0,             // xor ax, ax
+	0xcd, 0x16,             // int 16h
+	0xb8, 0x03, 0x01,       // mov ax, 0103h: the two swapped
+	0xef,                   // out dx, ax
+	0x31, 0xc0,             // xor ax, ax
+	0xcd, 0x16,             // int 16h
+	0xb8, 0x03, 0x05,       // mov ax, 0503h: both slot 1
+	0xef,                   // out dx, ax
+	0x31, 0xc0,             // xor ax, ax
+	0xcd, 0x16,             // int 16h
+	0xb8, 0x13, 0x00,       // mov ax, 0013h: all planes written over
+	0xcd, 0x10,             // int 10h
+	0xb8, 0x03, 0x00,       // mov ax, 0003h: and the BIOS's font again
+	0xcd, 0x10,             // int 10h
+	0xf4,                   // done: hlt
+	0xeb, 0xfd,             // jmp done
+};
+
+static void next_step(void) {
+	pc_press(0x04); // A
+	for (int i = 0; i < 100; ++i) {
+		pc_run(10000);
+		pc_now_us += 10000;
+	}
+}
+
+// The copies of the fonts follow the guest's: a program's own, two at once,
+// swapped, both the same, and after a graphics mode (bd adn.30.7).
+static void test_fonts(void) {
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, load_fonts, sizeof load_fonts);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	pc_card(mbr, 6000);
+	pc_start(0);
+	gfx_vga_text_t *t = &pc_video(800, 600, 0)->text;
+	for (int i = 0; i < 300; ++i) {
+		pc_run(10000);
+		pc_now_us += 10000;
+	}
+	CHECK(t->font_a == t->font_b);
+	CHECK_EQ(pc_text_diffs(t), 0);
+	next_step();
+	CHECK(t->font_a != t->font_b);
+	CHECK_EQ(pc_text_diffs(t), 0);
+	const uint8_t *a = t->font_a, *b = t->font_b;
+	next_step();
+	CHECK(t->font_a == b && t->font_b == a); // nothing copied
+	CHECK_EQ(pc_text_diffs(t), 0);
+	next_step();
+	CHECK(t->font_a == t->font_b);
+	CHECK_EQ(pc_text_diffs(t), 0);
+	next_step();
+	CHECK_EQ(pc_font_address(true), 0);
+	CHECK(t->font_a[0x41 * 32 + 7] != 0);
+	CHECK_EQ(pc_text_diffs(t), 0);
 }
 
 static void test_rows50(void) {
@@ -206,7 +313,7 @@ static void test_rows50(void) {
 	CHECK_EQ(t->cols * t->cell_w, 640);
 	unsigned lit = 0;
 	for (unsigned r = 0; r < 8; ++r) {
-		lit += pc_vram[(t->font_a + 'R' * 32 + r) * 4 + 2] != 0;
+		lit += pc_vram[(pc_font_address(false) + 'R' * 32 + r) * 4 + 2] != 0;
 	}
 	CHECK(lit >= 5); // R's glyph, from the guest's font
 	CHECK_EQ(picture_diffs(640, 480, 20), 0);
@@ -2402,6 +2509,7 @@ int main(void) {
 	RUN(test_boot);
 	RUN(test_planes_picture);
 	RUN(test_text_cases);
+	RUN(test_fonts);
 	RUN(test_rows50);
 	RUN(test_mode7);
 	RUN(test_bell);
