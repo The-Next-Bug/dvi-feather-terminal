@@ -55,6 +55,8 @@ changes, each marked `letni-pc` where it is:
   waited for the next one); before a change of buttons, the motion that adds
   up to more than a packet; and a mouse byte in the output buffer stays there
   until it is read, though a key comes meanwhile.
+- `vga.c`: the vertical retrace begins when a frame has ended on the screen
+  (`vga_frame`), and by upstream's clock only without a picture.
 - `cpu_abort` no longer calls `abort()`: it calls `cpui386_shutdown()`,
   supplied by the machine (a PC resets), and halts the CPU.
 - `cpui386_get_state` reports `next_ip`, where the CPU goes on (after a

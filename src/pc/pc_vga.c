@@ -27,6 +27,10 @@ static gfx_vga_t picture;
 static unsigned out_w, out_h, out_bottom; // pc_video's
 static uint64_t refreshed_ns;
 
+static uint32_t start_address(void) {
+	return (uint32_t)(vga.cr[0x0c] << 8 | vga.cr[0x0d]);
+}
+
 void pc_vga_reset(void) {
 	vga_init(&vga, config_vram(), (int)config_vram_size());
 	vga.plane_updated = 0x0f;
@@ -38,6 +42,9 @@ uint8_t pc_vga_read(unsigned port) {
 
 void pc_vga_write(unsigned port, uint8_t value) {
 	vga_ioport_write(&vga, port, value);
+	if (port == 0x3d5 || port == 0x3b5) {
+		picture.next_start = start_address(); // for the next frame, not at update's
+	}
 }
 
 uint8_t pc_vga_mem_read(uint32_t addr) {
@@ -57,6 +64,23 @@ void pc_vga_mem_write32(uint32_t addr, uint32_t value) {
 }
 
 void pc_vga_step(void) {
+	// The guest's vertical retrace follows the picture's own frames: it comes
+	// once a frame's last line is drawn and the next one's start address taken
+	// (gfx_vga_t), so a program that changes the page and waits for it may draw
+	// in the old one. With the address changed since, the frame after; but once
+	// only, for programs that change it all the time. Without a picture (set-up,
+	// the screen blanked), by the clock.
+	static uint32_t frames;
+	static bool put_off;
+	const uint32_t n = picture.frames;
+	if (n != frames) {
+		frames = n;
+		const uint32_t taken = picture.packed_shown ? picture.packed.start : picture.text.start;
+		put_off = !put_off && taken != start_address();
+		if (!put_off) {
+			vga_frame(&vga);
+		}
+	}
 	(void)vga_step(&vga);
 }
 
@@ -83,10 +107,6 @@ static unsigned text_rows(void) {
 	}
 	unsigned rows = lines / char_height();
 	return rows > PC_ROWS ? PC_ROWS : rows ? rows : 1;
-}
-
-static uint32_t start_address(void) {
-	return (uint32_t)(vga.cr[0x0c] << 8 | vga.cr[0x0d]);
 }
 
 // Addresses from a text row to the next: CR13h counts words.
@@ -178,7 +198,6 @@ static void update_text(uint64_t now) {
 	text->planes = (const uint32_t *)(const void *)vga.vga_ram;
 	text->addresses = config_vram_size() / 4u;
 	text->mask = address_mask();
-	text->start = start_address();
 	text->stride = row_addresses();
 	text->font_a = slot_a() * FONT_SLOT_ADDRESSES;
 	text->font_b = slot_b() * FONT_SLOT_ADDRESSES;
@@ -230,7 +249,6 @@ static void update_packed(unsigned bpp) {
 	}
 	g->planes = (const uint32_t *)(const void *)vga.vga_ram;
 	g->mask = address_mask();
-	g->start = start_address();
 	g->stride = row_addresses();
 	// CR17h bit 0 clear: the scan line's bit 0 for address bit 13, CGA's
 	// two banks. vga.c packs odd/even memory (CR17h bit 6 clear: the CRTC
@@ -264,6 +282,10 @@ static void update(bool now_anyway) {
 	refreshed_ns = now;
 	// Core 1 reads these as they are written: a change of the mode may
 	// show half made for a line or two, as on the card.
+	picture.next_start = start_address();
+	if (now_anyway) { // the first picture: no frame to wait for
+		picture.text.start = picture.packed.start = picture.next_start;
+	}
 	const bool graphics = vga.gr[6] & 1;
 	if (!(vga.ar_index & 0x20)) {
 		// The attribute controller's palette being loaded: the screen is

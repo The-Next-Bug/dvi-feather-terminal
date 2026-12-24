@@ -411,11 +411,32 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 	gfx_fill(o, (unsigned)((uint16_t *)(void *)w - o), p->out_w, p->border);
 }
 
+static void end_frame(gfx_vga_t *g) {
+	const uint32_t start = g->next_start;
+	g->text.start = start;
+	g->packed.start = start;
+	g->ended = true;
+	++g->frames;
+}
+
 void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	gfx_vga_t *g = ctx;
+	if (y < g->last_y) {
+		if (!g->ended) {
+			end_frame(g); // the image went on past the lines drawn here
+		}
+		g->ended = false;
+	}
+	g->last_y = (uint16_t)y;
+	const gfx_place_t *p;
 	if (g->packed_shown) {
 		gfx_vga_packed_line(&g->packed, px, prev, y);
+		p = &g->packed.place;
 	} else {
 		gfx_vga_text_line(&g->text, px, prev, y);
+		p = &g->text.place;
+	}
+	if (!g->ended && y + 1u >= p->y0 + (unsigned)p->h * p->ys && y >= p->out_h / 2u) {
+		end_frame(g);
 	}
 }

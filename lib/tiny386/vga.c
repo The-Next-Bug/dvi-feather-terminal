@@ -56,6 +56,13 @@ static int after_eq(uint32_t a, uint32_t b)
 }
 
 
+void vga_frame(VGAState *s)
+{
+    s->framed = 1;
+    if (s->retrace_phase == 0)
+        s->retrace_time = get_uticks();
+}
+
 int vga_step(VGAState *s)
 {
     uint32_t now = get_uticks();
@@ -73,7 +80,9 @@ int vga_step(VGAState *s)
         } else {
             s->st01 &= ~(ST01_V_RETRACE | ST01_DISP_ENABLE);
             s->retrace_phase = 0;
-            s->retrace_time = now + RETRACE_INTERVAL_US;
+            /* letni-pc: with frames coming (vga_frame), only if one stays out */
+            s->retrace_time = now + (s->framed ? 3 * RETRACE_INTERVAL_US : RETRACE_INTERVAL_US);
+            s->framed = 0;
         }
     }
     return ret;

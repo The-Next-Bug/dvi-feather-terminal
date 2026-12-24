@@ -13,6 +13,7 @@
 typedef struct VGAState {
     uint32_t retrace_time;
     int retrace_phase;
+    int framed; /* letni-pc: vga_frame began this retrace */
 
     /* the four planes, interleaved: address a's byte of plane p at
        vga_ram[a * 4 + p] (chain 4: a CPU address straight in) */
@@ -61,6 +62,9 @@ void vga_init(VGAState *s, uint8_t *vga_ram, int vga_ram_size);
 
 /* The retrace bits of status register 1 (3DAh), by get_uticks: 1 at the
    start of a vertical retrace. */
+/* letni-pc: a frame has ended on the screen: the retrace begins now, and by the
+   clock again only when these stop coming. */
+void vga_frame(VGAState *s);
 int vga_step(VGAState *s);
 
 void vga_ioport_write(VGAState *s, uint32_t addr, uint32_t val);

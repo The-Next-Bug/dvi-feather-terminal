@@ -1149,6 +1149,71 @@ static void test_ega_start(void) {
 	}
 }
 
+// A page flip as a game does it: the new start address shows from the next
+// frame on, whole, and the retrace the game waits for comes only then, so it
+// never draws in a page still on the screen.
+static void draw_lines(gfx_vga_t *v, unsigned from, unsigned to) {
+	static uint32_t line[512];
+	for (unsigned y = from; y < to; ++y) {
+		gfx_vga_line(v, line, NULL, y);
+	}
+}
+
+// Whether a retrace begins in that time (one that is on ends first).
+static bool retrace_within(unsigned us) {
+	const uint64_t end = pc_now_us + us;
+	bool was = pc_vga_read(0x3da) & 8;
+	while (pc_now_us < end) {
+		pc_run(100);
+		if (pc_halted()) {
+			pc_now_us += 100;
+		}
+		const bool on = pc_vga_read(0x3da) & 8;
+		if (on && !was) {
+			return true;
+		}
+		was = on;
+	}
+	return false;
+}
+
+static void set_start(uint16_t start) {
+	pc_vga_write(0x3d4, 0x0c);
+	pc_vga_write(0x3d5, (uint8_t)(start >> 8));
+	pc_vga_write(0x3d4, 0x0d);
+	pc_vga_write(0x3d5, (uint8_t)start);
+}
+
+static void test_page_flip(void) {
+	start_caller();
+	ega_set(&ega_modes[0]);
+	gfx_vga_t *v = pc_video(800, 600, 24);
+	uint16_t shown = 0;
+	draw_lines(v, 0, 576);
+	CHECK(retrace_within(5000)); // locked to the picture's frames from here
+	for (unsigned i = 0; i < 6; ++i) {
+		CHECK(!retrace_within(8000)); // none of its own
+		draw_lines(v, 0, 300);
+		const uint16_t next = shown ? 0 : 0x2000;
+		set_start(next); // in the middle of a frame
+		CHECK(!retrace_within(4000));
+		CHECK_EQ(v->packed.start, shown);
+		draw_lines(v, 300, 576);
+		CHECK_EQ(v->packed.start, next);
+		CHECK(retrace_within(5000));
+		shown = next;
+	}
+	// Changed after the frame's last line: the retrace waits a frame.
+	draw_lines(v, 0, 576);
+	set_start(0x1000);
+	CHECK(!retrace_within(5000));
+	draw_lines(v, 0, 576);
+	CHECK_EQ(v->packed.start, 0x1000);
+	CHECK(retrace_within(5000));
+	// No picture at all: by the clock again.
+	CHECK(retrace_within(60000));
+}
+
 // Colors changed while the picture stays: a palette register, a DAC
 // register, and planes switched off (AR12h).
 static void test_ega_colors(void) {
@@ -2355,6 +2420,7 @@ int main(void) {
 	RUN(test_ega_palette);
 	RUN(test_ega_picture);
 	RUN(test_ega_start);
+	RUN(test_page_flip);
 	RUN(test_ega_colors);
 	RUN(test_vga_13h);
 	RUN(test_vga_13h_picture);

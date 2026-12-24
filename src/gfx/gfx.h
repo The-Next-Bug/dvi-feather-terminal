@@ -242,9 +242,17 @@ typedef struct {
 	volatile bool packed_shown; // packed; else text
 	gfx_vga_text_t text;
 	gfx_vga_packed_t packed;
+	// The CRTC's start address changes between frames only: core 0 sets
+	// next_start, and once the image's last line is drawn core 1 takes it
+	// for both and counts the frame. A program that then draws in the page
+	// shown before is not seen doing it.
+	volatile uint32_t next_start;
+	volatile uint32_t frames;
+	uint16_t last_y;  // core 1's: the line drawn last,
+	bool ended;       // and whether this frame has been counted
 } gfx_vga_t;
 
-// As gfx_packed_line, ctx a gfx_vga_t.
+// As gfx_packed_line, ctx a gfx_vga_t; every line of a frame in order.
 void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 
 #endif
