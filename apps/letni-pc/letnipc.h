@@ -26,7 +26,9 @@
 #define LETNIPC_UNIT_B 0x01
 #define LETNIPC_UNIT_C 0x80
 #define LETNIPC_UNIT_D 0x81
+#ifndef LETNIPC_VRAM_SIZE // smaller in a trial (LETNIPC_CORE_SRAM)
 #define LETNIPC_VRAM_SIZE 0x40000u // the VGA's planes in SRAM, all 256 KB (bd adn.5.6)
+#endif
 
 extern const drives_config_t letnipc_disks;   // for drives_init
 extern const shell_machine_t letnipc_machine; // for shell_config_t

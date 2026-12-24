@@ -19,6 +19,7 @@ option(LETNIPC_RAM_UNCACHED "letni-pc: the guest's RAM around the XIP cache (a t
 target_compile_definitions(letni-pc PRIVATE
   LETNIPC_XIP_STATS=$<BOOL:${LETNIPC_XIP_STATS}>
   LETNIPC_RAM_UNCACHED=$<BOOL:${LETNIPC_RAM_UNCACHED}>
+  $<$<BOOL:${LETNIPC_CORE_SRAM}>:LETNIPC_VRAM_SIZE=0x30000u> # src/pc/CMakeLists.txt
   PICO_PRINTF_SUPPORT_FLOAT=0
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
   # Its mouse (usbmouse.h): larger descriptors, more interfaces, as keyview.

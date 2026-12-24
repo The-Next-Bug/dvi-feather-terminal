@@ -26,7 +26,7 @@ changes, each marked `letni-pc` where it is:
 - `i386.c`: a halted CPU returns from `cpui386_step` at once (no `usleep`);
   the machine waits. The time stamp counter is `cpui386_nticks()`, the
   machine's (ns). `dolog` prints only with `I386_DOLOG`. `I386_SMALL_TLB`
-  halves the TLB (256 entries). IDIV of the most negative number by -1
+  halves the TLB (256 entries); `I386_NO_COLD` leaves no code in flash. IDIV of the most negative number by -1
   raises #DE before dividing (it traps on an x86 host; on the M33 `sdiv`
   does not).
 - `ide.c`, `ide.h`: the file, ESP32 SD card and CISO backends, CD changing

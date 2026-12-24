@@ -102,7 +102,7 @@ static void xip_text(char *text, size_t n, uint32_t ms) {
 	xip_ctrl_hw->ctr_acc = 0;
 	const unsigned rate = acc ? (unsigned)((uint64_t)hit * 1000 / acc) : 0;
 	const unsigned tenths = ms ? (unsigned)(acc / ms / 100) : 0; // of a million a second
-	snprintf(text, n, "%s %u.%u%% of %u.%uM", LETNIPC_RAM_UNCACHED ? "UNCACHED" : "cached", rate / 10, rate % 10,
+	snprintf(text, n, "%s %u.%u%% of %u.%uM", LETNIPC_RAM_UNCACHED ? "UNCACHED" : LETNIPC_VRAM_SIZE < 0x40000u ? "CORE" : "cached", rate / 10, rate % 10,
 		tenths / 10, tenths % 10);
 }
 #endif

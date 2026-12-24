@@ -20,13 +20,23 @@ dvt_compile_options(dvt_tiny386 THIRD_PARTY)
 # 256 TLB entries, not 512: 4 KB of SRAM. The guest's unaligned words
 # through packed structs, which C allows (the M33 still does them in one
 # access; i386.c's casts are undefined behavior).
-target_compile_definitions(dvt_tiny386 PRIVATE I386_SMALL_TLB I386_ALIGNED_ONLY)
+target_compile_definitions(dvt_tiny386 PRIVATE I386_ALIGNED_ONLY)
+# A trial (bd adn.30.5; scripts/build.sh's CMAKE_ARGS): the whole core in SRAM,
+# at -O3 and with 512 TLB entries, some 80 KB more; the VGA's memory is
+# smaller for it (apps/letni-pc/CMakeLists.txt).
+option(LETNIPC_CORE_SRAM "letni-pc: the whole 386 core in SRAM (a trial)" OFF)
+if(LETNIPC_CORE_SRAM)
+  target_compile_definitions(dvt_tiny386 PRIVATE I386_NO_COLD)
+else()
+  target_compile_definitions(dvt_tiny386 PRIVATE I386_SMALL_TLB)
+endif()
 # One region for GCC's register allocator: with its default, cpu_exec1 keeps
 # the cpu pointer in r11, whose loads and stores are all 32-bit instructions
 # (BENCH 4% slower, 4 KB more SRAM); so, in r4 (bd adn.5.6). -O2, not the
 # build's -O3: 18 KB of SRAM less, 2% slower on the board.
 if(DVT_FIRMWARE)
-  set_source_files_properties(${TINY386_DIR}/i386.c PROPERTIES COMPILE_OPTIONS "-fira-region=one;-O2")
+  set_source_files_properties(${TINY386_DIR}/i386.c PROPERTIES COMPILE_OPTIONS
+    "-fira-region=one;$<IF:$<BOOL:${LETNIPC_CORE_SRAM}>,-O3,-O2>")
 endif()
 
 add_library(dvt_pc STATIC pc.c pc_cmos.c pc_disk.c pc_fat12.c pc_fdc.c pc_fwcfg.c pc_isa.c pc_keys.c pc_opl.c pc_sb16.c pc_sound.c pc_speaker.c pc_vga.c)
