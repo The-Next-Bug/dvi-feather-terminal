@@ -1,6 +1,6 @@
 # ROMs
 
-A machine that starts from a ROM, as the TRS-80 does, has its ROMs as files
+A machine that starts from a ROM, as the TRS-80 and letni-pc do, has its ROMs as files
 on the SD card, in its directory beside its disks (`/TRS80`). The firmware
 does not look for them: each of the machine's ROM slots names its file, the
 machine's own by default, and [set-up's Storage
