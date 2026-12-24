@@ -108,8 +108,9 @@ Its image is the benchmark in `test/pcbench` (`build.sh`, built into
 `work.c`, a mix of a CRC, block moves, string search, a sort, a byte-code
 interpreter and arithmetic, built as 16-bit real-mode code and as 32-bit
 protected-mode code, about 33 million instructions each. `pc_bench` times
-the two phases (between POST codes B1-B2 and B3-B4) and stops at the end;
-both checksums must be `9D6783E3`, which also checks the CPU's arithmetic.
+the two phases (between POST codes B1-B2 and B3-B4) and the memory test after
+them (B5-B6), and stops at the end; both checksums must be `9D6783E3`, which
+also checks the CPU's arithmetic, and the memory test's `16F16AA0`.
 The firmware puts the same image on the card, for the board's speed.
 
 ```sh

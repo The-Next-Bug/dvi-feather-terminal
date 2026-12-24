@@ -11,7 +11,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "hardware/structs/xip.h"
+#include "hardware/sync.h"
 #include "hardware/timer.h"
+#include "hardware/xip_cache.h"
 #include "pico/stdlib.h"
 
 #include "audio.h"
@@ -89,6 +92,21 @@ static void hide_status(void) {
 static uint32_t status_at, status_last; // ms
 static uint64_t status_instructions;
 
+#if LETNIPC_XIP_STATS
+// The XIP cache since the last call: hits of all accesses, the flash's too, in
+// tenths of a percent, and millions of accesses a second. Accesses around the
+// cache count as misses. The counters stop at 2^32 - 1.
+static void xip_text(char *text, size_t n, uint32_t ms) {
+	const uint32_t hit = xip_ctrl_hw->ctr_hit, acc = xip_ctrl_hw->ctr_acc;
+	xip_ctrl_hw->ctr_hit = 0; // any write clears them
+	xip_ctrl_hw->ctr_acc = 0;
+	const unsigned rate = acc ? (unsigned)((uint64_t)hit * 1000 / acc) : 0;
+	const unsigned tenths = ms ? (unsigned)(acc / ms / 100) : 0; // of a million a second
+	snprintf(text, n, "%s %u.%u%% of %u.%uM", LETNIPC_RAM_UNCACHED ? "UNCACHED" : "cached", rate / 10, rate % 10,
+		tenths / 10, tenths % 10);
+}
+#endif
+
 static void draw_status(uint32_t now) {
 	if (!status_wanted() || (int32_t)(now - status_at) < 0) {
 		return;
@@ -102,10 +120,17 @@ static void draw_status(uint32_t now) {
 	status_last = now;
 	status_instructions = n;
 	char text[COLS + 1];
+#if LETNIPC_XIP_STATS
+	char xip[32];
+	xip_text(xip, sizeof xip, ms);
+	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %s  core 1 %u%%  late %lu", pc_post_code(), kips / 1000,
+		kips % 1000 / 10, pc_halted() ? " (HLT)" : "", xip, pct, (unsigned long)st.late);
+#else
 	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u",
 		pc_post_code(), kips / 1000, kips % 1000 / 10, pc_halted() ? " (HLT)" : "",
 		(unsigned long)(letnipc_ram_size() >> 10), pct, (unsigned long)st.late, stackwatch_used(),
 		stackwatch_size());
+#endif
 	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
 }
@@ -242,6 +267,15 @@ static void take_memory(void) {
 	if (!rom_space || !ram) {
 		panic("letni-pc needs 2 MB of PSRAM");
 	}
+#if LETNIPC_RAM_UNCACHED
+	// The same memory around the cache (bd adn.30.4). The CPU and the DMA
+	// controllers have this pointer only, so nothing mixes the two views; what
+	// the cache still holds of it goes out first (that empties the cache too).
+	const uint32_t irq = save_and_disable_interrupts();
+	xip_cache_clean_all();
+	restore_interrupts(irq);
+	ram += XIP_NOCACHE_NOALLOC_BASE - XIP_BASE;
+#endif
 	letnipc_memory(ram, ram_size, rom_space);
 }
 

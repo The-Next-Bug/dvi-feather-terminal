@@ -11,7 +11,14 @@ dvt_program(letni-pc SOURCES main.c letnipc.c letnipc_install.c COLD_CODE REQUIR
 if(NOT TARGET letni-pc)
   return()
 endif()
+# For measuring (bd adn.30), through scripts/build.sh's CMAKE_ARGS: the XIP cache's
+# hits on the status line in place of the stack, and the guest's RAM reached
+# around the cache.
+option(LETNIPC_XIP_STATS "letni-pc: the XIP cache's hit rate on the status line" OFF)
+option(LETNIPC_RAM_UNCACHED "letni-pc: the guest's RAM around the XIP cache (a trial)" OFF)
 target_compile_definitions(letni-pc PRIVATE
+  LETNIPC_XIP_STATS=$<BOOL:${LETNIPC_XIP_STATS}>
+  LETNIPC_RAM_UNCACHED=$<BOOL:${LETNIPC_RAM_UNCACHED}>
   PICO_PRINTF_SUPPORT_FLOAT=0
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
   # Its mouse (usbmouse.h): larger descriptors, more interfaces, as keyview.
@@ -48,6 +55,7 @@ target_link_libraries(letni-pc
   hardware_spi
   hardware_vreg
   hardware_watchdog
+  hardware_xip_cache
   pico_multicore
   pico_stdlib
   tinyusb_host

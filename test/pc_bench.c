@@ -6,7 +6,8 @@
 // in test_pc: the same image runs the same instructions on every host.
 // With test/pcbench's BENCH.IMG (built into build/test/pcbench) it times
 // each of its phases between their POST codes, B1-B2 (16-bit real mode)
-// and B3-B4 (32-bit protected mode), and stops at BF. With PC_BENCH_PPM
+// and B3-B4 (32-bit protected mode), then B5-B6 (its memory test), and stops
+// at BF. With PC_BENCH_PPM
 // set, the picture at the end goes to that file (800x600, as core 1 draws
 // it; docs/guide/gen/ppm2png.py makes a PNG of it). With PC_BENCH_SCRIPT
 // naming a file, its lines drive the machine in order, one at a time, for
@@ -256,9 +257,9 @@ int main(int argc, char **argv) {
 	double busy = 0;
 	uint64_t end = now_us + seconds * 1000000ull;
 	// The benchmark's phases: where each began (instructions, host time).
-	static const char *const names[] = {"16-bit real mode", "32-bit protected mode"};
-	uint64_t phase_n[2] = {0}, start_n = 0;
-	double phase_t[2] = {0}, start_t = 0;
+	static const char *const names[] = {"16-bit real mode", "32-bit protected mode", "memory"};
+	uint64_t phase_n[3] = {0}, start_n = 0;
+	double phase_t[3] = {0}, start_t = 0;
 	uint8_t post = 0;
 	int open = -1; // the phase running, as far as the slices show
 	while (now_us < end && post != 0xbf) {
@@ -279,8 +280,8 @@ int main(int argc, char **argv) {
 			phase_t[open] = busy - start_t;
 			open = -1;
 		}
-		if (code == 0xb1 || code == 0xb3) {
-			open = code == 0xb1 ? 0 : 1;
+		if (code == 0xb1 || code == 0xb3 || code == 0xb5) {
+			open = (code - 0xb1) / 2;
 			start_n = pc_instructions();
 			start_t = busy;
 		}
@@ -288,7 +289,7 @@ int main(int argc, char **argv) {
 	uint64_t n = pc_instructions();
 	printf("%llu instructions in %.2f s of the host's time: %.1f MIPS (POST %02x)\n", (unsigned long long)n,
 		busy, busy > 0 ? (double)n / busy / 1e6 : 0.0, pc_post_code());
-	for (int p = 0; p < 2; ++p) {
+	for (int p = 0; p < 3; ++p) {
 		if (phase_n[p]) {
 			printf("%s: %llu instructions in %.2f s: %.1f MIPS\n", names[p], (unsigned long long)phase_n[p],
 				phase_t[p], phase_t[p] > 0 ? (double)phase_n[p] / phase_t[p] / 1e6 : 0.0);
