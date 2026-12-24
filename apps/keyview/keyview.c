@@ -66,7 +66,7 @@
 #define USAGE_SCROLL_LOCK 0x47
 #define USAGE_NUM_LOCK 0x53
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static uint8_t held[256 / 8]; // usages down
 static uint32_t events;
 static uint8_t leds;

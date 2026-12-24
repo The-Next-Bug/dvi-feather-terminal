@@ -108,6 +108,7 @@ typedef struct {
 	// its rows cleared (NULL: nothing to draw again).
 	bool text;
 	void (*uncover)(void);
+	void (*cover)(void); // set-up opens over it (NULL: nothing)
 	const bios_config_t *bios; // its set-up (shell_config_t's)
 	void (*bios_closed)(void); // the frame closed (shell_config_t's)
 	// The set-up frame's board changed the display (colors, status line):

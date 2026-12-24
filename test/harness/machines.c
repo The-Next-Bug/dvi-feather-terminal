@@ -216,6 +216,24 @@ static void pc_picture(video_guest_t *guest, unsigned w, unsigned h, unsigned bo
 	*guest = (video_guest_t){.line = gfx_vga_line, .ctx = letnipc_video(w, h, bottom)};
 }
 
+// As main.c: set-up's text overwrites the start of the VGA's memory, which is
+// as it was afterwards (bd adn.30.11).
+static bool pc_covered;
+
+static void pc_cover(void) {
+	if (!pc_covered) {
+		memset(letnipc_vram_lend(LETNIPC_LEND_MAX), 0x5a, LETNIPC_LEND_MAX);
+	}
+	pc_covered = true;
+}
+
+static void pc_uncover(void) {
+	if (pc_covered) {
+		letnipc_vram_reclaim();
+	}
+	pc_covered = false;
+}
+
 static const harness_machine_t letnipc = {
 	.name = "letni-pc",
 	.machine = &letnipc_machine,
@@ -228,6 +246,8 @@ static const harness_machine_t letnipc = {
 	.run = letnipc_run,
 	.key = letnipc_key,
 	.escape = &letnipc_escape,
+	.cover = pc_cover,
+	.uncover = pc_uncover,
 	.character = pc_char,
 	.cols = 80,
 	.rows = 25,

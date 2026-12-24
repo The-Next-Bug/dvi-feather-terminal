@@ -10,6 +10,7 @@ add_library(dvt_render STATIC
   raster.c
   splash.c
   textcells.c
+  textcells_memory.c
   textrows.c
   ${FONT_SOURCES}
   ${LOGO_SOURCES}

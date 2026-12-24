@@ -15,7 +15,7 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   a sample a call). The Sound Blaster stays on core 0: its samples are in the
   guest's memory, in PSRAM, which core 1 never touches.
 - **PSRAM**: the ROMs, the guest's RAM, the disks' and floppy controller's
-  buffers. **SRAM**: the VGA's 256 KB, the CPU's hot code.
+  buffers, the shell's screen cells (core 1 reads only `screen_t` itself). **SRAM**: the VGA's 256 KB, the CPU's hot code.
 - **Flash**: what `apps/letni-pc/ld/program_cold.incl` lists: the rare
   instructions (`COLD` in `i386ins.def`), DMA, floppies, sound cards, set-up.
   A new device's code goes there unless it runs every few instructions.
@@ -23,6 +23,11 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 
 ## Rules and traps
 
+- **Set-up's font and rows lie in the VGA's memory** (bd adn.30.11), before the
+  guest starts and while set-up covers it: `machine_cover` in `main.c` takes the
+  guest off core 1 and saves those 20 KB in the PSRAM, `machine_uncover` puts
+  them back. Nothing may run the guest, reset it or show its picture in
+  between. The shell uncovers before a reset or cold boot.
 - **SeaBIOS is on the card, not run from the firmware.** After a change to
   `src/pc/seabios` (configuration or patches) the user has to install the
   built-in disks again: say so when handing over. An old BIOS looks like a

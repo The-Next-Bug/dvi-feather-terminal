@@ -3,6 +3,7 @@
 #include "letnipc.h"
 
 #include <stddef.h>
+#include <string.h>
 
 #include "bios_store.h"
 #include "bios_widgets.h"
@@ -84,7 +85,19 @@ const keyroute_escape_t letnipc_escape = {KEYROUTE_USAGE_F12, HIDKEYS_MOD_CTRL |
 static pc_config_t config;
 // The VGA's planes (SRAM: core 1 reads them): all of a VGA's 256 KB
 // (bd adn.5).
-static uint8_t vram[LETNIPC_VRAM_SIZE];
+_Alignas(uint32_t) uint8_t letnipc_vram[LETNIPC_VRAM_SIZE];
+static uint8_t lent[LETNIPC_LEND_MAX] DVT_PSRAM_BSS(letnipc); // what was there
+static size_t lent_size;
+
+void *letnipc_vram_lend(size_t size) {
+	lent_size = size < sizeof lent ? size : sizeof lent;
+	memcpy(lent, letnipc_vram, lent_size);
+	return letnipc_vram;
+}
+
+void letnipc_vram_reclaim(void) {
+	memcpy(letnipc_vram, lent, lent_size);
+}
 
 void letnipc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom_space) {
 	config.ram = ram;
@@ -125,8 +138,8 @@ void letnipc_start(uint64_t (*clock_us)(void), uint32_t (*wall_secs)(void)) {
 	config.clock_us = clock_us;
 	config.wall_secs = wall_secs;
 	config.cpu_gen = 3; // the 386, the CPU the SingleStepTests check (bd adn.13)
-	config.vram = vram;
-	config.vram_size = sizeof vram;
+	config.vram = letnipc_vram;
+	config.vram_size = sizeof letnipc_vram;
 	cold_boot();
 }
 

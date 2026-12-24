@@ -12,7 +12,7 @@
 #include "textcells.h"
 #include "textrows.h"
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static raster_line_t raster[SCREEN_ROWS];
 static uint32_t colors[256];
 static uint32_t by_raster[TEXT_MAX_WIDTH / 2], by_cells[TEXT_MAX_WIDTH / 2];
@@ -109,6 +109,69 @@ static void test_same_as_raster(void) {
 	}
 }
 
+// With the last row only (bd adn.30.11): that row as before, its ASCII at
+// least, all else blank, whatever slot it is in; then all of it again.
+static void test_last_row_only(void) {
+	colors_init();
+	const uint8_t plain[SCREEN_ROWS] = {0};
+	static textcells_memory_t other;
+	for (unsigned s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+		text_set_size(sizes[s][0], sizes[s][1]);
+		const unsigned rh = text_row_height(), last = SCREEN_ROWS - 1;
+		uint8_t attr[SCREEN_ROWS];
+		memcpy(attr, plain, sizeof attr);
+		fill_screen(attr);
+		screen.cursor_visible = false;
+		screen.cursor_row = 0;
+		for (unsigned c = 0; c < 80; ++c) {
+			screen_put(&screen, c, last, (uint8_t)(' ' + c), 3, 4);
+		}
+		render_both(false);
+		textcells_cells()->cursor_col = -1;
+		static uint32_t want[24][TEXT_MAX_WIDTH / 2];
+		for (unsigned y = 0; y < rh; ++y) {
+			gfx_cells_line(textcells_cells(), want[y], NULL, last * rh + y);
+		}
+
+		textcells_stop();
+		gfx_cells_line(textcells_cells(), by_cells, NULL, last * rh + rh / 2);
+		for (unsigned i = 0; i < text_width() / 2; ++i) {
+			CHECK_EQ(by_cells[i], 0u);
+		}
+		textcells_use_last_row();
+		CHECK(textcells_last_row_only());
+		const uint8_t *map = textcells_row_map(screen.row_map);
+		textcells_cells()->row_map = map;
+		textcells_blank(screen.row_map[3], 9); // a scroll's: no such row now
+		textcells_decode(screen.row_map[last], screen_line(&screen, last), false, false);
+		unsigned bad = 0;
+		for (unsigned y = 0; y < SCREEN_ROWS * rh; ++y) {
+			gfx_cells_line(textcells_cells(), by_cells, NULL, y);
+			if (y >= last * rh) {
+				bad += memcmp(by_cells, want[y - last * rh], text_width() * 2) != 0;
+				continue;
+			}
+			const uint16_t *px = (const uint16_t *)(const void *)by_cells;
+			const unsigned cw = textcells_cells()->cell_w, x0 = textcells_cells()->place.x0;
+			for (unsigned x = 0; x < 80 * cw; ++x) {
+				bad += px[x0 + x] != 0x8000u; // color 0
+			}
+		}
+		CHECK_EQ(bad, 0u);
+
+		textcells_use(&other);
+		CHECK(!textcells_last_row_only());
+		CHECK(textcells_row_map(screen.row_map) == screen.row_map);
+		render_both(false);
+		textcells_cells()->cursor_col = -1;
+		for (unsigned y = 0; y < rh; ++y) {
+			gfx_cells_line(textcells_cells(), by_cells, NULL, last * rh + y);
+			bad += memcmp(by_cells, want[y], text_width() * 2) != 0;
+		}
+		CHECK_EQ(bad, 0u);
+	}
+}
+
 // Bold cells: each pixel of the normal glyph also to its right; the cells
 // around unchanged. Line drawing stays as it is.
 static void test_bold(void) {
@@ -174,6 +237,7 @@ static void test_blank(void) {
 int main(void) {
 	RUN(test_same_as_raster);
 	RUN(test_bold);
+	RUN(test_last_row_only);
 	RUN(test_blank);
 	return tests_done();
 }

@@ -55,7 +55,7 @@
 #define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
 static uint8_t ram[BOARD_TRS80_RAM_KB * 1024];
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static video_guest_t guest;
 static system_start_t start;
 static bool running; // the machine has started

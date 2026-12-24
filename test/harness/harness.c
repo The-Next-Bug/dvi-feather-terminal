@@ -626,7 +626,7 @@ static bool tone_heard(unsigned hz) {
 #define ROWS_STATUS (1u << SHELL_STATUS_ROW)
 #define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static video_guest_t guest;
 static uint32_t text_rows;
 static bool on, running; // the board; the machine
@@ -678,6 +678,9 @@ static void machine_start(void) {
 
 static void machine_cover(unsigned top, unsigned rows) {
 	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : ROWS_STATUS | ROWS(top, rows);
+	if (machine->cover) {
+		machine->cover();
+	}
 }
 
 static void machine_uncover(void) {

@@ -77,7 +77,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   by `dvt_program`: `video_raster.c` (raster.c, 113 KB, every layout and
   132 columns: terminal, TRS-80, keyview) or, with `TEXT_CELLS`,
   `video_cells.c` (`src/render/textcells.c` through `gfx_cells_line`, 80
-  columns, bold emboldened, ~20 KB: letni-pc, bd adn.20). The logo's
+  columns, bold emboldened, ~20 KB: letni-pc, bd adn.20; a program may
+  put that memory elsewhere and keep ~5 KB for the last row only:
+  `textcells_memory`, `video_text_last_row`). The logo's
   memory is the renderer's (`video_text_lend`: the raster's rows, or a
   20 KB buffer `--gc-sections` drops when unused). The harness's
   `cellshot` draws set-up through cells.

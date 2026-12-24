@@ -9,6 +9,7 @@
 // a second, an average over the line's half second), the memory, core 1's
 // longest line, and how much of core 0's stack was ever used.
 #include <stdio.h>
+#include <string.h>
 
 #include "hardware/timer.h"
 #include "pico/stdlib.h"
@@ -20,6 +21,7 @@
 #include "board.h"
 #include "crash.h"
 #include "diskcard.h"
+#include "dvt_macros.h"
 #include "extram.h"
 #include "fm.h"
 #include "gfx.h"
@@ -33,6 +35,7 @@
 #include "speaker.h"
 #include "stackwatch.h"
 #include "system.h"
+#include "textcells.h"
 #include "textrows.h"
 #include "usbkbd.h"
 #include "usbmouse.h"
@@ -44,14 +47,25 @@
 #define COLS 80
 #define STATUS_ROW SHELL_STATUS_ROW
 #define ROWS_STATUS (1u << STATUS_ROW)
-#define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
-static screen_t screen;
+// The shell's text (bd adn.30.11): its cells in the PSRAM, and its renderer's
+// memory in the VGA's while the guest does not run, so before it has started
+// and under set-up.
+static screen_line_t screen_lines[SCREEN_ROWS] DVT_PSRAM_BSS(main);
+static screen_t screen = {.lines = screen_lines};
+static bool covered; // set-up, or the ROMs' screen, is over the guest
+_Static_assert(sizeof(textcells_memory_t) <= LETNIPC_LEND_MAX, "the text fits in what the VGA lends");
+
+// textcells.h's: what the renderer starts with. The VGA's memory is of no use
+// before the guest's start; video_init calls this before the PSRAM is there.
+textcells_memory_t *textcells_memory(void) {
+	return (textcells_memory_t *)(void *)letnipc_vram;
+}
+
 static video_guest_t guest;
 static bool running; // the machine has started
 static video_mode_t shown_mode; // the mode the machine's picture was made for
 static bool shown_status;       // and whether with the status line under it
-static uint32_t covered;         // the rows the shell's boxes (set-up) take over the picture
 
 // The status line, unless set-up's Display tab hides it: then the row is
 // the picture's.
@@ -60,7 +74,14 @@ static bool status_wanted(void) {
 }
 
 static void show_text_rows(void) {
-	video_set_text_rows((status_wanted() ? ROWS_STATUS : 0) | covered);
+	video_set_text_rows(status_wanted() ? ROWS_STATUS : 0);
+}
+
+// Under set-up the last row is text even with the status line hidden: blank.
+static void hide_status(void) {
+	if (covered && !status_wanted()) {
+		screen_clear_line(&screen, STATUS_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
 }
 
 // ---- the status line
@@ -102,8 +123,6 @@ static void show_machine(void) {
 	shown_status = status_wanted();
 	guest = (video_guest_t){.line = gfx_vga_line,
 		.ctx = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0)};
-	// Set-up may still be open over it (a change of the mode, from its
-	// Display tab): its rows stay text.
 	show_text_rows();
 	video_set_guest(&guest);
 	status_at = 0;
@@ -137,19 +156,33 @@ static void sound_start(void) {
 }
 
 static void machine_start(void) {
+	video_text_last_row(); // the VGA's memory is the guest's from here
+	memset(letnipc_vram, 0, sizeof(textcells_memory_t)); // as at power-on
 	letnipc_start(clock_us, rtc_now);
 	show_machine();
 	running = true;
 }
 
 static void machine_cover(unsigned top, unsigned rows) {
-	covered = ROWS(top, rows);
-	show_text_rows();
+	(void)top;
+	(void)rows; // always all but the status line's: the picture goes altogether
+	if (covered) {
+		return; // set-up from the ROMs' screen, or that after set-up
+	}
+	covered = true;
+	video_set_guest(NULL); // core 1 off the VGA's memory
+	video_text_memory(letnipc_vram_lend(sizeof(textcells_memory_t)));
+	hide_status();
 }
 
 static void machine_uncover(void) {
-	covered = 0;
-	show_text_rows();
+	if (!covered) {
+		return;
+	}
+	video_text_last_row(); // core 1 off it again
+	letnipc_vram_reclaim();
+	covered = false;
+	show_machine();
 }
 
 static shell_config_t shell = {
@@ -172,7 +205,8 @@ static system_start_t start;
 // status line came or went.
 static void setup_changed(void) {
 	status_at = 0;
-	if (running && (video_mode() != shown_mode || status_wanted() != shown_status)) {
+	hide_status();
+	if (running && !covered && (video_mode() != shown_mode || status_wanted() != shown_status)) {
 		show_machine();
 	}
 }
@@ -217,6 +251,9 @@ int main(void) {
 		.bios = &letnipc_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
 	system_show_palette(&start.settings);
 
+	if (!extram_size()) { // for system_need_psram: past the renderer's memory
+		screen.lines = (screen_line_t *)(void *)&letnipc_vram[sizeof(textcells_memory_t)];
+	}
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	system_need_psram(&screen);

@@ -36,7 +36,7 @@
 #define ROWS_STATUS (1u << STATUS_ROW)
 #define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static video_guest_t guest;
 static bool running; // the machine has started
 static video_mode_t shown_mode; // the mode the machine's picture was made for

@@ -8,7 +8,7 @@
 #define BG RGB222(0, 0, 1)
 #define ALL_SLOTS ((1u << SCREEN_ROWS) - 1)
 
-static screen_t s;
+static screen_t s = {.lines = SCREEN_LINES};
 
 static void test_init_fills_blanks(void) {
 	for (unsigned cols = 80; cols <= 132; cols += 52) {
@@ -51,7 +51,10 @@ static void test_put_round_trips(void) {
 
 static void test_out_of_range_is_ignored(void) {
 	screen_init(&s, 80, FG, BG);
+	static screen_line_t lines[SCREEN_ROWS];
+	memcpy(lines, s.lines, sizeof lines);
 	screen_t before = s;
+	before.lines = lines;
 	screen_put(&s, 80, 0, 'x', 1, 2); // beyond an 80-column screen
 	screen_put(&s, 0, SCREEN_ROWS, 'x', 1, 2);
 	screen_puts(&s, 78, 1, "abcd", FG, BG);

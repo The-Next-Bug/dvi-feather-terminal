@@ -100,6 +100,14 @@ void video_set_guest(const video_guest_t *guest);
 // the next frame.
 void video_set_text_rows(uint32_t rows);
 
+// Programs with TEXT_CELLS only, after video_start: the text renderer's
+// memory from now on (textcells.h); or a little of its own, for the last row
+// only. On return core 1 has left the memory used before, and the rows are
+// drawn again.
+struct textcells_memory;
+void video_text_memory(struct textcells_memory *memory);
+void video_text_last_row(void);
+
 // Diagnostics, collected in every build (the debug status line; VIDEO_DIAG
 // prints them on UART0 too).
 typedef struct {
