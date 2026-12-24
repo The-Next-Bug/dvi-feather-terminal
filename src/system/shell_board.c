@@ -90,6 +90,7 @@ const shell_platform_t shell_board = {
 	.hardware = hardware,
 	.show = show,
 	.busy = busy,
+	.keep_lit = system_keep_lit,
 	.restart = restart,
 	.firmware = &firmware_id,
 	.check = fwupdate_check,

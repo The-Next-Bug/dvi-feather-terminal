@@ -142,7 +142,8 @@ void system_set_blank_after(uint32_t ms);
 // drops it rather than have it typed blind. Also from the USB stack's key
 // callbacks.
 bool system_wake(void);
-// Not idle (a menu open): the blanking delay starts again.
+// Not idle (a menu open): the blanking delay starts again. The shell calls it
+// (shell_board.h); a program without the shell does so itself.
 void system_keep_lit(void);
 
 // The USB log (usbkbd.h's events and TinyUSB's messages) appended to

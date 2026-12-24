@@ -84,6 +84,9 @@ typedef struct {
 	hwlist_fn hardware; // the board's rows on the start screen (NULL: none)
 	void (*show)(screen_t *s); // show the screen now, during long work
 	void (*busy)(void);        // called during long work: the hang check, the keyboards (usbkbd_poll)
+	// Not idle: called by each shell_poll that leaves the keys with the shell,
+	// so the screen does not blank under set-up or its update (NULL: nothing).
+	void (*keep_lit)(void);
 	void (*restart)(void);     // restart the board; does not return there
 	// Set-up's firmware update, as fwflow_platform_t's.
 	const firmware_id_t *firmware;

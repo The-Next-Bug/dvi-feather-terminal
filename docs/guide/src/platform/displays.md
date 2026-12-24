@@ -107,7 +107,8 @@ screen off after that long without a key. The DVI signal stops and the
 outputs are left undriven, as if the cable were pulled, so the monitor goes
 into power saving and turns its backlight off. Output from the host or the
 Z80 does not wake it; it carries on unseen. The next key wakes it and is
-not sent anywhere.
+not sent anywhere. While set-up is open, a firmware update included, the
+screen stays on.
 
 On waking the monitor has to find the signal again, which takes it a few
 seconds. Three seconds after waking the signal stops for half a second

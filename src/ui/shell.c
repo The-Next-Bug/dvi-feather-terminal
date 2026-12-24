@@ -718,5 +718,9 @@ shell_mode_t shell_poll(void) {
 	if (cfg->machine) {
 		drives_poll(now);
 	}
+	// Last: long work above (an update's file read) is not idle time either.
+	if (mode != SHELL_GUEST && plat->keep_lit) {
+		plat->keep_lit();
+	}
 	return mode;
 }

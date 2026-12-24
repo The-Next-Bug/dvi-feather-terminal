@@ -107,7 +107,9 @@ static void restart(void) {
 	mounted_at_restart = anything_open();
 }
 static const firmware_id_t running = {.name = "pc", .version = "v1", .board = "host"};
+static uint32_t check_ms; // how long reading the file takes
 static bool check(const char *path, firmware_id_t *id, char *info, size_t n) {
+	clock_ms += check_ms;
 	*id = running;
 	snprintf(info, n, "%s", path);
 	return true;
@@ -124,9 +126,13 @@ static void commit(void) {
 	++commits;
 	mounted_at_commit = anything_open();
 }
+static uint32_t lit_ms; // when the shell last kept the screen from blanking
+static void keep_lit(void) {
+	lit_ms = clock_ms;
+}
 static const shell_platform_t host = {
 	.now = now, .keyboards = count_keyboards, .stick = stick, .card_info = card_info, .card_pins = "GP4-7",
-	.hardware = hardware, .show = show, .busy = busy, .restart = restart, .firmware = &running, .check = check, .stage = stage,
+	.hardware = hardware, .show = show, .busy = busy, .keep_lit = keep_lit, .restart = restart, .firmware = &running, .check = check, .stage = stage,
 	.commit = commit,
 };
 
@@ -715,6 +721,37 @@ static void test_machine_update(void) {
 	CHECK(!mounted_at_restart);
 }
 
+// The screen does not blank under set-up, nor for the time an update's file
+// took to read; with the keys the guest's, only they keep it lit.
+static void test_keeps_lit(void) {
+	make_card(true);
+	card_in = true;
+	start(&machine);
+	CHECK_EQ(lit_ms, clock_ms); // the start screen
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_GUEST);
+	const uint32_t guest_since = clock_ms;
+	clock_ms += 60000;
+	mode = shell_poll();
+	CHECK(lit_ms <= guest_since);
+	hold_escape();
+	CHECK_EQ(lit_ms, clock_ms);
+	clock_ms += 60000; // set-up left alone
+	mode = shell_poll();
+	CHECK_EQ(lit_ms, clock_ms);
+
+	check_ms = 90000;
+	const uint32_t before = clock_ms;
+	update_pane();
+	check_ms = 0;
+	CHECK(clock_ms - before >= 90000);
+	CHECK(shown("Install it and restart"));
+	CHECK_EQ(lit_ms, clock_ms); // at the question
+	key(ESC);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
+}
+
 // From the start screen, before the machine has the card.
 static void test_start_update(void) {
 	make_card(true);
@@ -933,6 +970,7 @@ int main(void) {
 	RUN(test_machine_card);
 	RUN(test_keys_during_work);
 	RUN(test_machine_update);
+	RUN(test_keeps_lit);
 	RUN(test_start_update);
 	RUN(test_start_hardware);
 	RUN(test_logo);
