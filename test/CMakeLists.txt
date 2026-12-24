@@ -92,7 +92,7 @@ endforeach()
 target_compile_definitions(test_trs80 PRIVATE
   MODEL4_ROM="${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms/model4.rom")
 # letni-pc's machine with SeaBIOS (bd adn.2).
-unit_test(pc dvt_pc dvt_disks)
+unit_test(pc dvt_pc dvt_disks dvt_sound)
 target_sources(test_pc PRIVATE pc_host.c diskio_ram.c)
 target_link_libraries(test_pc fatfs)
 target_compile_definitions(test_pc PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
@@ -435,7 +435,7 @@ add_library(pc_bench_vendored STATIC)
 dvt_rebuild(pc_bench_vendored dvt_tiny386 fatfs)
 target_compile_options(pc_bench_vendored PRIVATE -O2 -w)
 add_executable(pc_bench pc_bench.c diskio_ram.c)
-dvt_rebuild(pc_bench dvt_common dvt_clock dvt_gfx dvt_input dvt_screen dvt_runner dvt_disks dvt_pc)
+dvt_rebuild(pc_bench dvt_common dvt_clock dvt_gfx dvt_input dvt_screen dvt_runner dvt_disks dvt_sound dvt_pc)
 target_compile_options(pc_bench PRIVATE -O2 -Wall -Wextra -Werror)
 target_compile_definitions(pc_bench PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios")
 target_link_libraries(pc_bench pc_bench_vendored)

@@ -6,6 +6,7 @@
 #include "pc_internal.h"
 
 static I8257State *dma[2]; // channels 0-3 and 4-7
+static uint8_t card;       // PC_SOUND_*
 
 // Channels 0-3 at 00h-0Fh, 4-7 at C0h-DFh (every other port), their pages
 // at 81h-83h, 87h and 89h-8Bh, 8Fh.
@@ -36,7 +37,22 @@ static bool is_fdc(unsigned port) {
 	return port >= 0x3f0 && port <= 0x3f7 && port != 0x3f6;
 }
 
+static bool is_sb(unsigned port) {
+	return card == PC_SOUND_SB16 && port >= 0x224 && port <= 0x22f && (port & 14) != 8;
+}
+
+// The FM: 388h, and on the Sound Blaster 220h and 228h too.
+static bool is_opl(unsigned port) {
+	return (card != PC_SOUND_NONE && (port & ~1u) == 0x388) || (card == PC_SOUND_SB16 && (port & ~9u) == 0x220);
+}
+
 uint8_t pc_isa_read(unsigned port) {
+	if (is_opl(port)) {
+		return port & 1 ? 0xff : pc_opl_read();
+	}
+	if (is_sb(port)) {
+		return pc_sb16_read(port);
+	}
 	if (is_fdc(port)) {
 		return pc_fdc_read(port);
 	}
@@ -50,7 +66,11 @@ uint8_t pc_isa_read(unsigned port) {
 }
 
 void pc_isa_write(unsigned port, uint8_t value) {
-	if (is_fdc(port)) {
+	if (is_opl(port)) {
+		pc_opl_write(port, value);
+	} else if (is_sb(port)) {
+		pc_sb16_write(port, value);
+	} else if (is_fdc(port)) {
 		pc_fdc_write(port, value);
 	} else if (is_dma(port)) {
 		dma_write(port, value);
@@ -61,6 +81,9 @@ void pc_isa_write(unsigned port, uint8_t value) {
 
 void pc_isa_poll(void) {
 	pc_fdc_poll();
+	if (card == PC_SOUND_SB16) {
+		pc_sb16_poll();
+	}
 	for (unsigned i = 0; i < 2; ++i) {
 		if (dma[i]->status >> 4 & ~dma[i]->mask & 15) { // a channel asked for, and let
 			i8257_dma_run(dma[i]);
@@ -73,4 +96,9 @@ void pc_isa_init(const pc_config_t *config) {
 		dma[i] = i8257_init(i, (char *)config->ram, (long)config->ram_size);
 	}
 	pc_fdc_init(config->floppy, dma[0]);
+	card = config->sound_card;
+	pc_opl_init();
+	if (card == PC_SOUND_SB16) {
+		pc_sb16_init(dma[0], dma[1]);
+	}
 }

@@ -163,6 +163,9 @@ static void io_write8(void *opaque, int port, u8 value) {
 	case 0x42:
 	case 0x43:
 		i8254_ioport_write(pit, (uint32_t)port, value);
+		if (port >= 0x42) {
+			pc_speaker_timer();
+		}
 		break;
 	case 0x60:
 		kbd_write_data(kbc, (uint32_t)port, value);
@@ -172,6 +175,7 @@ static void io_write8(void *opaque, int port, u8 value) {
 		break;
 	case 0x61:
 		port61 = value;
+		pc_speaker_port61(value);
 		pit_set_gate(pit, 2, value & 1);
 		break;
 	case 0x70:
@@ -208,6 +212,16 @@ static void io_write8(void *opaque, int port, u8 value) {
 		break;
 	}
 }
+
+#ifdef DVT_TESTING
+uint8_t pc_in(int port) {
+	return io_read8(NULL, port);
+}
+
+void pc_out(int port, uint8_t value) {
+	io_write8(NULL, port, value);
+}
+#endif
 
 static u16 io_read16(void *opaque, int port) {
 	if (port == 0x1f0) {
@@ -340,6 +354,7 @@ static void machine_reset(void) {
 	pc_fwcfg_init(config->vgabios, config->vgabios_size);
 	pc_vga_reset();
 	port61 = port92 = post = 0;
+	pc_speaker_reset(pit);
 	cpui386_reset(cpu);
 }
 
@@ -406,6 +421,7 @@ void pc_reset(void) {
 
 void pc_run(uint32_t max_us) {
 	runner_run(&runner, max_us);
+	pc_sound_advance(pc_time_ns());
 	if (reset_requested) {
 		machine_reset();
 	}

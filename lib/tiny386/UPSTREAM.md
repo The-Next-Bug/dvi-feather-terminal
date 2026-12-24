@@ -33,6 +33,9 @@ changes, each marked `letni-pc` where it is:
   and the PIIX3 PCI function are gone; `BlockDevice` is in `ide.h`, and the
   machine attaches its own with `ide_attach_bs` and `ide_attach_cd_bs`;
   its `wanted` tells it how much more the command will read (bd adn.24).
+  The drives, with their buffers, are in the PSRAM.
+- `i8254.c`: `pit_get_loads` counts the counts loaded into a channel, for
+  the speaker (bd adn.6.1).
 - `i8257.c`: silent, its copies to and from memory in one go, its code for
   a debugger and its unused callbacks gone. The machine runs a channel
   (`i8257_dma_run`) when it is asked for and not masked.

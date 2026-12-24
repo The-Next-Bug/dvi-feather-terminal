@@ -40,9 +40,11 @@ extern const keyroute_escape_t letnipc_escape;
 typedef struct {
 	uint8_t mouse_speed; // pc_mouse_speed's eighths
 	uint8_t boot;        // LETNIPC_BOOT_*
+	uint8_t sound;       // pc.h's PC_SOUND_*
 } letnipc_settings_t;
 #define LETNIPC_KEY_MOUSE_SPEED 0x01
 #define LETNIPC_KEY_BOOT 0x02
+#define LETNIPC_KEY_SOUND 0x03
 #define LETNIPC_BOOT_A 0 // A:, if it has a disk, then C:
 #define LETNIPC_BOOT_C 1
 extern letnipc_settings_t letnipc_settings; // in use

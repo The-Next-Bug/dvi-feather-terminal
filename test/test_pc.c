@@ -9,9 +9,11 @@
 #include <string.h>
 
 #include "pc.h"
+#include "fm.h"
 #include "pc_fat12.h"
 #include "pc_host.h"
 #include "pc_internal.h"
+#include "speaker.h"
 #include "test.h"
 
 static void test_post(void) {
@@ -1660,6 +1662,353 @@ static void test_floppy_dos(void) {
 	pc_clock_step_us = 2;
 }
 
+// ---- sound (bd adn.6)
+
+#define SOUND_RATE 32000u
+static speaker_t sound_left, sound_right;
+static int32_t heard[2][SOUND_RATE]; // the samples of the last listen
+static uint64_t listen_from, listened; // us, samples since then
+
+// The machine up, waiting for calls, its sound listened to.
+static void start_sound(void) {
+	speaker_init(&sound_left);
+	speaker_init(&sound_right);
+	pc_set_sound(&sound_left, &sound_right);
+	pc_clock_step_us = 20;
+	start_caller();
+	speaker_init(&sound_left); // nobody listened while it started
+	speaker_init(&sound_right);
+	listen_from = pc_now_us;
+	listened = 0;
+}
+
+static void end_sound(void) {
+	pc_set_sound(NULL, NULL);
+	pc_clock_step_us = 2;
+}
+
+// The next ms of it, as the mixer takes it. Returns the samples.
+static unsigned listen(unsigned ms) {
+	unsigned n = 0;
+	const unsigned want = ms * (SOUND_RATE / 1000);
+	while (n + 256 <= want) {
+		while ((pc_now_us - listen_from) * SOUND_RATE / 1000000 < listened + 256) {
+			pc_run(2000);
+		}
+		speaker_render(&sound_left, heard[0] + n, 256);
+		speaker_render(&sound_right, heard[1] + n, 256);
+		listened += 256;
+		n += 256;
+	}
+	return n;
+}
+
+// Of samples from on: the tone's frequency by its rises through 0, and how
+// far it goes.
+static unsigned hertz(const int32_t *s, unsigned from, unsigned n) {
+	unsigned rises = 0, first = 0, last = 0;
+	for (unsigned i = from + 1; i < n; ++i) {
+		if (s[i - 1] < 0 && s[i] >= 0) {
+			first = rises++ ? first : i;
+			last = i;
+		}
+	}
+	return rises > 1 ? (rises - 1) * SOUND_RATE / (last - first) : 0;
+}
+
+static int32_t loudest(const int32_t *s, unsigned from, unsigned n) {
+	int32_t most = 0;
+	for (unsigned i = from; i < n; ++i) {
+		most = abs(s[i]) > most ? abs(s[i]) : most;
+	}
+	return most;
+}
+
+static bool near(unsigned got, unsigned want) {
+	const bool ok = got * 100 >= want * 98 && got * 100 <= want * 102;
+	if (!ok) {
+		fprintf(stderr, "%u, not %u\n", got, want);
+	}
+	return ok;
+}
+
+static void out(int port, uint8_t value) {
+	pc_out(port, value);
+}
+
+static void test_speaker(void) {
+	start_sound();
+	listen(200);
+	CHECK_EQ(loudest(heard[0], 3200, 6400), 0);
+	out(0x43, 0xb6); // channel 2, a square wave
+	static const unsigned tones[] = {100, 440, 1000, 4000};
+	for (unsigned i = 0; i < 4; ++i) {
+		const unsigned count = 1193182 / tones[i];
+		out(0x42, (uint8_t)count);
+		out(0x42, (uint8_t)(count >> 8));
+		out(0x61, 3);
+		unsigned n = listen(400);
+		CHECK(near(hertz(heard[0], n / 2, n), tones[i]));
+		CHECK(loudest(heard[0], n / 2, n) > SPEAKER_ONE / 3);
+		CHECK(memcmp(heard[0], heard[1], n * sizeof heard[0][0]) == 0);
+	}
+	out(0x42, 20); // 60 kHz: nothing to hear
+	out(0x42, 0);
+	unsigned n = listen(400);
+	CHECK(loudest(heard[0], n / 2, n) < 200);
+	out(0x61, 0);
+	n = listen(400);
+	CHECK(loudest(heard[0], n / 2, n) < 200);
+	// By bit 1 alone, every 2 ms or so: what the CPU does comes out.
+	for (unsigned i = 0; i < 40; ++i) {
+		out(0x61, i & 1 ? 2 : 0);
+		pc_run(2000);
+	}
+	n = listen(40);
+	CHECK(loudest(heard[0], 0, n) > SPEAKER_ONE / 3);
+	end_sound();
+}
+
+static void dsp(uint8_t value) {
+	CHECK(!(pc_in(0x22c) & 0x80));
+	out(0x22c, value);
+}
+
+static void dsp_len(uint8_t cmd, unsigned transfers) {
+	dsp(cmd);
+	dsp((uint8_t)(transfers - 1));
+	dsp((uint8_t)((transfers - 1) >> 8));
+}
+
+static void dsp_reset(void) {
+	out(0x226, 1);
+	out(0x226, 0);
+	CHECK_EQ(pc_in(0x22e) & 0x80, 0x80);
+	CHECK_EQ(pc_in(0x22a), 0xaa);
+}
+
+static uint8_t mixer_reg(uint8_t r) {
+	out(0x224, r);
+	return pc_in(0x225);
+}
+
+// An auto-initialized buffer for channel 1 or 5.
+static void dma_buffer(unsigned channel, uint32_t at, unsigned bytes) {
+	const unsigned n = channel < 4 ? bytes : bytes / 2;
+	const uint32_t a = channel < 4 ? at : at >> 1;
+	const int two = channel >= 4, base = two ? 0xc0 : 0, c = (int)(channel & 3) * 2;
+	out(two ? 0xd4 : 0x0a, (uint8_t)(4 | (channel & 3)));
+	out(two ? 0xd8 : 0x0c, 0);
+	out(two ? 0xd6 : 0x0b, (uint8_t)(0x58 | (channel & 3)));
+	out(base + (c << two), (uint8_t)a);
+	out(base + (c << two), (uint8_t)(a >> 8));
+	out(base + ((c + 1) << two), (uint8_t)(n - 1));
+	out(base + ((c + 1) << two), (uint8_t)((n - 1) >> 8));
+	out(two ? 0x8b : 0x83, (uint8_t)(at >> 16));
+	out(two ? 0xd4 : 0x0a, (uint8_t)(channel & 3));
+}
+
+// Counts IRQ 5s at 4F0h, taking them at 22Eh and 22Fh.
+static void count_irqs(void) {
+	static const uint8_t handler[] = {
+		0x50, 0x52, 0x1e,             // push ax, dx, ds
+		0x31, 0xc0, 0x8e, 0xd8,       // xor ax, ax; mov ds, ax
+		0xff, 0x06, 0xf0, 0x04,       // inc word [4F0h]
+		0xba, 0x2e, 0x02, 0xec, 0x42, 0xec, // mov dx, 22Eh; in al, dx; inc dx; in al, dx
+		0xb0, 0x20, 0xe6, 0x20,       // mov al, 20h; out 20h, al
+		0x1f, 0x5a, 0x58, 0xcf,       // pop ds, dx, ax; iret
+	};
+	memcpy(pc_ram_at(0x7e00), handler, sizeof handler);
+	set_ram16(0x0d * 4, 0x7e00);
+	set_ram16(0x0d * 4 + 2, 0);
+	set_ram16(0x4f0, 0);
+	out(0x21, pc_in(0x21) & 0xdf);
+}
+
+#define SB_BUF 0x20000u
+
+static void test_sb16(void) {
+	start_sound();
+	listen(100);
+	dsp_reset();
+	dsp(0xe1);
+	CHECK_EQ(pc_in(0x22a), 4);
+	CHECK_EQ(pc_in(0x22a), 5);
+	dsp(0xe0);
+	dsp(0x55);
+	CHECK_EQ(pc_in(0x22a), 0xaa);
+	CHECK_EQ(pc_in(0x22e) & 0x80, 0);
+	CHECK_EQ(mixer_reg(0x80), 2);
+	CHECK_EQ(mixer_reg(0x81), 0x22);
+	count_irqs();
+
+	// Every way to play a tone: 8 and 16 bits, mono and stereo (left 500 Hz,
+	// right 1000), the older commands and the 16's.
+	static const struct {
+		uint8_t cmd, mode;
+		bool wide, stereo, is_signed;
+		unsigned rate;
+	} ways[] = {
+		{0x1c, 0, false, false, false, 10000},  {0x90, 0, false, false, false, 20000}, {0x90, 0, false, true, false, 20000},
+		{0xc6, 0x00, false, false, false, 16000}, {0xc6, 0x30, false, true, true, 22000},
+		{0xb6, 0x10, true, false, true, 44000}, {0xb6, 0x30, true, true, true, 44000}, {0xb6, 0x20, true, true, false, 32000},
+	};
+	for (unsigned w = 0; w < sizeof ways / sizeof ways[0]; ++w) {
+		const unsigned one = ways[w].wide ? 2 : 1, sides = ways[w].stereo ? 2 : 1;
+		const unsigned frames = ways[w].rate / 50, bytes = frames * one * sides; // 20 ms: whole periods
+		for (unsigned i = 0; i < frames; ++i) {
+			for (unsigned side = 0; side < sides; ++side) {
+				const unsigned period = ways[w].rate / (side ? 1000 : 500);
+				const int v = (i % period < period / 2 ? 24000 : -24000) + (ways[w].is_signed ? 0 : 32768);
+				uint8_t *p = pc_ram_at(SB_BUF + (i * sides + side) * one);
+				if (ways[w].wide) {
+					p[0] = (uint8_t)v;
+					p[1] = (uint8_t)(v >> 8);
+				} else {
+					p[0] = (uint8_t)(v >> 8);
+				}
+			}
+		}
+		dma_buffer(ways[w].wide ? 5 : 1, SB_BUF, bytes);
+		const bool old = ways[w].cmd < 0xb0;
+		if (old) {
+			out(0x224, 0x0e);
+			out(0x225, ways[w].stereo ? 2 : 0);
+			dsp(0x40); // both sides' rate
+			dsp((uint8_t)(256 - 1000000 / (ways[w].rate * sides)));
+			dsp_len(0x48, bytes / 2);
+			dsp(ways[w].cmd);
+		} else {
+			dsp(0x41);
+			dsp((uint8_t)(ways[w].rate >> 8));
+			dsp((uint8_t)ways[w].rate);
+			dsp(ways[w].cmd);
+			dsp(ways[w].mode);
+			dsp((uint8_t)(bytes / one / 2 - 1));
+			dsp((uint8_t)((bytes / one / 2 - 1) >> 8));
+		}
+		listen(60);
+		const uint16_t irqs = ram16(0x4f0);
+		const unsigned n = listen(240);
+		const unsigned got = ram16(0x4f0) - irqs; // one each half buffer, 10 ms
+		CHECK(got >= 22 && got <= 26);
+		CHECK(near(hertz(heard[0], n / 2, n), 500));
+		CHECK(near(hertz(heard[1], n / 2, n), ways[w].stereo ? 1000 : 500));
+		const int32_t most = loudest(heard[0], n / 2, n);
+		CHECK(most > 11000 && most < 14000); // half of 24000, and the high-pass's swing
+		dsp(ways[w].wide ? 0xd9 : 0xda); // ends after a block
+		listen(40);
+		const uint16_t ended = ram16(0x4f0);
+		listen(60);
+		CHECK_EQ(ram16(0x4f0), ended);
+		if (test_failures) {
+			fprintf(stderr, "way %u: %u interrupts\n", w, got);
+			break;
+		}
+	}
+	CHECK_EQ(sound_left.dropped, 0);
+
+	// One block, then nothing; and the volumes.
+	out(0x224, 0x22);
+	out(0x225, 0x00);
+	CHECK_EQ(mixer_reg(0x30), 8);
+	out(0x225, 0x00);
+	set_ram16(0x4f0, 0);
+	dma_buffer(1, SB_BUF, 1000);
+	dsp(0x40);
+	dsp(156); // 10 kHz
+	dsp_len(0x14, 1000); // 100 ms
+	listen(90);
+	CHECK_EQ(ram16(0x4f0), 0);
+	const unsigned n = listen(200);
+	CHECK_EQ(ram16(0x4f0), 1);
+	CHECK(loudest(heard[0], 0, n) < 500); // the master at its lowest
+	dsp(0xf2); // an interrupt by itself, as drivers look for it
+	listen(20);
+	CHECK_EQ(ram16(0x4f0), 2);
+	dsp(0xe2); // the DMA check
+	dsp(0x12);
+	listen(20);
+	end_sound();
+}
+
+static fm_t fm;
+static uint16_t fm_left, fm_right;
+
+static void set_gain(uint16_t left, uint16_t right) {
+	fm_left = left;
+	fm_right = right;
+}
+
+static void adlib(uint8_t reg, uint8_t value) {
+	out(0x388, reg);
+	out(0x389, value);
+}
+
+// ms of the FM into heard, played by the clock as core 1 does.
+static unsigned listen_fm(unsigned ms) {
+	unsigned n = 0;
+	while (n + 32 <= ms * 32) {
+		const uint32_t from = fm.out.head;
+		while (fm.out.head - from < 32) {
+			pc_run(500);
+			for (unsigned i = 0; i < 4 && fm.out.head - from < 32; ++i) {
+				fm_play(&fm, (uint32_t)pc_now_us);
+			}
+		}
+		for (unsigned i = 0; i < 32; ++i) {
+			heard[0][n + i] = fm.out.ring[(from + i) % SPEAKER_RING];
+		}
+		fm.out.tail = from + 32;
+		n += 32;
+	}
+	return n;
+}
+
+// The AdLib: found by its timers as programs do, a note at 440 Hz, its end;
+// its volume by the Sound Blaster's mixer.
+static void test_adlib(void) {
+	fm_init(&fm);
+	pc_set_fm(&fm, set_gain);
+	start_sound();
+	CHECK_EQ(fm_left, 256);
+	listen_fm(100); // the reset's writes taken
+	adlib(4, 0x60);
+	adlib(4, 0x80);
+	CHECK_EQ(pc_in(0x388) & 0xe0, 0);
+	adlib(2, 0xff);
+	adlib(4, 0x21);
+	CHECK_EQ(pc_in(0x388) & 0xe0, 0);
+	pc_now_us += 100;
+	pc_run(100);
+	CHECK_EQ(pc_in(0x388) & 0xe0, 0xc0);
+	adlib(4, 0x60);
+	adlib(4, 0x80);
+	CHECK_EQ(pc_in(0x388), 0x06); // an OPL2
+	CHECK_EQ(pc_in(0x228), 0x06); // the card's own ports too
+
+	adlib(0x23, 0x21); // the carrier: itself, held
+	adlib(0x43, 0x00);
+	adlib(0x63, 0xf0);
+	adlib(0x83, 0x05);
+	adlib(0x20, 0x21);
+	adlib(0x40, 0x3f); // the modulator: silent
+	adlib(0xa0, 0x44); // 440 Hz: F 580, block 4
+	adlib(0xb0, 0x32);
+	unsigned n = listen_fm(500);
+	CHECK(near(hertz(heard[0], n / 2, n), 440));
+	CHECK(loudest(heard[0], n / 2, n) > 7500);
+	adlib(0xb0, 0x12); // the key up
+	n = listen_fm(900);
+	CHECK(loudest(heard[0], n * 3 / 4, n) < 600);
+	CHECK_EQ(fm.lost, 0);
+	out(0x224, 0x26);
+	out(0x225, 0x80);
+	CHECK(fm_left > 0 && fm_left < 60 && fm_right == 0);
+	pc_set_fm(NULL, NULL);
+	end_sound();
+}
+
 // ---- the mouse, under DOS
 
 static void run_ms(unsigned ms) {
@@ -1896,6 +2245,9 @@ int main(void) {
 	RUN(test_vga_mode_x);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
+	RUN(test_speaker);
+	RUN(test_sb16);
+	RUN(test_adlib);
 	RUN(test_new_images);
 	RUN(test_floppy_boot);
 	RUN(test_floppy_bios);

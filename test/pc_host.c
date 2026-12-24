@@ -113,7 +113,7 @@ void pc_start_vram(int drive, uint32_t vram_size) {
 	config = (pc_config_t){
 		.ram = ram, .ram_size = RAM_SIZE, .bios = bios, .bios_size = bios_size, .vgabios = vgabios,
 		.vgabios_size = vgabios_size, .clock_us = clock_us, .debug_out = debug_out, .ide = {drive, pc_second},
-		.floppy = {pc_floppies ? 2 : -1, pc_floppies ? 3 : -1}, .boot_floppy = pc_floppies,
+		.floppy = {pc_floppies ? 2 : -1, pc_floppies ? 3 : -1}, .boot_floppy = pc_floppies, .sound_card = PC_SOUND_SB16,
 		.vram = pc_vram, .vram_size = vram_size,
 	};
 	pc_init(&config);

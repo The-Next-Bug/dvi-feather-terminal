@@ -15,6 +15,7 @@ add_library(dvt_tiny386 STATIC
   ${TINY386_DIR}/vga.c
 )
 target_include_directories(dvt_tiny386 PUBLIC ${TINY386_DIR})
+target_link_libraries(dvt_tiny386 PRIVATE dvt_common) # DVT_PSRAM_BSS
 dvt_compile_options(dvt_tiny386 THIRD_PARTY)
 # 256 TLB entries, not 512: 4 KB of SRAM. The guest's unaligned words
 # through packed structs, which C allows (the M33 still does them in one
@@ -28,10 +29,10 @@ if(DVT_FIRMWARE)
   set_source_files_properties(${TINY386_DIR}/i386.c PROPERTIES COMPILE_OPTIONS "-fira-region=one;-O2")
 endif()
 
-add_library(dvt_pc STATIC pc.c pc_cmos.c pc_disk.c pc_fat12.c pc_fdc.c pc_fwcfg.c pc_isa.c pc_keys.c pc_vga.c)
+add_library(dvt_pc STATIC pc.c pc_cmos.c pc_disk.c pc_fat12.c pc_fdc.c pc_fwcfg.c pc_isa.c pc_keys.c pc_opl.c pc_sb16.c pc_sound.c pc_speaker.c pc_vga.c)
 target_include_directories(dvt_pc PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
-target_link_libraries(dvt_pc PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_tiny386 dvt_clock dvt_screen dvt_disks)
+target_link_libraries(dvt_pc PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_sound dvt_tiny386 dvt_clock dvt_screen dvt_disks)
 dvt_compile_options(dvt_pc)
 
 # SeaBIOS for the machine (lib/seabios, LGPL-3.0; seabios/build.sh with

@@ -113,6 +113,7 @@ static void cold_boot(void) {
 static void take_settings(void) {
 	pc_mouse_speed(letnipc_settings.mouse_speed);
 	config.boot_floppy = letnipc_settings.boot == LETNIPC_BOOT_A;
+	config.sound_card = letnipc_settings.sound;
 }
 
 static void reset(void) {
@@ -170,10 +171,16 @@ static const bios_choice_t mouse_speeds = {8, {1, 2, 3, 4, 6, 8, 12, 16},
 
 static const bios_choice_t boots = {2, {LETNIPC_BOOT_A, LETNIPC_BOOT_C}, {"A:, then C:", "C: only"}};
 
+static const bios_choice_t cards = {3, {PC_SOUND_NONE, PC_SOUND_ADLIB, PC_SOUND_SB16},
+	{"none", "AdLib", "Sound Blaster 16"}};
+
 static const bios_field_t machine_fields[] = {
 	{.kind = BIOS_FIELD_CHOICE, .name = "Boot from", .offset = BIOS_AT(letnipc_settings_t, boot),
 		.key = LETNIPC_KEY_BOOT, .flags = BIOS_LIVE, .choice = &boots,
 		.help = "Where the PC starts from at its next restart. A: is passed over when it has no disk."},
+	{.kind = BIOS_FIELD_CHOICE, .name = "Sound card", .offset = BIOS_AT(letnipc_settings_t, sound),
+		.key = LETNIPC_KEY_SOUND, .flags = BIOS_LIVE, .choice = &cards,
+		.help = "From the PC's next restart. The Sound Blaster is at 220h, IRQ 5, DMA 1 and 5, and has the AdLib's FM too. The PC speaker always works."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Mouse speed", .offset = BIOS_AT(letnipc_settings_t, mouse_speed),
 		.key = LETNIPC_KEY_MOUSE_SPEED, .flags = BIOS_LIVE, .choice = &mouse_speeds,
 		.help = "How far the PC's mouse moves for the USB one's motion. Today's mice are finer than those "
@@ -185,7 +192,7 @@ static const bios_field_t machine_fields[] = {
 };
 
 static void machine_defaults(void *work) {
-	*(letnipc_settings_t *)work = (letnipc_settings_t){.mouse_speed = 4, .boot = LETNIPC_BOOT_A};
+	*(letnipc_settings_t *)work = (letnipc_settings_t){.mouse_speed = 4, .boot = LETNIPC_BOOT_A, .sound = PC_SOUND_SB16};
 }
 
 static void machine_apply(bios_t *b, const bios_widget_t *w) {

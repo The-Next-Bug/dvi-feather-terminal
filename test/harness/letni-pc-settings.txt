@@ -16,6 +16,8 @@ expect "Mouse speed              [1/2]"
 key right
 expect "Boot from                [C: only]"
 key down
+expect "Sound card               [Sound Blaster 16]"
+key down
 key left 2
 expect "Mouse speed              [1/4]"
 key f10

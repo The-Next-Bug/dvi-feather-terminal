@@ -29,6 +29,7 @@
 #include <assert.h>
 
 //#include "cutils.h"
+#include "dvt_macros.h"
 #include "ide.h"
 
 //#define DEBUG_IDE
@@ -1841,7 +1842,7 @@ int ide_data_read_string(void *opaque, uint8_t *buf, int size, int count)
     return len1 / size;
 }
 
-static IDEState ide_drive_states[IDE_IFS][2];
+static IDEState ide_drive_states[IDE_IFS][2] DVT_PSRAM_BSS(ide); /* letni-pc: their buffers are most of it */
 static IDEIFState ide_if_states[IDE_IFS];
 static int ide_ifs_used;
 

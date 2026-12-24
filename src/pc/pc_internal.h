@@ -55,15 +55,50 @@ uint8_t pc_isa_read(unsigned port);
 void pc_isa_write(unsigned port, uint8_t value);
 void pc_isa_poll(void);
 
+struct I8257State;
+
+// The speaker (pc_speaker.c): after a write to the timer or port 61h, and
+// its changes up to t.
+struct PITState;
+void pc_speaker_reset(struct PITState *pit);
+void pc_speaker_timer(void);
+void pc_speaker_port61(uint8_t value);
+void pc_speaker_advance(uint64_t t);
+
+// The FM chip's ports (pc_opl.c): an even one is its index, an odd one its
+// data; its volume, of 256.
+void pc_opl_init(void);
+uint8_t pc_opl_read(void);
+void pc_opl_write(unsigned port, uint8_t value);
+void pc_opl_gain(uint16_t left, uint16_t right);
+
+// The Sound Blaster 16's DSP and mixer (pc_sb16.c), ports 224h-22Fh.
+void pc_sb16_init(struct I8257State *dma8, struct I8257State *dma16);
+uint8_t pc_sb16_read(unsigned port);
+void pc_sb16_write(unsigned port, uint8_t value);
+void pc_sb16_poll(void);
+
+// The sound's levels (pc_sound.c) from the machine's time t (ns) on: the
+// speaker's (0, 1 or 2 halves) and the sound card's (int16_t's range); and
+// that all is in up to t.
+void pc_sound_speaker(uint64_t t, unsigned halves);
+void pc_sound_voice(uint64_t t, int left, int right);
+void pc_sound_advance(uint64_t t);
+
 // The floppy controller (pc_fdc.c): ports 3F0h-3F5h and 3F7h, its two
 // drives (drives.h's numbers, -1 none), its data by dma's channel 2; and
 // whether drive u has a disk.
-struct I8257State;
 void pc_fdc_init(const int drive[PC_FLOPPIES], struct I8257State *dma);
 uint8_t pc_fdc_read(unsigned port);
 void pc_fdc_write(unsigned port, uint8_t value);
 void pc_fdc_poll(void);
 bool pc_fdc_disk(unsigned u);
+
+#ifdef DVT_TESTING
+// A port, as the guest reaches it.
+uint8_t pc_in(int port);
+void pc_out(int port, uint8_t value);
+#endif
 
 // The IDE drives as block devices (pc_disk.c).
 struct BlockDevice;

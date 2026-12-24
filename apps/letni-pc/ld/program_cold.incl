@@ -17,8 +17,23 @@
    core 0's, from the main loop. */
 *libdvt_pc.a:pc_isa.c.o(.text* .rodata*)
 *libdvt_pc.a:pc_fdc.c.o(.text* .rodata*)
+*libdvt_pc.a:pc_sb16.c.o(.text* .rodata*)
+*libdvt_pc.a:pc_opl.c.o(.text* .rodata*)
+*libdvt_pc.a:pc_speaker.c.o(.text* .rodata*)
 *libdvt_pc.a:pc_fat12.c.o(.text* .rodata*)
 *libdvt_tiny386.a:i8257.c.o(.text* .rodata*)
+
+/* Room for the sound (bd adn.6): what the disks, the keyboard's controller
+   and the timer do now and then, not their data ports, interrupts and
+   steps; starting and stopping the audio. */
+*libdvt_tiny386.a:ide.c.o(.text.ide_sector* .text.ide_attach* .text.ide_fill* .text.ide_ioport_write .text.ide_cmd_write .text.ide_atapi* .text.ide_allocate .text.ide_identify* .text.ide_reset_all)
+*libdvt_tiny386.a:i8042.c.o(.text.ps2_* .text.kbd_write* .text.i8042_init .rodata*)
+*libdvt_tiny386.a:i8254.c.o(.text.i8254_ioport_write .text.i8254_ioport_read .text.i8254_init)
+*libdvt_pc.a:pc.c.o(.text.machine_reset .text.pc_init .text.pc_mouse)
+*libdvt_pc.a:pc_cmos.c.o(.text* .rodata*)
+*libdvt_pc.a:pc_fwcfg.c.o(.text* .rodata*)
+*libdvt_pc.a:pc_keys.c.o(.text* .rodata*)
+*libdvt_platform.a:audio.c.o(.text.start .text.stop .text.audio_set_fitted .text.bell_init)
 
 /* Its mouse, as keyview's: from inside TinyUSB's tuh_task, itself in flash. */
 *libdvt_input.a:hidmouse.c.o(.text* .rodata*)

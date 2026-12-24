@@ -5,7 +5,7 @@ An AT-class PC on the boards with PSRAM: a 386 (no FPU) with about 7.7 MB of
 memory, a VGA (text, CGA, EGA and VGA graphics) on the DVI output, a USB
 keyboard and mouse as its PS/2 ones, and images on the SD card as its floppy
 (A:, B:) and hard disks (C:, D:). It runs FreeDOS and other DOSes; Windows 3.11 starts too, slowly. It is
-early work: no sound, FPU or serial and parallel ports yet, and
+early work: no FPU or serial and parallel ports yet, and
 split screens and smooth scrolling are not drawn.
 
 It is a firmware of its own: flashed, it replaces the terminal (or the
@@ -56,7 +56,11 @@ USB keyboard.
    Machine tab has the mouse's speed, what the PC boots from, reset and cold
    boot.
 
-5. The mouse: DOS needs a driver, as CTMOUSE on FreeDOS's disk; in Windows
+5. Sound, on the Frankless's DAC: the PC speaker and a Sound Blaster 16 (220h,
+   IRQ 5, DMA 1 and 5) with AdLib FM; set-up's Machine tab picks the card.
+   For programs that ask: SET BLASTER=A220 I5 D1 H5 T6
+
+6. The mouse: DOS needs a driver, as CTMOUSE on FreeDOS's disk; in Windows
    choose "Microsoft, or IBM PS/2".
 
 Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from
