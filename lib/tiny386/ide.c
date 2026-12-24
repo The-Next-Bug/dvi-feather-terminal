@@ -588,6 +588,7 @@ static void ide_sector_read(IDEState *s)
     printf("read sector=%" PRId64 " count=%d\n", sector_num, n);
 #endif
     s->io_nb_sectors = n;
+    s->bs->wanted = s->nsector ? s->nsector : 256; /* letni-pc */
     ret = s->bs->read_async(s->bs, sector_num, s->io_buffer, n, 
                             ide_sector_read_cb, s);
     if (ret < 0) {

@@ -75,29 +75,30 @@ uint32_t drives_sectors(unsigned d) {
 	return d < DRIVES && drives_table[d].format && drives_table[d].geometry ? drives_table[d].sectors : 0;
 }
 
-// Where sector lba of drive d is, as seek.
-static uint8_t seek_lba(unsigned d, uint32_t lba, uint32_t *pos) {
+// Where sector lba of drive d is, as seek, with count of them there.
+static uint8_t seek_lba(unsigned d, uint32_t lba, unsigned count, uint32_t *pos) {
 	if (d >= DRIVES) {
 		return DRIVES_ST_DRIVE;
 	}
 	if (!drives_table[d].format) {
 		return DRIVES_ST_NO_DISK;
 	}
-	if (!drives_table[d].geometry || lba >= drives_table[d].sectors) {
+	if (!drives_table[d].geometry || lba >= drives_table[d].sectors ||
+		count > drives_table[d].sectors - lba) {
 		return DRIVES_ST_SECTOR;
 	}
 	*pos = lba * drives_table[d].geometry->sector_size;
 	return DRIVES_ST_OK;
 }
 
-uint8_t drives_read_lba(unsigned d, uint32_t lba, uint8_t *buf) {
+uint8_t drives_read_lba(unsigned d, uint32_t lba, unsigned count, uint8_t *buf) {
 	uint32_t pos;
-	uint8_t st = seek_lba(d, lba, &pos);
+	uint8_t st = seek_lba(d, lba, count, &pos);
 	if (st != DRIVES_ST_OK) {
 		return st;
 	}
 	drive_t *v = &drives_table[d];
-	unsigned size = v->geometry->sector_size;
+	const unsigned size = v->geometry->sector_size * count;
 	st = start(d, pos);
 	if (st != DRIVES_ST_OK) {
 		return st;
@@ -110,14 +111,14 @@ uint8_t drives_read_lba(unsigned d, uint32_t lba, uint8_t *buf) {
 	return f_read(&v->file, buf, size, &n) == FR_OK && n == size ? DRIVES_ST_OK : DRIVES_ST_READ;
 }
 
-uint8_t drives_write_lba(unsigned d, uint32_t lba, const uint8_t *buf) {
+uint8_t drives_write_lba(unsigned d, uint32_t lba, unsigned count, const uint8_t *buf) {
 	uint32_t pos;
-	uint8_t st = seek_lba(d, lba, &pos);
+	uint8_t st = seek_lba(d, lba, count, &pos);
 	if (st != DRIVES_ST_OK) {
 		return st;
 	}
 	drive_t *v = &drives_table[d];
-	unsigned size = v->geometry->sector_size;
+	const unsigned size = v->geometry->sector_size * count;
 	st = start(d, pos);
 	if (st != DRIVES_ST_OK) {
 		return st;

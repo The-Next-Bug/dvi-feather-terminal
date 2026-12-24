@@ -30,7 +30,8 @@ changes, each marked `letni-pc` where it is:
   does not).
 - `ide.c`, `ide.h`: the file, ESP32 SD card and CISO backends, CD changing
   and the PIIX3 PCI function are gone; `BlockDevice` is in `ide.h`, and the
-  machine attaches its own with `ide_attach_bs` and `ide_attach_cd_bs`.
+  machine attaches its own with `ide_attach_bs` and `ide_attach_cd_bs`;
+  its `wanted` tells it how much more the command will read (bd adn.24).
 - `vga.c`, `vga.h`: only the guest's half is kept (registers, the planes
   and every way the CPU reaches them, the retraces): the frame drawing,
   scaling, VBE (Bochs' interface), the PCI function, the text hooks, the

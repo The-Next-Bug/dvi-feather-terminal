@@ -42,6 +42,9 @@ struct BlockDevice {
     int (*write_async)(BlockDevice *bs,
                        uint64_t sector_num, const uint8_t *buf, int n,
                        BlockDeviceCompletionFunc *cb, void *opaque);
+    /* letni-pc: the sectors the guest's command still wants, from
+       sector_num on, set before each read_async: how far to read ahead. */
+    int wanted;
     void *opaque;
 };
 

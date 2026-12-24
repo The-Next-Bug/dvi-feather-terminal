@@ -254,10 +254,12 @@ uint8_t drives_write_sector(unsigned drive, unsigned track, unsigned side, unsig
 
 // A flat image's sectors by number from 0, sector_size bytes each (bd
 // adn.4): the PC's disks, whose images have any size. drives_sectors: how
-// many the mounted image has (0: nothing mounted, or a DMK).
+// many the mounted image has (0: nothing mounted, or a DMK). count of them
+// in one go, all there or none done: the card reads a run much faster than
+// its sectors one by one (bd adn.24).
 uint32_t drives_sectors(unsigned drive);
-uint8_t drives_read_lba(unsigned drive, uint32_t lba, uint8_t *buf);
-uint8_t drives_write_lba(unsigned drive, uint32_t lba, const uint8_t *buf);
+uint8_t drives_read_lba(unsigned drive, uint32_t lba, unsigned count, uint8_t *buf);
+uint8_t drives_write_lba(unsigned drive, uint32_t lba, unsigned count, const uint8_t *buf);
 
 // The DMK on drive, false without one. A track's table at its start is
 // DRIVES_DMK_TABLE bytes: for each of its sectors, in order, where its ID

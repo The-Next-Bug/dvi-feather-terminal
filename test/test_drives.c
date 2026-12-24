@@ -334,12 +334,21 @@ static void test_any_size(void) {
 	CHECK_EQ(drives_format_fit(10000000), 1); // never offered for a RAM disk
 	uint8_t buf[512], back[512];
 	fill(buf, sizeof buf, 3);
-	CHECK_EQ(drives_write_lba(1, 2999, buf), DRIVES_ST_OK);
-	CHECK_EQ(drives_write_lba(1, 3000, buf), DRIVES_ST_SECTOR);
-	CHECK_EQ(drives_read_lba(1, 3000, back), DRIVES_ST_SECTOR);
-	CHECK_EQ(drives_read_lba(0, 0, back), DRIVES_ST_NO_DISK);
+	CHECK_EQ(drives_write_lba(1, 2999, 1, buf), DRIVES_ST_OK);
+	CHECK_EQ(drives_write_lba(1, 3000, 1, buf), DRIVES_ST_SECTOR);
+	CHECK_EQ(drives_read_lba(1, 3000, 1, back), DRIVES_ST_SECTOR);
+	CHECK_EQ(drives_read_lba(0, 0, 1, back), DRIVES_ST_NO_DISK);
 	memset(back, 0, sizeof back);
-	CHECK_EQ(drives_read_lba(1, 2999, back), DRIVES_ST_OK);
+	CHECK_EQ(drives_read_lba(1, 2999, 1, back), DRIVES_ST_OK);
+	CHECK(memcmp(buf, back, sizeof buf) == 0);
+	uint8_t run[3 * 512], run_back[4 * 512];
+	fill(run, sizeof run, 9);
+	CHECK_EQ(drives_write_lba(1, 2996, 3, run), DRIVES_ST_OK);
+	CHECK_EQ(drives_read_lba(1, 2996, 4, run_back), DRIVES_ST_OK);
+	CHECK(memcmp(run, run_back, sizeof run) == 0 && memcmp(buf, run_back + sizeof run, sizeof buf) == 0);
+	CHECK_EQ(drives_write_lba(1, 2998, 3, run), DRIVES_ST_SECTOR); // past the end: nothing of it
+	CHECK_EQ(drives_read_lba(1, 2997, 4, run_back), DRIVES_ST_SECTOR);
+	CHECK_EQ(drives_read_lba(1, 2999, 1, back), DRIVES_ST_OK);
 	CHECK(memcmp(buf, back, sizeof buf) == 0);
 	drives_unmount_all();
 	FIL f;
