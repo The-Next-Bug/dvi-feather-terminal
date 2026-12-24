@@ -193,6 +193,8 @@ bool drives_normalize(const char *in, char out[DRIVES_NAME_MAX + 1]) {
 }
 
 #define ROUGH 0x100000u // what is written of a new drives_geometry_t.rough
+#define CLUSTERS 0x400000u // its clusters: so many bytes of them between two calls of progress
+#define WRITTEN 256u // a byte written takes as long as those of about this many
 
 // Map the clusters of drive d's file for fast seeks, if they fit.
 static void map_clusters(unsigned d) {
@@ -324,9 +326,18 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	}
 	bool ok = true;
 	const uint32_t size = g->rough && g->size > ROUGH ? ROUGH : g->size;
-	if (size < g->size) { // its clusters, all at once
-		ok = f_lseek(&work, g->size) == FR_OK && f_tell(&work) == g->size && f_lseek(&work, 0) == FR_OK;
+	// Its clusters first, a piece at a time: seconds for 2 GB. The progress
+	// then counts both, in KB.
+	const uint32_t clusters = size < g->size ? g->size / 1024 : 0;
+	const uint32_t total = clusters + (clusters ? size / 1024 * WRITTEN : size);
+	for (uint32_t at = 0; ok && clusters && at < g->size;) {
+		at = g->size - at > CLUSTERS ? at + CLUSTERS : g->size;
+		ok = f_lseek(&work, at) == FR_OK && f_tell(&work) == at;
+		if (progress) {
+			progress(ctx, at / 1024, total);
+		}
 	}
+	ok = ok && f_lseek(&work, 0) == FR_OK;
 	for (uint32_t done = 0; ok && done < size;) {
 		UINT n = size - done < buf_size ? (UINT)(size - done) : (UINT)buf_size, written;
 		if (config->fresh) {
@@ -341,7 +352,7 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 			memset(buf, 0, DRIVES_DMK_HEADER);
 		}
 		if (progress) {
-			progress(ctx, done, size);
+			progress(ctx, clusters ? clusters + done / 1024 * WRITTEN : done, total);
 		}
 	}
 	ok = f_close(&work) == FR_OK && ok;

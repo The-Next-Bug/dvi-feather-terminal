@@ -83,7 +83,7 @@ typedef struct {
 	const char *card_pins;          // said when there is none
 	hwlist_fn hardware; // the board's rows on the start screen (NULL: none)
 	void (*show)(screen_t *s); // show the screen now, during long work
-	void (*busy)(void);        // called during long work (the hang check)
+	void (*busy)(void);        // called during long work: the hang check, the keyboards (usbkbd_poll)
 	void (*restart)(void);     // restart the board; does not return there
 	// Set-up's firmware update, as fwflow_platform_t's.
 	const firmware_id_t *firmware;

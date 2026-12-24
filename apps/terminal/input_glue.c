@@ -101,6 +101,11 @@ void keys_init(void) {
 	usbkbd_set_leds(vtkeys_leds(&vtkeys));
 }
 
+// No key held any more, as far as repeating goes.
+void keys_release(void) {
+	vtkeys.repeat_key = 0;
+}
+
 void keys_set_reset_key(void (*reset)(void *ctx)) {
 	vtkeys_set_reset_key(&vtkeys, reset);
 }

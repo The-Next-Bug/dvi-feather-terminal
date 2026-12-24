@@ -1471,6 +1471,21 @@ static unsigned disk_call(uint8_t ah, uint8_t count, uint32_t buffer, unsigned c
 
 // Set-up's new images: a floppy with DOS's file system, a hard disk of its
 // full size, blank where a partition table goes (bd adn.3.3).
+// How far a new image is: never back, never far at once, to the end.
+typedef struct {
+	unsigned calls, percent, most;
+	bool back;
+} steps_t;
+
+static void new_image_step(void *ctx, uint32_t done, uint32_t total) {
+	steps_t *s = ctx;
+	const unsigned percent = (unsigned)((uint64_t)done * 100 / total);
+	s->back |= percent < s->percent;
+	s->most = percent - s->percent > s->most ? percent - s->percent : s->most;
+	s->percent = percent;
+	++s->calls;
+}
+
 static void test_new_images(void) {
 	static const drives_geometry_t sizes[] = {
 		DRIVES_GEOMETRY("1.44 MB floppy", "", 80, 2, 18, 512, 1, true),
@@ -1484,7 +1499,10 @@ static void test_new_images(void) {
 	drives_init(&config);
 	make_floppy(&floppies[3], true, 0);
 	CHECK_EQ(drives_create("NEWA", 1, buf, sizeof buf, NULL, NULL), DRIVES_OK);
-	CHECK_EQ(drives_create("NEWC", 2, buf, sizeof buf, NULL, NULL), DRIVES_OK);
+	steps_t steps = {0};
+	CHECK_EQ(drives_create("NEWC", 2, buf, sizeof buf, new_image_step, &steps), DRIVES_OK);
+	CHECK(steps.calls >= 5 + 256 && !steps.back && steps.most <= 5); // its clusters 4 MB at a time, then 1 MB written
+	CHECK_EQ(steps.percent, 100);
 	CHECK_EQ(drives_mount(0, "NEWA"), DRIVES_OK);
 	uint8_t s[512];
 	bool same = true;

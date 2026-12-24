@@ -135,6 +135,9 @@ void setupflow_feed(const uint8_t *data, size_t len);
 // The SET-UP key: opens the frame, or is its Escape (with changes it asks),
 // the call window's (it closes), the demo's end. F11 in terminal mode: the
 // call window, while nothing is open. Both for the main loop to do.
+// Drop the bytes waiting: typed during long work.
+void setupflow_drop_keys(void);
+
 void setupflow_setup_key(void);
 void setupflow_dial_key(void);
 

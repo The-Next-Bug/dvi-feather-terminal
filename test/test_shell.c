@@ -18,6 +18,7 @@
 #include "shell.h"
 #include "test.h"
 #include "test_helpers.h"
+#include "w_storage.h"
 
 #define VOLUME_SECTORS (64u * 1024 * 1024 / 512)
 
@@ -91,8 +92,12 @@ static void show(screen_t *s) {
 	(void)s;
 	++shows;
 }
+static void (*in_busy)(void); // what the keyboards do meanwhile
 static void busy(void) {
 	++busy_calls;
+	if (in_busy) {
+		in_busy();
+	}
 }
 static bool anything_open(void) {
 	return drives_name(0) || drives_name(1) || drives_name(2) || diskcard_mounted() || diskcard_fs()->fs_type;
@@ -238,6 +243,7 @@ static const bios_widget_t the_widget = {
 };
 static const bios_widget_t *const widgets[] = {&the_widget, &bios_firmware_widget};
 static const bios_config_t setup = {.title = "the set-up", .widgets = widgets, .n = COUNT(widgets)};
+static const bios_config_t *current_setup = &setup; // start's
 static void bios_closed(void) {
 	++bios_closes;
 }
@@ -264,7 +270,7 @@ static void start(const shell_machine_t *m) {
 		.screen = &screen, .title = "the test",
 		.starts_now = "Any other key starts it now.", .countdown = "It starts in %u s.", .box_bg = 4,
 		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
-		.machine = m, .page = page, .bios = &setup, .bios_closed = bios_closed,
+		.machine = m, .page = page, .bios = current_setup, .bios_closed = bios_closed,
 		.logo = with_logo ? logo_show : NULL, .logo_end = with_logo ? logo_end : NULL,
 	};
 	clock_ms = 1000;
@@ -322,6 +328,12 @@ static void hold_escape(void) {
 	event(HIDKEYS_LEFT_CTRL + 2, false);
 	event(HIDKEYS_LEFT_CTRL, false);
 	mode = shell_poll();
+}
+
+static void screen_copy(char *out) {
+	for (unsigned i = 0; i < SCREEN_ROWS * 80; ++i) {
+		out[i] = (char)screen_glyph(&screen, i % 80, i / 80);
+	}
 }
 
 static bool shown(const char *want) {
@@ -608,6 +620,58 @@ static void test_machine_card(void) {
 	CHECK_EQ(resets, 1);
 }
 
+// Keys during the Storage tab's long work (bd fna): taken from the
+// keyboards, but dropped, and none repeats afterwards.
+static void keys_meanwhile(void) {
+	event(UP, true); // held on
+}
+
+static drives_installed_t slow_install(uint8_t *scratch, drives_step_t step, void *ctx) {
+	(void)scratch;
+	for (uint32_t i = 1; i <= 4; ++i) {
+		clock_ms += 1000;
+		step(ctx, "DOS", i, 4);
+	}
+	return (drives_installed_t){.written = 1};
+}
+
+static void test_keys_during_work(void) {
+	static const shell_machine_t slow = {.reset = reset, .disks = {.install = slow_install}};
+	static const bios_widget_t *const storage[] = {&bios_storage_widget};
+	static const bios_config_t with_storage = {.title = "the set-up", .widgets = storage, .n = 1};
+	make_card(true);
+	card_in = true;
+	current_setup = &with_storage;
+	start(&slow);
+	key(RETURN);
+	hold_escape();
+	key(0x4d); // End: The card
+	key(RETURN);
+	CHECK(shown("Install the built-in disks"));
+	key(DOWN);
+	key(UP);
+	if (!shown("SD card")) {
+		CHECK(!"the card's pane");
+	}
+	in_busy = keys_meanwhile;
+	event(RETURN, true); // Install, its key let go only after
+	mode = shell_poll();
+	in_busy = NULL;
+	CHECK(busy_calls >= 4);
+	CHECK(shown("Installed"));
+	char before[SCREEN_ROWS * 80], after[SCREEN_ROWS * 80];
+	screen_copy(before);
+	for (unsigned i = 0; i < 50; ++i) {
+		clock_ms += 100;
+		mode = shell_poll();
+	}
+	screen_copy(after);
+	CHECK(memcmp(before, after, sizeof before) == 0);
+	event(UP, false);
+	event(RETURN, false);
+	current_setup = &setup;
+}
+
 // Set-up's update: the machine's disks stay open unless it is installed.
 static void test_machine_update(void) {
 	make_card(true);
@@ -867,6 +931,7 @@ int main(void) {
 	RUN(test_hot_keys);
 	RUN(test_page);
 	RUN(test_machine_card);
+	RUN(test_keys_during_work);
 	RUN(test_machine_update);
 	RUN(test_start_update);
 	RUN(test_start_hardware);

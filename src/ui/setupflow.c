@@ -304,6 +304,10 @@ void setupflow_feed(const uint8_t *data, size_t len) {
 	}
 }
 
+void setupflow_drop_keys(void) {
+	setupflow.bios_tail = setupflow.bios_head;
+}
+
 void setupflow_setup_key(void) {
 	if (!setupflow.active) {
 		setupflow.request = SETUPFLOW_OPEN;
