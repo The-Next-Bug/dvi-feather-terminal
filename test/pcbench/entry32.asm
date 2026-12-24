@@ -71,6 +71,7 @@ _start32:
 %define TO 0x180000
 %define WORDS 0x10000 ; 256 KB
 %define TIMES 128
+%define PIECE 0x100 ; words a REP: an emulator may take no interrupt inside one
 memory:
 	mov dword [screen], 0xb8000 + 160 * 8
 	mov al, 0xb5
@@ -81,8 +82,11 @@ memory:
 .fill:
 	mov eax, ebp
 	mov edi, FROM
-	mov ecx, WORDS
+.piece:
+	mov ecx, PIECE
 	rep stosd
+	cmp edi, FROM + WORDS * 4
+	jb .piece
 	dec ebp
 	jnz .fill
 	call stop
@@ -100,8 +104,11 @@ memory:
 .copy:
 	mov esi, FROM
 	mov edi, TO
-	mov ecx, WORDS
+.part:
+	mov ecx, PIECE
 	rep movsd
+	cmp edi, TO + WORDS * 4
+	jb .part
 	dec ebp
 	jnz .copy
 	call stop

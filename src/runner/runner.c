@@ -135,6 +135,13 @@ runner_state_t runner_run(runner_t *r, uint32_t max_us) {
 			}
 		}
 		advance(r, done);
+		if (!r->khz) {
+			// The time the CPU ran for, however long: its devices have seen
+			// it (runner_time). Left to the next call, RUNNER_LAG_NS would take
+			// it back, and a timer that has counted it stand still (bd
+			// adn.30.3: letni-pc's clock after a long REP or a slow disk).
+			r->time_ns = wall_time(r);
+		}
 		if (state == RUNNER_CPU_STOPPED) {
 			return RUNNER_STOPPED;
 		}

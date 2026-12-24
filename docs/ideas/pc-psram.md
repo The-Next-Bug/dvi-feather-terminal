@@ -12,8 +12,8 @@ through a small SRAM buffer to the HSTX?
 
 ## In short
 
-- **The guest's RAM stays cached.** Around the cache everything is probably
-  slower; a one-line build checks it.
+- **The guest's RAM stays cached.** Around the cache the 386 is 1.7 times
+  slower (measured, below).
 - **The VGA's 256 KB can probably move to the PSRAM, around the cache,**
   staged by DMA. That frees about 235 KB of SRAM (*est.*).
 - **A finished RGB565 picture cannot be there:** too much bandwidth.
@@ -67,6 +67,19 @@ writes about three times as fast uncached, but it mixes the views:
 
 The host tests could not see any of these.
 
+**Measured on the frankless (user, 2026-12-24, v0.24.0-6-g64f6a11):** around the
+cache is 1.7 times slower, so the guest's RAM stays cached.
+
+| BENCH, ticks | Cached | Around the cache |
+|---|---|---|
+| 16-bit real mode | 259 | 430 |
+| 32-bit protected mode | 220 | 377 |
+
+The status line had 99% hits of 65.0 million accesses a second cached. (Its
+100% of 64.9 million in the other build was not read during BENCH: accesses
+around the cache count as misses.) The memory test's ticks of that build
+mean nothing: the machine's clock went back after a long REP (fixed since).
+
 ## The picture
 
 What each choice needs at 60 Hz:
@@ -92,6 +105,41 @@ composes from the ring as it does from the planes now.
   guest's picture freezes or blanks.
 - **The rule** "core 1 never touches the PSRAM" stays for core 1, but a DMA
   channel would read it for the video. Not decided yet (user).
+
+### Keeping the two views apart
+
+The guest's RAM stays cached and the VGA's memory would not be, in the same
+chip, and the hardware keeps nothing in step. A mistake shows as stale or
+wrong pixels, now and then, on the board only. The rules (user, 2026-12-24):
+
+1. **One pointer.** The VGA's memory is only ever reached at its uncached
+   address: `pc_config_t.vram` gets it once, as the trial's RAM did, and vga.c,
+   pc_vga.c, a clear at start and any copy of it use that. No code keeps the
+   cached address.
+2. **Clean before the first use.** What the cache still holds of the region
+   (PSRAM tests, `extram_clear`) is written out and dropped once, before the
+   first uncached write; a dirty line evicted later would overwrite pixels.
+3. **Whole lines.** The region begins and ends on an 8-byte line (take it in
+   4 KB): a cached neighbor in a shared line, written back, would take
+   the pixels beside it back in time.
+4. **No whole-cache maintenance that writes.** After 2 no line of the region is
+   ever in the cache, so cleaning all (the SDK around a flash erase or
+   program) is harmless. An invalidate without a clean is not: it loses the
+   guest's RAM.
+5. **Order.** The CPU's write buffer: a barrier (`__dmb`) after the guest's
+   writes and before a DMA of the same bytes is started, where it matters
+   (a page flip); a line read a moment too early only shows a frame late.
+6. **What was read ahead.** The ring's lines, and the XIP streamer's FIFO, are
+   copies too: both are dropped when the mode, the start address or the
+   memory's owner changes, or the old picture's bytes come out first.
+7. **Flash.** Before an erase or program the DMA stops and the stream is
+   drained; it starts again only after the PSRAM's window is back.
+8. **Set-up's text** lies in the VGA's memory now (bd adn.30.11), which core 1
+   reads: it needs SRAM of its own again then, some 20 KB.
+
+To catch a mistake: the MPU can forbid the region's cached addresses to core 0,
+so a stray access is a crash report with its address, not a stale pixel. In the
+trial builds at least.
 
 ### Fonts
 

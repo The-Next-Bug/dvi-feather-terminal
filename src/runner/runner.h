@@ -16,7 +16,8 @@
 // Where the machine falls behind (a slow disk, a speed the host cannot
 // reach, not being run at all: SET-UP open), it catches up RUNNER_LAG_NS at
 // most; the rest is dropped, so the machine's time stands still rather than
-// race afterwards.
+// race afterwards. Free running, time the CPU itself ran for always
+// counts, however long one run took: its devices have seen it.
 //
 // Events (a timer interrupt, a timer chip's output) are called between
 // instructions once the machine's time reaches them: at a set speed on the
