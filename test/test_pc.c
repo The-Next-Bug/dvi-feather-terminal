@@ -1950,6 +1950,44 @@ static void test_sb16(void) {
 	end_sound();
 }
 
+// What a program finds at 330h: an MPU-401 that answers.
+static bool finds_mpu(void) {
+	if (pc_in(0x331) & 0x40) { // takes no command
+		return false;
+	}
+	out(0x331, 0xff);
+	return !(pc_in(0x331) & 0x80) && pc_in(0x330) == 0xfe;
+}
+
+// The MIDI port: its answers in the status and once each, none to what it
+// does not know nor to MIDI; and no interrupt, so the samples' keep coming.
+static void test_mpu401(void) {
+	start_sound();
+	dsp_reset();
+	count_irqs();
+	CHECK_EQ(pc_in(0x331) & 0xc0, 0x80); // nothing waits, a byte can go
+	CHECK(finds_mpu());
+	CHECK_EQ(pc_in(0x331) & 0xc0, 0x80);
+	out(0x331, 0x3f); // UART mode
+	CHECK_EQ(pc_in(0x331) & 0xc0, 0);
+	CHECK_EQ(pc_in(0x330), 0xfe);
+	static const uint8_t note[] = {0x90, 0x3c, 0x7f, 0xff};
+	for (unsigned i = 0; i < sizeof note; ++i) {
+		out(0x330, note[i]);
+		CHECK_EQ(pc_in(0x331) & 0xc0, 0x80);
+	}
+	out(0x331, 0xd0);
+	CHECK_EQ(pc_in(0x331) & 0x80, 0x80);
+	out(0x331, 0xff); // out of UART mode, its answer left there
+	listen(20);
+	CHECK_EQ(ram16(0x4f0), 0);
+	CHECK_EQ(mixer_reg(0x82), 0);
+	dsp(0xf2);
+	listen(20);
+	CHECK_EQ(ram16(0x4f0), 1);
+	end_sound();
+}
+
 static fm_t fm;
 static uint16_t fm_left, fm_right;
 
@@ -2081,6 +2119,7 @@ static void test_sound_cards(void) {
 		CHECK_EQ(finds_opl(0x220), cards[i].sb);
 		CHECK_EQ(finds_opl(0x228), cards[i].sb);
 		CHECK_EQ(finds_sb(), cards[i].sb);
+		CHECK_EQ(finds_mpu(), cards[i].sb);
 	}
 	pc_sound_card = PC_SOUND_SB16;
 	end_sound();
@@ -2324,6 +2363,7 @@ int main(void) {
 	RUN(test_dos);
 	RUN(test_speaker);
 	RUN(test_sb16);
+	RUN(test_mpu401);
 	RUN(test_adlib);
 	RUN(test_sound_cards);
 	RUN(test_new_images);

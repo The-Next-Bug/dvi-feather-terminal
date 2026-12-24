@@ -7,8 +7,12 @@
 // or without a DAC on the board. Each sample is a level from its time on
 // (pc_sound.c).
 //
+// And its MIDI port, an MPU-401 at 330h that only knows reset and UART mode,
+// as the card's: nothing is connected, so what is sent is dropped. It is
+// there for the programs that check for it (Creative's DIAGNOSE, bd adn.6.5).
+//
 // Not there: recording (it gives silence), ADPCM (played as silence, its
-// interrupts in time), MIDI, the ASP, other IRQs and DMA channels.
+// interrupts in time), MIDI out, the ASP, other IRQs and DMA channels.
 // Cold code: some tens of instructions a sample.
 
 #include <string.h>
@@ -22,6 +26,9 @@
 #define IRQ_16 2
 #define LATE_NS 20000000u // samples due longer ago are dropped (set-up was open)
 #define NEVER UINT64_MAX
+#define MIDI_RESET 0xff // the MPU-401's commands and its answer
+#define MIDI_UART 0x3f
+#define MIDI_ACK 0xfe
 
 static struct {
 	I8257State *dma[2];
@@ -44,6 +51,7 @@ static struct {
 	uint8_t irqs;
 	uint8_t index, mixer[0x48];
 	uint16_t gain[2]; // of 256
+	bool midi_ack;    // the MPU-401's FEh waits at 330h
 } sb;
 
 // 2 dB a step, of 256.
@@ -475,6 +483,24 @@ void pc_sb16_write(unsigned port, uint8_t value) {
 		break;
 	default:
 		break;
+	}
+}
+
+// The MPU-401: 330h its data, 331h its status (read: bit 7 clear while a byte
+// waits, bit 6 clear as it takes one) and commands. Its answers raise no
+// interrupt: programs read them from the status, and one left waiting would
+// hold the IRQ the samples need.
+uint8_t pc_mpu_read(unsigned port) {
+	if (port & 1) {
+		return sb.midi_ack ? 0x3f : 0xbf;
+	}
+	sb.midi_ack = false;
+	return MIDI_ACK;
+}
+
+void pc_mpu_write(unsigned port, uint8_t value) {
+	if (port & 1 && (value == MIDI_RESET || value == MIDI_UART)) {
+		sb.midi_ack = true;
 	}
 }
 

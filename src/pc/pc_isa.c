@@ -41,6 +41,10 @@ static bool is_sb(unsigned port) {
 	return card == PC_SOUND_SB16 && port >= 0x224 && port <= 0x22f && (port & 14) != 8;
 }
 
+static bool is_mpu(unsigned port) {
+	return card == PC_SOUND_SB16 && (port & ~1u) == 0x330;
+}
+
 // The FM: 388h, and on the Sound Blaster 220h and 228h too.
 static bool is_opl(unsigned port) {
 	return (card != PC_SOUND_NONE && (port & ~1u) == 0x388) || (card == PC_SOUND_SB16 && (port & ~9u) == 0x220);
@@ -52,6 +56,9 @@ uint8_t pc_isa_read(unsigned port) {
 	}
 	if (is_sb(port)) {
 		return pc_sb16_read(port);
+	}
+	if (is_mpu(port)) {
+		return pc_mpu_read(port);
 	}
 	if (is_fdc(port)) {
 		return pc_fdc_read(port);
@@ -70,6 +77,8 @@ void pc_isa_write(unsigned port, uint8_t value) {
 		pc_opl_write(port, value);
 	} else if (is_sb(port)) {
 		pc_sb16_write(port, value);
+	} else if (is_mpu(port)) {
+		pc_mpu_write(port, value);
 	} else if (is_fdc(port)) {
 		pc_fdc_write(port, value);
 	} else if (is_dma(port)) {

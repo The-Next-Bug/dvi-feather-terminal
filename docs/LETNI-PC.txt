@@ -59,7 +59,7 @@ USB keyboard.
 
 5. Sound, on the Frankless's DAC: the PC speaker and a Sound Blaster 16 (220h,
    IRQ 5, DMA 1 and 5) with AdLib FM; set-up's Machine tab picks the card.
-   For programs that ask: SET BLASTER=A220 I5 D1 H5 T6
+   For programs that ask: SET BLASTER=A220 I5 D1 H5 P330 T6
 
 6. The mouse: DOS needs a driver, as CTMOUSE on FreeDOS's disk; in Windows
    choose "Microsoft, or IBM PS/2".

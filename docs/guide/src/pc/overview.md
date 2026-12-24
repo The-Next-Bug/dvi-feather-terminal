@@ -112,7 +112,7 @@ Frankless has one. The others run the same programs, unheard.
 
 | Sound card | What programs find |
 |---|---|
-| `Sound Blaster 16` | At 220h, IRQ 5, DMA 1 (8 bits) and 5 (16 bits): samples up to 48 kHz, mono and stereo; its mixer; FM as the AdLib's |
+| `Sound Blaster 16` | At 220h, IRQ 5, DMA 1 (8 bits) and 5 (16 bits): samples up to 48 kHz, mono and stereo; its mixer; FM as the AdLib's; its MIDI port (MPU-401) at 330h, with nothing connected |
 | `AdLib` | FM music at 388h (an OPL2: nine voices, or six and drums) |
 | `none` | The speaker only |
 
@@ -120,7 +120,7 @@ DOS programs that ask want those numbers, or read them from a line in
 `AUTOEXEC.BAT` (`FDAUTO.BAT` in FreeDOS):
 
 ```
-SET BLASTER=A220 I5 D1 H5 T6
+SET BLASTER=A220 I5 D1 H5 P330 T6
 ```
 
 No driver is needed in DOS. Windows 3.1 has one for the older Sound Blasters,
@@ -129,12 +129,13 @@ with FM (`Creative Labs Sound Blaster 1.5`: port 220, interrupt 5).
 Creative's own drivers for the Sound Blaster 16 and AWE work too: the basic set,
 `SBBASIC.EXE`, from [Phil's Computer
 Lab](https://www.philscomputerlab.com/creative-labs-drivers.html). Its
-`DIAGNOSE` does not pass: it wants the card's MIDI port, an MPU-401, which is
-not there yet.
+`DIAGNOSE` finds everything at the numbers above, which it offers itself
+(MIDI port 330H, IRQ 5, DMA channels 1 and 5).
 
 Not there: recording (programs get silence), compressed (ADPCM) samples,
-the MPU-401 and General MIDI, the 16's OPL3 (stereo FM; programs find an
-OPL2).
+General MIDI (what is sent to the MIDI port is dropped, so pick AdLib or
+Sound Blaster for a game's music), the 16's OPL3 (stereo FM; programs find
+an OPL2).
 
 The FM is made by core 1, between the lines of the picture.
 

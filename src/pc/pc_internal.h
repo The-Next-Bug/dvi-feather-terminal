@@ -77,6 +77,9 @@ void pc_sb16_init(struct I8257State *dma8, struct I8257State *dma16);
 uint8_t pc_sb16_read(unsigned port);
 void pc_sb16_write(unsigned port, uint8_t value);
 void pc_sb16_poll(void);
+// Its MIDI port, 330h and 331h.
+uint8_t pc_mpu_read(unsigned port);
+void pc_mpu_write(unsigned port, uint8_t value);
 
 // The sound's levels (pc_sound.c) from the machine's time t (ns) on: the
 // speaker's (0, 1 or 2 halves) and the sound card's (int16_t's range); and
