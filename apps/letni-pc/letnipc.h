@@ -17,6 +17,7 @@
 #include "gfx.h"
 #include "hidkeys.h"
 #include "hidmouse.h"
+#include "keyroute.h"
 #include "shell.h"
 
 #define LETNIPC_ROM_BASE 0xc0000u // the ROM space: C0000h-FFFFFh
@@ -27,6 +28,9 @@
 extern const drives_config_t letnipc_disks;   // for drives_init
 extern const shell_machine_t letnipc_machine; // for shell_config_t
 extern const bios_config_t letnipc_bios;      // its set-up
+// What opens set-up while the PC runs: Ctrl+Alt+F12, at once, and F12 is
+// kept from the PC (bd adn.12: Ctrl+Alt+Del is DOS's own restart).
+extern const keyroute_escape_t letnipc_escape;
 
 // Its own settings, on set-up's Machine tab: the settings store's X86
 // section. Keys are never reused.

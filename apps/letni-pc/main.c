@@ -123,6 +123,7 @@ static shell_config_t shell = {
 	.starts_now = "Any other key starts the machine now.",
 	.countdown = "The machine starts in %u s.",
 	.guest_key = letnipc_key,
+	.escape = &letnipc_escape,
 	.guest_start = machine_start,
 	.cover = machine_cover,
 	.uncover = machine_uncover,

@@ -406,7 +406,7 @@ static void guest_open(bool look) {
 		(m->cold_boot ? m->cold_boot : m->reset)();
 		return;
 	}
-	keyroute_escape_t escape = KEYROUTE_ESCAPE_DEFAULT;
+	keyroute_escape_t escape = cfg->escape ? *cfg->escape : KEYROUTE_ESCAPE_DEFAULT;
 	keyroute_set_escape(&route, &escape, on_escape, NULL);
 	started = true;
 	cfg->guest_start();

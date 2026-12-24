@@ -54,6 +54,8 @@ const drives_config_t letnipc_disks = {
 	.slots = slots,
 };
 
+const keyroute_escape_t letnipc_escape = {KEYROUTE_USAGE_F12, HIDKEYS_MOD_CTRL | HIDKEYS_MOD_ALT, 0, false};
+
 // ---- the machine
 
 static pc_config_t config;

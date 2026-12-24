@@ -50,8 +50,8 @@ USB keyboard.
    firmware. The same tab picks the image for C:, if it is not FREEDOS.
    Esc leaves set-up and the PC starts.
 
-4. Ctrl+Alt+Del held for 2 seconds opens set-up while the PC runs (which
-   sees the keys too: DOS restarts). Its Machine tab has the mouse's speed,
+4. Ctrl+Alt+F12 opens set-up while the PC runs, which stands still until it
+   closes. Ctrl+Alt+Del is the PC's own: DOS restarts. Set-up's Machine tab has the mouse's speed,
    reset and cold boot.
 
 5. The mouse: DOS needs a driver, as CTMOUSE on FreeDOS's disk; in Windows

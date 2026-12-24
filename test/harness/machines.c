@@ -227,6 +227,7 @@ static const harness_machine_t letnipc = {
 	.video = pc_picture,
 	.run = letnipc_run,
 	.key = letnipc_key,
+	.escape = &letnipc_escape,
 	.character = pc_char,
 	.cols = 80,
 	.rows = 25,

@@ -129,9 +129,11 @@ PC and use that as C:.
 
 Set-up's Storage tab gives C: another image and picks other ROM files.
 Its Machine tab has the [mouse's speed](#the-mouse), and resets the machine
-or boots it cold. Hold
-Ctrl+Alt+Del for 2 seconds to open set-up. The PC sees the keys too, as it
-does a short press: DOS restarts once set-up closes.
+or boots it cold.
+
+**Ctrl+Alt+F12** opens set-up while the PC runs. The PC does not see the
+F12, stands still while set-up is open and goes on where it was.
+**Ctrl+Alt+Del** is the PC's own, as on any: DOS restarts.
 
 ## Status line
 
