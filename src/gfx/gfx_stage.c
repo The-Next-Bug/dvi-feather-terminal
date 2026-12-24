@@ -69,14 +69,19 @@ static gfx_stage_slot_t *slot(gfx_stage_t *s, unsigned i) {
 	return &s->slots[(s->first + i) % GFX_STAGE_SLOTS];
 }
 
+// Only the newest slot can be unfinished.
+static void count_ready(gfx_stage_t *s) {
+	s->ready = s->count && !slot(s, s->count - 1u)->ready ? s->count - 1u : s->count;
+}
+
 void gfx_stage_pump(gfx_stage_t *s, const gfx_vga_t *g) {
 	if (s->busy()) {
 		return;
 	}
-	// Only the newest slot can be unfinished.
 	gfx_stage_slot_t *k = s->count ? slot(s, s->count - 1u) : NULL;
 	if (k && k->done == k->run.n) {
 		k->ready = true;
+		count_ready(s);
 		k = NULL;
 	}
 	if (!k) {
@@ -127,6 +132,7 @@ const uint32_t *gfx_stage_line(gfx_stage_t *s, const gfx_vga_t *g, unsigned y, g
 		s->first = (s->first + 1u) % GFX_STAGE_SLOTS;
 		--s->count;
 	}
+	count_ready(s);
 	gfx_stage_slot_t *k = slot(s, 0);
 	if (!s->count || !same_run(&k->run, run)) {
 		++s->missed;
@@ -138,12 +144,8 @@ const uint32_t *gfx_stage_line(gfx_stage_t *s, const gfx_vga_t *g, unsigned y, g
 		s->least = 0;
 		return NULL;
 	}
-	unsigned ready = 0;
-	while (ready < s->count && slot(s, ready)->ready) {
-		++ready;
-	}
-	if (ready < s->least) {
-		s->least = ready;
+	if (s->ready < s->least) {
+		s->least = s->ready;
 	}
 	return k->words;
 }

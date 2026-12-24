@@ -11,8 +11,11 @@
 #include "hardware/dma.h"
 #include "hardware/structs/xip_aux.h"
 #include "hardware/structs/xip_ctrl.h"
+#include "hardware/structs/sio.h"
 #include "hardware/sync.h"
+#include "hardware/timer.h"
 #include "hardware/xip_cache.h"
+#include "pico/multicore.h"
 #include "pico/stdlib.h"
 
 static gfx_stage_t stage;
@@ -21,6 +24,26 @@ static uint32_t planes_at; // the memory's address for the streamer
 static const gfx_vga_t *volatile shown; // NULL: off
 static volatile bool pumping;           // core 1 is in stage_idle or stage_line
 static volatile uint32_t differ;        // lines that came with other words than the SRAM's
+
+// Lines ready: fewer than HOLD_BELOW hold the 386, until there are HOLD_UNTIL,
+// or HOLD_US have gone by (no picture that needs lines, or a fault).
+#define HOLD_BELOW 6u
+#define HOLD_UNTIL 12u
+#define HOLD_US 300u
+static uint32_t bell; // its doorbell's bit
+static volatile uint32_t held_us;
+
+// Core 0, below every other interrupt. Nothing here may touch the flash or the
+// PSRAM: that is the point.
+static void __not_in_flash_func(stage_hold)(void) {
+	const uint32_t since = timer_hw->timerawl;
+	sio_hw->doorbell_in_clr = bell;
+	uint32_t took;
+	do {
+		took = timer_hw->timerawl - since;
+	} while (shown && stage.ready < HOLD_UNTIL && took < HOLD_US);
+	held_us += took;
+}
 
 static bool __not_in_flash_func(copy_busy)(void) {
 	return dma_hw->ch[channel].al1_ctrl & DMA_CH0_CTRL_TRIG_BUSY_BITS;
@@ -54,6 +77,13 @@ uint8_t *stage_init(uint8_t *memory, size_t size) {
 		(void)xip_ctrl_hw->stream_fifo;
 	}
 	gfx_stage_init(&stage, copy_busy, copy_fetch);
+
+	const int n = multicore_doorbell_claim_unused(1u << 0, true);
+	bell = 1u << n;
+	const uint irq_bell = multicore_doorbell_irq_num((uint)n);
+	irq_set_exclusive_handler(irq_bell, stage_hold);
+	irq_set_priority(irq_bell, PICO_LOWEST_IRQ_PRIORITY);
+	irq_set_enabled(irq_bell, true);
 	return around;
 }
 
@@ -81,10 +111,11 @@ void __not_in_flash_func(stage_line)(void *ctx, uint32_t *px, const uint32_t *pr
 			other |= w[i] ^ planes[gfx_stage_address(&run, i)];
 		}
 		differ += other != 0; // written since it was fetched, or a view gone stale
-#else
-		(void)w;
 #endif
 		gfx_stage_pump(&stage, ctx);
+		if (stage.ready < HOLD_BELOW) {
+			sio_hw->doorbell_out_set = bell;
+		}
 	}
 	pumping = false;
 	gfx_vga_line(ctx, px, prev, y);
@@ -106,16 +137,17 @@ void stage_off(void) {
 }
 
 void stage_text(char *text, size_t n) {
-	static uint32_t late, missed, differed;
-	const uint32_t l = stage.late, m = stage.missed, d = differ, least = stage.least;
+	static uint32_t late, missed, differed, held;
+	const uint32_t l = stage.late, m = stage.missed, d = differ, least = stage.least, h = held_us;
 	stage.least = GFX_STAGE_SLOTS;
 	// After a stage_on they begin at 0 again.
-	snprintf(text, n, "ring %lu late %lu miss %lu diff %lu", (unsigned long)least,
+	snprintf(text, n, "ring %lu late %lu miss %lu diff %lu hold %lu", (unsigned long)least,
 		(unsigned long)(l >= late ? l - late : l), (unsigned long)(m >= missed ? m - missed : m),
-		(unsigned long)(d - differed));
+		(unsigned long)(d - differed), (unsigned long)(h - held));
 	late = l;
 	missed = m;
 	differed = d;
+	held = h;
 }
 
 #endif

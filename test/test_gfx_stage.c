@@ -161,6 +161,7 @@ static void test_late(void) {
 	CHECK(got < 480 && got > 430);
 	CHECK_EQ(s.least, 0);
 	CHECK_EQ(frame(2), 480);
+	CHECK(s.ready >= GFX_STAGE_SLOTS - 1u);
 }
 
 // Another page: what was fetched of the old one is not shown.

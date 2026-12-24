@@ -43,6 +43,7 @@ typedef struct {
 	// Since the start; any core may read them.
 	volatile uint32_t late;   // lines whose copy had not ended
 	volatile uint32_t missed; // not fetched at all: the picture changed
+	volatile uint32_t ready;  // slots ready now
 	volatile uint32_t least;  // slots ready when a line was drawn, at least
 } gfx_stage_t;
 

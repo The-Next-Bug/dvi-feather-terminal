@@ -122,9 +122,9 @@ static void draw_status(uint32_t now) {
 	status_instructions = n;
 	char text[COLS + 1];
 #if LETNIPC_STAGE
-	char ring[48];
+	char ring[64];
 	stage_text(ring, sizeof ring);
-	snprintf(text, sizeof text, " %u.%02u MIPS%s  %s  core 1 %u%% late %lu", kips / 1000, kips % 1000 / 10,
+	snprintf(text, sizeof text, " %u.%02u MIPS%s %s core 1 %u%% late %lu", kips / 1000, kips % 1000 / 10,
 		pc_halted() ? " (HLT)" : "", ring, pct, (unsigned long)st.late);
 #elif LETNIPC_XIP_STATS
 	char xip[32];

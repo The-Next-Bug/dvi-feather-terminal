@@ -11,7 +11,7 @@ require nvflash_retime nvflash_erase nvflash_program
 # which the check cannot follow.
 root gfx_vga_line
 # The staged picture's trial (LETNIPC_STAGE): what gfx_stage.c calls by pointer.
-optional-root stage_line stage_idle copy_busy copy_fetch
+optional-root stage_line stage_idle copy_busy copy_fetch stage_hold
 # The FM chip, which core 1 plays between lines (video_set_idle),
 # on a board with a DAC.
 optional-root fm_idle

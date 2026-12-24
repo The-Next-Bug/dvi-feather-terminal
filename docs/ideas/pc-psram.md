@@ -198,7 +198,12 @@ large step; if not, it is saved.
    the picture cannot break. A second build adds the guest's uncached
    writes. Built: `src/gfx/gfx_stage.c` and `apps/letni-pc/stage.c`,
    `CMAKE_ARGS=-DLETNIPC_STAGE=1` (the lines) or `2` (the guest's writes and
-   latches too, and what came compared with the SRAM). To pass: no late lines while the CPU
+   latches too, and what came compared with the SRAM). First figures (user,
+   2026-12-24, the lines only): 15 of 16 lines ready at the DOS prompt, none
+   late; Windows' start, though, starved the streamer for a second or so, some
+   140 late lines each half second. So with fewer than 6 lines ready core 1
+   rings a doorbell, and core 0 holds the 386 in an interrupt until 12 are
+   (300 us at most); the status line's `hold` is the time it took, in us. To pass: no late lines while the CPU
    copies in the PSRAM, and the CPU slower by less than about 10%.
 4. Only then letni-pc: the fonts' copy, the VGA's memory, and the core and
    perhaps the low RAM in what that frees.
