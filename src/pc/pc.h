@@ -66,7 +66,7 @@ typedef struct {
 	int floppy[PC_FLOPPIES];
 	bool boot_floppy;
 	uint8_t sound_card; // PC_SOUND_*, read at a reset
-	// The VGA's four planes, interleaved (lib/tiny386/vga.h), in SRAM:
+	// The VGA's four planes, interleaved (lib/tiny386/vga.h):
 	// vram_size / 4 addresses of each, up to 64 KB of each (256 KB). Less
 	// holds less of each plane: what is past it reads FFh (64 KB: text
 	// modes with fonts in slots 0 and 1, mode 13h; 160 KB: 640x480x16).

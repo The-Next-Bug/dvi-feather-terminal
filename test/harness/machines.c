@@ -192,7 +192,8 @@ static const harness_machine_t terminal = {
 
 static bool pc_power_on(bool new_board) {
 	static uint8_t ram[PC_RAM_SIZE], rom_space[LETNIPC_ROM_SPACE];
-	letnipc_memory(ram, sizeof ram, rom_space);
+	_Alignas(uint32_t) static uint8_t vram[LETNIPC_VRAM_SIZE];
+	letnipc_memory(ram, sizeof ram, rom_space, vram);
 	if (new_board) {
 		harness_store_clear();
 	}

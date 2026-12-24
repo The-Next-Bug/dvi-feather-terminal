@@ -1,34 +1,35 @@
-// The staged picture's trial (stage.h).
+// The VGA's memory in the PSRAM, and the picture from it (stage.h).
 
 #include "stage.h"
-
-#if LETNIPC_STAGE
 
 #include <stdio.h>
 #include <string.h>
 
 #include "gfx_stage.h"
-#include "hardware/regs/m33.h"
-#if LETNIPC_STAGE > 1
-#include "vga.h"
-#endif
 #include "hardware/dma.h"
-#include "hardware/structs/xip_aux.h"
-#include "hardware/structs/xip_ctrl.h"
+#include "hardware/regs/m33.h"
 #include "hardware/structs/mpu.h"
 #include "hardware/structs/sio.h"
+#include "hardware/structs/xip_aux.h"
+#include "hardware/structs/xip_ctrl.h"
 #include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "hardware/xip_cache.h"
 #include "pico/multicore.h"
 #include "pico/stdlib.h"
 
+#include "nvflash.h"
+
+static void stop(void);
+static void start(gfx_vga_t *g);
+static void stage_quiet(bool on);
+
 static gfx_stage_t stage;
 static unsigned channel;
 static uint32_t planes_at; // the memory's address for the streamer
-static const gfx_vga_t *volatile shown; // NULL: off
-static volatile bool pumping;           // core 1 is in stage_idle or stage_line
-static volatile uint32_t differ;        // lines that came with other words than the SRAM's
+static gfx_vga_t *volatile shown; // NULL: off
+static gfx_vga_t *paused;         // what was shown before a write to the flash
+static volatile bool pumping;     // core 1 is in stage_idle or stage_line
 
 // Lines ready: fewer than HOLD_BELOW hold the 386, until there are HOLD_UNTIL,
 // or HOLD_US have gone by (no picture that needs lines, or a fault).
@@ -39,7 +40,7 @@ static uint32_t bell; // its doorbell's bit
 static volatile uint32_t held_us;
 static uint32_t frame_seen, frame_at; // core 1's: the frame being fetched, since when (us)
 static struct {
-	uint32_t ring, late, missed, differed, held;
+	uint32_t ring, late, missed, held;
 } worst; // of the half seconds since stage_on
 
 // Core 0, below every other interrupt. Nothing here may touch the flash or the
@@ -79,23 +80,22 @@ static void __not_in_flash_func(copy_fetch)(uint32_t *to, uint32_t from, unsigne
 	dma_hw->ch[channel].al1_transfer_count_trig = n;
 }
 
-#if LETNIPC_STAGE > 1
 #define GUARD_REGION 7u // the SDK's stack guards, if on, take 0
 
-static uint32_t guard_size;
-
-static void guard(void) {
+// No line of the memory is in the cache after stage_init. A cached write would
+// bring one in, and lose pixels when it goes out again; the MPU cannot forbid
+// the reads.
+static void guard(size_t size) {
 	mpu_hw->ctrl = 0;
 	mpu_hw->mair[0] = 0x44; // normal memory; the XIP cache is no part of it
 	mpu_hw->rnr = GUARD_REGION;
 	mpu_hw->rbar = planes_at | 2u << M33_MPU_RBAR_AP_LSB | M33_MPU_RBAR_XN_BITS; // privileged code reads only
-	mpu_hw->rlar = ((planes_at + guard_size - 1u) & M33_MPU_RLAR_LIMIT_BITS) | M33_MPU_RLAR_EN_BITS;
+	mpu_hw->rlar = ((planes_at + size - 1u) & M33_MPU_RLAR_LIMIT_BITS) | M33_MPU_RLAR_EN_BITS;
 	__dmb();
 	mpu_hw->ctrl = M33_MPU_CTRL_PRIVDEFENA_BITS | M33_MPU_CTRL_ENABLE_BITS;
 	__dsb();
 	__isb();
 }
-#endif
 
 uint8_t *stage_init(uint8_t *memory, size_t size) {
 	uint8_t *around = memory + (XIP_NOCACHE_NOALLOC_BASE - XIP_BASE);
@@ -106,10 +106,7 @@ uint8_t *stage_init(uint8_t *memory, size_t size) {
 	restore_interrupts(irq);
 	memset(around, 0, size);
 	planes_at = (uint32_t)(uintptr_t)memory;
-#if LETNIPC_STAGE > 1
-	guard_size = size;
-	guard();
-#endif
+	guard(size);
 
 	channel = (unsigned)dma_claim_unused_channel(true);
 	dma_channel_config c = dma_channel_get_default_config(channel);
@@ -120,7 +117,7 @@ uint8_t *stage_init(uint8_t *memory, size_t size) {
 	while (!(xip_ctrl_hw->stat & XIP_STAT_FIFO_EMPTY_BITS)) {
 		(void)xip_ctrl_hw->stream_fifo;
 	}
-	gfx_stage_init(&stage, copy_busy, copy_fetch);
+	nvflash_set_quiet(stage_quiet);
 
 	const int n = multicore_doorbell_claim_unused(1u << 0, true);
 	bell = 1u << n;
@@ -133,47 +130,30 @@ uint8_t *stage_init(uint8_t *memory, size_t size) {
 
 void __not_in_flash_func(stage_idle)(void) {
 	pumping = true;
-	__dmb(); // stage_off looks at it after clearing shown
-	const gfx_vga_t *g = shown;
-	if (g) {
-		gfx_stage_pump(&stage, g);
+	__dmb(); // stop looks at it after clearing shown
+	if (shown) {
+		gfx_stage_pump(&stage, timer_hw->timerawl);
 		ask_hold();
 	}
 	pumping = false;
 }
 
 void __not_in_flash_func(stage_line)(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
+	const gfx_vga_t *g = ctx;
 	pumping = true;
 	__dmb();
 	if (shown) {
-		gfx_stage_run_t run;
-		const uint32_t *w = gfx_stage_line(&stage, ctx, y, &run);
-#if LETNIPC_STAGE > 1
-		const gfx_vga_t *g = ctx;
-		const uint32_t *planes = g->packed_shown ? g->packed.planes : g->text.planes;
-		uint32_t other = 0;
-		for (unsigned i = 0; w && i < run.n; ++i) {
-			other |= w[i] ^ planes[gfx_stage_address(&run, i)];
-		}
-		differ += other != 0; // written since it was fetched, or a view gone stale
-#endif
-		gfx_stage_pump(&stage, ctx);
+		gfx_stage_line(&stage, px, prev, y, timer_hw->timerawl);
 		ask_hold();
+	} else {
+		for (unsigned i = 0; i < g->text.place.out_w / 2u; ++i) {
+			px[i] = 0;
+		}
 	}
 	pumping = false;
-	gfx_vga_line(ctx, px, prev, y);
 }
 
-void stage_on(const gfx_vga_t *g) {
-	stage_off();
-	gfx_stage_init(&stage, copy_busy, copy_fetch);
-	memset(&worst, 0, sizeof worst);
-	worst.ring = GFX_STAGE_SLOTS;
-	__dmb();
-	shown = g;
-}
-
-void stage_off(void) {
+static void __not_in_flash_func(stop)(void) {
 	shown = NULL;
 	__dmb();
 	while (pumping || copy_busy()) {
@@ -181,6 +161,42 @@ void stage_off(void) {
 	}
 }
 
+static void __not_in_flash_func(start)(gfx_vga_t *g) {
+	const uint32_t late = stage.late, missed = stage.missed;
+	gfx_stage_start(&stage, g, copy_busy, copy_fetch);
+	stage.late = late;
+	stage.missed = missed;
+	__dmb();
+	shown = g;
+}
+
+// nvflash.h: core 0, its interrupts off.
+static void __not_in_flash_func(stage_quiet)(bool on) {
+	if (on) {
+		paused = shown;
+		stop();
+	} else if (paused) {
+		start(paused);
+	}
+}
+
+void stage_on(gfx_vga_t *g) {
+	stop();
+	stage.late = stage.missed = 0;
+	memset(&worst, 0, sizeof worst);
+	worst.ring = GFX_STAGE_SLOTS;
+	start(g);
+}
+
+void stage_off(void) {
+	stop();
+}
+
+uint32_t stage_late(void) {
+	return stage.late;
+}
+
+#if LETNIPC_STAGE_STATS
 // The count since the last call: a stage_on begins them at 0 again.
 static uint32_t since(uint32_t now, uint32_t *last, uint32_t *most) {
 	const uint32_t n = now >= *last ? now - *last : now;
@@ -190,25 +206,14 @@ static uint32_t since(uint32_t now, uint32_t *last, uint32_t *most) {
 }
 
 void stage_text(char *text, size_t n) {
-	static uint32_t late, missed, differed, held;
+	static uint32_t late, missed, held;
 	const uint32_t least = stage.least;
 	stage.least = GFX_STAGE_SLOTS;
 	worst.ring = least < worst.ring ? least : worst.ring;
 	const uint32_t l = since(stage.late, &late, &worst.late), m = since(stage.missed, &missed, &worst.missed);
-	const uint32_t d = since(differ, &differed, &worst.differed), h = since(held_us, &held, &worst.held);
-#if LETNIPC_STAGE > 1
-	if (vga_mirror_bad.passing || vga_mirror_bad.lasting) { // what counts then
-		snprintf(text, n, "ring %lu/%lu late %lu BAD %lu+%lu at %05lx got %08lx not %08lx", (unsigned long)least,
-			(unsigned long)worst.ring, (unsigned long)worst.late, (unsigned long)vga_mirror_bad.passing,
-			(unsigned long)vga_mirror_bad.lasting, (unsigned long)vga_mirror_bad.addr,
-			(unsigned long)vga_mirror_bad.got, (unsigned long)vga_mirror_bad.want);
-		return;
-	}
-#endif
-	snprintf(text, n, "ring %lu/%lu late %lu/%lu miss %lu/%lu diff %lu/%lu hold %lu/%lu", (unsigned long)least,
+	const uint32_t h = since(held_us, &held, &worst.held);
+	snprintf(text, n, "ring %lu/%lu late %lu/%lu miss %lu/%lu hold %lu/%lu", (unsigned long)least,
 		(unsigned long)worst.ring, (unsigned long)l, (unsigned long)worst.late, (unsigned long)m,
-		(unsigned long)worst.missed, (unsigned long)d, (unsigned long)worst.differed, (unsigned long)h,
-		(unsigned long)worst.held);
+		(unsigned long)worst.missed, (unsigned long)h, (unsigned long)worst.held);
 }
-
 #endif

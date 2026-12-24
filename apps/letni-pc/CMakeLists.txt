@@ -15,22 +15,18 @@ endif()
 # hits on the status line in place of the stack, and the guest's RAM reached
 # around the cache.
 option(LETNIPC_XIP_STATS "letni-pc: the XIP cache's hit rate on the status line" OFF)
+option(LETNIPC_STAGE_STATS "letni-pc: the picture's ring on the status line (stage.h)" OFF)
 option(LETNIPC_RAM_UNCACHED "letni-pc: the guest's RAM around the XIP cache (a trial)" OFF)
 target_compile_definitions(letni-pc PRIVATE
-  LETNIPC_STAGE=${LETNIPC_STAGE} # src/pc/CMakeLists.txt
+  LETNIPC_STAGE_STATS=$<BOOL:${LETNIPC_STAGE_STATS}>
   LETNIPC_XIP_STATS=$<BOOL:${LETNIPC_XIP_STATS}>
   LETNIPC_RAM_UNCACHED=$<BOOL:${LETNIPC_RAM_UNCACHED}>
-  $<$<BOOL:${LETNIPC_CORE_SRAM}>:LETNIPC_VRAM_SIZE=0x30000u> # src/pc/CMakeLists.txt
   PICO_PRINTF_SUPPORT_FLOAT=0
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0
   # Its mouse (usbmouse.h): larger descriptors, more interfaces, as keyview.
   CFG_TUH_ENUMERATION_BUFSIZE=1024
   CFG_TUH_HID=12
 )
-if(LETNIPC_STAGE GREATER 1) # stage.c's look at the mirror
-  target_include_directories(letni-pc PRIVATE ${PROJECT_SOURCE_DIR}/lib/tiny386)
-  target_compile_definitions(letni-pc PRIVATE VGA_MIRROR)
-endif()
 # dvt_pc first: dvt_ui and dvt_disks bring dvt_machine, whose Z80 core
 # nothing here may take.
 target_link_libraries(letni-pc

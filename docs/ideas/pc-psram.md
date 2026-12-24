@@ -1,8 +1,8 @@
 # letni-pc: the PSRAM, the XIP cache and the VGA's memory
 
-Status: analysis (2026-12-24, at c65d0a5). No code changed and nothing
-measured on a board for it: figures marked *est.* are arithmetic. The work
-is bd adn.30, deferred until the user starts it. Background:
+Status: the VGA's memory is in the PSRAM (bd adn.30.8, 2026-12-24), after the
+trials below; the whole 386 core in SRAM is next (adn.30.9). Written as an
+analysis at c65d0a5: figures marked *est.* are arithmetic. Background:
 [pc-vga-sram.md](pc-vga-sram.md) ("The PSRAM instead" is where this
 starts), [x86.md](x86.md).
 
@@ -14,8 +14,8 @@ through a small SRAM buffer to the HSTX?
 
 - **The guest's RAM stays cached.** Around the cache the 386 is 1.7 times
   slower (measured, below).
-- **The VGA's 256 KB can probably move to the PSRAM, around the cache,**
-  staged by DMA. That frees about 235 KB of SRAM (*est.*).
+- **The VGA's 256 KB are in the PSRAM, around the cache,** staged by DMA. The
+  frankless has 252 KB of SRAM free with that, against 33 before.
 - **A finished RGB565 picture cannot be there:** too much bandwidth.
 - **Fonts and palettes stay in SRAM** (user).
 - **The SRAM goes first to the whole 386 core** (user), then perhaps to the
@@ -138,13 +138,13 @@ wrong pixels, now and then, on the board only. The rules (user, 2026-12-24):
    memory's owner changes, or the old picture's bytes come out first.
 7. **Flash.** Before an erase or program the DMA stops and the stream is
    drained; it starts again only after the PSRAM's window is back.
-8. **Set-up's text** lies in the VGA's memory now (bd adn.30.11), which core 1
-   reads: it needs SRAM of its own again then, some 20 KB.
+8. **Set-up's text**, for a while in the VGA's memory (bd adn.30.11), has 20 KB
+   of SRAM of its own again: core 1 reads it.
 
 To catch a mistake: the MPU makes the region's cached addresses read-only for
 core 0 (it cannot forbid privileged code to read), so a stray write is a crash
-report, not a stale pixel. In the trial build 2, which also compares each word
-the guest reads there with the SRAM's: a wrong latch is written back to both, so
+report, not a stale pixel. The trial's build 2 also compared each word
+the guest read there with the SRAM's: a wrong latch is written back to both, so
 comparing the lines drawn does not show it (user, 2026-12-24: a game
 flickered in build 2). The board found neither a wrong word nor a stray write.
 It was time: the game changes its page without waiting for the retrace, and
@@ -220,5 +220,9 @@ large step; if not, it is saved.
    felt; lines that differ from the SRAM only while the guest writes, none on a
    still screen, so the two views stay in step. To pass: no late lines while the CPU
    copies in the PSRAM, and the CPU slower by less than about 10%.
-4. Only then letni-pc: the fonts' copy, the VGA's memory, and the core and
-   perhaps the low RAM in what that frees.
+4. Only then letni-pc: the fonts' copy (adn.30.7), the VGA's memory
+   (adn.30.8), and the core (adn.30.9) and perhaps the low RAM in what that
+   frees. Since the trial: a late line shows the one above it; an image with no
+   border above it begins between the frames, by the time the last gap took, or
+   its first lines would always be late; the trial's switches and the copy in
+   SRAM are gone.

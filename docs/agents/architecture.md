@@ -137,7 +137,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `apps/<name>/sram_check.txt`. When moving an object to flash, check it
   is reached by none of those.
 - `video_set_idle(fn)`: core 1 calls `fn` while no line is due; letni-pc
-  plays its OPL2 there, a sample a call (`src/sound/fm.c`, bd adn.6.2;
+  fetches its picture's next lines there (a DMA channel reads the PSRAM for
+  core 1, `pc.md`) and plays its OPL2, a sample a call (`src/sound/fm.c`, bd adn.6.2;
   `LETNIPC_FM_CORE1=0`: in core 0's main loop). `fn` is a root of its own in
   the program's `sram_check.txt`: the check cannot follow the pointer.
 - Hot paths stay in SRAM: the Z80 core, machine.c's code, term, vtparse,

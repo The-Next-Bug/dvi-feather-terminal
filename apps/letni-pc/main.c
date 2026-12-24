@@ -91,10 +91,15 @@ static void xip_text(char *text, size_t n, uint32_t ms) {
 	xip_ctrl_hw->ctr_acc = 0;
 	const unsigned rate = acc ? (unsigned)((uint64_t)hit * 1000 / acc) : 0;
 	const unsigned tenths = ms ? (unsigned)(acc / ms / 100) : 0; // of a million a second
-	snprintf(text, n, "%s %u.%u%% of %u.%uM", LETNIPC_RAM_UNCACHED ? "UNCACHED" : LETNIPC_VRAM_SIZE < 0x40000u ? "CORE" : "cached", rate / 10, rate % 10,
+	snprintf(text, n, "%s %u.%u%% of %u.%uM", LETNIPC_RAM_UNCACHED ? "UNCACHED" : "cached", rate / 10, rate % 10,
 		tenths / 10, tenths % 10);
 }
 #endif
+
+// Lines not composed in time, and those not fetched in time.
+static unsigned long late_lines(const video_stats_t *st) {
+	return (unsigned long)(st->late + stage_late());
+}
 
 static void draw_status(uint32_t now) {
 	if (!status_wanted() || (int32_t)(now - status_at) < 0) {
@@ -109,7 +114,7 @@ static void draw_status(uint32_t now) {
 	status_last = now;
 	status_instructions = n;
 	char text[COLS + 1];
-#if LETNIPC_STAGE
+#if LETNIPC_STAGE_STATS
 	char ring[COLS];
 	stage_text(ring, sizeof ring);
 	snprintf(text, sizeof text, " %u.%02u %s  %u%% late %lu", kips / 1000, kips % 1000 / 10, ring, pct,
@@ -118,11 +123,11 @@ static void draw_status(uint32_t now) {
 	char xip[32];
 	xip_text(xip, sizeof xip, ms);
 	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %s  core 1 %u%%  late %lu", pc_post_code(), kips / 1000,
-		kips % 1000 / 10, pc_halted() ? " (HLT)" : "", xip, pct, (unsigned long)st.late);
+		kips % 1000 / 10, pc_halted() ? " (HLT)" : "", xip, pct, late_lines(&st));
 #else
 	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u",
 		pc_post_code(), kips / 1000, kips % 1000 / 10, pc_halted() ? " (HLT)" : "",
-		(unsigned long)(letnipc_ram_size() >> 10), pct, (unsigned long)st.late, stackwatch_used(),
+		(unsigned long)(letnipc_ram_size() >> 10), pct, late_lines(&st), stackwatch_used(),
 		stackwatch_size());
 #endif
 	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
@@ -141,13 +146,9 @@ static void show_machine(void) {
 	shown_mode = video_mode();
 	shown_status = status_wanted();
 	gfx_vga_t *picture = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0);
-#if LETNIPC_STAGE
 	guest = (video_guest_t){.line = stage_line, .ctx = picture};
-	stage_on(picture);
-#else
-	guest = (video_guest_t){.line = gfx_vga_line, .ctx = picture};
-#endif
 	show_text_rows();
+	stage_on(picture);
 	video_set_guest(&guest);
 	status_at = 0;
 }
@@ -155,15 +156,19 @@ static void show_machine(void) {
 #if BOARD_AUDIO_I2S
 static fm_t fm;
 
-// The FM chip plays on core 1, a sample at a time while no line of the
-// picture is due (bd adn.6.2), or with LETNIPC_FM_CORE1=0 in the main loop.
-static void __not_in_flash_func(fm_idle)(void) {
-	fm_play(&fm, timer_hw->timerawl);
-#if LETNIPC_STAGE
+#endif
+
+// Core 1 between the picture's lines: the next ones are fetched, and the FM chip
+// plays, a sample at a time (bd adn.6.2; with LETNIPC_FM_CORE1=0 it does in
+// the main loop).
+static void __not_in_flash_func(core1_idle)(void) {
+#if BOARD_AUDIO_I2S
+	if (LETNIPC_FM_CORE1) {
+		fm_play(&fm, timer_hw->timerawl);
+	}
+#endif
 	stage_idle();
-#endif
 }
-#endif
 
 // The machine's sound, on a board with a DAC.
 static void sound_start(void) {
@@ -176,9 +181,6 @@ static void sound_start(void) {
 	fm_init(&fm);
 	pc_set_fm(&fm, audio_set_fm_gain);
 	audio_attach_fm(&fm.out);
-	if (LETNIPC_FM_CORE1) {
-		video_set_idle(fm_idle);
-	}
 #endif
 }
 
@@ -196,9 +198,7 @@ static void machine_cover(unsigned top, unsigned rows) {
 	}
 	covered = true;
 	video_set_guest(NULL);
-#if LETNIPC_STAGE
 	stage_off();
-#endif
 	hide_status();
 }
 
@@ -257,24 +257,15 @@ static void on_usb_mouse(void *ctx, const mouse_event_t *ev) {
 	}
 }
 
-// The PSRAM: the ROM space, then the guest's RAM, all that is left in
-// whole 64 KB, 16 MB at most.
+// The PSRAM: the VGA's memory, the ROM space, then the guest's RAM, all that
+// is left in whole 64 KB, 16 MB at most.
 static void take_memory(void) {
-#if LETNIPC_STAGE
-	uint8_t *planes = extram_take(LETNIPC_VRAM_SIZE);
-	if (!planes) {
-		panic("no PSRAM for the VGA's memory");
-	}
-	planes = stage_init(planes, LETNIPC_VRAM_SIZE);
-#if LETNIPC_STAGE > 1
-	vga_mirror = planes;
-#endif
-#endif
+	uint8_t *vram = extram_take(LETNIPC_VRAM_SIZE);
 	uint8_t *rom_space = extram_take(LETNIPC_ROM_SPACE);
 	size_t left = extram_left();
 	uint32_t ram_size = (uint32_t)(left > PC_RAM_MAX ? PC_RAM_MAX : left) & ~0xffffu;
 	uint8_t *ram = ram_size >= PC_RAM_MIN ? extram_take(ram_size) : NULL;
-	if (!rom_space || !ram) {
+	if (!vram || !rom_space || !ram) {
 		panic("letni-pc needs 2 MB of PSRAM");
 	}
 #if LETNIPC_RAM_UNCACHED
@@ -286,7 +277,7 @@ static void take_memory(void) {
 	restore_interrupts(irq);
 	ram += XIP_NOCACHE_NOALLOC_BASE - XIP_BASE;
 #endif
-	letnipc_memory(ram, ram_size, rom_space);
+	letnipc_memory(ram, ram_size, rom_space, stage_init(vram, LETNIPC_VRAM_SIZE));
 }
 
 int main(void) {
@@ -296,7 +287,8 @@ int main(void) {
 	system_show_palette(&start.settings);
 
 	if (!extram_size()) { // for system_need_psram
-		screen.lines = (screen_line_t *)(void *)letnipc_vram;
+		_Static_assert(sizeof screen_lines <= sizeof letnipc_fonts, "the screen's cells fit");
+		screen.lines = (screen_line_t *)(void *)letnipc_fonts;
 	}
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
@@ -304,9 +296,7 @@ int main(void) {
 	take_memory();
 	drives_init(&letnipc_disks);
 	sound_start();
-#if LETNIPC_STAGE && !BOARD_AUDIO_I2S
-	video_set_idle(stage_idle); // else with the FM chip (fm_idle)
-#endif
+	video_set_idle(core1_idle);
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	shell.box_bg = settings_colors(&start.settings).status_bg;

@@ -22,12 +22,7 @@ dvt_compile_options(dvt_tiny386 THIRD_PARTY)
 # access; i386.c's casts are undefined behavior).
 target_compile_definitions(dvt_tiny386 PRIVATE I386_ALIGNED_ONLY)
 # A trial (bd adn.30.5; scripts/build.sh's CMAKE_ARGS): the whole core in SRAM,
-# at -O3 and with 512 TLB entries, some 80 KB more; the VGA's memory is
-# smaller for it (apps/letni-pc/CMakeLists.txt).
-set(LETNIPC_STAGE 0 CACHE STRING "letni-pc: the picture's lines fetched from the PSRAM too (a trial, apps/letni-pc/stage.h)")
-if(LETNIPC_STAGE GREATER 1)
-  target_compile_definitions(dvt_tiny386 PUBLIC VGA_MIRROR)
-endif()
+# at -O3 and with 512 TLB entries, some 80 KB more.
 option(LETNIPC_CORE_SRAM "letni-pc: the whole 386 core in SRAM (a trial)" OFF)
 if(LETNIPC_CORE_SRAM)
   target_compile_definitions(dvt_tiny386 PRIVATE I386_NO_COLD)

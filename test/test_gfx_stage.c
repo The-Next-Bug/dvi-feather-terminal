@@ -1,19 +1,23 @@
-// gfx_stage.c: a VGA's lines fetched ahead, with a copy of the test's own that
-// ends when the test says so.
+// gfx_stage.c: a VGA's picture from lines fetched ahead, with a copy of the
+// test's own that ends when the test says so. Each line is compared with the
+// one gfx_vga.c draws from the planes themselves.
 #include <string.h>
 
 #include "gfx_stage.h"
 #include "test.h"
 
 #define WORDS 0x10000u
+#define LINE_US 26u
 
 static uint32_t planes[WORDS];
+static uint8_t fonts[2][GFX_VGA_FONT_SIZE];
 static gfx_vga_t g;
 static gfx_stage_t s;
 static uint32_t *to;
-static uint32_t from;
+static uint32_t from, now;
 static unsigned words, fetches;
 static bool running;
+static unsigned out_w, out_h, blank_lines; // the output, and its lines between frames
 
 static bool busy(void) {
 	return running;
@@ -36,18 +40,35 @@ static void finish(void) {
 	}
 }
 
-static void begin(void) {
+static void begin(unsigned w, unsigned h, unsigned blank) {
+	out_w = w;
+	out_h = h;
+	blank_lines = blank;
+	uint32_t v = 0x2545f491;
 	for (unsigned i = 0; i < WORDS; ++i) {
-		planes[i] = i * 2654435761u;
+		v ^= v << 13;
+		v ^= v >> 17;
+		v ^= v << 5;
+		planes[i] = v;
+	}
+	for (unsigned i = 0; i < sizeof fonts; ++i) {
+		fonts[i / sizeof fonts[0]][i % sizeof fonts[0]] = (uint8_t)(i * 151 >> 3);
 	}
 	memset(&g, 0, sizeof g);
 	g.packed.mask = g.text.mask = WORDS - 1u;
+	g.packed.planes = g.text.planes = planes;
+	for (unsigned i = 0; i < 256; ++i) {
+		gfx_vga_packed_color(&g.packed, (uint8_t)i, i * 0x01010101u);
+	}
+	for (unsigned i = 0; i < 16; ++i) {
+		g.text.colors[i] = g.packed.colors[i] = i * 0x11111111u;
+	}
 	running = false;
 	fetches = 0;
-	gfx_stage_init(&s, busy, fetch);
+	now = 0xfffff000u; // the clock wraps on the way
 }
 
-// 800x600's picture of w x h, 640 pixels in 16 colors or 320 in 256.
+// h lines, 640 pixels in 16 colors (or 2) or 320 in 256.
 static void packed(unsigned h, unsigned bpp, unsigned char_h, uint32_t bank) {
 	g.packed_shown = true;
 	g.packed.cols = 80;
@@ -55,142 +76,269 @@ static void packed(unsigned h, unsigned bpp, unsigned char_h, uint32_t bank) {
 	g.packed.char_h = (uint8_t)char_h;
 	g.packed.bpp = (uint8_t)bpp;
 	g.packed.bank = bank;
-	gfx_place_center(&g.packed.place, 800, 600, bpp == 8 ? 320 : 640, h, bpp == 8 ? 2 : 1, h <= 300 ? 2 : 1);
+	gfx_place_center(&g.packed.place, out_w, out_h, bpp == 8 ? 320 : 640, h, bpp == 8 ? 2 : 1, h <= 300 ? 2 : 1);
 }
 
-// A frame, `pumps` copies done between lines: the words checked. Returns the
-// lines that were there.
-static unsigned frame(unsigned pumps) {
-	unsigned got = 0;
-	++g.begun;
-	for (unsigned i = 0; i < 2 * pumps; ++i) { // between the frames
-		gfx_stage_pump(&s, &g);
-		finish();
-	}
-	for (unsigned y = 0; y < 600; ++y) {
-		gfx_stage_run_t run;
-		const uint32_t *w = gfx_stage_line(&s, &g, y, &run);
-		if (w) {
-			++got;
-			for (unsigned i = 0; i < run.n; ++i) {
-				CHECK_EQ(w[i], planes[gfx_stage_address(&run, i)]);
-			}
-		}
-		for (unsigned i = 0; i < pumps; ++i) {
-			gfx_stage_pump(&s, &g);
-			finish();
-		}
-	}
-	return got;
-}
-
-static void test_packed(void) {
-	begin();
-	packed(480, 4, 1, 0);
-	frame(2); // the first starts with nothing fetched
-	const uint32_t missed = s.missed, late = s.late;
-	fetches = 0;
-	CHECK_EQ(frame(2), 480);
-	CHECK_EQ(fetches, 480);
-	CHECK_EQ(s.missed, missed);
-	CHECK_EQ(s.late, late);
-}
-
-// 200 lines doubled: each fetched once.
-static void test_doubled(void) {
-	begin();
-	packed(200, 8, 2, 0);
-	g.packed.place.h = 200;
-	frame(2);
-	fetches = 0;
-	CHECK_EQ(frame(1), 200);
-	CHECK_EQ(fetches, 100); // char_h 2: two guest lines of the same words
-}
-
-// CGA's two banks, and a start address that makes lines wrap in their bank.
-static void test_banks(void) {
-	begin();
-	packed(200, 1, 2, 0x2000);
-	g.packed.start = 0x1fd0;
-	frame(3);
-	const uint32_t missed = s.missed;
-	CHECK_EQ(frame(3), 200);
-	CHECK_EQ(s.missed, missed);
-}
-
-// Lines past the end of the memory go on at its start.
-static void test_wrap(void) {
-	begin();
-	packed(480, 4, 1, 0);
-	g.packed.start = WORDS - 1000;
-	frame(3);
-	CHECK_EQ(frame(3), 480);
-	CHECK_EQ(s.late, 0);
-}
-
-static void test_text(void) {
-	begin();
+static void text(void) {
+	g.packed_shown = false;
 	g.text.cols = 80;
 	g.text.rows = 25;
 	g.text.stride = 80;
 	g.text.char_h = 16;
 	g.text.cell_w = 9;
-	gfx_place_center(&g.text.place, 800, 600, 720, 400, 1, 1);
-	frame(1);
+	g.text.font_a = fonts[0];
+	g.text.font_b = fonts[1];
+	g.text.cursor_row = 3;
+	g.text.cursor_col = 7;
+	g.text.cursor_top = 13;
+	g.text.cursor_bottom = 14;
+	gfx_place_center(&g.text.place, out_w, out_h, 720, 400, 1, 1);
+}
+
+static void start(void) {
+	gfx_stage_start(&s, &g, busy, fetch);
+}
+
+static void between(unsigned pumps) {
+	for (unsigned i = 0; i < pumps; ++i) {
+		gfx_stage_pump(&s, now);
+		finish();
+	}
+	now += LINE_US;
+}
+
+static uint32_t drawn[2][512];
+
+// Output line y; whether it is the planes'.
+static bool line(unsigned y) {
+	static uint32_t want[512];
+	uint32_t *px = drawn[y & 1];
+	memset(px, 0x55, sizeof drawn[0]);
+	gfx_stage_line(&s, px, y ? drawn[~y & 1] : NULL, y, now);
+	if (g.packed_shown) {
+		gfx_vga_packed_line(&g.packed, want, NULL, y);
+	} else {
+		gfx_vga_text_line(&g.text, want, NULL, y);
+	}
+	return memcmp(px, want, out_w * 2) == 0;
+}
+
+// A frame, the lines without a signal first, `pumps` copies done in each
+// line's time. Returns the lines that are not the planes'.
+static unsigned frame(unsigned pumps) {
+	unsigned bad = 0;
+	for (unsigned i = 0; i < blank_lines; ++i) {
+		between(pumps);
+	}
+	for (unsigned y = 0; y < out_h; ++y) {
+		bad += !line(y);
+		between(pumps);
+	}
+	return bad;
+}
+
+static void test_packed(void) {
+	begin(800, 600, 28);
+	packed(480, 4, 1, 0);
+	start();
+	CHECK_EQ(frame(2), 0); // the first too
 	fetches = 0;
-	CHECK_EQ(frame(1), 400);
+	CHECK_EQ(frame(2), 0);
+	CHECK_EQ(fetches, 480);
+	CHECK_EQ(s.late + s.missed, 0);
+}
+
+// 200 lines doubled: each fetched once.
+static void test_doubled(void) {
+	begin(800, 600, 28);
+	packed(200, 8, 2, 0);
+	start();
+	CHECK_EQ(frame(2), 0);
+	fetches = 0;
+	CHECK_EQ(frame(1), 0);
+	CHECK_EQ(fetches, 100); // char_h 2: two guest lines of the same words
+}
+
+// CGA's two banks, and a start address that makes lines wrap in their bank.
+static void test_banks(void) {
+	begin(800, 600, 28);
+	packed(200, 1, 2, 0x2000);
+	g.next_start = 0x1fd0;
+	start();
+	CHECK_EQ(frame(3), 0);
+	CHECK_EQ(g.packed.start, 0x1fd0);
+	CHECK_EQ(s.late + s.missed, 0);
+}
+
+// Lines past the end of the memory go on at its start, one of them within it.
+static void test_wrap(void) {
+	begin(800, 600, 28);
+	packed(480, 4, 1, 0);
+	g.next_start = WORDS - 1000;
+	start();
+	CHECK_EQ(frame(3), 0);
+	text();
+	CHECK(frame(3) <= 400); // the change shows
+	g.next_start = WORDS - 120;
+	frame(3);
+	CHECK_EQ(frame(3), 0);
+	CHECK_EQ(s.late, 0);
+}
+
+static void test_text(void) {
+	begin(800, 600, 28);
+	text();
+	start();
+	CHECK_EQ(frame(1), 0);
+	fetches = 0;
+	CHECK_EQ(frame(1), 0);
 	CHECK_EQ(fetches, 25);
 }
 
-// A copy that does not end: its line is late, and the picture recovers.
+// No border above: the image begins between the frames, as soon as the first,
+// and takes an address set early in the retrace.
+static void test_full_height(void) {
+	static const struct {
+		uint16_t w, h, blank, lines;
+	} outputs[] = {{640, 480, 45, 480}, {800, 600, 28, 600}, {720, 400, 49, 480}, {640, 480, 45, 470}};
+	for (unsigned i = 0; i < sizeof outputs / sizeof outputs[0]; ++i) {
+		begin(outputs[i].w, outputs[i].h, outputs[i].blank);
+		packed(outputs[i].lines, 4, 1, 0);
+		start();
+		for (unsigned f = 0; f < 6; ++f) {
+			const uint32_t ended = g.ended;
+			g.next_start = f * 0x1230;
+			CHECK_EQ(frame(2), 0);
+			CHECK_EQ(g.ended, ended + 1);
+			CHECK_EQ(g.packed.start, f ? f * 0x1230 : 0);
+		}
+		CHECK_EQ(g.begun, 6);
+		CHECK_EQ(s.late + s.missed, 0);
+		CHECK(s.least >= 6);
+	}
+}
+
+// A copy that does not end: its lines show the one above, and the picture
+// recovers.
 static void test_late(void) {
-	begin();
+	begin(800, 600, 28);
 	packed(480, 4, 1, 0);
-	frame(2);
-	frame(2);
-	const uint32_t missed = s.missed;
-	CHECK_EQ(s.late, 0);
+	start();
+	CHECK_EQ(frame(2), 0);
 	CHECK(s.least >= 1);
-	unsigned got = 0;
-	++g.begun;
+	unsigned bad = 0;
+	for (unsigned i = 0; i < blank_lines; ++i) {
+		between(2);
+	}
 	for (unsigned y = 0; y < 600; ++y) {
-		gfx_stage_run_t run;
-		got += gfx_stage_line(&s, &g, y, &run) != NULL;
-		gfx_stage_pump(&s, &g);
+		const uint32_t late = s.late;
+		const bool good = line(y);
+		CHECK_EQ(s.late, late + !good);
+		if (!good) {
+			++bad;
+			CHECK_EQ(memcmp(drawn[0], drawn[1], out_w * 2), 0);
+		}
 		if (y < 200 || y >= 230) {
-			finish();
-			gfx_stage_pump(&s, &g);
-			finish();
+			between(2);
 		}
 	}
-	CHECK(s.late + s.missed - missed > 0);
-	CHECK(got < 480 && got > 430);
+	CHECK(bad > 0 && bad < 50);
 	CHECK_EQ(s.least, 0);
-	CHECK_EQ(frame(2), 480);
+	CHECK_EQ(frame(2), 0);
 	CHECK(s.ready >= GFX_STAGE_SLOTS - 1u);
 }
 
-// Another page: what was fetched of the old one is not shown.
+// Late the first time a doubled line is drawn, there the second: drawn then.
+static void test_late_doubled(void) {
+	begin(800, 600, 28);
+	packed(200, 8, 1, 0);
+	start();
+	frame(2);
+	for (unsigned y = 0; y < 300; ++y) {
+		CHECK(line(y));
+		between(2);
+	}
+	unsigned y = 300;
+	while (line(y) || (y - g.packed.place.y0) % 2) { // nothing comes
+		CHECK(++y < 400);
+	}
+	for (unsigned i = 0; i < 3; ++i) { // the copy on its way, and the next
+		finish();
+		gfx_stage_pump(&s, now);
+	}
+	const uint32_t late = s.late;
+	CHECK(late > 0);
+	CHECK(line(y + 1));
+	CHECK_EQ(s.late, late);
+	unsigned bad = 0;
+	for (y += 2; y < 600; ++y) {
+		between(2);
+		bad += !line(y);
+	}
+	CHECK(bad <= 2);
+	CHECK_EQ(frame(2), 0);
+}
+
+// Another page: nothing fetched of the old one is shown.
 static void test_page(void) {
-	begin();
+	begin(800, 600, 28);
 	packed(480, 4, 1, 0);
+	start();
 	frame(2);
-	frame(2);
-	const uint32_t missed = s.missed;
-	g.packed.start = 0x9000; // as the frame ended: nothing of it fetched yet
-	CHECK_EQ(frame(2), 480); // the words are checked in frame
-	CHECK_EQ(s.missed, missed);
+	g.next_start = 0x9000;
+	CHECK_EQ(frame(2), 0);
+	CHECK_EQ(g.packed.start, 0x9000);
 	for (unsigned i = 0; i < 480 * 80; ++i) {
 		planes[(0x9000 + i) % WORDS] ^= 0x5a5a5a5au; // drawn in: no words of the old frame
 	}
-	CHECK_EQ(frame(2), 480);
+	CHECK_EQ(frame(2), 0);
 	// And no picture at all.
 	g.packed.cols = 0;
 	finish();
 	CHECK_EQ(frame(2), 0);
 	g.packed.cols = 80;
 	frame(2);
-	CHECK_EQ(frame(2), 480);
+	CHECK_EQ(frame(2), 0);
+	CHECK_EQ(s.late + s.missed, 0);
+}
+
+// Another mode in the middle of an image: soon right, and no line late.
+static void test_mode(void) {
+	begin(800, 600, 28);
+	packed(200, 8, 2, 0);
+	start();
+	frame(2);
+	for (unsigned y = 0; y < 300; ++y) {
+		line(y);
+		between(2);
+	}
+	text();
+	unsigned bad = 0;
+	for (unsigned y = 300; y < 600; ++y) {
+		bad += !line(y);
+		between(2);
+	}
+	CHECK(bad > 0 && bad < 40);
+	CHECK_EQ(frame(2), 0);
+	packed(480, 4, 1, 0);
+	CHECK_EQ(frame(2), 0);
+	CHECK(s.missed > 0);
+	// Too few lines for a moment, as while a program sets the registers.
+	for (unsigned y = 0; y < 600; ++y) {
+		g.packed.place.h = y >= 200 && y < 260 ? 10 : 480;
+		line(y);
+		between(2);
+	}
+	CHECK_EQ(frame(2), 0);
+	CHECK_EQ(s.late, 0);
+	// Blank for some lines, as while a program loads the palette.
+	for (unsigned y = 0; y < 600; ++y) {
+		g.packed.cols = y >= 200 && y < 260 ? 0 : 80;
+		line(y);
+		between(2);
+	}
+	CHECK_EQ(frame(2), 0);
+	CHECK_EQ(s.late, 0);
 }
 
 int main(void) {
@@ -199,7 +347,10 @@ int main(void) {
 	RUN(test_banks);
 	RUN(test_wrap);
 	RUN(test_text);
+	RUN(test_full_height);
 	RUN(test_late);
+	RUN(test_late_doubled);
 	RUN(test_page);
+	RUN(test_mode);
 	return tests_done();
 }

@@ -8,10 +8,9 @@ require nvflash_retime nvflash_erase nvflash_program
 
 
 # The guest's composer: core 1 calls it through video_guest_t's pointer,
-# which the check cannot follow.
-root gfx_vga_line
-# The staged picture's trial (LETNIPC_STAGE): what gfx_stage.c calls by pointer.
-optional-root stage_line stage_idle copy_busy copy_fetch stage_hold ask_hold
-# The FM chip, which core 1 plays between lines (video_set_idle),
-# on a board with a DAC.
-optional-root fm_idle
+# which the check cannot follow; and what gfx_stage.c calls by pointer.
+root stage_line copy_busy copy_fetch
+# Between lines (video_set_idle): the picture's next lines and the FM chip.
+root core1_idle
+# Core 0's while the streamer catches up, and around a write to the flash.
+root stage_hold stage_quiet

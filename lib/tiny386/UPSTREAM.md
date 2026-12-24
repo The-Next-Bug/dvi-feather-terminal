@@ -55,6 +55,8 @@ changes, each marked `letni-pc` where it is:
   waited for the next one); before a change of buttons, the motion that adds
   up to more than a packet; and a mouse byte in the output buffer stays there
   until it is read, though a key comes meanwhile.
+- `vga.c`: a write to the planes no longer reads them first (`write_planes`):
+  they are in the PSRAM, around its cache (bd adn.30.8).
 - `vga.c`: the vertical retrace begins when a frame has ended on the screen
   (`vga_frame`), and by upstream's clock only without a picture.
 - `cpu_abort` no longer calls `abort()`: it calls `cpui386_shutdown()`,

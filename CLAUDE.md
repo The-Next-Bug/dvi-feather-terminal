@@ -136,7 +136,7 @@ Rules that hold everywhere:
   SRAM.
 - **SRAM is nearly full**: after adding static data or code, check `__end__`
   in `build/<target>/dvi_terminal.elf.map` is **<= 0x2007f800** (tightest:
-  letni-pc on the frankless).
+  the terminal on the Feathers without PSRAM).
 - **Section tags and field keys of the settings store are never reused or
   given another meaning.** Flash pairs 0-2 stay reserved. Only set-up's save
   (F10 or its Exit tab) writes settings.

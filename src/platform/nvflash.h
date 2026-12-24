@@ -73,4 +73,9 @@ const uint8_t *nvflash_read(uint32_t offset);
 // crash.c's NMI (src/system), which interrupts it anyway and must not draw then.
 extern volatile bool nvflash_busy;
 
+// Who reads the PSRAM without core 0, as letni-pc's picture does by DMA:
+// quiet(true) before each erase or program returns once that has stopped, and
+// quiet(false) after it lets it go on. Both with interrupts off; in SRAM.
+void nvflash_set_quiet(void (*quiet)(bool on));
+
 #endif

@@ -4,16 +4,15 @@
 // characters and attributes from planes 0 and 1 at the CRTC's start
 // address and row offset, glyphs from the fonts in plane 2 (the VGA BIOS's,
 // or a program's; packed copies of the two in use, load_fonts), colors from the attribute controller and the DAC,
-// through gfx_vga_text (core 1), which reads the planes each line as the
-// card's CRTC does: nothing is decoded ahead, so the picture needs no
-// memory but the VGA's (bd adn.5.5). The CGA modes (04h-06h) and the
+// through gfx_vga_text (core 1), which draws each line from its words of the
+// planes as the card's CRTC does: nothing is decoded ahead (bd adn.5.5). The CGA modes (04h-06h) and the
 // 16-color planar ones (EGA's 0Dh, 0Eh and 10h, VGA's 11h and 12h) and the
 // 256-color ones (13h, mode X) go the same way through gfx_vga_packed (bd
 // adn.5.2, adn.5.3, adn.5.4). Core 0 sets their state from the registers.
 //
 // The planes are interleaved, address a's byte of plane p at
-// vram[a * 4 + p] (vga.h); their memory is the program's (pc_config_t),
-// in SRAM, as core 1 reads it.
+// vram[a * 4 + p] (vga.h); their memory is the program's (pc_config_t): on the
+// boards the PSRAM, which core 1 never reads (gfx_stage.h fetches the lines).
 
 #include <string.h>
 

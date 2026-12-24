@@ -10,21 +10,32 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 - **Core 0**: the CPU (`i386.c`), the devices, and the audio interrupt with
   the final mix. The devices are looked at between slices of instructions
   (`pc_run`), on the machine's own time (`pc_time_ns`), never the board's.
-- **Core 1**: the picture (`gfx_vga_line`, from the VGA's planes in SRAM) and,
-  while no line is due, the FM chip (`fm_idle` through `video_set_idle`,
-  a sample a call). The Sound Blaster stays on core 0: its samples are in the
+- **Core 1**: the picture (`stage_line`, from a ring of lines in SRAM) and,
+  while no line is due (`core1_idle` through `video_set_idle`), the fetching of
+  the next lines and the FM chip, a sample a call. The Sound Blaster stays on core 0: its samples are in the
   guest's memory, in PSRAM, which core 1 never touches.
-- **PSRAM**: the ROMs, the guest's RAM, the disks' and floppy controller's
-  buffers, the shell's screen cells (core 1 reads only `screen_t` itself). **SRAM**: the VGA's 256 KB, packed copies of the
+- **PSRAM**: the VGA's 256 KB, the ROMs, the guest's RAM, the disks' and
+  floppy controller's buffers, the shell's screen cells (core 1 reads only
+  `screen_t` itself). **SRAM**: the picture's ring, packed copies of the
   two fonts shown (16 KB, `load_fonts` in `pc_vga.c`: loaded again after a
   write to plane 2, a change of SR03h or a taller mode), the CPU's hot code.
 - **Flash**: what `apps/letni-pc/ld/program_cold.incl` lists: the rare
   instructions (`COLD` in `i386ins.def`), DMA, floppies, sound cards, set-up.
   A new device's code goes there unless it runs every few instructions.
-  letni-pc on the frankless is the tightest build: check `__end__`.
 
 ## Rules and traps
 
+- **The VGA's memory is reached at its uncached address only** (bd adn.30.8):
+  `pc_config_t.vram`, which `stage_init` returns. The guest's RAM beside it is
+  cached, and the hardware keeps nothing in step: read "Keeping the two views
+  apart" in `docs/ideas/pc-psram.md` before touching either. A cached write
+  is a crash report (the MPU); a cached read is a stale pixel nobody reports.
+- **The picture's lines** (`src/gfx/gfx_stage.c`, `apps/letni-pc/stage.c`): the
+  XIP streamer and a DMA channel copy them into the ring, once the image's start
+  address is taken. A line that is late shows the one above it, and counts in
+  `late`. With few ready core 1 rings a doorbell and core 0 holds the 386.
+  `CMAKE_ARGS=-DLETNIPC_STAGE_STATS=1` has the ring's figures on the status line.
+  Around a write to the flash the fetching stops (`nvflash_set_quiet`).
 - **Under set-up the guest stands still and its picture is off** altogether
   (`machine_cover`, `machine_uncover` in `main.c`): flash may be written then.
 - **SeaBIOS is on the card, not run from the firmware.** After a change to
@@ -51,7 +62,8 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 
 ## Tests
 
-- `test_pc` (the machine through SeaBIOS, and FreeDOS; the sound and the FM
+- `test_gfx_stage` (the ring, against the same lines drawn from the planes),
+  `test_pc` (the machine through SeaBIOS, and FreeDOS; the sound and the FM
   chip, listened to), `test_pcvideo`
   (VIDTEST's screens), `test_dostests` (VGATEST, CGA_COMP, FMTEST), `test_sst`
   (the CPU); `letni-pc-*.txt` in the harness (set-up, the

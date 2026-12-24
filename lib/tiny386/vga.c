@@ -401,48 +401,21 @@ static const uint32_t mask16[16] = {
 
 //#define DEBUG_VGA_MEM
 //#define TARGET_FMT_plx "%x"
-/* letni-pc, a trial (bd adn.30.6): what the VGA's memory costs in the PSRAM */
-#ifdef VGA_MIRROR
-#define MIRROR(...) do { if (s->mirror) { __VA_ARGS__; } } while (0)
-VGAMirrorBad vga_mirror_bad;
-
-static uint32_t mirror_word(VGAState *s, uint32_t addr) /* a word's number */
-{
-    const uint32_t want = ((uint32_t *)s->vga_ram)[addr];
-    if (!s->mirror)
-        return want;
-    const uint32_t got = ((volatile uint32_t *)s->mirror)[addr];
-    if (got != want) {
-        if (((volatile uint32_t *)s->mirror)[addr] == want)
-            vga_mirror_bad.passing++;
-        else
-            vga_mirror_bad.lasting++;
-        vga_mirror_bad.addr = addr * 4;
-        vga_mirror_bad.got = got;
-        vga_mirror_bad.want = want;
-    }
-    return got;
-}
-/* The planes of mask: no read first, which costs as much as a write or two. */
-static void mirror_write(VGAState *s, uint32_t addr, uint32_t val, int mask)
+/* letni-pc: the planes of mask at an address. The board has them in the PSRAM
+   around its cache (bd adn.30.8), where a read costs more than a write or
+   two: none here. */
+static inline void write_planes(VGAState *s, uint32_t addr, uint32_t val, int mask)
 {
     if (mask == 15) {
-        ((volatile uint32_t *)s->mirror)[addr] = val;
+        ((uint32_t *)s->vga_ram)[addr] = val;
         return;
     }
-    volatile uint8_t *at = s->mirror + addr * 4;
+    uint8_t *at = s->vga_ram + addr * 4;
     for (int p = 0; p < 4; p++) {
         if (mask >> p & 1)
-            at[p] = (uint8_t)(val >> (p * 8));
+            at[p] = GET_PLANE(val, p);
     }
 }
-#define VGA_WORD(addr) mirror_word(s, addr)
-#define VGA_BYTE(addr) ((uint8_t)(mirror_word(s, (addr) >> 2) >> (((addr) & 3) * 8)))
-#else
-#define MIRROR(...) ((void)0)
-#define VGA_WORD(addr) (((uint32_t *)s->vga_ram)[addr])
-#define VGA_BYTE(addr) (s->vga_ram[addr])
-#endif
 
 void IRAM_ATTR vga_mem_write16(VGAState *s, uint32_t addr, uint16_t val16)
 {
@@ -493,7 +466,6 @@ void IRAM_ATTR vga_mem_write16(VGAState *s, uint32_t addr, uint16_t val16)
             return;
         uint16_t v16 = val;
         memcpy(&s->vga_ram[addr], &v16, 2);
-        MIRROR(*(uint16_t *)&s->mirror[addr] = v16);
         s->plane_updated |= 0x0f; /* letni-pc */
     }
 }
@@ -547,7 +519,6 @@ void IRAM_ATTR vga_mem_write32(VGAState *s, uint32_t addr, uint32_t val)
         if (addr + 4 > (uint32_t) s->vga_ram_size)
             return;
         memcpy(&s->vga_ram[addr], &val, 4);
-        MIRROR(*(uint32_t *)&s->mirror[addr] = val);
         s->plane_updated |= 0x0f; /* letni-pc */
     }
 }
@@ -597,7 +568,6 @@ bool IRAM_ATTR vga_mem_write_string(VGAState *s, uint32_t addr, uint8_t *buf, in
         if (addr + (uint32_t) len > (uint32_t) s->vga_ram_size)
             return false;
         memcpy(s->vga_ram + addr, buf, len);
-        MIRROR(memcpy(s->mirror + addr, buf, len));
         s->plane_updated |= 0x0f; /* letni-pc */
         return true;
     }
@@ -613,7 +583,7 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
         return;
 
     int memory_map_mode, plane, write_mode, b, func_select, mask;
-    uint32_t write_mask, bit_mask, set_mask;
+    uint32_t bit_mask, set_mask;
 
 #ifdef DEBUG_VGA_MEM
     printf("vga: [0x" TARGET_FMT_plx "] = 0x%02x\n", addr, val);
@@ -650,7 +620,6 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
             if (addr >= (uint32_t) s->vga_ram_size) /* letni-pc */
                 return;
             s->vga_ram[addr] = val;
-            MIRROR(s->mirror[addr] = val);
 #ifdef DEBUG_VGA_MEM
             printf("vga: chain4: [0x" TARGET_FMT_plx "]\n", addr);
 #endif
@@ -667,7 +636,6 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
                 return;
             }
             s->vga_ram[addr] = val;
-            MIRROR(s->mirror[addr] = val);
 
 #ifdef DEBUG_VGA_MEM
             printf("vga: odd/even: [0x" TARGET_FMT_plx "]\n", addr);
@@ -740,17 +708,13 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
         /* mask data according to sr[2] */
         mask = s->sr[VGA_SEQ_PLANE_WRITE];
         s->plane_updated |= mask; /* letni-pc: on, for the fonts in plane 2 */
-        write_mask = mask16[mask];
         if (addr * sizeof(uint32_t) >= s->vga_ram_size) {
             return;
         }
-        MIRROR(mirror_write(s, addr, val, mask & 15));
-        ((uint32_t *)s->vga_ram)[addr] =
-            (((uint32_t *)s->vga_ram)[addr] & ~write_mask) |
-            (val & write_mask);
+        write_planes(s, addr, val, mask & 15); /* letni-pc */
 #ifdef DEBUG_VGA_MEM
-        printf("vga: latch: [0x" TARGET_FMT_plx "] mask=0x%08x val=0x%08x\n",
-               addr * 4, write_mask, val);
+        printf("vga: latch: [0x" TARGET_FMT_plx "] mask=0x%x val=0x%08x\n",
+               addr * 4, mask, val);
 #endif
 //        memory_region_set_dirty(&s->vram, addr << 2, sizeof(uint32_t));
     }
@@ -792,7 +756,7 @@ uint8_t vga_mem_read(VGAState *s, uint32_t addr)
         /* chain 4 mode : simplest access */
         if (addr >= (uint32_t) s->vga_ram_size) /* letni-pc */
             return 0xff;
-        ret = VGA_BYTE(addr);
+        ret = s->vga_ram[addr];
     } else if (s->gr[VGA_GFX_MODE] & 0x10) {
         /* odd/even mode (aka text mode mapping) */
         plane = (s->gr[VGA_GFX_PLANE_READ] & 2) | (addr & 1);
@@ -800,13 +764,13 @@ uint8_t vga_mem_read(VGAState *s, uint32_t addr)
         if (addr >= s->vga_ram_size) { // s->vram_size) {
             return 0xff;
         }
-        ret = VGA_BYTE(addr);
+        ret = s->vga_ram[addr];
     } else {
         /* standard VGA latched access */
         if (addr * sizeof(uint32_t) >= s->vga_ram_size) {//s->vram_size) {
             return 0xff;
         }
-        s->latch = VGA_WORD(addr);
+        s->latch = ((uint32_t *)s->vga_ram)[addr];
 
         if (!(s->gr[VGA_GFX_MODE] & 0x08)) {
             /* read mode 0 */
@@ -824,10 +788,6 @@ uint8_t vga_mem_read(VGAState *s, uint32_t addr)
     return ret;
 }
 
-#ifdef VGA_MIRROR
-uint8_t *vga_mirror;
-#endif
-
 static void vga_initmode(VGAState *s);
 
 void vga_init(VGAState *s, uint8_t *vga_ram, int vga_ram_size)
@@ -837,9 +797,6 @@ void vga_init(VGAState *s, uint8_t *vga_ram, int vga_ram_size)
     s->retrace_phase = 0;
     s->vga_ram = vga_ram;
     s->vga_ram_size = vga_ram_size;
-#ifdef VGA_MIRROR
-    s->mirror = vga_mirror;
-#endif
     vga_initmode(s);
 }
 
@@ -907,8 +864,6 @@ static void vga_initmode(VGAState *s)
     for (int i = 0; i < s->vga_ram_size / 4; i++) {
         s->vga_ram[i * 4] = 0x20;
         s->vga_ram[i * 4 + 1] = 0x07;
-        MIRROR(s->mirror[i * 4] = 0x20);
-        MIRROR(s->mirror[i * 4 + 1] = 0x07);
     }
 
     /* letni-pc: no font here: the VGA BIOS loads its own into plane 2 */

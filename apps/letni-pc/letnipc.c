@@ -82,14 +82,14 @@ const keyroute_escape_t letnipc_escape = {KEYROUTE_USAGE_F12, HIDKEYS_MOD_CTRL |
 // ---- the machine
 
 static pc_config_t config;
-// The VGA's planes (SRAM: core 1 reads them): all of a VGA's 256 KB
-// (bd adn.5).
-_Alignas(uint32_t) uint8_t letnipc_vram[LETNIPC_VRAM_SIZE];
-static uint8_t fonts[PC_FONTS_SIZE]; // its packed fonts
+_Alignas(uint32_t) uint8_t letnipc_fonts[PC_FONTS_SIZE]; // core 1 reads them
 
-void letnipc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom_space) {
+void letnipc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom_space, uint8_t *vram) {
 	config.ram = ram;
 	config.ram_size = ram_size;
+	config.vram = vram;
+	config.vram_size = LETNIPC_VRAM_SIZE;
+	config.fonts = letnipc_fonts;
 	roms.memory = rom_space;
 	letnipc_roms_init();
 }
@@ -126,9 +126,6 @@ void letnipc_start(uint64_t (*clock_us)(void), uint32_t (*wall_secs)(void)) {
 	config.clock_us = clock_us;
 	config.wall_secs = wall_secs;
 	config.cpu_gen = 3; // the 386, the CPU the SingleStepTests check (bd adn.13)
-	config.vram = letnipc_vram;
-	config.vram_size = sizeof letnipc_vram;
-	config.fonts = fonts;
 	cold_boot();
 }
 
