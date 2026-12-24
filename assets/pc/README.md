@@ -9,5 +9,6 @@ be made without the network. Its programs' source code is on FreeDOS's
 site (<https://www.freedos.org/download/>) and in the release's other
 media (the LiveCD and the FullUSB image carry the packages' sources).
 
-It is not in the firmware: it is too large for a UF2 (bd adn.10 is a
-small built-in system).
+The image is not in the firmware: it is too large for a UF2. Its kernel and
+shell are, on the built-in disk DOSTEST (`test/dostests`); letni-pc's release
+ZIP has their packages with the source (`test/freedos/packages.py`).

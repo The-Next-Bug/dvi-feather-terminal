@@ -45,7 +45,7 @@ const char *letnipc_replaces(void) {
 	if (buf) {
 		scratch_release(buf);
 	}
-	return others ? "Replace BIOS.BIN, VGABIOS.BIN, BENCH and VIDTEST with this firmware's? Y / N" : NULL;
+	return others ? "Replace the BIOS files and the test disks with this firmware's? Y / N" : NULL;
 }
 
 drives_installed_t letnipc_install(uint8_t *buf, drives_step_t step, void *ctx) {

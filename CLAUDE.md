@@ -182,4 +182,5 @@ Rules that hold everywhere:
 - keyview is not packaged; the release has the terminal's ZIP (with the
   guide and the source of everything), the TRS-80's (its UF2s only; its
   ROMs and GAMES stay inside trs80.uf2: user, 2026-12-15, bd k3o.11.3) and
-  letni-pc's (user, 2026-12-23; no DOS in it).
+  letni-pc's (user, 2026-12-23; the only DOS in
+  it is the built-in test disk DOSTEST, with its source: 2026-12-24).

@@ -3,7 +3,7 @@
 # copy that folder to the card's root.
 #   BIOS.BIN, VGABIOS.BIN  SeaBIOS (lib/seabios), built here by
 #                          src/pc/seabios/build.sh (the host's gcc); these,
-#                          BENCH and VIDTEST are in the firmware too, and
+#                          BENCH, VIDTEST and DOSTEST are in the firmware too, and
 #                          set-up installs them (bd adn.19)
 #   FREEDOS.IMG            FreeDOS 1.4's LiteUSB image (its installer, which
 #                          also leaves you at a DOS prompt), from

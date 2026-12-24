@@ -60,14 +60,18 @@ a bell no longer scrolls the screen when the cursor is hidden below it;
 `any-floppy.patch`: a floppy drive takes disks of any size, and its change
 line is looked at).
 
-Not in the firmware: FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and
-command shell, and its packages under their own licenses) is kept
-unchanged as `assets/pc/FD14-LiteUSB.zip`, whose README gives where it
-came from and where its source code is; `scripts/pc-card.sh` puts its
-image on the card.
+FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and command shell,
+and its packages under their own licenses) is kept unchanged as
+`assets/pc/FD14-LiteUSB.zip`, whose README gives where it came from;
+`scripts/pc-card.sh` puts its image on the card. The image is not in the
+firmware.
 
-The card's `DOSTEST.IMG` (`test/dostests`, not in the firmware or a
-release ZIP) has FreeDOS's kernel and shell and
+The built-in disk `DOSTEST` (`test/dostests`) has two files of it, FreeDOS's
+kernel 2043 (with no wait for F5 and F8: one byte of its settings, as its SYS
+CONFIG sets it) and FreeCom 0.86a, both GPL-2.0 (`licenses/GPL-2.0.txt`).
+FreeDOS's packages of the two, with their source, are in letni-pc's ZIP as
+`source/FreeDOS-KERNEL.zip` and `source/FreeDOS-FREECOM.zip`, and in the
+LiteUSB zip. The disk also has
 [VGATEST](https://github.com/barotto/VGATEST) 1.5 (Marco Bortolin; parts by
 Robert C. Pendleton, public domain), GPL-3.0-or-later: `lib/vgatest` has its
 source, its license (`COPYING`) and the author's 16-bit program; the disk

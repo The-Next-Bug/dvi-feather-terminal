@@ -3,7 +3,7 @@
 
 // What letni-pc's firmware carries for the card (diskimg.h, bd adn.19): its
 // ROMs, SeaBIOS's BIOS.BIN and VGABIOS.BIN with our patches, and the disks
-// BENCH and VIDTEST (test/pcbench, test/pcvideo). Generated (CMakeLists.txt).
+// BENCH, VIDTEST and DOSTEST (test/pcbench, test/pcvideo, test/dostests). Generated (CMakeLists.txt).
 
 #include "diskimg.h"
 

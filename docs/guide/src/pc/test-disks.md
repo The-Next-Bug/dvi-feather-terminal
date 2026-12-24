@@ -8,9 +8,9 @@ whether the machine is at fault.
 |---|---|---|
 | `VIDTEST.IMG` | Our own video tests, a known screen for each thing the VGA does | from the firmware |
 | `BENCH.IMG` | A benchmark of the CPU | from the firmware |
-| `DOSTEST.IMG` | Other people's video tests and our AdLib one, on a FreeDOS disk | copied by you, from `scripts/pc-card.sh` |
+| `DOSTEST.IMG` | Other people's video tests and our AdLib one, on a FreeDOS disk | from the firmware |
 
-The two in the firmware are put on the card by set-up: **Storage** tab,
+They are put on the card by set-up: **Storage** tab,
 **The card**, **Install the built-in disks**. Do it again after a firmware
 update, or you run the old tests. Then pick the image as C: in the
 **Storage** tab.

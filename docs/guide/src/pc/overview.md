@@ -126,8 +126,15 @@ SET BLASTER=A220 I5 D1 H5 T6
 No driver is needed in DOS. Windows 3.1 has one for the older Sound Blasters,
 with FM (`Creative Labs Sound Blaster 1.5`: port 220, interrupt 5).
 
+Creative's own drivers for the Sound Blaster 16 and AWE work too: the basic set,
+`SBBASIC.EXE`, from [Phil's Computer
+Lab](https://www.philscomputerlab.com/creative-labs-drivers.html). Its
+`DIAGNOSE` does not pass: it wants the card's MIDI port, an MPU-401, which is
+not there yet.
+
 Not there: recording (programs get silence), compressed (ADPCM) samples,
-General MIDI, the 16's OPL3 (stereo FM; programs find an OPL2).
+the MPU-401 and General MIDI, the 16's OPL3 (stereo FM; programs find an
+OPL2).
 
 The FM is made by core 1, between the lines of the picture.
 
@@ -160,7 +167,7 @@ The machine's files are in `/LETNIPC` on the card:
 | `FREEDOS.IMG` | The disk C: starts with |
 | `BENCH.IMG` | A CPU benchmark (in the firmware): pick it as C: in set-up's Storage tab |
 | `VIDTEST.IMG` | Video tests (in the firmware): pick it as C: the same way |
-| `DOSTEST.IMG` | Other people's video tests, on a FreeDOS disk: the same way |
+| `DOSTEST.IMG` | Other people's video tests and our AdLib one, on a small FreeDOS disk (in the firmware): the same way |
 
 Those in the firmware are put on the card by set-up: **Storage** tab, **The
 card**, **Install the built-in disks**. **Do it again after each firmware
@@ -171,9 +178,8 @@ says under each ROM's row whether it is `SeaBIOS, this firmware's` or
 `unknown`: another version's, or your own. To keep a BIOS of your own, give
 it another name and pick it there.
 
-The release's ZIP has only the firmware, with the files in it: FreeDOS is a
-download ([Getting started](#getting-started)), and `DOSTEST.IMG` is made
-from the source.
+The release's ZIP has only the firmware, with the files in it: a full FreeDOS
+is a download ([Getting started](#getting-started)).
 
 `scripts/pc-card.sh` makes all of them in `build/letni-pc-card/LETNIPC`: it builds
 SeaBIOS from `lib/seabios` with `src/pc/seabios/letni-pc.config` and a
