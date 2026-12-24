@@ -10,7 +10,8 @@
 //
 // One writer, the machine in the main loop (speaker_level, speaker_advance),
 // and one reader, the mixer in the audio engine's refill interrupt
-// (speaker_render), on the same core: neither ever waits for the other.
+// (speaker_render), on the same core or another: neither ever waits for the
+// other.
 // Between them are 20 to 30 ms of sound, as the machine runs in slices of
 // up to 10 ms and the reader takes 8 ms at a time:
 // - nothing is played until SPEAKER_START samples are there;
@@ -66,6 +67,10 @@ void speaker_level(speaker_t *s, uint64_t t_ns, int16_t level);
 // The level stays until t_ns. After every runner_run, with the runner's
 // time_ns: a level that does not change needs samples too.
 void speaker_advance(speaker_t *s, uint64_t t_ns);
+
+// Instead of levels: the next sample itself, by a writer that makes them at
+// SPEAKER_SAMPLE_NS (fm.h).
+void speaker_sample(speaker_t *s, int32_t sample);
 
 // The reader's: the next frames samples, centered on 0 (twice an int16_t's
 // range at most).

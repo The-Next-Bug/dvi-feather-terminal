@@ -33,17 +33,31 @@ void mixer_fill(mixer_t *m, uint32_t *out, unsigned frames) {
 	if (speaker) {
 		speaker_render(speaker, mono, frames);
 	}
+	const int32_t *other = mono;
+	if (speaker && m->speaker_right && !ay_on) {
+		speaker_render(m->speaker_right, m->right, frames);
+		other = m->right;
+	}
 	int32_t gain = m->ay_gain, speaker_gain = m->speaker_gain;
+	speaker_t *fm = ay_on ? NULL : m->fm;
 	for (unsigned f = 0; f < frames; ++f) {
 		int32_t left = 0, right = 0;
+		if (fm) {
+			const unsigned at = f % MIXER_FM_FRAMES;
+			if (!at) {
+				speaker_render(fm, m->fm_out, frames - f < MIXER_FM_FRAMES ? frames - f : MIXER_FM_FRAMES);
+			}
+			const int32_t v = (m->fm_out[at] * speaker_gain) >> 15;
+			left = (v * m->fm_gain[0]) >> 8;
+			right = (v * m->fm_gain[1]) >> 8;
+		}
 		if (ay_on) {
-			left = (m->ay_out[2 * f] * gain) >> 15;
-			right = (m->ay_out[2 * f + 1] * gain) >> 15;
+			left += (m->ay_out[2 * f] * gain) >> 15;
+			right += (m->ay_out[2 * f + 1] * gain) >> 15;
 		}
 		if (speaker) {
-			int32_t s = (mono[f] * speaker_gain) >> 15;
-			left += s;
-			right += s;
+			left += (mono[f] * speaker_gain) >> 15;
+			right += (other[f] * speaker_gain) >> 15;
 		}
 		if (m->bell_left) {
 			int32_t b = m->bell_phase < MIXER_BELL_PERIOD / 2 ? m->bell_amp : -m->bell_amp;

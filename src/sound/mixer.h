@@ -18,16 +18,24 @@
 #define MIXER_BELL_PERIOD 32   // frames: 1 kHz
 #define MIXER_BELL_FRAMES 3200 // 100 ms, whole periods
 #define MIXER_MAX_FRAMES 256   // the most one mixer_fill takes
+#define MIXER_FM_FRAMES 32     // the FM is taken in pieces, to save room
 
 typedef struct {
 	ay8910_t *ay;       // NULL: none
 	uint16_t ay_gain;   // Q15 on the chip's output (full: three channels at level 15)
 	speaker_t *speaker; // NULL: none
+	speaker_t *speaker_right; // the right side's, if it has its own; not while the AY plays
 	uint16_t speaker_gain; // Q15, on its level
+	speaker_t *fm;      // NULL: none; on both sides, not while the AY plays
+	volatile uint16_t fm_gain[2]; // Q8 on it, left and right, before speaker_gain
 	int16_t bell_amp;   // the square wave's amplitude; 0: the bell is off
 	uint32_t bell_left; // frames still to sound
 	uint32_t bell_phase;
-	int16_t ay_out[2 * MIXER_MAX_FRAMES];
+	union {
+		int16_t ay_out[2 * MIXER_MAX_FRAMES];
+		int32_t right[MIXER_MAX_FRAMES]; // speaker_right's samples
+	};
+	int32_t fm_out[MIXER_FM_FRAMES]; // the FM's
 } mixer_t;
 
 void mixer_init(mixer_t *m);

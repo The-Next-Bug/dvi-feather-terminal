@@ -6,9 +6,8 @@
 
 #define HIGH_PASS_SHIFT 8 // 1 - 1/256 a sample: 20 Hz
 
-// The interrupt is on the writer's core, so keeping the compiler from
-// moving the ring's accesses past the counts' is enough.
-#define barrier() atomic_signal_fence(memory_order_acq_rel)
+// The writer may be the other core (fm.h).
+#define barrier() atomic_thread_fence(memory_order_acq_rel)
 
 void speaker_init(speaker_t *s) {
 	memset(s, 0, sizeof *s);
@@ -51,6 +50,10 @@ void speaker_advance(speaker_t *s, uint64_t t_ns) {
 void speaker_level(speaker_t *s, uint64_t t_ns, int16_t level) {
 	speaker_advance(s, t_ns);
 	s->level = level;
+}
+
+void speaker_sample(speaker_t *s, int32_t sample) {
+	put(s, sample);
 }
 
 // ---- the reader

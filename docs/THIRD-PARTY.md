@@ -46,6 +46,7 @@ TinyUSB, FatFs and the Terminus font above it holds:
 | [SingleStepTests](https://github.com/SingleStepTests) 8086, 80286 and 80386 (Daniel Balsom) | A subset of their tests, cut down, for `test_sst` (`test/sst/data`; not in the firmware); the whole suites are cloned into `lib/sst` by `scripts/setup-toolchain.sh sst`, not in the repository | MIT; the 386's data public domain | `test/sst/data/LICENSE-*` |
 | [SeaBIOS](https://www.seabios.org/) 1.17.0 (Kevin O'Connor and others) | The machine's BIOS and VGA BIOS, as ROM files set-up installs on the card (`lib/seabios`, a submodule, with our patches, below) | LGPL-3.0 | `licenses/SeaBIOS-LGPL-3.0.txt`, `SeaBIOS-GPL-3.0.txt`; the source is `source/lib/seabios` in the terminal's ZIP |
 | TinyEMU and QEMU's PC devices (Fabrice Bellard), as Tiny386 has them | The interrupt controllers, timer, keyboard controller, IDE disks and VGA (`lib/tiny386/i8259.c`, `i8254.c`, `i8042.c`, `ide.c`, `vga.c`) | MIT | `licenses/Bellard-MIT.txt` |
+| [emu8950](https://github.com/digital-sound-antiques/emu8950) (Mitsutaka Okazaki) | A reference for the AdLib's FM chip, which is our own code (`src/sound/opl2.c`) | MIT | `licenses/emu8950-MIT.txt` |
 | QEMU's DMA controller (Vassili Karpov), as Tiny386 has it | The PC's two DMA controllers (`lib/tiny386/i8257.c`) | MIT | `licenses/QEMU-DMA-MIT.txt` |
 
 SeaBIOS is built by `src/pc/seabios/build.sh` into ROM files, which the

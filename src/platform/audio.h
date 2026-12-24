@@ -43,5 +43,11 @@ uint8_t audio_ay_read(uint8_t reg);
 // A machine's speaker (speaker_init done), played from then on; NULL: none.
 // Without a DAC nothing reads it, which it can take.
 void audio_attach_speaker(struct speaker *s);
+// The same for one with a left and a right (no AY with it).
+void audio_attach_speakers(struct speaker *left, struct speaker *right);
+// An FM chip's output (fm.h's; no AY with it), NULL for none, and its volume
+// on each side, of 256.
+void audio_attach_fm(struct speaker *out);
+void audio_set_fm_gain(uint16_t left, uint16_t right);
 
 #endif

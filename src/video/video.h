@@ -117,6 +117,10 @@ video_stats_t video_stats(void);
 // Rasterize the whole screen and launch core 1. The screen must outlive the
 // program.
 void video_start(screen_t *screen);
+// Core 1 calls fn, again and again, while it has no line to make (NULL:
+// nothing). It must return within some 2000 cycles, and like all of core
+// 1's code be in SRAM and touch neither flash nor PSRAM (bd adn.6.2).
+void video_set_idle(void (*fn)(void));
 
 // Show img (see splash.h) in place of the text rows until video_splash_end;
 // the status line is still the screen's. For startup, after video_start and

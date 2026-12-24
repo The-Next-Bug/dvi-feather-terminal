@@ -26,6 +26,7 @@ picosim.
 | The Model 4's second-generation ROM, XDROM, XROM and the XDROM Diagnostic (`src/trs80/roms`, installed with its disks; their reference data in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the code is Tandy's and Microsoft's and, XDROM, XROM and the Diagnostic, Frank Durda's (M.A.D. Software); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
 | Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices and VGA from TinyEMU and QEMU, MIT (Fabrice Bellard, and Vassili Karpov for the DMA controller, in each file) |
+| emu8950 (a reference for letni-pc's FM chip, `src/sound/opl2.c`, our own code) | MIT (Mitsutaka Okazaki) |
 | moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
 | SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files the firmware carries and installs on the card) | LGPL-3.0; a submodule, its source also in the terminal's ZIP, with our patches (`src/pc/seabios/*.patch`) |
 | FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; not in the firmware) | GPL-2.0 for its kernel and FreeCOM; its packages' own licenses, in the image |
