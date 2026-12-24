@@ -7,7 +7,7 @@
 #
 # The name has nothing to do with Lenti, the town in Zala County, Hungary:
 # it was started in winter by someone who doesn't speak a word of Polish.
-dvt_program(letni-pc SOURCES main.c letnipc.c letnipc_install.c COLD_CODE REQUIRES PSRAM TEXT_CELLS)
+dvt_program(letni-pc SOURCES main.c letnipc.c letnipc_install.c stage.c COLD_CODE REQUIRES PSRAM TEXT_CELLS)
 if(NOT TARGET letni-pc)
   return()
 endif()
@@ -17,6 +17,7 @@ endif()
 option(LETNIPC_XIP_STATS "letni-pc: the XIP cache's hit rate on the status line" OFF)
 option(LETNIPC_RAM_UNCACHED "letni-pc: the guest's RAM around the XIP cache (a trial)" OFF)
 target_compile_definitions(letni-pc PRIVATE
+  LETNIPC_STAGE=${LETNIPC_STAGE} # src/pc/CMakeLists.txt
   LETNIPC_XIP_STATS=$<BOOL:${LETNIPC_XIP_STATS}>
   LETNIPC_RAM_UNCACHED=$<BOOL:${LETNIPC_RAM_UNCACHED}>
   $<$<BOOL:${LETNIPC_CORE_SRAM}>:LETNIPC_VRAM_SIZE=0x30000u> # src/pc/CMakeLists.txt

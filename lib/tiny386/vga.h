@@ -18,6 +18,9 @@ typedef struct VGAState {
        vga_ram[a * 4 + p] (chain 4: a CPU address straight in) */
     uint8_t *vga_ram;
     int vga_ram_size;
+#ifdef VGA_MIRROR
+    uint8_t *mirror; /* letni-pc, a trial: the same bytes elsewhere, written with vga_ram and read for the latches */
+#endif
 
     uint8_t sr_index;
     uint8_t sr[8];
@@ -51,6 +54,9 @@ typedef struct VGAState {
 
 /* vga_ram (vga_ram_size bytes, a multiple of 4) is the planes' memory;
    the registers start as the VGA BIOS's mode 3 leaves them. */
+#ifdef VGA_MIRROR
+extern uint8_t *vga_mirror; /* vga_init's; set it before */
+#endif
 void vga_init(VGAState *s, uint8_t *vga_ram, int vga_ram_size);
 
 /* The retrace bits of status register 1 (3DAh), by get_uticks: 1 at the

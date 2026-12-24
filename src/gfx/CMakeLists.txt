@@ -4,6 +4,7 @@
 add_library(dvt_gfx STATIC
   gfx.c
   gfx_lines.c
+  gfx_stage.c
   gfx_vga.c
 )
 target_include_directories(dvt_gfx PUBLIC ${CMAKE_CURRENT_LIST_DIR})

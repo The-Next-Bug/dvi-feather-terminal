@@ -1,0 +1,121 @@
+// The staged picture's trial (stage.h).
+
+#include "stage.h"
+
+#if LETNIPC_STAGE
+
+#include <stdio.h>
+#include <string.h>
+
+#include "gfx_stage.h"
+#include "hardware/dma.h"
+#include "hardware/structs/xip_aux.h"
+#include "hardware/structs/xip_ctrl.h"
+#include "hardware/sync.h"
+#include "hardware/xip_cache.h"
+#include "pico/stdlib.h"
+
+static gfx_stage_t stage;
+static unsigned channel;
+static uint32_t planes_at; // the memory's address for the streamer
+static const gfx_vga_t *volatile shown; // NULL: off
+static volatile bool pumping;           // core 1 is in stage_idle or stage_line
+static volatile uint32_t differ;        // lines that came with other words than the SRAM's
+
+static bool __not_in_flash_func(copy_busy)(void) {
+	return dma_hw->ch[channel].al1_ctrl & DMA_CH0_CTRL_TRIG_BUSY_BITS;
+}
+
+static void __not_in_flash_func(copy_fetch)(uint32_t *to, uint32_t from, unsigned n) {
+	// The last copy took every word of its stream, so the FIFO is empty.
+	xip_ctrl_hw->stream_addr = planes_at + from * 4u;
+	xip_ctrl_hw->stream_ctr = n;
+	dma_hw->ch[channel].write_addr = (uintptr_t)to;
+	dma_hw->ch[channel].al1_transfer_count_trig = n;
+}
+
+uint8_t *stage_init(uint8_t *memory, size_t size) {
+	uint8_t *around = memory + (XIP_NOCACHE_NOALLOC_BASE - XIP_BASE);
+	// What the cache holds of it goes out before the first write around it
+	// (docs/ideas/pc-psram.md, "Keeping the two views apart").
+	const uint32_t irq = save_and_disable_interrupts();
+	xip_cache_clean_all();
+	restore_interrupts(irq);
+	memset(around, 0, size);
+	planes_at = (uint32_t)(uintptr_t)memory;
+
+	channel = (unsigned)dma_claim_unused_channel(true);
+	dma_channel_config c = dma_channel_get_default_config(channel);
+	channel_config_set_read_increment(&c, false);
+	channel_config_set_write_increment(&c, true);
+	channel_config_set_dreq(&c, DREQ_XIP_STREAM);
+	dma_channel_configure(channel, &c, stage.slots, &xip_aux_hw->stream, 0, false);
+	while (!(xip_ctrl_hw->stat & XIP_STAT_FIFO_EMPTY_BITS)) {
+		(void)xip_ctrl_hw->stream_fifo;
+	}
+	gfx_stage_init(&stage, copy_busy, copy_fetch);
+	return around;
+}
+
+void __not_in_flash_func(stage_idle)(void) {
+	pumping = true;
+	__dmb(); // stage_off looks at it after clearing shown
+	const gfx_vga_t *g = shown;
+	if (g) {
+		gfx_stage_pump(&stage, g);
+	}
+	pumping = false;
+}
+
+void __not_in_flash_func(stage_line)(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
+	pumping = true;
+	__dmb();
+	if (shown) {
+		gfx_stage_run_t run;
+		const uint32_t *w = gfx_stage_line(&stage, ctx, y, &run);
+#if LETNIPC_STAGE > 1
+		const gfx_vga_t *g = ctx;
+		const uint32_t *planes = g->packed_shown ? g->packed.planes : g->text.planes;
+		uint32_t other = 0;
+		for (unsigned i = 0; w && i < run.n; ++i) {
+			other |= w[i] ^ planes[gfx_stage_address(&run, i)];
+		}
+		differ += other != 0; // written since it was fetched, or a view gone stale
+#else
+		(void)w;
+#endif
+		gfx_stage_pump(&stage, ctx);
+	}
+	pumping = false;
+	gfx_vga_line(ctx, px, prev, y);
+}
+
+void stage_on(const gfx_vga_t *g) {
+	stage_off();
+	gfx_stage_init(&stage, copy_busy, copy_fetch);
+	__dmb();
+	shown = g;
+}
+
+void stage_off(void) {
+	shown = NULL;
+	__dmb();
+	while (pumping || copy_busy()) {
+		tight_loop_contents();
+	}
+}
+
+void stage_text(char *text, size_t n) {
+	static uint32_t late, missed, differed;
+	const uint32_t l = stage.late, m = stage.missed, d = differ, least = stage.least;
+	stage.least = GFX_STAGE_SLOTS;
+	// After a stage_on they begin at 0 again.
+	snprintf(text, n, "ring %lu late %lu miss %lu diff %lu", (unsigned long)least,
+		(unsigned long)(l >= late ? l - late : l), (unsigned long)(m >= missed ? m - missed : m),
+		(unsigned long)(d - differed));
+	late = l;
+	missed = m;
+	differed = d;
+}
+
+#endif

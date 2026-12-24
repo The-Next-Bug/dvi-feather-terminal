@@ -95,16 +95,19 @@ So the VGA's own memory, not a finished picture: DMA copies each guest line
 (320 to 360 bytes) from the uncached window into a ring in SRAM, and core 1
 composes from the ring as it does from the planes now.
 
-- **Streamer or plain DMA.** The streamer hardly slows the CPU, but a long
-  REP MOVS that misses all the time may starve it. Plain DMA is steady and
-  stalls the CPU. To be measured, from a ring of 16 lines (about 6 KB).
+- **The streamer, not plain DMA.** The DMA has one read port: a plain read
+  that waits for the PSRAM (80 cycles and more) holds up the HSTX's channels
+  too, whose FIFO lasts about 150 cycles at 800x600. The streamer's FIFO asks for
+  the DMA only when a word is there. Its risk: it yields to the CPU, so a long
+  REP MOVS that misses all the time may starve it. To be measured, from a ring
+  of 16 lines (about 7 KB).
 - **The guest's accesses to the VGA's memory must all be uncached,** or the
   DMA reads stale pixels. A planar write is a read and a write, and the
   latches another read: drawing in the 16-color modes slows most.
 - **Flash.** An erase or program stops the QMI: the DMA must pause, and the
   guest's picture freezes or blanks.
 - **The rule** "core 1 never touches the PSRAM" stays for core 1, but a DMA
-  channel would read it for the video. Not decided yet (user).
+  channel reads it for the video (user, 2026-12-24).
 
 ### Keeping the two views apart
 
@@ -184,13 +187,18 @@ large step; if not, it is saved.
    status line, a memory test larger than 16 KB in BENCH.IMG.
 2. Two builds for the user's board: everything uncached, and the whole core
    in SRAM.
+   Measured (user, 2026-12-24, v0.24.0-9-g57eb44d): the whole core in SRAM took
+   BENCH from 259/220 ticks to 251/211, 3-4% for about 85 KB. The user goes on
+   with the video all the same: the SRAM is wanted for other features too.
 3. The staged video. Not in `gfxtest`: it draws with other composers
    (`gfx_packed`, `gfx_cells`, not `gfx_vga`), and has neither the 386's load on
    the cache nor the FM on core 1. Instead a trial build of letni-pc: DMA copies
    each line's bytes from the PSRAM into the ring in time for core 1, which
    checks they came but still draws from the SRAM. The load is the real one, and
    the picture cannot break. A second build adds the guest's uncached
-   writes. To pass: no late lines while the CPU
+   writes. Built: `src/gfx/gfx_stage.c` and `apps/letni-pc/stage.c`,
+   `CMAKE_ARGS=-DLETNIPC_STAGE=1` (the lines) or `2` (the guest's writes and
+   latches too, and what came compared with the SRAM). To pass: no late lines while the CPU
    copies in the PSRAM, and the CPU slower by less than about 10%.
 4. Only then letni-pc: the fonts' copy, the VGA's memory, and the core and
    perhaps the low RAM in what that frees.

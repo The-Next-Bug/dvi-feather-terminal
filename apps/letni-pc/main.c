@@ -37,6 +37,7 @@
 #include "shell_board.h"
 #include "speaker.h"
 #include "stackwatch.h"
+#include "stage.h"
 #include "system.h"
 #include "textcells.h"
 #include "textrows.h"
@@ -120,7 +121,12 @@ static void draw_status(uint32_t now) {
 	status_last = now;
 	status_instructions = n;
 	char text[COLS + 1];
-#if LETNIPC_XIP_STATS
+#if LETNIPC_STAGE
+	char ring[48];
+	stage_text(ring, sizeof ring);
+	snprintf(text, sizeof text, " %u.%02u MIPS%s  %s  core 1 %u%% late %lu", kips / 1000, kips % 1000 / 10,
+		pc_halted() ? " (HLT)" : "", ring, pct, (unsigned long)st.late);
+#elif LETNIPC_XIP_STATS
 	char xip[32];
 	xip_text(xip, sizeof xip, ms);
 	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %s  core 1 %u%%  late %lu", pc_post_code(), kips / 1000,
@@ -146,8 +152,13 @@ static uint64_t clock_us(void) {
 static void show_machine(void) {
 	shown_mode = video_mode();
 	shown_status = status_wanted();
-	guest = (video_guest_t){.line = gfx_vga_line,
-		.ctx = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0)};
+	gfx_vga_t *picture = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0);
+#if LETNIPC_STAGE
+	guest = (video_guest_t){.line = stage_line, .ctx = picture};
+	stage_on(picture);
+#else
+	guest = (video_guest_t){.line = gfx_vga_line, .ctx = picture};
+#endif
 	show_text_rows();
 	video_set_guest(&guest);
 	status_at = 0;
@@ -160,6 +171,9 @@ static fm_t fm;
 // picture is due (bd adn.6.2), or with LETNIPC_FM_CORE1=0 in the main loop.
 static void __not_in_flash_func(fm_idle)(void) {
 	fm_play(&fm, timer_hw->timerawl);
+#if LETNIPC_STAGE
+	stage_idle();
+#endif
 }
 #endif
 
@@ -196,6 +210,9 @@ static void machine_cover(unsigned top, unsigned rows) {
 	}
 	covered = true;
 	video_set_guest(NULL); // core 1 off the VGA's memory
+#if LETNIPC_STAGE
+	stage_off();
+#endif
 	video_text_memory(letnipc_vram_lend(sizeof(textcells_memory_t)));
 	hide_status();
 }
@@ -260,6 +277,16 @@ static void on_usb_mouse(void *ctx, const mouse_event_t *ev) {
 // The PSRAM: the ROM space, then the guest's RAM, all that is left in
 // whole 64 KB, 16 MB at most.
 static void take_memory(void) {
+#if LETNIPC_STAGE
+	uint8_t *planes = extram_take(LETNIPC_VRAM_SIZE);
+	if (!planes) {
+		panic("no PSRAM for the VGA's memory");
+	}
+	planes = stage_init(planes, LETNIPC_VRAM_SIZE);
+#if LETNIPC_STAGE > 1
+	vga_mirror = planes;
+#endif
+#endif
 	uint8_t *rom_space = extram_take(LETNIPC_ROM_SPACE);
 	size_t left = extram_left();
 	uint32_t ram_size = (uint32_t)(left > PC_RAM_MAX ? PC_RAM_MAX : left) & ~0xffffu;
@@ -294,6 +321,9 @@ int main(void) {
 	take_memory();
 	drives_init(&letnipc_disks);
 	sound_start();
+#if LETNIPC_STAGE && !BOARD_AUDIO_I2S
+	video_set_idle(stage_idle); // else with the FM chip (fm_idle)
+#endif
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	shell.box_bg = settings_colors(&start.settings).status_bg;
