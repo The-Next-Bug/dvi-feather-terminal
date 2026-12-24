@@ -281,8 +281,10 @@ static void test_change_speed(void) {
 	CHECK(got >= 7990000 && got <= 8010000);
 	runner_set_speed(&r, 0);
 	t = r.time_ns;
+	const uint64_t clock_then = now_ns;
 	loop_for(100, 100);
-	CHECK(r.time_ns - t >= 99 * (uint64_t)NS_MS && r.time_ns - t <= 102 * (uint64_t)NS_MS);
+	// Free running, it is the clock's.
+	CHECK(r.time_ns - t >= now_ns - clock_then - NS_MS && r.time_ns - t <= now_ns - clock_then);
 	runner_set_speed(&r, 2000);
 	cycles = r.cycles;
 	loop_for(1000, 100);
@@ -297,11 +299,39 @@ static void test_stop(void) {
 	CHECK_EQ(runner_run(&r, 10 * MS), RUNNER_STOPPED);
 }
 
+// Free running, one instruction that holds the CPU up for half a second (a
+// long REP, a slow disk): the devices saw that time, so it never goes back.
+static uint64_t seen_ns;
+
+static void hold_up(uint32_t into) {
+	now_ns += 500ull * NS_MS;
+	seen_ns = runner_time(&r, into);
+}
+
+static void test_free_long_run(void) {
+	start(0, 4000);
+	runner_run(&r, 10 * MS);
+	const uint64_t before = runner_time(&r, 0);
+	port = hold_up;
+	port_at = 100;
+	runner_run(&r, 10 * MS);
+	CHECK(seen_ns >= before + 500ull * NS_MS);
+	CHECK(runner_time(&r, 0) >= seen_ns);
+	runner_run(&r, 10 * MS);
+	CHECK(runner_time(&r, 0) >= seen_ns);
+	// Not being run at all is still dropped.
+	const uint64_t then = runner_time(&r, 0);
+	now_ns += 500ull * NS_MS;
+	runner_run(&r, 10 * MS);
+	CHECK(runner_time(&r, 0) <= then + 2ull * RUNNER_LAG_NS + 10ull * NS_MS);
+}
+
 int main(void) {
 	RUN(test_set_speed);
 	RUN(test_instructions);
 	RUN(test_free);
 	RUN(test_behind);
+	RUN(test_free_long_run);
 	RUN(test_periodic);
 	RUN(test_order);
 	RUN(test_missed);

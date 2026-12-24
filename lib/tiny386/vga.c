@@ -56,6 +56,14 @@ static int after_eq(uint32_t a, uint32_t b)
 }
 
 
+void vga_frame(VGAState *s)
+{
+    s->framed = 1;
+    s->st01 |= ST01_V_RETRACE | ST01_DISP_ENABLE;
+    s->retrace_phase = 2;
+    s->retrace_time = get_uticks() + 833;
+}
+
 int vga_step(VGAState *s)
 {
     uint32_t now = get_uticks();
@@ -73,7 +81,9 @@ int vga_step(VGAState *s)
         } else {
             s->st01 &= ~(ST01_V_RETRACE | ST01_DISP_ENABLE);
             s->retrace_phase = 0;
-            s->retrace_time = now + RETRACE_INTERVAL_US;
+            /* letni-pc: with frames coming (vga_frame), only if one stays out */
+            s->retrace_time = now + (s->framed ? 3 * RETRACE_INTERVAL_US : RETRACE_INTERVAL_US);
+            s->framed = 0;
         }
     }
     return ret;
@@ -391,6 +401,22 @@ static const uint32_t mask16[16] = {
 
 //#define DEBUG_VGA_MEM
 //#define TARGET_FMT_plx "%x"
+/* letni-pc: the planes of mask at an address. The board has them in the PSRAM
+   around its cache (bd adn.30.8), where a read costs more than a write or
+   two: none here. */
+static inline void write_planes(VGAState *s, uint32_t addr, uint32_t val, int mask)
+{
+    if (mask == 15) {
+        ((uint32_t *)s->vga_ram)[addr] = val;
+        return;
+    }
+    uint8_t *at = s->vga_ram + addr * 4;
+    for (int p = 0; p < 4; p++) {
+        if (mask >> p & 1)
+            at[p] = GET_PLANE(val, p);
+    }
+}
+
 void IRAM_ATTR vga_mem_write16(VGAState *s, uint32_t addr, uint16_t val16)
 {
     if (!(s->msr & MSR_RAM_ENABLE))
@@ -557,7 +583,7 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
         return;
 
     int memory_map_mode, plane, write_mode, b, func_select, mask;
-    uint32_t write_mask, bit_mask, set_mask;
+    uint32_t bit_mask, set_mask;
 
 #ifdef DEBUG_VGA_MEM
     printf("vga: [0x" TARGET_FMT_plx "] = 0x%02x\n", addr, val);
@@ -682,16 +708,13 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
         /* mask data according to sr[2] */
         mask = s->sr[VGA_SEQ_PLANE_WRITE];
         s->plane_updated |= mask; /* letni-pc: on, for the fonts in plane 2 */
-        write_mask = mask16[mask];
         if (addr * sizeof(uint32_t) >= s->vga_ram_size) {
             return;
         }
-        ((uint32_t *)s->vga_ram)[addr] =
-            (((uint32_t *)s->vga_ram)[addr] & ~write_mask) |
-            (val & write_mask);
+        write_planes(s, addr, val, mask & 15); /* letni-pc */
 #ifdef DEBUG_VGA_MEM
-        printf("vga: latch: [0x" TARGET_FMT_plx "] mask=0x%08x val=0x%08x\n",
-               addr * 4, write_mask, val);
+        printf("vga: latch: [0x" TARGET_FMT_plx "] mask=0x%x val=0x%08x\n",
+               addr * 4, mask, val);
 #endif
 //        memory_region_set_dirty(&s->vram, addr << 2, sizeof(uint32_t));
     }

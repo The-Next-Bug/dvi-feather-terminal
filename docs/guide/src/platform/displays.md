@@ -90,7 +90,7 @@ machine asks. The composers (`src/gfx`) do:
   line: CGA's 320x200 in 4 colors and 640x200 in 2, the Tandy's and PCjr's
   16-color modes, VGA's 320x200 in 256 colors; a start address and a split
   screen, as a CRT controller has;
-- **a VGA's memory**, straight from its four planes: text in the guest's own
+- **a VGA's memory**, line by line from its four planes: text in the guest's own
   fonts, CGA's modes, the 16-color ones of EGA and VGA, and 256 colors;
 - **lines** drawn into a picture of the mode's own size.
 

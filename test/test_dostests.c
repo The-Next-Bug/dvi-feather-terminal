@@ -276,7 +276,8 @@ static void test_fmtest(void) {
 	// The plain sine's scale: C4 to C5 and back.
 	static const double scale[] = {261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 440.0, 329.6};
 	for (unsigned i = 0; i < 8; ++i) {
-		const double got = pitch(i * 250 + 40, 140);
+		// 250 ms each of the voice's 3600, as long as the BIOS's waits made them.
+		const double got = pitch(i * 250 * (at[1] - at[0]) / 3600 + 40, 140);
 		CHECK(fabs(got / scale[i] - 1) < 0.02);
 	}
 	for (unsigned voice = 0; voice < 5; ++voice) { // each one's chord, and quieter before the next

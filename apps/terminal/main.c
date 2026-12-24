@@ -68,7 +68,7 @@
 #define LOGO_MS 10000
 #endif
 
-screen_t screen;
+screen_t screen = {.lines = SCREEN_LINES};
 term_t term;
 static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];
 screen_stash_t stash;

@@ -26,7 +26,7 @@ changes, each marked `letni-pc` where it is:
 - `i386.c`: a halted CPU returns from `cpui386_step` at once (no `usleep`);
   the machine waits. The time stamp counter is `cpui386_nticks()`, the
   machine's (ns). `dolog` prints only with `I386_DOLOG`. `I386_SMALL_TLB`
-  halves the TLB (256 entries). IDIV of the most negative number by -1
+  halves the TLB (256 entries); `I386_NO_COLD` leaves no code in flash. IDIV of the most negative number by -1
   raises #DE before dividing (it traps on an x86 host; on the M33 `sdiv`
   does not).
 - `ide.c`, `ide.h`: the file, ESP32 SD card and CISO backends, CD changing
@@ -46,7 +46,7 @@ changes, each marked `letni-pc` where it is:
   public in `vga.h`, set up by `vga_init` over the machine's memory. The
   chain-4 and string writes are bounds-checked (a smaller VRAM), the
   planes written are flagged in `plane_updated` (upstream's, commented
-  out: the picture decodes plane 2's fonts again), and a read of 3C0h
+  out: the picture's copies of plane 2's fonts are made again), and a read of 3C0h
   returns the index on either side of the flip-flop.
 - The timer, the keyboard controller and the VGA read `get_uticks()`, the machine's
   time in microseconds.
@@ -55,6 +55,10 @@ changes, each marked `letni-pc` where it is:
   waited for the next one); before a change of buttons, the motion that adds
   up to more than a packet; and a mouse byte in the output buffer stays there
   until it is read, though a key comes meanwhile.
+- `vga.c`: a write to the planes no longer reads them first (`write_planes`):
+  they are in the PSRAM, around its cache (bd adn.30.8).
+- `vga.c`: the vertical retrace begins when a frame has ended on the screen
+  (`vga_frame`), and by upstream's clock only without a picture.
 - `cpu_abort` no longer calls `abort()`: it calls `cpui386_shutdown()`,
   supplied by the machine (a PC resets), and halts the CPU.
 - `cpui386_get_state` reports `next_ip`, where the CPU goes on (after a

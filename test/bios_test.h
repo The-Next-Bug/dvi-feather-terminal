@@ -11,7 +11,7 @@
 #include "bios.h"
 #include "screen.h"
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static uint32_t now;
 static bios_t b;
 

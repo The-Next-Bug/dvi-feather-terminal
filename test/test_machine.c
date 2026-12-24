@@ -707,7 +707,7 @@ static void firmware_commit(void) {
 }
 
 // The start screen's own screen.
-static screen_t boot_screen;
+static screen_t boot_screen = {.lines = SCREEN_LINES};
 
 static bool hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]) {
 	switch (i) {
@@ -3365,7 +3365,7 @@ static void test_hd_guard(void) {
 
 // ---- TERMTEST (src/machine/cpm/termtest.asm on Z80TESTS) through the terminal ----
 
-static screen_t tscreen;
+static screen_t tscreen = {.lines = SCREEN_LINES};
 static term_t tterm;
 
 static void console_to_term(uint8_t c) {

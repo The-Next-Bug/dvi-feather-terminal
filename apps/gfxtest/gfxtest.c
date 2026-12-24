@@ -67,7 +67,7 @@
 #define USAGE_RIGHT 0x4F
 #define USAGE_LEFT 0x50
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static settings_t settings;
 
 // ---- the guest: its video memory, colors and composers ----

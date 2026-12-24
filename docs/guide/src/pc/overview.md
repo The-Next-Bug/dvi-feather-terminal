@@ -67,7 +67,7 @@ are the board's, as in [every firmware](../platform/setup.md#the-tabs).
 
 - **The CPU**: a 386 without an FPU (Tiny386's core), as fast as the board
   runs it ([Speed](#speed)).
-- **Memory**: all of the PSRAM the ROMs leave, in 64 KB steps: about 7.7 MB
+- **Memory**: all of the PSRAM the ROMs and the VGA leave, in 64 KB steps: about 7.7 MB
   on an 8 MB chip.
 - **The screen**: a VGA with its 256 KB of memory ([below](#the-screen)).
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
@@ -149,7 +149,8 @@ For example `POST 00  1.90 MIPS  7936 KB  core 1 50%  late 0  stack 2192/4096`:
 - The guest's memory.
 - **core 1**: the time the picture's slowest line took, of what a line has.
   The sound made between the lines is not in it.
-- **late**: lines that were not ready in time. It should stay 0.
+- **late**: lines that were not ready in time: the one above is shown in their
+  place. It should stay 0.
 - **stack**: how much of core 0's stack has been used.
 
 Set-up's **Display** tab can hide it: **Status line**, `hidden`. The picture

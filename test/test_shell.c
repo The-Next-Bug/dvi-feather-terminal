@@ -138,7 +138,7 @@ static const shell_platform_t host = {
 
 // ---- the guest ----
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static unsigned starts, guest_keys, covered_top, covered_rows, uncovers, resets, cold_boots, closings;
 static char a_at_start[DRIVES_NAME_MAX + 1]; // what was in A: when the guest started
 static shell_mode_t mode;

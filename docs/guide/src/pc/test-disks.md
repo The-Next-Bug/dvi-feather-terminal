@@ -134,6 +134,11 @@ be `9D6783E3` both times**: another one means that the CPU calculated
 something wrong. The status line's MIPS while it runs is the CPU's speed on
 real work.
 
+Then it times the memory: 256 KB filled 128 times, copied 128 times, and read
+a million times here and there. That is far more than the 16 KB of the RP2350's
+cache, so it shows what the PSRAM costs. Its checksum must be `16F16AA0`.
+All these times are in hexadecimal.
+
 ## DOSTEST: other people's tests
 
 It boots to a DOS prompt with

@@ -12,7 +12,7 @@
 #include "textcells.h"
 #include "textrows.h"
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static raster_line_t raster[SCREEN_ROWS];
 static uint32_t colors[256];
 static uint32_t by_raster[TEXT_MAX_WIDTH / 2], by_cells[TEXT_MAX_WIDTH / 2];

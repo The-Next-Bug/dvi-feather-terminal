@@ -160,25 +160,47 @@ void gfx_cells_refresh(gfx_cells_t *g);
 // As gfx_packed_line, ctx a gfx_cells_t.
 void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 
+// ---- A VGA's memory, line by line (gfx_vga.c)
+//
+// Its four planes are interleaved, a word an address (gfx_vga_text below). A
+// line of the picture reads a run of addresses, at most GFX_VGA_WORDS, and is
+// drawn from their words, wherever these are: gathered from the planes
+// (gfx_vga_line, on a host), or fetched ahead from a memory core 1 may not
+// read (gfx_stage.h, on the boards).
+#define GFX_VGA_WORDS 128u // 1024 pixels' at 8 an address
+
+typedef struct {
+	uint32_t at, bank; // the first address, and the bank bit in all of them
+	uint32_t limit;    // addresses run on up to a multiple of it, then wrap
+	uint32_t wrap;     // the mask they wrap by
+	unsigned n;
+} gfx_vga_run_t;
+
+// Address i of a run.
+static inline uint32_t gfx_vga_address(const gfx_vga_run_t *r, unsigned i) {
+	return ((r->at + i) & r->wrap) | r->bank;
+}
+
 // ---- gfx_vga_text: a VGA's text modes from its planes (gfx_vga.c)
 //
 // The planes interleaved as Tiny386's vga.c keeps them: address a's bytes
 // of planes 0-3 in planes[a], plane 0 the low byte. Nothing is decoded
 // ahead: core 1 reads a cell's character (plane 0) and attribute (plane 1)
-// in one word, and the glyph's row from its font in plane 2 (bit 7 the
-// leftmost pixel), each line, as the card does. Core 0 sets the rest from
-// the registers (any time: a change shows from the next line).
+// in one word, each line, as the card does. The fonts, plane 2's on the card,
+// are packed copies (bd adn.30.7): core 1 would have to read all over the
+// plane for a line. Core 0 sets the rest from the registers (any time: a
+// change shows from the next line).
 typedef struct {
 	gfx_place_t place;      // w = cols x cell_w, h = rows x char_h
-	const uint32_t *planes; // the VGA's memory, SRAM
-	uint32_t addresses;     // in planes: glyph rows past it read as blank
+	const uint32_t *planes; // the VGA's memory: gfx_vga_line's only
 	uint32_t mask;          // of a cell's address (a power of two less one)
 	uint32_t start;         // the first row's first cell (CRTC start address)
 	uint32_t stride;        // addresses from a row to the next
-	uint32_t font_a, font_b; // glyph 0's first row in plane 2: attribute bit 3 clear, set
-	uint16_t cols, rows;    // rows 0: nothing shown (the border); up to
-	                        // GFX_VGA_COLS drawn fast
-	uint8_t char_h;         // scan lines a row (1-32), a glyph's rows apart: 32
+	// The fonts for attribute bit 3 clear and set, SRAM: 256 glyphs of
+	// GFX_VGA_GLYPH_ROWS bytes, bit 7 the leftmost pixel.
+	const uint8_t *font_a, *font_b;
+	uint16_t cols, rows;    // rows 0: nothing shown (the border)
+	uint8_t char_h;         // scan lines a row (1-32)
 	uint8_t cell_w;         // 8, or 9 (the ninth column blank but in line_dup)
 	bool line_dup;          // C0h-DFh repeat their eighth column in the ninth
 	bool blink_attr;        // attribute bit 7 blinks (else bright background)
@@ -190,10 +212,9 @@ typedef struct {
 	uint32_t colors[16];    // the attribute nibbles' colors, doubled RGB565
 } gfx_vga_text_t;
 
-#define GFX_VGA_COLS 80u
-
-// Rows a glyph takes in its font slot.
+// Rows a glyph takes in its font, and the font's bytes.
 #define GFX_VGA_GLYPH_ROWS 32u
+#define GFX_VGA_FONT_SIZE (256u * GFX_VGA_GLYPH_ROWS)
 
 // As gfx_packed_line, ctx a gfx_vga_text_t.
 void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
@@ -210,7 +231,7 @@ void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y
 // address has four, a plane's byte each, plane 0's the first.
 typedef struct {
 	gfx_place_t place;      // w = cols x 8 pixels (8 bpp: 4), h the lines
-	const uint32_t *planes; // the VGA's memory, SRAM
+	const uint32_t *planes; // the VGA's memory: gfx_vga_line's only
 	uint32_t mask;          // of an address (a power of two less one)
 	uint32_t start;         // the first line's address (CRTC start address)
 	uint32_t stride;        // addresses from a character row to the next
@@ -242,9 +263,42 @@ typedef struct {
 	volatile bool packed_shown; // packed; else text
 	gfx_vga_text_t text;
 	gfx_vga_packed_t packed;
+	// The CRTC's start address changes between images only, as on the card:
+	// core 0 sets next_start, and core 1 takes it for both just before the
+	// image's first line. Programs wait for the retrace to begin, set the
+	// address of the page just drawn and draw in the other at once: so the
+	// retrace is to begin when an image has ended (core 1 counts it), and an
+	// address set in it is still for the next image.
+	volatile uint32_t next_start;
+	volatile uint32_t ended; // images whose last line has been drawn
+	volatile uint32_t begun; // images whose start address has been taken
+	uint16_t last_y;         // core 1's: the line drawn last,
+	bool drawing;            // begun and not ended
 } gfx_vga_t;
 
-// As gfx_packed_line, ctx a gfx_vga_t.
+// Lines before the image's first that its start address is taken (or at the
+// top, unless gfx_vga_begin came first): time to fetch the first ones
+// (gfx_stage.h).
+#define GFX_VGA_LEAD 8u
+
+// As gfx_packed_line, ctx a gfx_vga_t; every line of a frame in order.
 void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
+
+// Its parts, for a user with words of its own. Core 1's, once a line:
+// gfx_vga_enter before it (it may begin an image), gfx_vga_draw, and
+// gfx_vga_leave after it (it may end one).
+void gfx_vga_enter(gfx_vga_t *g, unsigned y);
+void gfx_vga_leave(gfx_vga_t *g, unsigned y);
+// words: those of gfx_vga_run's addresses for y's guest line. NULL: not there,
+// and prev is shown again, or the border without one.
+void gfx_vga_draw(const gfx_vga_t *g, const uint32_t *words, uint32_t *px, const uint32_t *prev, unsigned y);
+// Begin the next image between two frames, for one that starts too near the
+// top. Nothing if one is begun.
+void gfx_vga_begin(gfx_vga_t *g);
+
+const gfx_place_t *gfx_vga_place(const gfx_vga_t *g);
+// What guest line gy reads. Returns how many lines from it on read the same;
+// 0: it reads nothing.
+unsigned gfx_vga_run(const gfx_vga_t *g, unsigned gy, gfx_vga_run_t *run);
 
 #endif

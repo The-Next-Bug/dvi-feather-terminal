@@ -37,3 +37,10 @@ absent "missing"
 key esc
 wait "SeaBIOS (version 1.17.0-letni-pc" 20000
 shot letni-pc-installed
+# Set-up over the running PC and closed again, as to change a floppy: its
+# picture is there as before
+key ctrl+alt+f12
+expect "letni-pc set-up"
+key esc
+absent "letni-pc set-up"
+expect "SeaBIOS (version 1.17.0-letni-pc"

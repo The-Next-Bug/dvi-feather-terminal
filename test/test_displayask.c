@@ -9,7 +9,7 @@
 #include "test.h"
 #include "test_helpers.h"
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 
 static bool row_has(unsigned row, const char *want) {
 	char text[SCREEN_MAX_COLS + 1];

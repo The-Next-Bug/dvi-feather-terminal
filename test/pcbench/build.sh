@@ -2,8 +2,8 @@
 # letni-pc's CPU benchmark (bd adn.13): build.sh OUT makes OUT/BENCH.IMG,
 # a 1 MB hard disk image that boots, runs work.c as 16-bit real-mode code
 # and then as 32-bit protected-mode code, and shows each one's time in
-# BIOS ticks and its checksum (POST codes B1/B2 and B3/B4 around them, BF
-# at the end, for pc_bench). The host's gcc and ld (as SeaBIOS's build),
+# BIOS ticks and its checksum, and then the memory's (POST codes B1/B2,
+# B3/B4 and B5/B6 around them, BF at the end, for pc_bench). The host's gcc and ld (as SeaBIOS's build),
 # and nasm.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)

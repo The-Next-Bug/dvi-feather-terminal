@@ -15,7 +15,7 @@
 #define ROWS (SCREEN_ROWS - 1)
 #define STATUS (SCREEN_ROWS - 1)
 
-static screen_t s;
+static screen_t s = {.lines = SCREEN_LINES};
 static term_t t;
 static unsigned cols = 80; // width for setup(); some tests run at 80 and 132
 

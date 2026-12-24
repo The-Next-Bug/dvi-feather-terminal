@@ -5,7 +5,7 @@
 #include "raster.h"
 #include "test.h"
 
-static screen_t s;
+static screen_t s = {.lines = SCREEN_LINES};
 static raster_line_t out;
 
 // The palette for these tests: index c as the "pixel" c, so composed pixels

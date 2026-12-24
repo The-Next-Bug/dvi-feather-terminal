@@ -1,8 +1,8 @@
 # letni-pc: the PSRAM, the XIP cache and the VGA's memory
 
-Status: analysis (2026-12-24, at c65d0a5). No code changed and nothing
-measured on a board for it: figures marked *est.* are arithmetic. The work
-is bd adn.30, deferred until the user starts it. Background:
+Status: the VGA's memory is in the PSRAM (bd adn.30.8, 2026-12-24), after the
+trials below; the whole 386 core in SRAM is next (adn.30.9). Written as an
+analysis at c65d0a5: figures marked *est.* are arithmetic. Background:
 [pc-vga-sram.md](pc-vga-sram.md) ("The PSRAM instead" is where this
 starts), [x86.md](x86.md).
 
@@ -12,10 +12,10 @@ through a small SRAM buffer to the HSTX?
 
 ## In short
 
-- **The guest's RAM stays cached.** Around the cache everything is probably
-  slower; a one-line build checks it.
-- **The VGA's 256 KB can probably move to the PSRAM, around the cache,**
-  staged by DMA. That frees about 235 KB of SRAM (*est.*).
+- **The guest's RAM stays cached.** Around the cache the 386 is 1.7 times
+  slower (measured, below).
+- **The VGA's 256 KB are in the PSRAM, around the cache,** staged by DMA. The
+  frankless has 252 KB of SRAM free with that, against 33 before.
 - **A finished RGB565 picture cannot be there:** too much bandwidth.
 - **Fonts and palettes stay in SRAM** (user).
 - **The SRAM goes first to the whole 386 core** (user), then perhaps to the
@@ -67,6 +67,19 @@ writes about three times as fast uncached, but it mixes the views:
 
 The host tests could not see any of these.
 
+**Measured on the frankless (user, 2026-12-24, v0.24.0-6-g64f6a11):** around the
+cache is 1.7 times slower, so the guest's RAM stays cached.
+
+| BENCH, ticks | Cached | Around the cache |
+|---|---|---|
+| 16-bit real mode | 259 | 430 |
+| 32-bit protected mode | 220 | 377 |
+
+The status line had 99% hits of 65.0 million accesses a second cached. (Its
+100% of 64.9 million in the other build was not read during BENCH: accesses
+around the cache count as misses.) The memory test's ticks of that build
+mean nothing: the machine's clock went back after a long REP (fixed since).
+
 ## The picture
 
 What each choice needs at 60 Hz:
@@ -82,16 +95,65 @@ So the VGA's own memory, not a finished picture: DMA copies each guest line
 (320 to 360 bytes) from the uncached window into a ring in SRAM, and core 1
 composes from the ring as it does from the planes now.
 
-- **Streamer or plain DMA.** The streamer hardly slows the CPU, but a long
-  REP MOVS that misses all the time may starve it. Plain DMA is steady and
-  stalls the CPU. To be measured, from a ring of 16 lines (about 6 KB).
+- **The streamer, not plain DMA.** The DMA has one read port: a plain read
+  that waits for the PSRAM (80 cycles and more) holds up the HSTX's channels
+  too, whose FIFO lasts about 150 cycles at 800x600. The streamer's FIFO asks for
+  the DMA only when a word is there. Its risk: it yields to the CPU, so a long
+  REP MOVS that misses all the time may starve it. To be measured, from a ring
+  of 16 lines (about 7 KB).
 - **The guest's accesses to the VGA's memory must all be uncached,** or the
   DMA reads stale pixels. A planar write is a read and a write, and the
   latches another read: drawing in the 16-color modes slows most.
 - **Flash.** An erase or program stops the QMI: the DMA must pause, and the
   guest's picture freezes or blanks.
 - **The rule** "core 1 never touches the PSRAM" stays for core 1, but a DMA
-  channel would read it for the video. Not decided yet (user).
+  channel reads it for the video (user, 2026-12-24).
+
+### Keeping the two views apart
+
+The guest's RAM stays cached and the VGA's memory would not be, in the same
+chip, and the hardware keeps nothing in step. A mistake shows as stale or
+wrong pixels, now and then, on the board only. The rules (user, 2026-12-24):
+
+1. **One pointer.** The VGA's memory is only ever reached at its uncached
+   address: `pc_config_t.vram` gets it once, as the trial's RAM did, and vga.c,
+   pc_vga.c, a clear at start and any copy of it use that. No code keeps the
+   cached address.
+2. **Clean before the first use.** What the cache still holds of the region
+   (PSRAM tests, `extram_clear`) is written out and dropped once, before the
+   first uncached write; a dirty line evicted later would overwrite pixels.
+3. **Whole lines.** The region begins and ends on an 8-byte line (take it in
+   4 KB): a cached neighbor in a shared line, written back, would take
+   the pixels beside it back in time.
+4. **No whole-cache maintenance that writes.** After 2 no line of the region is
+   ever in the cache, so cleaning all (the SDK around a flash erase or
+   program) is harmless. An invalidate without a clean is not: it loses the
+   guest's RAM.
+5. **Order.** The CPU's write buffer: a barrier (`__dmb`) after the guest's
+   writes and before a DMA of the same bytes is started, where it matters
+   (a page flip); a line read a moment too early only shows a frame late.
+6. **What was read ahead.** An image's lines are fetched only once its start address is
+   taken, 8 lines before its first (`gfx_vga_t`'s `begun`). The ring's lines, and the XIP streamer's FIFO, are
+   copies too: both are dropped when the mode, the start address or the
+   memory's owner changes, or the old picture's bytes come out first.
+7. **Flash.** Before an erase or program the DMA stops and the stream is
+   drained; it starts again only after the PSRAM's window is back.
+8. **Set-up's text**, for a while in the VGA's memory (bd adn.30.11), has 20 KB
+   of SRAM of its own again: core 1 reads it.
+
+To catch a mistake: the MPU makes the region's cached addresses read-only for
+core 0 (it cannot forbid privileged code to read), so a stray write is a crash
+report, not a stale pixel. The trial's build 2 also compared each word
+the guest read there with the SRAM's: a wrong latch is written back to both, so
+comparing the lines drawn does not show it (user, 2026-12-24: a game
+flickered in build 2). The board found neither a wrong word nor a stray write.
+It was time: the game changes its page without waiting for the retrace, and
+draws in the one shown, once it takes longer than its time for a frame. In a
+model of the board at 2 to 2.5 MIPS, 0 to 4 of 181 frames showed it with the
+VGA's memory in SRAM, 8 or 9 with build 2's accesses (208 ns a read, 156 a
+write, *est.*), and 6 to 8 without the read before each write. So what the 386
+core gains in SRAM has to pay for the slower VGA, and drawing is the thing to
+measure.
 
 ### Fonts
 
@@ -123,6 +185,10 @@ already.
 
 ## The order
 
+Since then (2026-12-24, bd adn.30.11): set-up's text gave back 26.6 KB, so the
+frankless has 33.5 KB free. `-O3` and the 512-entry TLB (22 KB) fit beside the
+whole 256 KB, and the whole core beside about 192 KB.
+
 The core in SRAM can be tried before any video work: with the VGA's memory
 at 160 KB (640x480 in 16 colors still fits) there is room for all of it
 today. If JEMM386 and Windows gain clearly, that is the reason for the
@@ -132,7 +198,31 @@ large step; if not, it is saved.
    status line, a memory test larger than 16 KB in BENCH.IMG.
 2. Two builds for the user's board: everything uncached, and the whole core
    in SRAM.
-3. The staged video in `gfxtest`. To pass: no late lines while the CPU
+   Measured (user, 2026-12-24, v0.24.0-9-g57eb44d): the whole core in SRAM took
+   BENCH from 259/220 ticks to 251/211, 3-4% for about 85 KB. The user goes on
+   with the video all the same: the SRAM is wanted for other features too.
+3. The staged video. Not in `gfxtest`: it draws with other composers
+   (`gfx_packed`, `gfx_cells`, not `gfx_vga`), and has neither the 386's load on
+   the cache nor the FM on core 1. Instead a trial build of letni-pc: DMA copies
+   each line's bytes from the PSRAM into the ring in time for core 1, which
+   checks they came but still draws from the SRAM. The load is the real one, and
+   the picture cannot break. A second build adds the guest's uncached
+   writes. Built: `src/gfx/gfx_stage.c` and `apps/letni-pc/stage.c`,
+   `CMAKE_ARGS=-DLETNIPC_STAGE=1` (the lines) or `2` (the guest's writes and
+   latches too, and what came compared with the SRAM). First figures (user,
+   2026-12-24, the lines only): 15 of 16 lines ready at the DOS prompt, none
+   late; Windows' start, though, starved the streamer for a second or so, some
+   140 late lines each half second. So with fewer than 6 lines ready core 1
+   rings a doorbell, and core 0 holds the 386 in an interrupt until 12 are
+   (300 us at most); the status line's `hold` is the time it took, in us.
+   With it (same day): no late lines in either build, Windows' start included,
+   at up to 4 ms of `hold` in half a second; no difference in speed to be
+   felt; lines that differ from the SRAM only while the guest writes, none on a
+   still screen, so the two views stay in step. To pass: no late lines while the CPU
    copies in the PSRAM, and the CPU slower by less than about 10%.
-4. Only then letni-pc: the fonts' copy, the VGA's memory, and the core and
-   perhaps the low RAM in what that frees.
+4. Only then letni-pc: the fonts' copy (adn.30.7), the VGA's memory
+   (adn.30.8), and the core (adn.30.9) and perhaps the low RAM in what that
+   frees. Since the trial: a late line shows the one above it; an image with no
+   border above it begins between the frames, by the time the last gap took, or
+   its first lines would always be late; the trial's switches and the copy in
+   SRAM are gone.

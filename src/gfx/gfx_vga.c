@@ -1,10 +1,13 @@
 // A VGA's text modes (gfx.h's gfx_vga_text, bd adn.5.5) and graphics modes
-// (gfx_vga_packed, bd adn.5.2, adn.5.3, adn.5.4) drawn straight
-// from its planes: what the card's CRTC and attribute controller do each
-// scan line, on core 1, with nothing decoded ahead, so the picture needs no
-// memory beyond the VGA's own.
+// (gfx_vga_packed, bd adn.5.2, adn.5.3, adn.5.4) drawn from its planes: what
+// the card's CRTC and attribute controller do each scan line, on core 1, with
+// nothing decoded ahead. A line is drawn from the words it reads of the
+// planes, whoever got them (gfx.h).
 
 #include "gfx.h"
+
+#include <stddef.h>
+
 #include "gfx_internal.h"
 
 // The pixel-pair masks of two glyph bits, the first pixel the higher bit
@@ -21,14 +24,14 @@ typedef struct {
 
 // The line's state, worked out once.
 typedef struct {
-	const uint32_t *planes, *colors;
-	uint32_t mask, limit, row, font_a, font_b;
+	const uint32_t *cells, *colors;
+	const uint8_t *font_a, *font_b; // glyph 0's byte for this line
 	int cursor; // the column the cursor covers on this line, or -1
 	bool underline, blink_attr, blink_hidden, dup;
 } vga_run_t;
 
 static inline __attribute__((always_inline)) vga_cell_t cell_at(const vga_run_t *r, unsigned col) {
-	const uint32_t w = r->planes[(r->row + col) & r->mask];
+	const uint32_t w = r->cells[col];
 	const unsigned ch = w & 255u, at = w >> 8 & 255u;
 	unsigned fg = at & 15u, bg = at >> 4;
 	if (r->blink_attr) {
@@ -37,8 +40,7 @@ static inline __attribute__((always_inline)) vga_cell_t cell_at(const vga_run_t 
 			fg = bg;
 		}
 	}
-	const uint32_t ga = (at & 8u ? r->font_b : r->font_a) + ch * GFX_VGA_GLYPH_ROWS;
-	unsigned bits = ga < r->limit ? (r->planes[ga] >> 15 & 0x1feu) : 0;
+	unsigned bits = (unsigned)(at & 8u ? r->font_b : r->font_a)[ch * GFX_VGA_GLYPH_ROWS] << 1;
 	if (r->dup && ch - 0xc0u < 0x20u) {
 		bits |= bits >> 1 & 1u; // line graphics: the eighth column again
 	}
@@ -77,8 +79,8 @@ typedef struct {
 	// to this is then the table's too, an instruction less for each pair.
 	uint32_t pairs[4];
 	const uint32_t *cells;  // the row's, one after the other
-	const uint8_t *glyphs;  // font A's glyph 0's row, in plane 2
-	uint32_t to_b;          // bytes from there to font B's
+	const uint8_t *glyphs;  // font A's glyph 0's row
+	uintptr_t to_b;         // bytes from there to font B's
 	const uint32_t *colors;
 	unsigned bg_mask, hide; // of an attribute: its background, what hides the glyph now
 	unsigned dup;           // the character code's top three bits that repeat
@@ -102,12 +104,12 @@ static inline __attribute__((always_inline)) void attribute_pairs(fast_run_t *r,
 }
 
 // The cell's glyph row, bit 7 the leftmost pixel.
-static inline __attribute__((always_inline)) unsigned glyph_row(const uint8_t *glyphs, uint32_t to_b, uint32_t cell) {
-	const uint8_t *g = glyphs + (cell & 255u) * (GFX_VGA_GLYPH_ROWS * 4u);
+static inline __attribute__((always_inline)) unsigned glyph_row(const uint8_t *glyphs, uintptr_t to_b, uint32_t cell) {
+	uintptr_t g = (uintptr_t)glyphs + (cell & 255u) * GFX_VGA_GLYPH_ROWS;
 	if (cell & 0x800u) {
-		g += to_b;
+		g += to_b; // wraps if B is the lower one
 	}
-	return *g;
+	return *(const uint8_t *)g;
 }
 
 // The same with the ninth column as bit 0.
@@ -118,7 +120,7 @@ static inline __attribute__((always_inline)) unsigned nine_bits(unsigned bits, u
 static __attribute__((noinline)) uint32_t *fast_cells_8(fast_run_t *r, uint32_t *w, unsigned n) {
 	const uint32_t *cell = r->cells, *const end = cell + n;
 	const uint8_t *const glyphs = r->glyphs;
-	const uint32_t to_b = r->to_b;
+	const uintptr_t to_b = r->to_b;
 	unsigned last = *cell >> 8 & 255u;
 	attribute_pairs(r, last);
 	while (cell != end) {
@@ -143,7 +145,7 @@ static __attribute__((noinline)) uint32_t *fast_cells_8(fast_run_t *r, uint32_t 
 static __attribute__((noinline)) uint32_t *fast_cells_9(fast_run_t *r, uint32_t *w, unsigned n) {
 	const uint32_t *cell = r->cells, *const end = cell + n;
 	const uint8_t *const glyphs = r->glyphs;
-	const uint32_t to_b = r->to_b;
+	const uintptr_t to_b = r->to_b;
 	const unsigned dup = r->dup;
 	unsigned last = *cell >> 8 & 255u;
 	attribute_pairs(r, last);
@@ -204,29 +206,71 @@ static __attribute__((noinline)) uint32_t *fast_cells_doubled(fast_run_t *r, uin
 	return w;
 }
 
-void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
-	const gfx_vga_text_t *g = ctx;
+static unsigned text_run(const gfx_vga_text_t *t, unsigned gy, gfx_vga_run_t *r) {
+	const unsigned char_h = t->char_h;
+	if (!char_h || gy / char_h >= t->rows) {
+		return 0;
+	}
+	const unsigned row = gy / char_h, n = gfx_visible(&t->place, t->cols, t->cell_w);
+	r->wrap = t->mask;
+	r->bank = 0;
+	r->limit = t->mask + 1u;
+	r->at = (t->start + row * t->stride) & r->wrap;
+	r->n = n < GFX_VGA_WORDS ? n : GFX_VGA_WORDS;
+	return r->n ? char_h - (gy - row * char_h) : 0;
+}
+
+static unsigned packed_run(const gfx_vga_packed_t *k, unsigned gy, gfx_vga_run_t *r) {
+	const unsigned char_h = k->char_h, cols = k->cols;
+	const uint32_t bank = k->bank;
+	if (!char_h || !cols) {
+		return 0;
+	}
+	const unsigned row = gy / char_h, in_row = gy - row * char_h;
+	const unsigned n = gfx_visible(&k->place, cols, k->bpp == 8 ? 4 : 8);
+	r->wrap = k->mask & ~bank;
+	r->bank = in_row & 1u ? bank : 0;
+	r->limit = bank ? bank : k->mask + 1u;
+	r->at = (k->start + row * k->stride) & r->wrap;
+	r->n = n < GFX_VGA_WORDS ? n : GFX_VGA_WORDS;
+	return !r->n ? 0 : bank ? 1u : char_h - in_row;
+}
+
+// A line without words: the one above again, or the border.
+static void no_words(const gfx_place_t *p, uint32_t *px, const uint32_t *prev) {
+	if (!prev) {
+		gfx_fill((uint16_t *)(void *)px, 0, p->out_w, p->border);
+		return;
+	}
+	for (unsigned i = 0; i < p->out_w / 2u; ++i) {
+		px[i] = prev[i];
+	}
+}
+
+static void draw_text(const gfx_vga_text_t *g, const uint32_t *words, uint32_t *px, const uint32_t *prev,
+	unsigned y) {
 	const gfx_place_t *p = &g->place;
 	uint16_t *o = (uint16_t *)(void *)px;
 	unsigned gy;
 	if (!gfx_line_start(p, px, prev, y, &gy)) {
 		return;
 	}
-	const unsigned char_h = g->char_h;
-	const unsigned trow = char_h ? gy / char_h : 0, frow = gy - trow * char_h;
-	if (!char_h || trow >= g->rows) {
+	gfx_vga_run_t run;
+	if (!text_run(g, gy, &run)) {
 		gfx_fill(o, p->x0, p->out_w, p->border);
 		return;
 	}
-	const unsigned cw = g->cell_w, xs = p->xs, n = gfx_visible(p, g->cols, cw);
+	if (!words) {
+		no_words(p, px, prev);
+		return;
+	}
+	const unsigned char_h = g->char_h, trow = gy / char_h, frow = gy - trow * char_h;
+	const unsigned cw = g->cell_w, xs = p->xs, n = run.n;
 	const bool cursor_line = !g->cursor_hidden && (int)trow == g->cursor_row && frow >= g->cursor_top &&
 		frow <= g->cursor_bottom;
 	const vga_run_t r = {
-		.planes = g->planes,
+		.cells = words,
 		.colors = g->colors,
-		.mask = g->mask,
-		.limit = g->addresses,
-		.row = g->start + trow * g->stride,
 		.font_a = g->font_a + frow,
 		.font_b = g->font_b + frow,
 		.cursor = cursor_line ? g->cursor_col : -1,
@@ -236,30 +280,20 @@ void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y
 		.dup = cw == 9 && g->line_dup,
 	};
 	uint16_t *q = o + p->x0;
-	const uint32_t first = r.row & r.mask, last_glyph = 255u * GFX_VGA_GLYPH_ROWS;
-	const bool plain = n <= GFX_VGA_COLS && r.font_a + last_glyph < r.limit && r.font_b + last_glyph < r.limit &&
-		((xs == 1 && (cw == 8 || (cw == 9 && !(n & 1)))) || (xs == 2 && (cw == 8 || cw == 9)));
+	const bool plain = (xs == 1 && (cw == 8 || (cw == 9 && !(n & 1)))) || (xs == 2 && (cw == 8 || cw == 9));
 	if (!plain) {
 		q = any_cells(&r, q, 0, n, cw, xs);
 	} else {
 		fast_run_t f = {
-			.cells = r.planes + first,
-			.glyphs = (const uint8_t *)(r.planes + r.font_a) + 2,
-			.to_b = (r.font_b - r.font_a) * 4u,
+			.cells = words,
+			.glyphs = r.font_a,
+			.to_b = (uintptr_t)r.font_b - (uintptr_t)r.font_a,
 			.colors = r.colors,
 			.bg_mask = r.blink_attr ? 7u : 15u,
 			.hide = r.blink_attr && r.blink_hidden ? 0x80u : 0,
 			.dup = r.dup ? 6u : 8u, // C0h-DFh
 			.underline = r.underline,
 		};
-		if (first + n > r.mask + 1u) {
-			// The row goes on at the memory's start: put together.
-			static uint32_t row[GFX_VGA_COLS];
-			for (unsigned col = 0; col < n; ++col) {
-				row[col] = r.planes[(first + col) & r.mask];
-			}
-			f.cells = row;
-		}
 		uint32_t *w = (uint32_t *)(void *)q;
 		w = xs == 2 ? fast_cells_doubled(&f, w, n, cw) : cw == 8 ? fast_cells_8(&f, w, n) : fast_cells_9(&f, w, n);
 		if (r.cursor >= 0 && (unsigned)r.cursor < n) {
@@ -303,28 +337,30 @@ static inline __attribute__((always_inline)) uint32_t planar_pair(uint32_t v, un
 	return (v >> shift & 0x03030303u) * 0x01041040u >> 24;
 }
 
-void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
-	const gfx_vga_packed_t *g = ctx;
+static void draw_packed(const gfx_vga_packed_t *g, const uint32_t *words, uint32_t *px, const uint32_t *prev,
+	unsigned y) {
 	const gfx_place_t *p = &g->place;
 	uint16_t *o = (uint16_t *)(void *)px;
 	unsigned gy;
 	if (!gfx_line_start(p, px, prev, y, &gy)) {
 		return;
 	}
-	const unsigned char_h = g->char_h, cols = g->cols;
-	if (!char_h || !cols) {
+	gfx_vga_run_t run;
+	if (!packed_run(g, gy, &run)) {
 		gfx_fill(o, p->x0, p->out_w, p->border);
 		return;
 	}
-	const unsigned row = gy / char_h, xs = p->xs, n = gfx_visible(p, cols, g->bpp == 8 ? 4 : 8);
-	const uint32_t *planes = g->planes, *colors = g->colors;
-	const uint32_t bank = (gy - row * char_h) & 1u ? g->bank : 0, keep = g->mask & ~g->bank;
-	uint32_t a = g->start + row * g->stride;
+	if (!words) {
+		no_words(p, px, prev);
+		return;
+	}
+	const unsigned xs = p->xs, n = run.n;
+	const uint32_t *colors = g->colors, *const end = words + n;
 	uint32_t *w = (uint32_t *)(void *)(o + p->x0);
 	if (g->bpp == 2 && xs == 2) {
 		// 320 pixels, a word each.
-		for (unsigned col = 0; col < n; ++col, ++a) {
-			const uint32_t v = planes[(a & keep) | bank];
+		for (; words != end; ++words) {
+			const uint32_t v = *words;
 #pragma GCC unroll 4
 			for (unsigned x = 0; x < 4; ++x) {
 				w[x] = colors[v >> (6u - 2u * x) & 3u];
@@ -335,8 +371,8 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 	} else if (g->bpp == 1 && xs == 1) {
 		// 640 pixels, two a word.
 		const uint32_t bb = colors[0], diff = colors[1] ^ bb;
-		for (unsigned col = 0; col < n; ++col, ++a) {
-			const uint32_t v = planes[(a & keep) | bank];
+		for (; words != end; ++words) {
+			const uint32_t v = *words;
 			w[0] = bb ^ (diff & msb_pairs[v >> 6 & 3u]);
 			w[1] = bb ^ (diff & msb_pairs[v >> 4 & 3u]);
 			w[2] = bb ^ (diff & msb_pairs[v >> 2 & 3u]);
@@ -346,8 +382,8 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 	} else if (g->bpp == 4 && xs == 1) {
 		// 640 pixels of 16 colors, two a word.
 		const uint32_t *pairs = g->pairs;
-		for (unsigned col = 0; col < n; ++col, ++a) {
-			const uint32_t v = planes[(a & keep) | bank];
+		for (; words != end; ++words) {
+			const uint32_t v = *words;
 			w[0] = pairs[planar_pair(v, 6)];
 			w[1] = pairs[planar_pair(v, 4)];
 			w[2] = pairs[planar_pair(v, 2)];
@@ -357,8 +393,8 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 	} else if (g->bpp == 4 && xs == 2) {
 		// 320 pixels, a word each.
 		const uint32_t *pairs = g->pairs;
-		for (unsigned col = 0; col < n; ++col, ++a) {
-			const uint32_t v = planes[(a & keep) | bank];
+		for (; words != end; ++words) {
+			const uint32_t v = *words;
 #pragma GCC unroll 4
 			for (unsigned x = 0; x < 4; ++x) {
 				const uint32_t two = pairs[planar_pair(v, 6u - 2u * x)];
@@ -370,8 +406,8 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 	} else if (g->bpp == 8 && xs == 2) {
 		// 320 or 360 pixels of 256 colors, a word each.
 		const uint32_t *lut = g->pairs;
-		for (unsigned col = 0; col < n; ++col, ++a) {
-			const uint32_t v = planes[(a & keep) | bank];
+		for (; words != end; ++words) {
+			const uint32_t v = *words;
 			w[0] = lut[v & 255u];
 			w[1] = lut[v >> 8 & 255u];
 			w[2] = lut[v >> 16 & 255u];
@@ -380,8 +416,8 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 		}
 	} else if (g->bpp == 8) {
 		uint16_t *q = (uint16_t *)(void *)w;
-		for (unsigned col = 0; col < n; ++col, ++a) {
-			const uint32_t v = planes[(a & keep) | bank];
+		for (; words != end; ++words) {
+			const uint32_t v = *words;
 			for (unsigned x = 0; x < 4; ++x) {
 				const uint16_t c = (uint16_t)g->pairs[v >> 8u * x & 255u];
 				for (unsigned s = 0; s < xs; ++s) {
@@ -394,8 +430,8 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 		// Odd cases (a program's own dot clock): a pixel at a time.
 		const unsigned bpp = g->bpp, pmask = (1u << bpp) - 1u;
 		uint16_t *q = (uint16_t *)(void *)w;
-		for (unsigned col = 0; col < n; ++col, ++a) {
-			const uint32_t all = planes[(a & keep) | bank];
+		for (; words != end; ++words) {
+			const uint32_t all = *words;
 			const uint32_t v = bpp == 2 ? (all & 255u) << 8 | (all >> 8 & 255u) : all & 255u;
 			for (unsigned x = 0; x < 8; ++x) {
 				const uint32_t two = planar_pair(all, 6u - (x & 6u));
@@ -411,11 +447,97 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 	gfx_fill(o, (unsigned)((uint16_t *)(void *)w - o), p->out_w, p->border);
 }
 
+// The words of a run from the planes; valid until the next call.
+static const uint32_t *gather(const uint32_t *planes, const gfx_vga_run_t *run) {
+	static uint32_t words[GFX_VGA_WORDS];
+	for (unsigned i = 0; i < run->n; ++i) {
+		words[i] = planes[gfx_vga_address(run, i)];
+	}
+	return words;
+}
+
+// Output line y's guest line; the picture's first for one outside it.
+static unsigned guest_line(const gfx_place_t *p, unsigned y) {
+	return y < p->y0 || !p->ys ? 0 : (y - p->y0) / p->ys;
+}
+
+void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
+	const gfx_vga_text_t *g = ctx;
+	gfx_vga_run_t run;
+	const bool any = text_run(g, guest_line(&g->place, y), &run) != 0;
+	draw_text(g, any ? gather(g->planes, &run) : NULL, px, prev, y);
+}
+
+void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
+	const gfx_vga_packed_t *g = ctx;
+	gfx_vga_run_t run;
+	const bool any = packed_run(g, guest_line(&g->place, y), &run) != 0;
+	draw_packed(g, any ? gather(g->planes, &run) : NULL, px, prev, y);
+}
+
+const gfx_place_t *gfx_vga_place(const gfx_vga_t *g) {
+	return g->packed_shown ? &g->packed.place : &g->text.place;
+}
+
+unsigned gfx_vga_run(const gfx_vga_t *g, unsigned gy, gfx_vga_run_t *run) {
+	return g->packed_shown ? packed_run(&g->packed, gy, run) : text_run(&g->text, gy, run);
+}
+
+static void end_image(gfx_vga_t *g) {
+	g->drawing = false;
+	++g->ended;
+}
+
+static void begin_image(gfx_vga_t *g) {
+	const uint32_t start = g->next_start;
+	g->text.start = start;
+	g->packed.start = start;
+	g->drawing = true;
+	++g->begun;
+}
+
+void gfx_vga_begin(gfx_vga_t *g) {
+	if (!g->drawing) {
+		begin_image(g);
+		g->last_y = 0; // the next line is a new frame's
+	}
+}
+
+void gfx_vga_enter(gfx_vga_t *g, unsigned y) {
+	const gfx_place_t *p = gfx_vga_place(g);
+	const unsigned first = p->y0 > GFX_VGA_LEAD ? p->y0 - GFX_VGA_LEAD : 0;
+	if (y < g->last_y && g->drawing) {
+		end_image(g); // it went on past the lines drawn here
+	}
+	// Once a frame, at the line itself or, the place having moved, after it.
+	if (!g->drawing && y >= first && (y < g->last_y || g->last_y < first || y == first)) {
+		begin_image(g);
+	}
+	g->last_y = (uint16_t)y;
+}
+
+void gfx_vga_leave(gfx_vga_t *g, unsigned y) {
+	const gfx_place_t *p = gfx_vga_place(g);
+	if (g->drawing && (y + 1u >= p->y0 + (unsigned)p->h * p->ys || y + 1u >= p->out_h)) {
+		end_image(g);
+	}
+}
+
+void gfx_vga_draw(const gfx_vga_t *g, const uint32_t *words, uint32_t *px, const uint32_t *prev, unsigned y) {
+	if (g->packed_shown) {
+		draw_packed(&g->packed, words, px, prev, y);
+	} else {
+		draw_text(&g->text, words, px, prev, y);
+	}
+}
+
 void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	gfx_vga_t *g = ctx;
+	gfx_vga_enter(g, y);
 	if (g->packed_shown) {
 		gfx_vga_packed_line(&g->packed, px, prev, y);
 	} else {
 		gfx_vga_text_line(&g->text, px, prev, y);
 	}
+	gfx_vga_leave(g, y);
 }

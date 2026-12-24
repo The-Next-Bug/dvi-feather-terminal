@@ -30,6 +30,7 @@ uint8_t pc_fwcfg_read(void);
 
 // The configuration's video memory (pc.c).
 uint8_t *config_vram(void);
+uint8_t *config_fonts(void);
 uint32_t config_vram_size(void);
 
 // VGA (pc_vga.c, around lib/tiny386/vga.c): its ports (3B0h-3DFh), the

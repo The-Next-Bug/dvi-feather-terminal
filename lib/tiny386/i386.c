@@ -18,7 +18,11 @@
 #endif
 /* letni-pc: rare code: GCC puts it in .text.unlikely.*, which the firmware
  * leaves in flash (apps/letni-pc/ld/program_cold.incl, UPSTREAM.md) */
+#ifdef I386_NO_COLD
+#define COLD_CODE __attribute__((__noinline__))
+#else
 #define COLD_CODE __attribute__((__cold__, __noinline__))
+#endif
 
 #define I386_OPT1
 #ifndef __wasm__

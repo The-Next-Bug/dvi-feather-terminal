@@ -11,7 +11,7 @@
 #include "test.h"
 #include "test_helpers.h"
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static term_t term;
 static screen_stash_t stash;
 static uint8_t stash_buf[SETUPFLOW_STASH_BYTES];

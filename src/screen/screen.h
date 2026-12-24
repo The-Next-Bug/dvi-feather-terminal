@@ -42,7 +42,10 @@ typedef struct {
 } screen_line_t;
 
 typedef struct {
-	screen_line_t lines[SCREEN_ROWS];
+	// The cells, SCREEN_ROWS of them, the program's (SCREEN_LINES): only core 0
+	// reads them, so they may lie in the PSRAM. The rest of this is core 1's
+	// too, in SRAM.
+	screen_line_t *lines;
 	uint8_t row_map[SCREEN_ROWS];
 	uint8_t cols;
 	uint8_t cursor_col, cursor_row;
@@ -57,6 +60,9 @@ typedef struct {
 	void (*recycle)(void *ctx, unsigned slot, unsigned row, uint8_t fg, uint8_t bg);
 	void *recycle_ctx;
 } screen_t;
+
+// A static screen's cells: static screen_t screen = {.lines = SCREEN_LINES};
+#define SCREEN_LINES ((screen_line_t[SCREEN_ROWS]){{{0}, {0}, {0}, {0}}})
 
 // Set the width (80 or 132; anything else is taken as 80), map every row to
 // its own slot, fill the screen with blanks in fg/bg and hide the cursor.

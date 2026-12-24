@@ -58,6 +58,7 @@ FLASH_LO, FLASH_HI = 0x10000000, 0x11000000
 # The PSRAM's window (QMI chip select 1, cached): its statics (DVT_PSRAM_BSS)
 # are off limits to the same roots (XIP off, the old timing, core 1).
 PSRAM_LO, PSRAM_HI = 0x11000000, 0x12000000
+NOCACHE = 0x04000000  # the same around the cache, from there
 
 
 def note_section(line, section, in_sram):
@@ -186,7 +187,8 @@ def main():
                 w = WORD.search(line)
                 if w and FLASH_LO <= int(w.group(1), 16) < FLASH_HI and int(w.group(1), 16) not in address_only:
                     errors.append(f'{root}: {name}: literal 0x{w.group(1)} points into flash ({line.strip()})')
-                if w and PSRAM_LO <= int(w.group(1), 16) < PSRAM_HI:
+                if w and (PSRAM_LO <= int(w.group(1), 16) < PSRAM_HI or
+                          PSRAM_LO <= int(w.group(1), 16) - NOCACHE < PSRAM_HI):
                     errors.append(f'{root}: {name}: literal 0x{w.group(1)} points into the PSRAM ({line.strip()})')
                 if op.startswith(('b', 'cb')):
                     t = TARGET.search(args)

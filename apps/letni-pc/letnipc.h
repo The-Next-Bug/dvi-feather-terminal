@@ -18,6 +18,7 @@
 #include "hidkeys.h"
 #include "hidmouse.h"
 #include "keyroute.h"
+#include "pc.h"
 #include "shell.h"
 
 #define LETNIPC_ROM_BASE 0xc0000u // the ROM space: C0000h-FFFFFh
@@ -26,7 +27,7 @@
 #define LETNIPC_UNIT_B 0x01
 #define LETNIPC_UNIT_C 0x80
 #define LETNIPC_UNIT_D 0x81
-#define LETNIPC_VRAM_SIZE 0x40000u // the VGA's planes in SRAM, all 256 KB (bd adn.5.6)
+#define LETNIPC_VRAM_SIZE 0x40000u // the VGA's planes, all 256 KB (bd adn.5.6)
 
 extern const drives_config_t letnipc_disks;   // for drives_init
 extern const shell_machine_t letnipc_machine; // for shell_config_t
@@ -51,8 +52,9 @@ extern letnipc_settings_t letnipc_settings; // in use
 
 // The memory, before drives_init's users and shell_init: ram_size bytes
 // (a multiple of 64 KB, 1 MB at least) of guest RAM and the ROM space's
-// LETNIPC_ROM_SPACE (romslots load there). The PSRAM on the boards.
-void letnipc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom_space);
+// LETNIPC_ROM_SPACE (romslots load there), and the VGA's LETNIPC_VRAM_SIZE. The
+// PSRAM on the boards; vram only at its address around the cache (stage.h).
+void letnipc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom_space, uint8_t *vram);
 
 // Switch it on: once its ROMs are loaded (romslots_load). clock_us: the
 // platform's clock; wall_secs: the wall clock (datetime.h's seconds), or NULL.
@@ -70,6 +72,10 @@ void letnipc_mouse(void *ctx, const mouse_event_t *ev);
 // Its picture for an output of w x h pixels, over the bottom lines left
 // for a status line where it fits. For gfx_vga_line.
 gfx_vga_t *letnipc_video(unsigned w, unsigned h, unsigned bottom);
+
+// Its packed fonts' memory (SRAM). Before the guest has started it is free for
+// other uses.
+extern uint8_t letnipc_fonts[PC_FONTS_SIZE];
 
 // The guest RAM's size, for the status line.
 uint32_t letnipc_ram_size(void);

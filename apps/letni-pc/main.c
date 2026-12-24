@@ -10,7 +10,10 @@
 // longest line, and how much of core 0's stack was ever used.
 #include <stdio.h>
 
+#include "hardware/structs/xip.h"
+#include "hardware/sync.h"
 #include "hardware/timer.h"
+#include "hardware/xip_cache.h"
 #include "pico/stdlib.h"
 
 #include "audio.h"
@@ -20,6 +23,7 @@
 #include "board.h"
 #include "crash.h"
 #include "diskcard.h"
+#include "dvt_macros.h"
 #include "extram.h"
 #include "fm.h"
 #include "gfx.h"
@@ -32,6 +36,7 @@
 #include "shell_board.h"
 #include "speaker.h"
 #include "stackwatch.h"
+#include "stage.h"
 #include "system.h"
 #include "textrows.h"
 #include "usbkbd.h"
@@ -44,14 +49,15 @@
 #define COLS 80
 #define STATUS_ROW SHELL_STATUS_ROW
 #define ROWS_STATUS (1u << STATUS_ROW)
-#define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
-static screen_t screen;
+// The shell's text (bd adn.30.11): its cells are in the PSRAM.
+static screen_line_t screen_lines[SCREEN_ROWS] DVT_PSRAM_BSS(main);
+static screen_t screen = {.lines = screen_lines};
+static bool covered; // set-up, or the ROMs' screen, is over the guest
 static video_guest_t guest;
 static bool running; // the machine has started
 static video_mode_t shown_mode; // the mode the machine's picture was made for
 static bool shown_status;       // and whether with the status line under it
-static uint32_t covered;         // the rows the shell's boxes (set-up) take over the picture
 
 // The status line, unless set-up's Display tab hides it: then the row is
 // the picture's.
@@ -60,13 +66,40 @@ static bool status_wanted(void) {
 }
 
 static void show_text_rows(void) {
-	video_set_text_rows((status_wanted() ? ROWS_STATUS : 0) | covered);
+	video_set_text_rows(status_wanted() ? ROWS_STATUS : 0);
+}
+
+// Under set-up the last row is text even with the status line hidden: blank.
+static void hide_status(void) {
+	if (covered && !status_wanted()) {
+		screen_clear_line(&screen, STATUS_ROW, PALETTE_TEXT, PALETTE_BACKGROUND);
+	}
 }
 
 // ---- the status line
 
 static uint32_t status_at, status_last; // ms
 static uint64_t status_instructions;
+
+#if LETNIPC_XIP_STATS
+// The XIP cache since the last call: hits of all accesses, the flash's too, in
+// tenths of a percent, and millions of accesses a second. Accesses around the
+// cache count as misses. The counters stop at 2^32 - 1.
+static void xip_text(char *text, size_t n, uint32_t ms) {
+	const uint32_t hit = xip_ctrl_hw->ctr_hit, acc = xip_ctrl_hw->ctr_acc;
+	xip_ctrl_hw->ctr_hit = 0; // any write clears them
+	xip_ctrl_hw->ctr_acc = 0;
+	const unsigned rate = acc ? (unsigned)((uint64_t)hit * 1000 / acc) : 0;
+	const unsigned tenths = ms ? (unsigned)(acc / ms / 100) : 0; // of a million a second
+	snprintf(text, n, "%s %u.%u%% of %u.%uM", LETNIPC_RAM_UNCACHED ? "UNCACHED" : "cached", rate / 10, rate % 10,
+		tenths / 10, tenths % 10);
+}
+#endif
+
+// Lines not composed in time, and those not fetched in time.
+static unsigned long late_lines(const video_stats_t *st) {
+	return (unsigned long)(st->late + stage_late());
+}
 
 static void draw_status(uint32_t now) {
 	if (!status_wanted() || (int32_t)(now - status_at) < 0) {
@@ -81,10 +114,22 @@ static void draw_status(uint32_t now) {
 	status_last = now;
 	status_instructions = n;
 	char text[COLS + 1];
+#if LETNIPC_STAGE_STATS
+	char ring[COLS];
+	stage_text(ring, sizeof ring);
+	snprintf(text, sizeof text, " %u.%02u %s  %u%% late %lu", kips / 1000, kips % 1000 / 10, ring, pct,
+		(unsigned long)st.late);
+#elif LETNIPC_XIP_STATS
+	char xip[32];
+	xip_text(xip, sizeof xip, ms);
+	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %s  core 1 %u%%  late %lu", pc_post_code(), kips / 1000,
+		kips % 1000 / 10, pc_halted() ? " (HLT)" : "", xip, pct, late_lines(&st));
+#else
 	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u",
 		pc_post_code(), kips / 1000, kips % 1000 / 10, pc_halted() ? " (HLT)" : "",
-		(unsigned long)(letnipc_ram_size() >> 10), pct, (unsigned long)st.late, stackwatch_used(),
+		(unsigned long)(letnipc_ram_size() >> 10), pct, late_lines(&st), stackwatch_used(),
 		stackwatch_size());
+#endif
 	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
 }
@@ -100,11 +145,10 @@ static uint64_t clock_us(void) {
 static void show_machine(void) {
 	shown_mode = video_mode();
 	shown_status = status_wanted();
-	guest = (video_guest_t){.line = gfx_vga_line,
-		.ctx = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0)};
-	// Set-up may still be open over it (a change of the mode, from its
-	// Display tab): its rows stay text.
+	gfx_vga_t *picture = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0);
+	guest = (video_guest_t){.line = stage_line, .ctx = picture};
 	show_text_rows();
+	stage_on(picture);
 	video_set_guest(&guest);
 	status_at = 0;
 }
@@ -112,12 +156,19 @@ static void show_machine(void) {
 #if BOARD_AUDIO_I2S
 static fm_t fm;
 
-// The FM chip plays on core 1, a sample at a time while no line of the
-// picture is due (bd adn.6.2), or with LETNIPC_FM_CORE1=0 in the main loop.
-static void __not_in_flash_func(fm_idle)(void) {
-	fm_play(&fm, timer_hw->timerawl);
-}
 #endif
+
+// Core 1 between the picture's lines: the next ones are fetched, and the FM chip
+// plays, a sample at a time (bd adn.6.2; with LETNIPC_FM_CORE1=0 it does in
+// the main loop).
+static void __not_in_flash_func(core1_idle)(void) {
+#if BOARD_AUDIO_I2S
+	if (LETNIPC_FM_CORE1) {
+		fm_play(&fm, timer_hw->timerawl);
+	}
+#endif
+	stage_idle();
+}
 
 // The machine's sound, on a board with a DAC.
 static void sound_start(void) {
@@ -130,9 +181,6 @@ static void sound_start(void) {
 	fm_init(&fm);
 	pc_set_fm(&fm, audio_set_fm_gain);
 	audio_attach_fm(&fm.out);
-	if (LETNIPC_FM_CORE1) {
-		video_set_idle(fm_idle);
-	}
 #endif
 }
 
@@ -143,13 +191,23 @@ static void machine_start(void) {
 }
 
 static void machine_cover(unsigned top, unsigned rows) {
-	covered = ROWS(top, rows);
-	show_text_rows();
+	(void)top;
+	(void)rows; // always all but the status line's: the picture goes altogether
+	if (covered) {
+		return; // set-up from the ROMs' screen, or that after set-up
+	}
+	covered = true;
+	video_set_guest(NULL);
+	stage_off();
+	hide_status();
 }
 
 static void machine_uncover(void) {
-	covered = 0;
-	show_text_rows();
+	if (!covered) {
+		return;
+	}
+	covered = false;
+	show_machine();
 }
 
 static shell_config_t shell = {
@@ -172,7 +230,8 @@ static system_start_t start;
 // status line came or went.
 static void setup_changed(void) {
 	status_at = 0;
-	if (running && (video_mode() != shown_mode || status_wanted() != shown_status)) {
+	hide_status();
+	if (running && !covered && (video_mode() != shown_mode || status_wanted() != shown_status)) {
 		show_machine();
 	}
 }
@@ -198,17 +257,27 @@ static void on_usb_mouse(void *ctx, const mouse_event_t *ev) {
 	}
 }
 
-// The PSRAM: the ROM space, then the guest's RAM, all that is left in
-// whole 64 KB, 16 MB at most.
+// The PSRAM: the VGA's memory, the ROM space, then the guest's RAM, all that
+// is left in whole 64 KB, 16 MB at most.
 static void take_memory(void) {
+	uint8_t *vram = extram_take(LETNIPC_VRAM_SIZE);
 	uint8_t *rom_space = extram_take(LETNIPC_ROM_SPACE);
 	size_t left = extram_left();
 	uint32_t ram_size = (uint32_t)(left > PC_RAM_MAX ? PC_RAM_MAX : left) & ~0xffffu;
 	uint8_t *ram = ram_size >= PC_RAM_MIN ? extram_take(ram_size) : NULL;
-	if (!rom_space || !ram) {
+	if (!vram || !rom_space || !ram) {
 		panic("letni-pc needs 2 MB of PSRAM");
 	}
-	letnipc_memory(ram, ram_size, rom_space);
+#if LETNIPC_RAM_UNCACHED
+	// The same memory around the cache (bd adn.30.4). The CPU and the DMA
+	// controllers have this pointer only, so nothing mixes the two views; what
+	// the cache still holds of it goes out first (that empties the cache too).
+	const uint32_t irq = save_and_disable_interrupts();
+	xip_cache_clean_all();
+	restore_interrupts(irq);
+	ram += XIP_NOCACHE_NOALLOC_BASE - XIP_BASE;
+#endif
+	letnipc_memory(ram, ram_size, rom_space, stage_init(vram, LETNIPC_VRAM_SIZE));
 }
 
 int main(void) {
@@ -217,12 +286,17 @@ int main(void) {
 		.bios = &letnipc_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
 	system_show_palette(&start.settings);
 
+	if (!extram_size()) { // for system_need_psram
+		_Static_assert(sizeof screen_lines <= sizeof letnipc_fonts, "the screen's cells fit");
+		screen.lines = (screen_line_t *)(void *)letnipc_fonts;
+	}
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	system_need_psram(&screen);
 	take_memory();
 	drives_init(&letnipc_disks);
 	sound_start();
+	video_set_idle(core1_idle);
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	shell.box_bg = settings_colors(&start.settings).status_bg;

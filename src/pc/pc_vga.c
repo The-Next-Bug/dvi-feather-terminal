@@ -3,17 +3,16 @@
 // it and the picture. Text modes are drawn as the VGA would draw them:
 // characters and attributes from planes 0 and 1 at the CRTC's start
 // address and row offset, glyphs from the fonts in plane 2 (the VGA BIOS's,
-// or a program's), colors from the attribute controller and the DAC,
-// through gfx_vga_text (core 1), which reads the planes each line as the
-// card's CRTC does: nothing is decoded ahead, so the picture needs no
-// memory but the VGA's (bd adn.5.5). The CGA modes (04h-06h) and the
+// or a program's; packed copies of the two in use, load_fonts), colors from the attribute controller and the DAC,
+// through gfx_vga_text (core 1), which draws each line from its words of the
+// planes as the card's CRTC does: nothing is decoded ahead (bd adn.5.5). The CGA modes (04h-06h) and the
 // 16-color planar ones (EGA's 0Dh, 0Eh and 10h, VGA's 11h and 12h) and the
 // 256-color ones (13h, mode X) go the same way through gfx_vga_packed (bd
 // adn.5.2, adn.5.3, adn.5.4). Core 0 sets their state from the registers.
 //
 // The planes are interleaved, address a's byte of plane p at
-// vram[a * 4 + p] (vga.h); their memory is the program's (pc_config_t),
-// in SRAM, as core 1 reads it.
+// vram[a * 4 + p] (vga.h); their memory is the program's (pc_config_t): on the
+// boards the PSRAM, which core 1 never reads (gfx_stage.h fetches the lines).
 
 #include <string.h>
 
@@ -27,6 +26,10 @@ static gfx_vga_t picture;
 static unsigned out_w, out_h, out_bottom; // pc_video's
 static uint64_t refreshed_ns;
 
+static uint32_t start_address(void) {
+	return (uint32_t)(vga.cr[0x0c] << 8 | vga.cr[0x0d]);
+}
+
 void pc_vga_reset(void) {
 	vga_init(&vga, config_vram(), (int)config_vram_size());
 	vga.plane_updated = 0x0f;
@@ -38,6 +41,9 @@ uint8_t pc_vga_read(unsigned port) {
 
 void pc_vga_write(unsigned port, uint8_t value) {
 	vga_ioport_write(&vga, port, value);
+	if (port == 0x3d5 || port == 0x3b5) {
+		picture.next_start = start_address(); // for the next frame, not at update's
+	}
 }
 
 uint8_t pc_vga_mem_read(uint32_t addr) {
@@ -57,6 +63,14 @@ void pc_vga_mem_write32(uint32_t addr, uint32_t value) {
 }
 
 void pc_vga_step(void) {
+	// The guest's vertical retrace begins when an image has ended on the screen
+	// (gfx_vga_t); without a picture (set-up, the screen blanked), by the clock.
+	static uint32_t ended;
+	const uint32_t n = picture.ended;
+	if (n != ended) {
+		ended = n;
+		vga_frame(&vga);
+	}
 	(void)vga_step(&vga);
 }
 
@@ -83,10 +97,6 @@ static unsigned text_rows(void) {
 	}
 	unsigned rows = lines / char_height();
 	return rows > PC_ROWS ? PC_ROWS : rows ? rows : 1;
-}
-
-static uint32_t start_address(void) {
-	return (uint32_t)(vga.cr[0x0c] << 8 | vga.cr[0x0d]);
 }
 
 // Addresses from a text row to the next: CR13h counts words.
@@ -126,16 +136,66 @@ static uint32_t color(unsigned i) {
 	return (uint32_t)c << 16 | c;
 }
 
-// SR03h's character map select: font A (attribute bit 3 clear) and B,
-// as slots 0-7 of plane 2.
+// SR03h's character map select: the fonts for attribute bit 3 clear (bits 0,
+// 1 and 4) and set (2, 3 and 5), as slots 0-7 of plane 2: 8 KB each, the map
+// numbers' order being 0, 2, 4, 6, 1, 3, 5, 7. (IBM calls them B and A.)
 static unsigned slot_a(void) {
 	unsigned v = vga.sr[3];
-	return (v >> 5 & 1u) | (v >> 1 & 6u);
+	return (v >> 4 & 1u) | (v << 1 & 6u);
 }
 
 static unsigned slot_b(void) {
 	unsigned v = vga.sr[3];
-	return (v >> 4 & 1u) | (v << 1 & 6u);
+	return (v >> 5 & 1u) | (v >> 1 & 6u);
+}
+
+uint32_t pc_font_address(bool b) {
+	return (b ? slot_b() : slot_a()) * FONT_SLOT_ADDRESSES;
+}
+
+// The copies core 1 draws text with (bd adn.30.7). Each keeps its slot when
+// the guest swaps the two, so nothing is copied then and no line shows the
+// wrong one.
+#define NO_SLOT 0xffu
+static uint8_t copy_slot[2] = {NO_SLOT, NO_SLOT};
+static unsigned copy_rows; // of each glyph
+
+static uint8_t *copy_at(unsigned i) {
+	return config_fonts() + i * GFX_VGA_FONT_SIZE;
+}
+
+static void load_font(unsigned i, unsigned slot, bool again) {
+	if (copy_slot[i] == slot && !again) {
+		return;
+	}
+	copy_slot[i] = (uint8_t)slot;
+	uint8_t *to = copy_at(i);
+	const uint32_t from = slot * FONT_SLOT_ADDRESSES, end = config_vram_size() / 4u;
+	for (uint32_t glyph = 0; glyph < GFX_VGA_FONT_SIZE; glyph += GFX_VGA_GLYPH_ROWS) {
+		for (uint32_t a = glyph; a < glyph + copy_rows; ++a) {
+			to[a] = from + a < end ? vga.vga_ram[(from + a) * 4u + 2u] : 0;
+		}
+	}
+}
+
+// Again after a write to plane 2 (in a graphics mode too: seen once text is
+// back), only the rows the mode shows.
+static void load_fonts(gfx_vga_text_t *text) {
+	const bool again = vga.plane_updated & 4u || text->char_h > copy_rows;
+	if (again) {
+		vga.plane_updated &= (uint8_t)~4u;
+		copy_rows = text->char_h;
+	}
+	const unsigned a = slot_a(), b = slot_b();
+	const unsigned at = copy_slot[0] == a ? 0 : copy_slot[1] == a || copy_slot[0] == b ? 1 : 0;
+	load_font(at, a, again);
+	if (a != b) {
+		load_font(at ^ 1u, b, again);
+	} else if (again) {
+		copy_slot[at ^ 1u] = NO_SLOT;
+	}
+	text->font_a = copy_at(at);
+	text->font_b = copy_at(a != b ? at ^ 1u : at);
 }
 
 static void cursor(gfx_vga_text_t *text) {
@@ -176,15 +236,12 @@ static void update_text(uint64_t now) {
 	}
 	place(&text->place, cols * cell_w, rows * char_h, 1);
 	text->planes = (const uint32_t *)(const void *)vga.vga_ram;
-	text->addresses = config_vram_size() / 4u;
 	text->mask = address_mask();
-	text->start = start_address();
 	text->stride = row_addresses();
-	text->font_a = slot_a() * FONT_SLOT_ADDRESSES;
-	text->font_b = slot_b() * FONT_SLOT_ADDRESSES;
 	text->cols = (uint16_t)cols;
 	text->rows = (uint16_t)rows;
 	text->char_h = (uint8_t)char_h;
+	load_fonts(text);
 	text->cell_w = (uint8_t)cell_w;
 	text->line_dup = (vga.ar[0x10] & 0x04) && cell_w == 9;
 	text->blink_attr = vga.ar[0x10] & 0x08;
@@ -230,7 +287,6 @@ static void update_packed(unsigned bpp) {
 	}
 	g->planes = (const uint32_t *)(const void *)vga.vga_ram;
 	g->mask = address_mask();
-	g->start = start_address();
 	g->stride = row_addresses();
 	// CR17h bit 0 clear: the scan line's bit 0 for address bit 13, CGA's
 	// two banks. vga.c packs odd/even memory (CR17h bit 6 clear: the CRTC
@@ -264,6 +320,10 @@ static void update(bool now_anyway) {
 	refreshed_ns = now;
 	// Core 1 reads these as they are written: a change of the mode may
 	// show half made for a line or two, as on the card.
+	picture.next_start = start_address();
+	if (now_anyway) { // the first picture: no frame to wait for
+		picture.text.start = picture.packed.start = picture.next_start;
+	}
 	const bool graphics = vga.gr[6] & 1;
 	if (!(vga.ar_index & 0x20)) {
 		// The attribute controller's palette being loaded: the screen is

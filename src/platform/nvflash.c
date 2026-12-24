@@ -14,6 +14,11 @@
 #include "board.h"
 
 volatile bool nvflash_busy;
+static void (*quiet)(bool on);
+
+void nvflash_set_quiet(void (*fn)(bool on)) {
+	quiet = fn;
+}
 
 // 03h reads (XIP after nvflash_retime) are rated to 50 MHz on the usual QSPI
 // parts.
@@ -149,16 +154,31 @@ void __no_inline_not_in_flash_func(nvflash_retime)(void) {
 	qmi_hw->m[1].wcmd = wcmd;
 }
 
+// XIP goes off, and comes back as nvflash_retime sets it.
+static void __no_inline_not_in_flash_func(xip_off)(void) {
+	if (quiet) {
+		quiet(true);
+	}
+	nvflash_busy = true;
+}
+
+static void __no_inline_not_in_flash_func(xip_on)(void) {
+	nvflash_retime();
+	nvflash_busy = false;
+	if (quiet) {
+		quiet(false);
+	}
+}
+
 // Interrupts off throughout, as in nvflash_erase/program: XIP is off, and
 // some handlers' code is in flash (the USB host's, ld/, bd qur.24).
 static void write_sector(uint32_t offset, const uint8_t *record, uint32_t len) {
 	uint32_t irq = save_and_disable_interrupts();
 	audio_silence(); // the DMA replays its blocks meanwhile
-	nvflash_busy = true;
+	xip_off();
 	flash_range_erase(offset, FLASH_SECTOR_SIZE);
 	flash_range_program(offset, record, len);
-	nvflash_retime();
-	nvflash_busy = false;
+	xip_on();
 	restore_interrupts(irq);
 }
 
@@ -174,20 +194,18 @@ const uint8_t *nvflash_sector(unsigned pair, unsigned i) {
 void nvflash_erase(uint32_t offset, uint32_t len) {
 	uint32_t irq = save_and_disable_interrupts();
 	audio_silence(); // the DMA replays its blocks meanwhile
-	nvflash_busy = true;
+	xip_off();
 	flash_range_erase(offset, len);
-	nvflash_retime();
-	nvflash_busy = false;
+	xip_on();
 	restore_interrupts(irq);
 }
 
 void nvflash_program(uint32_t offset, const uint8_t *data, uint32_t len) {
 	uint32_t irq = save_and_disable_interrupts();
 	audio_silence(); // the DMA replays its blocks meanwhile
-	nvflash_busy = true;
+	xip_off();
 	flash_range_program(offset, data, len);
-	nvflash_retime();
-	nvflash_busy = false;
+	xip_on();
 	restore_interrupts(irq);
 }
 

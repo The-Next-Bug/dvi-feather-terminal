@@ -626,7 +626,7 @@ static bool tone_heard(unsigned hz) {
 #define ROWS_STATUS (1u << SHELL_STATUS_ROW)
 #define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static video_guest_t guest;
 static uint32_t text_rows;
 static bool on, running; // the board; the machine
