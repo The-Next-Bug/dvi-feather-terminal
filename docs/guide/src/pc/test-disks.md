@@ -144,8 +144,8 @@ screens do not move smoothly or split, and the text modes of 200 and 350
 lines have 400.
 
 It also has Jim Leonard's
-[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (CC BY-SA
-3.0): type `CGA_COMP`. It is made for a real CGA. What it does through a
+[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (MIT
+license): type `CGA_COMP`. It is made for a real CGA. What it does through a
 CGA's own ports (3D8h, 3D9h) or CRTC timing does not work on a VGA, and so
 not here.
 

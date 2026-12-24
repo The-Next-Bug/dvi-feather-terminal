@@ -75,11 +75,8 @@ holds all three.
 
 It also has Jim Leonard's
 [CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) 1.32,
-unchanged (`lib/cga_comp`), under CC BY-SA 3.0
-(<http://creativecommons.org/licenses/by-sa/3.0/>): his site's
-[notice](http://www.oldskool.org/copyright) gives that license for all his
-material there, and the program's page links to this release. The release
-itself states none; it is removed on request.
+unchanged, under the MIT license (`lib/cga_comp/LICENSE`, from its
+[repository](https://github.com/MobyGamer/CGACompatibilityTester)).
 
 ## Built-in CP/M disk images
 
