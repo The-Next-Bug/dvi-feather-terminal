@@ -123,6 +123,10 @@ already.
 
 ## The order
 
+Since then (2026-12-24, bd adn.30.11): set-up's text gave back 26.6 KB, so the
+frankless has 33.5 KB free. `-O3` and the 512-entry TLB (22 KB) fit beside the
+whole 256 KB, and the whole core beside about 192 KB.
+
 The core in SRAM can be tried before any video work: with the VGA's memory
 at 160 KB (640x480 in 16 colors still fits) there is room for all of it
 today. If JEMM386 and Windows gain clearly, that is the reason for the
@@ -132,7 +136,13 @@ large step; if not, it is saved.
    status line, a memory test larger than 16 KB in BENCH.IMG.
 2. Two builds for the user's board: everything uncached, and the whole core
    in SRAM.
-3. The staged video in `gfxtest`. To pass: no late lines while the CPU
+3. The staged video. Not in `gfxtest`: it draws with other composers
+   (`gfx_packed`, `gfx_cells`, not `gfx_vga`), and has neither the 386's load on
+   the cache nor the FM on core 1. Instead a trial build of letni-pc: DMA copies
+   each line's bytes from the PSRAM into the ring in time for core 1, which
+   checks they came but still draws from the SRAM. The load is the real one, and
+   the picture cannot break. A second build adds the guest's uncached
+   writes. To pass: no late lines while the CPU
    copies in the PSRAM, and the CPU slower by less than about 10%.
 4. Only then letni-pc: the fonts' copy, the VGA's memory, and the core and
    perhaps the low RAM in what that frees.
