@@ -133,9 +133,9 @@ add_custom_target(pc_video_image DEPENDS ${CMAKE_BINARY_DIR}/pcvideo/VIDTEST.IMG
 add_dependencies(test_pcvideo pc_seabios pc_video_image)
 # Other people's DOS video tests on letni-pc (bd adn.18.10): VGATEST on a
 # FreeDOS disk, the one a person runs on a board.
-unit_test(dostests dvt_pc dvt_disks)
+unit_test(dostests dvt_pc dvt_disks dvt_sound)
 target_sources(test_dostests PRIVATE pc_host.c diskio_ram.c)
-target_link_libraries(test_dostests fatfs)
+target_link_libraries(test_dostests fatfs m)
 target_compile_definitions(test_dostests PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
   PC_DOSTEST_IMG="${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG")
 file(GLOB_RECURSE _dostests_sources "${CMAKE_CURRENT_LIST_DIR}/dostests/*" "${CMAKE_CURRENT_LIST_DIR}/../lib/vgatest/*"

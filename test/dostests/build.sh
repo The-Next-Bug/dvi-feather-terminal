@@ -3,7 +3,7 @@
 #   test/dostests/build.sh OUT_DIR
 # makes OUT_DIR/DOSTEST.IMG, a small FreeDOS disk (test/freedos/mkboot.py)
 # with VGATEST and its source (lib/vgatest, GPL-3.0-or-later) and the CGA
-# Compatibility Tester (lib/cga_comp, MIT), each with its text.
+# Compatibility Tester (lib/cga_comp, MIT), each with its text; and a test piece of ours for the AdLib (fmtest.asm).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,11 +26,12 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             with open(os.path.join(src, name), "rb") as f:
                 z.writestr(zipfile.ZipInfo(name, (2026, 9, 5, 0, 0, 0)), f.read(), zipfile.ZIP_DEFLATED)
 PY
+nasm -f bin -o "$out/FMTEST.COM" "$here/fmtest.asm"
 mkdir -p "$out/cga_comp"
 unzip -qo "$root/lib/cga_comp/CGA_COMP.ZIP" CGA_COMP.EXE CGA_COMP.TXT -d "$out/cga_comp"
 files=("$root/lib/vgatest/VGATEST0.EXE" "$root/lib/vgatest/README=VGATEST.TXT"
   "$root/lib/vgatest/COPYING=COPYING.TXT" "$out/VGATSRC.ZIP"
   "$out/cga_comp/CGA_COMP.EXE" "$out/cga_comp/CGA_COMP.TXT"
-  "$root/lib/cga_comp/LICENSE=CGA_COMP.LIC")
+  "$root/lib/cga_comp/LICENSE=CGA_COMP.LIC" "$out/FMTEST.COM")
 python3 -I "$root/test/freedos/mkboot.py" --autoexec "$here/autoexec.bat" \
   "$root/assets/pc/FD14-LiteUSB.zip" "$out/DOSTEST.IMG" "${files[@]}"

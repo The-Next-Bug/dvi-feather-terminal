@@ -154,7 +154,9 @@ on the test disks' page. That page's pictures are taken by
 Compatibility Tester in `lib/cga_comp`), types
 VGATEST's menu keys, and checks its fonts screen in all 17 text modes and
 its palettes and test cards in the graphics modes; the CGA
-tester only up to its menu.
+tester only up to its menu. It also listens to our `FMTEST`
+(`test/dostests/fmtest.asm`): the scale's pitches, and every voice and drum
+heard.
 
 `test_pc` boots a small FreeDOS disk (`test/freedos`) for the mouse too:
 `test_mouse` with CuteMouse, and `test_mouse_packets` with a guest of our
