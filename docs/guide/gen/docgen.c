@@ -42,7 +42,7 @@
 #define BUILD "v0.11.0"
 
 static const char *out_dir;
-static screen_t screen;
+static screen_t screen = {.lines = SCREEN_LINES};
 static term_t term;
 static settings_t settings;
 static settings_colors_t colors;
