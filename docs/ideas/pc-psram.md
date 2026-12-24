@@ -141,9 +141,12 @@ wrong pixels, now and then, on the board only. The rules (user, 2026-12-24):
 8. **Set-up's text** lies in the VGA's memory now (bd adn.30.11), which core 1
    reads: it needs SRAM of its own again then, some 20 KB.
 
-To catch a mistake: the MPU can forbid the region's cached addresses to core 0,
-so a stray access is a crash report with its address, not a stale pixel. In the
-trial builds at least.
+To catch a mistake: the MPU makes the region's cached addresses read-only for
+core 0 (it cannot forbid privileged code to read), so a stray write is a crash
+report, not a stale pixel. In the trial build 2, which also compares each word
+the guest reads there with the SRAM's: a wrong latch is written back to both, so
+comparing the lines drawn does not show it (user, 2026-12-24: Titus the Fox
+flickers and has broken sprites in build 2 only).
 
 ### Fonts
 

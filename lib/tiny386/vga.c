@@ -403,10 +403,31 @@ static const uint32_t mask16[16] = {
 /* letni-pc, a trial (bd adn.30.6): what the VGA's memory costs in the PSRAM */
 #ifdef VGA_MIRROR
 #define MIRROR(...) do { if (s->mirror) { __VA_ARGS__; } } while (0)
-#define VGA_READ_FROM (s->mirror ? s->mirror : s->vga_ram)
+VGAMirrorBad vga_mirror_bad;
+
+static uint32_t mirror_word(VGAState *s, uint32_t addr) /* a word's number */
+{
+    const uint32_t want = ((uint32_t *)s->vga_ram)[addr];
+    if (!s->mirror)
+        return want;
+    const uint32_t got = ((volatile uint32_t *)s->mirror)[addr];
+    if (got != want) {
+        if (((volatile uint32_t *)s->mirror)[addr] == want)
+            vga_mirror_bad.passing++;
+        else
+            vga_mirror_bad.lasting++;
+        vga_mirror_bad.addr = addr * 4;
+        vga_mirror_bad.got = got;
+        vga_mirror_bad.want = want;
+    }
+    return got;
+}
+#define VGA_WORD(addr) mirror_word(s, addr)
+#define VGA_BYTE(addr) ((uint8_t)(mirror_word(s, (addr) >> 2) >> (((addr) & 3) * 8)))
 #else
 #define MIRROR(...) ((void)0)
-#define VGA_READ_FROM (s->vga_ram)
+#define VGA_WORD(addr) (((uint32_t *)s->vga_ram)[addr])
+#define VGA_BYTE(addr) (s->vga_ram[addr])
 #endif
 
 void IRAM_ATTR vga_mem_write16(VGAState *s, uint32_t addr, uint16_t val16)
@@ -709,11 +730,11 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
         if (addr * sizeof(uint32_t) >= s->vga_ram_size) {
             return;
         }
+        MIRROR(((uint32_t *)s->mirror)[addr] =
+            (mirror_word(s, addr) & ~write_mask) | (val & write_mask));
         ((uint32_t *)s->vga_ram)[addr] =
             (((uint32_t *)s->vga_ram)[addr] & ~write_mask) |
             (val & write_mask);
-        MIRROR(((uint32_t *)s->mirror)[addr] =
-            (((uint32_t *)s->mirror)[addr] & ~write_mask) | (val & write_mask));
 #ifdef DEBUG_VGA_MEM
         printf("vga: latch: [0x" TARGET_FMT_plx "] mask=0x%08x val=0x%08x\n",
                addr * 4, write_mask, val);
@@ -758,7 +779,7 @@ uint8_t vga_mem_read(VGAState *s, uint32_t addr)
         /* chain 4 mode : simplest access */
         if (addr >= (uint32_t) s->vga_ram_size) /* letni-pc */
             return 0xff;
-        ret = VGA_READ_FROM[addr];
+        ret = VGA_BYTE(addr);
     } else if (s->gr[VGA_GFX_MODE] & 0x10) {
         /* odd/even mode (aka text mode mapping) */
         plane = (s->gr[VGA_GFX_PLANE_READ] & 2) | (addr & 1);
@@ -766,13 +787,13 @@ uint8_t vga_mem_read(VGAState *s, uint32_t addr)
         if (addr >= s->vga_ram_size) { // s->vram_size) {
             return 0xff;
         }
-        ret = VGA_READ_FROM[addr];
+        ret = VGA_BYTE(addr);
     } else {
         /* standard VGA latched access */
         if (addr * sizeof(uint32_t) >= s->vga_ram_size) {//s->vram_size) {
             return 0xff;
         }
-        s->latch = ((uint32_t *)VGA_READ_FROM)[addr];
+        s->latch = VGA_WORD(addr);
 
         if (!(s->gr[VGA_GFX_MODE] & 0x08)) {
             /* read mode 0 */

@@ -27,6 +27,10 @@ target_compile_definitions(letni-pc PRIVATE
   CFG_TUH_ENUMERATION_BUFSIZE=1024
   CFG_TUH_HID=12
 )
+if(LETNIPC_STAGE GREATER 1) # stage.c's look at the mirror
+  target_include_directories(letni-pc PRIVATE ${PROJECT_SOURCE_DIR}/lib/tiny386)
+  target_compile_definitions(letni-pc PRIVATE VGA_MIRROR)
+endif()
 # dvt_pc first: dvt_ui and dvt_disks bring dvt_machine, whose Z80 core
 # nothing here may take.
 target_link_libraries(letni-pc

@@ -57,6 +57,12 @@ typedef struct VGAState {
    the registers start as the VGA BIOS's mode 3 leaves them. */
 #ifdef VGA_MIRROR
 extern uint8_t *vga_mirror; /* vga_init's; set it before */
+/* What was read there against vga_ram, which it must equal: words that were
+   right when read again, and words that stayed wrong; the last one. */
+typedef struct {
+    uint32_t passing, lasting, addr, got, want;
+} VGAMirrorBad;
+extern VGAMirrorBad vga_mirror_bad;
 #endif
 void vga_init(VGAState *s, uint8_t *vga_ram, int vga_ram_size);
 

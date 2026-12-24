@@ -8,9 +8,14 @@
 #include <string.h>
 
 #include "gfx_stage.h"
+#include "hardware/regs/m33.h"
+#if LETNIPC_STAGE > 1
+#include "vga.h"
+#endif
 #include "hardware/dma.h"
 #include "hardware/structs/xip_aux.h"
 #include "hardware/structs/xip_ctrl.h"
+#include "hardware/structs/mpu.h"
 #include "hardware/structs/sio.h"
 #include "hardware/sync.h"
 #include "hardware/timer.h"
@@ -74,6 +79,24 @@ static void __not_in_flash_func(copy_fetch)(uint32_t *to, uint32_t from, unsigne
 	dma_hw->ch[channel].al1_transfer_count_trig = n;
 }
 
+#if LETNIPC_STAGE > 1
+#define GUARD_REGION 7u // the SDK's stack guards, if on, take 0
+
+static uint32_t guard_size;
+
+static void guard(void) {
+	mpu_hw->ctrl = 0;
+	mpu_hw->mair[0] = 0x44; // normal memory; the XIP cache is no part of it
+	mpu_hw->rnr = GUARD_REGION;
+	mpu_hw->rbar = planes_at | 2u << M33_MPU_RBAR_AP_LSB | M33_MPU_RBAR_XN_BITS; // privileged code reads only
+	mpu_hw->rlar = ((planes_at + guard_size - 1u) & M33_MPU_RLAR_LIMIT_BITS) | M33_MPU_RLAR_EN_BITS;
+	__dmb();
+	mpu_hw->ctrl = M33_MPU_CTRL_PRIVDEFENA_BITS | M33_MPU_CTRL_ENABLE_BITS;
+	__dsb();
+	__isb();
+}
+#endif
+
 uint8_t *stage_init(uint8_t *memory, size_t size) {
 	uint8_t *around = memory + (XIP_NOCACHE_NOALLOC_BASE - XIP_BASE);
 	// What the cache holds of it goes out before the first write around it
@@ -83,6 +106,10 @@ uint8_t *stage_init(uint8_t *memory, size_t size) {
 	restore_interrupts(irq);
 	memset(around, 0, size);
 	planes_at = (uint32_t)(uintptr_t)memory;
+#if LETNIPC_STAGE > 1
+	guard_size = size;
+	guard();
+#endif
 
 	channel = (unsigned)dma_claim_unused_channel(true);
 	dma_channel_config c = dma_channel_get_default_config(channel);
@@ -169,6 +196,15 @@ void stage_text(char *text, size_t n) {
 	worst.ring = least < worst.ring ? least : worst.ring;
 	const uint32_t l = since(stage.late, &late, &worst.late), m = since(stage.missed, &missed, &worst.missed);
 	const uint32_t d = since(differ, &differed, &worst.differed), h = since(held_us, &held, &worst.held);
+#if LETNIPC_STAGE > 1
+	if (vga_mirror_bad.passing || vga_mirror_bad.lasting) { // what counts then
+		snprintf(text, n, "ring %lu/%lu late %lu BAD %lu+%lu at %05lx got %08lx not %08lx", (unsigned long)least,
+			(unsigned long)worst.ring, (unsigned long)worst.late, (unsigned long)vga_mirror_bad.passing,
+			(unsigned long)vga_mirror_bad.lasting, (unsigned long)vga_mirror_bad.addr,
+			(unsigned long)vga_mirror_bad.got, (unsigned long)vga_mirror_bad.want);
+		return;
+	}
+#endif
 	snprintf(text, n, "ring %lu/%lu late %lu/%lu miss %lu/%lu diff %lu/%lu hold %lu/%lu", (unsigned long)least,
 		(unsigned long)worst.ring, (unsigned long)l, (unsigned long)worst.late, (unsigned long)m,
 		(unsigned long)worst.missed, (unsigned long)d, (unsigned long)worst.differed, (unsigned long)h,

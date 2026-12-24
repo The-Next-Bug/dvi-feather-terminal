@@ -19,7 +19,8 @@
 
 // memory: size bytes of the PSRAM (cached address), on a 4 KB boundary.
 // Returns its address around the cache, zeroed: the only one to use from
-// here on.
+// here on; with LETNIPC_STAGE 2 a write by core 0 to the cached one is a crash
+// report.
 uint8_t *stage_init(uint8_t *memory, size_t size);
 
 // Core 1, for the picture g (letnipc_video's): as gfx_vga_line, and between
@@ -35,7 +36,7 @@ void stage_off(void);
 
 // LETNIPC_STAGE 2: where the guest's writes go too (lib/tiny386/vga.h), set
 // before the machine starts.
-extern uint8_t *vga_mirror;
+extern uint8_t *vga_mirror; // NOLINT(readability-redundant-declaration): vga.h has it too
 
 // The streamer gives way to the 386, which can starve it (Windows' start did:
 // user, 2026-12-24). So with few lines ready core 1 rings a doorbell, and core
