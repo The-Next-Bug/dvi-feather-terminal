@@ -678,9 +678,6 @@ static void machine_start(void) {
 
 static void machine_cover(unsigned top, unsigned rows) {
 	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : ROWS_STATUS | ROWS(top, rows);
-	if (machine->cover) {
-		machine->cover();
-	}
 }
 
 static void machine_uncover(void) {

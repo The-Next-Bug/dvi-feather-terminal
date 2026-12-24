@@ -76,13 +76,6 @@ gfx_vga_t *letnipc_video(unsigned w, unsigned h, unsigned bottom);
 // The VGA's memory. Before the guest has started it is free for other uses.
 extern uint8_t letnipc_vram[LETNIPC_VRAM_SIZE];
 
-// Its first size bytes for set-up's text while the guest stands still
-// (bd adn.30.11), and back as they were. Nobody else may read or write them
-// meanwhile, core 1 included.
-#define LETNIPC_LEND_MAX (20u * 1024u)
-void *letnipc_vram_lend(size_t size); // LETNIPC_LEND_MAX at most
-void letnipc_vram_reclaim(void);
-
 // The guest RAM's size, for the status line.
 uint32_t letnipc_ram_size(void);
 

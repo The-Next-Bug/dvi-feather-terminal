@@ -1,7 +1,7 @@
 // Guest programs' text renderer (video_internal.h, bd adn.20): the
 // screen's rows as character cells (textcells.c), composed on core 1 by
 // gfx_cells_line, the composer of the guest's own text. 80 columns, one
-// font in SRAM: about 20 KB (5 with the status line only: video_text_last_row) where the raster takes 113, which goes to the
+// font in SRAM: about 20 KB where the raster takes 113, which goes to the
 // guest.
 #include <stdint.h>
 
@@ -22,7 +22,7 @@ void video_text_size(void) {
 
 void __not_in_flash_func(video_text_frame)(const screen_t *screen, int cursor_col, const uint32_t *palette) {
 	cells->palette = palette;
-	cells->row_map = textcells_row_map(screen->row_map);
+	cells->row_map = screen->row_map;
 	cells->cursor_row = (int16_t)screen->cursor_row;
 	cells->cursor_col = (int16_t)cursor_col;
 }
@@ -54,9 +54,6 @@ void video_update(screen_t *screen) {
 		if (!(dirty & 1)) {
 			continue;
 		}
-		if (textcells_last_row_only() && slot_row[slot] != SCREEN_ROWS - 1) {
-			continue; // every slot is dirty again once there is memory
-		}
 		uint32_t start = time_us_32();
 		bool blinks = textcells_decode(slot, &screen->lines[slot], screen->reverse_rows >> slot_row[slot] & 1,
 			blink_off);
@@ -74,25 +71,6 @@ void video_update(screen_t *screen) {
 static void recycle_slot(void *ctx, unsigned slot, unsigned row, uint8_t fg, uint8_t bg) {
 	const screen_t *s = ctx;
 	textcells_blank(slot, s->reverse_rows >> row & 1 ? fg : bg);
-}
-
-static void draw_all(void) {
-	text_screen->dirty = (1u << SCREEN_ROWS) - 1;
-	video_update(text_screen);
-}
-
-void video_text_memory(textcells_memory_t *memory) {
-	textcells_stop();
-	video_wait_frame();
-	textcells_use(memory);
-	draw_all();
-}
-
-void video_text_last_row(void) {
-	textcells_stop();
-	video_wait_frame();
-	textcells_use_last_row();
-	draw_all();
 }
 
 void video_text_start(screen_t *screen) {

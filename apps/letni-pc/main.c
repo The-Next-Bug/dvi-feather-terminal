@@ -9,7 +9,6 @@
 // a second, an average over the line's half second), the memory, core 1's
 // longest line, and how much of core 0's stack was ever used.
 #include <stdio.h>
-#include <string.h>
 
 #include "hardware/structs/xip.h"
 #include "hardware/sync.h"
@@ -39,7 +38,6 @@
 #include "stackwatch.h"
 #include "stage.h"
 #include "system.h"
-#include "textcells.h"
 #include "textrows.h"
 #include "usbkbd.h"
 #include "usbmouse.h"
@@ -52,20 +50,10 @@
 #define STATUS_ROW SHELL_STATUS_ROW
 #define ROWS_STATUS (1u << STATUS_ROW)
 
-// The shell's text (bd adn.30.11): its cells in the PSRAM, and its renderer's
-// memory in the VGA's while the guest does not run, so before it has started
-// and under set-up.
+// The shell's text (bd adn.30.11): its cells are in the PSRAM.
 static screen_line_t screen_lines[SCREEN_ROWS] DVT_PSRAM_BSS(main);
 static screen_t screen = {.lines = screen_lines};
 static bool covered; // set-up, or the ROMs' screen, is over the guest
-_Static_assert(sizeof(textcells_memory_t) <= LETNIPC_LEND_MAX, "the text fits in what the VGA lends");
-
-// textcells.h's: what the renderer starts with. The VGA's memory is of no use
-// before the guest's start; video_init calls this before the PSRAM is there.
-textcells_memory_t *textcells_memory(void) {
-	return (textcells_memory_t *)(void *)letnipc_vram;
-}
-
 static video_guest_t guest;
 static bool running; // the machine has started
 static video_mode_t shown_mode; // the mode the machine's picture was made for
@@ -195,8 +183,6 @@ static void sound_start(void) {
 }
 
 static void machine_start(void) {
-	video_text_last_row(); // the VGA's memory is the guest's from here
-	memset(letnipc_vram, 0, sizeof(textcells_memory_t)); // as at power-on
 	letnipc_start(clock_us, rtc_now);
 	show_machine();
 	running = true;
@@ -209,11 +195,10 @@ static void machine_cover(unsigned top, unsigned rows) {
 		return; // set-up from the ROMs' screen, or that after set-up
 	}
 	covered = true;
-	video_set_guest(NULL); // core 1 off the VGA's memory
+	video_set_guest(NULL);
 #if LETNIPC_STAGE
 	stage_off();
 #endif
-	video_text_memory(letnipc_vram_lend(sizeof(textcells_memory_t)));
 	hide_status();
 }
 
@@ -221,8 +206,6 @@ static void machine_uncover(void) {
 	if (!covered) {
 		return;
 	}
-	video_text_last_row(); // core 1 off it again
-	letnipc_vram_reclaim();
 	covered = false;
 	show_machine();
 }
@@ -312,8 +295,8 @@ int main(void) {
 		.bios = &letnipc_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
 	system_show_palette(&start.settings);
 
-	if (!extram_size()) { // for system_need_psram: past the renderer's memory
-		screen.lines = (screen_line_t *)(void *)&letnipc_vram[sizeof(textcells_memory_t)];
+	if (!extram_size()) { // for system_need_psram
+		screen.lines = (screen_line_t *)(void *)letnipc_vram;
 	}
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);

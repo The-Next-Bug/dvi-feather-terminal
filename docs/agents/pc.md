@@ -25,11 +25,8 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 
 ## Rules and traps
 
-- **Set-up's font and rows lie in the VGA's memory** (bd adn.30.11), before the
-  guest starts and while set-up covers it: `machine_cover` in `main.c` takes the
-  guest off core 1 and saves those 20 KB in the PSRAM, `machine_uncover` puts
-  them back. Nothing may run the guest, reset it or show its picture in
-  between. The shell uncovers before a reset or cold boot.
+- **Under set-up the guest stands still and its picture is off** altogether
+  (`machine_cover`, `machine_uncover` in `main.c`): flash may be written then.
 - **SeaBIOS is on the card, not run from the firmware.** After a change to
   `src/pc/seabios` (configuration or patches) the user has to install the
   built-in disks again: say so when handing over. An old BIOS looks like a

@@ -23,74 +23,17 @@ static const cells_font_t fonts[TEXT_SIZES] = {
 
 // The font in SRAM: glyph g's scanline sy of a text row at
 // font[g * text_row_height() + sy].
-_Static_assert(TEXTCELLS_FONT_WORDS == FONT_GLYPHS * (TEXT_MAX_HEIGHT / SCREEN_ROWS), "every glyph");
-_Static_assert(TEXTCELLS_FONT_WORDS <= GFX_CELL_OFFSET_LIMIT, "glyph offsets fit gfx_cells' words");
-static uint16_t *font;
-static uint32_t *decoded;
-// The glyphs in font: from font_first on.
-static unsigned font_first = 0, font_glyphs = FONT_GLYPHS;
+#define FONT_WORDS (FONT_GLYPHS * (TEXT_MAX_HEIGHT / SCREEN_ROWS))
+_Static_assert(FONT_WORDS <= GFX_CELL_OFFSET_LIMIT, "glyph offsets fit gfx_cells' words");
+static uint16_t font[FONT_WORDS];
 // What font holds: a size and row height; row height 0: nothing yet.
 static uint8_t font_size, font_row_height;
 
+static uint32_t decoded[SCREEN_ROWS * TEXTCELLS_COLS];
 static gfx_cells_t cells;
-
-// With the last row only: ASCII's glyphs, a blank row and that one.
-#define ASCII_FIRST 0x20u
-#define ASCII_GLYPHS 95u
-enum { ROW_BLANK, ROW_LAST, ROWS_KEPT };
-static bool last_row_only;
-static uint8_t last_row_map[SCREEN_ROWS]; // core 1's too
-
-// The font is copied in later (textcells_select_font): this may run before
-// the flash can be read. Until then nothing of it shows: fg and bg are one.
-static void use(uint16_t *new_font, uint32_t *new_decoded, unsigned rows) {
-	font = new_font;
-	decoded = new_decoded;
-	font_row_height = 0;
-	for (unsigned i = 0; i < rows * TEXTCELLS_COLS; ++i) {
-		decoded[i] = 0;
-	}
-	cells.font = font;
-	__atomic_thread_fence(__ATOMIC_SEQ_CST); // all of it before core 1 may look
-	cells.decoded = decoded;
-}
-
-void textcells_use(textcells_memory_t *memory) {
-	last_row_only = false;
-	font_first = 0;
-	font_glyphs = FONT_GLYPHS;
-	use(memory->font, memory->decoded, SCREEN_ROWS);
-}
-
-// Its memory is its own, so the linker drops both from a program that never
-// calls it.
-void textcells_use_last_row(void) {
-	static struct {
-		uint16_t font[ASCII_GLYPHS * (TEXT_MAX_HEIGHT / SCREEN_ROWS)];
-		uint32_t decoded[ROWS_KEPT * TEXTCELLS_COLS];
-	} own;
-	last_row_only = true;
-	last_row_map[SCREEN_ROWS - 1] = ROW_LAST; // the others ROW_BLANK
-	font_first = ASCII_FIRST;
-	font_glyphs = ASCII_GLYPHS;
-	use(own.font, own.decoded, ROWS_KEPT);
-}
-
-bool textcells_last_row_only(void) {
-	return last_row_only;
-}
-
-void textcells_stop(void) {
-	cells.decoded = NULL; // gfx_cells_line: the border's black
-	__atomic_thread_fence(__ATOMIC_SEQ_CST);
-}
 
 static unsigned source_row(const cells_font_t *f, unsigned i) {
 	return f->wide ? ((const uint16_t *)f->table)[i] : ((const uint8_t *)f->table)[i];
-}
-
-const uint8_t *textcells_row_map(const uint8_t *map) {
-	return last_row_only ? last_row_map : map;
 }
 
 static const cells_font_t *size_font(void) {
@@ -102,9 +45,6 @@ gfx_cells_t *textcells_cells(void) {
 }
 
 void textcells_set_size(void) {
-	if (!font) {
-		textcells_use(textcells_memory());
-	}
 	const cells_font_t *f = size_font();
 	const unsigned rh = text_row_height(), pad = (rh - f->rows) / 2;
 	const uint32_t *palette = cells.palette;
@@ -134,11 +74,10 @@ void textcells_select_font(void) {
 	const cells_font_t *f = size_font();
 	const unsigned rows = f->rows, pad = (rh - rows) / 2;
 	const unsigned mask = (1u << f->width) - 1;
-	for (unsigned i = 0; i < font_glyphs; ++i) {
-		const unsigned g = font_first + i;
+	for (unsigned g = 0; g < FONT_GLYPHS; ++g) {
 		const bool connector = glyph_is_connector((uint8_t)g);
 		const unsigned first = source_row(f, g * rows) & mask, last = source_row(f, g * rows + rows - 1) & mask;
-		uint16_t *o = &font[i * rh];
+		uint16_t *o = &font[g * rh];
 		for (unsigned sy = 0; sy < rh; ++sy) {
 			unsigned bits;
 			if (sy < pad) {
@@ -158,7 +97,7 @@ void textcells_select_font(void) {
 bool textcells_decode(unsigned slot, const screen_line_t *line, bool reverse, bool blink_off) {
 	textcells_select_font();
 	const unsigned rh = text_row_height();
-	uint32_t *d = &decoded[(last_row_only ? (unsigned)ROW_LAST : slot) * TEXTCELLS_COLS];
+	uint32_t *d = &decoded[slot * TEXTCELLS_COLS];
 	bool any_blink = false;
 	for (unsigned c = 0; c < TEXTCELLS_COLS; ++c) {
 		const uint8_t fg = reverse ? line->bg[c] : line->fg[c], bg = reverse ? line->fg[c] : line->bg[c];
@@ -178,16 +117,12 @@ bool textcells_decode(unsigned slot, const screen_line_t *line, bool reverse, bo
 				flags |= GFX_CELL_UNDERLINE;
 			}
 		}
-		const unsigned i = g - font_first; // wraps below it
-		d[c] = gfx_cell_colors(i < font_glyphs ? i : 0, rh, fg, bg) | flags;
+		d[c] = gfx_cell_colors(g, rh, fg, bg) | flags;
 	}
 	return any_blink;
 }
 
 void textcells_blank(unsigned slot, uint8_t color) {
-	if (last_row_only) {
-		return;
-	}
 	uint32_t *d = &decoded[slot * TEXTCELLS_COLS];
 	const uint32_t blank = gfx_cell_colors(0, 0, color, color);
 	for (unsigned c = 0; c < TEXTCELLS_COLS; ++c) {
