@@ -1,8 +1,9 @@
 # Troubleshooting
 
 What follows holds for every firmware: the display, the keyboard, USB
-sticks and crashes. The [TRS-80](../trs80/troubleshooting.md) has a page of
-its own for the machine itself.
+sticks and crashes. The [TRS-80](../trs80/troubleshooting.md) and
+[letni-pc](../pc/troubleshooting.md) have pages of their own for the machine
+itself.
 
 The tools for finding out more are [set-up](setup.md)'s, in every
 firmware: the status line's debug lines (Display tab: the Z80 CP/M

@@ -1,6 +1,8 @@
 # Idea: CGA, EGA, Tandy and VGA graphics at the output layer
 
-Status: notes (2026-12-09), branch scanout. The goal for the x86
+Status: built (2026-12-23) as `src/gfx/gfx_vga.c` and `src/pc/pc_vga.c`: text,
+CGA, EGA and VGA with mode X, but split screens and panning (bd adn.5.7) and
+Tandy. What follows are the notes from before (2026-12-09), branch scanout. The goal for the x86
 firmware's video is CGA, EGA, Tandy (TGA/PCjr) and perhaps VGA modes,
 or as close as the output layer can come. This compares that goal with
 bd c0e.4 (P4: scanout core, composers, overlay; children c0e.4.1-.5)

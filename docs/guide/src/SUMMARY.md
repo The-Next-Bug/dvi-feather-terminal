@@ -77,6 +77,9 @@
     - [Serial port and printer](trs80/serial.md)
     - [Troubleshooting](trs80/troubleshooting.md)
 - [letni-pc, a PC](pc/overview.md)
+    - [Disks and the card](pc/disks.md)
+    - [Sound](pc/sound.md)
+    - [Troubleshooting](pc/troubleshooting.md)
     - [Test disks](pc/test-disks.md)
 
 # Building and hacking

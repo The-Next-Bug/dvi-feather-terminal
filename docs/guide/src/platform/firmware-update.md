@@ -39,7 +39,8 @@ tab](setup.md#the-storage-tab). **That replaces the built-in disks on the
 card, and what you saved on them is lost**: copy it to a disk of your own
 first (see [The card](drives.md#the-card), and for the Z80 CP/M machine
 [After a firmware update](../cpm/new-card.md#after-a-firmware-update)).
-letni-pc's BIOS files are updated the same way ([its card](../pc/overview.md#the-card)).
+letni-pc's BIOS belongs to the firmware and is installed the same way: do it
+after every update ([its card](../pc/disks.md#installing-the-firmwares-files)).
 
 ## Changing to another firmware
 

@@ -2,10 +2,10 @@
 
 Every machine's disks are image files on the SD card, put into its drives
 and taken out on [set-up's Storage tab](setup.md#the-storage-tab) (**F12**,
-or **Ctrl+Alt+Del** held for 2 seconds in the test programs, then the
-Storage tab). What differs from machine to machine (its drives, the formats
+**Ctrl+Alt+F12** in letni-pc, or **Ctrl+Alt+Del** held for 2 seconds in the
+test programs, then the Storage tab). What differs from machine to machine (its drives, the formats
 of its images, its built-in disks) is on its own page: [the Z80 CP/M
-machine's](../cpm/drives.md), [the TRS-80's](../trs80/disks.md).
+machine's](../cpm/drives.md), [the TRS-80's](../trs80/disks.md), [letni-pc's](../pc/disks.md).
 
 Sources: `src/ui/w_storage.c` (the Storage tab), `src/ui/drivepanel.c` (the
 drives' logic under it), `src/disks/` (the images, the drive sets,
@@ -62,7 +62,9 @@ What is done to the disks is done at once and stays, saved or not.
   when set-up closes. Keep your own files on [disks of your
   own](#the-disks-on-the-card), or copy them to one before. Only disks with a
   built-in disk's name are replaced: your other disks, the drive sets and a
-  machine's ROM files stay as they are, and only missing ones are written.
+  machine's ROM files stay as they are, and only missing ones are written
+  (but letni-pc's BIOS, which is [the
+  firmware's own](../pc/disks.md#installing-the-firmwares-files), is replaced).
 - **Format the card**: see [below](#formatting-the-card).
 - **Look at the card again**: after a card was put in or changed. It may be
   another card, with other disks under the running system, so the machine

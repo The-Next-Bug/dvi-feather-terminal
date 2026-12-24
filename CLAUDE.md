@@ -99,7 +99,7 @@ load the others.
 | settings, the store, the flash map, firmware update or identity | `docs/agents/settings-flash.md` |
 | set-up (`src/bios-ui`, `src/ui`), the shell, saving settings, the host harness | `docs/agents/setup-ui.md` |
 | `src/machine`, `src/trs80`, `src/runner`, `src/disks`, ROMs, CP/M disks, PSRAM, sound | `docs/agents/machines.md` |
-| `src/pc`, `apps/letni-pc`, `lib/tiny386`, SeaBIOS | `docs/guide/src/pc/overview.md` (no `docs/agents/` file yet) |
+| `src/pc`, `apps/letni-pc`, `lib/tiny386`, SeaBIOS, the FM chip | `docs/agents/pc.md` |
 | `src/term`, screen/raster, keys, USB, UART, modem, telnet, printer; any hardware oddity | `docs/agents/terminal-io.md` |
 | boards and pins, build knobs, the guide's structure, packaging, SRAM headroom | `docs/agents/build-boards.md` |
 

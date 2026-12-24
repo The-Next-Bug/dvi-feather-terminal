@@ -42,7 +42,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `pages_site` | the [guide's versions online](ci.md#the-guide-online): where each goes, the old addresses |
 | `gen_memory` | the guide's [memory figures](memory.md#each-boards-figures) (`docs/guide/gen/gen_memory.py`): right out of a build, none out of a missing or old one |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep; `tools/trs80basic.py`: each change it makes, and what it refuses |
-| `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, mode 07h, a bell with the cursor hidden below the screen, Ctrl+Alt+Del's reboot; FreeDOS from a small boot disk to its prompt and `DIR` (`test/freedos/mkboot.py` makes the disk at build time from the LiteUSB zip's kernel and shell); the whole LiteUSB image when `PC_FREEDOS_IMG` names it |
+| `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, mode 07h, a bell with the cursor hidden below the screen, Ctrl+Alt+Del's reboot; the CGA, EGA and VGA modes through the VGA BIOS, their pictures compared with a model of a VGA; the speaker, the Sound Blaster, its MIDI port and the AdLib, listened to; floppies (the controller, booting, a disk changed under DOS) and new images; the mouse; FreeDOS from a small boot disk to its prompt and `DIR` (`test/freedos/mkboot.py` makes the disk at build time from the LiteUSB zip's kernel and shell); the whole LiteUSB image when `PC_FREEDOS_IMG` names it |
 | `harness_pc_install`, `harness_pc_update` | letni-pc in the harness: its BIOS files and test disks installed from the firmware on a new card, and over another version's (asked first), then SeaBIOS booting from them |
 | `sst` | letni-pc's CPU (Tiny386's core) on a subset of the [SingleStepTests](#the-singlesteptests): 8,732 tests from every opcode file of the 8086, 286 and 386 suites, each one the core passed when the subset was made |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
@@ -110,8 +110,7 @@ interpreter and arithmetic, built as 16-bit real-mode code and as 32-bit
 protected-mode code, about 33 million instructions each. `pc_bench` times
 the two phases (between POST codes B1-B2 and B3-B4) and stops at the end;
 both checksums must be `9D6783E3`, which also checks the CPU's arithmetic.
-The same image is on the card (`scripts/pc-card.sh`), for the board's
-speed.
+The firmware puts the same image on the card, for the board's speed.
 
 ```sh
 build/test/pc_bench build/test/pcbench/BENCH.IMG 300
@@ -136,8 +135,8 @@ Shift or `a-` for Alt in front) and `shot FILE.ppm`.
 screen for each thing a VGA does: `video.c` (`build.sh` makes
 `VIDTEST.IMG` of it, with nasm and the host's gcc). It has two users:
 
-- A person, on a board: `scripts/pc-card.sh` puts the image on the card,
-  and [the test disks' page](../pc/test-disks.md) says how to use it, with
+- A person, on a board: set-up puts the image on the card (the firmware has
+  it), and [the test disks' page](../pc/test-disks.md) says how to use it, with
   pictures of its screens. Run it (`A`) before a release.
 - `test_pcvideo`, with every `scripts/test.sh`. It types the keys, and as
   each screen comes up (its number goes to the POST port) compares the
