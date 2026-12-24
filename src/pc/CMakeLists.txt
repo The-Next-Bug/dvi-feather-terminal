@@ -17,25 +17,17 @@ add_library(dvt_tiny386 STATIC
 target_include_directories(dvt_tiny386 PUBLIC ${TINY386_DIR})
 target_link_libraries(dvt_tiny386 PRIVATE dvt_common) # DVT_PSRAM_BSS
 dvt_compile_options(dvt_tiny386 THIRD_PARTY)
-# 256 TLB entries, not 512: 4 KB of SRAM. The guest's unaligned words
-# through packed structs, which C allows (the M33 still does them in one
-# access; i386.c's casts are undefined behavior).
-target_compile_definitions(dvt_tiny386 PRIVATE I386_ALIGNED_ONLY)
-# A trial (bd adn.30.5; scripts/build.sh's CMAKE_ARGS): the whole core in SRAM,
-# at -O3 and with 512 TLB entries, some 80 KB more.
-option(LETNIPC_CORE_SRAM "letni-pc: the whole 386 core in SRAM (a trial)" OFF)
-if(LETNIPC_CORE_SRAM)
-  target_compile_definitions(dvt_tiny386 PRIVATE I386_NO_COLD)
-else()
-  target_compile_definitions(dvt_tiny386 PRIVATE I386_SMALL_TLB)
-endif()
+# The guest's unaligned words through packed structs, which C allows (the M33
+# still does them in one access; i386.c's casts are undefined behavior). The
+# whole core in SRAM, its rare code too (bd adn.30.9; UPSTREAM.md).
+target_compile_definitions(dvt_tiny386 PRIVATE I386_ALIGNED_ONLY I386_NO_COLD)
 # One region for GCC's register allocator: with its default, cpu_exec1 keeps
 # the cpu pointer in r11, whose loads and stores are all 32-bit instructions
-# (BENCH 4% slower, 4 KB more SRAM); so, in r4 (bd adn.5.6). -O2, not the
-# build's -O3: 18 KB of SRAM less, 2% slower on the board.
+# (BENCH 4% slower, 4 KB more SRAM); so, in r4 (bd adn.5.6). The build's -O3
+# stays: 18 KB more SRAM than -O2, 2% faster on the board.
 if(DVT_FIRMWARE)
   set_source_files_properties(${TINY386_DIR}/i386.c PROPERTIES COMPILE_OPTIONS
-    "-fira-region=one;$<IF:$<BOOL:${LETNIPC_CORE_SRAM}>,-O3,-O2>")
+    "-fira-region=one")
 endif()
 
 add_library(dvt_pc STATIC pc.c pc_cmos.c pc_disk.c pc_fat12.c pc_fdc.c pc_fwcfg.c pc_isa.c pc_keys.c pc_opl.c pc_sb16.c pc_sound.c pc_speaker.c pc_vga.c)

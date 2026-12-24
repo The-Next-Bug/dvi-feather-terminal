@@ -25,8 +25,8 @@ changes, each marked `letni-pc` where it is:
   static (one of each; `IDE_IFS` interfaces).
 - `i386.c`: a halted CPU returns from `cpui386_step` at once (no `usleep`);
   the machine waits. The time stamp counter is `cpui386_nticks()`, the
-  machine's (ns). `dolog` prints only with `I386_DOLOG`. `I386_SMALL_TLB`
-  halves the TLB (256 entries); `I386_NO_COLD` leaves no code in flash. IDIV of the most negative number by -1
+  machine's (ns). `dolog` prints only with `I386_DOLOG`. `I386_NO_COLD`
+  marks no code cold (below). IDIV of the most negative number by -1
   raises #DE before dividing (it traps on an x86 host; on the M33 `sdiv`
   does not).
 - `ide.c`, `ide.h`: the file, ESP32 SD card and CISO backends, CD changing
@@ -124,9 +124,11 @@ changes, each marked `letni-pc` where it is:
   - `fetch8`'s fast path is inline everywhere (`fetch8_slow` the rest);
   - the gate-type message in `pmcall` goes through `dolog`: its `fprintf`
     pulled newlib's stdio and float formatting into the firmware.
-- Rare code apart, so that the firmware can leave it in flash (bd adn.22,
-  adn.5.6; `COLD_CODE`, GCC's `.text.unlikely.*`, placed by
-  `apps/letni-pc/ld/program_cold.incl`; 60 KB of SRAM):
+- Rare code apart, so that a firmware can leave it in flash (bd adn.22,
+  adn.5.6; `COLD_CODE`, GCC's `.text.unlikely.*`; 60 KB of SRAM). letni-pc did
+  until the VGA's memory moved to the PSRAM; since bd adn.30.9 it defines
+  `I386_NO_COLD` and the whole core is in SRAM. To go back, drop that and place
+  `i386.c.o`'s `.text.unlikely*` in `apps/letni-pc/ld/program_cold.incl`:
   - rows of `i386ins.def` marked `COLD` have their handlers in
     `cpu_exec_cold`, which `cpu_exec1` calls; it returns `COLD_NEXT` to go
     on. They ran fewer than 15 times in a million instructions in each of
@@ -137,9 +139,9 @@ changes, each marked `letni-pc` where it is:
     `stepcount` cannot be cold: it does not compile;
   - `call_isr` keeps real mode's interrupts, `call_isr_pm` has the rest;
   - `pmcall`, `pmret`, `task_switch`, the BCD helpers, IRETD in real mode
-    and `ide.c`'s `ide_atapi_cmd` are cold as they were;
+    and `ide.c`'s `ide_atapi_cmd` (still in flash) are cold as they were;
   - with fewer handlers GCC kept `cpu_exec1`'s `cpu` in r11 (4% slower on
     the board): the firmware compiles `i386.c` with `-fira-region=one`
-    (`src/pc/CMakeLists.txt`), which puts it in r4, and with `-O2` (18 KB
-    less than `-O3`, 2% slower). After a change to
+    (`src/pc/CMakeLists.txt`), which puts it in r4, at `-O3` (`-O2`: 18 KB
+    less, 2% slower). After a change to
     `cpu_exec1`, look in the .dis that it is in r0-r7.

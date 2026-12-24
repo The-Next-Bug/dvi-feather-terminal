@@ -16,8 +16,8 @@
  * cpu_exec1 (UPSTREAM.md). */
 #define noinline __attribute__((__noinline__))
 #endif
-/* letni-pc: rare code: GCC puts it in .text.unlikely.*, which the firmware
- * leaves in flash (apps/letni-pc/ld/program_cold.incl, UPSTREAM.md) */
+/* letni-pc: rare code: GCC puts it in .text.unlikely.*, which a firmware
+ * short of SRAM can leave in flash (UPSTREAM.md); letni-pc's does not */
 #ifdef I386_NO_COLD
 #define COLD_CODE __attribute__((__noinline__))
 #else
@@ -548,7 +548,7 @@ static inline int get_IOPL(CPUI386 *cpu)
 /* MMU */
 #define CR0_PG (1u<<31) /* letni-pc: unsigned (UPSTREAM.md) */
 #define CR0_WP (0x10000)
-#if defined(BUILD_ESP32) || defined(I386_SMALL_TLB) /* letni-pc: 4 KB of SRAM less */
+#ifdef BUILD_ESP32
 #define tlb_size 256
 #else
 #define tlb_size 512

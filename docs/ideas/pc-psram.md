@@ -1,7 +1,7 @@
 # letni-pc: the PSRAM, the XIP cache and the VGA's memory
 
 Status: the VGA's memory is in the PSRAM (bd adn.30.8, 2026-12-24), after the
-trials below; the whole 386 core in SRAM is next (adn.30.9). Written as an
+trials below, and the whole 386 core in SRAM (adn.30.9, same day). Written as an
 analysis at c65d0a5: figures marked *est.* are arithmetic. Background:
 [pc-vga-sram.md](pc-vga-sram.md) ("The PSRAM instead" is where this
 starts), [x86.md](x86.md).
@@ -15,7 +15,7 @@ through a small SRAM buffer to the HSTX?
 - **The guest's RAM stays cached.** Around the cache the 386 is 1.7 times
   slower (measured, below).
 - **The VGA's 256 KB are in the PSRAM, around the cache,** staged by DMA. The
-  frankless has 252 KB of SRAM free with that, against 33 before.
+  frankless had 252 KB of SRAM free with that, against 33 before.
 - **A finished RGB565 picture cannot be there:** too much bandwidth.
 - **Fonts and palettes stay in SRAM** (user).
 - **The SRAM goes first to the whole 386 core** (user), then perhaps to the
@@ -172,7 +172,7 @@ already.
 
 ## What the SRAM is for
 
-1. **The whole 386 core, about 82 KB** (user): the code adn.22 and adn.5.6
+1. **The whole 386 core, about 82 KB** (user; done, bd adn.30.9): the code adn.22 and adn.5.6
    moved to flash (60 KB), `-O3` instead of `-O2` (18 KB), the TLB's 512
    entries instead of 256 (4 KB). BENCH lost 2% to the move (252/213 ticks to
    256/218 on the frankless), but runs almost none of that code. JEMM386 and
@@ -221,8 +221,8 @@ large step; if not, it is saved.
    still screen, so the two views stay in step. To pass: no late lines while the CPU
    copies in the PSRAM, and the CPU slower by less than about 10%.
 4. Only then letni-pc: the fonts' copy (adn.30.7), the VGA's memory
-   (adn.30.8), and the core (adn.30.9) and perhaps the low RAM in what that
-   frees. Since the trial: a late line shows the one above it; an image with no
+   (adn.30.8), and the core (adn.30.9, done) and perhaps the low RAM
+   (adn.30.10) in what that frees. Since the trial: a late line shows the one above it; an image with no
    border above it begins between the frames, by the time the last gap took, or
    its first lines would always be late; the trial's switches and the copy in
    SRAM are gone.

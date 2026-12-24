@@ -162,7 +162,7 @@ if(ZLIB_FOUND)
   add_executable(sst_run sst/sst_run.c sst/sst_check.c ${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386/i386.c)
   target_include_directories(sst_run PRIVATE ${CMAKE_CURRENT_LIST_DIR}/sst ${CMAKE_CURRENT_LIST_DIR}/../lib/moo
     ${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386)
-  target_compile_definitions(sst_run PRIVATE I386_SMALL_TLB I386_ALIGNED_ONLY)
+  target_compile_definitions(sst_run PRIVATE I386_ALIGNED_ONLY I386_NO_COLD)
   target_compile_options(sst_run PRIVATE -O2 -Wall -Wextra)
   set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/../lib/tiny386/i386.c TARGET_DIRECTORY sst_run
     PROPERTIES COMPILE_OPTIONS "-w")
