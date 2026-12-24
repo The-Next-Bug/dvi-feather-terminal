@@ -74,7 +74,7 @@ source, its license (`COPYING`) and the author's 16-bit program; the disk
 holds all three.
 
 It also has Jim Leonard's
-[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) 1.32,
+[CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) 1.34,
 unchanged, under the MIT license (`lib/cga_comp/LICENSE`, from its
 [repository](https://github.com/MobyGamer/CGACompatibilityTester)).
 
