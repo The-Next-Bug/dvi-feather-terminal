@@ -70,14 +70,14 @@ static void set_clock(void) {
 	}
 }
 
-void pc_cmos_init(uint32_t ram_size, uint32_t (*wall_secs)(void)) {
+void pc_cmos_init(uint32_t ram_size, uint32_t (*wall_secs)(void), bool floppies, bool boot_a) {
 	memset(&cmos, 0, sizeof cmos);
 	cmos.wall_secs = wall_secs;
 	cmos.data[REG_A] = 0x26; // 32 kHz time base, 1024 Hz periodic rate
 	cmos.data[REG_B] = 0x02; // 24 hours, BCD
 	cmos.data[REG_D] = 0x80; // the battery is good
-	cmos.data[0x10] = 0x00;  // no floppy drives
-	cmos.data[0x14] = 0x00;  // equipment: EGA or VGA, no coprocessor, no floppy
+	cmos.data[0x10] = floppies ? 0x44 : 0; // A: and B:, 1.44 MB both
+	cmos.data[0x14] = floppies ? 0x41 : 0; // equipment: EGA or VGA, no coprocessor, two floppies
 	cmos.data[0x15] = 0x80;  // 640 KB base memory
 	cmos.data[0x16] = 0x02;
 	uint32_t ext = (ram_size - PC_RAM_MIN) >> 10; // KB above 1 MB
@@ -92,7 +92,7 @@ void pc_cmos_init(uint32_t ram_size, uint32_t (*wall_secs)(void)) {
 		cmos.data[0x35] = (uint8_t)(high >> 8);
 	}
 	cmos.data[0x5f] = 0; // SeaBIOS: CPUs less one
-	cmos.data[0x3d] = 0x02; // SeaBIOS: boot from the first hard disk
+	cmos.data[0x3d] = boot_a ? 0x21 : 0x02; // SeaBIOS: the first floppy, then the first hard disk
 	cmos.data[0x38] = 0x01; // and do not check the floppy's boot signature
 	read_clock();
 }

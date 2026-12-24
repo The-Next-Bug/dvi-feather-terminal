@@ -46,6 +46,7 @@ TinyUSB, FatFs and the Terminus font above it holds:
 | [SingleStepTests](https://github.com/SingleStepTests) 8086, 80286 and 80386 (Daniel Balsom) | A subset of their tests, cut down, for `test_sst` (`test/sst/data`; not in the firmware); the whole suites are cloned into `lib/sst` by `scripts/setup-toolchain.sh sst`, not in the repository | MIT; the 386's data public domain | `test/sst/data/LICENSE-*` |
 | [SeaBIOS](https://www.seabios.org/) 1.17.0 (Kevin O'Connor and others) | The machine's BIOS and VGA BIOS, as ROM files set-up installs on the card (`lib/seabios`, a submodule, with our patches, below) | LGPL-3.0 | `licenses/SeaBIOS-LGPL-3.0.txt`, `SeaBIOS-GPL-3.0.txt`; the source is `source/lib/seabios` in the terminal's ZIP |
 | TinyEMU and QEMU's PC devices (Fabrice Bellard), as Tiny386 has them | The interrupt controllers, timer, keyboard controller, IDE disks and VGA (`lib/tiny386/i8259.c`, `i8254.c`, `i8042.c`, `ide.c`, `vga.c`) | MIT | `licenses/Bellard-MIT.txt` |
+| QEMU's DMA controller (Vassili Karpov), as Tiny386 has it | The PC's two DMA controllers (`lib/tiny386/i8257.c`) | MIT | `licenses/QEMU-DMA-MIT.txt` |
 
 SeaBIOS is built by `src/pc/seabios/build.sh` into ROM files, which the
 firmware carries as they are and the machine loads from the card (a file of
@@ -54,7 +55,9 @@ its 32-bit byte swap in C, not the 486's BSWAP, so it runs on a 386;
 `mono-mode.patch`: the VGA BIOS in monochrome mode, mode 07h, uses the
 ports a VGA answers there, 3B4h-3BAh: it reset the attribute controller
 through 3DAh, and wrote the CRTC before moving it; `bell-scroll.patch`:
-a bell no longer scrolls the screen when the cursor is hidden below it).
+a bell no longer scrolls the screen when the cursor is hidden below it;
+`any-floppy.patch`: a floppy drive takes disks of any size, and its change
+line is looked at).
 
 Not in the firmware: FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and
 command shell, and its packages under their own licenses) is kept

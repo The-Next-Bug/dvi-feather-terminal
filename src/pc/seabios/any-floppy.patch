@@ -1,0 +1,110 @@
+letni-pc: floppy drives as image files need them (bd adn.3.2).
+
+A drive takes a disk of any size: both say they are 1.44 MB ones, and an
+image of 360 KB, 720 KB or 1.2 MB is found by its data rate, whatever size
+the real disk had.
+
+The change line is looked at, as an AT's BIOS does: the first access after a
+change fails with 06h and the disk's type is found again (SeaBIOS kept the
+old one until a reset), AH=15h says there is such a line and AH=16h reads
+it. DOS would go by the time since the last access otherwise, and could
+write the old disk's FAT to the new one.
+--- a/src/disk.c
++++ b/src/disk.c
+@@ -377,7 +377,7 @@
+     disk_ret(regs, DISK_RET_SUCCESS);
+     if (regs->dl < EXTSTART_HD || regs->dl >= EXTSTART_CD) {
+         // Floppy or cdrom
+-        regs->ah = 1;
++        regs->ah = CONFIG_FLOPPY && regs->dl < EXTSTART_HD ? 2 : 1;
+         return;
+     }
+     // Hard drive
+@@ -401,7 +401,7 @@
+         disk_ret(regs, DISK_RET_EPARAM);
+         return;
+     }
+-    disk_ret(regs, DISK_RET_ECHANGED);
++    disk_ret(regs, CONFIG_FLOPPY ? floppy_changed(drive_fl) : DISK_RET_ECHANGED);
+ }
+ 
+ // IBM/MS installation check
+--- a/src/hw/floppy.c
++++ b/src/hw/floppy.c
+@@ -456,8 +456,6 @@
+             if (stype >= ARRAY_SIZE(FloppyInfo))
+                 return DISK_RET_EMEDIA;
+             if (stype==ftype
+-                || (GET_GLOBAL(FloppyInfo[stype].floppy_size)
+-                    != GET_GLOBAL(FloppyInfo[ftype].floppy_size))
+                 || (GET_GLOBAL(FloppyInfo[stype].chs.head)
+                     > GET_GLOBAL(FloppyInfo[ftype].chs.head))
+                 || (GET_GLOBAL(FloppyInfo[stype].chs.cylinder)
+@@ -486,11 +484,57 @@
+     return DISK_RET_SUCCESS;
+ }
+ 
++// Whether the drive's change line is on (its motor has to be).
++static int
++floppy_change_line(u8 floppyid)
++{
++    if (!(floppy_dor_read() & FLOPPY_DOR_RESET)) {
++        int ret = floppy_enable_controller();
++        if (ret)
++            return ret;
++    }
++    floppy_dor_write((FLOPPY_DOR_MOTOR_A << floppyid) | FLOPPY_DOR_IRQ
++                     | FLOPPY_DOR_RESET | floppyid);
++    SET_BDA(floppy_motor_counter, FLOPPY_MOTOR_TICKS);
++    return inb(PORT_FD_DIR) & 0x80 ? DISK_RET_ECHANGED : DISK_RET_SUCCESS;
++}
++
++// INT 13h AH=16h
++int
++floppy_changed(struct drive_s *drive_gf)
++{
++    return floppy_change_line(GET_GLOBALFLAT(drive_gf->cntl_id));
++}
++
++// The first access after a change: what the disk was is forgotten, and a
++// step takes the line back, if there is a disk.
++static int
++floppy_check_change(u8 floppyid)
++{
++    int ret = floppy_change_line(floppyid);
++    if (ret != DISK_RET_ECHANGED)
++        return ret;
++    SET_BDA(floppy_media_state[floppyid], 0);
++    u8 param[2];
++    param[0] = floppyid;
++    param[1] = 1;
++    ret = floppy_drive_pio(floppyid, FC_SEEK, param);
++    if (ret)
++        return ret;
++    ret = floppy_drive_recal(floppyid);
++    if (ret)
++        return ret;
++    return inb(PORT_FD_DIR) & 0x80 ? DISK_RET_ETIMEOUT : DISK_RET_ECHANGED;
++}
++
+ // Prepare a floppy for a data transfer.
+ static int
+ floppy_prep(struct drive_s *drive_gf, u8 cylinder)
+ {
+     u8 floppyid = GET_GLOBALFLAT(drive_gf->cntl_id);
++    int changed = floppy_check_change(floppyid);
++    if (changed)
++        return changed;
+     if (!(GET_BDA(floppy_recalibration_status) & (1<<floppyid)) ||
+         !(GET_BDA(floppy_media_state[floppyid]) & FMS_MEDIA_DRIVE_ESTABLISHED)) {
+         // Recalibrate drive.
+--- a/src/util.h
++++ b/src/util.h
+@@ -170,6 +170,7 @@
+ struct drive_s *init_floppy(int floppyid, int ftype);
+ int find_floppy_type(u32 size);
+ int floppy_process_op(struct disk_op_s *op);
++int floppy_changed(struct drive_s *drive_gf);
+ void floppy_tick(void);
+ 
+ // hw/ramdisk.c

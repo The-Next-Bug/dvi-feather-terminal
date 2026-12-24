@@ -3,9 +3,9 @@ letni-pc, a PC
 
 An AT-class PC on the boards with PSRAM: a 386 (no FPU) with about 7.7 MB of
 memory, a VGA (text, CGA, EGA and VGA graphics) on the DVI output, a USB
-keyboard and mouse as its PS/2 ones, and a hard disk image on the SD card as
-C:. It runs FreeDOS and other DOSes; Windows 3.11 starts too, slowly. It is
-early work: no floppies, sound, FPU or serial and parallel ports yet, and
+keyboard and mouse as its PS/2 ones, and images on the SD card as its floppy
+(A:, B:) and hard disks (C:, D:). It runs FreeDOS and other DOSes; Windows 3.11 starts too, slowly. It is
+early work: no sound, FPU or serial and parallel ports yet, and
 split screens and smooth scrolling are not drawn.
 
 It is a firmware of its own: flashed, it replaces the terminal (or the
@@ -47,12 +47,14 @@ USB keyboard.
 3. At the start press B for set-up: on its Storage tab, The card, Install
    the built-in disks puts the BIOS and two test disks (BENCH, VIDTEST) into
    /LETNIPC. DO THIS AGAIN AFTER EVERY UPDATE: the BIOS belongs to the
-   firmware. The same tab picks the image for C:, if it is not FREEDOS.
+   firmware. The same tab picks the images for C: (if it is not FREEDOS),
+   D:, A: and B:, and makes new ones.
    Esc leaves set-up and the PC starts.
 
 4. Ctrl+Alt+F12 opens set-up while the PC runs, which stands still until it
-   closes. Ctrl+Alt+Del is the PC's own: DOS restarts. Set-up's Machine tab has the mouse's speed,
-   reset and cold boot.
+   closes. Ctrl+Alt+Del is the PC's own: DOS restarts. Set-up's
+   Machine tab has the mouse's speed, what the PC boots from, reset and cold
+   boot.
 
 5. The mouse: DOS needs a driver, as CTMOUSE on FreeDOS's disk; in Windows
    choose "Microsoft, or IBM PS/2".

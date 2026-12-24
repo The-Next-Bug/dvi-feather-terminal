@@ -16,7 +16,8 @@ void pc_set_irq(int irq, int level);
 void pc_request_reset(void);
 
 // CMOS and its clock (pc_cmos.c): ports 70h-71h.
-void pc_cmos_init(uint32_t ram_size, uint32_t (*wall_secs)(void));
+// floppies: whether there are floppy drives; boot_a: from A: first.
+void pc_cmos_init(uint32_t ram_size, uint32_t (*wall_secs)(void), bool floppies, bool boot_a);
 void pc_cmos_set(unsigned addr, uint8_t value);
 uint8_t pc_cmos_read(unsigned port);
 void pc_cmos_write(unsigned port, uint8_t value);
@@ -46,6 +47,23 @@ void pc_vga_update(void); // the picture from the registers, between slices
 // The keyboard (pc_keys.c): a USB HID usage as the scan code (set 1) the
 // keyboard controller takes, 0xE0xx for the extended ones; 0: none.
 unsigned pc_key_code(uint8_t usage);
+
+// The DMA controllers and the cards (pc_isa.c), at the ports pc.c has not:
+// a read of one with nothing there is FFh. Init is their reset.
+void pc_isa_init(const pc_config_t *config);
+uint8_t pc_isa_read(unsigned port);
+void pc_isa_write(unsigned port, uint8_t value);
+void pc_isa_poll(void);
+
+// The floppy controller (pc_fdc.c): ports 3F0h-3F5h and 3F7h, its two
+// drives (drives.h's numbers, -1 none), its data by dma's channel 2; and
+// whether drive u has a disk.
+struct I8257State;
+void pc_fdc_init(const int drive[PC_FLOPPIES], struct I8257State *dma);
+uint8_t pc_fdc_read(unsigned port);
+void pc_fdc_write(unsigned port, uint8_t value);
+void pc_fdc_poll(void);
+bool pc_fdc_disk(unsigned u);
 
 // The IDE drives as block devices (pc_disk.c).
 struct BlockDevice;

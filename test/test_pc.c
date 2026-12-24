@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "pc.h"
+#include "pc_fat12.h"
 #include "pc_host.h"
 #include "pc_internal.h"
 #include "test.h"
@@ -1394,12 +1395,14 @@ static void test_ctrl_alt_del(void) {
 }
 
 // Text typed at the keyboard: letters (as capitals: no Shift), digits,
-// space, / and Enter ('\r').
+// space, / . : and Enter ('\r').
 static void type(const char *s) {
 	for (; *s; ++s) {
 		uint8_t usage = *s == '\r' ? 0x28 : *s == ' ' ? 0x2c : *s >= '1' && *s <= '9' ? (uint8_t)(0x1e + *s - '1')
-			: *s == '0' ? 0x27 : *s == '/' ? 0x38 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
+			: *s == '0' ? 0x27 : *s == '/' ? 0x38 : *s == '.' ? 0x37 : *s == ':' ? 0x33 : (uint8_t)(0x04 + (*s | 0x20) - 'a');
+		pc_key(NULL, &(key_event_t){.usage = 0xe1, .down = *s == ':'}); // Shift
 		pc_press(usage);
+		pc_key(NULL, &(key_event_t){.usage = 0xe1, .down = false});
 		for (int i = 0; i < 3; ++i) {
 			pc_run(10000);
 			pc_now_us += 2000;
@@ -1421,6 +1424,240 @@ static void test_dos(void) {
 	CHECK(pc_run_until("7 file(s)", 10));
 	CHECK(pc_run_until("COMMAND  COM", 1));
 	CHECK(!strstr(pc_text, "suspect partition")); // the disk's geometry is the drive's
+}
+
+// ---- floppies and D: (bd adn.3)
+
+static const drives_geometry_t floppies[] = {
+	DRIVES_GEOMETRY("360", "", 40, 2, 9, 512, 1, true), DRIVES_GEOMETRY("720", "", 80, 2, 9, 512, 1, true),
+	DRIVES_GEOMETRY("1.2", "", 80, 2, 15, 512, 1, true), DRIVES_GEOMETRY("1.44", "", 80, 2, 18, 512, 1, true),
+};
+#define A_DRIVE 2
+#define B_DRIVE 3
+static uint8_t floppy[2880 * 512];
+
+// A floppy with DOS's file system, or its sectors numbered.
+static uint32_t make_floppy(const drives_geometry_t *g, bool dos_disk, uint8_t seed) {
+	memset(floppy, 0, sizeof floppy);
+	for (uint32_t s = 0; s < g->size / 512; ++s) {
+		if (dos_disk) {
+			pc_fat12_fresh(g, s, floppy + s * 512);
+		} else {
+			for (unsigned i = 0; i < 512; ++i) {
+				floppy[s * 512 + i] = (uint8_t)(s * 3 + i * 7 + (s >> 8) + seed);
+			}
+		}
+	}
+	return g->size;
+}
+
+// The boot sector's INT 10h made another.
+static regs_t bios_call(uint8_t n, uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx) {
+	uint8_t *number = pc_ram_at(0x7c00 + 35);
+	CHECK_EQ(number[-1], 0xcd);
+	*number = n;
+	const regs_t r = int10(ax, bx, cx, dx);
+	*number = 0x10;
+	return r;
+}
+
+// INT 13h on unit: AH's answer (0: done).
+static unsigned disk_call(uint8_t ah, uint8_t count, uint32_t buffer, unsigned c, unsigned h, unsigned s, uint8_t unit) {
+	return bios_call(0x13, (uint16_t)(ah << 8 | count), (uint16_t)buffer, (uint16_t)(c << 8 | s),
+		(uint16_t)(h << 8 | unit)).ax >> 8;
+}
+
+// Set-up's new images: a floppy with DOS's file system, a hard disk of its
+// full size, blank where a partition table goes (bd adn.3.3).
+static void test_new_images(void) {
+	static const drives_geometry_t sizes[] = {
+		DRIVES_GEOMETRY("1.44 MB floppy", "", 80, 2, 18, 512, 1, true),
+		{"20 MB hard disk", "", 40, 16, 63, 512, 1, false, 40u * 16 * 63 * 512, false, true},
+	};
+	static const drives_slot_t slot[] = {{"A", DRIVES_TAKES(1) | DRIVES_TAKES(2), .unit = 0}};
+	static const drives_config_t config = {.dir = "/LETNIPC", .ext = "IMG", .drives = 1, .formats = 2,
+		.geometry = sizes, .slots = slot, .fresh = pc_fat12_fresh};
+	static uint8_t buf[4096];
+	CHECK(pc_card_image(PC_DOS_IMG, "DOS"));
+	drives_init(&config);
+	make_floppy(&floppies[3], true, 0);
+	CHECK_EQ(drives_create("NEWA", 1, buf, sizeof buf, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("NEWC", 2, buf, sizeof buf, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(0, "NEWA"), DRIVES_OK);
+	uint8_t s[512];
+	bool same = true;
+	for (uint32_t k = 0; k < 2880; ++k) {
+		same &= drives_read_lba(0, k, 1, s) == DRIVES_ST_OK && memcmp(s, floppy + k * 512, 512) == 0;
+	}
+	CHECK(same);
+	CHECK_EQ(drives_mount(0, "NEWC"), DRIVES_OK);
+	CHECK_EQ(drives_format(0), 2);
+	CHECK_EQ(drives_read_lba(0, 0, 1, s), DRIVES_ST_OK);
+	CHECK(!s[0] && !s[510] && !s[511]);
+	CHECK_EQ(drives_write_lba(0, 40u * 16 * 63 - 1, 1, s), DRIVES_ST_OK); // its last sector
+	CHECK(drives_read_lba(0, 40u * 16 * 63, 1, s) != DRIVES_ST_OK);
+}
+
+static void test_floppy_boot(void) {
+	uint8_t mbr[512] = {0};
+	pc_card(mbr, 2100); // C: is no system
+	make_floppy(&floppies[3], true, 0);
+	memset(floppy, 0, 510);
+	memcpy(floppy, echo, sizeof echo);
+	pc_floppies = true;
+	pc_add_image(A_DRIVE, "BOOTA", floppy, floppies[3].size);
+	pc_start(0);
+	CHECK(pc_run_until("BOOTED FROM C: ", 30)); // its message
+	// A new blank one says what it is.
+	pc_add_image(A_DRIVE, "BLANK", floppy, make_floppy(&floppies[0], true, 0));
+	pc_start(0);
+	CHECK(pc_run_until("Not a system disk", 30));
+	pc_floppies = false;
+}
+
+// Every size in either drive: whole tracks read and written, a track
+// formatted, disks changed under the BIOS, none in the drive.
+static void test_floppy_bios(void) {
+	pc_floppies = true;
+	start_caller();
+	const uint32_t buf = 0x9000;
+	static const char *const names[] = {"D360", "D720", "D12", "D144"};
+	for (unsigned i = 0; i < 8; ++i) {
+		const drives_geometry_t *g = &floppies[i & 3];
+		const uint8_t unit = i >> 2;
+		const unsigned drive = A_DRIVE + unit, n = g->sectors;
+		pc_add_image(drive, names[i & 3], floppy, make_floppy(g, false, (uint8_t)i));
+		CHECK_EQ(disk_call(0x15, 0, 0, 0, 0, 0, unit), 2); // has a change line
+		CHECK_EQ(disk_call(0x16, 0, 0, 0, 0, 0, unit), 6); // on
+		CHECK_EQ(disk_call(2, 1, buf, 0, 0, 1, unit), 6);  // told once
+		CHECK_EQ(disk_call(0x16, 0, 0, 0, 0, 0, unit), 0);
+		static const unsigned heads[] = {0, 1, 0, 1};
+		const unsigned cylinders[] = {0, 0, 1, g->tracks - 1u};
+		for (unsigned t = 0; t < 4; ++t) {
+			const uint32_t lba = (cylinders[t] * 2 + heads[t]) * n;
+			memset(pc_ram_at(buf), 0, 18 * 512);
+			CHECK_EQ(disk_call(2, (uint8_t)n, buf, cylinders[t], heads[t], 1, unit), 0);
+			CHECK(memcmp(pc_ram_at(buf), floppy + lba * 512, n * 512) == 0);
+			CHECK_EQ(disk_call(2, 1, buf, cylinders[t], heads[t], n, unit), 0); // the last sector alone
+			CHECK(memcmp(pc_ram_at(buf), floppy + (lba + n - 1) * 512, 512) == 0);
+		}
+		// Written, the image has it, and its neighbors as they were.
+		memset(pc_ram_at(buf), 0x5a, 3 * 512);
+		CHECK_EQ(disk_call(3, 3, buf, 5, 1, 4, unit), 0);
+		uint8_t s[512];
+		const uint32_t at = (5 * 2 + 1) * n + 3;
+		for (uint32_t k = at - 1; k <= at + 3; ++k) {
+			CHECK_EQ(drives_read_lba(drive, k, 1, s), DRIVES_ST_OK);
+			CHECK(k >= at && k < at + 3 ? s[0] == 0x5a && s[511] == 0x5a : memcmp(s, floppy + k * 512, 512) == 0);
+		}
+		// A track formatted: its sectors' C, H, R, N.
+		for (unsigned k = 0; k < n; ++k) {
+			memcpy(pc_ram_at(buf + k * 4), (const uint8_t[]){7, 0, (uint8_t)(k + 1), 2}, 4);
+		}
+		CHECK_EQ(disk_call(5, (uint8_t)n, buf, 7, 0, 1, unit), 0);
+		CHECK_EQ(drives_read_lba(drive, 7 * 2 * n + n - 1, 1, s), DRIVES_ST_OK);
+		CHECK(s[0] == 0xf6 && s[511] == 0xf6);
+		CHECK_EQ(drives_read_lba(drive, (7 * 2 + 1) * n, 1, s), DRIVES_ST_OK);
+		CHECK(memcmp(s, floppy + (7 * 2 + 1) * n * 512, 512) == 0);
+		if (n < 18) { // past the track's end
+			CHECK(disk_call(2, 1, buf, 0, 0, n + 1, unit) != 0);
+		}
+		drives_unmount(drive);
+		CHECK_EQ(disk_call(2, 1, buf, 0, 0, 1, unit), 0x80); // no disk: not ready
+	}
+	CHECK_EQ(bios_call(0x11, 0, 0, 0, 0).ax & 0xc1, 0x41); // two drives
+	pc_floppies = false;
+}
+
+// The controller's registers by themselves: a reset's four interrupts to
+// sense, a seek's end, the change line, a command that is none.
+static void test_floppy_registers(void) {
+	pc_card((const uint8_t[512]){0}, 2100);
+	pc_floppies = true;
+	pc_start(-1);
+	pc_add_image(A_DRIVE, "D144", floppy, make_floppy(&floppies[3], false, 0));
+	pc_fdc_write(0x3f2, 0x00);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0); // held in reset
+	pc_fdc_write(0x3f2, 0x1c);       // A:'s motor
+	for (unsigned u = 0; u < 4; ++u) {
+		pc_fdc_write(0x3f5, 0x08);
+		CHECK_EQ(pc_fdc_read(0x3f4), 0xd0);
+		CHECK_EQ(pc_fdc_read(0x3f5), 0xc0 | u);
+		CHECK_EQ(pc_fdc_read(0x3f5), 0);
+		CHECK_EQ(pc_fdc_read(0x3f4), 0x80);
+	}
+	pc_fdc_write(0x3f5, 0x08); // none left
+	CHECK_EQ(pc_fdc_read(0x3f5), 0x80);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0x80);
+	CHECK_EQ(pc_fdc_read(0x3f7), 0x80); // a disk put in
+	pc_fdc_write(0x3f5, 0x0f);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0x90);
+	pc_fdc_write(0x3f5, 0);
+	pc_fdc_write(0x3f5, 33);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0x10); // at work
+	pc_run(5000);
+	CHECK_EQ(pc_fdc_read(0x3f4), 0x80);
+	pc_fdc_write(0x3f5, 0x08);
+	CHECK_EQ(pc_fdc_read(0x3f5), 0x20);
+	CHECK_EQ(pc_fdc_read(0x3f5), 33);
+	CHECK_EQ(pc_fdc_read(0x3f7), 0); // the step took the change line back
+	drives_unmount(A_DRIVE);
+	CHECK_EQ(pc_fdc_read(0x3f7), 0x80);
+	pc_fdc_write(0x3f5, 0x1f);
+	CHECK_EQ(pc_fdc_read(0x3f5), 0x80);
+	pc_floppies = false;
+}
+
+// FreeDOS with floppies as set-up makes them, one taken out for another,
+// and a second hard disk.
+#define NEXT(ok) \
+	do { \
+		const bool ok_ = (ok); \
+		CHECK(ok_); \
+		if (!ok_) { \
+			return; /* the rest would only wait */ \
+		} \
+	} while (0)
+static void floppy_dos(void) {
+	if (!pc_card_image(PC_DOS_IMG, "DOS")) {
+		CHECK(!"the FreeDOS boot disk");
+		return;
+	}
+	static uint8_t second[8u << 20];
+	FILE *f = fopen(PC_DOS_IMG, "rb");
+	const uint32_t size = (uint32_t)fread(second, 1, sizeof second, f);
+	fclose(f);
+	pc_add_image(1, "SECOND", second, size);
+	pc_clock_step_us = 40; // as dos()
+	pc_floppies = true;
+	pc_second = 1;
+	pc_add_image(A_DRIVE, "D144", floppy, make_floppy(&floppies[3], true, 0));
+	drives_unmount(A_DRIVE); // C: boots
+	pc_start(0);
+	NEXT(pc_run_until("C:\\>", 40));
+	CHECK_EQ(drives_mount(A_DRIVE, "D144"), DRIVES_OK);
+	type("COPY FDCONFIG.SYS A:ONE.TXT\r");
+	NEXT(pc_run_until("=>> a:one.txt", 20));
+	type("CLS\rDIR A:\r");
+	NEXT(pc_run_until("1 file(s)", 20));
+	NEXT(pc_run_until("1,457,1", 5)); // free, of 1.44 MB
+	pc_add_image(A_DRIVE, "D360", floppy, make_floppy(&floppies[0], true, 0));
+	type("CLS\rCOPY FDCONFIG.SYS A:TWO.TXT\r");
+	NEXT(pc_run_until("=>> a:two.txt", 20));
+	type("CLS\rDIR A:\r");
+	NEXT(pc_run_until("1 file(s)", 20));
+	NEXT(pc_run_until("361,", 5));
+	CHECK(strstr(pc_text, "TWO") && !strstr(pc_text, "ONE"));
+	type("CLS\rDIR D:\r");
+	NEXT(pc_run_until("7 file(s)", 20));
+}
+#undef NEXT
+
+static void test_floppy_dos(void) {
+	floppy_dos();
+	pc_floppies = false;
+	pc_second = -1;
+	pc_clock_step_us = 2;
 }
 
 // ---- the mouse, under DOS
@@ -1659,6 +1896,11 @@ int main(void) {
 	RUN(test_vga_mode_x);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
+	RUN(test_new_images);
+	RUN(test_floppy_boot);
+	RUN(test_floppy_bios);
+	RUN(test_floppy_registers);
+	RUN(test_floppy_dos);
 	RUN(test_mouse);
 	RUN(test_mouse_packets);
 	RUN(test_freedos);

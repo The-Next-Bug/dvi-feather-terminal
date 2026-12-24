@@ -65,12 +65,15 @@ typedef struct {
 	// and the sectors are reached by number (drives_read_lba). Never the
 	// RAM disk's format.
 	bool any_size;
+	// A new image is only blank at its start (a megabyte); the rest is what
+	// the card had there: hard disks, too large to write whole (bd adn.3.3).
+	bool rough;
 } drives_geometry_t;
 
 // A drives_geometry_t, its size worked out.
 #define DRIVES_GEOMETRY(name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm) \
 	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
-		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false}
+		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false, false}
 
 // A blank DMK disk for that table, where it lists what drives_create can
 // make; 1900h bytes a track are a 5" disk's in double density.
@@ -78,7 +81,7 @@ typedef struct {
 #define DRIVES_DMK_TRACK 0x1900u
 #define DRIVES_DMK_GEOMETRY(name, short_name, tracks, sides) \
 	{name, short_name, tracks, sides, 0, 0, 0, true, \
-		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false}
+		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false, false}
 
 // A drive (bd c0e.10.1). They are numbered from 0 here, in the order of the
 // description; what the machine calls them is in unit, so its disk
@@ -110,6 +113,9 @@ typedef struct {
 	// (not DMKs: what new disks can be).
 	const drives_geometry_t *geometry;
 	const drives_slot_t *slots;
+	// What sector lba of a new image of g holds, buf blank until then: a file
+	// system's start (NULL: blank disks).
+	void (*fresh)(const drives_geometry_t *g, uint32_t lba, uint8_t *buf);
 } drives_config_t;
 
 // The firmware's disks; config stays in use. Before all else here (until

@@ -1,5 +1,5 @@
-# letni-pc's own setting (bd adn.28): the mouse's speed on set-up's Machine
-# tab, saved in the store's X86 section and there again after a restart. No
+# letni-pc's own settings: the mouse's speed (bd adn.28) and what it boots
+# from (adn.3.2) on set-up's Machine tab, saved in the store's X86 section and there again after a restart. No
 # ROMs on the card, so the PC, slow to run here, never starts.
 machine letni-pc
 mode 800x600
@@ -11,7 +11,11 @@ key b
 expect "letni-pc set-up"
 key tab 4
 expect "The PC"
+expect "Boot from                [A:, then C:]"
 expect "Mouse speed              [1/2]"
+key right
+expect "Boot from                [C: only]"
+key down
 key left 2
 expect "Mouse speed              [1/4]"
 key f10
@@ -30,4 +34,5 @@ expect "The machine starts in"
 key b
 expect "letni-pc set-up"
 key tab 4
+expect "Boot from                [C: only]"
 expect "Mouse speed              [1/4]"

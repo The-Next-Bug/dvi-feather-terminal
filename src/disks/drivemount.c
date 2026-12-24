@@ -192,6 +192,8 @@ bool drives_normalize(const char *in, char out[DRIVES_NAME_MAX + 1]) {
 	return strpbrk(out, "./\\:*? ") == NULL;
 }
 
+#define ROUGH 0x100000u // what is written of a new drives_geometry_t.rough
+
 // Map the clusters of drive d's file for fast seeks, if they fit.
 static void map_clusters(unsigned d) {
 	drive_t *v = &drives_table[d];
@@ -321,15 +323,25 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 		dmk_header(buf, g);
 	}
 	bool ok = true;
-	for (uint32_t done = 0; ok && done < g->size;) {
-		UINT n = g->size - done < buf_size ? (UINT)(g->size - done) : (UINT)buf_size, written;
+	const uint32_t size = g->rough && g->size > ROUGH ? ROUGH : g->size;
+	if (size < g->size) { // its clusters, all at once
+		ok = f_lseek(&work, g->size) == FR_OK && f_tell(&work) == g->size && f_lseek(&work, 0) == FR_OK;
+	}
+	for (uint32_t done = 0; ok && done < size;) {
+		UINT n = size - done < buf_size ? (UINT)(size - done) : (UINT)buf_size, written;
+		if (config->fresh) {
+			memset(buf, config->blank, n);
+			for (UINT at = 0; at + g->sector_size <= n; at += g->sector_size) {
+				config->fresh(g, (done + at) / g->sector_size, buf + at);
+			}
+		}
 		ok = f_write(&work, buf, n, &written) == FR_OK && written == n;
 		done += n;
 		if (config->dmk) {
 			memset(buf, 0, DRIVES_DMK_HEADER);
 		}
 		if (progress) {
-			progress(ctx, done, g->size);
+			progress(ctx, done, size);
 		}
 	}
 	ok = f_close(&work) == FR_OK && ok;

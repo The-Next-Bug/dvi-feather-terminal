@@ -59,13 +59,41 @@ Sources: `apps/letni-pc/` (the program), `src/pc/` (the machine),
 - **The keyboard**: the USB keyboard as a PC keyboard (scan code sets 1 and
   2), but Pause.
 - **The mouse**: a USB mouse as a PS/2 one with a wheel ([below](#the-mouse)).
-- **C:**: an IDE hard disk, any image of whole 512-byte sectors, 1 MB to
-  4 GB (FAT32's limit for a file on the card).
+- **C: and D:**: IDE hard disks, any images of whole 512-byte sectors, 1 MB
+  to 4 GB (FAT32's limit for a file on the card).
+- **A: and B:**: floppy drives, for images of 360 KB, 720 KB, 1.2 MB and
+  1.44 MB, changed while the PC runs ([below](#disks)).
 - **The clock**: the board's, as the CMOS clock. DOS can set it; the change
   lasts until the machine is switched off.
 
-Not yet: floppies, sound, an FPU, serial and parallel
-ports, more than one disk, a way to make a new disk image in set-up.
+Not yet: sound, an FPU, serial and parallel ports.
+
+## Disks
+
+Set-up's Storage tab puts an image in each drive. The drives and how to
+change, make, rename and protect images are as [on every
+machine](../platform/drives.md); this is what is the PC's own.
+
+- **Floppies** are told by the image's size: exactly 360, 720, 1,200 or
+  1,440 KB. Either drive takes any of them. To change a floppy while a
+  program waits for it, press Ctrl+Alt+F12, pick the image in the Storage
+  tab and leave set-up; DOS notices.
+- **Hard disks** belong to the machine: another image in C: or D: restarts
+  it.
+- **What it boots from**: A: if there is a disk in it, then C:. Set-up's
+  **Machine** tab, **Boot from**, can leave A: out (`C: only`). A floppy with
+  no system on it says `Not a system disk`: take it out in set-up and press
+  a key.
+- **A new disk**: the Storage tab makes blank images, floppies of the four
+  sizes and hard disks from 20 MB to 2 GB. A new floppy is formatted, ready
+  for files. A new hard disk is not, as a real one: put it in D:, run
+  `FDISK` in DOS to partition it, restart the PC, then `FORMAT D:`. Only the
+  start of a hard disk is written when it is made, so that it does not take
+  minutes: the rest holds what the card had there before.
+
+DOS up to 6.22 wants partitions of 2 GB at most; versions before 4, 32 MB.
+Programs that copy-protect a floppy by its format do not work: an image has
+only the sectors' data.
 
 ## The mouse
 
@@ -127,8 +155,9 @@ The LiteUSB image boots into FreeDOS's installer. To get a DOS prompt,
 leave the installer, or install FreeDOS onto a second, larger image on a
 PC and use that as C:.
 
-Set-up's Storage tab gives C: another image and picks other ROM files.
-Its Machine tab has the [mouse's speed](#the-mouse), and resets the machine
+Set-up's Storage tab gives the drives other images and picks other ROM files.
+Its Machine tab has the [mouse's speed](#the-mouse), what the PC [boots
+from](#disks), and resets the machine
 or boots it cold.
 
 **Ctrl+Alt+F12** opens set-up while the PC runs. The PC does not see the

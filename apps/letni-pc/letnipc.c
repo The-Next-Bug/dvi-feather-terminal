@@ -10,6 +10,7 @@
 #include "letnipc_install.h"
 #include "machine_tag.h"
 #include "pc.h"
+#include "pc_fat12.h"
 #include "romslots.h"
 #include "w_storage.h"
 
@@ -33,16 +34,37 @@ static romslots_config_t roms = {
 	.size = LETNIPC_ROM_SPACE,
 };
 
-// ---- its drive: C:, an image of any size, by sectors of 512 bytes (the
-// geometry below is only the least size: a 1 MB disk). Floppies come with
-// their controller (bd adn.3).
+// ---- its drives: floppies A: and B:, of any standard size, changed while
+// the PC runs, and hard disks C: and D:, images of any size by sectors of
+// 512 bytes (at least 1 MB: the last geometry below). The hard disks before
+// it are the sizes set-up makes: 16 heads and 63 sectors, whole cylinders.
+
+#define HARD_DISK(name, cylinders) {name, "HD", cylinders, 16, 63, 512, 1, false, \
+	(uint32_t)(cylinders) * 16 * 63 * 512, false, true}
 
 static const drives_geometry_t geometry[] = {
+	DRIVES_GEOMETRY("360 KB floppy", "360K", 40, 2, 9, 512, 1, true),
+	DRIVES_GEOMETRY("720 KB floppy", "720K", 80, 2, 9, 512, 1, true),
+	DRIVES_GEOMETRY("1.2 MB floppy", "1.2M", 80, 2, 15, 512, 1, true),
+	DRIVES_GEOMETRY("1.44 MB floppy", "1.4M", 80, 2, 18, 512, 1, true),
+	HARD_DISK("20 MB hard disk", 40),
+	HARD_DISK("40 MB hard disk", 80),
+	HARD_DISK("100 MB hard disk", 200),
+	HARD_DISK("250 MB hard disk", 500),
+	HARD_DISK("500 MB hard disk", 1000),
+	HARD_DISK("1 GB hard disk", 2000),
+	HARD_DISK("2 GB hard disk", 4000),
 	{.name = "hard disk", .short_name = "HD", .tracks = 2, .sides = 16, .sectors = 63, .sector_size = 512,
 		.first_sector = 1, .size = 2u * 16 * 63 * 512, .any_size = true},
 };
+#define FLOPPIES (DRIVES_TAKES(1) | DRIVES_TAKES(2) | DRIVES_TAKES(3) | DRIVES_TAKES(4))
+#define HARD_DISKS (DRIVES_TAKES(5) | DRIVES_TAKES(6) | DRIVES_TAKES(7) | DRIVES_TAKES(8) | DRIVES_TAKES(9) | \
+	DRIVES_TAKES(10) | DRIVES_TAKES(11) | DRIVES_TAKES(12))
 static const drives_slot_t slots[] = {
-	{"C", DRIVES_TAKES(1), .unit = LETNIPC_UNIT_C, .fixed = true, .image = "FREEDOS"},
+	{"A", FLOPPIES, .unit = LETNIPC_UNIT_A},
+	{"B", FLOPPIES, .unit = LETNIPC_UNIT_B},
+	{"C", HARD_DISKS, .unit = LETNIPC_UNIT_C, .fixed = true, .image = "FREEDOS"},
+	{"D", HARD_DISKS, .unit = LETNIPC_UNIT_D, .fixed = true},
 };
 const drives_config_t letnipc_disks = {
 	.dir = "/LETNIPC",
@@ -52,6 +74,7 @@ const drives_config_t letnipc_disks = {
 	.blank = 0,
 	.geometry = geometry,
 	.slots = slots,
+	.fresh = pc_fat12_fresh,
 };
 
 const keyroute_escape_t letnipc_escape = {KEYROUTE_USAGE_F12, HIDKEYS_MOD_CTRL | HIDKEYS_MOD_ALT, 0, false};
@@ -81,8 +104,15 @@ static void cold_boot(void) {
 	config.vgabios = vga->on && vga->length ? roms.memory + (vga->address - LETNIPC_ROM_BASE) : NULL;
 	config.vgabios_size = vga->length;
 	config.ide[0] = (int)drives_of_unit(LETNIPC_UNIT_C);
-	config.ide[1] = -1;
+	config.ide[1] = (int)drives_of_unit(LETNIPC_UNIT_D);
+	config.floppy[0] = (int)drives_of_unit(LETNIPC_UNIT_A);
+	config.floppy[1] = (int)drives_of_unit(LETNIPC_UNIT_B);
 	pc_init(&config);
+}
+
+static void take_settings(void) {
+	pc_mouse_speed(letnipc_settings.mouse_speed);
+	config.boot_floppy = letnipc_settings.boot == LETNIPC_BOOT_A;
 }
 
 static void reset(void) {
@@ -90,7 +120,7 @@ static void reset(void) {
 }
 
 void letnipc_start(uint64_t (*clock_us)(void), uint32_t (*wall_secs)(void)) {
-	pc_mouse_speed(letnipc_settings.mouse_speed);
+	take_settings();
 	config.clock_us = clock_us;
 	config.wall_secs = wall_secs;
 	config.cpu_gen = 3; // the 386, the CPU the SingleStepTests check (bd adn.13)
@@ -127,8 +157,8 @@ const shell_machine_t letnipc_machine = {
 };
 
 // ---- its set-up: the platform's widgets, the Storage tab for its drive
-// and ROMs, and the Machine tab: the mouse's speed, kept in the settings
-// store's X86 section, its reset and cold boot.
+// and ROMs, and the Machine tab: the mouse's speed and what it boots
+// from, kept in the settings store's X86 section, its reset and cold boot.
 
 letnipc_settings_t letnipc_settings;
 static letnipc_settings_t opened;
@@ -138,7 +168,12 @@ enum { ACTION_RESET, ACTION_COLD_BOOT };
 static const bios_choice_t mouse_speeds = {8, {1, 2, 3, 4, 6, 8, 12, 16},
 	{"1/8", "1/4", "3/8", "1/2", "3/4", "1", "1 1/2", "2"}};
 
+static const bios_choice_t boots = {2, {LETNIPC_BOOT_A, LETNIPC_BOOT_C}, {"A:, then C:", "C: only"}};
+
 static const bios_field_t machine_fields[] = {
+	{.kind = BIOS_FIELD_CHOICE, .name = "Boot from", .offset = BIOS_AT(letnipc_settings_t, boot),
+		.key = LETNIPC_KEY_BOOT, .flags = BIOS_LIVE, .choice = &boots,
+		.help = "Where the PC starts from at its next restart. A: is passed over when it has no disk."},
 	{.kind = BIOS_FIELD_CHOICE, .name = "Mouse speed", .offset = BIOS_AT(letnipc_settings_t, mouse_speed),
 		.key = LETNIPC_KEY_MOUSE_SPEED, .flags = BIOS_LIVE, .choice = &mouse_speeds,
 		.help = "How far the PC's mouse moves for the USB one's motion. Today's mice are finer than those "
@@ -150,13 +185,13 @@ static const bios_field_t machine_fields[] = {
 };
 
 static void machine_defaults(void *work) {
-	*(letnipc_settings_t *)work = (letnipc_settings_t){.mouse_speed = 4};
+	*(letnipc_settings_t *)work = (letnipc_settings_t){.mouse_speed = 4, .boot = LETNIPC_BOOT_A};
 }
 
 static void machine_apply(bios_t *b, const bios_widget_t *w) {
 	(void)b;
 	(void)w;
-	pc_mouse_speed(letnipc_settings.mouse_speed);
+	take_settings();
 }
 
 static void machine_action(bios_t *b, const bios_widget_t *w, uint8_t id) {

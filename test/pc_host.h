@@ -19,6 +19,10 @@ extern uint64_t pc_now_us;
 // What each look at the clock adds to it: the more, the fewer instructions a
 // second of the machine's time has (2: some 100 million).
 extern unsigned pc_clock_step_us;
+// Before pc_start: with A: and B: (drives 2 and 3), booting from A: first;
+// the second hard disk (drive 1), -1 for none.
+extern bool pc_floppies;
+extern int pc_second;
 extern uint8_t pc_vram[PC_HOST_VRAM_MAX]; // the VGA's planes: address a's byte of plane p at a * 4 + p
 extern char pc_text[PC_ROWS * (PC_COLS + 1) + 1]; // pc_run_until's last screen
 
@@ -30,6 +34,9 @@ void pc_host_end(void);
 // one boot; or the file at path, as name.
 void pc_card(const uint8_t *boot, uint32_t sectors);
 bool pc_card_image(const char *path, const char *name);
+
+// Another image on the card, into a drive (0, 1: C:, D:; 2, 3: A:, B:).
+void pc_add_image(unsigned drive, const char *name, const uint8_t *data, uint32_t size);
 
 // Switch the machine on with drive (0; -1: none), its picture 800x600;
 // with vram_size bytes of video memory, or 160 KB.

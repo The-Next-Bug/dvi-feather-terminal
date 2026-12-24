@@ -12,6 +12,7 @@ Only what letni-pc uses is here (bd adn.2):
 | `i386.c`, `i386.h`, `i386ins.def` | the CPU, 386 to 586 |
 | `i8259.c`, `i8259.h` | the two interrupt controllers |
 | `i8254.c`, `i8254.h` | the timer |
+| `i8257.c`, `i8257.h` | the DMA controllers, Vassili Karpov's (MIT; bd adn.3.2) |
 | `i8042.c`, `i8042.h` | the keyboard controller, the keyboard and the mouse |
 | `ide.c`, `ide.h` | the IDE disks and CD drives |
 | `vga.c`, `vga.h` | the VGA: its registers and planes, as the CPU reaches them (bd adn.5) |
@@ -20,7 +21,7 @@ Upstream moves fast; this copy is ours now and is not kept in step. Our
 changes, each marked `letni-pc` where it is:
 
 - No malloc: the CPU, its TLB, the interrupt controllers, the timer, the
-  keyboard controller and its devices, the IDE interfaces and drives are
+  DMA controllers, the keyboard controller and its devices, the IDE interfaces and drives are
   static (one of each; `IDE_IFS` interfaces).
 - `i386.c`: a halted CPU returns from `cpui386_step` at once (no `usleep`);
   the machine waits. The time stamp counter is `cpui386_nticks()`, the
@@ -32,6 +33,9 @@ changes, each marked `letni-pc` where it is:
   and the PIIX3 PCI function are gone; `BlockDevice` is in `ide.h`, and the
   machine attaches its own with `ide_attach_bs` and `ide_attach_cd_bs`;
   its `wanted` tells it how much more the command will read (bd adn.24).
+- `i8257.c`: silent, its copies to and from memory in one go, its code for
+  a debugger and its unused callbacks gone. The machine runs a channel
+  (`i8257_dma_run`) when it is asked for and not masked.
 - `vga.c`, `vga.h`: only the guest's half is kept (registers, the planes
   and every way the CPU reaches them, the retraces): the frame drawing,
   scaling, VBE (Bochs' interface), the PCI function, the text hooks, the

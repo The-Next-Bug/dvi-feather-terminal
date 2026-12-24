@@ -28,7 +28,7 @@ add_subdirectory(../src src)
 # with CTest: as SPLIT_<name> tests (<name>.<i>of<n>, TEST_SHARD in test.h)
 # that can run at the same time, for the slow ones.
 set(SPLIT_machine 12)
-set(SPLIT_pc 4)
+set(SPLIT_pc 6)
 set(SPLIT_pcvideo 4)
 set(SPLIT_runner 3)
 set(SPLIT_dostests 5)

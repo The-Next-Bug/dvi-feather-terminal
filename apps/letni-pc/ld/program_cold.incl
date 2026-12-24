@@ -4,12 +4,21 @@
    nothing fails scripts/check_sram_only.py. */
 
 *letni-pc.dir/letnipc_install.c.o(.text* .rodata*)
+/* Its drives' tables, settings and set-up tab. */
+*letni-pc.dir/letnipc.c.o(.text* .rodata*)
 
 /* Tiny386's rare code (bd adn.22, adn.5.6): what lib/tiny386 marks cold
    (COLD_CODE), the rare instructions, protected mode's calls, interrupts and
    task switches, ATAPI's commands. GCC puts such functions in
    .text.unlikely.<name>. The CPU runs on core 0, from the main loop only. */
 *libdvt_tiny386.a:*(.text.unlikely*)
+
+/* The floppy controller, its DMA and new floppies' file system (bd adn.3):
+   core 0's, from the main loop. */
+*libdvt_pc.a:pc_isa.c.o(.text* .rodata*)
+*libdvt_pc.a:pc_fdc.c.o(.text* .rodata*)
+*libdvt_pc.a:pc_fat12.c.o(.text* .rodata*)
+*libdvt_tiny386.a:i8257.c.o(.text* .rodata*)
 
 /* Its mouse, as keyview's: from inside TinyUSB's tuh_task, itself in flash. */
 *libdvt_input.a:hidmouse.c.o(.text* .rodata*)

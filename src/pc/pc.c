@@ -137,7 +137,7 @@ static u8 io_read8(void *opaque, int port) {
 	case 0x511:
 		return pc_fwcfg_read();
 	default:
-		return 0xff; // nothing there (PCI's configuration ports too: no PCI)
+		return pc_isa_read((unsigned)port); // FFh where nothing is (PCI's configuration ports too: no PCI)
 	}
 }
 
@@ -204,6 +204,7 @@ static void io_write8(void *opaque, int port, u8 value) {
 		}
 		break;
 	default:
+		pc_isa_write((unsigned)port, value);
 		break;
 	}
 }
@@ -303,6 +304,7 @@ static void poll(void) {
 	i8254_update_irq(pit);
 	kbd_step(kbc);
 	pc_cmos_poll();
+	pc_isa_poll();
 }
 
 static void poll_fn(void) {
@@ -331,7 +333,9 @@ static void machine_reset(void) {
 	for (unsigned d = 0; d < PC_IDE_DRIVES; ++d) {
 		ide_attach_bs(ide, (int)d, pc_disk(d, config->ide[d]));
 	}
-	pc_cmos_init(config->ram_size, config->wall_secs);
+	pc_isa_init(config);
+	pc_cmos_init(config->ram_size, config->wall_secs, config->floppy[0] >= 0,
+		config->boot_floppy && pc_fdc_disk(0));
 	ide_fill_cmos(ide, NULL, cmos_set);
 	pc_fwcfg_init(config->vgabios, config->vgabios_size);
 	pc_vga_reset();

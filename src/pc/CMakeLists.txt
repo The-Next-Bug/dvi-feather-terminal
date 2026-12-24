@@ -1,7 +1,7 @@
 # letni-pc's machine (bd adn; docs/ideas/x86.md): an AT-class PC around
 # Tiny386's CPU and devices (lib/tiny386, vendored, BSD-3-Clause; the
 # devices and VGA MIT), with pc.c, the machine, pc_cmos.c, pc_fwcfg.c,
-# pc_vga.c (the VGA's picture), pc_keys.c and pc_disk.c ours.
+# pc_vga.c (the VGA's picture), pc_fdc.c, pc_isa.c, pc_keys.c and pc_disk.c ours.
 # Portable, host-tested (test/test_pc.c).
 
 set(TINY386_DIR "${CMAKE_CURRENT_LIST_DIR}/../../lib/tiny386")
@@ -9,6 +9,7 @@ add_library(dvt_tiny386 STATIC
   ${TINY386_DIR}/i386.c
   ${TINY386_DIR}/i8259.c
   ${TINY386_DIR}/i8254.c
+  ${TINY386_DIR}/i8257.c
   ${TINY386_DIR}/i8042.c
   ${TINY386_DIR}/ide.c
   ${TINY386_DIR}/vga.c
@@ -27,7 +28,7 @@ if(DVT_FIRMWARE)
   set_source_files_properties(${TINY386_DIR}/i386.c PROPERTIES COMPILE_OPTIONS "-fira-region=one;-O2")
 endif()
 
-add_library(dvt_pc STATIC pc.c pc_cmos.c pc_disk.c pc_fwcfg.c pc_keys.c pc_vga.c)
+add_library(dvt_pc STATIC pc.c pc_cmos.c pc_disk.c pc_fat12.c pc_fdc.c pc_fwcfg.c pc_isa.c pc_keys.c pc_vga.c)
 target_include_directories(dvt_pc PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
 target_link_libraries(dvt_pc PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_tiny386 dvt_clock dvt_screen dvt_disks)
@@ -46,6 +47,7 @@ add_custom_command(
   COMMAND ${CMAKE_CURRENT_LIST_DIR}/seabios/build.sh ${PC_SEABIOS_OUT}
   DEPENDS ${CMAKE_CURRENT_LIST_DIR}/seabios/build.sh ${CMAKE_CURRENT_LIST_DIR}/seabios/letni-pc.config
     ${CMAKE_CURRENT_LIST_DIR}/seabios/386-no-bswap.patch
+    ${CMAKE_CURRENT_LIST_DIR}/seabios/any-floppy.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/bell-scroll.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/mono-mode.patch
     ${_seabios_sources}
