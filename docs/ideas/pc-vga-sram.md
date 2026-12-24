@@ -113,6 +113,8 @@ use far less of it.
 
 ## The PSRAM instead
 
+Taken further in [pc-psram.md](pc-psram.md) (2026-12-24, bd adn.30).
+
 Bandwidth is not the limit: mode 12h needs about 9 MB/s, mode 13h 4.5
 MB/s (each guest line read once), against about 50-60 MB/s at 128 MHz
 QPI. Core 1 cannot read it itself (latency, cache pollution). The design
