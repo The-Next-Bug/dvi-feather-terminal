@@ -277,7 +277,9 @@ static void test_fonts(void) {
 	CHECK(t->font_a == t->font_b);
 	CHECK_EQ(pc_text_diffs(t), 0);
 	next_step();
-	CHECK(t->font_a != t->font_b);
+	CHECK_EQ(pc_font_address(false), 0);
+	CHECK_EQ(pc_font_address(true), 0x4000); // bits 2, 3 and 5: attribute bit 3 set
+	CHECK_EQ(t->font_b[5 * 32 + 3], 0xa3 ^ 0x40 ^ 0x5a);
 	CHECK_EQ(pc_text_diffs(t), 0);
 	const uint8_t *a = t->font_a, *b = t->font_b;
 	next_step();

@@ -137,16 +137,17 @@ static uint32_t color(unsigned i) {
 	return (uint32_t)c << 16 | c;
 }
 
-// SR03h's character map select: font A (attribute bit 3 clear) and B,
-// as slots 0-7 of plane 2.
+// SR03h's character map select: the fonts for attribute bit 3 clear (bits 0,
+// 1 and 4) and set (2, 3 and 5), as slots 0-7 of plane 2: 8 KB each, the map
+// numbers' order being 0, 2, 4, 6, 1, 3, 5, 7. (IBM calls them B and A.)
 static unsigned slot_a(void) {
 	unsigned v = vga.sr[3];
-	return (v >> 5 & 1u) | (v >> 1 & 6u);
+	return (v >> 4 & 1u) | (v << 1 & 6u);
 }
 
 static unsigned slot_b(void) {
 	unsigned v = vga.sr[3];
-	return (v >> 4 & 1u) | (v << 1 & 6u);
+	return (v >> 5 & 1u) | (v >> 1 & 6u);
 }
 
 uint32_t pc_font_address(bool b) {
