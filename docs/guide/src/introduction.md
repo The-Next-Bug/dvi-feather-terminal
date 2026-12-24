@@ -27,8 +27,8 @@ emulated computer that uses the platform as its hardware:
   Tandy's Model 4 booting LS-DOS 6.3.1, and in its Model III mode LDOS 5.3.1
   and the Model III's programs, from DMK disk images on the SD card.
 - **[letni-pc, a PC](pc/overview.md)** (`dvi-letni-pc-<version>.zip`, for
-  boards with PSRAM; early work): a 386 with a VGA and a mouse, running DOS
-  from a hard disk image on the SD card.
+  boards with PSRAM; early work): a 386 with a VGA, a mouse and a Sound
+  Blaster, running DOS from floppy and hard disk images on the SD card.
 
 One firmware runs at a time; a [firmware update](platform/firmware-update.md)
 from the card or a stick changes to another, and each keeps its own
@@ -96,7 +96,7 @@ settings.
     protocols of the devices this firmware adds;
   - **The TRS-80 Model 4** (a firmware of its own): its disks, settings and
     keyboard;
-  - **letni-pc** (a firmware of its own): the PC, its disks, mouse and test
+  - **letni-pc** (a firmware of its own): the PC, its disks, sound and test
     disks.
 - **Building and hacking**: building the firmware, adding a board or a
   machine, how it works inside, and where everything is in the source.

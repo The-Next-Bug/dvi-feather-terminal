@@ -4,7 +4,7 @@ Every firmware drives the DVI/HDMI output in the same modes, chosen by the
 Display mode on the Display tab of [set-up](setup.md), one setting for
 every firmware on the board.
 The text layouts below are the Z80 CP/M machine's console; a machine with a
-picture of its own, as the TRS-80, fits it into the same modes
+picture of its own, as the TRS-80 and letni-pc, fits it into the same modes
 ([Graphics for machines](#graphics-for-machines)).
 
 Sources: `src/video/` (the output, the modes, core 1's scanlines),
@@ -90,10 +90,13 @@ machine asks. The composers (`src/gfx`) do:
   line: CGA's 320x200 in 4 colors and 640x200 in 2, the Tandy's and PCjr's
   16-color modes, VGA's 320x200 in 256 colors; a start address and a split
   screen, as a CRT controller has;
+- **a VGA's memory**, straight from its four planes: text in the guest's own
+  fonts, CGA's modes, the 16-color ones of EGA and VGA, and 256 colors;
 - **lines** drawn into a picture of the mode's own size.
 
-The [TRS-80](../trs80/overview.md) is the first machine to use them; the
-packed pixels are there for machines still to come. Each pixel is the same
+The [TRS-80](../trs80/overview.md) uses the character cells, and
+[letni-pc](../pc/overview.md#the-screen) the VGA's memory; the packed pixels
+are there for machines still to come. Each pixel is the same
 size as the next, so a picture is scaled by whole steps; the
 [TRS-80's picture sizes](../trs80/settings.md#the-pictures-size) show how
 that works out in each mode. `gfxtest`
@@ -106,8 +109,8 @@ them in every mode.
 screen off after that long without a key. The DVI signal stops and the
 outputs are left undriven, as if the cable were pulled, so the monitor goes
 into power saving and turns its backlight off. Output from the host or the
-Z80 does not wake it; it carries on unseen. The next key wakes it and is
-not sent anywhere. While set-up is open, a firmware update included, the
+machine does not wake it; it carries on unseen. The next key (in letni-pc
+the mouse too) wakes it and is not sent anywhere. While set-up is open, a firmware update included, the
 screen stays on.
 
 On waking the monitor has to find the signal again, which takes it a few

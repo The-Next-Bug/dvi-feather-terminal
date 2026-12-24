@@ -23,8 +23,8 @@ and a WiFi modem, with emulated machines built on it:
 - **The TRS-80 Model 4** (`dvi-trs80-<version>.zip`): LS-DOS 6.3.1 and, in
   its Model III mode, LDOS 5.3.1, from DMK disk images on the SD card.
 - **letni-pc, a PC** (`dvi-letni-pc-<version>.zip`, for boards with PSRAM;
-  early work): a 386 with a VGA and a mouse, running DOS from a hard disk
-  image on the SD card.
+  early work): a 386 with a VGA, a mouse and a Sound Blaster, running DOS
+  from floppy and hard disk images on the SD card.
 
 The name comes from where it started, the Adafruit Feather RP2040 DVI
 (supported up to v0.4.0; the firmware outgrew the RP2040).
@@ -68,7 +68,8 @@ Good places to start:
    In terminal mode, connect a 3.3 V serial adapter (115200 8N1 on the
    Pico 2's GP0/GP1); F12 opens set-up. For the CP/M machine or the
    TRS-80, add a FAT-formatted microSD card
-   ([Setting up an SD card](docs/guide/src/cpm/new-card.md)).
+   ([Setting up an SD card](docs/guide/src/cpm/new-card.md)); for the PC, one
+   with a DOS on it ([letni-pc](docs/guide/src/pc/overview.md#getting-started)).
 
 ## Building
 

@@ -3,7 +3,8 @@
 Every firmware takes its keys from a USB keyboard; what they do is each
 firmware's own: [the terminal's keys](../terminal/keyboard.md), the
 [Z80 CP/M machine's](../cpm/overview.md#keys), the
-[TRS-80's keyboard](../trs80/keyboard.md).
+[TRS-80's keyboard](../trs80/keyboard.md), and [letni-pc](../pc/overview.md#set-up-and-resets),
+where nearly every key is the PC's.
 
 Sources: `src/usb/usbkbd.c` (the USB host), `src/input/` (key events).
 
@@ -43,13 +44,14 @@ USB sticks can share the port through the hub, for
 
 | Key | Action |
 |---|---|
-| **F12**, **Pause** | [set-up](setup.md), in the terminal and the TRS-80 |
-| **F11** | in a machine, its reset button; in the terminal the [call window](../terminal/telnet.md#dialing-f11) |
+| **F12**, **Pause** | [set-up](setup.md), in the terminal and the TRS-80 (letni-pc: **Ctrl+Alt+F12**) |
+| **F11** | in the Z80 CP/M machine and the TRS-80, the reset button; in the terminal the [call window](../terminal/telnet.md#dialing-f11) |
 | any key while the screen is blanked | wakes it ([Screen blanking](displays.md#screen-blanking)); the key goes no further |
 
 Caps Lock and Num Lock light the keyboard's LEDs, and the layout is a US
 keyboard's. In the Z80 CP/M machine and the terminal, a held key repeats
 after 0.5 s at about 30 a second; the TRS-80 gets the keys as they are held,
-and its own system repeats them.
+and its own system repeats them. letni-pc sends them as a PC keyboard does,
+and DOS has the layout.
 
 If no key does anything, see [Troubleshooting](troubleshooting.md#the-keyboard-does-nothing).

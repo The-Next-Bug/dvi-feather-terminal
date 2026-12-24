@@ -44,7 +44,9 @@ letni-pc draws the screen's rows (the status line, set-up) as character
 cells through the composer of the PC's own text, with one font for the
 display mode (`src/video/video_cells.c`), instead of the terminal's
 raster: about 20 KB where the raster takes 113, the difference left to
-the PC's video memory, a VGA's whole 256 KB in SRAM (`LETNIPC_VRAM_SIZE`), which core 1 reads directly for the PC's text and graphics (`src/gfx/gfx_vga.c`).
+the PC's video memory, a VGA's whole 256 KB in SRAM
+(`LETNIPC_VRAM_SIZE`), which core 1 reads directly for the PC's text and
+graphics (`src/gfx/gfx_vga.c`).
 
 ## Each board's figures
 
@@ -68,6 +70,11 @@ The rest is given out after it in CP/M mode (`src/platform/extram.c`).
 | 110B6000h-114B1FFFh | the RAM disk: a 4 MB disk image (the largest format that fits), blank at every power-on |
 | 11002000h-110B5FFFh | Z80 banks 1-15, 48 KB (C000h bytes) each: bank n at 11002000h + (n − 1) × C000h |
 | 11000000h-11001FFFh | set-up's data (about 5 KB, rounded up to 8 KB) |
+
+letni-pc's is laid out in its own way: after set-up's data and the disk
+controller's buffers, 256 KB for the PC's ROMs (C0000h-FFFFFh), then the PC's
+memory, all that is left in whole 64 KB (`take_memory` in
+`apps/letni-pc/main.c`).
 
 A firmware built for a board with PSRAM stops at start-up, with a message
 on the screen, on a board without the chip: install the build without

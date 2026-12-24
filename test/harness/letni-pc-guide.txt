@@ -1,0 +1,46 @@
+# The guide's pictures of letni-pc (docs/guide/src/pc/, made by
+# scripts/docs.sh): the Storage tab after installing the built-in disks, a
+# new floppy in A: and disks in C: and D:, and the Machine tab.
+machine letni-pc
+mode 800x600
+card
+
+key return
+expect "The machine cannot start without its ROMs."
+key b
+key tab 3
+key end
+key return
+expect "Install the built-in disks"
+key return
+run 3000
+expect "Installed: 3 disks and 2 ROMs written"
+key esc
+# A new floppy
+key end
+key up 2
+key return
+expect "New blank disk"
+key end
+type "letters"
+key return
+run 3000
+expect "Made LETTERS"
+key esc
+key home
+key down
+key right
+expect "Drive A                  [LETTERS]"
+key down 2
+key right 2
+expect "Drive C                  [DOSTEST]"
+key down
+key right 2
+expect "Drive D                  [VIDTEST]"
+key return
+absent "] *"
+shot letni-pc-storage
+key tab
+expect "Boot from"
+expect "Sound Blaster 16"
+shot letni-pc-machine

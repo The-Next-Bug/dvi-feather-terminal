@@ -69,7 +69,7 @@ interfaces, the escape sequences included); `trs80/` is the TRS-80's. A
 machine's page links to the platform's rather than repeating it, and
 wiring goes on the platform's pages. Generated parts
 (screenshots from `docs/guide/gen/docgen.c`, letni-pc's from
-`gen/vidtest.txt` through `pc_bench`, board
+`test/harness/letni-pc-guide.txt` and `gen/vidtest.txt` through `pc_bench`, board
 pin tables from `gen_tables.py`, memory figures from `gen_memory.py`) are made by scripts/docs.sh;
 `checklinks.py` fails the build on a broken link. The API reference (bd t1s)
 is `docs/api/`, in the guide as `api/`: Doxygen over the platform's headers

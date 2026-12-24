@@ -4,9 +4,10 @@ letni-pc, a PC
 An AT-class PC on the boards with PSRAM: a 386 (no FPU) with about 7.7 MB of
 memory, a VGA (text, CGA, EGA and VGA graphics) on the DVI output, a USB
 keyboard and mouse as its PS/2 ones, and images on the SD card as its floppy
-(A:, B:) and hard disks (C:, D:). It runs FreeDOS and other DOSes; Windows 3.11 starts too, slowly. It is
-early work: no FPU or serial and parallel ports yet, and
-split screens and smooth scrolling are not drawn.
+(A:, B:) and hard disks (C:, D:). On the Frankless it has sound too. It runs
+FreeDOS and MS-DOS 6.22, and Windows 3.11 slowly. It is early work: no FPU,
+serial or parallel ports yet, and split screens and smooth scrolling are not
+drawn.
 
 It is a firmware of its own: flashed, it replaces the terminal (or the
 TRS-80) until that is flashed back. They share the board's settings (display,
@@ -53,9 +54,9 @@ USB keyboard.
    Esc leaves set-up and the PC starts.
 
 4. Ctrl+Alt+F12 opens set-up while the PC runs, which stands still until it
-   closes. Ctrl+Alt+Del is the PC's own: DOS restarts. Set-up's
-   Machine tab has the mouse's speed, what the PC boots from, reset and cold
-   boot.
+   closes; floppies can be changed there under a running program.
+   Ctrl+Alt+Del is the PC's own: DOS restarts. Set-up's Machine tab has the
+   mouse's speed, the sound card, what the PC boots from, reset and cold boot.
 
 5. Sound, on the Frankless's DAC: the PC speaker and a Sound Blaster 16 (220h,
    IRQ 5, DMA 1 and 5) with AdLib FM; set-up's Machine tab picks the card.

@@ -9,6 +9,8 @@ right, as a PC's BIOS set-up has it.
   **F11** in terminal mode opens a call window drawn the same way.
 - the **TRS-80**: **F12** ([what it has on it](../trs80/settings.md)), or
   **B** on the start screen, whatever is missing.
+- **letni-pc**: **Ctrl+Alt+F12**, as its F12 is the PC's ([what it has on
+  it](../pc/overview.md#set-up-and-resets)), or **B** on the start screen.
 
 ![Set-up's Display tab](../images/generated/trs80-setup-display.png)
 
@@ -16,7 +18,7 @@ Sources: `src/bios-ui/` (the frame `bios.c`, the platform's tabs `w_*.c`,
 `bios_store.c`), `src/settings/settings_store.c` (the record),
 `src/system/bios_board.c` (what the rows do on the board), `src/ui/w_storage.c`
 (the Storage tab), `src/bios-ui/w_line.c` (the Line tab), each firmware's own tab (`apps/terminal/terminal_bios.c`,
-`apps/trs80/model4_bios.c`).
+`apps/trs80/model4_bios.c`, `apps/letni-pc/letnipc.c`).
 
 ## Keys
 
