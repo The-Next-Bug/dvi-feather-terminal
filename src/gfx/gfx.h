@@ -242,15 +242,22 @@ typedef struct {
 	volatile bool packed_shown; // packed; else text
 	gfx_vga_text_t text;
 	gfx_vga_packed_t packed;
-	// The CRTC's start address changes between frames only: core 0 sets
-	// next_start, and once the image's last line is drawn core 1 takes it
-	// for both and counts the frame. A program that then draws in the page
-	// shown before is not seen doing it.
+	// The CRTC's start address changes between images only, as on the card:
+	// core 0 sets next_start, and core 1 takes it for both just before the
+	// image's first line. Programs wait for the retrace to begin, set the
+	// address of the page just drawn and draw in the other at once: so the
+	// retrace is to begin when an image has ended (core 1 counts it), and an
+	// address set in it is still for the next image.
 	volatile uint32_t next_start;
-	volatile uint32_t frames;
-	uint16_t last_y;  // core 1's: the line drawn last,
-	bool ended;       // and whether this frame has been counted
+	volatile uint32_t ended; // images whose last line has been drawn
+	volatile uint32_t begun; // images whose start address has been taken
+	uint16_t last_y;         // core 1's: the line drawn last,
+	bool drawing;            // begun and not ended
 } gfx_vga_t;
+
+// Lines before the image's first that its start address is taken (or at the
+// top): time to fetch the first ones (gfx_stage.h).
+#define GFX_VGA_LEAD 8u
 
 // As gfx_packed_line, ctx a gfx_vga_t; every line of a frame in order.
 void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);

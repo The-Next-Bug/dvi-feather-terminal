@@ -68,7 +68,7 @@ void vga_init(VGAState *s, uint8_t *vga_ram, int vga_ram_size);
 
 /* The retrace bits of status register 1 (3DAh), by get_uticks: 1 at the
    start of a vertical retrace. */
-/* letni-pc: a frame has ended on the screen: the retrace begins now, and by the
+/* letni-pc: an image has ended on the screen: the retrace begins now, and by the
    clock again only when these stop coming. */
 void vga_frame(VGAState *s);
 int vga_step(VGAState *s);

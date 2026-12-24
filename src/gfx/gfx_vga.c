@@ -411,32 +411,38 @@ void gfx_vga_packed_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned
 	gfx_fill(o, (unsigned)((uint16_t *)(void *)w - o), p->out_w, p->border);
 }
 
-static void end_frame(gfx_vga_t *g) {
+static void end_image(gfx_vga_t *g) {
+	g->drawing = false;
+	++g->ended;
+}
+
+static void begin_image(gfx_vga_t *g) {
 	const uint32_t start = g->next_start;
 	g->text.start = start;
 	g->packed.start = start;
-	g->ended = true;
-	++g->frames;
+	g->drawing = true;
+	++g->begun;
 }
 
 void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	gfx_vga_t *g = ctx;
-	if (y < g->last_y) {
-		if (!g->ended) {
-			end_frame(g); // the image went on past the lines drawn here
-		}
-		g->ended = false;
+	const bool packed = g->packed_shown;
+	const gfx_place_t *p = packed ? &g->packed.place : &g->text.place;
+	const unsigned first = p->y0 > GFX_VGA_LEAD ? p->y0 - GFX_VGA_LEAD : 0;
+	if (y < g->last_y && g->drawing) {
+		end_image(g); // it went on past the lines drawn here
+	}
+	// Once a frame, at the line itself or, the place having moved, after it.
+	if (!g->drawing && y >= first && (y < g->last_y || g->last_y < first || y == first)) {
+		begin_image(g);
 	}
 	g->last_y = (uint16_t)y;
-	const gfx_place_t *p;
-	if (g->packed_shown) {
+	if (packed) {
 		gfx_vga_packed_line(&g->packed, px, prev, y);
-		p = &g->packed.place;
 	} else {
 		gfx_vga_text_line(&g->text, px, prev, y);
-		p = &g->text.place;
 	}
-	if (!g->ended && y + 1u >= p->y0 + (unsigned)p->h * p->ys && y >= p->out_h / 2u) {
-		end_frame(g);
+	if (g->drawing && y + 1u >= p->y0 + (unsigned)p->h * p->ys) {
+		end_image(g);
 	}
 }

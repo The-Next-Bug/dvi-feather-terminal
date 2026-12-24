@@ -8,7 +8,7 @@
 // fetched.
 //
 // A frame's lines are fetched once the frame before has ended (gfx_vga_t's
-// frames), when its start address is known.
+// begun), when its start address is known.
 //
 // All of it runs on core 1. gfx_stage_pump, called often (between lines too),
 // starts the next copy once the last has ended; it never waits.
@@ -43,7 +43,7 @@ typedef struct {
 	unsigned first, count; // the slots in use, oldest first
 	unsigned next_line;    // the guest line to fetch next
 	int last_line;         // the one drawn last, -1: none in this frame yet
-	uint32_t frame;        // gfx_vga_t's frames: the one being fetched
+	uint32_t frame;        // gfx_vga_t's begun: the image being fetched
 	bool whole;            // all of its lines are fetched or on their way
 	// Since the start; any core may read them.
 	volatile uint32_t late;   // lines whose copy had not ended

@@ -59,8 +59,9 @@ static int after_eq(uint32_t a, uint32_t b)
 void vga_frame(VGAState *s)
 {
     s->framed = 1;
-    if (s->retrace_phase == 0)
-        s->retrace_time = get_uticks();
+    s->st01 |= ST01_V_RETRACE | ST01_DISP_ENABLE;
+    s->retrace_phase = 2;
+    s->retrace_time = get_uticks() + 833;
 }
 
 int vga_step(VGAState *s)
@@ -422,6 +423,19 @@ static uint32_t mirror_word(VGAState *s, uint32_t addr) /* a word's number */
     }
     return got;
 }
+/* The planes of mask: no read first, which costs as much as a write or two. */
+static void mirror_write(VGAState *s, uint32_t addr, uint32_t val, int mask)
+{
+    if (mask == 15) {
+        ((volatile uint32_t *)s->mirror)[addr] = val;
+        return;
+    }
+    volatile uint8_t *at = s->mirror + addr * 4;
+    for (int p = 0; p < 4; p++) {
+        if (mask >> p & 1)
+            at[p] = (uint8_t)(val >> (p * 8));
+    }
+}
 #define VGA_WORD(addr) mirror_word(s, addr)
 #define VGA_BYTE(addr) ((uint8_t)(mirror_word(s, (addr) >> 2) >> (((addr) & 3) * 8)))
 #else
@@ -730,8 +744,7 @@ void IRAM_ATTR vga_mem_write(VGAState *s, uint32_t addr, uint8_t val8)
         if (addr * sizeof(uint32_t) >= s->vga_ram_size) {
             return;
         }
-        MIRROR(((uint32_t *)s->mirror)[addr] =
-            (mirror_word(s, addr) & ~write_mask) | (val & write_mask));
+        MIRROR(mirror_write(s, addr, val, mask & 15));
         ((uint32_t *)s->vga_ram)[addr] =
             (((uint32_t *)s->vga_ram)[addr] & ~write_mask) |
             (val & write_mask);

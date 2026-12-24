@@ -132,8 +132,8 @@ wrong pixels, now and then, on the board only. The rules (user, 2026-12-24):
 5. **Order.** The CPU's write buffer: a barrier (`__dmb`) after the guest's
    writes and before a DMA of the same bytes is started, where it matters
    (a page flip); a line read a moment too early only shows a frame late.
-6. **What was read ahead.** A frame's lines are fetched only once the one before
-   has ended and its start address is taken (`gfx_vga_t`'s `frames`). The ring's lines, and the XIP streamer's FIFO, are
+6. **What was read ahead.** An image's lines are fetched only once its start address is
+   taken, 8 lines before its first (`gfx_vga_t`'s `begun`). The ring's lines, and the XIP streamer's FIFO, are
    copies too: both are dropped when the mode, the start address or the
    memory's owner changes, or the old picture's bytes come out first.
 7. **Flash.** Before an erase or program the DMA stops and the stream is
@@ -145,8 +145,15 @@ To catch a mistake: the MPU makes the region's cached addresses read-only for
 core 0 (it cannot forbid privileged code to read), so a stray write is a crash
 report, not a stale pixel. In the trial build 2, which also compares each word
 the guest reads there with the SRAM's: a wrong latch is written back to both, so
-comparing the lines drawn does not show it (user, 2026-12-24: Titus the Fox
-flickers and has broken sprites in build 2 only).
+comparing the lines drawn does not show it (user, 2026-12-24: a game
+flickered in build 2). The board found neither a wrong word nor a stray write.
+It was time: the game changes its page without waiting for the retrace, and
+draws in the one shown, once it takes longer than its time for a frame. In a
+model of the board at 2 to 2.5 MIPS, 0 to 4 of 181 frames showed it with the
+VGA's memory in SRAM, 8 or 9 with build 2's accesses (208 ns a read, 156 a
+write, *est.*), and 6 to 8 without the read before each write. So what the 386
+core gains in SRAM has to pay for the slower VGA, and drawing is the thing to
+measure.
 
 ### Fonts
 

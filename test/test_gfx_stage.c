@@ -62,7 +62,7 @@ static void packed(unsigned h, unsigned bpp, unsigned char_h, uint32_t bank) {
 // lines that were there.
 static unsigned frame(unsigned pumps) {
 	unsigned got = 0;
-	++g.frames;
+	++g.begun;
 	for (unsigned i = 0; i < 2 * pumps; ++i) { // between the frames
 		gfx_stage_pump(&s, &g);
 		finish();
@@ -152,7 +152,7 @@ static void test_late(void) {
 	CHECK_EQ(s.late, 0);
 	CHECK(s.least >= 1);
 	unsigned got = 0;
-	++g.frames;
+	++g.begun;
 	for (unsigned y = 0; y < 600; ++y) {
 		gfx_stage_run_t run;
 		got += gfx_stage_line(&s, &g, y, &run) != NULL;

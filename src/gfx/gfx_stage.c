@@ -92,8 +92,8 @@ static void new_frame(gfx_stage_t *s, uint32_t frame) {
 }
 
 void gfx_stage_pump(gfx_stage_t *s, const gfx_vga_t *g) {
-	if (g->frames != s->frame) {
-		new_frame(s, g->frames);
+	if (g->begun != s->frame) {
+		new_frame(s, g->begun);
 	}
 	if (s->busy()) {
 		return;
@@ -131,8 +131,8 @@ void gfx_stage_pump(gfx_stage_t *s, const gfx_vga_t *g) {
 
 const uint32_t *gfx_stage_line(gfx_stage_t *s, const gfx_vga_t *g, unsigned y, gfx_stage_run_t *run) {
 	const gfx_place_t *p = place_of(g);
-	if (g->frames != s->frame) {
-		new_frame(s, g->frames);
+	if (g->begun != s->frame) {
+		new_frame(s, g->begun);
 	}
 	if (y < p->y0 || !p->ys) {
 		return NULL;

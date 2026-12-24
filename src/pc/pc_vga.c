@@ -64,22 +64,13 @@ void pc_vga_mem_write32(uint32_t addr, uint32_t value) {
 }
 
 void pc_vga_step(void) {
-	// The guest's vertical retrace follows the picture's own frames: it comes
-	// once a frame's last line is drawn and the next one's start address taken
-	// (gfx_vga_t), so a program that changes the page and waits for it may draw
-	// in the old one. With the address changed since, the frame after; but once
-	// only, for programs that change it all the time. Without a picture (set-up,
-	// the screen blanked), by the clock.
-	static uint32_t frames;
-	static bool put_off;
-	const uint32_t n = picture.frames;
-	if (n != frames) {
-		frames = n;
-		const uint32_t taken = picture.packed_shown ? picture.packed.start : picture.text.start;
-		put_off = !put_off && taken != start_address();
-		if (!put_off) {
-			vga_frame(&vga);
-		}
+	// The guest's vertical retrace begins when an image has ended on the screen
+	// (gfx_vga_t); without a picture (set-up, the screen blanked), by the clock.
+	static uint32_t ended;
+	const uint32_t n = picture.ended;
+	if (n != ended) {
+		ended = n;
+		vga_frame(&vga);
 	}
 	(void)vga_step(&vga);
 }

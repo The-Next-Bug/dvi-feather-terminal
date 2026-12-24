@@ -1149,9 +1149,10 @@ static void test_ega_start(void) {
 	}
 }
 
-// A page flip as a game does it: the new start address shows from the next
-// frame on, whole, and the retrace the game waits for comes only then, so it
-// never draws in a page still on the screen.
+// A page flip as games do it: they wait for the retrace to begin, set the
+// address of the page just drawn and draw in the other at once. So the address
+// set in the retrace must show in the very next image, and none may change
+// within one.
 static void draw_lines(gfx_vga_t *v, unsigned from, unsigned to) {
 	static uint32_t line[512];
 	for (unsigned y = from; y < to; ++y) {
@@ -1187,31 +1188,28 @@ static void set_start(uint16_t start) {
 static void test_page_flip(void) {
 	start_caller();
 	ega_set(&ega_modes[0]);
-	gfx_vga_t *v = pc_video(800, 600, 24);
+	gfx_vga_t *v = pc_video(800, 600, 24); // the image: lines 88 to 487
 	uint16_t shown = 0;
-	draw_lines(v, 0, 576);
-	CHECK(retrace_within(5000)); // locked to the picture's frames from here
+	draw_lines(v, 0, 600);
+	CHECK(retrace_within(2000)); // by the picture's frames from here
 	for (unsigned i = 0; i < 6; ++i) {
-		CHECK(!retrace_within(8000)); // none of its own
-		draw_lines(v, 0, 300);
 		const uint16_t next = shown ? 0 : 0x2000;
-		set_start(next); // in the middle of a frame
-		CHECK(!retrace_within(4000));
-		CHECK_EQ(v->packed.start, shown);
-		draw_lines(v, 300, 576);
+		set_start(next); // in the retrace
+		draw_lines(v, 0, 89);
 		CHECK_EQ(v->packed.start, next);
-		CHECK(retrace_within(5000));
+		CHECK(!retrace_within(8000));
+		set_start(0x1234); // in the middle of the image: not in this one
+		draw_lines(v, 89, 487);
+		CHECK_EQ(v->packed.start, next);
+		CHECK(!retrace_within(4000));
+		draw_lines(v, 487, 488); // its last line
+		CHECK(retrace_within(2000));
+		draw_lines(v, 488, 576);
 		shown = next;
 	}
-	// Changed after the frame's last line: the retrace waits a frame.
-	draw_lines(v, 0, 576);
-	set_start(0x1000);
-	CHECK(!retrace_within(5000));
-	draw_lines(v, 0, 576);
-	CHECK_EQ(v->packed.start, 0x1000);
-	CHECK(retrace_within(5000));
 	// No picture at all: by the clock again.
 	CHECK(retrace_within(60000));
+	CHECK(retrace_within(30000));
 }
 
 // Colors changed while the picture stays: a palette register, a DAC
