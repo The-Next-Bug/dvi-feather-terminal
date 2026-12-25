@@ -224,5 +224,7 @@ large step; if not, it is saved.
    (adn.30.8), and the core (adn.30.9, done) and perhaps the low RAM
    (adn.30.10) in what that frees. Since the trial: a late line shows the one above it; an image with no
    border above it begins between the frames, by the time the last gap took, or
-   its first lines would always be late; the trial's switches and the copy in
+   its first lines would always be late; before an image's first line the 386 is
+   held from 100 us after its fetching began (300 at first, longer than the 8
+   lines it begins ahead: one line late as Windows drew, adn.30.13); the trial's switches and the copy in
    SRAM are gone.

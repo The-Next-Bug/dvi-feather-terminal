@@ -46,8 +46,10 @@ typedef struct {
 	// one ended (gfx_vga_t's ended), and how long after it the next frame's
 	// first line was wanted, 0: not known yet.
 	uint32_t ended, ended_us, gap_us;
+	uint32_t seen, seen_us; // gfx_stage_short's: the image it saw last, since when
 	// Since the start; any core may read them.
 	volatile uint32_t late;   // lines not there in time
+	volatile uint32_t late_line; // the last of them, a guest line
 	volatile uint32_t missed; // the same, but as the mode changed under them
 	volatile uint32_t ready;  // slots ready now, all of them once the frame is whole
 	volatile uint32_t least;  // slots ready when a line was drawn, at least
@@ -64,5 +66,9 @@ void gfx_stage_line(gfx_stage_t *s, uint32_t *px, const uint32_t *prev, unsigned
 // Start what copy can be started, and the next image if it is time. Called
 // often, between lines too.
 void gfx_stage_pump(gfx_stage_t *s, uint32_t now_us);
+
+// Whether lines run short, so that what keeps the memory busy should stop until
+// there are more. After each of the two above.
+bool gfx_stage_short(gfx_stage_t *s, uint32_t now_us);
 
 #endif

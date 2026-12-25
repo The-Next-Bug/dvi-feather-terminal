@@ -248,6 +248,52 @@ static void test_late(void) {
 	CHECK(s.ready >= GFX_STAGE_SLOTS - 1u);
 }
 
+// The 386 keeps the memory busy: a copy ends only while it is held, which is
+// asked for soon enough for the first line too (bd adn.30.13).
+static void test_short(void) {
+	static const struct {
+		uint16_t w, h, blank, lines;
+	} outputs[] = {{800, 600, 28, 480}, {640, 480, 45, 480}, {640, 480, 45, 400}, {720, 400, 49, 400}};
+	for (unsigned i = 0; i < sizeof outputs / sizeof outputs[0]; ++i) {
+		begin(outputs[i].w, outputs[i].h, outputs[i].blank);
+		packed(outputs[i].lines, 4, 1, 0);
+		start();
+		CHECK_EQ(frame(2), 0);
+		CHECK_EQ(frame(2), 0);
+		unsigned bad = 0, held = 0;
+		for (unsigned l = 0; l < 3 * (blank_lines + out_h); ++l) {
+			const unsigned at = l % (blank_lines + out_h);
+			if (at >= blank_lines) {
+				bad += !line(at - blank_lines);
+			}
+			for (unsigned p = 0; p < 4; ++p) {
+				gfx_stage_pump(&s, now);
+				if (gfx_stage_short(&s, now)) {
+					finish();
+					++held;
+				}
+			}
+			now += LINE_US;
+		}
+		CHECK_EQ(bad, 0);
+		CHECK_EQ(s.late, 0);
+		CHECK(held > 0);
+		// And with a memory in time for it, never.
+		CHECK_EQ(frame(2), 0);
+		for (unsigned l = 0; l < blank_lines + out_h; ++l) {
+			if (l >= blank_lines) {
+				line(l - blank_lines);
+			}
+			for (unsigned p = 0; p < 2; ++p) {
+				gfx_stage_pump(&s, now);
+				CHECK(!gfx_stage_short(&s, now));
+				finish();
+			}
+			now += LINE_US;
+		}
+	}
+}
+
 // Late the first time a doubled line is drawn, there the second: drawn then.
 static void test_late_doubled(void) {
 	begin(800, 600, 28);
@@ -349,6 +395,7 @@ int main(void) {
 	RUN(test_text);
 	RUN(test_full_height);
 	RUN(test_late);
+	RUN(test_short);
 	RUN(test_late_doubled);
 	RUN(test_page);
 	RUN(test_mode);

@@ -9,6 +9,11 @@
 #define LEAD_US 250u
 #define FIRST_GAP_US 500u
 #define GAP_MAX_US 20000u // longer: the screen was blank, or a mode changed
+// Fewer lines ready are short: while they are drawn, and before the first one
+// once the ring had this long to fill. Well under LEAD_US and GFX_VGA_LEAD
+// lines' time (211 us at 800x600), or nothing saves the first line.
+#define SHORT_BELOW 6u
+#define SHORT_AFTER_US 100u
 
 void gfx_stage_start(gfx_stage_t *s, gfx_vga_t *g, bool (*busy)(void),
 	void (*fetch)(uint32_t *to, uint32_t from, unsigned n)) {
@@ -163,6 +168,7 @@ static const uint32_t *words_of(gfx_stage_t *s, unsigned y) {
 		++s->missed;
 	} else {
 		++s->late;
+		s->late_line = gy;
 		s->least = 0;
 	}
 	if (!there) {
@@ -203,4 +209,12 @@ void gfx_stage_pump(gfx_stage_t *s, uint32_t now_us) {
 		}
 	}
 	pump(s);
+}
+
+bool gfx_stage_short(gfx_stage_t *s, uint32_t now_us) {
+	if (s->frame != s->seen) {
+		s->seen = s->frame;
+		s->seen_us = now_us;
+	}
+	return s->ready < SHORT_BELOW && (s->last_line >= 0 || now_us - s->seen_us > SHORT_AFTER_US);
 }
