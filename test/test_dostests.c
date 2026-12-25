@@ -206,7 +206,31 @@ static void test_cga_comp(void) {
 
 #define FM_RATE 32000u
 static fm_t fm;
-static int16_t heard[26 * FM_RATE];
+static int16_t heard[32 * FM_RATE]; // test_fmtest runs for 30 s at most
+
+// When the player took each note of channel 0 (a voice's scale of 8, then its
+// chord) and each stroke of a drum (4 a drum), in ms of what was heard. How
+// long the BIOS's waits are depends on the compiler that built it.
+enum { VOICES = 5, SCALE = 8, NOTES = SCALE + 1, DRUMS = 5, STROKES = 4 };
+static unsigned note_at[VOICES * NOTES], notes, stroke_at[DRUMS * STROKES], strokes;
+
+// The writes the player took since its count was `from`, at ms.
+static void note_starts(uint32_t from, unsigned ms) {
+	for (; from != fm.tail; ++from) {
+		const uint16_t w = fm.queue[from % FM_QUEUE];
+		if (w >> 8 == 0xb0 && w & 0x20) { // key on
+			if (notes < VOICES * NOTES) {
+				note_at[notes] = ms;
+			}
+			++notes;
+		} else if (w >> 8 == 0xbd && w & 0x1f) {
+			if (strokes < DRUMS * STROKES) {
+				stroke_at[strokes] = ms;
+			}
+			++strokes;
+		}
+	}
+}
 
 // The loudness of ms from `at` ms on, and its pitch by the rises through 0.
 static double loudness(unsigned at, unsigned ms) {
@@ -241,8 +265,7 @@ static void test_fmtest(void) {
 	fm.out.tail = fm.out.head;
 	fm.lost = 0;
 	pc_press(KEY_ENTER);
-	// Each voice and drum by its name on the screen: when it began, in ms
-	// (the BIOS's waits are a little long).
+	// Each voice and drum by its name on the screen: when it was seen, in ms.
 	static const char *const names[] = {"plain sine", "bright", "bell", "organ", "strings", "bass drum", "snare",
 		"tom-tom", "cymbal", "hi-hat", "The end."};
 	enum { NAMES = sizeof names / sizeof names[0] };
@@ -254,7 +277,8 @@ static void test_fmtest(void) {
 		if (pc_halted()) {
 			pc_now_us += 250;
 		}
-		while (fm_play(&fm, (uint32_t)pc_now_us)) {
+		for (uint32_t from = fm.tail; fm_play(&fm, (uint32_t)pc_now_us); from = fm.tail) {
+			note_starts(from, begun ? (n + (fm.out.head - fm.out.tail)) / 32 : 0);
 		}
 		for (; fm.out.tail != fm.out.head; ++fm.out.tail) {
 			const int16_t v = fm.out.ring[fm.out.tail % SPEAKER_RING];
@@ -273,19 +297,24 @@ static void test_fmtest(void) {
 	CHECK_EQ(next, NAMES);
 	CHECK_EQ(fm.lost, 0);
 	CHECK(n > 23 * FM_RATE);
-	// The plain sine's scale: C4 to C5 and back.
-	static const double scale[] = {261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 440.0, 329.6};
-	for (unsigned i = 0; i < 8; ++i) {
-		// 250 ms each of the voice's 3600, as long as the BIOS's waits made them.
-		const double got = pitch(i * 250 * (at[1] - at[0]) / 3600 + 40, 140);
+	CHECK_EQ(notes, VOICES * NOTES);
+	CHECK_EQ(strokes, DRUMS * STROKES);
+	// The plain sine's scale: C4 to C5 and back, 200 ms a note.
+	static const double scale[SCALE] = {261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 440.0, 329.6};
+	for (unsigned i = 0; i < SCALE; ++i) {
+		const double got = pitch(note_at[i] + 40, 140);
+		if (fabs(got / scale[i] - 1) >= 0.02) {
+			fprintf(stderr, "  note %u at %u ms: %.1f Hz, not %.1f\n", i, note_at[i], got, scale[i]);
+		}
 		CHECK(fabs(got / scale[i] - 1) < 0.02);
 	}
-	for (unsigned voice = 0; voice < 5; ++voice) { // each one's chord, and quieter before the next
-		CHECK(loudness(at[voice] + 2200, 600) > 800);
+	for (unsigned voice = 0; voice < VOICES; ++voice) { // each one's chord, held for 900 ms
+		CHECK(loudness(note_at[voice * NOTES + SCALE] + 200, 600) > 800);
 	}
-	for (unsigned drum = 5; next == NAMES && drum < 10; ++drum) {
-		CHECK(at[drum + 1] - at[drum] > 1100 && at[drum + 1] - at[drum] < 1400);
-		CHECK(loudness(at[drum], 1100) > 50);
+	for (unsigned drum = 0; drum < DRUMS; ++drum) { // 300 ms a stroke, and the waits' excess
+		const unsigned *const at_ms = &stroke_at[drum * STROKES];
+		CHECK(at_ms[3] - at_ms[0] >= 890 && at_ms[3] - at_ms[0] < 1100);
+		CHECK(loudness(at_ms[0], 1100) > 50);
 	}
 	const char *file = getenv("FM_WAV"); // to listen to: 32 kHz, 16 bits, mono, no header
 	FILE *out = file ? fopen(file, "wb") : NULL;
