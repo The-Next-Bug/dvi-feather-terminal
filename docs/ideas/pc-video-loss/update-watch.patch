@@ -1,0 +1,198 @@
+diff --git a/apps/letni-pc/main.c b/apps/letni-pc/main.c
+index e7b0c63..52f88eb 100644
+--- a/apps/letni-pc/main.c
++++ b/apps/letni-pc/main.c
+@@ -182,6 +182,8 @@ static void sound_start(void) {
+ }
+ 
+ static void machine_start(void) {
++	extern void stage_guard_stacks(void);
++	stage_guard_stacks();
+ 	letnipc_start(clock_us, rtc_now);
+ 	show_machine();
+ 	running = true;
+@@ -299,7 +301,19 @@ int main(void) {
+ 	usbkbd_init(on_usb_key, NULL);
+ 	video_start(&screen);
+ 
++	uint32_t frames_seen = 0, frames_at = 0;
+ 	for (;;) {
++		extern volatile uint32_t hstx_dvi_frames;
++		extern void hstx_dvi_state(char *text, size_t n);
++		const uint32_t watch_now = to_ms_since_boot(get_absolute_time());
++		if (hstx_dvi_frames != frames_seen || !running) {
++			frames_seen = hstx_dvi_frames;
++			frames_at = watch_now;
++		} else if (watch_now - frames_at > 2000u) {
++			char state[56];
++			hstx_dvi_state(state, sizeof state);
++			panic("VS%lu %s", (unsigned long)video_stats().core1_stage, state);
++		}
+ 		usbkbd_poll();
+ 		system_poll();
+ 		if (crash_redraw_status()) {
+diff --git a/apps/letni-pc/stage.c b/apps/letni-pc/stage.c
+index 49a34ff..9292034 100644
+--- a/apps/letni-pc/stage.c
++++ b/apps/letni-pc/stage.c
+@@ -211,3 +211,13 @@ void stage_text(char *text, size_t n) {
+ 		(unsigned long)worst.missed, (unsigned long)h, (unsigned long)worst.held);
+ }
+ #endif
++
++// Temporary: core 0 may not write core 1's stack, nor use the last 512 bytes of its own.
++void stage_guard_stacks(void) {
++	mpu_hw->rnr = 6;
++	mpu_hw->rbar = 0x20080000u | 2u << M33_MPU_RBAR_AP_LSB | M33_MPU_RBAR_XN_BITS;
++	mpu_hw->rlar = (0x20080fffu & M33_MPU_RLAR_LIMIT_BITS) | M33_MPU_RLAR_EN_BITS;
++	__dsb();
++	__isb();
++	__asm volatile("msr msplim, %0" : : "r"(0x20081200u));
++}
+diff --git a/src/platform/fwupdate.c b/src/platform/fwupdate.c
+index 76cdba9..4dbc1aa 100644
+--- a/src/platform/fwupdate.c
++++ b/src/platform/fwupdate.c
+@@ -46,6 +46,34 @@ static uint32_t staged_len;
+ // Read path through, checking it; with stage, also write our blocks to the
+ // staging area (erased as the ascending addresses reach each sector) and
+ // verify it. NULL, or why not.
++extern volatile uint32_t hstx_dvi_frames;
++extern uint32_t irq_last[3];
++extern void hstx_dvi_state(char *text, size_t n);
++extern void crash_note(const char *text);
++static uint32_t watch_frames, watch_at;
++static bool watch_dead;
++// Temporary: the video while the flash is written, for the next start screen.
++static void watch_video(uint32_t done, bool last) {
++	const uint32_t now = time_us_32();
++	if (hstx_dvi_frames != watch_frames || !done) {
++		watch_frames = hstx_dvi_frames;
++		watch_at = now;
++		if (!done) {
++			watch_dead = false;
++		}
++	}
++	const bool dead = now - watch_at > 1000000u;
++	if (watch_dead || (!dead && !last)) {
++		return;
++	}
++	watch_dead = dead;
++	char state[64], text[128];
++	hstx_dvi_state(state, sizeof state);
++	snprintf(text, sizeof text, "%s %luK %s pc%05lx", dead ? "UPD DEAD" : "UPD OK", (unsigned long)(done >> 10), state,
++		(unsigned long)(irq_last[1] & 0xfffff));
++	crash_note(text);
++}
++
+ static const char *scan(const char *path, bool stage, fwupdate_progress_t progress, void *ctx,
+ 	uint32_t *size, uint32_t *len, firmware_id_t *id) {
+ 	// The running image must not reach the staging area (a big build).
+@@ -65,6 +93,7 @@ static const char *scan(const char *path, bool stage, fwupdate_progress_t progre
+ 	static uf2_check_t check; // not on the 2 KB stack
+ 	uf2_check_start(&check, UF2_FAMILY_RP2350_ARM_S, MAX_IMAGE);
+ 	uint32_t erased = 0, done = 0;
++	watch_video(0, false);
+ 	bool partial = false;
+ 	const char *why = NULL;
+ 	bool stop = false;
+@@ -89,6 +118,9 @@ static const char *scan(const char *path, bool stage, fwupdate_progress_t progre
+ 				nvflash_program(FWUPDATE_STAGING + offset, uf2_payload(block), UF2_PAYLOAD_SIZE);
+ 			}
+ 			done += UF2_BLOCK_SIZE;
++			if (stage) {
++				watch_video(done, false);
++			}
+ 			if (progress) {
+ 				progress(ctx, done, *size);
+ 			}
+@@ -100,6 +132,9 @@ static const char *scan(const char *path, bool stage, fwupdate_progress_t progre
+ 	}
+ 	f_close(&file);
+ 	scratch_release(buf);
++	if (stage) {
++		watch_video(done, true);
++	}
+ 	if (why) {
+ 		return why;
+ 	}
+diff --git a/src/system/crash.c b/src/system/crash.c
+index 79ab712..eab590d 100644
+--- a/src/system/crash.c
++++ b/src/system/crash.c
+@@ -138,6 +138,12 @@ static void __attribute__((used, noreturn)) hardfault_c(const uint32_t *frame) {
+ 		get_core_num(), (unsigned long)frame[6], (unsigned long)frame[5], (unsigned long)(frame[7] & 0x1ff),
+ 		(unsigned long)*(volatile uint32_t *)0xe000ed28);
+ 	if (get_core_num() != 0) {
++		extern unsigned stackwatch_used(void);
++		extern uint32_t irq_last[3];
++		snprintf(text, sizeof text, "%08lx %05lx sp%05lx u%u irq sp%05lx pc%05lx x%08lx", (unsigned long)frame[6],
++			(unsigned long)(frame[5] & 0xfffff), (unsigned long)((uintptr_t)(frame + 8) & 0xfffff), stackwatch_used(),
++			(unsigned long)((irq_last[0] + 32) & 0xfffff), (unsigned long)(irq_last[1] & 0xfffff),
++			(unsigned long)irq_last[2]);
+ 		keep_report(text); // core 0 still draws; the report shows at the next start
+ 		report_final = true;
+ 		while (true) {
+@@ -149,6 +155,8 @@ static void __attribute__((used, noreturn)) hardfault_c(const uint32_t *frame) {
+ 
+ void __attribute__((naked)) isr_hardfault(void) {
+ 	__asm volatile(
++		"movs r1, #0\n"
++		"msr msplim, r1\n"
+ 		"tst lr, #4\n"
+ 		"ite eq\n"
+ 		"mrseq r0, msp\n"
+@@ -233,3 +241,8 @@ const char *crash_init(void) {
+ 	eppb_hw->nmi_mask[0] |= 1u << irq;
+ 	return kept ? previous : NULL;
+ }
++
++// Temporary: kept as a crash report is, if none is.
++void crash_note(const char *text) {
++	keep_report(text);
++}
+diff --git a/src/video/hstx_dvi.c b/src/video/hstx_dvi.c
+index 280d522..043beca 100644
+--- a/src/video/hstx_dvi.c
++++ b/src/video/hstx_dvi.c
+@@ -4,6 +4,8 @@
+ 
+ #include "hstx_dvi.h"
+ 
++#include <stdio.h>
++
+ #include "board.h"
+ 
+ #include "pico/stdlib.h"
+@@ -113,7 +115,19 @@ static void build_lists(const hstx_timing_t *t) {
+ 
+ // Reload the channel that just finished with what follows the one now
+ // running. A frame is front porch, vsync, back porch, then active lines.
+-static void __not_in_flash_func(dma_irq)(void) {
++uint32_t irq_last[3]; // temporary: the frame's address, and the PC and xPSR it holds
++static void __attribute__((used)) __not_in_flash_func(dma_irq_c)(void);
++static void __attribute__((naked)) __not_in_flash_func(dma_irq)(void) {
++	__asm volatile(
++		"mov r0, sp\n"
++		"ldr r1, =irq_last\n"
++		"ldr r2, [r0, #24]\n"
++		"ldr r3, [r0, #28]\n"
++		"stmia r1, {r0, r2, r3}\n"
++		"b.w dma_irq_c\n"
++		".ltorg\n");
++}
++static void __not_in_flash_func(dma_irq_c)(void) {
+ 	uint ch = dma_ch[next_ch];
+ 	dma_hw->intr = 1u << ch;
+ 	next_ch ^= 1;
+@@ -354,3 +368,10 @@ uint32_t hstx_dvi_frame_us(void) {
+ 		(t->v_front + t->v_sync + t->v_back + t->v_active);
+ 	return (uint32_t)(pixels * 10000ull / t->pll_khz); // PLL_SYS is 10 x the pixel clock
+ }
++
++void hstx_dvi_state(char *text, size_t n) {
++	const dma_channel_hw_t *a = &dma_hw->ch[dma_ch[0]], *b = &dma_hw->ch[dma_ch[1]];
++	snprintf(text, n, "l%u n%u %08lx/%lx %08lx/%lx i%lx f%lx", line, next_ch, (unsigned long)a->al1_ctrl,
++		(unsigned long)a->transfer_count, (unsigned long)b->al1_ctrl, (unsigned long)b->transfer_count,
++		(unsigned long)dma_hw->intr, (unsigned long)hstx_fifo_hw->stat);
++}
