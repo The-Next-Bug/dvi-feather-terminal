@@ -10,11 +10,15 @@
 
 The fix: the lists are 14 and 15 words, their last part in 5 repeats, so their end waits for the sync pulse: 2.2 to 5.1 us, by calculation. Every program has it.
 
-## 2. At the command line: core 1's stack pointer (suspected)
-The faults of 2026-12-25 were no bad copy: two different builds had the same one. `core1_main` runs with sp 20080fd0; `compose()` came back with 20080fe0, 16 bytes too high, so its return address was a saved register, d0000000. 16 bytes are 4 registers: as if `pop {r3-r9, pc}`, interrupted after 4, began again rather than went on. No published erratum found; the 384 MHz clock is far over the chip's rating, so a marginal core is possible too.
+## 2. At the command line: core 1's stack pointer
+User's board, 2026-12-28, `testA` after 39 s: `CORE 1 FAULT pc d0000000 lr 2003a409 sp 80fe0 psr 88000000 cfsr 1 late 0/0`. `testB` (ACTLR.DISMCYCINT on core 1) the same, sooner. So it is a fault of core 1 (the boot crash of 2026-12-25 too: no bad ssh copy), the DMA is on time, and an interrupted `pop {r3-r9, pc}` begun again is not it.
+
+- `core1_main` runs with sp 20080fd0. `compose()` came back with 20080fe0, 16 too high, so its return address was `core1_main`'s saved r4, d0000000. The same 16 in every build.
+- lr is after `stage_line`'s last call (`gfx_stage_short`): `stage_line` had returned. The pushes and pops in `stage_line`, `gfx_stage_line` and `compose` balance.
+- Either `stage_line`'s `pop {r4-r6, pc}` (16 bytes) moved sp twice, or `compose`'s push of 8 registers moved it by 16, not 32. The stack tells: `stage_line`'s saved lr is at 20080fac in the first case, at 20080fbc in the second.
 
 ## The test (images in `build/`, not in git)
-- `build/testA`: f789057 that reports. `build/testB`: the same, and core 1 sets ACTLR.DISMCYCINT (no interrupt inside a push or pop of many registers). Both install updates as usual; the start screen's title says which one runs.
-- A fault of core 1, 3 s without a frame, or a late blanking reload restarts the board, and the start screen shows the report until a key. Scroll Lock does the same by hand, for a dark screen that nothing noticed.
-- `CORE 1 FAULT` with A and none with B: suspicion 2 holds. `LATE BLANK`: the first fix is not enough. `SCROLL LOCK` with f60 or so and late 0: the signal goes on, look at the monitor and the HSTX.
-- `self-report.patch`: testB's changes, on f789057. Never commit it applied.
+- `build/testC`: as `testA`, and the start screen shows r4-r11 and the 64 words under the fault's frame, copied before the handler overwrites them (in USBLOG.TXT too, if the USB log is on).
+- `build/testD`: `testC` at 336 MHz in place of 384, the same code at the same addresses.
+- C faults and D does not, in a much longer run: a CPU too fast for this board, or a race that the speed hides; not told apart by this alone. D faults too: the stack words show where to look.
+- `self-report.patch`: `testC`'s changes, on f789057 (`testD`: `BOARD_SYS_KHZ 336000` in `boards/frankless.h`). Never commit it applied.
