@@ -34,5 +34,15 @@ Not worth it now: assembly by hand (after 1 to 4, for what is left).
 ## What only the board can tell
 How the waits divide: DWT's counters (cycles, and if the RP2350's M33 has them, the extra cycles of loads and branches) over a BENCH run, with the video on and off. If core 1's share is large, the core's state, TLB and stack in another bank than its code come before item 3.
 
+### The measuring build
+`TARGET=frankless BUILD_DIR=build/pc-cycles PROGRAMS=letni-pc CMAKE_ARGS=-DLETNIPC_CYCLE_STATS=1 scripts/build.sh` (`apps/letni-pc/cycles.h`). Without the option the 386's code is at the same addresses as before. BENCH runs with the picture on and off, two seconds each in turn, so its ticks are not a speed; after it a table has a row for each phase and picture:
+
+- `158.2/i`: cycles a guest instruction, whole slices, interrupts included.
+- `our`, `cpi`, `lsu`, `fold`: our instructions for one of the guest's, and the extra cycles: long instructions and waits for code; loads and stores; instructions that took none. From samples of one and two guest instructions, so REPs longer than 2000 cycles are left out. `no profiling counters`: the chip has only the cycle counter (the last row's DWT_CTRL, bit 24).
+- `lo`, `hi`: the SRAM's lower half (the core's code) and upper (its state, the TLB, the video's lines): accesses to one bank in 100 cycles, and how many in 100 of those met another's.
+- The last row times known instructions: a plain one, a load of the address just loaded, a taken branch.
+
+Off, core 1 sleeps between lines; the signal's DMA goes on.
+
 ## Order
 A build that reports the counters; then 1 with 3 (the same code), 2, 4, each measured on the board alone; adn.15 and 5 after them.

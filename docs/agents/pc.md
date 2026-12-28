@@ -36,6 +36,8 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   address is taken. A line that is late shows the one above it, and counts in
   `late`. With few ready core 1 rings a doorbell and core 0 holds the 386.
   `CMAKE_ARGS=-DLETNIPC_STAGE_STATS=1` has the ring's figures on the status line.
+  `-DLETNIPC_CYCLE_STATS=1` has core 0's cycles there and a table after BENCH
+  (`apps/letni-pc/cycles.h`; bd adn.30.14).
   Around a write to the flash the fetching stops (`nvflash_set_quiet`).
 - **Under set-up the guest stands still and its picture is off** altogether
   (`machine_cover`, `machine_uncover` in `main.c`): flash may be written then.

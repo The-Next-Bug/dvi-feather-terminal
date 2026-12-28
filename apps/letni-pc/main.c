@@ -20,6 +20,9 @@
 #include "bios_widgets.h"
 #include "board.h"
 #include "crash.h"
+#if LETNIPC_CYCLE_STATS
+#include "cycles.h"
+#endif
 #include "diskcard.h"
 #include "dvt_macros.h"
 #include "extram.h"
@@ -64,7 +67,11 @@ static bool status_wanted(void) {
 }
 
 static void show_text_rows(void) {
-	video_set_text_rows(status_wanted() ? ROWS_STATUS : 0);
+	uint32_t rows = status_wanted() ? ROWS_STATUS : 0;
+#if LETNIPC_CYCLE_STATS
+	rows |= cycles_table_rows();
+#endif
+	video_set_text_rows(rows);
 }
 
 // Under set-up the last row is text even with the status line hidden: blank.
@@ -111,7 +118,13 @@ static void draw_status(uint32_t now) {
 	status_last = now;
 	status_instructions = n;
 	char text[COLS + 1];
-#if LETNIPC_STAGE_STATS
+#if LETNIPC_CYCLE_STATS
+	static char cycles[COLS + 20];
+	status_at = now + 2000; // steadier
+	cycles_text(cycles, sizeof cycles);
+	(void)pct;
+	snprintf(text, sizeof text, " %u.%02u %.60s late %lu", kips / 1000, kips % 1000 / 10, cycles, late_lines(&st));
+#elif LETNIPC_STAGE_STATS
 	char ring[COLS];
 	stage_text(ring, sizeof ring);
 	snprintf(text, sizeof text, " %u.%02u %s  %u%% late %lu", kips / 1000, kips % 1000 / 10, ring, pct,
@@ -150,6 +163,38 @@ static void show_machine(void) {
 	status_at = 0;
 }
 
+#if LETNIPC_CYCLE_STATS
+// BENCH's phases with the picture and without, and its table (cycles.h).
+static void cycles_poll(uint32_t now) {
+	static bool off;
+	static uint32_t rows;
+	const bool wanted = cycles_picture_off(now);
+	if (covered) {
+		off = false; // machine_uncover shows the picture
+		return;
+	}
+	if (wanted != off) {
+		off = wanted;
+		if (off) {
+			static video_guest_t none;
+			none = (video_guest_t){.line = cycles_no_line, .ctx = guest.ctx};
+			video_set_guest(&none);
+			stage_off();
+		} else {
+			stage_on(guest.ctx);
+			video_set_guest(&guest);
+		}
+	}
+	if (cycles_table_rows() != rows) {
+		rows = cycles_table_rows();
+		if (rows) {
+			cycles_table(&screen);
+		}
+		show_text_rows();
+	}
+}
+#endif
+
 #if BOARD_AUDIO_I2S
 static fm_t fm;
 
@@ -159,6 +204,11 @@ static fm_t fm;
 // plays, a sample at a time (bd adn.6.2; with LETNIPC_FM_CORE1=0 it does in
 // the main loop).
 static void __not_in_flash_func(core1_idle)(void) {
+#if LETNIPC_CYCLE_STATS
+	if (cycles_no_idle()) {
+		return;
+	}
+#endif
 #if BOARD_AUDIO_I2S
 	if (LETNIPC_FM_CORE1) {
 		fm_play(&fm, timer_hw->timerawl);
@@ -204,12 +254,21 @@ static void machine_uncover(void) {
 		return;
 	}
 	covered = false;
+#if LETNIPC_CYCLE_STATS
+	if (cycles_table_rows()) {
+		cycles_table(&screen); // set-up wrote over it
+	}
+#endif
 	show_machine();
 }
 
 static shell_config_t shell = {
 	.screen = &screen,
+#if LETNIPC_CYCLE_STATS
+	.title = "letni-pc CYCLES (measuring): a PC on " DVT_BOARD,
+#else
 	.title = "letni-pc: a PC on " DVT_BOARD,
+#endif
 	.starts_now = "Any other key starts the machine now.",
 	.countdown = "The machine starts in %u s.",
 	.guest_key = letnipc_key,
@@ -284,6 +343,9 @@ int main(void) {
 	take_memory();
 	drives_init(&letnipc_disks);
 	sound_start();
+#if LETNIPC_CYCLE_STATS
+	cycles_init();
+#endif
 	video_set_idle(core1_idle);
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
@@ -310,6 +372,11 @@ int main(void) {
 		if (mode == SHELL_GUEST) {
 			letnipc_run(10000);
 		}
+#if LETNIPC_CYCLE_STATS
+		if (running) {
+			cycles_poll(to_ms_since_boot(get_absolute_time()));
+		}
+#endif
 #if BOARD_AUDIO_I2S
 		while (!LETNIPC_FM_CORE1 && fm_play(&fm, time_us_32())) {
 		}
