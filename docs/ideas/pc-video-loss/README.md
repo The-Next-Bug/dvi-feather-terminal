@@ -33,10 +33,14 @@ r4-11 00019c2d 2004c844 2003bc43 5eebedc4 20046900 7fe4f900 00000000 2003d180
 - User's board, 2026-12-28: `testG` (`testE` with core 1's interrupts off from before the call until after the push) faults the same after 22 s: `stage_line`'s return address (2003b959) again at 80fbc, `compose`'s (2003bc45) again in its right place, line 123. So no interrupt inside the push is needed. One taken as they come back on, just after it, is not excluded.
 - No interrupt either between the push and the fault's cause in `testG`'s photo, so `dma_irq` is not entered again there: 80fac still has 400b0000, which `gfx_stage_pump` pushed before `compose` began; an exception's frame would have replaced it.
 - The user, 2026-12-28: a further run crashes the same way ("testE"; whether `testF`, or `testE` on another board, is to be asked), and doubts the speed.
-- Suspected now: `compose`'s first instruction changed in SRAM. e92d 43f8 pushes 8 registers; with its low byte 80 in place of f8 it pushes r7, r8, r9 and lr: sp 16 down, those in their right place, as both photos have it. A stray write of a byte, then, by either core or a DMA channel. Not shown.
+- Suspected then: `compose`'s first instruction changed in SRAM (e92d 4380 in place of e92d 43f8 gives exactly this). Disproved by `testH`:
+- User's board, 2026-12-28: `testH` (`testE` with the code read-only by the MPU on both cores, and compared with flash at the fault) faults the same after 12 s, line 375: `stage_line`'s return address (2003bb37) at 80fbc, `compose`'s (2003be23) in its right place. No write trapped, and `code 0 bad`: the code in SRAM is whole.
+- So the instruction in SRAM is right, and core 1 does not do what it says. Left: the core (or its fetch) has no margin at this clock and voltage, in this layout; or a fault of the chip's design that no list we found names. Neither shown. The bad fetch, if it is one, leaves no trace in SRAM.
 
 ## The test (images in `build/`, not in git)
-- `build/testH`: `testE`, and once the PC starts the MPU makes the code in SRAM read-only for both cores: a stray write faults at the instruction that does it (`HARD FAULT core 0 pc ... cfsr 82 at <address>`, or core 1's line with `at`). At a fault of core 1 its handler compares the code in SRAM with its source in flash: two more rows, `code N bad`, then address and word found. The MPU does not see DMA: that shows only there.
-- `build/testI`: `testH` at 1.35 V in place of 1.30 (the user's wish), every symbol at the same address.
-- H: a fault with cfsr 82: the culprit's pc. `code 1 bad` or more at `compose`: a DMA channel wrote it. `code 0 bad` and the old fault: the code is whole, and the core did not do what it says; then `testI` and `testF` matter.
-- `self-report.patch`: `testH`'s changes, on f789057 (`testI`: VREG_VOLTAGE_1_35 in `hstx_dvi.c`). Never commit it applied.
+All with `testH`'s addresses and report but `testF` (`testE`'s).
+- `build/testJ`: 288 MHz, 1.30 V: far more margin than `testF`'s 336. Lines take a third longer: core 1's load, 51% at the command line, becomes some 70%, and set-up's 75% some 100%, so set-up's picture may flicker.
+- `build/testI`: 384 MHz, 1.35 V (the user's wish).
+- `build/testF`: 336 MHz, 1.30 V. Whether the user has run it is not clear.
+- J faults: hardly the margin; the remedy is another code sequence at `compose`'s call. J holds and I too: the margin. J holds and I faults: the clock matters, but 0.05 V does not help; or J's slower timing hides it.
+- `self-report.patch`: `testH`'s changes, on f789057 (`testI`: VREG_VOLTAGE_1_35 in `hstx_dvi.c`; `testJ`: `BOARD_SYS_KHZ 288000` in `boards/frankless.h`). Never commit it applied.
