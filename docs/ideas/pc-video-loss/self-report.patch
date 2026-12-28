@@ -1,5 +1,5 @@
 diff --git a/apps/letni-pc/main.c b/apps/letni-pc/main.c
-index e7b0c63..56148e9 100644
+index e7b0c63..d58bd88 100644
 --- a/apps/letni-pc/main.c
 +++ b/apps/letni-pc/main.c
 @@ -209,7 +209,7 @@ static void machine_uncover(void) {
@@ -7,7 +7,7 @@ index e7b0c63..56148e9 100644
  static shell_config_t shell = {
  	.screen = &screen,
 -	.title = "letni-pc: a PC on " DVT_BOARD,
-+	.title = "TEST C (384 MHz). Video lost: wait 10 s for a restart, else Scroll Lock",
++	.title = "TEST E (384 MHz). Video lost: wait 10 s for a restart, else Scroll Lock",
  	.starts_now = "Any other key starts the machine now.",
  	.countdown = "The machine starts in %u s.",
  	.guest_key = letnipc_key,
@@ -36,7 +36,7 @@ index 76cdba9..e9b45fa 100644
  	audio_silence();
  	// Nor an NMI (src/system/crash.c's hang check routes a timer to core 0's):
 diff --git a/src/system/crash.c b/src/system/crash.c
-index 79ab712..2a09a5a 100644
+index 79ab712..a63fda1 100644
 --- a/src/system/crash.c
 +++ b/src/system/crash.c
 @@ -22,7 +22,10 @@
@@ -50,7 +50,7 @@ index 79ab712..2a09a5a 100644
  #include "hardware/structs/usb.h"
  #include "hardware/timer.h"
  #include "hardware/watchdog.h"
-@@ -78,6 +81,78 @@ static void keep_report(const char *text) {
+@@ -78,6 +81,79 @@ static void keep_report(const char *text) {
  	last.magic = REPORT_MAGIC;
  }
  
@@ -80,6 +80,7 @@ index 79ab712..2a09a5a 100644
 +typedef struct {
 +	uint32_t regs[8], words[DUMP_WORDS];
 +	uint32_t magic, at;
++	uint32_t pad[2]; // all the code after it as testA's, in its 16 bytes
 +} test_dump_t;
 +test_dump_t __uninitialized_ram(test_dump);
 +#define DUMP_MAGIC 0x44554d50u
@@ -129,7 +130,7 @@ index 79ab712..2a09a5a 100644
  // On the display row, whatever core 0 was doing (it may never come back).
  static void show(const char *text) {
  	screen_t *screen = display.screen;
-@@ -138,6 +213,14 @@ static void __attribute__((used, noreturn)) hardfault_c(const uint32_t *frame) {
+@@ -138,6 +214,14 @@ static void __attribute__((used, noreturn)) hardfault_c(const uint32_t *frame) {
  		get_core_num(), (unsigned long)frame[6], (unsigned long)frame[5], (unsigned long)(frame[7] & 0x1ff),
  		(unsigned long)*(volatile uint32_t *)0xe000ed28);
  	if (get_core_num() != 0) {
@@ -144,7 +145,7 @@ index 79ab712..2a09a5a 100644
  		keep_report(text); // core 0 still draws; the report shows at the next start
  		report_final = true;
  		while (true) {
-@@ -153,7 +236,15 @@ void __attribute__((naked)) isr_hardfault(void) {
+@@ -153,7 +237,15 @@ void __attribute__((naked)) isr_hardfault(void) {
  		"ite eq\n"
  		"mrseq r0, msp\n"
  		"mrsne r0, psp\n"
@@ -161,7 +162,7 @@ index 79ab712..2a09a5a 100644
  }
  
  static void __attribute__((used)) tick_c(const uint32_t *frame) {
-@@ -162,6 +253,7 @@ static void __attribute__((used)) tick_c(const uint32_t *frame) {
+@@ -162,6 +254,7 @@ static void __attribute__((used)) tick_c(const uint32_t *frame) {
  	if (nvflash_busy || rebooting) {
  		return; // XIP is off: drawing may read flash (and the flash work is no hang); a report is up
  	}
@@ -169,7 +170,7 @@ index 79ab712..2a09a5a 100644
  	uint32_t beat = heartbeat;
  	if (beat != seen_beat) {
  		seen_beat = beat;
-@@ -218,11 +310,18 @@ const char *crash_init(void) {
+@@ -218,11 +311,18 @@ const char *crash_init(void) {
  	bool kept = last.magic == REPORT_MAGIC && memchr(last.text, '\0', sizeof last.text) &&
  		last.check == text_check(last.text);
  	last.magic = 0;

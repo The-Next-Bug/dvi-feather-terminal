@@ -17,8 +17,12 @@ User's board, 2026-12-28, `testA` after 39 s: `CORE 1 FAULT pc d0000000 lr 2003a
 - lr is after `stage_line`'s last call (`gfx_stage_short`): `stage_line` had returned. The pushes and pops in `stage_line`, `gfx_stage_line` and `compose` balance.
 - Either `stage_line`'s `pop {r4-r6, pc}` (16 bytes) moved sp twice, or `compose`'s push of 8 registers moved it by 16, not 32. The stack tells: `stage_line`'s saved lr is at 20080fac in the first case, at 20080fbc in the second.
 
+- User's board, 2026-12-28: `testC` (`testA` with the stack's words in its report) does not fault. The user has seen no such loss with the other firmwares (384 MHz too).
+- What differs is where the code is. In every image that faulted (`testA`, `testB`, `tnew`, `video-watch`) `stage_line`, `compose` and `dma_irq` have the same place in their 16 bytes; in `testC` and `boot-c0`, which did not, another. The SRAM's banks go by address bits 2 and 3, so the place decides which bank each fetch waits for. A few images only: a lead, no proof.
+- So an image that does not fault may just have a lucky layout, and `testD` (`testC` at 336 MHz) says nothing.
+
 ## The test (images in `build/`, not in git)
-- `build/testC`: as `testA`, and the start screen shows r4-r11 and the 64 words under the fault's frame, copied before the handler overwrites them (in USBLOG.TXT too, if the USB log is on).
-- `build/testD`: `testC` at 336 MHz in place of 384, the same code at the same addresses.
-- C faults and D does not, in a much longer run: a CPU too fast for this board, or a race that the speed hides; not told apart by this alone. D faults too: the stack words show where to look.
-- `self-report.patch`: `testC`'s changes, on f789057 (`testD`: `BOARD_SYS_KHZ 336000` in `boards/frankless.h`). Never commit it applied.
+- `build/testE`: `testC` with all its code moved by 8 bytes, as `testA`'s within 16 (checked: all but the crash report's own functions). It should fault, and its start screen then shows r4-r11 and the 64 words under the fault's frame (in USBLOG.TXT too, if the USB log is on).
+- `build/testF`: `testE` at 336 MHz in place of 384, every symbol at the same address.
+- E faults, F does not in a much longer run: speed matters; a CPU too fast for this board, or a race that the speed hides. Both fault: the stack words show where to look. E does not fault: the layout within 16 bytes is not what decides.
+- `self-report.patch`: `testE`'s changes, on f789057 (`testF`: `BOARD_SYS_KHZ 336000` in `boards/frankless.h`). Never commit it applied.
