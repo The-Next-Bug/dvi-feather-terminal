@@ -1,0 +1,193 @@
+diff --git a/apps/letni-pc/main.c b/apps/letni-pc/main.c
+index e7b0c63..3960ed9 100644
+--- a/apps/letni-pc/main.c
++++ b/apps/letni-pc/main.c
+@@ -209,7 +209,7 @@ static void machine_uncover(void) {
+ 
+ static shell_config_t shell = {
+ 	.screen = &screen,
+-	.title = "letni-pc: a PC on " DVT_BOARD,
++	.title = "TEST B: letni-pc. Video lost: wait 10 s for a restart, else press Scroll Lock",
+ 	.starts_now = "Any other key starts the machine now.",
+ 	.countdown = "The machine starts in %u s.",
+ 	.guest_key = letnipc_key,
+@@ -242,6 +242,10 @@ static system_bios_t bios_program = {
+ 
+ // A key while the screen is blanked only wakes it.
+ static void on_usb_key(void *ctx, const key_event_t *ev) {
++	extern void test_report(const char *what);
++	if (ev->down && ev->usage == 0x47) { // temporary: Scroll Lock
++		test_report("SCROLL LOCK");
++	}
+ 	if (!ev->down || !system_wake()) {
+ 		shell_usb_key(ctx, ev);
+ 	}
+diff --git a/src/platform/fwupdate.c b/src/platform/fwupdate.c
+index 76cdba9..e9b45fa 100644
+--- a/src/platform/fwupdate.c
++++ b/src/platform/fwupdate.c
+@@ -181,6 +181,8 @@ void fwupdate_commit(void) {
+ 	if (!sector) {
+ 		return;
+ 	}
++	extern volatile bool test_no_reset;
++	test_no_reset = true; // temporary: core 1 may not reset the board in the copy
+ 	(void)save_and_disable_interrupts(); // for good: the board restarts
+ 	audio_silence();
+ 	// Nor an NMI (src/system/crash.c's hang check routes a timer to core 0's):
+diff --git a/src/system/crash.c b/src/system/crash.c
+index 79ab712..4d6aeab 100644
+--- a/src/system/crash.c
++++ b/src/system/crash.c
+@@ -22,7 +22,10 @@
+ #include <string.h>
+ 
+ #include "hardware/irq.h"
++#include "hardware/structs/hstx_ctrl.h"
++#include "hardware/structs/hstx_fifo.h"
+ #include "hardware/structs/m33_eppb.h"
++#include "hardware/structs/psm.h"
+ #include "hardware/structs/usb.h"
+ #include "hardware/timer.h"
+ #include "hardware/watchdog.h"
+@@ -78,6 +81,54 @@ static void keep_report(const char *text) {
+ 	last.magic = REPORT_MAGIC;
+ }
+ 
++// ---- temporary (bd adn.30.13): what killed the video, then a restart
++extern volatile uint32_t hstx_dvi_frames, late_blank, late_active;
++volatile bool test_no_reset;
++
++// Registers only: core 1 may not run the SDK's from flash.
++static void __attribute__((noreturn)) __not_in_flash_func(test_reset)(void) {
++	report_final = true;
++	while (nvflash_busy || test_no_reset) {
++		tight_loop_contents();
++	}
++	hw_clear_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_ENABLE_BITS);
++	watchdog_hw->scratch[4] = 0;
++	hw_set_bits(&psm_hw->wdsel, PSM_WDSEL_BITS & ~(PSM_WDSEL_ROSC_BITS | PSM_WDSEL_XOSC_BITS));
++	hw_set_bits(&watchdog_hw->ctrl, WATCHDOG_CTRL_TRIGGER_BITS);
++	while (true) {
++		tight_loop_contents();
++	}
++}
++
++static uint32_t test_frames, test_fps, test_still, test_ticks;
++
++void test_report(const char *what) {
++	char text[SCREEN_MAX_COLS + 1];
++	snprintf(text, sizeof text, "%s %lus f%lu late %lu/%lu csr %08lx fifo %lx core1 %lu", what,
++		(unsigned long)(time_us_32() / 1000000u), (unsigned long)test_fps, (unsigned long)late_blank,
++		(unsigned long)late_active, (unsigned long)hstx_ctrl_hw->csr, (unsigned long)hstx_fifo_hw->stat,
++		(unsigned long)video_stats().core1_stage);
++	keep_report(text);
++	test_reset();
++}
++
++// Every 250 ms, core 0's NMI.
++static void test_tick(void) {
++	const uint32_t frames = hstx_dvi_frames;
++	if (frames != test_frames || !(hstx_ctrl_hw->csr & HSTX_CTRL_CSR_EN_BITS)) {
++		test_still = 0;
++	} else if (++test_still >= 12) {
++		test_report("FRAMES STOPPED");
++	}
++	test_fps = (frames - test_frames) * 4;
++	test_frames = frames;
++	if (late_blank) {
++		if (++test_ticks >= 8) { // 2 s for more
++			test_report("LATE BLANK");
++		}
++	}
++}
++
+ // On the display row, whatever core 0 was doing (it may never come back).
+ static void show(const char *text) {
+ 	screen_t *screen = display.screen;
+@@ -138,6 +189,12 @@ static void __attribute__((used, noreturn)) hardfault_c(const uint32_t *frame) {
+ 		get_core_num(), (unsigned long)frame[6], (unsigned long)frame[5], (unsigned long)(frame[7] & 0x1ff),
+ 		(unsigned long)*(volatile uint32_t *)0xe000ed28);
+ 	if (get_core_num() != 0) {
++		snprintf(text, sizeof text, "CORE 1 FAULT %lus pc %08lx lr %08lx sp %05lx psr %08lx cfsr %lx late %lu/%lu",
++			(unsigned long)(time_us_32() / 1000000u), (unsigned long)frame[6], (unsigned long)frame[5],
++			(unsigned long)((uintptr_t)(frame + 8) & 0xfffff), (unsigned long)frame[7],
++			(unsigned long)*(volatile uint32_t *)0xe000ed28, (unsigned long)late_blank, (unsigned long)late_active);
++		keep_report(text);
++		test_reset();
+ 		keep_report(text); // core 0 still draws; the report shows at the next start
+ 		report_final = true;
+ 		while (true) {
+@@ -162,6 +219,7 @@ static void __attribute__((used)) tick_c(const uint32_t *frame) {
+ 	if (nvflash_busy || rebooting) {
+ 		return; // XIP is off: drawing may read flash (and the flash work is no hang); a report is up
+ 	}
++	test_tick();
+ 	uint32_t beat = heartbeat;
+ 	if (beat != seen_beat) {
+ 		seen_beat = beat;
+diff --git a/src/ui/shell.c b/src/ui/shell.c
+index 065d739..ae8ffdb 100644
+--- a/src/ui/shell.c
++++ b/src/ui/shell.c
+@@ -294,6 +294,9 @@ static void start_open(void) {
+ 	if (cfg->previous_crash) {
+ 		screen_puts(s, 0, SHELL_START_CRASH_ROW, "The last run ended with:", PALETTE_TEXT, PALETTE_BACKGROUND);
+ 		screen_puts(s, 0, SHELL_START_CRASH_ROW + 1, cfg->previous_crash, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
++		if (strlen(cfg->previous_crash) > COLS) {
++			screen_puts(s, 0, SHELL_START_CRASH_ROW + 2, cfg->previous_crash + COLS, PALETTE_BOLD_TEXT, PALETTE_BACKGROUND);
++		}
+ 	}
+ 	start_deadline = plat->now() + SHELL_START_MS;
+ 	start_shown = ~0u;
+@@ -596,6 +599,9 @@ static void start_service(bios_key_t key, uint8_t c) {
+ 		return;
+ 	}
+ 	uint32_t now = plat->now();
++	if (cfg->previous_crash && key == BIOS_KEY_NONE) { // temporary: the report stays until a key
++		start_deadline = now + SHELL_START_MS;
++	}
+ 	if (key != BIOS_KEY_NONE || (int32_t)(now - start_deadline) >= 0) {
+ 		guest_open(true);
+ 		return;
+diff --git a/src/video/hstx_dvi.c b/src/video/hstx_dvi.c
+index bc1124d..cd6dc9f 100644
+--- a/src/video/hstx_dvi.c
++++ b/src/video/hstx_dvi.c
+@@ -75,6 +75,7 @@ static uint16_t tmds_ctrl[4] = { 0x354, 0x0ab, 0x154, 0x2ab };
+ #define PIECES 5
+ #define BLANK_WORDS (4 + 2 * PIECES)
+ #define ACTIVE_WORDS (BLANK_WORDS + 1)
++volatile uint32_t late_blank, late_active; // temporary: reloads after the other channel's end
+ static uint32_t blank_list[2][BLANK_WORDS]; // [in the vsync pulse]
+ static uint32_t active_list[ACTIVE_WORDS];
+ 
+@@ -144,6 +145,13 @@ static void __not_in_flash_func(dma_irq)(void) {
+ 		c->transfer_count = pixel_words;
+ 		pixels_next = false;
+ 	}
++	if (!(dma_hw->ch[dma_ch[next_ch]].al1_ctrl & DMA_CH0_CTRL_TRIG_BUSY_BITS)) {
++		if (line < v_active_start) {
++			++late_blank;
++		} else {
++			++late_active;
++		}
++	}
+ 	if (++line == v_total) {
+ 		line = 0;
+ 	}
+diff --git a/src/video/video.c b/src/video/video.c
+index 76fedc4..23cb5c2 100644
+--- a/src/video/video.c
++++ b/src/video/video.c
+@@ -247,6 +247,10 @@ void video_set_idle(void (*fn)(void)) {
+ 
+ static void __not_in_flash_func(core1_main)(void) {
+ 	diag_core1_stage = 1;
++	// Temporary: ACTLR.DISMCYCINT, no interrupt inside a push or pop of many.
++	*(volatile uint32_t *)0xe000e008 |= 1u;
++	__dsb();
++	__isb();
+ 	// Free-running 24-bit down-counter at the core clock (core 1's own
+ 	// SysTick), timing every compose: two register reads a line.
+ 	systick_hw->rvr = 0xffffff;
