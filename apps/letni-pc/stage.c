@@ -207,7 +207,6 @@ void stage_text(char *text, size_t n) {
 	const uint32_t h = since(held_us, &held, &worst.held);
 	snprintf(text, n, "ring %lu/%lu late %lu/%lu at %lu miss %lu/%lu hold %lu/%lu", (unsigned long)least,
 		(unsigned long)worst.ring, (unsigned long)l, (unsigned long)worst.late, (unsigned long)stage.late_line,
-		(unsigned long)m,
-		(unsigned long)worst.missed, (unsigned long)h, (unsigned long)worst.held);
+		(unsigned long)m, (unsigned long)worst.missed, (unsigned long)h, (unsigned long)worst.held);
 }
 #endif

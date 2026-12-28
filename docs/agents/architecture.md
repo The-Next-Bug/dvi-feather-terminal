@@ -96,13 +96,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
   renders everything again.
 - Clocks: clk_sys 384 MHz from PLL_USB (`BOARD_SYS_KHZ`, multiple of 48
   MHz; the Feathers too since 2026-12-22, after 336: two hard-faulted at
-  random at 400 MHz) at
-  1.30 V; PLL_SYS 440/400 MHz feeds only clk_hstx (5 x the pixel clock).
-  The user prefers lower clocks over raising the voltage past 1.30 V, but
-  took 1.35 V for the PSRAM boards, frankless and Feathers
-  (`BOARD_CORE_MV`, 2026-12-28): at 1.30 V
-  core 1 faulted in letni-pc with some code layouts (bd adn.30.13). A fault
-  that comes and goes with unrelated changes: suspect this margin.
+  random at 400 MHz); PLL_SYS 440/400 MHz feeds only clk_hstx (5 x the
+  pixel clock).
+- Core voltage (`BOARD_CORE_MV`): 1.30 V, and 1.35 V on the PSRAM boards
+  (user, 2026-12-28, who otherwise prefers a lower clock to more voltage):
+  at 1.30 V core 1 faulted in letni-pc on the frankless, with some code
+  layouts only. A fault that comes and goes with unrelated changes: suspect
+  this margin (`docs/ideas/pc-video-loss/`, with a patch that reports it).
 
 ## Code in SRAM, and what may stay in flash
 
