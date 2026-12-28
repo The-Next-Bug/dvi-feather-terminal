@@ -1,38 +1,17 @@
-# letni-pc video loss: suspicions and test plan (adn.30.13, resumed 2026-12-28)
+# letni-pc video loss (adn.30.13)
 
-## Where it stands
-- `f3339ab` (pushed, `build/good`): no crash in use; `late` climbs slowly at 640x480x16; the video dies during a firmware update.
-- `a24f39e` (local only, `build/frankless`): the `late` fix; loses video at boot. Don't push it as it is.
-- With a few extra cycles in the video interrupt, `a24f39e` ran without a crash and `late` stayed 0. That hides the bug; it doesn't fix it.
-- 2026-12-28: the board was reflashed over USB and works again. It had stopped working during the last round of updates; cause unknown. A damaged download is possible: UF2 has no checksum of its data, and the final copy into place isn't verified.
+## User's board, 2026-12-28
+- The boot crash of `a24f39e` was probably a bad copy over ssh: it boots now. Not chased further.
+- Video lost during an update: `upd-c1` (FM on core 1, diagnostics) at 74, 96, 72%; `upd-c0` (FM on core 0, diagnostics) at 10, 6, 32%; `a24f39e` at 92%. Never with `boot-c0` (`a24f39e`, FM on core 0). The update itself went on. No `UPD` or fault line was seen, reason unknown.
+- So FM on core 1 alone is not the cause, and the diagnostics, which made `dma_irq` longer, made it worse.
 
-## Suspicions
-1. **Boot crash:** core 1 returns through a stack pointer that seems 16 bytes too high, at the end of `compose()`. Perhaps the video interrupt lands inside that last `pop`. Unproven; I found no matching chip erratum.
-2. **Update video loss:** tied to the FM chip on core 1. One update run by `fm-core0` kept its video. No crash report was seen, so it may be a stalled output or lost monitor lock, not a crash.
-3. **One bug or two:** unknown. Both could be core 1 timing.
-4. **Ruled out:** core 0's stack overflowing (1964 of 4096 bytes used), core 0 writing into core 1's stack, and a direct flash or PSRAM reference in the FM code.
+## Suspected cause (not proven yet)
+`dma_irq` (`src/video/hstx_dvi.c`) must reload a DMA channel before the other one ends. After a line of pixels the next list (7 to 9 words) fitted the FIFO (8 words) at once: 0.27 to 0.48 us, by mode, some 100 to 180 cycles. Too late at the first blanking line after the picture, the channel sends a line's worth of memory as HSTX commands, and the HSTX stays out of step while core 1 and the DMA go on: no crash, no report.
 
-## The test images (built 2026-12-28)
-All for the frankless, over USB. An `upd` image stages the file, then restarts
-without the final copy: whatever FIRMWARE.UF2 is, the running image stays. Its
-`UPD` line stays on the start screen until a key is pressed.
+The fix: the lists are 14 and 15 words, their last part in 5 repeats, so their end waits for the sync pulse: 2.2 to 5.1 us, by calculation. Every program has it.
 
-1. `build/upd-c1`: FM on core 1. Run set-up's update 3 times. Note whether the video dies, at what percentage, and the `UPD` line.
-2. `build/upd-c0`: the same with FM on core 0.
-3. `build/frankless` (`a24f39e`): does the boot crash still happen?
-4. `build/boot-c0`: `a24f39e` with FM on core 0 and no diagnostics. Does it boot? Don't run an update from 3 or 4: they do the final copy.
-
-The line: `UPD OK|DEAD C1|C0 <KB>K w<longest frame>/<normal frame, us> l<line> n<channel> <DMA state> pc<core 1, last interrupted>`.
-
-## What the results decide
-- `UPD DEAD`: the output stopped; its state shows where. `UPD OK` with a dark screen: the monitor lost lock; `w` well over the normal frame means the signal stalled. `HARD FAULT` or `d0000000`: core 1 crashed.
-- Dies only with FM on core 1: fix how the FM shares core 1, or pause it during flash writes.
-- FM on core 0 also cures the boot crash: probably one bug. If not, record the interrupted address without changing the timing.
-- Then: a fix, the usual tests, builds and lint, and your check of Windows, JEMM386, VIDTEST 12h and `late`. Merge only on your word.
-
-## Files here
-- `update-watch.patch`: every temporary diagnostic, on top of `a24f39e` (`git apply`; never commit it applied). Core 1's fault line with its stack pointer and the last interrupted address, the guard on core 1's stack, the stopped-video watch, the `UPD` line, and no final copy.
-- `stack-depth.py`: estimates core 0's deepest stack use from a build's disassembly.
-- FM on core 0: the patch has a CMake option, `CMAKE_ARGS=-DLETNIPC_FM_CORE1=OFF`.
-- `scripts/build.sh` ends in an error with the patch: the SRAM-only check misses `fwupdate_commit_image`, which the compiler drops as the copy is never reached. Expected; the rest of the check must pass.
-- Images: `build/{good,upd-c1,upd-c0,boot-c0}/frankless/letni-pc.uf2`, not in git. Last fault line: `d0000000 3a299 sp80fe0 u1964 0000022f 20003129 e000ed00 20001ff1 10000005`.
+## The test (images in `build/`, not in git)
+- `build/told`: `a24f39e` that counts late reloads. `build/tnew`: the same with the fix. Both stage an update, then restart without the final copy.
+- The start screen's title is the result, and stays until a key: `TEST OLD: update 1 staged 1774K, late blank N (first at NK) active N`. Power-off clears it.
+- Expected: OLD loses the video, late blank over 0; NEW has 0 and 0 and keeps it. OLD losing it with late blank 0: the suspicion is wrong.
+- `late-reload.patch`: the counting, on `a24f39e`. Never commit it applied. `build.sh`'s SRAM-only check then misses `fwupdate_commit_image`: expected.

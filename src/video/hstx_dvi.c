@@ -59,15 +59,22 @@ static uint16_t tmds_ctrl[4] = { 0x354, 0x0ab, 0x154, 0x2ab };
 
 #define HSTX_CMD_RAW_REPEAT (0x1u << 12)
 #define HSTX_CMD_TMDS (0x2u << 12)
-#define HSTX_CMD_NOP (0xfu << 12)
 
 // Command lists, built for the timing by hstx_dvi_init. A blanking line is
 // raw control symbols; an active line is its blanking then a TMDS command
-// for the pixels, which follow as the next DMA transfer. The NOPs pad them
-// to the FIFO's depth (8 words) or more, so two DMA completions never come
-// close enough together to be taken as one interrupt.
-#define BLANK_WORDS 7
-#define ACTIVE_WORDS 9
+// for the pixels, which follow as the next DMA transfer.
+//
+// A list's transfer ends once its last word is in the FIFO (8 words), and the
+// other channel starts at once: dma_irq must have reloaded it by then. After
+// a line of pixels the FIFO holds 16 of them, 0.4 us: a list of 7 to 9 words
+// was all in by then, some 140 cycles. The blanking line after the picture
+// reloaded too late sends a line's worth of whatever follows the buffer as
+// commands, and the HSTX does not find its place again (bd adn.30.13). So each
+// list ends in one blanking part sent as PIECES repeats, which makes it too
+// long for the FIFO: its end waits for the sync pulse, 2 us or more.
+#define PIECES 5
+#define BLANK_WORDS (4 + 2 * PIECES)
+#define ACTIVE_WORDS (BLANK_WORDS + 1)
 static uint32_t blank_list[2][BLANK_WORDS]; // [in the vsync pulse]
 static uint32_t active_list[ACTIVE_WORDS];
 
@@ -84,31 +91,33 @@ static uint32_t sync_symbols(bool vsync, bool hsync) {
 	return tmds_ctrl[vsync << 1 | hsync] | (uint32_t)tmds_ctrl[0] << 10 | (uint32_t)tmds_ctrl[0] << 20;
 }
 
-static void build_lists(const hstx_timing_t *t) {
-	// Sync signal levels outside and during each pulse.
-	bool h_idle = !t->h_positive, h_pulse = t->h_positive;
-	bool v_idle = !t->v_positive, v_pulse = t->v_positive;
-	for (int pulse = 0; pulse < 2; ++pulse) {
-		bool v = pulse ? v_pulse : v_idle;
-		uint32_t *l = blank_list[pulse];
-		l[0] = HSTX_CMD_RAW_REPEAT | t->h_front;
-		l[1] = sync_symbols(v, h_idle);
-		l[2] = HSTX_CMD_RAW_REPEAT | t->h_sync;
-		l[3] = sync_symbols(v, h_pulse);
-		l[4] = HSTX_CMD_RAW_REPEAT | (t->h_back + t->h_active);
-		l[5] = sync_symbols(v, h_idle);
-		l[6] = HSTX_CMD_NOP;
+// The part of a line after its sync pulse, n pixels of a symbol: the last
+// words of a list. Returns where they end.
+static uint32_t *put_pieces(uint32_t *l, uint n, uint32_t symbols) {
+	for (uint left = PIECES; left; --left) {
+		const uint piece = n / left;
+		*l++ = HSTX_CMD_RAW_REPEAT | piece;
+		*l++ = symbols;
+		n -= piece;
 	}
-	uint32_t *l = active_list;
-	l[0] = HSTX_CMD_RAW_REPEAT | t->h_front;
-	l[1] = sync_symbols(v_idle, h_idle);
-	l[2] = HSTX_CMD_NOP;
-	l[3] = HSTX_CMD_RAW_REPEAT | t->h_sync;
-	l[4] = sync_symbols(v_idle, h_pulse);
-	l[5] = HSTX_CMD_NOP;
-	l[6] = HSTX_CMD_RAW_REPEAT | t->h_back;
-	l[7] = sync_symbols(v_idle, h_idle);
-	l[8] = HSTX_CMD_TMDS | t->h_active;
+	return l;
+}
+
+// A line's front porch, sync pulse and the n pixels after it.
+static uint32_t *put_blanking(uint32_t *l, const hstx_timing_t *t, bool vsync, uint n) {
+	const bool h_idle = !t->h_positive; // the level outside the pulse
+	*l++ = HSTX_CMD_RAW_REPEAT | t->h_front;
+	*l++ = sync_symbols(vsync, h_idle);
+	*l++ = HSTX_CMD_RAW_REPEAT | t->h_sync;
+	*l++ = sync_symbols(vsync, !h_idle);
+	return put_pieces(l, n, sync_symbols(vsync, h_idle));
+}
+
+static void build_lists(const hstx_timing_t *t) {
+	const bool v_idle = !t->v_positive;
+	put_blanking(blank_list[0], t, v_idle, t->h_back + t->h_active);
+	put_blanking(blank_list[1], t, !v_idle, t->h_back + t->h_active);
+	*put_blanking(active_list, t, v_idle, t->h_back) = HSTX_CMD_TMDS | t->h_active;
 }
 
 // Reload the channel that just finished with what follows the one now
