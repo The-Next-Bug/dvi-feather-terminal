@@ -21,6 +21,10 @@ pico_board_cmake_set(PICO_PLATFORM, rp2350)
 pico_board_cmake_set_default(PICO_FLASH_SIZE_BYTES, (8 * 1024 * 1024))
 pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 
+// The core at 1.35 V: at 384 MHz and 1.30 V letni-pc, which only the PSRAM
+// boards have, crashed on the Frankless (bd adn.30.13). Not seen here.
+#define BOARD_CORE_MV 1350
+
 #include "feather-rp2350-hstx-psram.h"
 #include "feather-rp2350-hstx-adalogger.h"
 

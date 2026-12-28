@@ -99,7 +99,8 @@ and `hacking/source-map.md` first; this section is what they leave out.
   random at 400 MHz) at
   1.30 V; PLL_SYS 440/400 MHz feeds only clk_hstx (5 x the pixel clock).
   The user prefers lower clocks over raising the voltage past 1.30 V, but
-  took 1.35 V for the frankless (`BOARD_CORE_MV`, 2026-12-28): at 1.30 V
+  took 1.35 V for the PSRAM boards, frankless and Feathers
+  (`BOARD_CORE_MV`, 2026-12-28): at 1.30 V
   core 1 faulted in letni-pc with some code layouts (bd adn.30.13). A fault
   that comes and goes with unrelated changes: suspect this margin.
 

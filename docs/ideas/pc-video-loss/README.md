@@ -39,11 +39,12 @@ r4-11 00019c2d 2004c844 2003bc43 5eebedc4 20046900 7fe4f900 00000000 2003d180
 
 - User's board, 2026-12-28: `testI` (`testH` at 1.35 V, nothing else changed) runs: Windows 3.11 and a whole game of solitaire, where `testH` lasted 12 s. So the core's margin at 384 MHz and 1.30 V, in this layout. One board, one run.
 
-The cure: `BOARD_CORE_MV 1350` for the frankless, every program (the user agrees). The other boards stay at 1.30 V: nothing seen on them, but they run the same `compose`, and a layout can be unlucky there too.
+The cure: `BOARD_CORE_MV 1350` for the frankless and, by the user's decision, the Feathers with PSRAM (where nothing was seen), every program. The boards without PSRAM, which have no letni-pc, stay at 1.30 V: they run the same `compose`, and a layout can be unlucky there too.
 
 ## Still to check on the board
-- `build/v135/frankless/letni-pc.uf2` (the real build): a long run, Windows, and an update from set-up. Its layout is not `testI`'s, so that it runs proves the cure less than `testI` does.
+- `build/frankless/letni-pc.uf2` (the real build; on the user's board since 2026-12-28, stable so far, FM on core 1): a long run, Windows, and an update from set-up. Its layout is not `testI`'s, so that it runs proves the cure less than `testI` does.
 - The picture coming back after the monitor sleeps: at 432 MHz and 1.35 V it did not (bd cpx.5).
 - How warm the chip gets.
-- Not run: `testJ` (288 MHz, 1.30 V); `testF` (336 MHz) unclear. Only needed to choose a lower clock instead.
+- The Feathers with PSRAM at 1.35 V: not run yet.
+- The test images named here are deleted; `self-report.patch` makes them again. Not run: `testJ` (288 MHz, 1.30 V); `testF` (336 MHz) unclear. Only needed to choose a lower clock instead.
 - `self-report.patch`: `testH`'s changes, on f789057, for a next fault. Never commit it applied.
