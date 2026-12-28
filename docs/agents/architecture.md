@@ -96,9 +96,13 @@ and `hacking/source-map.md` first; this section is what they leave out.
   renders everything again.
 - Clocks: clk_sys 384 MHz from PLL_USB (`BOARD_SYS_KHZ`, multiple of 48
   MHz; the Feathers too since 2026-12-22, after 336: two hard-faulted at
-  random at 400 MHz) at
-  1.30 V; PLL_SYS 440/400 MHz feeds only clk_hstx (5 x the pixel clock).
-  The user prefers lower clocks over raising the voltage past 1.30 V.
+  random at 400 MHz); PLL_SYS 440/400 MHz feeds only clk_hstx (5 x the
+  pixel clock).
+- Core voltage (`BOARD_CORE_MV`): 1.30 V, and 1.35 V on the PSRAM boards
+  (user, 2026-12-28, who otherwise prefers a lower clock to more voltage):
+  at 1.30 V core 1 faulted in letni-pc on the frankless, with some code
+  layouts only. A fault that comes and goes with unrelated changes: suspect
+  this margin (`docs/ideas/pc-video-loss/`, with a patch that reports it).
 
 ## Code in SRAM, and what may stay in flash
 
@@ -120,10 +124,11 @@ and `hacking/source-map.md` first; this section is what they leave out.
   function they call must be `noinline`, or GCC copies it into them;
   check with `nm`. A pattern whose object left no `.text`/`.rodata` in
   SRAM (all pinned or dropped by `--gc-sections`) is no error.
-- Or the other way round: letni-pc's CPU (`lib/tiny386`) stays in SRAM but
-  for its functions marked `COLD_CODE` (`__cold__`: `.text.unlikely.*`,
-  which its `program_cold.incl` places in flash); which instructions are
-  rare is `COLD` in `i386ins.def` (`UPSTREAM.md` there says how chosen).
+- Or the other way round: an object stays in SRAM but for its functions
+  marked `__cold__` (`.text.unlikely.*`), placed in flash by a pattern, as
+  `ide.c`'s ATAPI commands. letni-pc's CPU (`lib/tiny386`) is ready for the
+  same (`COLD_CODE`, `COLD` in `i386ins.def`), but is all in SRAM
+  (`I386_NO_COLD`; `UPSTREAM.md` there).
 - Cold data can go to the PSRAM on the PSRAM boards: `DVT_PSRAM_BSS(group)`
   (`dvt_macros.h`; SRAM elsewhere and on the host), zeroed by
   `extram_clear` after `nvflash_retime`. Core 0's cold code only:

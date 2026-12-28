@@ -70,6 +70,8 @@ Feather's USB pin; see [Keyboard](../platform/keyboard.md).
 
 The Feathers run the CPU at 384 MHz, as the other boards. (Two of them
 crashed at random at 400 MHz, and releases up to v0.22 ran them at 336.)
+Those with PSRAM run it at 1.35 V rather than 1.30, as the Frankless does,
+where letni-pc crashed at 1.30 V.
 
 ### feather-rp2350-hstx
 

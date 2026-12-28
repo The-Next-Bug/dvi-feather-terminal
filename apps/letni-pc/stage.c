@@ -31,14 +31,12 @@ static gfx_vga_t *volatile shown; // NULL: off
 static gfx_vga_t *paused;         // what was shown before a write to the flash
 static volatile bool pumping;     // core 1 is in stage_idle or stage_line
 
-// Lines ready: fewer than HOLD_BELOW hold the 386, until there are HOLD_UNTIL,
+// Lines running short (gfx_stage_short) hold the 386 until HOLD_UNTIL are ready,
 // or HOLD_US have gone by (no picture that needs lines, or a fault).
-#define HOLD_BELOW 6u
 #define HOLD_UNTIL 12u
 #define HOLD_US 300u
 static uint32_t bell; // its doorbell's bit
 static volatile uint32_t held_us;
-static uint32_t frame_seen, frame_at; // core 1's: the frame being fetched, since when (us)
 static struct {
 	uint32_t ring, late, missed, held;
 } worst; // of the half seconds since stage_on
@@ -55,15 +53,9 @@ static void __not_in_flash_func(stage_hold)(void) {
 	held_us += took;
 }
 
-// Core 1: hold the 386 if lines run short: while they are drawn, and between
-// the frames only if the ring has not filled after a while.
+// Core 1: hold the 386 if lines run short.
 static void __not_in_flash_func(ask_hold)(void) {
-	const uint32_t now = timer_hw->timerawl;
-	if (stage.frame != frame_seen) {
-		frame_seen = stage.frame;
-		frame_at = now;
-	}
-	if (stage.ready < HOLD_BELOW && (stage.last_line >= 0 || now - frame_at > HOLD_US)) {
+	if (gfx_stage_short(&stage, timer_hw->timerawl)) {
 		sio_hw->doorbell_out_set = bell;
 	}
 }
@@ -162,9 +154,10 @@ static void __not_in_flash_func(stop)(void) {
 }
 
 static void __not_in_flash_func(start)(gfx_vga_t *g) {
-	const uint32_t late = stage.late, missed = stage.missed;
+	const uint32_t late = stage.late, late_line = stage.late_line, missed = stage.missed;
 	gfx_stage_start(&stage, g, copy_busy, copy_fetch);
 	stage.late = late;
+	stage.late_line = late_line;
 	stage.missed = missed;
 	__dmb();
 	shown = g;
@@ -212,8 +205,8 @@ void stage_text(char *text, size_t n) {
 	worst.ring = least < worst.ring ? least : worst.ring;
 	const uint32_t l = since(stage.late, &late, &worst.late), m = since(stage.missed, &missed, &worst.missed);
 	const uint32_t h = since(held_us, &held, &worst.held);
-	snprintf(text, n, "ring %lu/%lu late %lu/%lu miss %lu/%lu hold %lu/%lu", (unsigned long)least,
-		(unsigned long)worst.ring, (unsigned long)l, (unsigned long)worst.late, (unsigned long)m,
-		(unsigned long)worst.missed, (unsigned long)h, (unsigned long)worst.held);
+	snprintf(text, n, "ring %lu/%lu late %lu/%lu at %lu miss %lu/%lu hold %lu/%lu", (unsigned long)least,
+		(unsigned long)worst.ring, (unsigned long)l, (unsigned long)worst.late, (unsigned long)stage.late_line,
+		(unsigned long)m, (unsigned long)worst.missed, (unsigned long)h, (unsigned long)worst.held);
 }
 #endif

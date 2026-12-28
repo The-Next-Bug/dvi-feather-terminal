@@ -12,7 +12,9 @@ per pixel: the CPU supplies RGB565 scanlines and the HSTX serializes them
   CPU (clk_sys) runs from the USB PLL at 384 MHz,
   which also gives USB, the ADC and the peripherals their clocks. So the
   CPU's speed does not depend on the display mode, and no part of the
-  chip is clocked above 384 MHz.
+  chip is clocked above 384 MHz. That is far over the RP2350's rated
+  150 MHz, so the core voltage is raised too: 1.30 V, or 1.35 V on the
+  boards with PSRAM (`BOARD_CORE_MV`).
 - **Two DMA channels** take turns feeding the HSTX: blanking command lists,
   then each active line's commands and pixels, reloaded by an interrupt.
 - **The screen** is a buffer of cells: a glyph code, colors and attributes

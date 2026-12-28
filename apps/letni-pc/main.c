@@ -11,9 +11,7 @@
 #include <stdio.h>
 
 #include "hardware/structs/xip.h"
-#include "hardware/sync.h"
 #include "hardware/timer.h"
-#include "hardware/xip_cache.h"
 #include "pico/stdlib.h"
 
 #include "audio.h"
@@ -91,8 +89,7 @@ static void xip_text(char *text, size_t n, uint32_t ms) {
 	xip_ctrl_hw->ctr_acc = 0;
 	const unsigned rate = acc ? (unsigned)((uint64_t)hit * 1000 / acc) : 0;
 	const unsigned tenths = ms ? (unsigned)(acc / ms / 100) : 0; // of a million a second
-	snprintf(text, n, "%s %u.%u%% of %u.%uM", LETNIPC_RAM_UNCACHED ? "UNCACHED" : "cached", rate / 10, rate % 10,
-		tenths / 10, tenths % 10);
+	snprintf(text, n, "cached %u.%u%% of %u.%uM", rate / 10, rate % 10, tenths / 10, tenths % 10);
 }
 #endif
 
@@ -268,15 +265,6 @@ static void take_memory(void) {
 	if (!vram || !rom_space || !ram) {
 		panic("letni-pc needs 2 MB of PSRAM");
 	}
-#if LETNIPC_RAM_UNCACHED
-	// The same memory around the cache (bd adn.30.4). The CPU and the DMA
-	// controllers have this pointer only, so nothing mixes the two views; what
-	// the cache still holds of it goes out first (that empties the cache too).
-	const uint32_t irq = save_and_disable_interrupts();
-	xip_cache_clean_all();
-	restore_interrupts(irq);
-	ram += XIP_NOCACHE_NOALLOC_BASE - XIP_BASE;
-#endif
 	letnipc_memory(ram, ram_size, rom_space, stage_init(vram, LETNIPC_VRAM_SIZE));
 }
 

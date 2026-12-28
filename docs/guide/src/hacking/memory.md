@@ -46,7 +46,8 @@ display mode (`src/video/video_cells.c`), instead of the terminal's
 raster: about 20 KB where the raster takes 113. The PC's video memory is in
 the PSRAM ([below](#psram)); in SRAM are only copies of the two fonts its text
 shows (16 KB) and a ring of 16 lines, about 9 KB, which a DMA channel fills
-ahead of core 1 (`src/gfx/gfx_stage.c`, `apps/letni-pc/stage.c`).
+ahead of core 1 (`src/gfx/gfx_stage.c`, `apps/letni-pc/stage.c`). The PC's
+CPU (`lib/tiny386/i386.c`) is all in SRAM, its rare instructions too.
 
 ## Each board's figures
 

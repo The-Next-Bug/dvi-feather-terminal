@@ -42,8 +42,8 @@ uint32_t stage_late(void);
 
 // For the status line of a LETNIPC_STAGE_STATS build: the counts since the last
 // call, each after a / with the worst since the picture came on. ring: the
-// fewest lines ready ahead; late; miss: lines dropped as the mode changed;
-// hold: how long the 386 was held, in us.
+// fewest lines ready ahead; late, at: the last one's guest line; miss: lines
+// dropped as the mode changed; hold: how long the 386 was held, in us.
 void stage_text(char *text, size_t n);
 
 #endif

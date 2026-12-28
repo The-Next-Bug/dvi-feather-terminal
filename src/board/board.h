@@ -74,6 +74,14 @@
 #if BOARD_SYS_KHZ % 48000 || BOARD_SYS_KHZ < 144000 || BOARD_SYS_KHZ > 432000
 #error "BOARD_SYS_KHZ must be a multiple of 48000 from 144000 to 432000"
 #endif
+// The core voltage for it, in mV. 1350 is past the regulator's own limit,
+// which hstx_dvi_init then turns off.
+#ifndef BOARD_CORE_MV
+#define BOARD_CORE_MV 1300
+#endif
+#if BOARD_CORE_MV != 1300 && BOARD_CORE_MV != 1350
+#error "BOARD_CORE_MV must be 1300 or 1350"
+#endif
 #ifndef BOARD_DVI_SLEW_FAST
 #define BOARD_DVI_SLEW_FAST 0
 #endif

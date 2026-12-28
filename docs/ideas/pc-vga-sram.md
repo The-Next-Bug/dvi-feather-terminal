@@ -14,7 +14,8 @@ lever 2 took 60 KB out of SRAM (adn.22, 2026-12-23): Tiny386's rare
 instructions, protected-mode calls and interrupts and ATAPI's commands run
 from flash. With the core at -O2 (18 KB for 2% of its speed) VRAM is all
 256 KB (adn.5.6), and since adn.30.8 (2026-12-24) in the PSRAM
-([pc-psram.md](pc-psram.md)). The whole core in flash was tried: 1.5 to 1.6 times as
+([pc-psram.md](pc-psram.md)); with what that freed the core is back in SRAM, at
+-O3 (adn.30.9). The whole core in flash was tried: 1.5 to 1.6 times as
 slow with the flash at 96 MHz, twice at 48.
 
 ## The memory as built

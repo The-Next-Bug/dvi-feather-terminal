@@ -119,7 +119,7 @@ first and needs them all). No figures are kept here. The link needs a 2 KB
 0x2007f800**. Nothing calls malloc.
 
 The tightest is feather-rp2350-hstx-adalogger for the terminal, the
-frankless for `trs80` (`letni-pc` has some 250 KB free): check them after adding to
+frankless for `trs80` (`letni-pc` has some 160 KB free there): check them after adding to
 one. The other PSRAM boards have far more room in the terminal.
 
 - SRAM-only boards are nearly full: new features there usually need cold
