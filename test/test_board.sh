@@ -103,6 +103,8 @@ check "SCK of the other SPI" "not an SCK pin" "$sock" "$(set_pin BOARD_SD_SCK_PI
 check "MOSI on MISO" "not a TX pin" "$sock" "$(set_pin BOARD_SD_MOSI_PIN 4)"
 check "CS on UART TX" "uses a pin twice" "$sock" "$(set_pin BOARD_SD_CS_PIN 0)"
 check "CS on a DVI pin" "DVI pin (GP12-19) another job" "$sock" "$(set_pin BOARD_SD_CS_PIN 13)"
+check "core at 1.35 V" "" "$sock" "#define BOARD_CORE_MV 1350"
+check "core at 1.65 V" "must be 1300 or 1350" "$sock" "#define BOARD_CORE_MV 1650"
 check "VBUS enable" "" "$sock" "#define BOARD_USB_VBUS_EN_PIN 22"
 check "VBUS enable on the LED" "uses a pin twice" "$sock" "#define BOARD_USB_VBUS_EN_PIN 25"
 check "GPIO 33 on an RP2350A" "does not have" "$sock" "#define BOARD_USB_VBUS_EN_PIN 33"

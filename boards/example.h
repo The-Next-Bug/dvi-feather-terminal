@@ -84,6 +84,10 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 // 48 MHz, default 384000 (kHz). Lower for a board unstable at 384 MHz
 // (336000, say).
 // #define BOARD_SYS_KHZ 384000
+// Optional: the core voltage in mV, 1300 (the default) or 1350, for a board
+// unstable at 384 MHz that is to keep the speed. It runs hotter, and further
+// out of the RP2350's ratings; a lower BOARD_SYS_KHZ is the safer cure.
+// #define BOARD_CORE_MV 1300
 // Optional: the board's video mode instead of 800x600, as a CMake setting
 // (not a #define): pico_board_cmake_set(BOARD_DVI_MODE, 1024x600).
 

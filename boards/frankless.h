@@ -55,6 +55,13 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 #define PICO_RP2350_A2_SUPPORTED 1
 #endif
 
+// --- Core voltage ---
+//
+// At 384 MHz and 1.30 V core 1 faulted in letni-pc within seconds, with some
+// layouts of its code: a push moved sp by half (bd adn.30.13). At 1.35 V the
+// same image ran.
+#define BOARD_CORE_MV 1350
+
 // --- DVI (HSTX, GP12-19) ---
 //
 // Through 270R arrays (RN1, RN2) to the HDMI connector; - on the even pin of

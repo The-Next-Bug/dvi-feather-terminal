@@ -233,7 +233,12 @@ void hstx_dvi_init(void) {
 	const hstx_timing_t *t = &hstx_timing;
 	// clk_sys at 384 MHz needs more than the default core voltage. The
 	// whole program runs from SRAM (COPY_TO_RAM): flash cannot keep up.
+#if BOARD_CORE_MV == 1350
+	vreg_disable_voltage_limit();
+	vreg_set_voltage(VREG_VOLTAGE_1_35);
+#else
 	vreg_set_voltage(VREG_VOLTAGE_1_30);
+#endif
 	sleep_ms(10);
 	split_clocks(t);
 	load_timing(t);

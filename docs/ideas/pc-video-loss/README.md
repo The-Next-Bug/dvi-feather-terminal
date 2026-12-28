@@ -37,10 +37,13 @@ r4-11 00019c2d 2004c844 2003bc43 5eebedc4 20046900 7fe4f900 00000000 2003d180
 - User's board, 2026-12-28: `testH` (`testE` with the code read-only by the MPU on both cores, and compared with flash at the fault) faults the same after 12 s, line 375: `stage_line`'s return address (2003bb37) at 80fbc, `compose`'s (2003be23) in its right place. No write trapped, and `code 0 bad`: the code in SRAM is whole.
 - So the instruction in SRAM is right, and core 1 does not do what it says. Left: the core (or its fetch) has no margin at this clock and voltage, in this layout; or a fault of the chip's design that no list we found names. Neither shown. The bad fetch, if it is one, leaves no trace in SRAM.
 
-## The test (images in `build/`, not in git)
-All with `testH`'s addresses and report but `testF` (`testE`'s).
-- `build/testJ`: 288 MHz, 1.30 V: far more margin than `testF`'s 336. Lines take a third longer: core 1's load, 51% at the command line, becomes some 70%, and set-up's 75% some 100%, so set-up's picture may flicker.
-- `build/testI`: 384 MHz, 1.35 V (the user's wish).
-- `build/testF`: 336 MHz, 1.30 V. Whether the user has run it is not clear.
-- J faults: hardly the margin; the remedy is another code sequence at `compose`'s call. J holds and I too: the margin. J holds and I faults: the clock matters, but 0.05 V does not help; or J's slower timing hides it.
-- `self-report.patch`: `testH`'s changes, on f789057 (`testI`: VREG_VOLTAGE_1_35 in `hstx_dvi.c`; `testJ`: `BOARD_SYS_KHZ 288000` in `boards/frankless.h`). Never commit it applied.
+- User's board, 2026-12-28: `testI` (`testH` at 1.35 V, nothing else changed) runs: Windows 3.11 and a whole game of solitaire, where `testH` lasted 12 s. So the core's margin at 384 MHz and 1.30 V, in this layout. One board, one run.
+
+The cure: `BOARD_CORE_MV 1350` for the frankless, every program (the user agrees). The other boards stay at 1.30 V: nothing seen on them, but they run the same `compose`, and a layout can be unlucky there too.
+
+## Still to check on the board
+- `build/v135/frankless/letni-pc.uf2` (the real build): a long run, Windows, and an update from set-up. Its layout is not `testI`'s, so that it runs proves the cure less than `testI` does.
+- The picture coming back after the monitor sleeps: at 432 MHz and 1.35 V it did not (bd cpx.5).
+- How warm the chip gets.
+- Not run: `testJ` (288 MHz, 1.30 V); `testF` (336 MHz) unclear. Only needed to choose a lower clock instead.
+- `self-report.patch`: `testH`'s changes, on f789057, for a next fault. Never commit it applied.
