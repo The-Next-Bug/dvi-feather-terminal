@@ -122,6 +122,16 @@ changes, each marked `letni-pc` where it is:
     in one call, for `E_helper` and `EG_helper`; the `__GE_helper`s do both
     inline;
   - `fetch8`'s fast path is inline everywhere (`fetch8_slow` the rest);
+  - the fetch has one position, a host pointer (`ifetch.pos`), in place of
+    `next_ip` and a physical address both counted up at each byte (bd
+    adn.30.14). While it is not 0, `next_ip` is stale: use `get_ip` and
+    `set_ip`, or `ip_sync` first in a function that uses `next_ip` itself
+    (the interrupt, far call and task code do), and before CS's base or the
+    paging changes. A jump inside the page costs no new look-up;
+  - `cpu_exec1` counts its instructions (`cycle`) once a run, and takes off
+    those not run on its way out: in it the macros' returns are jumps there
+    (`TRY`, `THROW`, `END_RUN`), and `stepcount` changes by `MORE_STEPS`.
+    `sp_mask` is read where it is used; the opcode stays in a register;
   - the gate-type message in `pmcall` goes through `dolog`: its `fprintf`
     pulled newlib's stdio and float formatting into the firmware.
 - Rare code apart, so that a firmware can leave it in flash (bd adn.22,

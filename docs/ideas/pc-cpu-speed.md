@@ -44,5 +44,21 @@ How the waits divide: DWT's counters (cycles, and if the RP2350's M33 has them, 
 
 Off, core 1 sleeps between lines; the signal's DMA goes on.
 
+### What it said (user's frankless, 2026-12-28)
+Cycles a guest instruction; the ticks stayed F8/D0, so the build measures true.
+
+| | all | our instructions | cpi | lsu | fold | lower SRAM: used, met another |
+|---|---|---|---|---|---|---|
+| BENCH 16-bit | 158.0 | 115.3 | 30.9 | 13.9 | 4.1 | 39%, 12% |
+| picture off | 148.9 | 114.5 | 28.0 | 8.4 | 4.1 | 24%, 5% |
+| BENCH 32-bit | 134.3 | 97.4 | 25.3 | 12.7 | 4.1 | 38%, 12% |
+| picture off | 128.0 | 97.1 | 23.0 | 8.4 | 4.1 | 24%, 6% |
+| MS-DOS prompt, 2.03 MIPS | 186.1 | 137.0 | 35.0 | 20.0 | 5.8 | 36%, 10% |
+
+- The RP2350 has all the counters (DWT_CTRL 40000000). A load after a load is 2 cycles, a taken branch 2.
+- Three quarters of the time are our own instructions: findings 1 to 4 first.
+- The picture costs 5 to 6%, in the lower half, where core 1's code is too; the upper half is idle (4%). Core 1's code in the scratch banks is worth a try, later.
+- FreeDOS with JEMMEX sat halted at its prompt (0.01 MIPS): no figure for paging yet, it needs a program that runs.
+
 ## Order
 A build that reports the counters; then 1 with 3 (the same code), 2, 4, each measured on the board alone; adn.15 and 5 after them.

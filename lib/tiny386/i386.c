@@ -78,7 +78,11 @@ struct CPUI386 {
 	struct {
 		unsigned long laddr;
 		uword xaddr;
-		uword paddr;
+		/* letni-pc: where the next instruction byte is on the host; 0:
+		 * nowhere, next_ip has it and the slow paths fetch. Otherwise
+		 * next_ip is stale and IP is pos - pos0. page is where the page's
+		 * first byte is (UPSTREAM.md) */
+		uintptr_t pos, pos0, page;
 	} ifetch;
 
 	struct {
@@ -562,6 +566,29 @@ typedef struct {
 	uword addr2;
 } OptAddr;
 
+/* letni-pc: IP of the next byte to fetch, and setting it (a jump: the next
+ * instruction's fetch checks the page); ip_sync leaves it in next_ip, for code
+ * that uses that, and before CS's base or the paging changes (UPSTREAM.md). */
+static inline uword get_ip(const CPUI386 *cpu)
+{
+	return cpu->ifetch.pos ? (uword)(cpu->ifetch.pos - cpu->ifetch.pos0) : cpu->next_ip;
+}
+
+static inline void set_ip(CPUI386 *cpu, uword ip)
+{
+	if (likely(cpu->ifetch.pos)) {
+		cpu->ifetch.pos = cpu->ifetch.pos0 + ip;
+	} else {
+		cpu->next_ip = ip;
+	}
+}
+
+static inline void ip_sync(CPUI386 *cpu)
+{
+	cpu->next_ip = get_ip(cpu);
+	cpu->ifetch.pos = 0;
+}
+
 static unsigned tlb_gen; /* counts TLB clears (fast/fast.h keeps a TLB of its own) */
 
 static void tlb_clear(CPUI386 *cpu)
@@ -571,7 +598,8 @@ static void tlb_clear(CPUI386 *cpu)
 		cpu->tlb.tab[i].lpgno = -1;
 	}
 	cpu->ifetch.laddr = -1;
-	cpu->ifetch.paddr = 0;
+	ip_sync(cpu);
+	cpu->ifetch.page = 1; /* no pos is in it, 0 neither */
 }
 
 static int pte_lookup[2][4][2][2] = { //[wp != 0][(pte >> 1) & 3][cpl == 3][rwm > 1]
@@ -970,16 +998,6 @@ static bool IRAM_ATTR peek8(CPUI386 *cpu, u8 *val)
 	return true;
 }
 
-static bool IRAM_ATTR peek8a(CPUI386 *cpu, u8 *val)
-{
-	if (likely(cpu->ifetch.paddr)) {
-		*val = pload8(cpu, cpu->ifetch.paddr);
-		return true;
-	}
-	TRY(peek8(cpu, val));
-	return true;
-}
-
 static noinline bool IRAM_ATTR fetch8_slow(CPUI386 *cpu, u8 *val)
 {
 	TRY(peek8(cpu, val));
@@ -990,18 +1008,33 @@ static noinline bool IRAM_ATTR fetch8_slow(CPUI386 *cpu, u8 *val)
 /* letni-pc: the fast path inline at its 267 sites, the rest called. On the
  * board (2026-12-22) inline was ~20% faster than called, for 13.6 KB of
  * SRAM: the M33 fetches code from SRAM with no cache, so calls and taken
- * branches are dear (UPSTREAM.md). */
-static inline __attribute__((always_inline)) bool fetch8(CPUI386 *cpu, u8 *val)
+ * branches are dear (UPSTREAM.md). Only the slow path takes an address, of
+ * its own variable: *val can stay in a register. */
+static inline __attribute__((always_inline)) bool peek8a(CPUI386 *cpu, u8 *val)
 {
-	uword pa = cpu->ifetch.paddr; /* once: *val could alias cpu */
-	if (likely(pa)) {
-		u8 v = pload8(cpu, pa);
-		cpu->ifetch.paddr = pa + 1;
-		cpu->next_ip++;
-		*val = v;
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos)) {
+		*val = *(const u8 *)pos;
 		return true;
 	}
-	return fetch8_slow(cpu, val);
+	u8 v;
+	TRY(peek8(cpu, &v));
+	*val = v;
+	return true;
+}
+
+static inline __attribute__((always_inline)) bool fetch8(CPUI386 *cpu, u8 *val)
+{
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos)) {
+		cpu->ifetch.pos = pos + 1;
+		*val = *(const u8 *)pos;
+		return true;
+	}
+	u8 v;
+	TRY(fetch8_slow(cpu, &v));
+	*val = v;
+	return true;
 }
 
 /* letni-pc: LOCK on anything but a read-modify-write of memory raises #UD,
@@ -1011,8 +1044,8 @@ static inline __attribute__((always_inline)) bool fetch8(CPUI386 *cpu, u8 *val)
  * then takes the same fault. */
 static bool lock_allowed(CPUI386 *cpu)
 {
-	uword ip = cpu->next_ip;
-	uword pa = cpu->ifetch.paddr;
+	const uword ip = cpu->next_ip;
+	const uintptr_t pos = cpu->ifetch.pos;
 	bool ok = true;
 	u8 op, op2 = 0, modrm = 0;
 	do {
@@ -1041,32 +1074,50 @@ static bool lock_allowed(CPUI386 *cpu)
 	ok = ok && (modrm >> 6) != 3;
 out:
 	cpu->next_ip = ip;
-	cpu->ifetch.paddr = pa;
+	cpu->ifetch.pos = pos;
 	return ok;
 }
 
-static bool IRAM_ATTR fetch8pf(CPUI386 *cpu, u8 *val)
+/* letni-pc: an instruction's first byte, when the last one did not end in the
+ * same page (or near its end: an instruction's 15 bytes and the two try_jcc8
+ * looks at must fit), or something moved the fetch elsewhere. */
+static noinline bool IRAM_ATTR fetch_first_slow(CPUI386 *cpu, u8 *val)
 {
+	ip_sync(cpu);
+	cpu->ip = cpu->next_ip;
 	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
 	if (likely((laddr ^ cpu->ifetch.laddr) < 4096 - 16)) {
-		uword paddr = cpu->ifetch.xaddr ^ laddr;
-		*val = pload8(cpu, paddr);
-		cpu->ifetch.paddr = paddr + 1;
-		cpu->next_ip++;
+		const uintptr_t pos = (uintptr_t)cpu->phys_mem + (cpu->ifetch.xaddr ^ laddr);
+		cpu->ifetch.page = pos - (laddr & 4095);
+		cpu->ifetch.pos0 = pos - cpu->next_ip;
+		cpu->ifetch.pos = pos + 1;
+		*val = *(const u8 *)pos;
 		return true;
 	}
-	cpu->ifetch.paddr = 0;
-	TRY(peek8(cpu, val));
-	cpu->next_ip++;
+	return fetch8_slow(cpu, val);
+}
+
+static inline __attribute__((always_inline)) bool fetch_first(CPUI386 *cpu, u8 *val)
+{
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos - cpu->ifetch.page < 4096 - 16)) {
+		cpu->ip = (uword)(pos - cpu->ifetch.pos0);
+		cpu->ifetch.pos = pos + 1;
+		*val = *(const u8 *)pos;
+		return true;
+	}
+	u8 v;
+	TRY(fetch_first_slow(cpu, &v));
+	*val = v;
 	return true;
 }
 
 static bool IRAM_ATTR fetch16(CPUI386 *cpu, u16 *val)
 {
-	if (likely(cpu->ifetch.paddr)) {
-		*val = pload16(cpu, cpu->ifetch.paddr);
-		cpu->ifetch.paddr += 2;
-		cpu->next_ip += 2;
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos)) {
+		cpu->ifetch.pos = pos + 2;
+		*val = pload16(cpu, (uword)(pos - (uintptr_t)cpu->phys_mem));
 		return true;
 	}
 	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
@@ -1083,10 +1134,10 @@ static bool IRAM_ATTR fetch16(CPUI386 *cpu, u16 *val)
 
 static bool IRAM_ATTR fetch32(CPUI386 *cpu, u32 *val)
 {
-	if (likely(cpu->ifetch.paddr)) {
-		*val = pload32(cpu, cpu->ifetch.paddr);
-		cpu->ifetch.paddr += 4;
-		cpu->next_ip += 4;
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos)) {
+		cpu->ifetch.pos = pos + 4;
+		*val = pload32(cpu, (uword)(pos - (uintptr_t)cpu->phys_mem));
 		return true;
 	}
 	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
@@ -1232,6 +1283,9 @@ static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
 
 static bool set_seg(CPUI386 *cpu, int seg, int sel)
 {
+	if (seg == SEG_CS) {
+		ip_sync(cpu); /* letni-pc: its base changes */
+	}
 	sel = sel & 0xffff;
 	if (!(cpu->cr0 & 1) || (cpu->flags & VM)) {
 		cpu->seg[seg].sel = sel;
@@ -1922,14 +1976,15 @@ GEN___GE_helper(32)
 
 noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 {
-	if (likely(cpu->ifetch.paddr)) {
-		u8 op = pload8(cpu, cpu->ifetch.paddr);
+	const u8 *next = (const u8 *)cpu->ifetch.pos;
+	if (likely(next)) {
+		u8 op = next[0];
 		// catches ~60%
 		if ((op & ~1) == 0x74) {
 			if ((cpu->cc.dst == 0) ^ (op & 1)) {
-				sword d = sext8(pload8(cpu, cpu->ifetch.paddr + 1));
-				cpu->next_ip += d + 2;
-				if (cpu->code16) cpu->next_ip &= 0xffff;
+				sword d = sext8(next[1]);
+				uword ip = get_ip(cpu) + d + 2;
+				set_ip(cpu, cpu->code16 ? ip & 0xffff : ip);
 			}
 		}
 	}
@@ -2408,7 +2463,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 #define MOVd(a, b, la, sa, lb, sb) sa(a, lb(b));
 #define MOVSeg(a, b, la, sa, lb, sb) \
 	if (a == SEG_CS) THROW0(EX_UD); \
-	if (a == SEG_SS) stepcount++; \
+	if (a == SEG_SS) MORE_STEPS(1); \
 	TRY(set_seg(cpu, a, lb(b)));
 #define MOVZXdb(a, b, la, sa, lb, sb) sa(a, lb(b));
 #define MOVZXwb(a, b, la, sa, lb, sb) sa(a, lb(b));
@@ -2487,13 +2542,27 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 	} else if (reg == 4) { \
 	} else THROW0(EX_UD);
 
+/* letni-pc: a relative jump */
+#define JMP_REL(d) do { \
+		const uword target = get_ip(cpu) + (d); \
+		set_ip(cpu, code16 ? target & 0xffff : target); \
+	} while (0);
+
+/* letni-pc: more instructions to run than cpu_exec1 was asked for (or fewer);
+ * it counted them all as it began */
+#define MORE_STEPS(n) do { \
+		const int more = (n); \
+		cpu->cycle += more; \
+		stepcount += more; \
+	} while (0)
+
 #define INT3() \
-	cpu->ip = cpu->next_ip; \
+	cpu->ip = get_ip(cpu); \
 	THROW0(EX_BP);
 
 #define INTO() \
 	if (get_OF(cpu)) { \
-		cpu->ip = cpu->next_ip; \
+		cpu->ip = get_ip(cpu); \
 		THROW0(EX_OF); \
 	}
 
@@ -2505,10 +2574,10 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		if(get_IOPL(cpu) < 3) THROW(EX_GP, 0); \
 	} \
 	uword oldip = cpu->ip; \
-	cpu->ip = cpu->next_ip; \
+	cpu->ip = get_ip(cpu); \
 	if (!call_isr(cpu, li(i), false, 0)) { \
 		cpu->ip = oldip; \
-		return false; \
+		END_RUN(false); \
 	}
 
 #define IRET() \
@@ -2529,12 +2598,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		else cpu->flags = (cpu->flags & 0xffff0000) | laddr16(&meml3); \
 		cpu->flags &= EFLAGS_MASK; \
 		cpu->flags |= 0x2; \
-		if (!set_seg(cpu, SEG_CS, newcs)) { cpu->flags = oldflags; return false; } \
+		if (!set_seg(cpu, SEG_CS, newcs)) { cpu->flags = oldflags; END_RUN(false); } \
 		cpu->cc.mask = 0; \
 		set_sp(sp + 6, sp_mask); \
-		cpu->next_ip = newip; \
+		set_ip(cpu, newip); \
 	} \
-	if (cpu->intr && (cpu->flags & IF)) return true;
+	if (cpu->intr && (cpu->flags & IF)) END_RUN(true);
 
 #define RETFARw(i, li, _) \
 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
@@ -2549,7 +2618,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 			int newcs = laddr16(&meml2); \
 			TRY(set_seg(cpu, SEG_CS, newcs)); \
 			set_sp(sp + 4 + li(i), sp_mask); \
-			cpu->next_ip = newip; \
+			set_ip(cpu, newip); \
 		} else { \
 			OptAddr meml1, meml2; \
 			uword sp = lreg32(4); \
@@ -2560,7 +2629,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 			if (newip > 0xffff) THROW(EX_GP, 0); /* letni-pc: CS limit (UPSTREAM.md) */ \
 			TRY(set_seg(cpu, SEG_CS, newcs)); \
 			set_sp(sp + 8 + li(i), sp_mask); \
-			cpu->next_ip = newip; \
+			set_ip(cpu, newip); \
 		} \
 	}
 
@@ -2568,7 +2637,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 
 #define HLT() \
 	if (cpu->cpl != 0) THROW(EX_GP, 0); \
-	cpu->halt = true; return true;
+	cpu->halt = true; END_RUN(true);
 #define NOP()
 
 #define LAHF() \
@@ -2603,7 +2672,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 #define STI() \
 	if (get_IOPL(cpu) < cpu->cpl) THROW(EX_GP, 0); \
 	cpu->flags |= IF; \
-	if (cpu->intr || stepcount < 2) stepcount = 2;
+	if (cpu->intr || stepcount < 2) MORE_STEPS(2 - stepcount);
 
 #define CLD() \
 	cpu->flags &= ~DF;
@@ -2672,7 +2741,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		if (!modsib(cpu, adsz16, mod, rm, &addr, &curr_seg) || \
 		    !translate ## BIT(cpu, &meml, 2, curr_seg, addr)) { \
 			set_sp(sp, sp_mask); \
-			return false; \
+			END_RUN(false); \
 		} \
 		saddr ## BIT(&meml, src); \
 	}
@@ -2723,7 +2792,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	cpu->flags &= EFLAGS_MASK; \
 	cpu->flags |= 0x2; \
 	cpu->cc.mask = 0; \
-	if (cpu->intr && (cpu->flags & IF)) return true;
+	if (cpu->intr && (cpu->flags & IF)) END_RUN(true);
 
 #define PUSHSeg(seg) \
 	if (opsz16) { \
@@ -2748,16 +2817,18 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	if (opsz16) { \
 		uword sp = lreg32(4); \
 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+		const uword mask = sp_mask; /* the old one, for POP SS */ \
 		TRY(set_seg(cpu, seg, laddr16(&meml))); \
-		set_sp(sp + 2, sp_mask); \
+		set_sp(sp + 2, mask); \
 	} else { \
 		uword sp = lreg32(4); \
 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+		const uword mask = sp_mask; /* the old one, for POP SS */ \
 		TRY(set_seg(cpu, seg, laddr16(&meml))); \
-		set_sp(sp + 4, sp_mask); \
+		set_sp(sp + 4, mask); \
 	}
 #define POP_ES() POPSeg(SEG_ES)
-#define POP_SS() POPSeg(SEG_SS) stepcount++;
+#define POP_SS() POPSeg(SEG_SS) MORE_STEPS(1);
 #define POP_DS() POPSeg(SEG_DS)
 #define POP_FS() POPSeg(SEG_FS)
 #define POP_GS() POPSeg(SEG_GS)
@@ -3229,39 +3300,39 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 #define JCXZb(i, li, _) \
 	sword d = sext8(li(i)); \
 	if (adsz16) { \
-		if (lreg16(1) == 0) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg16(1) == 0) { JMP_REL(d) } \
 	} else { \
-		if (lreg32(1) == 0) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg32(1) == 0) { JMP_REL(d) } \
 	}
 
 #define LOOPb(i, li, _) \
 	sword d = sext8(li(i)); \
 	if (adsz16) { \
 		sreg16(1, lreg16(1) - 1); \
-		if (lreg16(1)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg16(1)) { JMP_REL(d) } \
 	} else { \
 		sreg32(1, lreg32(1) - 1); \
-		if (lreg32(1)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg32(1)) { JMP_REL(d) } \
 	}
 
 #define LOOPEb(i, li, _) \
 	sword d = sext8(li(i)); \
 	if (adsz16) { \
 		sreg16(1, lreg16(1) - 1); \
-		if (lreg16(1) && get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg16(1) && get_ZF(cpu)) { JMP_REL(d) } \
 	} else { \
 		sreg32(1, lreg32(1) - 1); \
-		if (lreg32(1) && get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg32(1) && get_ZF(cpu)) { JMP_REL(d) } \
 	}
 
 #define LOOPNEb(i, li, _) \
 	sword d = sext8(li(i)); \
 	if (adsz16) { \
 		sreg16(1, lreg16(1) - 1); \
-		if (lreg16(1) && !get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg16(1) && !get_ZF(cpu)) { JMP_REL(d) } \
 	} else { \
 		sreg32(1, lreg32(1) - 1); \
-		if (lreg32(1) && !get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg32(1) && !get_ZF(cpu)) { JMP_REL(d) } \
 	}
 
 #define COND() \
@@ -3287,7 +3358,7 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 
 #define JCC_common(d) \
 	COND() \
-	if (cond) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+	if (cond) { JMP_REL(d) } \
 
 #define SETCCb(a, la, sa) \
 	COND() \
@@ -3311,30 +3382,30 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 
 #define JMPb(i, li, _) \
 	sword d = sext8(li(i)); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	JMP_REL(d)
 
 #define JMPw(i, li, _) \
 	sword d = sext16(li(i)); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	JMP_REL(d)
 
 #define JMPd(i, li, _) \
 	sword d = sext32(li(i)); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	JMP_REL(d)
 
 #define JMPABSw(i, li, _) \
-	cpu->next_ip = li(i);
+	set_ip(cpu, li(i));
 
 #define JMPABSd(i, li, _) \
 	uword nip = li(i); \
 	CHECK_IP(nip); \
-	cpu->next_ip = nip;
+	set_ip(cpu, nip);
 
 #define JMPFAR(addr, seg) \
 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
 		TRY(pmcall(cpu, opsz16, addr, seg, true)); \
 	} else { \
 	TRY(set_seg(cpu, SEG_CS, seg)); \
-	cpu->next_ip = addr; \
+	set_ip(cpu, addr); \
 	}
 
 #define CALLFAR(addr, seg) \
@@ -3348,16 +3419,16 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 		TRY(translate16(cpu, &meml2, 2, SEG_SS, (sp - 4) & sp_mask)); \
 		set_sp(sp - 4, sp_mask); \
 		saddr16(&meml1, cpu->seg[SEG_CS].sel); \
-		saddr16(&meml2, cpu->next_ip); \
+		saddr16(&meml2, get_ip(cpu)); \
 	} else { \
 		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
 		TRY(translate32(cpu, &meml2, 2, SEG_SS, (sp - 8) & sp_mask)); \
 		set_sp(sp - 8, sp_mask); \
 		saddr32(&meml1, cpu->seg[SEG_CS].sel); \
-		saddr32(&meml2, cpu->next_ip); \
+		saddr32(&meml2, get_ip(cpu)); \
 	} \
 	TRY(set_seg(cpu, SEG_CS, seg)); \
-	cpu->next_ip = addr; \
+	set_ip(cpu, addr); \
 	}
 
 #define CALLw(i, li, _) \
@@ -3365,24 +3436,24 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 	uword sp = lreg32(4); \
 	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
 	set_sp(sp - 2, sp_mask); \
-	saddr16(&meml, cpu->next_ip); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	saddr16(&meml, get_ip(cpu)); \
+	JMP_REL(d)
 
 #define CALLd(i, li, _) \
 	sword d = sext32(li(i)); \
 	uword sp = lreg32(4); \
 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
 	set_sp(sp - 4, sp_mask); \
-	saddr32(&meml, cpu->next_ip); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	saddr32(&meml, get_ip(cpu)); \
+	JMP_REL(d)
 
 #define CALLABSw(i, li, _) \
 	uword nip = li(i); \
 	uword sp = lreg32(4); \
 	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
 	set_sp(sp - 2, sp_mask); \
-	saddr16(&meml, cpu->next_ip); \
-	cpu->next_ip = nip;
+	saddr16(&meml, get_ip(cpu)); \
+	set_ip(cpu, nip);
 
 #define CALLABSd(i, li, _) \
 	uword nip = li(i); \
@@ -3390,8 +3461,8 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 	uword sp = lreg32(4); \
 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
 	set_sp(sp - 4, sp_mask); \
-	saddr32(&meml, cpu->next_ip); \
-	cpu->next_ip = nip;
+	saddr32(&meml, get_ip(cpu)); \
+	set_ip(cpu, nip);
 
 #define RETw(i, li, _) \
 	if (opsz16) { \
@@ -3400,14 +3471,14 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 		uword nip = laddr16(&meml); \
 		CHECK_IP(nip); \
 		set_sp(sp + 2 + li(i), sp_mask); \
-		cpu->next_ip = nip; \
+		set_ip(cpu, nip); \
 	} else { \
 		uword sp = lreg32(4); \
 		TRY(translate32(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
 		uword nip = laddr32(&meml); \
 		CHECK_IP(nip); \
 		set_sp(sp + 4 + li(i), sp_mask); \
-		cpu->next_ip = nip; \
+		set_ip(cpu, nip); \
 	}
 
 #define RET() RETw(0, limm, 0)
@@ -4144,6 +4215,7 @@ uint64_t cpui386_nticks(void);
 
 static void __sysenter(CPUI386 *cpu, int pl, int cs)
 {
+	ip_sync(cpu);
 	cpu->seg[SEG_CS].sel = (cs & 0xfffc) | pl;
 	cpu->seg[SEG_CS].base = 0;
 	cpu->seg[SEG_CS].limit = 0xffffffff;
@@ -4162,13 +4234,13 @@ static void __sysenter(CPUI386 *cpu, int pl, int cs)
 	cpu->flags &= ~(VM | IF); \
 	__sysenter(cpu, 0, cpu->sysenter.cs); \
 	REGi(4) = cpu->sysenter.esp; \
-	cpu->next_ip = cpu->sysenter.eip;
+	set_ip(cpu, cpu->sysenter.eip);
 
 #define SYSEXIT() \
 	if (!(cpu->cr0 & 1) || (cpu->sysenter.cs & ~0x3) == 0 || cpu->cpl) THROW(EX_GP, 0); \
 	__sysenter(cpu, 3, cpu->sysenter.cs + 16); \
 	REGi(4) = REGi(1); \
-	cpu->next_ip = REGi(2);
+	set_ip(cpu, REGi(2));
 
 #if defined(I386_ENABLE_MMX) || defined(I386_ENABLE_SSE)
 #define SIMD_i386_c
@@ -4214,6 +4286,8 @@ static bool verbose;
 enum { COLD_NEXT = 2 };
 #define COLD_FLAGS(opsz16, adsz16, rep) ((opsz16) | (adsz16) << 1 | (rep) << 2)
 
+/* letni-pc: how a handler ends the run (return here; cpu_exec1 has its own) */
+#define END_RUN(v) return (v)
 static COLD_CODE int cpu_exec_cold(CPUI386 *cpu, int op, int flags, int curr_seg)
 {
 	bool opsz16 = flags & 1;
@@ -4381,7 +4455,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 #else
 #define eswitch(b)
 #define ecase(a)   f ## a
-#define ebreak     continue
+#define ebreak     goto next
 #define edefault   f0xf1
 #define default_ud THROW0(EX_UD)
 #undef CX
@@ -4392,13 +4466,34 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 	u8 modrm;
 	OptAddr meml;
 	uword addr;
-	for (; stepcount > 0; stepcount--) {
+	if (stepcount <= 0) {
+		return true;
+	}
+	/* letni-pc: all counted here, those not run taken off at the way out:
+	 * the macros' returns go there (UPSTREAM.md) */
+	cpu->cycle += stepcount;
+#undef TRY
+#undef THROW
+#undef THROW0
+#undef END_RUN
+#define TRY(f) if(!(f)) { goto leave_false; }
+#define THROW(ex, err) do { cpu->excno = (ex); cpu->excerr = (err); goto leave_false; } while(0)
+#define THROW0(ex) do { cpu->excno = (ex); goto leave_false; } while(0)
+#define END_RUN(v) do { if (v) goto leave_true; goto leave_false; } while(0)
+/* read where it is used, not for each instruction */
+#define sp_mask cpu->sp_mask
+	goto first;
+next:
+	if (--stepcount == 0) { /* never below: MORE_STEPS leaves 1 or more */
+		return true;
+	}
+first: {
 	bool code16 = cpu->code16;
-	uword sp_mask = cpu->sp_mask;
 
-	cpu->ip = cpu->next_ip;
-	TRY(fetch8pf(cpu, &b1));
-	cpu->cycle++;
+	if (unlikely(!fetch_first(cpu, &b1))) {
+		cpu->cycle -= stepcount;
+		return false;
+	}
 
 #ifndef I386_OPT1
 	if (verbose) {
@@ -4677,19 +4772,35 @@ GRPEND
 		b1_cold = 0x0f00;
 	cold: {
 		int r = cpu_exec_cold(cpu, b1_cold | b1, COLD_FLAGS(opsz16, adsz16, rep), curr_seg);
-		if (r != COLD_NEXT) return r;
-		ebreak;
+		if (r != COLD_NEXT) END_RUN(r);
+		goto next;
 	}
 	}
 	}
+	goto next;
+
+leave_true:
+	cpu->cycle -= stepcount - 1;
 	return true;
+leave_false:
+	cpu->cycle -= stepcount - 1;
+	return false;
 }
 #undef COLD
+#undef sp_mask
+#undef TRY
+#undef THROW
+#undef THROW0
+#undef END_RUN
+#define TRY(f) if(!(f)) { return false; }
+#define THROW(ex, err) do { cpu->excno = (ex); cpu->excerr = (err); return false; } while(0)
+#define THROW0(ex) do { cpu->excno = (ex); return false; } while(0)
 
 // XXX: incomplete
 enum { TS_JMP, TS_CALL, TS_IRET };
 static COLD_CODE bool task_switch(CPUI386 *cpu, int tss, int sw_type)
 {
+	ip_sync(cpu);
 	OptAddr meml;
 	int oldtss = cpu->seg[SEG_TR].sel;
 	int tr_type = cpu->seg[SEG_TR].flags & 0xf;
@@ -4772,6 +4883,7 @@ static COLD_CODE bool task_switch(CPUI386 *cpu, int tss, int sw_type)
 
 static COLD_CODE bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp)
 {
+	ip_sync(cpu);
 	sel = sel & 0xffff;
 	uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
 
@@ -5052,6 +5164,7 @@ static bool call_isr_pm(CPUI386 *cpu, int no, bool pusherr, int ext);
 
 static bool IRAM_ATTR call_isr(CPUI386 *cpu, int no, bool pusherr, int ext)
 {
+	ip_sync(cpu);
 	if (!(cpu->cr0 & 1)) {
 		/* REAL-ADDRESS-MODE */
 		uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
@@ -5414,6 +5527,7 @@ static bool __pmiret_check_cs_outer(CPUI386 *cpu, int sel)
 
 static COLD_CODE bool __IRETD_real_mode_helper(CPUI386 *cpu)
 {
+	ip_sync(cpu);
 	/* IRETD in real mode (V86 too): EIP, CS in a 32-bit slot, EFLAGS; real mode keeps VM, VIF and VIP, V86 IOPL \
 	   as well (the 386 manual's IRET) */
 	uword sp_mask = cpu->sp_mask;
@@ -5440,6 +5554,7 @@ static COLD_CODE bool __IRETD_real_mode_helper(CPUI386 *cpu)
 
 static COLD_CODE bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
 {
+	ip_sync(cpu);
 	if (isiret) {
 		if ((cpu->flags & VM)) THROW(EX_GP, 0);
 		if ((cpu->flags & NT)) {
@@ -5594,7 +5709,7 @@ void cpui386_step(CPUI386 *cpu, int stepcount)
 	}
 
 	int ret = cpu_exec1(cpu, stepcount);
-	cpu->ifetch.paddr = 0;
+	ip_sync(cpu);
 	if (!ret) {
 #ifdef AMD64_ENABLE_LEG32
 		if (cpu->excno == 0x8664)
@@ -5911,7 +6026,7 @@ static void cpu_debug(CPUI386 *cpu)
 bool cpui386_exec(CPUI386 *cpu, int stepcount)
 {
 	bool ret = cpu_exec1(cpu, stepcount);
-	cpu->ifetch.paddr = 0;
+	ip_sync(cpu);
 	if (ret)
 		cpu->ip = cpu->next_ip;
 	else

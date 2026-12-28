@@ -117,24 +117,27 @@ static void draw_status(uint32_t now) {
 	unsigned kips = ms ? (unsigned)((n - status_instructions) / ms) : 0; // thousands a second
 	status_last = now;
 	status_instructions = n;
-	char text[COLS + 1];
 #if LETNIPC_CYCLE_STATS
+	char text[COLS + 40]; // cut at the screen's edge
 	static char cycles[COLS + 20];
 	status_at = now + 2000; // steadier
 	cycles_text(cycles, sizeof cycles);
 	(void)pct;
-	snprintf(text, sizeof text, " %u.%02u %.60s late %lu", kips / 1000, kips % 1000 / 10, cycles, late_lines(&st));
+	snprintf(text, sizeof text, " %u.%02u %s late %lu", kips / 1000, kips % 1000 / 10, cycles, late_lines(&st));
 #elif LETNIPC_STAGE_STATS
+	char text[COLS + 1];
 	char ring[COLS];
 	stage_text(ring, sizeof ring);
 	snprintf(text, sizeof text, " %u.%02u %s  %u%% late %lu", kips / 1000, kips % 1000 / 10, ring, pct,
 		(unsigned long)st.late);
 #elif LETNIPC_XIP_STATS
+	char text[COLS + 1];
 	char xip[32];
 	xip_text(xip, sizeof xip, ms);
 	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %s  core 1 %u%%  late %lu", pc_post_code(), kips / 1000,
 		kips % 1000 / 10, pc_halted() ? " (HLT)" : "", xip, pct, late_lines(&st));
 #else
+	char text[COLS + 1];
 	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u",
 		pc_post_code(), kips / 1000, kips % 1000 / 10, pc_halted() ? " (HLT)" : "",
 		(unsigned long)(letnipc_ram_size() >> 10), pct, late_lines(&st), stackwatch_used(),
