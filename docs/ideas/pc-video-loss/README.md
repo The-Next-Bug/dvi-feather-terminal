@@ -21,8 +21,20 @@ User's board, 2026-12-28, `testA` after 39 s: `CORE 1 FAULT pc d0000000 lr 2003a
 - What differs is where the code is. In every image that faulted (`testA`, `testB`, `tnew`, `video-watch`) `stage_line`, `compose` and `dma_irq` have the same place in their 16 bytes; in `testC` and `boot-c0`, which did not, another. The SRAM's banks go by address bits 2 and 3, so the place decides which bank each fetch waits for. A few images only: a lead, no proof.
 - So an image that does not fault may just have a lucky layout, and `testD` (`testC` at 336 MHz) says nothing.
 
+- User's board, 2026-12-28: `testE` (`testC` moved by 8 bytes, into `testA`'s layout) faults after 15 s: the layout does decide. Its stack:
+
+```
+r4-11 00019c2d 2004c844 2003bc43 5eebedc4 20046900 7fe4f900 00000000 2003d180
+80fa0 2003d180 2003a681 00ea8eec 00000010 2004c1b4 2003a661 2004c1f4 2003b957
+```
+
+- `stage_line`'s return address (2003b957, in `compose`) is at 80fbc: `compose` called it with sp 80fc0, and should have had 80fb0. So sp was wrong before the call, and `stage_line` is not to blame.
+- On that path (line 378, not a frame's first) nothing in `compose` touches sp before the call but its first instruction, `stmdb sp!, {r3-r9, lr}`. What `compose` popped shows that the push wrote its upper half to the right place (`compose`'s return address at 80fcc): sp went down by 16, not by 32.
+- Suspected, not shown: `dma_irq` arriving in that push. The FM chip in the idle loop makes the time `compose` begins vary, so that it can meet the interrupt; the other firmwares have no FM on core 1. Against it: `testB`'s DISMCYCINT should have kept interrupts out of the push. No published erratum found.
+
 ## The test (images in `build/`, not in git)
-- `build/testE`: `testC` with all its code moved by 8 bytes, as `testA`'s within 16 (checked: all but the crash report's own functions). It should fault, and its start screen then shows r4-r11 and the 64 words under the fault's frame (in USBLOG.TXT too, if the USB log is on).
 - `build/testF`: `testE` at 336 MHz in place of 384, every symbol at the same address.
-- E faults, F does not in a much longer run: speed matters; a CPU too fast for this board, or a race that the speed hides. Both fault: the stack words show where to look. E does not fault: the layout within 16 bytes is not what decides.
-- `self-report.patch`: `testE`'s changes, on f789057 (`testF`: `BOARD_SYS_KHZ 336000` in `boards/frankless.h`). Never commit it applied.
+- `build/testG`: `testE` with core 1's interrupts off from just before the call of `compose` until just after its push; every symbol at the same place in its 16 bytes.
+- F does not fault: speed matters. G does not: an interrupt at the push is needed. G faults: not the interrupt, but the push itself.
+- Even if G is right, holding off the interrupt at one push is no full fix: core 1 has others.
+- `self-report.patch`: `testG`'s changes, on f789057 (`testE`: without the `cpsid` and `cpsie` in `video.c`; `testF`: that, and `BOARD_SYS_KHZ 336000` in `boards/frankless.h`). Never commit it applied.

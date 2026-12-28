@@ -1,5 +1,5 @@
 diff --git a/apps/letni-pc/main.c b/apps/letni-pc/main.c
-index e7b0c63..d58bd88 100644
+index e7b0c63..76b4a47 100644
 --- a/apps/letni-pc/main.c
 +++ b/apps/letni-pc/main.c
 @@ -209,7 +209,7 @@ static void machine_uncover(void) {
@@ -7,7 +7,7 @@ index e7b0c63..d58bd88 100644
  static shell_config_t shell = {
  	.screen = &screen,
 -	.title = "letni-pc: a PC on " DVT_BOARD,
-+	.title = "TEST E (384 MHz). Video lost: wait 10 s for a restart, else Scroll Lock",
++	.title = "TEST G (384 MHz). Video lost: wait 10 s for a restart, else Scroll Lock",
  	.starts_now = "Any other key starts the machine now.",
  	.countdown = "The machine starts in %u s.",
  	.guest_key = letnipc_key,
@@ -254,3 +254,23 @@ index bc1124d..cd6dc9f 100644
  	if (++line == v_total) {
  		line = 0;
  	}
+diff --git a/src/video/video.c b/src/video/video.c
+index 76fedc4..bc17990 100644
+--- a/src/video/video.c
++++ b/src/video/video.c
+@@ -144,6 +144,7 @@ static void __not_in_flash_func(compose_line)(uint32_t seq, uint y) {
+ 
+ // Compose line seq: frame line frame_y, then step to the next.
+ static void __not_in_flash_func(compose)(uint32_t seq) {
++	__asm volatile("cpsie i" : : : "memory"); // temporary: core1_main's cpsid, over the push
+ 	compose_line(seq, frame_y);
+ 	if (++frame_y == video_h) {
+ 		frame_y = 0;
+@@ -284,6 +285,7 @@ static void __not_in_flash_func(core1_main)(void) {
+ 		}
+ 		// Includes the DMA interrupts taken meanwhile: they share core 1.
+ 		uint32_t start = systick_hw->cvr;
++		__asm volatile("cpsid i" : : : "memory"); // temporary: no interrupt in compose's push
+ 		compose(next);
+ 		uint32_t cycles = (start - systick_hw->cvr) & 0xffffff;
+ 		if (cycles > diag_max_cycles) {
