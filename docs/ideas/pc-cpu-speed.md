@@ -1,0 +1,38 @@
+# letni-pc: a faster 386 at the same clock (bd adn.30.14)
+
+A review of `lib/tiny386/i386.c` as main's frankless build compiles it, 2026-12-28 (-O3, all in SRAM). By reading the disassembly; nothing here is measured but the baseline. Estimates are guesses until the board says otherwise.
+
+## Baseline (user's frankless, 384 MHz, 1.35 V, 2026-12-28)
+BENCH F8/D0 (248/208 ticks), memory fill 35 copy 69 read 2E. Some 2.44 and 2.88 MIPS by adn.13's scale: 158 and 134 cycles a guest instruction. Still to take: CheckIt, MIPS in DOS, JEMM386, Windows.
+
+## Where an instruction goes
+PUSH of a 16-bit register, no paging, counted by hand along the usual path:
+
+| Part | Our instructions, about |
+|---|---|
+| Next opcode: fetch, prefix state, cycle count, dispatch | 28 |
+| The handler up to the address check | 14 |
+| `translate` (segment limit, paging off?) | 22 |
+| SP, is it video memory?, is it past the RAM?, the store | 19 |
+| **All** | **some 84** |
+
+The average guest instruction takes 134 to 158 cycles. If PUSH is typical, that is nearly 2 cycles an instruction: the count is one half of the problem, and waits (taken branches, code and data on the same SRAM, core 1) the other.
+
+Already there: dispatch by computed goto, lazy flags (`cc`), CMP/TEST joined with a following JZ/JNZ (`try_jcc8`).
+
+## Findings, best first
+
+1. **One position, not two.** Every byte fetched updates both `next_ip` and `ifetch.paddr` in memory, and loads `phys_mem` to add it. A host pointer to the next byte, with `next_ip` worked out from it when wanted (jumps, calls, faults, IP-relative reads), saves 4 to 6 instructions a byte fetched, and most instructions fetch 1 to 4. SRAM: less than now. Risk: every reader of `next_ip` must be found; the SingleStepTests check it well. Guess: 8 to 15%.
+2. **RAM reached in one step.** An access is checked by `translate` (limit, limit of 0, paging), written to an `OptAddr` in memory, read back, then compared with the video window twice, the end of the RAM and the split flag. For a flat address below A0000h with paging off, one helper can check the limit and return a host pointer; the rest takes today's path. Stack pushes and pops first: always SS, always a word or two. pico-286 gained by the same. Risk: low. SRAM: some KB. Guess: 10 to 15%.
+3. **Dispatch.** The opcode goes through a byte on the stack (a store and a load); `cycle` is counted in memory for each instruction, though `stepcount` says the same at the end; `code16` and `sp_mask` are loaded for each instruction, though few change them; every handler jumps back to one loop end, then to its top. Risk: low, but `cycle` is read inside a run (RDTSC, devices): check. Guess: 5 to 10%.
+4. **`ea_translate` saves nine registers** and takes five of its arguments on the stack or in high registers, for the common [reg] and [reg+disp8]. A short path for those with few registers. Guess: 3 to 6%.
+5. **Paging** (Windows, JEMM386; nothing for BENCH). Any access with CR0.PG set goes through `translate_slow`, `translate_laddr` and `translate_lpgno`, and a write marks the page dirty in the guest's table in the PSRAM each time. A TLB hit tested in `translate` itself, and the dirty mark made once for each entry. Guess: large there, 20% or more. Risk: middling; protected mode has no tests (adn.15 first).
+6. **Decoded instructions kept** in a small cache (handler, length, operands). The largest gain in theory, and the largest change: writes to code must be seen, and some 100 KB of SRAM is what there is. Only if 1 to 4 leave it wanted.
+
+Not worth it now: assembly by hand (after 1 to 4, for what is left).
+
+## What only the board can tell
+How the waits divide: DWT's counters (cycles, and if the RP2350's M33 has them, the extra cycles of loads and branches) over a BENCH run, with the video on and off. If core 1's share is large, the core's state, TLB and stack in another bank than its code come before item 3.
+
+## Order
+A build that reports the counters; then 1 with 3 (the same code), 2, 4, each measured on the board alone; adn.15 and 5 after them.
