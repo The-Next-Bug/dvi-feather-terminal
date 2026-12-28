@@ -30,11 +30,11 @@ r4-11 00019c2d 2004c844 2003bc43 5eebedc4 20046900 7fe4f900 00000000 2003d180
 
 - `stage_line`'s return address (2003b957, in `compose`) is at 80fbc: `compose` called it with sp 80fc0, and should have had 80fb0. So sp was wrong before the call, and `stage_line` is not to blame.
 - On that path (line 378, not a frame's first) nothing in `compose` touches sp before the call but its first instruction, `stmdb sp!, {r3-r9, lr}`. What `compose` popped shows that the push wrote its upper half to the right place (`compose`'s return address at 80fcc): sp went down by 16, not by 32.
-- Suspected, not shown: `dma_irq` arriving in that push. The FM chip in the idle loop makes the time `compose` begins vary, so that it can meet the interrupt; the other firmwares have no FM on core 1. Against it: `testB`'s DISMCYCINT should have kept interrupts out of the push. No published erratum found.
+- User's board, 2026-12-28: `testG` (`testE` with core 1's interrupts off from before the call until after the push) faults the same after 22 s: `stage_line`'s return address (2003b959) again at 80fbc, `compose`'s (2003bc45) again in its right place, line 123. So no interrupt inside the push is needed. One taken as they come back on, just after it, is not excluded.
+- Suspected now: the core itself, too fast at 384 MHz and 1.30 V for this instruction in this layout. Not shown. The other firmwares run at the same clock without it.
 
 ## The test (images in `build/`, not in git)
-- `build/testF`: `testE` at 336 MHz in place of 384, every symbol at the same address.
-- `build/testG`: `testE` with core 1's interrupts off from just before the call of `compose` until just after its push; every symbol at the same place in its 16 bytes.
-- F does not fault: speed matters. G does not: an interrupt at the push is needed. G faults: not the interrupt, but the push itself.
-- Even if G is right, holding off the interrupt at one push is no full fix: core 1 has others.
+- `build/testF`: `testE` at 336 MHz in place of 384, every symbol at the same address. Not run yet.
+- `build/testE` on another board of the same kind: a marginal chip differs from unit to unit, a bug does not.
+- F does not fault in a run many times longer than E's 15 s: speed matters. Then 336 MHz for letni-pc, or more core voltage (the user's decision: 1.35 V was used at 432 MHz before, bd cpx.5). F faults: not the clock; look at an interrupt just after the push.
 - `self-report.patch`: `testG`'s changes, on f789057 (`testE`: without the `cpsid` and `cpsie` in `video.c`; `testF`: that, and `BOARD_SYS_KHZ 336000` in `boards/frankless.h`). Never commit it applied.
