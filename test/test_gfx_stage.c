@@ -411,6 +411,31 @@ static void test_chunky(void) {
 		wrong += o[g.packed.place.x0 - 1u] != 0 || o[g.packed.place.x0 + 640u] != 0;
 	}
 	CHECK_EQ(wrong, 0);
+	// The other depths, the leftmost pixel in a byte's high bits.
+	for (unsigned bpp = 1; bpp <= 4; bpp *= 2) {
+		uint16_t colors[16];
+		for (unsigned i = 0; i < 16; ++i) {
+			colors[i] = (uint16_t)(i * 4369u ^ 0x1234u);
+		}
+		g.packed.bpp = (uint8_t)bpp;
+		g.packed.chunky = true;
+		g.packed.cols = (uint16_t)(20u * bpp);
+		gfx_vga_packed_chunky(&g.packed, colors);
+		wrong = 0;
+		for (unsigned y = 0; y < lines; ++y) {
+			uint32_t px[400];
+			gfx_vga_packed_line(&g.packed, px, NULL, g.packed.place.y0 + y);
+			const uint16_t *o = (const uint16_t *)(const void *)px;
+			for (unsigned x = 0; x < 640; ++x) {
+				const uint8_t byte = ((const uint8_t *)planes)[y * 640u + x * bpp / 8u];
+				const unsigned v = byte >> (8u - bpp - x * bpp % 8u) & ((1u << bpp) - 1u);
+				wrong += o[g.packed.place.x0 + x] != colors[v];
+			}
+			wrong += o[g.packed.place.x0 - 1u] != 0 || o[g.packed.place.x0 + 640u] != 0;
+		}
+		CHECK_EQ(wrong, 0);
+	}
+	g.packed.chunky = false;
 }
 
 int main(void) {

@@ -27,9 +27,9 @@ dvt_compile_options(dvt_musashi THIRD_PARTY)
 if(DVT_FIRMWARE)
   target_compile_options(dvt_musashi PRIVATE -O2)
 endif()
-# The opcodes' 128 KB table in the PSRAM instead of SRAM (m68kconf.h), to
-# compare, through scripts/build.sh's CMAKE_ARGS.
-option(M68K_OPCODES_IN_PSRAM "Musashi's opcode table in the PSRAM" OFF)
+# The opcodes' 128 KB table in the PSRAM (m68kconf.h); OFF: in SRAM, to
+# compare in mactrial, through scripts/build.sh's CMAKE_ARGS.
+option(M68K_OPCODES_IN_PSRAM "Musashi's opcode table in the PSRAM" ON)
 target_compile_definitions(dvt_musashi PUBLIC M68K_OPCODES_IN_PSRAM=$<BOOL:${M68K_OPCODES_IN_PSRAM}>)
 
 # The machine: a Macintosh LC (mac.h). MAC_TRACE prints what the ROM does.

@@ -57,6 +57,7 @@ platform's headers, function by function.
 | `docs/api/` | the [API reference](building.md#the-api-reference): Doxygen's configuration, its first page, the filter for the headers' comments |
 | `scripts/` | build, test, lint, package, docs, toolchain |
 | `tools/hostbridge.py` | run a PC program with the terminal as its display |
+| `apps/mac/` | the Macintosh LC in the shell, in development (boards with PSRAM; `mac.uf2`, in no release yet): `maclc.c` (its ROM slot, SCSI disks, parameter RAM, picture and set-up, portable), `main.c`: [mac](building.md#mac) |
 | `apps/letni-pc/` | letni-pc, a PC in the shell (boards with PSRAM; `letni-pc.uf2`, in `dvi-letni-pc-<version>.zip`): `letnipc.c` (its ROM slots, drives and set-up, portable), `letnipc_install.c` (its ROMs and test disks put on the card), `main.c`: [letni-pc](../pc/overview.md) |
 | `tools/trs80disk.py` | TRS-80 disk images: JV1 and JV3 to DMK and back, blank ones, LDOS data disks with files: [The TRS-80's disks](../trs80/disks.md#other-disks) |
 | `tools/trs80basic.py` | Model III BASIC programs as text for LS-DOS 6's BASIC, for the disk `LSGAMES`: [Games under LS-DOS](../trs80/disks.md#games-under-ls-dos) |

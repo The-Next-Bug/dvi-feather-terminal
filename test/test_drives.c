@@ -360,6 +360,57 @@ static void test_any_size(void) {
 	f_close(&f);
 }
 
+static void sized_file(const char *path, uint32_t bytes) {
+	FIL f;
+	CHECK_EQ(f_open(&f, path, FA_WRITE | FA_CREATE_NEW), FR_OK);
+	CHECK_EQ(f_lseek(&f, bytes), FR_OK);
+	CHECK_EQ(f_close(&f), FR_OK);
+}
+
+// The Macintosh's (bd isx.14): CD-ROMs beside the disks, by their extension.
+static void test_alt_ext(void) {
+	static const drives_geometry_t geometry[] = {
+		{"1 MB disk", "1M", 2, 16, 64, 512, 1, false, 1u << 20, false, true, false},
+		{.name = "hard disk", .short_name = "HD", .sector_size = 512, .size = 512, .any_size = true},
+		{.name = "CD-ROM", .short_name = "CD", .sector_size = 512, .size = 2048, .any_size = true, .alt = true},
+	};
+	static const drives_slot_t slots[] = {{"0", DRIVES_TAKES_ANY, .unit = 0}, {"1", DRIVES_TAKES_ANY, .unit = 1}};
+	static const drives_config_t config = {.dir = "/MAC", .ext = "HDA", .alt_ext = "ISO", .drives = 2, .formats = 3,
+		.geometry = geometry, .slots = slots};
+	static uint8_t scratch[4096];
+	card();
+	drives_init(&config);
+	CHECK(drives_make_dir());
+	sized_file("/MAC/CD.ISO", 1u << 20); // as large as a disk that can be made
+	sized_file("/MAC/BOTH.ISO", 8192);
+	sized_file("/MAC/BOTH.HDA", 4096);
+	CHECK_EQ(drives_create("NEW", 1, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("CD", 1, scratch, sizeof scratch, NULL, NULL), DRIVES_EXISTS);
+	CHECK(drives_create("CD2", 3, scratch, sizeof scratch, NULL, NULL) != DRIVES_OK);
+	char names[8][DRIVES_NAME_MAX + 1];
+	CHECK_EQ(drives_list(names, 8), 3);
+	CHECK(!strcmp(names[0], "BOTH") && !strcmp(names[1], "CD") && !strcmp(names[2], "NEW"));
+	CHECK_EQ(drives_image_format("CD"), 3);
+	CHECK_EQ(drives_image_format("BOTH"), 2);
+	CHECK_EQ(drives_mount(0, "CD"), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, "NEW"), DRIVES_OK);
+	CHECK(drives_is_alt(0) && !drives_is_alt(1) && !drives_is_alt(DRIVES));
+	CHECK_EQ(drives_sectors(0), 2048);
+	uint8_t buf[512] = {1};
+	CHECK_EQ(drives_read_lba(0, 2047, 1, buf), DRIVES_ST_OK);
+	CHECK(drives_write_lba(0, 0, 1, buf) != DRIVES_ST_OK);
+	CHECK_EQ(drives_write_lba(1, 0, 1, buf), DRIVES_ST_OK);
+	CHECK_EQ(drives_rename("CD", "NEW"), DRIVES_EXISTS);
+	CHECK_EQ(drives_rename("CD", "SYS75"), DRIVES_OK);
+	CHECK(!strcmp(drives_name(0), "SYS75") && drives_is_alt(0));
+	FILINFO info;
+	CHECK_EQ(f_stat("/MAC/SYS75.ISO", &info), FR_OK);
+	CHECK_EQ(drives_remove("SYS75"), DRIVES_OK);
+	CHECK(drives_name(0) == NULL);
+	CHECK_EQ(f_stat("/MAC/SYS75.ISO", &info), FR_NO_FILE);
+	drives_unmount_all();
+}
+
 // Reads all over the drive in slot d: what they cost the card.
 static unsigned random_reads(unsigned d, unsigned n) {
 	const drives_geometry_t *g = drives_geometry(drives_format(d));
@@ -670,6 +721,7 @@ int main(void) {
 	RUN(test_trs80_config);
 	RUN(test_pc);
 	RUN(test_any_size);
+	RUN(test_alt_ext);
 	RUN(test_seeks);
 	RUN(test_card_error);
 	RUN(test_dmk_blank);

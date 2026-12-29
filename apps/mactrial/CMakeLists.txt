@@ -2,7 +2,7 @@
 # board, with a Mac LC's memory in the PSRAM and its picture, 640x480 of 256
 # colors, streamed from there by letni-pc's stage.c. Not in the default build
 # (EXTRA): PROGRAMS=mactrial TARGET=frankless scripts/build.sh; not in the
-# release ZIP. CMAKE_ARGS=-DM68K_OPCODES_IN_PSRAM=ON for the other place of
+# release ZIP. CMAKE_ARGS=-DM68K_OPCODES_IN_PSRAM=OFF for the other place of
 # the opcodes' table.
 dvt_program(mactrial SOURCES main.c ../letni-pc/stage.c COLD_CODE EXTRA REQUIRES PSRAM TEXT_CELLS)
 if(NOT TARGET mactrial)

@@ -16,6 +16,7 @@
 #define MACHINE_TAG_KEYVIEW 0x0003
 #define MACHINE_TAG_GFXTEST 0x0004
 #define MACHINE_TAG_X86 0x0005 // letni-pc
+#define MACHINE_TAG_MAC 0x0006 // the Macintosh LC
 #define MACHINE_TAG_MAX 0x3ffe
 
 // The platform's sections (8006h-BFFFh for later ones).
