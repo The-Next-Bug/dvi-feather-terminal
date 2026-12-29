@@ -123,6 +123,7 @@ struct CPUI386 {
 	uword excerr;
 
 	bool intr;
+	bool soft_int; /* letni-pc: an INT ran, which TF does not trap after */
 	CPU_CB cb;
 
 	int gen;
@@ -2725,7 +2726,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	if (!call_isr(cpu, li(i), false, 0)) { \
 		cpu->ip = oldip; \
 		END_RUN(false); \
-	}
+	} \
+	cpu->soft_int = true;
 
 #define IRET() \
 	if ((cpu->cr0 & 1) && (!(cpu->flags & VM) || get_IOPL(cpu) < 3)) { \
@@ -2750,7 +2752,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		set_sp(sp + 6, sp_mask); \
 		set_ip(cpu, newip); \
 	} \
-	if (cpu->intr && (cpu->flags & IF)) END_RUN(true);
+	if ((cpu->intr && (cpu->flags & IF)) || (cpu->flags & TF)) END_RUN(true);
 
 #define RETFARw(i, li, _) \
 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
@@ -2930,7 +2932,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	cpu->flags &= EFLAGS_MASK; \
 	cpu->flags |= 0x2; \
 	cpu->cc.mask = 0; \
-	if (cpu->intr && (cpu->flags & IF)) END_RUN(true);
+	if ((cpu->intr && (cpu->flags & IF)) || (cpu->flags & TF)) END_RUN(true);
 
 #define PUSHSeg(seg) \
 	if (opsz16) { \
@@ -5822,8 +5824,19 @@ void cpui386_step(CPUI386 *cpu, int stepcount)
 		return; /* letni-pc: the machine waits, not the CPU (UPSTREAM.md) */
 	}
 
-	int ret = cpu_exec1(cpu, stepcount);
+	/* letni-pc: with TF set, one instruction (and the one after a load of
+	 * SS), then the single-step trap (UPSTREAM.md) */
+	const bool trace = cpu->flags & TF;
+	cpu->soft_int = false;
+	int ret = cpu_exec1(cpu, trace && stepcount > 1 ? 1 : stepcount);
 	ip_sync(cpu);
+	if (unlikely(trace && ret && !cpu->soft_int)) {
+		cpu->halt = false;
+		cpu->dr[6] |= 1 << 14;
+		cpu->ip = cpu->next_ip;
+		TRY1(call_isr(cpu, EX_DB, false, 1));
+		return;
+	}
 	if (!ret) {
 #ifdef AMD64_ENABLE_LEG32
 		if (cpu->excno == 0x8664)
