@@ -51,6 +51,7 @@ add_custom_command(
     ${CMAKE_CURRENT_LIST_DIR}/seabios/386-no-bswap.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/any-floppy.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/bell-scroll.patch
+    ${CMAKE_CURRENT_LIST_DIR}/seabios/graphics-pages.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/mono-mode.patch
     ${_seabios_sources}
   COMMENT "Building SeaBIOS for letni-pc"

@@ -809,8 +809,10 @@ static unsigned planes_diffs(const ega_mode_t *m, const char *what) {
 	return diffs;
 }
 
+static uint32_t page_at; // the model draws in the page here
+
 static uint32_t pixel_address(const ega_mode_t *m, unsigned x, unsigned y) {
-	return y * (m->w / 8u) + x / 8;
+	return page_at + y * (m->w / 8u) + x / 8;
 }
 
 static void plot(const ega_mode_t *m, unsigned x, unsigned y, unsigned color) {
@@ -1058,8 +1060,7 @@ static void test_ega_scroll(void) {
 }
 
 // AH=05h shows each page the mode has, and changes no memory; the cursors
-// are each page's own. (Drawing goes to page 0 whatever BH or the page
-// shown says, unlike IBM's BIOS: not tested, bd adn.5.16.)
+// are each page's own.
 static void test_ega_pages(void) {
 	start_caller();
 	for (unsigned i = 0; i < EGA_MODES; ++i) {
@@ -1077,6 +1078,53 @@ static void test_ega_pages(void) {
 			CHECK_EQ(int10(0x0300, (uint16_t)(p << 8), 0, 0).dx, 0x0101 * (p + 1));
 		}
 		CHECK_EQ(planes_diffs(m, "pages"), 0);
+	}
+}
+
+// Drawing goes to the page in BH (pixels, characters, strings) or the one shown
+// (teletype, scrolls), and to no other; the first, if the mode has no such page
+// in its 64 KB (bd adn.5.16).
+static void test_ega_page_drawing(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		const unsigned right = m->w / 8u - 1, bottom = m->h / m->char_h - 1u;
+		ega_set(m);
+		noise();
+		for (uint16_t p = 0; p <= m->pages; ++p) {
+			const uint16_t bh = (uint16_t)(p << 8), other = p ? 0 : (uint16_t)(m->pages - 1u);
+			page_at = p < m->pages ? (uint32_t)p * m->page_size : 0;
+			int10(0x0500 | other, 0, 0, 0); // another one shown, if there is
+			int10(0x0c0b, bh, m->w - 1u, m->h - 1u);
+			plot(m, m->w - 1u, m->h - 1u, 11);
+			CHECK_EQ(int10(0x0d00, bh, m->w - 1u, m->h - 1u).ax & 0xff, 11);
+			if (p > 7) {
+				continue; // no cursor of its own
+			}
+			int10(0x0200, bh, 0, 0x0305);
+			int10(0x0941, bh | 0x0e, 2, 0);
+			plot_char(m, 5, 3, 'A', 0x0e);
+			plot_char(m, 6, 3, 'A', 0x0e);
+			CHECK_EQ(int10(0x0800, bh, 0, 0).ax & 0xff, 'A');
+			int10(0x0a67, bh | 0x89, 1, 0);
+			plot_char(m, 5, 3, 'g', 0x89);
+			memcpy(pc_ram_at(CALL_DATA), "Page", 4);
+			int10(0x1300, bh | 0x0c, 4, 0x0903);
+			for (unsigned k = 0; k < 4; ++k) {
+				plot_char(m, 3 + k, 9, (uint8_t)"Page"[k], 0x0c);
+			}
+			CHECK_EQ(planes_diffs(m, "a page not shown"), 0);
+			if (p == m->pages) {
+				continue;
+			}
+			int10(0x0500 | p, 0, 0, 0);
+			int10(0x0e54, 0x0003, 0, 0); // T, at the page's cursor
+			plot_char(m, 5, 3, 'T', 3);
+			int10(0x0602, 0x0900, 0x0000, (uint16_t)(bottom << 8 | right));
+			scroll(m, 0, 0, right, bottom, 2, 9);
+			CHECK_EQ(planes_diffs(m, "the page shown"), 0);
+		}
+		page_at = 0;
 	}
 }
 
@@ -2525,6 +2573,7 @@ int main(void) {
 	RUN(test_ega_text);
 	RUN(test_ega_scroll);
 	RUN(test_ega_pages);
+	RUN(test_ega_page_drawing);
 	RUN(test_ega_palette);
 	RUN(test_ega_picture);
 	RUN(test_ega_start);
