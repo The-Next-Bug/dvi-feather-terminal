@@ -89,6 +89,9 @@ void pc_vga_reset(void) {
 }
 
 uint8_t pc_vga_read(unsigned port) {
+	if (port == 0x3da || port == 0x3ba) {
+		pc_vga_step(); // a program may be waiting for just this
+	}
 	return (uint8_t)vga_ioport_read(&vga, port);
 }
 

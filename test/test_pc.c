@@ -1489,7 +1489,7 @@ static void test_page_flip(void) {
 	gfx_vga_t *v = pc_video(800, 600, 24); // the image: lines 88 to 487
 	uint16_t shown = 0;
 	draw_lines(v, 0, 600);
-	CHECK(retrace_within(2000)); // by the picture's frames from here
+	CHECK(pc_vga_read(0x3da) & 8); // by the picture's frames from here, at once
 	for (unsigned i = 0; i < 6; ++i) {
 		const uint16_t next = shown ? 0 : 0x2000;
 		set_start(next); // in the retrace
@@ -1501,7 +1501,7 @@ static void test_page_flip(void) {
 		CHECK_EQ(v->packed.start, next);
 		CHECK(!retrace_within(4000));
 		draw_lines(v, 487, 488); // its last line
-		CHECK(retrace_within(2000));
+		CHECK(pc_vga_read(0x3da) & 8);
 		draw_lines(v, 488, 576);
 		shown = next;
 	}
@@ -1859,6 +1859,26 @@ static void test_moved(void) {
 		if (test_failures != before) {
 			fprintf(stderr, "  ^ mode %02x\n", m->mode);
 		}
+	}
+}
+
+// A program that waits for the retrace sees it at the first read after core 1
+// has counted it, not up to a slice of instructions later: the next image's
+// first line may be 9 lines' time away (bd ctn).
+static void test_retrace_read(void) {
+	start_caller();
+	int10(0x000d, 0, 0, 0);
+	gfx_vga_t *v = pc_video(720, 400, 0);
+	pc_now_us += 100000; // any retrace by the clock is over at the second read
+	(void)pc_vga_read(0x3da);
+	for (unsigned i = 0; i < 3; ++i) {
+		pc_now_us += 1000;
+		(void)pc_vga_read(0x3da);
+		pc_now_us += 1000;
+		(void)pc_vga_read(0x3da);
+		CHECK_EQ(pc_vga_read(0x3da) & 8, 0);
+		++v->retraces;
+		CHECK_EQ(pc_vga_read(0x3da) & 9, 9);
 	}
 }
 
@@ -2870,6 +2890,7 @@ int main(void) {
 	RUN(test_vga_mode_x);
 	RUN(test_moved);
 	RUN(test_moved_cursor);
+	RUN(test_retrace_read);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
 	RUN(test_speaker);
