@@ -97,6 +97,33 @@ changes, each marked `letni-pc` where it is:
   - POPAD on a 16-bit stack takes ESP's top half from the ESP it pops;
   - a SIB byte with no index and a scale other than 0 scales the base.
 
+- Protected mode as a 386 has it, found with test386.asm (`lib/test386`,
+  bd adn.15; its ROM passes to POST FF):
+  - paging: the accessed bits of a directory and table entry are set only
+    when the access is allowed; a table outside the RAM has no pages (it was
+    read and written there);
+  - what a segment's type forbids raises #GP: writes to read-only data or
+    code, reads of execute-only code (`deny[]`, by `seg_fast`);
+  - loading a segment register checks the type, the privilege and the
+    present bit (`load_seg`, `stack_ok`); a null selector no longer reads
+    the GDT's entry 0. LTR and LLDT check theirs, LTR marks the TSS busy;
+  - task switches (`task_switch`) with 16-bit TSSs too, the checks, the busy
+    bits, the back link and NT, by a far CALL or JMP to a TSS or task gate,
+    an interrupt's task gate, and IRET; CR3 is loaded only with paging on;
+  - a more privileged level's stack comes from either kind of TSS, checked,
+    and a fault while it is filled leaves the old one (`inner_stack`);
+    16-bit gates out of V86 mode;
+  - a far CALL to a bad descriptor and an IRET to a bad SS raise #GP, an
+    IRET outside ring 0 leaves VM alone (all three reset the machine);
+  - ENTER takes all of ESP as the frame, and page-faults, before it
+    changes anything, if the stack's new top would;
+  - VERW never allows code; LAR and LSL check a system segment's privilege;
+    SMSW into a 32-bit register gives all of CR0.
+
+  Not done: a fault while an exception is delivered resets the machine (no
+  #DF), descriptors' accessed bits are not set, and LAR, LSL, VERR and VERW
+  take a page fault on the descriptor table as a bad selector.
+- Also for the 386:
   - instructions a later generation added raise #UD below it (G4, G5,
     G6 in `i386ins.def`): on the 386, CPUID, BSWAP, XADD, CMPXCHG,
     INVD/WBINVD, INVLPG; RDTSC, RDMSR/WRMSR, CMPXCHG8B on the 486; CMOV,

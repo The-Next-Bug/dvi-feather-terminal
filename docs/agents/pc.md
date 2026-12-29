@@ -69,7 +69,7 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   `test_pc` (the machine through SeaBIOS, and FreeDOS; the sound and the FM
   chip, listened to), `test_pcvideo`
   (VIDTEST's screens), `test_dostests` (VGATEST, CGA_COMP, FMTEST), `test_sst`
-  (the CPU); `letni-pc-*.txt` in the harness (set-up, the
+  (the CPU), `test_test386` (its protected mode and paging); `letni-pc-*.txt` in the harness (set-up, the
   install, the guide's pictures).
 - By hand: `pc_bench` with `PC_BENCH_SCRIPT` types keys into any image and
   saves pictures (the guide's `hacking/tests.md`).

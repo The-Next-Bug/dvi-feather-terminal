@@ -168,6 +168,22 @@ if(ZLIB_FOUND)
     PROPERTIES COMPILE_OPTIONS "-w")
   target_link_libraries(sst_run ZLIB::ZLIB m)
 endif()
+# test386.asm, a ROM that checks a 386's protected mode (bd adn.15).
+unit_test(test386 dvt_tiny386)
+set(_test386 ${CMAKE_CURRENT_LIST_DIR}/../lib/test386)
+target_compile_definitions(test_test386 PRIVATE TEST386_ROM="${CMAKE_BINARY_DIR}/test386/TEST386.BIN"
+  TEST386_REFERENCE="${_test386}/test386-EE-reference.txt")
+file(GLOB_RECURSE _test386_sources "${_test386}/src/*.asm")
+add_custom_command(
+  OUTPUT ${CMAKE_BINARY_DIR}/test386/TEST386.BIN
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/test386
+  COMMAND nasm -w-all -i${CMAKE_CURRENT_LIST_DIR}/test386/ -i${_test386}/src/ -f bin
+    -o ${CMAKE_BINARY_DIR}/test386/TEST386.BIN ${_test386}/src/test386.asm
+  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/test386/configuration.asm ${_test386_sources}
+  COMMENT "Assembling test386.asm (lib/test386)"
+  VERBATIM)
+add_custom_target(test386_rom DEPENDS ${CMAKE_BINARY_DIR}/test386/TEST386.BIN)
+add_dependencies(test_test386 test386_rom)
 unit_test(hidkeys dvt_input)
 unit_test(hidmouse dvt_input)
 unit_test(keyroute dvt_input)
