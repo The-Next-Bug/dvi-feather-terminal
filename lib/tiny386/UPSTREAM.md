@@ -129,7 +129,9 @@ changes, each marked `letni-pc` where it is:
   page and the CPL. The write tag is set only by a write that marked the page
   dirty, so the guest's table is written once. `translate_lpgno` fills an
   entry, a page fault takes it out, `tlb_clear` all of them. `paged[]` is the
-  part of a segment that needs no other check (`seg_fast`).
+  part of a segment that needs no other check (`seg_fast`). `tlb_refill` and
+  `page_fault` stay calls (`noinline`): folded into the common path they cost
+  CheckIt some 15% under EMM386.
 - The single-step trap (bd vj1; upstream has none): with TF set
   `cpui386_step` runs one instruction, then raises #DB, but not after an INT
   or between a load of SS and the next instruction. POPF and IRET that set
@@ -161,9 +163,9 @@ changes, each marked `letni-pc` where it is:
     inline;
   - `fast[]`: for ES to GS, how much of the segment is plain RAM and its
     host address (bd adn.30.14); length 0 with paging on. `host_at` and
-    `stack_load`/`stack_store` take it, or go by `translate` and `load8` and
-    its like. Call `seg_fast` after any change of a segment's base, limit or
-    flags, and `seg_fast_all` after one of CR0.PG;
+    `stack_load`/`stack_store` take it, or go by `host_paged` (above), which
+    leaves the rest to `translate`. Call `seg_fast` after any change of a
+    segment's base, limit or flags, and `seg_fast_all` after one of CR0;
   - `fetch8`'s fast path is inline everywhere (`fetch8_slow` the rest);
   - the fetch has one position, a host pointer (`ifetch.pos`), in place of
     `next_ip` and a physical address both counted up at each byte (bd

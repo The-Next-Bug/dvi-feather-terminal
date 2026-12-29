@@ -1,5 +1,7 @@
 # letni-pc: a faster 386 at the same clock (bd adn.30.14)
 
+Status: done and merged, 2026-12-29. BENCH went from F8/D0 to B7/9D ticks, 36% and 32% faster (some 3.3 and 3.8 MIPS), and CheckIt under EMM386 from 2560 to 2986 Dhrystones (first taken after findings 1 and 3). Findings 1, 2, 3 and 5 are in, 4 was slower and is out, 6 was not tried, nor core 1's code in other SRAM banks (3 to 5% at most). How the code works now is in `lib/tiny386/UPSTREAM.md`; below is how it was found.
+
 A review of `lib/tiny386/i386.c` as main's frankless build compiles it, 2026-12-28 (-O3, all in SRAM). By reading the disassembly; nothing here is measured but the baseline. Estimates are guesses until the board says otherwise.
 
 ## Baseline (user's frankless, 384 MHz, 1.35 V, 2026-12-28)
