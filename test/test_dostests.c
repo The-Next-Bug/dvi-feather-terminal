@@ -314,6 +314,56 @@ static void test_graphics_split(void) {
 	}
 }
 
+// VGATEST's Scrolling, drawn a line at a time as the machine runs: the picture
+// moves by a pixel at most each frame, and all of it. It sets the start address
+// as the display begins, for the image after, and the pan in the retrace.
+static void test_scrolling(void) {
+	static const char *const modes[] = {"0d", "12", "13", "19", "1b"};
+	enum { W = 640, H = 480, LINES = 525, FRAMES = 30, LINE_NS = 31746 };
+	static uint32_t px[2][W / 2];
+	if (!start("gr", "GRAPHICS modes")) {
+		return;
+	}
+	const unsigned step_us = pc_clock_step_us;
+	for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
+		type(modes[i]);
+		run_ms(3000); // drawn
+		pc_clock_step_us = 2;
+		gfx_vga_t *v = pc_video(W, H, 0);
+		const gfx_place_t *p = &v->packed.place;
+		const uint64_t from = pc_now_us;
+		unsigned last = 0, jumps = 0, torn = 0, moved = 0;
+		for (unsigned line = 0; line < FRAMES * LINES; ++line) {
+			const unsigned f = line / LINES, y = line % LINES;
+			if (y < H) {
+				gfx_vga_line(v, px[y & 1], y ? px[~y & 1] : NULL, y);
+			}
+			if (f > 2 && y >= p->y0 && y < p->y0 + (unsigned)p->h * p->ys) {
+				const unsigned at = v->packed.start * (v->packed.bpp == 8 ? 4 : 8) + v->packed.view.pan;
+				if (y > p->y0) {
+					torn += at != last;
+				} else if (f > 3) {
+					jumps += at < last || at > last + 1;
+					moved += at != last;
+				}
+				last = at;
+			}
+			while (pc_now_us < from + (uint64_t)(line + 1) * LINE_NS / 1000) {
+				pc_run(20);
+			}
+		}
+		pc_clock_step_us = step_us;
+		CHECK_EQ(jumps, 0);
+		CHECK_EQ(torn, 0);
+		CHECK(moved >= 10);
+		if (jumps || torn || moved < 10) {
+			fprintf(stderr, "  ^ VGATEST's scrolling in mode %s: moved %u times\n", modes[i], moved);
+		}
+		press(KEY_ESC);
+		CHECK(pc_run_until("GRAPHICS modes", 10));
+	}
+}
+
 static void test_cga_comp(void) {
 	if (!run_program("cga_comp", "Do you agree to these terms?")) {
 		return;
@@ -464,6 +514,7 @@ int main(void) {
 	RUN(test_card);
 	RUN(test_text_split);
 	RUN(test_graphics_split);
+	RUN(test_scrolling);
 	RUN(test_cga_comp);
 	RUN(test_fmtest);
 	pc_host_end();

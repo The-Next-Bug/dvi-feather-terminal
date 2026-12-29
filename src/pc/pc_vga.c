@@ -30,10 +30,26 @@ static uint32_t start_address(void) {
 	return (uint32_t)(vga.cr[0x0c] << 8 | vga.cr[0x0d]);
 }
 
+// The guest's display has begun again and the next image, below its border, has
+// not: a VGA has taken that image's address and first row by now.
+static bool address_taken(void) {
+	const uint32_t ended = picture.ended;
+	return ended && picture.begun == ended && !(vga.st01 & 0x08);
+}
+
+static bool address_waits; // one set since then: for the image after
+
 // How the picture is moved, as the registers have it: for the next image.
 static void next_image(void) {
+	static uint32_t start;
+	static uint8_t row;
 	const uint8_t preset = vga.cr[8], bytes = preset >> 5 & 3u;
-	picture.next_start = start_address() + bytes;
+	address_waits = address_taken();
+	if (!address_waits) {
+		start = start_address();
+		row = preset & 31u;
+	}
+	picture.next_start = start + bytes;
 	// Line compare counts the monitor's lines, both of a doubled one.
 	unsigned above = (vga.cr[0x18] | (vga.cr[7] & 0x10u) << 4 | (vga.cr[9] & 0x40u) << 3) + 1u;
 	above = vga.cr[9] & 0x80 ? (above + 1u) / 2u : above;
@@ -46,10 +62,25 @@ static void next_image(void) {
 		pixels = pixels == 8 && picture.text.cell_w == 8 ? 7u : pixels; // shown as 8
 	}
 	picture.next_view.split = (uint16_t)above;
-	picture.next_view.row = preset & 31u;
+	picture.next_view.row = row;
 	picture.next_view.pan = (uint8_t)pixels;
 	picture.next_view.bytes = bytes;
 	picture.next_view.split_pans = !(vga.ar[0x10] & 0x20);
+}
+
+void pc_vga_step(void) {
+	// The guest's vertical retrace begins when an image has ended on the screen
+	// (gfx_vga_t); without a picture (set-up, the screen blanked), by the clock.
+	static uint32_t ended;
+	const uint32_t n = picture.ended;
+	if (n != ended) {
+		ended = n;
+		vga_frame(&vga);
+	}
+	(void)vga_step(&vga);
+	if (address_waits && !address_taken()) {
+		next_image();
+	}
 }
 
 void pc_vga_reset(void) {
@@ -82,18 +113,6 @@ void pc_vga_mem_write16(uint32_t addr, uint16_t value) {
 
 void pc_vga_mem_write32(uint32_t addr, uint32_t value) {
 	vga_mem_write32(&vga, addr, value);
-}
-
-void pc_vga_step(void) {
-	// The guest's vertical retrace begins when an image has ended on the screen
-	// (gfx_vga_t); without a picture (set-up, the screen blanked), by the clock.
-	static uint32_t ended;
-	const uint32_t n = picture.ended;
-	if (n != ended) {
-		ended = n;
-		vga_frame(&vga);
-	}
-	(void)vga_step(&vga);
 }
 
 // ---- the CRTC's text geometry
