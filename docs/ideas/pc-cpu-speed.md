@@ -74,10 +74,22 @@ BENCH C5/AD (197/173 ticks): 26% and 20% faster than F8/D0. Memory fill 33 copy 
 
 - CheckIt: 2560 Dhrystones, "80386, 83.08 MHz"; none was taken before.
 - Windows' samples said 0 instructions of ours: the one and the two were always taken at the same places of a loop. They now take turns.
-- Open: `late` stood at 188 in Windows and 194 in CheckIt; it was 0 in BENCH, and 0 through Windows' start on 2026-12-24. Not known yet whether the faster core, the measuring build or neither is the cause.
+- `late` stood at 188 in Windows and 194 in CheckIt. Not from this work: it climbs in Windows with the core from before it too, in the normal build, and without EMM386 (bd adn.30.15).
 
-### Finding 2: RAM in one step (not yet measured on the board)
+### Finding 2: RAM in one step (user's frankless, 2026-12-29)
+BENCH B8/9B (184/155 ticks): 7% and 12% faster than C5/AD, 35% and 34% than F8/D0. Memory fill 34 copy 67 read 28. Kept.
+
+| | all | our instructions | cpi | lsu | fold | lower SRAM: used, met another | upper |
+|---|---|---|---|---|---|---|---|
+| BENCH 16-bit | 114.9 | 83.4 | 25.7 | 6.1 | 2.6 | 33%, 7% | 12%, 3% |
+| picture off | 111.7 | 83.9 | 23.2 | 5.7 | 2.6 | 18%, 0% | 9%, 0% |
+| BENCH 32-bit | 99.8 | 73.0 | 21.2 | 6.1 | 2.6 | 32%, 7% | 12%, 3% |
+| picture off | 95.3 | 73.3 | 18.7 | 5.5 | 2.6 | 17%, 0% | 8%, 0% |
+
 Each segment keeps the length of its part that is plain RAM, and where that is in the host (`seg_fast`), so an access there is one compare and one add. Not only below A0000h: a segment that begins above the video memory too. For the stack's pushes, pops, near calls and returns, and the operands of the common instructions; string instructions still go by `translate`. SRAM: 6 KB. On the host 3 to 8% faster in BENCH's two CPU phases.
+
+### Finding 4: the operand's address (not yet measured on the board)
+`ea_host` looks the form up by ModRM (`ea_forms`, 2 KB) in place of three switches, takes its arguments in four registers and saves five: 36 of our instructions for [bx+si] or [ebx]. SIB bytes keep the old way (`ea_slow`). Immediate, shift and one-operand forms use it too. SRAM: 4 KB. The host's figures were too noisy to say.
 
 ## Order
 A build that reports the counters; then 1 with 3 (the same code), 2, 4, each measured on the board alone; adn.15 and 5 after them.

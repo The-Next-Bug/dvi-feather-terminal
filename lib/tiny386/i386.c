@@ -1,4 +1,5 @@
 #include "i386.h"
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -49,6 +50,7 @@ struct CPUI386 {
 #else
 	uword gpr[8];
 #endif
+	uword zero; /* letni-pc: always 0, "no register" in ea_forms */
 	uword ip, next_ip;
 	uword flags;
 	uword flags_mask;
@@ -1332,19 +1334,95 @@ static bool IRAM_ATTR modsib(CPUI386 *cpu, int adsz16, int mod, int rm, uword *a
 	else return modsib32(cpu, mod, rm, addr, seg);
 }
 
-/* letni-pc: a memory operand's address decoded and translated in one call,
- * for the common operand forms: one call from cpu_exec1 instead of two,
- * and no address or segment passed back through memory (UPSTREAM.md).
- * Returns what host_at does. */
-static noinline uintptr_t IRAM_ATTR ea_host(CPUI386 *cpu, OptAddr *res, int adsz16, int mod, int rm, int seg, int rwm, int size)
+/* letni-pc: a memory operand's address decoded and translated in one call
+ * (UPSTREAM.md): ea_host, which returns what host_at does. how, EA_HOW, has
+ * all it needs besides the ModRM byte, so that it takes 4 registers and no
+ * stack. */
+#define EA_SEG 15 /* the segment's bits; all set: the form's own */
+#define EA_A16 0x100 /* 16-bit addresses: the second half of ea_forms */
+#define EA_HOW(rwm, size) ((unsigned)(curr_seg & EA_SEG) | (rwm) << 4 | (unsigned)adsz16 << 8 | (size) << 9)
+
+/* By ModRM (mod 3 is no memory), a byte each from the lowest: the registers
+ * added, as offsets in CPUI386, the segment, the displacement's bytes. Not
+ * const: that would be in flash. */
+#define EA_SLOW 255
+#define EA_NONE offsetof(CPUI386, zero)
+#define EA_FORM(b, i, s, d) ((u32)(b) | (u32)(i) << 8 | (u32)(s) << 16 | (u32)(d) << 24)
+#define EA_REGS8(...) __VA_ARGS__, __VA_ARGS__, __VA_ARGS__, __VA_ARGS__, __VA_ARGS__, __VA_ARGS__, __VA_ARGS__, __VA_ARGS__
+#define EA_ROW32(b5, s5, d5, d) \
+	EA_REGS8(EA_FORM(0, EA_NONE, SEG_DS, d), EA_FORM(4, EA_NONE, SEG_DS, d), EA_FORM(8, EA_NONE, SEG_DS, d), \
+		 EA_FORM(12, EA_NONE, SEG_DS, d), EA_FORM(EA_NONE, EA_NONE, SEG_DS, EA_SLOW), \
+		 EA_FORM(b5, EA_NONE, s5, d5), EA_FORM(24, EA_NONE, SEG_DS, d), EA_FORM(28, EA_NONE, SEG_DS, d))
+#define EA_ROW16(b6, s6, d6, d) \
+	EA_REGS8(EA_FORM(12, 24, SEG_DS, d), EA_FORM(12, 28, SEG_DS, d), EA_FORM(20, 24, SEG_SS, d), \
+		 EA_FORM(20, 28, SEG_SS, d), EA_FORM(24, EA_NONE, SEG_DS, d), EA_FORM(28, EA_NONE, SEG_DS, d), \
+		 EA_FORM(b6, EA_NONE, s6, d6), EA_FORM(12, EA_NONE, SEG_DS, d))
+static u32 ea_forms[2 * EA_A16] = {
+	EA_ROW32(EA_NONE, SEG_DS, 4, 0), EA_ROW32(20, SEG_SS, 1, 1), EA_ROW32(20, SEG_SS, 4, 4),
+	[EA_A16] = EA_ROW16(EA_NONE, SEG_DS, 2, 0), EA_ROW16(20, SEG_SS, 1, 1), EA_ROW16(20, SEG_SS, 2, 2),
+};
+
+struct ea_disp16 { u16 v; } __attribute__((packed, may_alias));
+struct ea_disp32 { u32 v; } __attribute__((packed, may_alias));
+
+/* Not plain RAM. */
+static noinline uintptr_t IRAM_ATTR ea_translate(CPUI386 *cpu, OptAddr *res, uword addr, unsigned how)
+{
+	return translate(cpu, res, how >> 4 & 3, how & EA_SEG, addr, (int)(how >> 9), cpu->cpl);
+}
+
+/* A SIB byte, or the fetch at the end of a page. */
+static noinline uintptr_t IRAM_ATTR ea_slow(CPUI386 *cpu, OptAddr *res, unsigned modrm, unsigned how)
 {
 	uword addr;
-	if (adsz16) {
-		TRY(modsib16(cpu, mod, rm, &addr, &seg));
+	int seg = (how & EA_SEG) == EA_SEG ? -1 : (int)(how & EA_SEG);
+	if (how & EA_A16) {
+		TRY(modsib16(cpu, modrm >> 6, modrm & 7, &addr, &seg));
 	} else {
-		TRY(modsib32(cpu, mod, rm, &addr, &seg));
+		TRY(modsib32(cpu, modrm >> 6, modrm & 7, &addr, &seg));
 	}
-	return host_at(cpu, res, rwm, seg, addr, size);
+	if (likely(addr < cpu->fast[seg].len)) {
+		return cpu->fast[seg].host + addr;
+	}
+	return ea_translate(cpu, res, addr, (how & ~(unsigned)EA_SEG) | (unsigned)seg);
+}
+
+static inline __attribute__((always_inline)) uintptr_t ea_inline(CPUI386 *cpu, OptAddr *res, unsigned modrm, unsigned how)
+{
+	const u32 form = ea_forms[(how & EA_A16) | modrm];
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (unlikely(!pos)) { /* else the whole instruction is there */
+		return ea_slow(cpu, res, modrm, how);
+	}
+	uword addr = *(const uword *)((const char *)cpu + (form & 255)) +
+		     *(const uword *)((const char *)cpu + (form >> 8 & 255));
+	const unsigned disp = form >> 24;
+	if (disp == 1) {
+		addr += (uword)*(const s8 *)pos;
+		cpu->ifetch.pos = pos + 1;
+	} else if (disp) {
+		if (disp == EA_SLOW) {
+			return ea_slow(cpu, res, modrm, how);
+		}
+		addr += disp == 2 ? ((const struct ea_disp16 *)pos)->v : ((const struct ea_disp32 *)pos)->v;
+		cpu->ifetch.pos = pos + disp;
+	}
+	if (how & EA_A16) {
+		addr = (u16)addr;
+	}
+	unsigned seg = how & EA_SEG;
+	if (seg == EA_SEG) {
+		seg = form >> 16 & 7;
+	}
+	if (likely(addr < cpu->fast[seg].len)) {
+		return cpu->fast[seg].host + addr;
+	}
+	return ea_translate(cpu, res, addr, (how & ~(unsigned)EA_SEG) | seg);
+}
+
+static noinline uintptr_t IRAM_ATTR ea_host(CPUI386 *cpu, OptAddr *res, unsigned modrm, unsigned how)
+{
+	return ea_inline(cpu, res, modrm, how);
 }
 
 static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
@@ -1481,7 +1559,7 @@ static inline void clear_segs(CPUI386 *cpu)
 	if (mod == 3) { \
 		INST ## SUFFIX(rm, lreg ## BIT, sreg ## BIT) \
 	} else { \
-		const uintptr_t host = ea_host(cpu, &meml, adsz16, mod, rm, curr_seg, rwm, BIT / 8); \
+		const uintptr_t host = ea_host(cpu, &meml, modrm, EA_HOW(rwm, BIT / 8)); \
 		TRY(host); \
 		INST ## SUFFIX(&meml, hl ## BIT, hs ## BIT) \
 	}
@@ -1505,7 +1583,7 @@ static inline void clear_segs(CPUI386 *cpu)
 			if (adsz16) addr &= 0xffff; \
 			host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
 		} else { \
-			host = ea_host(cpu, &meml, adsz16, mod, rm, curr_seg, rwm, BIT / 8); \
+			host = ea_host(cpu, &meml, modrm, EA_HOW(rwm, BIT / 8)); \
 		} \
 		TRY(host); \
 		INST ## SUFFIX(&meml, reg, hl ## BIT, hs ## BIT, lreg ## BIT, sreg ## BIT) \
@@ -1559,9 +1637,15 @@ static inline void clear_segs(CPUI386 *cpu)
 		TRY(fetch ## BIT(cpu, &imm ## BIT)); \
 		INST ## SUFFIX(rm, imm ## BIT, lreg ## BIT, sreg ## BIT, limm, 0) \
 	} else { \
-		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		TRY(fetch ## BIT(cpu, &imm ## BIT)); \
-		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		uintptr_t host; \
+		if (likely(cpu->ifetch.pos)) { /* the immediate cannot fault */ \
+			host = ea_host(cpu, &meml, modrm, EA_HOW(rwm, BIT / 8)); \
+			TRY(fetch ## BIT(cpu, &imm ## BIT)); \
+		} else { \
+			TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+			TRY(fetch ## BIT(cpu, &imm ## BIT)); \
+			host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		} \
 		TRY(host); \
 		INST ## SUFFIX(&meml, imm ## BIT, hl ## BIT, hs ## BIT, limm, 0) \
 	}
@@ -1602,11 +1686,19 @@ static inline void clear_segs(CPUI386 *cpu)
 		imm ## BIT = (s ## BIT) ((s8) imm8); \
 		INST ## SUFFIX(rm, imm ## BIT, lreg ## BIT, sreg ## BIT, limm, 0) \
 	} else { \
-		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		TRY(fetch8(cpu, &imm8)); \
-		imm ## BIT = (s ## BIT) ((s8) imm8); \
-		(void)BT; /* letni-pc: an immediate bit offset is masked, never moves the address (UPSTREAM.md) */ \
-		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		uintptr_t host; \
+		if (likely(cpu->ifetch.pos)) { /* the immediate cannot fault */ \
+			host = ea_host(cpu, &meml, modrm, EA_HOW(rwm, BIT / 8)); \
+			TRY(fetch8(cpu, &imm8)); \
+			imm ## BIT = (s ## BIT) ((s8) imm8); \
+			(void)BT; /* letni-pc: an immediate bit offset is masked, never moves the address (UPSTREAM.md) */ \
+		} else { \
+			TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+			TRY(fetch8(cpu, &imm8)); \
+			imm ## BIT = (s ## BIT) ((s8) imm8); \
+			(void)BT; /* letni-pc: an immediate bit offset is masked, never moves the address (UPSTREAM.md) */ \
+			host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		} \
 		TRY(host); \
 		INST ## SUFFIX(&meml, imm ## BIT, hl ## BIT, hs ## BIT, limm, 0) \
 	}
@@ -1621,8 +1713,7 @@ static inline void clear_segs(CPUI386 *cpu)
 	if (mod == 3) { \
 		INST ## SUFFIX(rm, 1, lreg ## BIT, sreg ## BIT, limm, 0) \
 	} else { \
-		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		const uintptr_t host = ea_host(cpu, &meml, modrm, EA_HOW(rwm, BIT / 8)); \
 		TRY(host); \
 		INST ## SUFFIX(&meml, 1, hl ## BIT, hs ## BIT, limm, 0) \
 	}
@@ -1637,8 +1728,7 @@ static inline void clear_segs(CPUI386 *cpu)
 	if (mod == 3) { \
 		INST ## SUFFIX(rm, 1, lreg ## BIT, sreg ## BIT, lreg8, sreg8) \
 	} else { \
-		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		const uintptr_t host = ea_host(cpu, &meml, modrm, EA_HOW(rwm, BIT / 8)); \
 		TRY(host); \
 		INST ## SUFFIX(&meml, 1, hl ## BIT, hs ## BIT, lreg8, sreg8) \
 	}
@@ -2016,23 +2106,15 @@ static inline void clear_segs(CPUI386 *cpu)
 static bool IRAM_ATTR __GE_helper ## BIT \
 (CPUI386 *cpu, int adsz16, int curr_seg, int *reg, u ## BIT *opr) \
 { \
-	uword addr; \
 	OptAddr meml; \
 	u8 modrm; \
 	TRY(fetch8(cpu, &modrm)); \
 	*reg = (modrm >> 3) & 7; \
-	int mod = modrm >> 6; \
-	int rm = modrm & 7; \
-	if (mod == 3) { \
-		*opr = lreg ## BIT(rm); \
+	if (modrm >> 6 == 3) { \
+		*opr = lreg ## BIT(modrm & 7); \
 	} else { \
 		/* letni-pc: decoding and the fast translation inline (UPSTREAM.md) */ \
-		if (adsz16) { \
-			TRY(modsib16(cpu, mod, rm, &addr, &curr_seg)); \
-		} else { \
-			TRY(modsib32(cpu, mod, rm, &addr, &curr_seg)); \
-		} \
-		const uintptr_t host = host_at(cpu, &meml, 1, curr_seg, addr, BIT / 8); \
+		const uintptr_t host = ea_inline(cpu, &meml, modrm, EA_HOW(1, BIT / 8)); \
 		TRY(host); \
 		*opr = hl ## BIT(&meml); \
 	} \
@@ -5874,6 +5956,7 @@ void cpui386_reset(CPUI386 *cpu)
 	for (int i = 0; i < 8; i++) {
 		REGi(i) = 0;
 	}
+	cpu->zero = 0;
 	cpu->flags = 0x2;
 	cpu->cpl = 0;
 	cpu->code16 = true;
