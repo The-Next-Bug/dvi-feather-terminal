@@ -523,6 +523,9 @@ start from a System 7 CD and initialize them with **Apple HD SC Setup** (its
 **Drive** button goes to the next SCSI ID, **Initialize** makes driver and
 volume). Until then the Finder does not show such a disk, as with a real one.
 The CD's other tool, Drive Setup, does not run on an LC.
+Then **Install System Software**, in the CD's System Software Installers,
+puts System 7.5.3 on it (Easy Install takes about 12 minutes at the LC's own
+speed, and longer with a slow card).
 
 **Ctrl+Alt+F12** opens set-up while the Mac runs. The GUI (Windows) key is
 Command, Alt is Option. The parameter RAM is kept on the card in `PRAM.BIN`;
