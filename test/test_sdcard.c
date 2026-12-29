@@ -27,6 +27,7 @@ static struct {
 	unsigned out_n, out_at;
 	unsigned busy;          // bytes it holds DO low for, once out[] is sent
 	unsigned stop_busy;     // ... after a stop token
+	unsigned block_busy;    // ... after a block
 	int reject;             // refuse this many blocks from now, after `accept` good ones
 	unsigned accept;
 	// Counted
@@ -155,7 +156,7 @@ static void take_block(void) {
 		--card.reject;
 	}
 	say1(take ? 0xe5 : 0xed);
-	card.busy = 20;
+	card.busy = card.block_busy;
 	card.blocked = -1;
 	if (card.state == WRITE_ONE) {
 		card.state = COMMANDS;
@@ -260,6 +261,7 @@ static void new_card(void) {
 	card.data = calloc(SECTORS, BLOCK);
 	card.blocked = -1;
 	card.stop_busy = 100;
+	card.block_busy = 20;
 	restart_board();
 	CHECK_EQ(sdcard_disk_initialize(), 0);
 	CHECK_EQ(card.wrong, 0);
@@ -346,12 +348,73 @@ static void test_stream_ends(void) {
 	CHECK_EQ(sdcard_disk_write(pattern(1, 4), 7, 1), RES_OK);
 	CHECK_EQ(card.cmd24, 1);
 	CHECK_EQ(card.stops, 3);
-	CHECK_EQ(sdcard_disk_write(pattern(1, 5), 8, 1), RES_OK); // single ones open none
+	CHECK_EQ(sdcard_disk_write(pattern(1, 5), 9, 1), RES_OK); // single ones open none
 	CHECK_EQ(card.cmd24, 2);
 	CHECK_EQ(sdcard_disk_write(pattern(2, 6), 60, 2), RES_OK);
 	CHECK_EQ(sdcard_disk_initialize(), 0);
 	CHECK_EQ(card.stops, 4);
-	CHECK(holds(12, 2, 2) && holds(50, 2, 3) && holds(7, 1, 4) && holds(8, 1, 5) && holds(60, 2, 6));
+	CHECK(holds(12, 2, 2) && holds(50, 2, 3) && holds(7, 1, 4) && holds(9, 1, 5) && holds(60, 2, 6));
+	CHECK_EQ(card.wrong, 0);
+}
+
+// A PC's or CP/M's disk is written a sector at a time (bd adn.24): the second
+// in sequence opens a stream, and the third goes on in it.
+static void test_single_sequence(void) {
+	new_card();
+	for (unsigned i = 0; i < 64; ++i) {
+		CHECK_EQ(sdcard_disk_write(pattern(1, i), 500 + i, 1), RES_OK);
+	}
+	CHECK_EQ(card.cmd24, 1);
+	CHECK_EQ(card.cmd25, 1);
+	uint8_t got[BLOCK];
+	CHECK_EQ(sdcard_disk_read(got, 563, 1), RES_OK); // the last, just written
+	CHECK(memcmp(got, pattern(1, 63), BLOCK) == 0);
+	CHECK_EQ(card.stops, 1);
+	// After a read or a sync the sequence begins anew: one command is enough
+	// for one sector.
+	CHECK_EQ(sdcard_disk_write(pattern(1, 64), 564, 1), RES_OK);
+	CHECK_EQ(card.cmd24, 2);
+	CHECK_EQ(sdcard_disk_ioctl(CTRL_SYNC, NULL), RES_OK);
+	CHECK_EQ(sdcard_disk_write(pattern(1, 65), 565, 1), RES_OK);
+	CHECK_EQ(card.cmd24, 3);
+	CHECK_EQ(card.cmd25, 1);
+	for (unsigned i = 0; i < 66; ++i) {
+		CHECK(holds(500 + i, 1, i));
+	}
+	CHECK_EQ(card.wrong, 0);
+}
+
+// A write returns while the card is still busy with its last block, and what
+// comes next waits for it: another block, a command, a sync. One that never
+// gets ready fails that.
+static void test_busy_after(void) {
+	new_card();
+	card.block_busy = 20000; // bytes: the driver waits 500000
+	uint64_t t = now_us;
+	CHECK_EQ(sdcard_disk_write(pattern(1, 1), 700, 1), RES_OK);
+	CHECK(now_us - t < 1000);
+	t = now_us;
+	CHECK_EQ(sdcard_disk_write(pattern(1, 2), 701, 1), RES_OK); // CMD25
+	CHECK(now_us - t >= 20000 && now_us - t < 21000);
+	t = now_us;
+	CHECK_EQ(sdcard_disk_write(pattern(1, 3), 702, 1), RES_OK); // goes on in it
+	CHECK(now_us - t >= 20000 && now_us - t < 21000);
+	uint8_t got[BLOCK];
+	CHECK_EQ(sdcard_disk_read(got, 702, 1), RES_OK);
+	CHECK(memcmp(got, pattern(1, 3), BLOCK) == 0);
+	CHECK_EQ(sdcard_disk_write(pattern(1, 4), 900, 1), RES_OK);
+	CHECK_EQ(card.busy > 0, 1);
+	CHECK_EQ(sdcard_disk_ioctl(CTRL_SYNC, NULL), RES_OK);
+	CHECK_EQ(card.busy, 0);
+	CHECK(holds(700, 1, 1) && holds(701, 1, 2) && holds(702, 1, 3) && holds(900, 1, 4));
+	card.block_busy = 2000000;
+	CHECK_EQ(sdcard_disk_write(pattern(1, 5), 901, 1), RES_OK);
+	CHECK_EQ(sdcard_disk_ioctl(CTRL_SYNC, NULL), RES_ERROR);
+	card.busy = 0;
+	card.block_busy = 20;
+	CHECK_EQ(sdcard_disk_write(pattern(2, 6), 902, 2), RES_OK);
+	CHECK_EQ(sdcard_disk_ioctl(CTRL_SYNC, NULL), RES_OK);
+	CHECK(holds(902, 2, 6));
 	CHECK_EQ(card.wrong, 0);
 }
 
@@ -469,6 +532,8 @@ int main(void) {
 	RUN(test_one_stream);
 	RUN(test_reads);
 	RUN(test_stream_ends);
+	RUN(test_single_sequence);
+	RUN(test_busy_after);
 	RUN(test_rejected);
 	RUN(test_stuck_end);
 	RUN(test_restart_in_stream);

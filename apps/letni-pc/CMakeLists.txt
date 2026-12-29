@@ -17,6 +17,11 @@ endif()
 option(LETNIPC_XIP_STATS "letni-pc: the XIP cache's hit rate on the status line" OFF)
 option(LETNIPC_STAGE_STATS "letni-pc: the picture's ring on the status line (stage.h)" OFF)
 option(LETNIPC_CYCLE_STATS "letni-pc: core 0's cycles on the status line, a table after BENCH (cycles.h)" OFF)
+option(LETNIPC_DISK_STATS "letni-pc: core 0's waits for the card on the status line (diskstats.h)" OFF)
+if(LETNIPC_DISK_STATS)
+  target_sources(letni-pc PRIVATE diskstats.c)
+  target_link_options(letni-pc PRIVATE -Wl,--wrap=disk_read -Wl,--wrap=disk_write -Wl,--wrap=disk_ioctl)
+endif()
 if(LETNIPC_CYCLE_STATS)
   target_sources(letni-pc PRIVATE cycles.c)
   target_link_libraries(letni-pc dvt_tiny386)
@@ -24,6 +29,7 @@ if(LETNIPC_CYCLE_STATS)
 endif()
 target_compile_definitions(letni-pc PRIVATE
   LETNIPC_CYCLE_STATS=$<BOOL:${LETNIPC_CYCLE_STATS}>
+  LETNIPC_DISK_STATS=$<BOOL:${LETNIPC_DISK_STATS}>
   LETNIPC_STAGE_STATS=$<BOOL:${LETNIPC_STAGE_STATS}>
   LETNIPC_XIP_STATS=$<BOOL:${LETNIPC_XIP_STATS}>
   PICO_PRINTF_SUPPORT_FLOAT=0

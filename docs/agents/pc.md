@@ -38,6 +38,7 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   `CMAKE_ARGS=-DLETNIPC_STAGE_STATS=1` has the ring's figures on the status line.
   `-DLETNIPC_CYCLE_STATS=1` has core 0's cycles there and a table after BENCH
   (`apps/letni-pc/cycles.h`; bd adn.30.14).
+  `-DLETNIPC_DISK_STATS=1` has core 0's waits for the card (`diskstats.h`; bd adn.24).
   Around a write to the flash the fetching stops (`nvflash_set_quiet`).
 - **Under set-up the guest stands still and its picture is off** altogether
   (`machine_cover`, `machine_uncover` in `main.c`): flash may be written then.

@@ -12,6 +12,11 @@
 // small write commands). Anything else ends it first (stream_end): another
 // command, and FatFs's CTRL_SYNC, with which every closed or synced file
 // ends. So the card has what was written once FatFs says so, as before.
+//
+// A guest's disk is written a sector at a time: the second in sequence opens
+// one too. And no write waits for the card to finish its last block, which
+// takes much longer than to send it: a guest runs on meanwhile, and what
+// comes next to the card waits first (bd adn.24).
 
 #include "sdcard.h"
 #include "sdcard_internal.h"
@@ -34,6 +39,8 @@ static struct {
 	LBA_t next;  // the sector its next block is for
 	bool failed; // its end failed: the next write or sync says so
 } stream;
+
+static LBA_t after_single; // the sector after a CMD24's, if nothing came since; 0: none
 
 sdcard_type_t sdcard_type(void) {
 	return type;
@@ -120,6 +127,7 @@ bool sd_read_data(uint8_t *buf, unsigned len, uint32_t ms) {
 
 // End the open CMD25, if any: the card is busy while it finishes.
 static void stream_end(void) {
+	after_single = 0;
 	if (!stream.open) {
 		return;
 	}
@@ -191,14 +199,17 @@ DRESULT sdcard_disk_read(BYTE *buff, LBA_t sector, UINT count) {
 }
 
 // Send a data block after a write command: the card answers with a data
-// response xxx0sss1 (sss = 010 accepted), then is busy while it programs.
+// response xxx0sss1 (sss = 010 accepted), then is busy while it programs:
+// the next block, stream_end or sd_select_card waits for that.
 static bool write_block(uint8_t token, const uint8_t *buf) {
-	sd_xfer(0xff);
+	if (!sd_wait_ready(500)) {
+		return false;
+	}
 	sd_xfer(token);
 	spi_write_blocking(SD_SPI, buf, BLOCK);
 	sd_xfer(0xff); // CRC, unchecked
 	sd_xfer(0xff);
-	return (sd_xfer(0xff) & 0x1f) == 0x05 && sd_wait_ready(500);
+	return (sd_xfer(0xff) & 0x1f) == 0x05;
 }
 
 DRESULT sdcard_disk_write(const BYTE *buff, LBA_t sector, UINT count) {
@@ -206,13 +217,15 @@ DRESULT sdcard_disk_write(const BYTE *buff, LBA_t sector, UINT count) {
 		return RES_NOTRDY;
 	}
 	if (!stream.open || sector != stream.next) {
+		const bool goes_on = after_single && sector == after_single;
 		stream_end();
 		if (stream_failed()) {
 			return RES_ERROR;
 		}
-		if (count == 1) {
+		if (count == 1 && !goes_on) {
 			const bool ok = sd_command(CMD24, address(sector)) == 0 && write_block(TOKEN_START, buff);
 			sd_deselect();
+			after_single = ok ? sector + 1 : 0;
 			return ok ? RES_OK : RES_ERROR;
 		}
 		if (sd_command(CMD25, address(sector)) != 0) {
