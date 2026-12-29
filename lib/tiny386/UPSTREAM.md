@@ -119,9 +119,8 @@ changes, each marked `letni-pc` where it is:
     paging off) in few registers (`translate_fast`) and calls
     `translate_slow` for the rest; it stays a call at its ~400 sites;
   - `ea_host`: a memory operand's ModRM/SIB decoding and translation
-    in one call, by a table of the ModRM forms (`ea_forms`; a SIB byte goes
-    by `ea_slow`), for the helpers of the common operands; the
-    `__GE_helper`s have it inline;
+    in one call, for `E_helper` and `EG_helper`; the `__GE_helper`s do both
+    inline;
   - `fast[]`: for ES to GS, how much of the segment is plain RAM and its
     host address (bd adn.30.14); length 0 with paging on. `host_at` and
     `stack_load`/`stack_store` take it, or go by `translate` and `load8` and

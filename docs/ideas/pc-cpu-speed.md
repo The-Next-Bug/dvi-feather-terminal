@@ -88,8 +88,21 @@ BENCH B8/9B (184/155 ticks): 7% and 12% faster than C5/AD, 35% and 34% than F8/D
 
 Each segment keeps the length of its part that is plain RAM, and where that is in the host (`seg_fast`), so an access there is one compare and one add. Not only below A0000h: a segment that begins above the video memory too. For the stack's pushes, pops, near calls and returns, and the operands of the common instructions; string instructions still go by `translate`. SRAM: 6 KB. On the host 3 to 8% faster in BENCH's two CPU phases.
 
-### Finding 4: the operand's address (not yet measured on the board)
-`ea_host` looks the form up by ModRM (`ea_forms`, 2 KB) in place of three switches, takes its arguments in four registers and saves five: 36 of our instructions for [bx+si] or [ebx]. SIB bytes keep the old way (`ea_slow`). Immediate, shift and one-operand forms use it too. SRAM: 4 KB. The host's figures were too noisy to say.
+### Finding 4: the operand's address (user's frankless, 2026-12-29): slower, taken out
+`ea_host` looked the form up by ModRM in a 2 KB table in place of three switches, with four arguments in registers and five registers saved (commit e3053ee). BENCH BE/A3 (190/163 ticks), 3% and 5% slower than B8/9B; memory read 2D, was 28.
+
+| | all | our instructions | cpi | lsu | fold | lower SRAM: used, met another | upper |
+|---|---|---|---|---|---|---|---|
+| BENCH 16-bit | 119.5 | 87.7 | 25.7 | 7.6 | 3.4 | 33%, 7% | 5%, 1% |
+| picture off | 114.8 | 86.6 | 22.5 | 6.8 | 3.3 | 18%, 0% | 3%, 0% |
+| BENCH 32-bit | 103.4 | 76.7 | 21.5 | 7.1 | 3.4 | 33%, 7% | 5%, 1% |
+| picture off | 100.4 | 76.0 | 18.7 | 6.7 | 3.4 | 18%, 0% | 3%, 0% |
+| CheckIt, EMM386, 1.61 MIPS | 234.0 | 135.8 | 33.7 | 23.6 | 5.5 | 32%, 6% | 6%, 1% |
+| Windows' starfield, 1.65 MIPS | 228.9 | 126.5 | 38.9 | 20.7 | 7.5 | 31%, 6% | 8%, 2% |
+
+- Some 4 more of our instructions for each of the guest's. Probably the packed arguments and the tests on them; not looked into.
+- CheckIt: 2492 Dhrystones, 77.20 MHz (step 2: 2560, 83.08 MHz). Its MIPS and Windows' are of the moment, not of the same instructions, so they do not compare with step 2's.
+- With paging on, steps 3 and 4 gave nothing to speak of: every access still goes by `translate_slow`. That is finding 5.
 
 ## Order
 A build that reports the counters; then 1 with 3 (the same code), 2, 4, each measured on the board alone; adn.15 and 5 after them.
