@@ -10,6 +10,7 @@ if(NOT TARGET mactrial)
 endif()
 target_include_directories(mactrial PRIVATE ../letni-pc)
 target_compile_definitions(mactrial PRIVATE
+  LETNIPC_STAGE_STATS=1
   M68K_OPCODES_IN_PSRAM=$<BOOL:${M68K_OPCODES_IN_PSRAM}>
   PICO_PRINTF_SUPPORT_FLOAT=0
   PICO_PRINTF_SUPPORT_EXPONENTIAL=0

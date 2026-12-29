@@ -5,7 +5,8 @@
 //
 // The rows under it have each CPU's last whole round: millions of instructions
 // a second in each program and the harmonic mean (equal numbers of each); then
-// core 1's longest line, lines shown late since the start and the stack used.
+// where the opcodes' table is, core 1's longest line, lines it drew late, and
+// the picture's ring (stage.h's stage_text, a round's; hold: us of its 6 s).
 // "!" after a figure: the program computed something wrong.
 #include <stdio.h>
 #include <string.h>
@@ -26,7 +27,6 @@
 #include "screen.h"
 #include "settings.h"
 #include "shell_board.h"
-#include "stackwatch.h"
 #include "stage.h"
 #include "system.h"
 #include "textrows.h"
@@ -108,9 +108,10 @@ static void make_report(void) {
 	snprintf(text + n, size - (size_t)n, " mean %lu.%02lu", (unsigned long)(mean / 100u), (unsigned long)(mean % 100u));
 	video_stats_t st = video_stats(); // the worst line since the last call
 	const unsigned pct = st.cycles_budget ? st.max_line_cycles * 100u / st.cycles_budget : 0;
-	snprintf(report[REPORT_BOARD], size, "MIPS, opcodes in %s  core 1 %u%%  late %lu  stack %u/%u",
-		M68K_OPCODES_IN_PSRAM ? "PSRAM" : "SRAM", pct, (unsigned long)(st.late + stage_late()), stackwatch_used(),
-		stackwatch_size());
+	char ring[COLS];
+	stage_text(ring, sizeof ring);
+	snprintf(report[REPORT_BOARD], size, "%s core 1 %u%% late %lu  %s", M68K_OPCODES_IN_PSRAM ? "PSRAM" : "SRAM", pct,
+		(unsigned long)st.late, ring);
 	report_new = true;
 }
 
@@ -218,7 +219,6 @@ static void on_usb_key(void *ctx, const key_event_t *ev) {
 }
 
 int main(void) {
-	stackwatch_paint();
 	system_start(&(system_config_t){.name = "mactrial", .rtc = system_rtc, .bios = &trial_bios,
 		.bios_moved = BIOS_MOVED_PLATFORM}, &start);
 	system_show_palette(&start.settings);

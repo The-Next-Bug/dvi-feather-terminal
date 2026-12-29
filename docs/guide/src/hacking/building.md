@@ -479,9 +479,12 @@ there at the same time. It needs no ROM and nothing on the card.
 | fill | the picture filled |
 
 Three rows under the picture have the 68020's figures, the 68000's (millions
-of instructions a second, and their harmonic mean) and the board's: core 1's
-longest line, the lines shown late since the start (which should stay 0) and
-the stack used. A `!` after a figure means the program computed something
+of instructions a second, and their harmonic mean) and the board's: where the
+opcode table is, core 1's longest line (under 100%) and the lines it drew
+late, then the picture's lines from the PSRAM: the fewest ready ahead
+("ring"), those not there in time ("late", which should stay 0), and how long
+the CPU was held for them in the last 6 seconds, in microseconds ("hold").
+A `!` after a figure means the program computed something
 wrong.
 
 ```bash

@@ -414,6 +414,16 @@ static void draw_packed(const gfx_vga_packed_t *g, const uint32_t *words, uint32
 			w[3] = lut[v >> 24];
 			w += 4;
 		}
+	} else if (g->bpp == 8 && xs == 1) {
+		// 640 pixels of 256 colors (a Mac's), two a word: each color is in
+		// both halves of its own.
+		const uint32_t *lut = g->pairs;
+		for (; words != end; ++words) {
+			const uint32_t v = *words;
+			w[0] = (lut[v & 255u] & 0xffffu) | (lut[v >> 8 & 255u] & 0xffff0000u);
+			w[1] = (lut[v >> 16 & 255u] & 0xffffu) | (lut[v >> 24] & 0xffff0000u);
+			w += 2;
+		}
 	} else if (g->bpp == 8) {
 		uint16_t *q = (uint16_t *)(void *)w;
 		for (; words != end; ++words) {
