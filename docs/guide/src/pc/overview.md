@@ -83,13 +83,9 @@ are the board's, as in [every firmware](../platform/setup.md#the-tabs).
 ## What it does not have
 
 - An FPU, serial or parallel ports, a network card or a CD drive.
-- Split screens and smooth panning: games that scroll smoothly move in jumps,
-  and a status bar that should stand still may not.
 - CGA's own registers (ports 3D8h and 3D9h), as a VGA has none: a program
   that writes them directly gets no color change, and mode 05h has mode 04h's
   colors, not a CGA's cyan, red and white.
-- In the VGA BIOS: text modes of 200 and 350 lines (they have 400), and
-  drawing through the BIOS to another page than the first in graphics modes.
 
 ## The screen
 
@@ -106,6 +102,7 @@ steps into the [display mode](../platform/displays.md) in use:
 - **VGA**: 640x480 in 2 and 16 colors, 320x200 in 256 (mode 13h), and what
   programs make of it through the registers, known as mode X (320x240,
   360x480 and others).
+- Smooth scrolling and split screens, as games use them, in all of these.
 
 On a 640x480 output the [status line](#status-line) covers the last lines of
 a 640x480 picture; hide it to see them.

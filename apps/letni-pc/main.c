@@ -158,7 +158,9 @@ static uint64_t clock_us(void) {
 static void show_machine(void) {
 	shown_mode = video_mode();
 	shown_status = status_wanted();
-	gfx_vga_t *picture = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0);
+	// To the output's end: at 480 lines the last text row ends before it.
+	const unsigned under = shown_status ? video_height() - STATUS_ROW * text_row_height() : 0;
+	gfx_vga_t *picture = letnipc_video(video_width(), video_height(), under);
 	guest = (video_guest_t){.line = stage_line, .ctx = picture};
 	show_text_rows();
 	stage_on(picture);

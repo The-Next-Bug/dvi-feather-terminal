@@ -358,6 +358,91 @@ static void test_late_doubled(void) {
 	CHECK_EQ(frame(2), 0);
 }
 
+// Panned and split images: the words fetched are those their lines read, the
+// split from its first line on, and a change waits for the next image.
+static void test_view(void) {
+	static const struct {
+		unsigned kind; // 0: 640x480x16, 1: 320x200x256 doubled, 2: text
+		gfx_vga_view_t view;
+	} cases[] = {
+		{0, {.split = 300, .pan = 5}}, {0, {.split = 1, .pan = 1, .split_pans = true, .bytes = 2}},
+		{0, {.split = 479}}, {1, {.split = 77, .pan = 3}}, {1, {.pan = 2}}, {2, {.split = 201, .row = 9, .pan = 4}},
+		{2, {.row = 15, .split = 1}}, {2, {.pan = 7, .split_pans = true, .split = 399}},
+	};
+	for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+		begin(800, 600, 28);
+		if (cases[i].kind == 2) {
+			text();
+		} else {
+			packed(cases[i].kind ? 200 : 480, cases[i].kind ? 8 : 4, 1, 0);
+		}
+		start();
+		CHECK_EQ(frame(2), 0);
+		for (unsigned y = 0; y < out_h; ++y) {
+			if (y == 250) { // in an image: not in it yet
+				g.next_start = 0x1234;
+				g.next_view.split = cases[i].view.split;
+				g.next_view.row = cases[i].view.row;
+				g.next_view.pan = cases[i].view.pan;
+				g.next_view.bytes = cases[i].view.bytes;
+				g.next_view.split_pans = cases[i].view.split_pans;
+			}
+			CHECK(line(y));
+			between(2);
+			if (y == 300) {
+				CHECK_EQ(g.packed.view.pan + g.text.view.split, 0);
+			}
+		}
+		CHECK_EQ(frame(2), 0);
+		CHECK_EQ(g.text.view.split, cases[i].view.split);
+		CHECK_EQ(g.text.start, 0x1234);
+		CHECK_EQ(frame(2), 0);
+		CHECK_EQ(s.late, 0);
+	}
+}
+
+// The output's last lines are the status line's, and any below it border: an
+// image that reaches into them ends above, and the next is in time (bd bgk).
+static void test_covered(void) {
+	static const struct {
+		uint16_t w, h, blank, lines, covered, below; // the last: under the status line
+	} outputs[] = {{720, 400, 49, 400, 16, 0}, {800, 600, 28, 600, 24, 0}, {640, 480, 45, 480, 24, 5}};
+	for (unsigned i = 0; i < sizeof outputs / sizeof outputs[0]; ++i) {
+		begin(outputs[i].w, outputs[i].h, outputs[i].blank);
+		packed(outputs[i].lines, 4, 1, 0);
+		g.covered = outputs[i].covered;
+		start();
+		unsigned bad = 0;
+		for (unsigned f = 0; f < 5; ++f) {
+			const uint32_t ended = g.ended;
+			if (f == 2) {
+				bad = 0;
+				s.late = s.missed = 0;
+			}
+			for (unsigned y = 0; y < out_h; ++y) {
+				if (y < out_h - g.covered) {
+					bad += !line(y);
+				} else if (y >= out_h - outputs[i].below) {
+					static uint32_t black[512];
+					gfx_stage_line(&s, drawn[y & 1], NULL, y, now);
+					bad += memcmp(drawn[y & 1], black, out_w * 2u) != 0;
+				}
+				for (unsigned p = 0; p < (y == 1 ? blank_lines + 1u : 1u) * 8u; ++p) {
+					now += LINE_US / 8u;
+					gfx_stage_pump(&s, now);
+					if (gfx_stage_short(&s, now)) {
+						finish();
+					}
+				}
+			}
+			CHECK_EQ(g.ended, ended + 1);
+		}
+		CHECK_EQ(bad, 0);
+		CHECK_EQ(s.late, 0);
+		CHECK_EQ(s.missed, 0);
+	}
+}
+
 // Another page: nothing fetched of the old one is shown.
 static void test_page(void) {
 	begin(800, 600, 28);
@@ -431,6 +516,8 @@ int main(void) {
 	RUN(test_short);
 	RUN(test_ahead);
 	RUN(test_late_doubled);
+	RUN(test_view);
+	RUN(test_covered);
 	RUN(test_page);
 	RUN(test_mode);
 	return tests_done();

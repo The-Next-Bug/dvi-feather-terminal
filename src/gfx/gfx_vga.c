@@ -206,18 +206,68 @@ static __attribute__((noinline)) uint32_t *fast_cells_doubled(fast_run_t *r, uin
 	return w;
 }
 
+// Where guest line gy is in the memory, by the image's view.
+typedef struct {
+	uint32_t start;     // its part's first address
+	unsigned row, line; // character row there, and the line in it
+	unsigned same;      // lines from it on in the same row and part
+	unsigned pan;
+	bool below; // the split
+} vga_spot_t;
+
+static vga_spot_t spot_of(const gfx_vga_view_t *v, uint32_t start, unsigned char_h, unsigned gy) {
+	const bool below = v->split && gy >= v->split;
+	const unsigned y = below ? gy - v->split : gy + (v->row < char_h ? v->row : 0);
+	const unsigned row = y / char_h, line = y - row * char_h, left = char_h - line;
+	return (vga_spot_t){
+		.start = !below ? start : v->split_pans ? v->bytes : 0,
+		.row = row,
+		.line = line,
+		.same = !below && v->split && v->split - gy < left ? v->split - gy : left,
+		.pan = below && !v->split_pans ? 0 : v->pan,
+		.below = below,
+	};
+}
+
+// A panned line shows a part of one more address than fit; two in text, as
+// cells of 9 pixels are drawn in pairs. Read all over an image with any pan.
+#define PAN_TEXT 2u
+#define PAN_PACKED 1u
+
+// A panned line is drawn here first: the widest, and what is more.
+static uint32_t panned[(1024 + 2 * 18) / 2];
+
+// n pixels to `to` from pixel `by` of `from` on.
+static void pan_copy(uint32_t *to, const uint32_t *from, unsigned by, unsigned n) {
+	from += by / 2u;
+	uint32_t *const end = to + (n + 1u) / 2u;
+	if (by & 1) {
+		uint32_t v = *from++;
+		while (to != end) {
+			const uint32_t next = *from++;
+			*to++ = v >> 16 | next << 16;
+			v = next;
+		}
+	} else {
+		while (to != end) {
+			*to++ = *from++;
+		}
+	}
+}
+
 static unsigned text_run(const gfx_vga_text_t *t, unsigned gy, gfx_vga_run_t *r) {
 	const unsigned char_h = t->char_h;
-	if (!char_h || gy / char_h >= t->rows) {
+	if (!char_h || !t->rows || gy >= t->place.h) {
 		return 0;
 	}
-	const unsigned row = gy / char_h, n = gfx_visible(&t->place, t->cols, t->cell_w);
+	const vga_spot_t at = spot_of(&t->view, t->start, char_h, gy);
+	const unsigned n = gfx_visible(&t->place, t->cols, t->cell_w) + (t->view.pan ? PAN_TEXT : 0);
 	r->wrap = t->mask;
 	r->bank = 0;
 	r->limit = t->mask + 1u;
-	r->at = (t->start + row * t->stride) & r->wrap;
+	r->at = (at.start + at.row * t->stride) & r->wrap;
 	r->n = n < GFX_VGA_WORDS ? n : GFX_VGA_WORDS;
-	return r->n ? char_h - (gy - row * char_h) : 0;
+	return t->cols ? at.same : 0;
 }
 
 static unsigned packed_run(const gfx_vga_packed_t *k, unsigned gy, gfx_vga_run_t *r) {
@@ -226,14 +276,14 @@ static unsigned packed_run(const gfx_vga_packed_t *k, unsigned gy, gfx_vga_run_t
 	if (!char_h || !cols) {
 		return 0;
 	}
-	const unsigned row = gy / char_h, in_row = gy - row * char_h;
-	const unsigned n = gfx_visible(&k->place, cols, k->bpp == 8 ? 4 : 8);
+	const vga_spot_t at = spot_of(&k->view, k->start, char_h, gy);
+	const unsigned n = gfx_visible(&k->place, cols, k->bpp == 8 ? 4 : 8) + (k->view.pan ? PAN_PACKED : 0);
 	r->wrap = k->mask & ~bank;
-	r->bank = in_row & 1u ? bank : 0;
+	r->bank = at.line & 1u ? bank : 0;
 	r->limit = bank ? bank : k->mask + 1u;
-	r->at = (k->start + row * k->stride) & r->wrap;
+	r->at = (at.start + at.row * k->stride) & r->wrap;
 	r->n = n < GFX_VGA_WORDS ? n : GFX_VGA_WORDS;
-	return !r->n ? 0 : bank ? 1u : char_h - in_row;
+	return !r->n ? 0 : bank ? 1u : at.same;
 }
 
 // A line without words: the one above again, or the border.
@@ -264,22 +314,25 @@ static void draw_text(const gfx_vga_text_t *g, const uint32_t *words, uint32_t *
 		no_words(p, px, prev);
 		return;
 	}
-	const unsigned char_h = g->char_h, trow = gy / char_h, frow = gy - trow * char_h;
-	const unsigned cw = g->cell_w, xs = p->xs, n = run.n;
-	const bool cursor_line = !g->cursor_hidden && (int)trow == g->cursor_row && frow >= g->cursor_top &&
+	const vga_spot_t at = spot_of(&g->view, g->start, g->char_h, gy);
+	const unsigned frow = at.line, cw = g->cell_w, xs = p->xs;
+	const unsigned shown = run.n - (g->view.pan ? PAN_TEXT : 0), n = at.pan ? run.n : shown;
+	const int cursor_col = at.below ? g->split_cursor_col : g->cursor_col;
+	const bool cursor_line = !g->cursor_hidden &&
+		(int)at.row == (at.below ? g->split_cursor_row : g->cursor_row) && frow >= g->cursor_top &&
 		frow <= g->cursor_bottom;
 	const vga_run_t r = {
 		.cells = words,
 		.colors = g->colors,
 		.font_a = g->font_a + frow,
 		.font_b = g->font_b + frow,
-		.cursor = cursor_line ? g->cursor_col : -1,
+		.cursor = cursor_line ? cursor_col : -1,
 		.underline = frow + 1u == g->underline_row,
 		.blink_attr = g->blink_attr,
 		.blink_hidden = g->blink_hidden,
 		.dup = cw == 9 && g->line_dup,
 	};
-	uint16_t *q = o + p->x0;
+	uint16_t *q = at.pan ? (uint16_t *)(void *)panned : o + p->x0;
 	const bool plain = (xs == 1 && (cw == 8 || (cw == 9 && !(n & 1)))) || (xs == 2 && (cw == 8 || cw == 9));
 	if (!plain) {
 		q = any_cells(&r, q, 0, n, cw, xs);
@@ -301,6 +354,11 @@ static void draw_text(const gfx_vga_text_t *g, const uint32_t *words, uint32_t *
 			any_cells(&r, q + col * cw * xs, col, col + 1u, cw, xs);
 		}
 		q = (uint16_t *)(void *)w;
+	}
+	if (at.pan) {
+		const unsigned width = shown * cw * xs;
+		pan_copy((uint32_t *)(void *)(o + p->x0), panned, at.pan * xs, width);
+		q = o + p->x0 + width;
 	}
 	gfx_fill(o, (unsigned)(q - o), p->out_w, p->border);
 }
@@ -354,9 +412,10 @@ static void draw_packed(const gfx_vga_packed_t *g, const uint32_t *words, uint32
 		no_words(p, px, prev);
 		return;
 	}
-	const unsigned xs = p->xs, n = run.n;
-	const uint32_t *colors = g->colors, *const end = words + n;
-	uint32_t *w = (uint32_t *)(void *)(o + p->x0);
+	const vga_spot_t at = spot_of(&g->view, g->start, g->char_h, gy);
+	const unsigned xs = p->xs, shown = run.n - (g->view.pan ? PAN_PACKED : 0);
+	const uint32_t *colors = g->colors, *const end = words + (at.pan ? run.n : shown);
+	uint32_t *w = at.pan ? panned : (uint32_t *)(void *)(o + p->x0);
 	if (g->bpp == 2 && xs == 2) {
 		// 320 pixels, a word each.
 		for (; words != end; ++words) {
@@ -444,6 +503,12 @@ static void draw_packed(const gfx_vga_packed_t *g, const uint32_t *words, uint32
 		}
 		w = (uint32_t *)(void *)q; // 8 pixels a column: whole words
 	}
+	if (at.pan) {
+		const unsigned width = shown * (g->bpp == 8 ? 4u : 8u) * xs;
+		w = (uint32_t *)(void *)(o + p->x0);
+		pan_copy(w, panned, at.pan * xs, width);
+		w += width / 2u;
+	}
 	gfx_fill(o, (unsigned)((uint16_t *)(void *)w - o), p->out_w, p->border);
 }
 
@@ -490,8 +555,12 @@ static void end_image(gfx_vga_t *g) {
 
 static void begin_image(gfx_vga_t *g) {
 	const uint32_t start = g->next_start;
+	const gfx_vga_view_t view = {g->next_view.split, g->next_view.row, g->next_view.pan,
+		g->next_view.bytes, g->next_view.split_pans};
 	g->text.start = start;
 	g->packed.start = start;
+	g->text.view = view;
+	g->packed.view = view;
 	g->drawing = true;
 	++g->begun;
 }
@@ -518,7 +587,7 @@ void gfx_vga_enter(gfx_vga_t *g, unsigned y) {
 
 void gfx_vga_leave(gfx_vga_t *g, unsigned y) {
 	const gfx_place_t *p = gfx_vga_place(g);
-	if (g->drawing && (y + 1u >= p->y0 + (unsigned)p->h * p->ys || y + 1u >= p->out_h)) {
+	if (g->drawing && (y + 1u >= p->y0 + (unsigned)p->h * p->ys || y + 1u + g->covered >= p->out_h)) {
 		end_image(g);
 	}
 }
@@ -531,8 +600,20 @@ void gfx_vga_draw(const gfx_vga_t *g, const uint32_t *words, uint32_t *px, const
 	}
 }
 
+bool gfx_vga_covered(const gfx_vga_t *g, uint32_t *px, unsigned y) {
+	const gfx_place_t *p = gfx_vga_place(g);
+	if (!g->covered || y + g->covered < p->out_h) {
+		return false;
+	}
+	gfx_fill((uint16_t *)(void *)px, 0, p->out_w, p->border);
+	return true;
+}
+
 void gfx_vga_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y) {
 	gfx_vga_t *g = ctx;
+	if (gfx_vga_covered(g, px, y)) {
+		return;
+	}
 	gfx_vga_enter(g, y);
 	if (g->packed_shown) {
 		gfx_vga_packed_line(&g->packed, px, prev, y);
