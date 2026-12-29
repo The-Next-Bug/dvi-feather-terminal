@@ -74,10 +74,10 @@ Good places to start:
 ## Building
 
 Everything installs under `.toolchain/` (git-ignored); the host needs only
-`curl`, `git`, `python3`, `xz` and a C/C++ compiler with `make`.
+`curl`, `git`, `python3`, `xz`, `nasm` and a C/C++ compiler with `make`.
 
 ```sh
-git submodule update --init   # pico-sdk, TinyUSB, Zimodem, SeaBIOS, c-ports, trs80-diagnosticrom
+git submodule update --init   # pico-sdk, TinyUSB, Zimodem, SeaBIOS, c-ports, trs80-diagnosticrom, test386
 scripts/setup-toolchain.sh    # pinned CMake, Arm GNU Toolchain, picotool, clang-tidy, mdBook, Doxygen
 scripts/test.sh               # host unit tests
 scripts/build.sh              # TARGET=<board> (default pico2-dvi-sock) -> build/<board>/FIRMWARE.UF2

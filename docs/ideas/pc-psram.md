@@ -178,7 +178,7 @@ already.
    256/218 on the frankless), but runs almost none of that code. JEMM386 and
    Windows do, through the protected-mode interrupts and calls, and paging
    needs the TLB (refills 4.2% to 0.9% of lookups on the host). How much of
-   their slowness this is was never measured (bd adn.27). The code would also
+   their slowness this is was never measured (bd adn.27); paging itself got its shortcut later ([pc-cpu-speed.md](pc-cpu-speed.md)). The code would also
    leave the cache to the guest's RAM and the bus to the video.
 2. **The guest's lowest 128 KB** (dropped, user, 2026-12-28, bd adn.30.10), if the cache's figures say so: no misses
    there, for an address check on each access.
