@@ -159,11 +159,10 @@ static void take_settings(void) {
 	config.khz = maclc_settings.speed == MACLC_SPEED_LC ? MAC_KHZ : 0;
 }
 
-static void cold_boot(void) {
+// The SCSI drives as the images are now: their sizes and kinds. Also at a reset,
+// which is all a drive changed in set-up asks for.
+static void take_disks(void) {
 	static mac_disk_t disks[MAC_SCSI_IDS];
-	take_settings();
-	const uint32_t wanted = (uint32_t)maclc_settings.ram_mb << 20;
-	config.ram_size = wanted > ram_there ? ram_there : wanted;
 	for (unsigned id = 0; id < MAC_SCSI_IDS; ++id) {
 		const unsigned d = drives_of_unit(id);
 		const uint32_t sectors = drives_sectors(d);
@@ -177,6 +176,13 @@ static void cold_boot(void) {
 		};
 		config.scsi[id] = sectors ? &disks[id] : NULL;
 	}
+}
+
+static void cold_boot(void) {
+	take_settings();
+	const uint32_t wanted = (uint32_t)maclc_settings.ram_mb << 20;
+	config.ram_size = wanted > ram_there ? ram_there : wanted;
+	take_disks();
 	pram_load();
 	mac_init(&config);
 }
@@ -258,6 +264,7 @@ void maclc_run(uint32_t max_us) {
 }
 
 static void reset(void) {
+	take_disks();
 	mac_reset();
 }
 

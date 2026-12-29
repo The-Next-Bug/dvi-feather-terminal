@@ -314,6 +314,7 @@ add_custom_target(trs80_roms
   VERBATIM)
 add_dependencies(harness_lib demobox_roms trs80_roms)
 unit_test(harness harness_lib)
+unit_test(maclc harness_lib)
 add_executable(harness harness/main.c)
 target_link_libraries(harness harness_lib)
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
