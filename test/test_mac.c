@@ -499,6 +499,15 @@ static void test_scsi_cd(void) {
 	CHECK_EQ(sense(3), 0x727);
 	CHECK_EQ(COMMAND(4, NULL, 0, false, 0, 0, 0, 0, 0, 0), 2);
 	CHECK_EQ(sense(4), 0x23a);
+	// Apple's CD driver takes a drive without a disc by its mode page 30h.
+	CHECK_EQ(COMMAND(4, d, 36, false, 0x1a, 0, 0x30, 0, 36, 0), 0);
+	CHECK(memcmp(d + 14, "APPLE COMPUTER, INC", 19) == 0);
+	// Another disc: told once.
+	CHECK_EQ(COMMAND(3, NULL, 0, false, 0, 0, 0, 0, 0, 0), 0);
+	mac_disc_changed(3);
+	CHECK_EQ(COMMAND(3, NULL, 0, false, 0, 0, 0, 0, 0, 0), 2);
+	CHECK_EQ(sense(3), 0x628);
+	CHECK_EQ(COMMAND(3, NULL, 0, false, 0, 0, 0, 0, 0, 0), 0);
 }
 
 // ---- sound

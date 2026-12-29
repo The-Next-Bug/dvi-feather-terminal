@@ -58,6 +58,16 @@ void mac_reset(void);
 // Run what is due, for at most about max_us.
 void mac_run(uint32_t max_us);
 
+// Another disc is in the CD drive at this SCSI ID, or none: its mac_disk_t has
+// changed. Any other disk only changes before mac_init or mac_reset.
+void mac_disc_changed(unsigned id);
+// Whether the Mac has put the disc out: until the next change, or until it
+// resets the bus, at its start: the disc is in the drive again then.
+bool mac_disc_ejected(unsigned id);
+// Whether the Mac has locked the drive: it is using the disc, and would not
+// notice another in its place.
+bool mac_disc_locked(unsigned id);
+
 void mac_key(const key_event_t *ev);
 // The mouse moved by dx, dy (right and down); its button.
 void mac_mouse(int dx, int dy, bool button);

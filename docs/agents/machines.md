@@ -106,7 +106,12 @@ Moved from `CLAUDE.md`, which says when to read this.
   2026-12-20): two bits that add up, with the motor (EC bit 1) on only if set-up's
   Tape sound says so (`trs80_set_tape_sound`, bd k3o.35; the default).
 - **The Macintosh LC** (`src/mac`, `apps/mac/maclc.c`, bd isx): its seven
-  drives are SCSI IDs 0-6, all `fixed` (a change restarts the Mac). Its CD
+  drives are SCSI IDs 0-6, all `fixed` (a change restarts the Mac), but for a
+  CD in a CD drive the Mac has not locked (`drives_config_t.changeable`;
+  `poll_discs` tells the machine, and takes a CD the Mac ejects out of its
+  drive, back at the next bus reset). ID 3 is a CD drive also when empty: Mac
+  OS's CD driver only looks for drives at start, and takes them by mode page
+  30h. Its CD
   images are the drives' second extension (`drives_config_t.alt_ext`, formats
   marked `alt`): only read, one name space with the first, never made. New
   disks are blank (`rough`): Mac OS's disk set-up writes driver and volume.

@@ -517,8 +517,18 @@ same name are not both seen: the disk is.
 
 Set-up's Storage tab has a drive for each SCSI ID, 0 to 6 (the Mac itself is
 7). The Mac starts from the disk its Startup Disk control panel names, else
-from the first it finds. Changing any drive starts it anew, so shut it down in
-the Finder first. **Disks on the card** makes blank disks of 20 MB to 2 GB:
+from the first it finds. Changing a hard disk starts it anew, so shut it down in
+the Finder first.
+
+A CD can be changed while the Mac runs: SCSI ID 3 is a CD-ROM drive as long as
+no hard disk is in it, also when it is empty, and any other ID that had a CD
+when the Mac started is one too. Put the CD away in the Finder (drag it to the
+Trash, or **Command+Y**), then pick another in set-up (**Ctrl+Alt+F12**): it is
+on the desktop a few seconds later. While the Mac still uses a CD, changing it
+starts the Mac anew. A CD put away is back after a restart. This needs Apple's
+CD-ROM extension, which System 7.5.3's Easy Install puts in.
+
+**Disks on the card** makes blank disks of 20 MB to 2 GB:
 start from a System 7 CD and initialize them with **Apple HD SC Setup** (its
 **Drive** button goes to the next SCSI ID, **Initialize** makes driver and
 volume). Until then the Finder does not show such a disk, as with a real one.

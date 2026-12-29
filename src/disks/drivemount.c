@@ -49,6 +49,11 @@ bool drives_takes(unsigned d, drives_format_t f) {
 	return d < config->drives && (f & DRIVES_DMK || (drives_geometry(f) && config->slots[d].formats & DRIVES_TAKES(f)));
 }
 
+bool drives_restarts(unsigned drive, drives_format_t f) {
+	const drives_slot_t *s = drives_slot(drive);
+	return s && s->fixed && !(config->changeable && config->changeable(drive, f));
+}
+
 const char *drives_dir(void) {
 	return config->dir;
 }

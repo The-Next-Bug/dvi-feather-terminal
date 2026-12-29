@@ -27,7 +27,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `drives` | disk images described otherwise than CP/M's: other directories, sector sizes, two sides |
 | `m68k`, `m68kbench` | the Macintosh's CPU: Musashi's own test programs, the speed trial's |
 | `mac` | the Macintosh LC with small programs of our own for its ROM: memory, bus errors, interrupts and timers, the picture, Egret's packets, SCSI disks and CDs, sound |
-| `maclc` | the mac program's SCSI drives: after a change in set-up the Mac has the new images' sizes and kinds |
+| `maclc` | the mac program's SCSI drives: after a change in set-up the Mac has the new images' sizes and kinds; CDs changed, put out and locked while it runs |
 | `harness_mac_storage` | its set-up in the harness: seven SCSI drives, a CD image beside the disks, a new blank disk, its settings kept |
 | `mac_rom` | the same with Apple's ROM, [if it is there](#the-macintosh) |
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |

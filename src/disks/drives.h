@@ -122,6 +122,10 @@ typedef struct {
 	// What sector lba of a new image of g holds, buf blank until then: a file
 	// system's start (NULL: blank disks).
 	void (*fresh)(const drives_geometry_t *g, uint32_t lba, uint8_t *buf);
+	// Whether the machine, as it is now, takes an image of format f
+	// (DRIVES_NONE: none) in a fixed drive without starting again: a CD in a
+	// CD-ROM drive. NULL: never.
+	bool (*changeable)(unsigned drive, drives_format_t f);
 } drives_config_t;
 
 // The firmware's disks; config stays in use. Before all else here (until
@@ -135,6 +139,9 @@ const drives_slot_t *drives_slot(unsigned drive); // NULL past them
 unsigned drives_of_unit(unsigned unit);
 // Whether drive takes images of format f.
 bool drives_takes(unsigned drive, drives_format_t f);
+// Whether the machine must start again if drive now gets an image of format f
+// (DRIVES_NONE: none).
+bool drives_restarts(unsigned drive, drives_format_t f);
 const char *drives_dir(void); // its directory on the card
 const char *drives_ext(void); // its images' extension
 const char *drives_alt_ext(void); // the other one, or NULL

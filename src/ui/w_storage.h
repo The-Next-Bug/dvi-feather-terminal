@@ -21,8 +21,8 @@
 // Left/Right pick, as any choice; Return (or F10) mounts the drives picked
 // and writes ROMS.CFG; Esc asks, and leaving without saving puts the picks
 // back. Everything else is written to the card at once, as it was, and Esc
-// does not undo it. Closing after a fixed drive's disk changed resets the
-// machine (BIOS_EVENT_RESET); after its ROMs changed, it boots cold with them
+// does not undo it. Closing after a fixed drive's disk changed (drives_restarts)
+// resets the machine (BIOS_EVENT_RESET); after its ROMs changed, it boots cold with them
 // (BIOS_EVENT_COLD_BOOT). Nothing is in the settings store: DRIVES.CFG,
 // ROMS.CFG and the sets are on the card.
 //

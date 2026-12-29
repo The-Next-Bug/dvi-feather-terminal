@@ -63,6 +63,7 @@ static const drives_slot_t slots[] = {
 	{"6", DRIVES_TAKES_ANY, .unit = 6, .fixed = true},
 };
 _Static_assert(COUNT(slots) == MAC_SCSI_IDS, "a drive each");
+static bool changeable(unsigned drive, drives_format_t f);
 const drives_config_t maclc_disks = {
 	.dir = "/MAC",
 	.ext = "HDA",
@@ -72,6 +73,7 @@ const drives_config_t maclc_disks = {
 	.blank = 0,
 	.geometry = geometry,
 	.slots = slots,
+	.changeable = changeable,
 };
 
 #define CD_SECTORS 4u // of 512 bytes in a CD's block
@@ -159,14 +161,27 @@ static void take_settings(void) {
 	config.khz = maclc_settings.speed == MACLC_SPEED_LC ? MAC_KHZ : 0;
 }
 
-// The SCSI drives as the images are now: their sizes and kinds. Also at a reset,
-// which is all a drive changed in set-up asks for.
+// ---- the SCSI drives
+
+// Where Apple's CD-ROM drives are: one is there without a disc too. Mac OS's CD
+// driver only looks for drives when it starts, so that is what makes it possible
+// to put the first CD in later.
+#define CD_ID 3u
+
+static mac_disk_t disks[MAC_SCSI_IDS];
+static struct {
+	uint8_t mounts;   // drives_mounts, when the Mac was told
+	uint32_t sectors;
+	char ejected[DRIVES_NAME_MAX + 1]; // the CD the Mac has put out; "": none
+} told[MAC_SCSI_IDS];
+
+// The drives as the images are now: their sizes and kinds. Also at a reset,
+// which is all a hard disk changed in set-up asks for.
 static void take_disks(void) {
-	static mac_disk_t disks[MAC_SCSI_IDS];
 	for (unsigned id = 0; id < MAC_SCSI_IDS; ++id) {
 		const unsigned d = drives_of_unit(id);
 		const uint32_t sectors = drives_sectors(d);
-		const bool cd = drives_is_alt(d);
+		const bool cd = drives_is_alt(d) || (!sectors && id == CD_ID);
 		disks[id] = (mac_disk_t){
 			.read = disk_read,
 			.write = cd ? NULL : disk_write,
@@ -174,7 +189,53 @@ static void take_disks(void) {
 			.cd = cd,
 			.drive = (int)d,
 		};
-		config.scsi[id] = sectors ? &disks[id] : NULL;
+		config.scsi[id] = sectors || cd ? &disks[id] : NULL;
+		told[id].mounts = drives_mounts(d);
+		told[id].sectors = sectors;
+		told[id].ejected[0] = 0;
+	}
+}
+
+static bool changeable(unsigned drive, drives_format_t f) {
+	const drives_geometry_t *g = drives_geometry(f);
+	const unsigned id = slots[drive].unit;
+	return started && config.scsi[id] && disks[id].cd && !mac_disc_locked(id) && (f == DRIVES_NONE || (g && g->alt));
+}
+
+// The CDs, between the Mac and set-up. One the Mac puts out is out of its drive
+// in set-up too, to be picked again or another one. DRIVES.CFG is left as it is,
+// and the disc goes back in when the Mac starts anew: Mac OS puts CDs out at
+// every restart and shut-down.
+static void poll_discs(void) {
+	for (unsigned id = 0; id < MAC_SCSI_IDS; ++id) {
+		if (!disks[id].cd) {
+			continue;
+		}
+		const unsigned d = drives_of_unit(id);
+		if (mac_disc_ejected(id)) {
+			if (!told[id].ejected[0] && drives_name(d) && drives_mounts(d) == told[id].mounts) {
+				strcpy(told[id].ejected, drives_name(d));
+				drives_unmount(d);
+				told[id].sectors = disks[id].blocks = 0;
+			}
+		} else if (told[id].ejected[0]) {
+			if (!drives_name(d)) {
+				drives_mount(d, told[id].ejected);
+			}
+			told[id].ejected[0] = 0;
+		}
+		const uint32_t sectors = drives_sectors(d);
+		if ((drives_mounts(d) == told[id].mounts && sectors == told[id].sectors) || (sectors && !drives_is_alt(d))) {
+			continue; // the same, or a hard disk, for which the Mac is reset
+		}
+		const bool renamed = mac_disc_locked(id) && sectors == told[id].sectors;
+		told[id].mounts = drives_mounts(d);
+		told[id].sectors = sectors;
+		told[id].ejected[0] = 0;
+		disks[id].blocks = sectors / CD_SECTORS;
+		if (!renamed) {
+			mac_disc_changed(id);
+		}
 	}
 }
 
@@ -256,6 +317,7 @@ gfx_vga_t *maclc_video(unsigned w, unsigned h, unsigned bottom) {
 }
 
 void maclc_run(uint32_t max_us) {
+	poll_discs();
 	mac_run(max_us);
 	if (mac_picture()->changed != picture_changed) {
 		show_picture();
