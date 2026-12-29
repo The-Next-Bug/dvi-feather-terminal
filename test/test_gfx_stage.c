@@ -390,7 +390,8 @@ static void test_view(void) {
 			CHECK(line(y));
 			between(2);
 			if (y == 300) {
-				CHECK_EQ(g.packed.view.pan + g.text.view.split, 0);
+				CHECK_EQ(g.text.view.split, 0);
+				CHECK_EQ(g.text.view.pan, cases[i].view.pan); // but this at once
 			}
 		}
 		CHECK_EQ(frame(2), 0);
@@ -398,6 +399,64 @@ static void test_view(void) {
 		CHECK_EQ(g.text.start, 0x1234);
 		CHECK_EQ(frame(2), 0);
 		CHECK_EQ(s.late, 0);
+	}
+}
+
+// A smooth scroll as games do it: the start address set while an image is shown,
+// the pan once its retrace has begun, for the next one. In a picture as high as
+// the output that image has begun by then: only its first lines may have the
+// old pan, not all of it, 8 pixels off each time the address changes.
+static void test_scroll(void) {
+	static const struct {
+		uint16_t w, h, blank, lines;
+	} outputs[] = {{640, 480, 45, 480}, {720, 400, 49, 200}, {800, 600, 28, 480}};
+	for (unsigned i = 0; i < sizeof outputs / sizeof outputs[0]; ++i) {
+		begin(outputs[i].w, outputs[i].h, outputs[i].blank);
+		packed(outputs[i].lines, 4, 1, 0);
+		start();
+		unsigned at = 0, bad = 0, worst = 0;
+		uint32_t ended = g.ended;
+		unsigned react = 0;
+		for (unsigned f = 0; f < 40; ++f) {
+			unsigned off = 0;
+			if (f == 3) { // the gap between the frames is known
+				bad = 0;
+				s.late = 0;
+			}
+			for (unsigned y = 0; y < out_h; ++y) {
+				if (y == out_h / 2) {
+					++at; // one pixel further
+					g.next_start = at / 8;
+				}
+				bad += !line(y);
+				const gfx_place_t *p = &g.packed.place;
+				if (y >= p->y0 && y < p->y0 + (unsigned)p->h * p->ys) {
+					// Moved by a pixel a frame, whatever the address: at's, or the last
+					off += g.packed.start * 8 + g.packed.view.pan != (y < out_h / 2 ? at : at - 1);
+				}
+				for (unsigned k = 0; k < (y == 1 ? blank_lines + 1u : 1u) * 8u; ++k) {
+					now += LINE_US / 8u;
+					if (g.ended != ended) {
+						ended = g.ended;
+						react = 16; // two lines' time until the program sees it
+					}
+					if (react && !--react) {
+						g.next_view.pan = at % 8;
+					}
+					gfx_stage_pump(&s, now);
+					finish();
+				}
+			}
+			if (f > 2) {
+				worst = off > worst ? off : worst;
+			}
+		}
+		CHECK_EQ(bad, 0);
+		CHECK_EQ(s.late, 0);
+		CHECK(worst <= 4);
+		if (worst > 4) {
+			fprintf(stderr, "  %ux%u: %u lines of an image off\n", out_w, out_h, worst);
+		}
 	}
 }
 
@@ -517,6 +576,7 @@ int main(void) {
 	RUN(test_ahead);
 	RUN(test_late_doubled);
 	RUN(test_view);
+	RUN(test_scroll);
 	RUN(test_covered);
 	RUN(test_page);
 	RUN(test_mode);

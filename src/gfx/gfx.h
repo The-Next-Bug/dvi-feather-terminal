@@ -187,7 +187,8 @@ typedef struct {
 	uint16_t split;   // guest lines above a split screen, which shows the memory
 	                  // from address 0 on (line compare + 1); 0: none
 	uint8_t row;      // the line of the first row's characters shown first
-	uint8_t pan;      // guest pixels to the left, less than an address has
+	uint8_t pan;      // guest pixels to the left, less than an address has; the
+	                  // only one that changes within an image
 	uint8_t bytes;    // addresses the image is panned by, in its start already
 	bool split_pans;  // the part below the split is panned too, by both
 } gfx_vga_view_t;

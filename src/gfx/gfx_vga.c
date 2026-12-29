@@ -230,7 +230,7 @@ static vga_spot_t spot_of(const gfx_vga_view_t *v, uint32_t start, unsigned char
 }
 
 // A panned line shows a part of one more address than fit; two in text, as
-// cells of 9 pixels are drawn in pairs. Read all over an image with any pan.
+// cells of 9 pixels are drawn in pairs. Always read, as the pan may change.
 #define PAN_TEXT 2u
 #define PAN_PACKED 1u
 
@@ -261,7 +261,7 @@ static unsigned text_run(const gfx_vga_text_t *t, unsigned gy, gfx_vga_run_t *r)
 		return 0;
 	}
 	const vga_spot_t at = spot_of(&t->view, t->start, char_h, gy);
-	const unsigned n = gfx_visible(&t->place, t->cols, t->cell_w) + (t->view.pan ? PAN_TEXT : 0);
+	const unsigned n = gfx_visible(&t->place, t->cols, t->cell_w) + PAN_TEXT;
 	r->wrap = t->mask;
 	r->bank = 0;
 	r->limit = t->mask + 1u;
@@ -277,7 +277,7 @@ static unsigned packed_run(const gfx_vga_packed_t *k, unsigned gy, gfx_vga_run_t
 		return 0;
 	}
 	const vga_spot_t at = spot_of(&k->view, k->start, char_h, gy);
-	const unsigned n = gfx_visible(&k->place, cols, k->bpp == 8 ? 4 : 8) + (k->view.pan ? PAN_PACKED : 0);
+	const unsigned n = gfx_visible(&k->place, cols, k->bpp == 8 ? 4 : 8) + PAN_PACKED;
 	r->wrap = k->mask & ~bank;
 	r->bank = at.line & 1u ? bank : 0;
 	r->limit = bank ? bank : k->mask + 1u;
@@ -316,7 +316,7 @@ static void draw_text(const gfx_vga_text_t *g, const uint32_t *words, uint32_t *
 	}
 	const vga_spot_t at = spot_of(&g->view, g->start, g->char_h, gy);
 	const unsigned frow = at.line, cw = g->cell_w, xs = p->xs;
-	const unsigned shown = run.n - (g->view.pan ? PAN_TEXT : 0), n = at.pan ? run.n : shown;
+	const unsigned shown = run.n - PAN_TEXT, n = at.pan ? run.n : shown;
 	const int cursor_col = at.below ? g->split_cursor_col : g->cursor_col;
 	const bool cursor_line = !g->cursor_hidden &&
 		(int)at.row == (at.below ? g->split_cursor_row : g->cursor_row) && frow >= g->cursor_top &&
@@ -413,7 +413,7 @@ static void draw_packed(const gfx_vga_packed_t *g, const uint32_t *words, uint32
 		return;
 	}
 	const vga_spot_t at = spot_of(&g->view, g->start, g->char_h, gy);
-	const unsigned xs = p->xs, shown = run.n - (g->view.pan ? PAN_PACKED : 0);
+	const unsigned xs = p->xs, shown = run.n - PAN_PACKED;
 	const uint32_t *colors = g->colors, *const end = words + (at.pan ? run.n : shown);
 	uint32_t *w = at.pan ? panned : (uint32_t *)(void *)(o + p->x0);
 	if (g->bpp == 2 && xs == 2) {
@@ -581,6 +581,13 @@ void gfx_vga_enter(gfx_vga_t *g, unsigned y) {
 	// Once a frame, at the line itself or, the place having moved, after it.
 	if (!g->drawing && y >= first && (y < g->last_y || g->last_y < first || y == first)) {
 		begin_image(g);
+	}
+	if (g->drawing && (y < p->y0 || p->ys < 2 || (y - p->y0) % p->ys == 0)) {
+		// The pan at once (a doubled line's copy aside), as a VGA: a program sets it in the retrace, when the
+		// image it goes with may have begun (see gfx_vga_view_t).
+		const uint8_t pan = g->next_view.pan;
+		g->text.view.pan = pan;
+		g->packed.view.pan = pan;
 	}
 	g->last_y = (uint16_t)y;
 }
