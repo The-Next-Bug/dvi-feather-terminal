@@ -123,6 +123,17 @@ changes, each marked `letni-pc` where it is:
   Not done: a fault while an exception is delivered resets the machine (no
   #DF), descriptors' accessed bits are not set, and LAR, LSL, VERR and VERW
   take a page fault on the descriptor table as a bad selector.
+- With paging on, an access to a page of plain RAM used lately is made in one
+  step (`hot[]`, `hot_host`, `host_paged`; bd adn.30.14): 256 pages, each with
+  its host address and a tag for reads and one for writes, which hold the
+  page and the CPL. The write tag is set only by a write that marked the page
+  dirty, so the guest's table is written once. `translate_lpgno` fills an
+  entry, a page fault takes it out, `tlb_clear` all of them. `paged[]` is the
+  part of a segment that needs no other check (`seg_fast`).
+- The single-step trap (bd vj1; upstream has none): with TF set
+  `cpui386_step` runs one instruction, then raises #DB, but not after an INT
+  or between a load of SS and the next instruction. POPF and IRET that set
+  TF end the run. DR7's breakpoints are not there.
 - Also for the 386:
   - instructions a later generation added raise #UD below it (G4, G5,
     G6 in `i386ins.def`): on the 386, CPUID, BSWAP, XADD, CMPXCHG,

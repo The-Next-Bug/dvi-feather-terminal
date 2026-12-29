@@ -72,6 +72,7 @@ struct CPUI386 {
 		uword len;
 		uintptr_t host;
 	} fast[6];
+	uword paged[6]; /* with paging on, the offsets below it need no other check */
 	/* letni-pc: what a segment's type forbids, as translate's rwm: 2 to write
 	 * (read-only data, code), 1 to read (code that cannot be) */
 	u8 deny[8];
@@ -113,6 +114,15 @@ struct CPUI386 {
 			u8 *ppte;
 		} *tab;
 	} tlb;
+
+	/* letni-pc: pages of plain RAM used lately: laddr of one is at
+	 * host + laddr for reads if tag[0], for writes if tag[1] (the page is
+	 * marked dirty) is its HOT_TAG (UPSTREAM.md) */
+	struct hot_page {
+		uword tag[2];
+		uintptr_t host;
+		uword pad; /* 16 bytes, for the index */
+	} *hot;
 
 	u8 *phys_mem;
 	u32 phys_mem_last;
@@ -600,6 +610,13 @@ static inline void ip_sync(CPUI386 *cpu)
 	cpu->ifetch.pos = 0;
 }
 
+#define HOT_PAGES 256
+/* A page's address and the CPL in one: laddr ^ tag ^ CPL << 12 is the offset in
+ * the page, below 4096, only if both are the same, as pages that differ in
+ * bits 12 to 19 have other entries. HOT_NONE is entry i's that never is. */
+#define HOT_TAG(page, cpl) ((page) ^ (uword)(cpl) << 12)
+#define HOT_NONE(i) ((uword)((i) ^ 4) << 12)
+
 static unsigned tlb_gen; /* counts TLB clears (fast/fast.h keeps a TLB of its own) */
 
 static void tlb_clear(CPUI386 *cpu)
@@ -607,6 +624,9 @@ static void tlb_clear(CPUI386 *cpu)
 	tlb_gen++;
 	for (int i = 0; i < tlb_size; i++) {
 		cpu->tlb.tab[i].lpgno = -1;
+	}
+	for (int i = 0; i < HOT_PAGES; i++) {
+		cpu->hot[i].tag[0] = cpu->hot[i].tag[1] = HOT_NONE(i);
 	}
 	cpu->ifetch.laddr = -1;
 	ip_sync(cpu);
@@ -631,7 +651,7 @@ static int pte_lookup[2][4][2][2] = { //[wp != 0][(pte >> 1) & 3][cpl == 3][rwm 
 /* letni-pc: finds the page; its accessed bits are the caller's to set, once the
  * access is allowed: *pde is the directory entry's low byte. A table outside
  * the RAM has no pages in it (upstream reads and writes there; UPSTREAM.md). */
-static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgno, u8 **ppde)
+static noinline bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgno, u8 **ppde)
 {
 	if (unlikely(GET_LM_EFER(cpu) & 0x100)) {
 		static u8 _[8];
@@ -670,8 +690,15 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
 	return true;
 }
 
-static bool page_fault(CPUI386 *cpu, uword laddr, int rwm, int cpl, uword present)
+static inline bool in_iomem(uword addr)
 {
+	return (addr >= 0xa0000 && addr < 0xc0000) || addr >= 0xe0000000;
+}
+
+static noinline bool page_fault(CPUI386 *cpu, uword laddr, int rwm, int cpl, uword present)
+{
+	const uword i = (laddr >> 12) % HOT_PAGES;
+	cpu->hot[i].tag[0] = cpu->hot[i].tag[1] = HOT_NONE(i);
 	cpu->cr2 = laddr;
 	THROW(EX_PF, present | (rwm & 2) | (cpl == 3 ? 4 : 0));
 }
@@ -699,12 +726,35 @@ static bool IRAM_ATTR translate_lpgno(CPUI386 *cpu, int rwm, uword lpgno, uword 
 //		pstore8(cpu, ent->ppte,
 //			pload8(cpu, ent->ppte) | (1 << 6)); // dirty
 	}
+	const uword page = laddr & ~(uword)0xfff, at = *paddr & ~(uword)0xfff;
+	if (at < cpu->phys_mem_last && !in_iomem(at)) {
+		struct hot_page *hot = &cpu->hot[lpgno % HOT_PAGES];
+		hot->tag[0] = HOT_TAG(page, cpl);
+		hot->tag[1] = rwm & 2 ? HOT_TAG(page, cpl) : HOT_NONE(lpgno % HOT_PAGES);
+		hot->host = (uintptr_t)cpu->phys_mem + at - page;
+	}
 	return true;
+}
+
+/* letni-pc: laddr's host address by the pages used lately, or 0 */
+static inline __attribute__((always_inline)) uintptr_t hot_host(const CPUI386 *cpu, uword laddr, int rwm, int size, int cpl)
+{
+	const struct hot_page *hot = &cpu->hot[(laddr >> 12) % HOT_PAGES];
+	if (likely((laddr ^ HOT_TAG(hot->tag[rwm >> 1], cpl)) <= 0x1000 - (uword)size)) {
+		return hot->host + laddr;
+	}
+	return 0;
 }
 
 static bool IRAM_ATTR translate_laddr(CPUI386 *cpu, OptAddr *res, int rwm, uword laddr, int size, int cpl)
 {
 	if (cpu->cr0 & CR0_PG) {
+		const uintptr_t host = hot_host(cpu, laddr, rwm, size, cpl);
+		if (host) {
+			res->res = ADDR_OK1;
+			res->addr1 = (uword)(host - (uintptr_t)cpu->phys_mem);
+			return true;
+		}
 		uword lpgno = laddr >> 12;
 		uword paddr;
 		TRY(translate_lpgno(cpu, rwm, lpgno, laddr, cpl, &paddr));
@@ -810,7 +860,11 @@ static bool IRAM_ATTR translate8r(CPUI386 *cpu, OptAddr *res, int seg, uword add
 	res->res = ADDR_OK1;
 	res->addr1 = laddr;
 	if (cpu->cr0 & CR0_PG) {
-		return translate_lpgno(cpu, 1, laddr >> 12, laddr, cpu->cpl, &res->addr1);
+		const uintptr_t host = hot_host(cpu, laddr, 1, 1, cpu->cpl);
+		if (!host) {
+			return translate_lpgno(cpu, 1, laddr >> 12, laddr, cpu->cpl, &res->addr1);
+		}
+		res->addr1 = (uword)(host - (uintptr_t)cpu->phys_mem);
 	}
 	return true;
 }
@@ -828,11 +882,6 @@ static inline bool translate16(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uwo
 static inline bool translate32(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr)
 {
 	return translate(cpu, res, rwm, seg, addr, 4, cpu->cpl);
-}
-
-static inline bool in_iomem(uword addr)
-{
-	return (addr >= 0xa0000 && addr < 0xc0000) || addr >= 0xe0000000;
 }
 
 static u8 IRAM_ATTR load8(CPUI386 *cpu, OptAddr *res)
@@ -871,6 +920,7 @@ static void seg_fast(CPUI386 *cpu, int seg)
 			len = limit - 2;
 		}
 	}
+	cpu->paged[seg] = !deny && (cpu->cr0 & CR0_PG) && (type & 0xc) != 0x4 && limit > 2 ? limit - 2 : 0;
 	cpu->fast[seg].len = len;
 	cpu->fast[seg].host = (uintptr_t)cpu->phys_mem + base;
 }
@@ -1004,13 +1054,31 @@ LOADSTORE(32)
 /* letni-pc: a memory operand in one step (UPSTREAM.md). host_at gives its host
  * address if it is plain RAM; else 1, with res for load8 and its like; 0: a
  * fault. hload and hstore take that and res. */
+#define HOST_HOW(rwm, seg, size) ((uword)(seg) | (uword)(rwm) << 4 | (uword)(size) << 8) /* in one register */
+static noinline uintptr_t IRAM_ATTR host_translate(CPUI386 *cpu, OptAddr *res, uword addr, uword how)
+{
+	return translate(cpu, res, how >> 4 & 15, how & 15, addr, how >> 8, cpu->cpl);
+}
+
+static noinline uintptr_t IRAM_ATTR host_paged(CPUI386 *cpu, OptAddr *res, uword addr, uword how)
+{
+	const int seg = how & 15, rwm = how >> 4 & 15, size = how >> 8;
+	if (likely(addr < cpu->paged[seg])) {
+		const uintptr_t host = hot_host(cpu, cpu->seg[seg].base + addr, rwm, size, cpu->cpl);
+		if (likely(host)) {
+			return host;
+		}
+	}
+	return host_translate(cpu, res, addr, how);
+}
+
 static inline __attribute__((always_inline)) uintptr_t host_at(CPUI386 *cpu, OptAddr *res, int rwm, int seg,
 							       uword addr, int size)
 {
 	if (likely(addr < cpu->fast[seg].len)) {
 		return cpu->fast[seg].host + addr;
 	}
-	return translate(cpu, res, rwm, seg, addr, size, cpu->cpl);
+	return host_paged(cpu, res, addr, HOST_HOW(rwm, seg, size));
 }
 
 #define HOST_ACCESS(BIT) \
@@ -1027,6 +1095,22 @@ static inline __attribute__((always_inline)) void hstore ## BIT(CPUI386 *cpu, ui
 		store ## BIT(cpu, res, v); \
 	} \
 } \
+static noinline bool IRAM_ATTR stack_load_paged ## BIT(CPUI386 *cpu, uword addr, u ## BIT *val) \
+{ \
+	OptAddr o; \
+	const uintptr_t host = host_paged(cpu, &o, addr, HOST_HOW(1, SEG_SS, BIT / 8)); \
+	TRY(host); \
+	*val = hload ## BIT(cpu, host, &o); \
+	return true; \
+} \
+static noinline bool IRAM_ATTR stack_store_paged ## BIT(CPUI386 *cpu, uword addr, u ## BIT val) \
+{ \
+	OptAddr o; \
+	const uintptr_t host = host_paged(cpu, &o, addr, HOST_HOW(2, SEG_SS, BIT / 8)); \
+	TRY(host); \
+	hstore ## BIT(cpu, host, &o, val); \
+	return true; \
+} \
 /* The stack: offset addr of SS, already wrapped. */ \
 static inline __attribute__((always_inline)) bool stack_load ## BIT(CPUI386 *cpu, uword addr, u ## BIT *val) \
 { \
@@ -1035,7 +1119,7 @@ static inline __attribute__((always_inline)) bool stack_load ## BIT(CPUI386 *cpu
 		return true; \
 	} \
 	u ## BIT v; \
-	TRY(cpu_load ## BIT(cpu, SEG_SS, addr, &v)); \
+	TRY(stack_load_paged ## BIT(cpu, addr, &v)); \
 	*val = v; \
 	return true; \
 } \
@@ -1045,7 +1129,7 @@ static inline __attribute__((always_inline)) bool stack_store ## BIT(CPUI386 *cp
 		((struct host ## BIT *)(cpu->fast[SEG_SS].host + addr))->v = val; \
 		return true; \
 	} \
-	return cpu_store ## BIT(cpu, SEG_SS, addr, val); \
+	return stack_store_paged ## BIT(cpu, addr, val); \
 }
 HOST_ACCESS(8)
 HOST_ACCESS(16)
@@ -5996,6 +6080,8 @@ CPUI386 *cpui386_new(int gen, char *phys_mem, int64_t phys_mem_size, CPU_CB **cb
 
 	cpu->tlb.size = tlb_size;
 	cpu->tlb.tab = tlb_state;
+	static struct hot_page hot_pages[HOT_PAGES];
+	cpu->hot = hot_pages;
 
 	cpu->phys_mem = (u8 *) phys_mem;
 	cpu->phys_mem_last = phys_mem_size - 1;

@@ -104,5 +104,10 @@ Each segment keeps the length of its part that is plain RAM, and where that is i
 - CheckIt: 2492 Dhrystones, 77.20 MHz (step 2: 2560, 83.08 MHz). Its MIPS and Windows' are of the moment, not of the same instructions, so they do not compare with step 2's.
 - With paging on, steps 3 and 4 gave nothing to speak of: every access still goes by `translate_slow`. That is finding 5.
 
+### Finding 5: paging (host only so far, 2026-12-29)
+The board with adn.15's core: BENCH B7/9D, fill 33, copy 67, read 29; CheckIt under EMM386 about 2100 Dhrystones, from 2492 to 2560 before it. The cause: the compiler had folded the table walk into the path of every paged access, and byte reads had lost a shortcut. BENCH has a paged phase now, on its tenth row, so this shows.
+
+The shortcut (`host_paged`, `lib/tiny386/UPSTREAM.md`): a page used lately is reached in one call of 28 instructions. On the host, best of six, 32-bit work with paging: step 3 58 MIPS, adn.15 56, now 70; without paging no change beyond the noise.
+
 ## Order
 A build that reports the counters; then 1 with 3 (the same code), 2, 4, each measured on the board alone; adn.15 and 5 after them.

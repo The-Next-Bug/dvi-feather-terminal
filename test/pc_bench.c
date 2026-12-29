@@ -258,9 +258,9 @@ int main(int argc, char **argv) {
 	double busy = 0;
 	uint64_t end = now_us + seconds * 1000000ull;
 	// The benchmark's phases: where each began (instructions, host time).
-	static const char *const names[] = {"16-bit real mode", "32-bit protected mode", "memory"};
-	uint64_t phase_n[3] = {0}, start_n = 0;
-	double phase_t[3] = {0}, start_t = 0;
+	static const char *const names[] = {"16-bit real mode", "32-bit protected mode", "memory", "32-bit with paging"};
+	uint64_t phase_n[4] = {0}, start_n = 0;
+	double phase_t[4] = {0}, start_t = 0;
 	uint8_t post = 0;
 	int open = -1; // the phase running, as far as the slices show
 	while (now_us < end && post != 0xbf) {
@@ -281,7 +281,7 @@ int main(int argc, char **argv) {
 			phase_t[open] = busy - start_t;
 			open = -1;
 		}
-		if (code == 0xb1 || code == 0xb3 || code == 0xb5) {
+		if (code == 0xb1 || code == 0xb3 || code == 0xb5 || code == 0xb7) {
 			open = (code - 0xb1) / 2;
 			start_n = pc_instructions();
 			start_t = busy;
@@ -290,7 +290,7 @@ int main(int argc, char **argv) {
 	uint64_t n = pc_instructions();
 	printf("%llu instructions in %.2f s of the host's time: %.1f MIPS (POST %02x)\n", (unsigned long long)n,
 		busy, busy > 0 ? (double)n / busy / 1e6 : 0.0, pc_post_code());
-	for (int p = 0; p < 3; ++p) {
+	for (int p = 0; p < 4; ++p) {
 		if (phase_n[p]) {
 			printf("%s: %llu instructions in %.2f s: %.1f MIPS\n", names[p], (unsigned long long)phase_n[p],
 				phase_t[p], phase_t[p] > 0 ? (double)phase_n[p] / phase_t[p] / 1e6 : 0.0);

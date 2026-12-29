@@ -130,13 +130,15 @@ a CGA does through its own ports.
 It runs the same work twice, as 16-bit real-mode code (as DOS programs are)
 and as 32-bit protected-mode code (as DOS extenders' games), and shows each
 one's time in BIOS ticks (18.2 a second) and a checksum. **The checksum must
-be `9D6783E3` both times**: another one means that the CPU calculated
+be `9D6783E3` each time**: another one means that the CPU calculated
 something wrong. The status line's MIPS while it runs is the CPU's speed on
 real work.
 
 Then it times the memory: 256 KB filled 128 times, copied 128 times, and read
 a million times here and there. That is far more than the 16 KB of the RP2350's
 cache, so it shows what the PSRAM costs. Its checksum must be `16F16AA0`.
+Last, it does the 32-bit work again with paging on, as Windows and EMM386
+have it; that checksum is `9D6783E3` too.
 All these times are in hexadecimal.
 
 ## DOSTEST: other people's tests

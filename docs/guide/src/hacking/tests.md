@@ -45,7 +45,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, mode 07h, a bell with the cursor hidden below the screen, Ctrl+Alt+Del's reboot; the CGA, EGA and VGA modes through the VGA BIOS, their pictures compared with a model of a VGA; the speaker, the Sound Blaster, its MIDI port and the AdLib, listened to; floppies (the controller, booting, a disk changed under DOS) and new images; the mouse; FreeDOS from a small boot disk to its prompt and `DIR` (`test/freedos/mkboot.py` makes the disk at build time from the LiteUSB zip's kernel and shell); the whole LiteUSB image when `PC_FREEDOS_IMG` names it |
 | `harness_pc_install`, `harness_pc_update` | letni-pc in the harness: its BIOS files and test disks installed from the firmware on a new card, and over another version's (asked first), then SeaBIOS booting from them |
 | `sst` | letni-pc's CPU (Tiny386's core) on a subset of the [SingleStepTests](#the-singlesteptests): 8,732 tests from every opcode file of the 8086, 286 and 386 suites, each one the core passed when the subset was made |
-| `test386` | letni-pc's CPU in protected mode: [test386.asm](https://github.com/barotto/test386.asm) (`lib/test386`) as the ROM of a bare machine, which checks segments, gates, paging, faults, V86 mode and task switches, then 44,926 lines of arithmetic against a real 386's. A failure names the POST code it stopped in (its README lists them) and the address (`nasm -l` makes a listing) |
+| `test386` | letni-pc's CPU in protected mode: [test386.asm](https://github.com/barotto/test386.asm) (`lib/test386`) as the ROM of a bare machine, which checks segments, gates, paging, faults, V86 mode and task switches, then 44,926 lines of arithmetic against a real 386's; and the single-step trap. A failure names the POST code it stopped in (its README lists them) and the address (`nasm -l` makes a listing) |
 | `machine` | boots CP/M 2.2 and 3 from a RAM volume and runs the tools (TERMTEST, ALTSCR, HWINFO, MEM, XLS/XPIP/XERA, AYTEST, AYPLAY, AYTRACK; CP/M's own built from DRI's sources: ED, STAT, SUBMIT, XSUB, DDT, SYSGEN, CP/M 3's COPYSYS; z80pack's CPU, MEMMAP, SURVEY), F83 and WordStar (temporary files on H:, saves back to the document's drive) |
 
 `CPU_TESTS=1 scripts/test.sh` also runs the Z80 exercisers (EXZ80DOC,
@@ -110,7 +110,8 @@ Its image is the benchmark in `test/pcbench` (`build.sh`, built into
 interpreter and arithmetic, built as 16-bit real-mode code and as 32-bit
 protected-mode code, about 33 million instructions each. `pc_bench` times
 the two phases (between POST codes B1-B2 and B3-B4) and the memory test after
-them (B5-B6), and stops at the end; both checksums must be `9D6783E3`, which
+them (B5-B6), then the 32-bit work with paging on (B7-B8), and stops at the
+end; all three checksums must be `9D6783E3`, which
 also checks the CPU's arithmetic, and the memory test's `16F16AA0`.
 The firmware puts the same image on the card, for the board's speed.
 

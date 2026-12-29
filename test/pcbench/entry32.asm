@@ -5,7 +5,9 @@
 ; screen's eighth row. Then the memory (bd adn.30.3), between B5 and B6: 256 KB,
 ; far more than the RP2350's 16 KB cache, filled and copied 128 times (REP
 ; STOSD, REP MOVSD) and read a million times here and there; each one's
-; ticks and a checksum on the ninth row. Then it sends BF and waits.
+; ticks and a checksum on the ninth row. Then bench_run again with paging on,
+; as Windows and EMM386 have it, between B7 and B8, on the tenth. Then it
+; sends BF and waits.
 bits 32
 section .text.entry
 global _start32
@@ -61,11 +63,56 @@ _start32:
 	mov eax, [sum]
 	call hex
 	call memory
+	call paged
 	mov al, 0xbf
 	out 0x80, al
 .wait:
 	hlt
 	jmp .wait
+
+%define PAGE_DIR 0x100000 ; the memory phase is done with it
+%define PAGE_TABLE 0x101000
+paged: ; the first 4 MB, each page at its own address
+	mov edi, PAGE_DIR
+	mov ecx, 1024
+	xor eax, eax
+	rep stosd
+	mov dword [PAGE_DIR], PAGE_TABLE + 7
+	mov edi, PAGE_TABLE
+	mov ecx, 1024
+	mov eax, 7
+.page:
+	stosd
+	add eax, 0x1000
+	loop .page
+	mov eax, PAGE_DIR
+	mov cr3, eax
+	mov eax, cr0
+	or eax, 0x80000000
+	mov cr0, eax
+	jmp .on
+.on:
+	mov dword [screen], 0xb8000 + 160 * 9
+	mov al, 0xb7
+	out 0x80, al
+	mov esi, paging
+	call start
+	call bench_run
+	mov [sum], eax
+	call stop
+	mov al, 0xb8
+	out 0x80, al
+	mov edi, [screen]
+	mov esi, checksum
+	call puts
+	mov eax, [sum]
+	call hex
+	mov eax, cr0
+	and eax, 0x7fffffff
+	mov cr0, eax
+	jmp .off
+.off:
+	ret
 
 %define FROM 0x100000
 %define TO 0x180000
@@ -198,6 +245,7 @@ checksum: db " sum ", 0
 fill: db "256 KB: fill ", 0
 copy: db " copy ", 0
 scattered: db " read ", 0
+paging: db "32-bit with paging: ticks ", 0
 idtr: dw 256 * 8 - 1
 	dd idt
 ticks: dd 0
