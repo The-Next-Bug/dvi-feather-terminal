@@ -519,7 +519,10 @@ Set-up's Storage tab has a drive for each SCSI ID, 0 to 6 (the Mac itself is
 7). The Mac starts from the disk its Startup Disk control panel names, else
 from the first it finds. Changing any drive starts it anew, so shut it down in
 the Finder first. **Disks on the card** makes blank disks of 20 MB to 2 GB:
-start from a System 7 CD and initialize them there (Apple HD SC Setup).
+start from a System 7 CD and initialize them with **Apple HD SC Setup** (its
+**Drive** button goes to the next SCSI ID, **Initialize** makes driver and
+volume). Until then the Finder does not show such a disk, as with a real one.
+The CD's other tool, Drive Setup, does not run on an LC.
 
 **Ctrl+Alt+F12** opens set-up while the Mac runs. The GUI (Windows) key is
 Command, Alt is Option. The parameter RAM is kept on the card in `PRAM.BIN`;
