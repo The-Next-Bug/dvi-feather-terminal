@@ -62,7 +62,9 @@ Moved from `CLAUDE.md`, which says when to read this.
 - TinyUSB leaves a device past `CFG_TUH_DEVICE_MAX`/`CFG_TUH_HUB` (7
   devices, 3 hubs) half set up, blocking every later attach; usbkbd.c's
   watchdog disables its hub port, and restarts the host when a device
-  stays half set up or the hub stops answering. Send our own control
+  stays half set up or the hub stops answering. A device TinyUSB
+  gave up on (its root port retries do not reset the bus) is on the port but
+  known to nobody: after 3 s the watchdog restarts the host (bd isx.17). Send our own control
   transfers (keyboard LEDs, the probe) from `usbkbd_poll` only once every
   device is mounted, never from TinyUSB callbacks.
 - CTS/RTS pins use `GPIO_FUNC_UART` (UART_FUNCSEL_NUM is wrong for GPIO
