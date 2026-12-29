@@ -12,10 +12,18 @@ if(NOT TARGET letni-pc)
   return()
 endif()
 # For measuring (bd adn.30), through scripts/build.sh's CMAKE_ARGS: the XIP cache's
-# hits on the status line in place of the stack, or the picture's ring.
+# hits on the status line in place of the stack, or the picture's ring; or where
+# core 0's cycles go (cycles.h, bd adn.30.14).
 option(LETNIPC_XIP_STATS "letni-pc: the XIP cache's hit rate on the status line" OFF)
 option(LETNIPC_STAGE_STATS "letni-pc: the picture's ring on the status line (stage.h)" OFF)
+option(LETNIPC_CYCLE_STATS "letni-pc: core 0's cycles on the status line, a table after BENCH (cycles.h)" OFF)
+if(LETNIPC_CYCLE_STATS)
+  target_sources(letni-pc PRIVATE cycles.c)
+  target_link_libraries(letni-pc dvt_tiny386)
+  target_link_options(letni-pc PRIVATE -Wl,--wrap=cpui386_step)
+endif()
 target_compile_definitions(letni-pc PRIVATE
+  LETNIPC_CYCLE_STATS=$<BOOL:${LETNIPC_CYCLE_STATS}>
   LETNIPC_STAGE_STATS=$<BOOL:${LETNIPC_STAGE_STATS}>
   LETNIPC_XIP_STATS=$<BOOL:${LETNIPC_XIP_STATS}>
   PICO_PRINTF_SUPPORT_FLOAT=0

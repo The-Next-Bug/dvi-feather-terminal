@@ -17,3 +17,6 @@
 [submodule "lib/seabios"]
 	path = lib/seabios
 	url = https://github.com/coreboot/seabios.git
+[submodule "lib/test386"]
+	path = lib/test386
+	url = https://github.com/barotto/test386.asm.git

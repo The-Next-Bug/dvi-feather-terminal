@@ -36,6 +36,8 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   address is taken. A line that is late shows the one above it, and counts in
   `late`. With few ready core 1 rings a doorbell and core 0 holds the 386.
   `CMAKE_ARGS=-DLETNIPC_STAGE_STATS=1` has the ring's figures on the status line.
+  `-DLETNIPC_CYCLE_STATS=1` has core 0's cycles there and a table after BENCH
+  (`apps/letni-pc/cycles.h`; bd adn.30.14).
   Around a write to the flash the fetching stops (`nvflash_set_quiet`).
 - **Under set-up the guest stands still and its picture is off** altogether
   (`machine_cover`, `machine_uncover` in `main.c`): flash may be written then.
@@ -67,7 +69,7 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   `test_pc` (the machine through SeaBIOS, and FreeDOS; the sound and the FM
   chip, listened to), `test_pcvideo`
   (VIDTEST's screens), `test_dostests` (VGATEST, CGA_COMP, FMTEST), `test_sst`
-  (the CPU); `letni-pc-*.txt` in the harness (set-up, the
+  (the CPU), `test_test386` (its protected mode, paging and the single-step trap); `letni-pc-*.txt` in the harness (set-up, the
   install, the guide's pictures).
 - By hand: `pc_bench` with `PC_BENCH_SCRIPT` types keys into any image and
   saves pictures (the guide's `hacking/tests.md`).
