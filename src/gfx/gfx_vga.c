@@ -551,6 +551,9 @@ unsigned gfx_vga_run(const gfx_vga_t *g, unsigned gy, gfx_vga_run_t *run) {
 static void end_image(gfx_vga_t *g) {
 	g->drawing = false;
 	++g->ended;
+	if (!g->retraced) {
+		++g->retraces;
+	}
 }
 
 static void begin_image(gfx_vga_t *g) {
@@ -561,6 +564,7 @@ static void begin_image(gfx_vga_t *g) {
 	g->packed.start = start;
 	g->text.view = view;
 	g->packed.view = view;
+	g->retraced = false;
 	g->drawing = true;
 	++g->begun;
 }
@@ -582,9 +586,9 @@ void gfx_vga_enter(gfx_vga_t *g, unsigned y) {
 	if (!g->drawing && y >= first && (y < g->last_y || g->last_y < first || y == first)) {
 		begin_image(g);
 	}
-	if (g->drawing && (y < p->y0 || p->ys < 2 || (y - p->y0) % p->ys == 0)) {
-		// The pan at once (a doubled line's copy aside), as a VGA: a program sets it in the retrace, when the
-		// image it goes with may have begun (see gfx_vga_view_t).
+	if (g->drawing && !g->retraced && (y < p->y0 || p->ys < 2 || (y - p->y0) % p->ys == 0)) {
+		// The pan at once, as a VGA, a doubled line's copy aside. In the
+		// retrace it is the next image's.
 		const uint8_t pan = g->next_view.pan;
 		g->text.view.pan = pan;
 		g->packed.view.pan = pan;
@@ -594,8 +598,16 @@ void gfx_vga_enter(gfx_vga_t *g, unsigned y) {
 
 void gfx_vga_leave(gfx_vga_t *g, unsigned y) {
 	const gfx_place_t *p = gfx_vga_place(g);
-	if (g->drawing && (y + 1u >= p->y0 + (unsigned)p->h * p->ys || y + 1u + g->covered >= p->out_h)) {
+	if (!g->drawing) {
+		return;
+	}
+	const unsigned low = p->y0 + (unsigned)p->h * p->ys, out = p->out_h - g->covered;
+	const unsigned end = low < out ? low : out;
+	if (y + 1u >= end) {
 		end_image(g);
+	} else if (!g->retraced && y + 1u + GFX_VGA_EARLY >= end && p->out_h - end + p->y0 < 2u * GFX_VGA_EARLY) {
+		g->retraced = true;
+		++g->retraces;
 	}
 }
 

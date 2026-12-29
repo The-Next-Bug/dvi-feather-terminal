@@ -403,19 +403,20 @@ static void test_view(void) {
 }
 
 // A smooth scroll as games do it: the start address set while an image is shown,
-// the pan once its retrace has begun, for the next one. In a picture as high as
-// the output that image has begun by then: only its first lines may have the
-// old pan, not all of it, 8 pixels off each time the address changes.
+// the pan or the first row's line once its retrace has begun, for the next one,
+// all of it (bd ctn). In a picture as high as the output that image begins with
+// no time between: the retrace begins before the last one's end.
 static void test_scroll(void) {
 	static const struct {
 		uint16_t w, h, blank, lines;
 	} outputs[] = {{640, 480, 45, 480}, {720, 400, 49, 200}, {800, 600, 28, 480}};
-	for (unsigned i = 0; i < sizeof outputs / sizeof outputs[0]; ++i) {
-		begin(outputs[i].w, outputs[i].h, outputs[i].blank);
-		packed(outputs[i].lines, 4, 1, 0);
+	for (unsigned i = 0; i < 2 * sizeof outputs / sizeof outputs[0]; ++i) {
+		const bool rows = i & 1; // up, by lines of rows of 8; else to the left
+		begin(outputs[i / 2].w, outputs[i / 2].h, outputs[i / 2].blank);
+		packed(outputs[i / 2].lines, 4, rows ? 8 : 1, 0);
 		start();
 		unsigned at = 0, bad = 0, worst = 0;
-		uint32_t ended = g.ended;
+		uint32_t retraces = g.retraces;
 		unsigned react = 0;
 		for (unsigned f = 0; f < 40; ++f) {
 			unsigned off = 0;
@@ -426,22 +427,23 @@ static void test_scroll(void) {
 			for (unsigned y = 0; y < out_h; ++y) {
 				if (y == out_h / 2) {
 					++at; // one pixel further
-					g.next_start = at / 8;
+					g.next_start = at / 8 * (rows ? 80 : 1);
 				}
 				bad += !line(y);
 				const gfx_place_t *p = &g.packed.place;
 				if (y >= p->y0 && y < p->y0 + (unsigned)p->h * p->ys) {
 					// Moved by a pixel a frame, whatever the address: at's, or the last
-					off += g.packed.start * 8 + g.packed.view.pan != (y < out_h / 2 ? at : at - 1);
+					off += (rows ? g.packed.start / 80 * 8 + g.packed.view.row :
+						g.packed.start * 8 + g.packed.view.pan) != (y < out_h / 2 ? at : at - 1);
 				}
 				for (unsigned k = 0; k < (y == 1 ? blank_lines + 1u : 1u) * 8u; ++k) {
 					now += LINE_US / 8u;
-					if (g.ended != ended) {
-						ended = g.ended;
-						react = 16; // two lines' time until the program sees it
+					if (g.retraces != retraces) {
+						retraces = g.retraces;
+						react = 32; // four lines' time until the program sees it
 					}
 					if (react && !--react) {
-						g.next_view.pan = at % 8;
+						*(rows ? &g.next_view.row : &g.next_view.pan) = at % 8;
 					}
 					gfx_stage_pump(&s, now);
 					finish();
@@ -453,9 +455,9 @@ static void test_scroll(void) {
 		}
 		CHECK_EQ(bad, 0);
 		CHECK_EQ(s.late, 0);
-		CHECK(worst <= 4);
-		if (worst > 4) {
-			fprintf(stderr, "  %ux%u: %u lines of an image off\n", out_w, out_h, worst);
+		CHECK_EQ(worst, 0);
+		if (worst) {
+			fprintf(stderr, "  %ux%u: %u lines of an image off, %s\n", out_w, out_h, worst, rows ? "rows" : "pan");
 		}
 	}
 }

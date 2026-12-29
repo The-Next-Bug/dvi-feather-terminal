@@ -167,6 +167,7 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 // drawn from their words, wherever these are: gathered from the planes
 // (gfx_vga_line, on a host), or fetched ahead from a memory core 1 may not
 // read (gfx_stage.h, on the boards).
+#define GFX_VGA_EARLY 8u // lines: gfx_vga_t's retraces
 #define GFX_VGA_WORDS 128u // 1024 pixels' at 8 an address
 
 typedef struct {
@@ -282,7 +283,7 @@ typedef struct {
 	// core 0 sets next_start, and core 1 takes it for both just before the
 	// image's first line. Programs wait for the retrace to begin, set the
 	// address of the page just drawn and draw in the other at once: so the
-	// retrace is to begin when an image has ended (core 1 counts it), and an
+	// retrace is to begin as an image ends (core 1 counts retraces), and an
 	// address set in it is still for the next image. next_view goes with it.
 	volatile uint32_t next_start;
 	volatile gfx_vga_view_t next_view;
@@ -291,6 +292,11 @@ typedef struct {
 	// (below a status line that ends early) are border (bd bgk).
 	uint16_t covered;
 	volatile uint32_t ended; // images whose last line has been drawn
+	// Images whose retrace is to begin: as they end, but GFX_VGA_EARLY lines
+	// before if the next one follows at once, so that what a program sets in
+	// the retrace is there when it begins (bd ctn). Its pan waits until then.
+	volatile uint32_t retraces;
+	bool retraced; // core 1's: this image's is counted
 	volatile uint32_t begun; // images whose start address has been taken
 	uint16_t last_y;         // core 1's: the line drawn last,
 	bool drawing;            // begun and not ended

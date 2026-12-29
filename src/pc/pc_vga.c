@@ -69,12 +69,12 @@ static void next_image(void) {
 }
 
 void pc_vga_step(void) {
-	// The guest's vertical retrace begins when an image has ended on the screen
-	// (gfx_vga_t); without a picture (set-up, the screen blanked), by the clock.
-	static uint32_t ended;
-	const uint32_t n = picture.ended;
-	if (n != ended) {
-		ended = n;
+	// The guest's vertical retrace begins as an image ends on the screen
+	// (gfx_vga_t's retraces); without a picture (set-up, the screen blanked), by the clock.
+	static uint32_t retraces;
+	const uint32_t n = picture.retraces;
+	if (n != retraces) {
+		retraces = n;
 		vga_frame(&vga);
 	}
 	(void)vga_step(&vga);
