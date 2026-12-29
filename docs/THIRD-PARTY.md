@@ -33,6 +33,15 @@ removed: open an issue at
 | misc-fixed 6x12, 6x10 and 6x13 (X.Org) | 132-column glyphs; with the ones we drew (`assets/fonts/trs80-glyphs.txt`) the TRS-80's characters | Public domain | - |
 | newlib and libgcc (Arm GNU Toolchain) | C library and compiler runtime | newlib: BSD-style licenses; libgcc: GPL-3.0 with the GCC Runtime Library Exception | in the toolchain's `license.txt` |
 
+## The Macintosh (in development)
+
+Not in any release yet (bd isx): `apps/mactrial`, a speed trial, and the
+host tests hold
+
+| Component | Used for | License | Text |
+|---|---|---|---|
+| [Musashi](https://github.com/kstenerud/Musashi) (Karl Stenerud) | The 68000 and 68020 CPU, vendored with our changes (`lib/musashi`, see its `UPSTREAM.md`), and its test programs (`lib/musashi/test`) | MIT | `lib/musashi/LICENSE` |
+
 ## letni-pc
 
 `letni-pc.uf2` (apps/letni-pc, bd adn), built for the boards with PSRAM,

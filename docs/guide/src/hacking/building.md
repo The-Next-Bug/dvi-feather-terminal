@@ -95,14 +95,14 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [gfxtest](#gfxtest) and [demobox](#demobox)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [gfxtest](#gfxtest), [demobox](#demobox) and [mactrial](#mactrial)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
 pins: the first program to try on a new board) and the [TRS-80](#trs80),
-`trs80`, and [keyview](#keyview), the set-up's test bed; `gfxtest` and
-`demobox` (below) only when asked for.
+`trs80`, and [keyview](#keyview), the set-up's test bed; `gfxtest`,
+`demobox` and `mactrial` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -460,6 +460,36 @@ disks or settings of its own), drawn as text rows over the picture. Its
 settings are the settings record every firmware shares; a mode an older
 gfxtest kept in its own record is not taken over. Build it with
 `PROGRAMS=gfxtest` (not in CI or the release ZIP).
+
+### mactrial
+
+`mactrial` times the 68000 and 68020 (`lib/musashi`) that a Macintosh is to
+be built on, on a board with PSRAM: six small 68k programs run for a second
+each, first on the 68020 and then on the 68000, over and over, with their
+memory in the PSRAM and a moving 640x480 picture of 256 colors coming from
+there at the same time. It needs no ROM and nothing on the card.
+
+| Program | What it does |
+|---|---|
+| copy | 64 KB copied, a long at a time |
+| sieve | the Sieve of Eratosthenes, byte by byte |
+| calls | a recursive function with a stack frame |
+| math | multiplying and dividing; on the 68020 with its own instructions |
+| walk | longs read and written all over 1 MB |
+| fill | the picture filled |
+
+Three rows under the picture have the 68020's figures, the 68000's (millions
+of instructions a second, and their harmonic mean) and the board's: core 1's
+longest line, the lines shown late since the start (which should stay 0) and
+the stack used. A `!` after a figure means the program computed something
+wrong.
+
+```bash
+PROGRAMS=mactrial TARGET=frankless scripts/build.sh
+```
+
+`CMAKE_ARGS=-DM68K_OPCODES_IN_PSRAM=ON` puts the CPU's 128 KB opcode table in
+the PSRAM instead of SRAM, to compare. Not in CI or the release ZIP.
 
 ### demobox
 

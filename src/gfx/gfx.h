@@ -167,7 +167,7 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 // drawn from their words, wherever these are: gathered from the planes
 // (gfx_vga_line, on a host), or fetched ahead from a memory core 1 may not
 // read (gfx_stage.h, on the boards).
-#define GFX_VGA_WORDS 128u // 1024 pixels' at 8 an address
+#define GFX_VGA_WORDS 160u // 1024 pixels' at 8 an address are 128; 640 at 4 (a Mac's 256 colors) 160
 
 typedef struct {
 	uint32_t at, bank; // the first address, and the bank bit in all of them

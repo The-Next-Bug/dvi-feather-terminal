@@ -1,0 +1,49 @@
+# The Macintosh (bd isx): Musashi's 68000 and 68020 (lib/musashi, vendored,
+# MIT; its UPSTREAM.md has our changes). Portable, host-tested
+# (test/test_m68k.c).
+
+set(MUSASHI_DIR "${CMAKE_CURRENT_LIST_DIR}/../../lib/musashi")
+set(MUSASHI_OUT "${CMAKE_CURRENT_BINARY_DIR}/musashi")
+# Its generator, built with the host's compiler, multiplies the instructions
+# of m68k_in.c out by their addressing modes: m68kops.c, a function each.
+find_program(HOST_CC NAMES cc gcc clang REQUIRED)
+add_custom_command(
+  OUTPUT ${MUSASHI_OUT}/m68kops.c ${MUSASHI_OUT}/m68kops.h
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${MUSASHI_OUT}
+  COMMAND ${HOST_CC} -w -O1 -o ${MUSASHI_OUT}/m68kmake ${MUSASHI_DIR}/m68kmake.c
+  COMMAND ${MUSASHI_OUT}/m68kmake ${MUSASHI_OUT} ${MUSASHI_DIR}/m68k_in.c > ${MUSASHI_OUT}/m68kmake.log
+  DEPENDS ${MUSASHI_DIR}/m68kmake.c ${MUSASHI_DIR}/m68k_in.c
+  COMMENT "Generating Musashi's instructions"
+  VERBATIM)
+add_library(dvt_musashi STATIC EXCLUDE_FROM_ALL
+  ${MUSASHI_DIR}/m68kcpu.c
+  ${MUSASHI_OUT}/m68kops.c
+  m68kmem.c
+)
+target_include_directories(dvt_musashi PUBLIC ${MUSASHI_DIR} PRIVATE ${MUSASHI_OUT})
+target_link_libraries(dvt_musashi PUBLIC dvt_common) # DVT_PSRAM_BSS
+dvt_compile_options(dvt_musashi THIRD_PARTY)
+# 28 KB less SRAM than the build's -O3.
+if(DVT_FIRMWARE)
+  target_compile_options(dvt_musashi PRIVATE -O2)
+endif()
+# The opcodes' 128 KB table in the PSRAM instead of SRAM (m68kconf.h), to
+# compare, through scripts/build.sh's CMAKE_ARGS.
+option(M68K_OPCODES_IN_PSRAM "Musashi's opcode table in the PSRAM" OFF)
+target_compile_definitions(dvt_musashi PUBLIC M68K_OPCODES_IN_PSRAM=$<BOOL:${M68K_OPCODES_IN_PSRAM}>)
+
+# The speed trial's 68k programs (bd isx.1), for test_m68kbench and
+# apps/mactrial.
+set(BENCH_OUT "${CMAKE_CURRENT_BINARY_DIR}/bench")
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+file(MAKE_DIRECTORY ${BENCH_OUT})
+add_custom_command(
+  OUTPUT ${BENCH_OUT}/bench_code.h
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/bench_gen.py ${BENCH_OUT}/bench_code.h
+  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/bench_gen.py
+  COMMENT "Generating the 68k speed trial's programs"
+  VERBATIM)
+add_library(dvt_m68k_bench STATIC EXCLUDE_FROM_ALL m68k_bench.c ${BENCH_OUT}/bench_code.h)
+target_include_directories(dvt_m68k_bench PUBLIC ${CMAKE_CURRENT_LIST_DIR} PRIVATE ${BENCH_OUT})
+target_link_libraries(dvt_m68k_bench PRIVATE dvt_musashi)
+dvt_compile_options(dvt_m68k_bench)

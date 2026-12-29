@@ -1,7 +1,10 @@
 # A classic Macintosh: what it would take
 
-Status: study (2026-12-21), no code, deferred: bd epic isx (see "The work,
-in order"). Speculation and prior art only (user, 2026-12-21). Where it
+Status: begun 2026-12-29 (bd epic isx, whose tickets have the order of the
+work): a color Mac LC (68020), then an LC II (68030), not the Plus this
+study favors, which is the fallback; so far the CPU and its speed trial
+(`lib/musashi`, `src/mac`, `apps/mactrial`). What follows is the study of
+2026-12-21. Speculation and prior art only (user, 2026-12-21). Where it
 fits: [multi-firmware.md](multi-firmware.md). Speeds are estimates unless
 they say measured, and the measured ones are other people's, on other
 boards: measure again before relying on them. The machines' specifications
