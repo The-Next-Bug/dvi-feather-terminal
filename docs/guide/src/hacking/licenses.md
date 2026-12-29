@@ -27,6 +27,7 @@ picosim.
 | FatFs | ChaN's 1-clause BSD license |
 | Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices and VGA from TinyEMU and QEMU, MIT (Fabrice Bellard, and Vassili Karpov for the DMA controller, in each file) |
 | Musashi (the 68000 and 68020 of the Macintosh in development, `lib/musashi`, vendored; in no release yet) | MIT (Karl Stenerud, `lib/musashi/LICENSE`) |
+| MAME's Macintosh LC, a reference for `src/mac` (R. Belmont and others; in no release yet) | BSD-3-Clause |
 | emu8950 (a reference for letni-pc's FM chip, `src/sound/opl2.c`, our own code) | MIT (Mitsutaka Okazaki) |
 | moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
 | SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files the firmware carries and installs on the card) | LGPL-3.0; a submodule, its source also in the terminal's ZIP, with our patches (`src/pc/seabios/*.patch`) |

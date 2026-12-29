@@ -4299,7 +4299,7 @@ M68KMAKE_OP(divs, 16, ., d)
 			FLAG_N = NFLAG_16(quotient);
 			FLAG_V = VFLAG_CLEAR;
 			FLAG_C = CFLAG_CLEAR;
-			*r_dst = MASK_OUT_ABOVE_32(MASK_OUT_ABOVE_16(quotient) | (remainder << 16));
+			*r_dst = MASK_OUT_ABOVE_32(MASK_OUT_ABOVE_16(quotient) | ((uint32)remainder << 16));
 			return;
 		}
 		FLAG_V = VFLAG_SET;
@@ -4337,7 +4337,7 @@ M68KMAKE_OP(divs, 16, ., .)
 			FLAG_N = NFLAG_16(quotient);
 			FLAG_V = VFLAG_CLEAR;
 			FLAG_C = CFLAG_CLEAR;
-			*r_dst = MASK_OUT_ABOVE_32(MASK_OUT_ABOVE_16(quotient) | (remainder << 16));
+			*r_dst = MASK_OUT_ABOVE_32(MASK_OUT_ABOVE_16(quotient) | ((uint32)remainder << 16));
 			return;
 		}
 		FLAG_V = VFLAG_SET;
@@ -4363,7 +4363,7 @@ M68KMAKE_OP(divu, 16, ., d)
 			FLAG_N = NFLAG_16(quotient);
 			FLAG_V = VFLAG_CLEAR;
 			FLAG_C = CFLAG_CLEAR;
-			*r_dst = MASK_OUT_ABOVE_32(MASK_OUT_ABOVE_16(quotient) | (remainder << 16));
+			*r_dst = MASK_OUT_ABOVE_32(MASK_OUT_ABOVE_16(quotient) | ((uint32)remainder << 16));
 			return;
 		}
 		FLAG_V = VFLAG_SET;
@@ -4389,7 +4389,7 @@ M68KMAKE_OP(divu, 16, ., .)
 			FLAG_N = NFLAG_16(quotient);
 			FLAG_V = VFLAG_CLEAR;
 			FLAG_C = CFLAG_CLEAR;
-			*r_dst = MASK_OUT_ABOVE_32(MASK_OUT_ABOVE_16(quotient) | (remainder << 16));
+			*r_dst = MASK_OUT_ABOVE_32(MASK_OUT_ABOVE_16(quotient) | ((uint32)remainder << 16));
 			return;
 		}
 		FLAG_V = VFLAG_SET;
@@ -7175,6 +7175,7 @@ M68KMAKE_OP(moves, 8, ., .)
 			uint ea = M68KMAKE_GET_EA_AY_8;
 
 			m68ki_trace_t0();			   /* auto-disable (see m68kcpu.h) */
+			m68ki_check_cpu_space(ea, BIT_B(word2) != 0, 1); /* dvt */
 			if(BIT_B(word2))		   /* Register to memory */
 			{
 				m68ki_write_8_fc(ea, REG_DFC, MASK_OUT_ABOVE_8(REG_DA[(word2 >> 12) & 15]));
@@ -7210,6 +7211,7 @@ M68KMAKE_OP(moves, 16, ., .)
 			uint ea = M68KMAKE_GET_EA_AY_16;
 
 			m68ki_trace_t0();			   /* auto-disable (see m68kcpu.h) */
+			m68ki_check_cpu_space(ea, BIT_B(word2) != 0, 2); /* dvt */
 			if(BIT_B(word2))		   /* Register to memory */
 			{
 				m68ki_write_16_fc(ea, REG_DFC, MASK_OUT_ABOVE_16(REG_DA[(word2 >> 12) & 15]));
@@ -7245,6 +7247,7 @@ M68KMAKE_OP(moves, 32, ., .)
 			uint ea = M68KMAKE_GET_EA_AY_32;
 
 			m68ki_trace_t0();			   /* auto-disable (see m68kcpu.h) */
+			m68ki_check_cpu_space(ea, BIT_B(word2) != 0, 0); /* dvt */
 			if(BIT_B(word2))		   /* Register to memory */
 			{
 				m68ki_write_32_fc(ea, REG_DFC, REG_DA[(word2 >> 12) & 15]);
@@ -9187,7 +9190,18 @@ rte_loop:
 				CPU_RUN_MODE = RUN_MODE_NORMAL;
 				return;
 		}
-		/* Not handling long or short bus fault */
+		if(format_word == 0xa || format_word == 0xb)
+		{
+			/* dvt: a bus fault, short or long: the instruction again */
+			new_sr = m68ki_pull_16();
+			new_pc = m68ki_pull_32();
+			REG_A[7] += format_word == 0xa ? 32 - 6 : 92 - 6;
+			m68ki_jump(new_pc);
+			m68ki_set_sr(new_sr);
+			CPU_INSTR_MODE = INSTRUCTION_YES;
+			CPU_RUN_MODE = RUN_MODE_NORMAL;
+			return;
+		}
 		CPU_INSTR_MODE = INSTRUCTION_YES;
 		CPU_RUN_MODE = RUN_MODE_NORMAL;
 		m68ki_exception_format_error();

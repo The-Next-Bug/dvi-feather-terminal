@@ -32,6 +32,23 @@ endif()
 option(M68K_OPCODES_IN_PSRAM "Musashi's opcode table in the PSRAM" OFF)
 target_compile_definitions(dvt_musashi PUBLIC M68K_OPCODES_IN_PSRAM=$<BOOL:${M68K_OPCODES_IN_PSRAM}>)
 
+# The machine: a Macintosh LC (mac.h). MAC_TRACE prints what the ROM does.
+add_library(dvt_mac STATIC EXCLUDE_FROM_ALL
+  mac.c
+  mac_adb.c
+  mac_asc.c
+  mac_egret.c
+  mac_scc.c
+  mac_scsi.c
+  mac_swim.c
+  mac_v8.c
+)
+target_include_directories(dvt_mac PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(dvt_mac PUBLIC dvt_common dvt_input dvt_musashi dvt_runner)
+dvt_compile_options(dvt_mac)
+option(MAC_TRACE "The Macintosh prints Egret's packets and SCSI's commands" OFF)
+target_compile_definitions(dvt_mac PRIVATE MAC_TRACE=$<BOOL:${MAC_TRACE}>)
+
 # The speed trial's 68k programs (bd isx.1), for test_m68kbench and
 # apps/mactrial.
 set(BENCH_OUT "${CMAKE_CURRENT_BINARY_DIR}/bench")

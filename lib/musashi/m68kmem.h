@@ -4,9 +4,10 @@
 // The CPU's memory, inlined in Musashi's handlers (ours, not upstream's: there
 // each access is a call to the machine). MIT, as Musashi.
 //
-// 24 bits of address in pages of 64 KB. A page is plain memory, the guest's
-// bytes in its own order (high byte first), or NULL: the machine's functions
-// below. Reads and writes have a table each, so ROM is a page to read and a
+// Pages of 64 KB by 24 bits of address and A31, the bits a Mac LC's V8 looks
+// at: 256 with A31 clear, then 256 with it set. A page is plain memory, the
+// guest's bytes in its own order (high byte first), or NULL: the machine's
+// functions below. Reads and writes have a table each, so ROM is a page to read and a
 // function to write. An access over a page's end is always a function's,
 // which may split it.
 
@@ -15,7 +16,7 @@
 
 #define M68K_PAGE_BITS 16u
 #define M68K_PAGE_SIZE (1u << M68K_PAGE_BITS)
-#define M68K_PAGES 256u
+#define M68K_PAGES 512u
 
 extern const uint8_t *m68k_read_page[M68K_PAGES];
 extern uint8_t *m68k_write_page[M68K_PAGES];
@@ -27,7 +28,7 @@ void m68k_slow_write_8(unsigned int address, unsigned int value);
 void m68k_slow_write_16(unsigned int address, unsigned int value);
 void m68k_slow_write_32(unsigned int address, unsigned int value);
 
-#define M68K_PAGE_OF(a) ((a) >> M68K_PAGE_BITS & (M68K_PAGES - 1u))
+#define M68K_PAGE_OF(a) (((a) >> M68K_PAGE_BITS & 0xffu) + ((a) >> 31 << 8))
 #define M68K_IN_PAGE(a) ((a) & (M68K_PAGE_SIZE - 1u))
 
 static inline unsigned int m68k_fast_read_8(unsigned int a) {

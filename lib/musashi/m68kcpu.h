@@ -1936,34 +1936,41 @@ extern jmp_buf m68ki_bus_error_jmp_buf;
 
 #define m68ki_check_bus_error_trap() setjmp(m68ki_bus_error_jmp_buf)
 
-/* Exception for bus error */
-static inline void m68ki_exception_bus_error(void)
+/* Exception for bus error (dvt: the 68020's frame, and the registers as they
+ * are unless M68K_SAVE_REGISTERS) */
+static inline void m68ki_exception_bus_error(uint address, uint ssw)
 {
-	int i;
-
 	/* If we were processing a bus error, address error, or reset,
 	 * while writing the stack frame, this is a catastrophic failure.
 	 * Halt the CPU
 	 */
 	if(CPU_RUN_MODE == RUN_MODE_BERR_AERR_RESET_WSF)
 	{
-		m68k_read_memory_8(0x00ffff01);
 		CPU_STOPPED = STOP_LEVEL_HALT;
-		return;
+		SET_CYCLES(0);
+		longjmp(m68ki_bus_error_jmp_buf, 1);
 	}
 	CPU_RUN_MODE = RUN_MODE_BERR_AERR_RESET_WSF;
 
 	/* Use up some clock cycles and undo the instruction's cycles */
 	USE_CYCLES(CYC_EXCEPTION[EXCEPTION_BUS_ERROR] - M68KI_OP_CYCLES);
 
-	for (i = 15; i >= 0; i--){
+#if M68K_SAVE_REGISTERS
+	for (int i = 15; i >= 0; i--){
 		REG_DA[i] = REG_DA_SAVE[i];
 	}
+#endif
 
 	uint sr = m68ki_init_exception();
 
-	/* Note: This is implemented for 68010 only! */
-	m68ki_stack_frame_1000(REG_PPC, sr, EXCEPTION_BUS_ERROR);
+	if(CPU_TYPE_IS_EC020_PLUS(CPU_TYPE))
+	{
+		m68ki_stack_frame_1011(sr, EXCEPTION_BUS_ERROR, REG_PPC);
+		m68ki_write_16(REG_A[7] + 0x0a, ssw);
+		m68ki_write_32(REG_A[7] + 0x10, address);
+	}
+	else
+		m68ki_stack_frame_1000(REG_PPC, sr, EXCEPTION_BUS_ERROR);
 
 	m68ki_jump_vector(EXCEPTION_BUS_ERROR);
 
@@ -2009,6 +2016,14 @@ static inline void m68ki_exception_1111(void)
 
 	/* Use up some clock cycles and undo the instruction's cycles */
 	USE_CYCLES(CYC_EXCEPTION[EXCEPTION_1111] - M68KI_OP_CYCLES);
+}
+
+/* dvt: MOVES to the CPU's own space, where coprocessors are: there is none, so
+ * nobody answers (a Mac's ROM looks for its FPU like this) */
+static inline void m68ki_check_cpu_space(uint address, int write, int bytes)
+{
+	if((write ? REG_DFC : REG_SFC) == FUNCTION_CODE_CPU_SPACE)
+		m68k_bus_error(address, write, bytes);
 }
 
 #if M68K_ILLG_HAS_CALLBACK == M68K_OPT_SPECIFY_HANDLER

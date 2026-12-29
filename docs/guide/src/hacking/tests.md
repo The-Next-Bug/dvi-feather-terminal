@@ -25,6 +25,9 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `modem`, `zmi`, `espflash` | the WiFi modem's start-up, its firmware container, flashing it through the ESP's boot loader, each against a fake |
 | `sdformat`, `xfer`, `usbvol` | card formats, port 0Ah's files, which stick is `USB:` |
 | `drives` | disk images described otherwise than CP/M's: other directories, sector sizes, two sides |
+| `m68k`, `m68kbench` | the Macintosh's CPU: Musashi's own test programs, the speed trial's |
+| `mac` | the Macintosh LC with small programs of our own for its ROM: memory, bus errors, interrupts and timers, the picture, Egret's packets, SCSI disks and CDs, sound |
+| `mac_rom` | the same with Apple's ROM, [if it is there](#the-macintosh) |
 | `runner` | the machine runner: set speeds, events, HALT, with a CPU and a clock of its own |
 | `settings_store` | the tagged DVTB record (bd o62.7): the bytes written, unknown and bad items skipped, another machine's section dropped, damaged and old records, torn saves, the sequence's wrap |
 | `uf2`, `lz` | firmware update checks, the image decompressor |
@@ -168,6 +171,30 @@ public API go in `test/test_helpers.h` (included after the libraries'
 headers). One that needs a library's internals stays in the library
 under `#if DVT_TESTING`, in its header too; only the test build defines
 `DVT_TESTING`, so firmware calling it does not compile.
+
+### The Macintosh
+
+The Macintosh LC in development (`src/mac`) is tested without Apple's ROM,
+which is not ours to publish. `mac_rom` also starts the real one, and is
+skipped unless it is there: `roms/mac/MACLC.ROM`, 512 KB, CRC-32 `71681726`
+(git ignores `roms/`). It is the LC's `350EACF0` of the
+[ROM archive on archive.org](https://archive.org/details/mac_rom_archive_-_as_of_8-19-2011).
+With `MAC_DISK` naming a System 7 disk image (`.iso`: a CD), it also starts
+Mac OS from it and tries the mouse, which takes most of a minute.
+
+`mac_run` is the same machine by hand, told what to do by its arguments:
+
+```sh
+build/test/mac_run roms/mac/MACLC.ROM disk 3 System-7.5.3.iso blank 0 80 \
+  run 45 to 206 140 double run 4 shot tools.ppm
+```
+
+`disk ID FILE` and `blank ID MB` give it disks, `ram MB` and `small` (the
+512x384 monitor) change it, `free MIPS` runs it as a board does; then `run
+SECONDS`, `to X Y`, `click`, `double`, `down`, `up`, `type TEXT`, `command KEY`
+and `shot FILE.ppm`. Disk images are only read; `save ID FILE` writes a new
+file with what the Mac has changed. A build with `-DMAC_TRACE=ON` prints
+Egret's packets and the SCSI commands.
 
 ### A machine run by a script
 

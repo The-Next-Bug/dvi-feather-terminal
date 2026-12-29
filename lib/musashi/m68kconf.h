@@ -22,7 +22,9 @@
 
 #define M68K_SEPARATE_READS M68K_OPT_OFF
 #define M68K_SIMULATE_PD_WRITES M68K_OPT_OFF
-#define M68K_EMULATE_INT_ACK M68K_OPT_OFF
+// The interrupt stays until the machine takes it away (m68k_set_irq).
+#define M68K_EMULATE_INT_ACK M68K_OPT_SPECIFY_HANDLER
+#define M68K_INT_ACK_CALLBACK(A) M68K_INT_ACK_AUTOVECTOR
 #define M68K_EMULATE_BKPT_ACK M68K_OPT_OFF
 #define M68K_EMULATE_TRACE M68K_OPT_OFF
 #define M68K_EMULATE_RESET M68K_OPT_OFF
@@ -61,6 +63,13 @@
 #endif
 
 extern unsigned int m68ki_instructions;
+
+// From the machine's memory functions, in an access: a bus error. It does not
+// return: the instruction is left where it is.
+void m68k_bus_error(unsigned int address, int write, int bytes);
+// Whether the CPU waits for an interrupt (STOP), or has halted for good.
+int m68k_stopped(void);
+int m68k_halted(void);
 
 #include "m68kmem.h"
 

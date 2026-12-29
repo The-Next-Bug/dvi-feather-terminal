@@ -26,5 +26,13 @@ name:
   is no plain memory calls the machine.
 - `M68K_SAVE_REGISTERS` (off): the copy of all registers before every
   instruction, for bus errors. `M68K_COUNT_INSTRUCTIONS`: a count of them.
-- Shifts C leaves undefined: `1 << 31` made unsigned, and LSL.L and LSR.L by
+- Bus errors on the 68020 (`m68k_bus_error`): the long frame (format $B)
+  with the special status word and the address, and RTE from it (and from
+  format $A), which runs the instruction again from its start.
+- MOVES to the CPU's own space (function code 7) gives a bus error: there is
+  no coprocessor.
+- An interrupt stays asked for until the machine takes it away.
+  `m68k_stopped`, `m68k_halted`: for the machine's run loop.
+- Address bits 24 to 30 are not looked at (`m68kmem.h`): a Macintosh LC's.
+- Shifts C leaves undefined: `1 << 31` and a remainder's `<< 16` unsigned, and LSL.L and LSR.L by
   a register holding 32 or more give 0 without shifting by it.

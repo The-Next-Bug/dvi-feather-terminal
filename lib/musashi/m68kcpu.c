@@ -1112,7 +1112,24 @@ void m68k_init(void)
 /* Trigger a Bus Error exception */
 void m68k_pulse_bus_error(void)
 {
-	m68ki_exception_bus_error();
+	m68ki_exception_bus_error(0, 0);
+}
+
+/* dvt: the 68020's special status word: a data cycle, read or write, its
+ * size (0 a long), the function code */
+void m68k_bus_error(unsigned int address, int write, int bytes)
+{
+	m68ki_exception_bus_error(address, 0x0100 | (write ? 0 : 0x40) | (bytes & 3) << 4 | FLAG_S | 1);
+}
+
+int m68k_stopped(void)
+{
+	return CPU_STOPPED != 0;
+}
+
+int m68k_halted(void)
+{
+	return (CPU_STOPPED & STOP_LEVEL_HALT) != 0;
 }
 
 /* Pulse the RESET line on the CPU */
