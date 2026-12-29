@@ -4,6 +4,7 @@
 # here: 386-no-bswap.patch, so that it runs on a 386; mono-mode.patch,
 # the VGA BIOS in mode 07h; bell-scroll.patch, its bell;
 # graphics-pages.patch, its drawing in an EGA mode's other pages;
+# scan-lines.patch, text modes of 200 and 350 lines;
 # any-floppy.patch, any disk in a floppy drive and its change line), into OUT
 # (bios.bin, 128 KB, and vgabios.bin). The submodule is left untouched:
 # OUT/src is a patched copy, made again when the patches or the

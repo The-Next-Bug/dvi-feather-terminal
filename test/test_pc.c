@@ -1059,6 +1059,145 @@ static void test_ega_scroll(void) {
 	}
 }
 
+// ---- text modes through the VGA BIOS: their scan lines and fonts
+
+// Plane 2's glyphs from first on in a font block (INT 10h AH=11h's BL), against
+// char_h bytes each at font.
+static unsigned block_diffs(unsigned block, const uint8_t *font, unsigned first, unsigned count, unsigned char_h) {
+	const uint32_t at = (block & 3u) << 14 | (block & 4u) << 11;
+	unsigned diffs = 0;
+	for (unsigned c = 0; c < count; ++c) {
+		for (unsigned r = 0; r < char_h; ++r) {
+			diffs += pc_vram[(at + (first + c) * 32 + r) * 4 + 2] != font[c * char_h + r];
+		}
+	}
+	return diffs;
+}
+
+static const uint8_t *rom_font(void) { // INT 43h's
+	return pc_ram_at(ram16(0x43 * 4 + 2) * 16u + ram16(0x43 * 4));
+}
+
+// The text shown is rows of char_h lines, by the BIOS's variables, the CRTC
+// and the picture.
+static void check_text(unsigned cols, unsigned rows, unsigned char_h) {
+	CHECK_EQ(ram16(0x44a), cols);
+	CHECK_EQ(*pc_ram_at(0x484) + 1, rows);
+	CHECK_EQ(ram16(0x485), char_h);
+	const uint16_t crtc = ram16(0x463); // 3B4h in monochrome
+	pc_vga_write(crtc, 9);
+	CHECK_EQ((pc_vga_read(crtc + 1u) & 31) + 1, char_h);
+	const gfx_vga_text_t *t = &pc_video(800, 600, 24)->text;
+	CHECK_EQ(t->cols, cols);
+	CHECK_EQ(t->rows, rows);
+	CHECK_EQ(t->char_h, char_h);
+	CHECK_EQ(picture_diffs(800, 600, 24), 0);
+	CHECK_EQ(picture_diffs(640, 480, 19), 0);
+}
+
+// AH=12h BL=30h: 200, 350 or 400 scan lines for the text modes set after it,
+// until another choice; graphics modes keep their own (bd adn.5.8).
+static void test_text_lines(void) {
+	static const struct {
+		uint8_t lines, char_h, rows8; // AL; rows with the 8-line font
+	} choices[] = {{0, 8, 25}, {1, 14, 43}, {2, 16, 50}};
+	static const uint8_t modes[] = {0, 1, 2, 3, 7};
+	start_caller();
+	CHECK_EQ(int10(0x1200, 0x0010, 0, 0).cx & 0xff, 9);
+	for (unsigned i = 0; i < 3; ++i) {
+		CHECK_EQ(int10(0x1200 | choices[i].lines, 0x0030, 0, 0).ax & 0xff, 0x12);
+		for (unsigned k = 0; k < sizeof modes; ++k) {
+			const uint8_t mode = modes[k];
+			const unsigned char_h = mode == 7 && i == 0 ? 14 : choices[i].char_h; // no 200 lines there
+			int10(mode, 0, 0, 0);
+			for (const char *s = "Lines"; *s; ++s) {
+				int10((uint16_t)(0x0e00 | (uint8_t)*s), 0x0007, 0, 0);
+			}
+			check_text(mode < 2 ? 40 : 80, 25, char_h);
+			CHECK_EQ(pc_char(4, 0), 's');
+			CHECK_EQ(block_diffs(0, rom_font(), 0, 256, char_h), 0);
+			const gfx_vga_text_t *t = &pc_video(800, 600, 24)->text;
+			CHECK_EQ(t->place.ys, char_h == 8 ? 2 : 1);
+			CHECK_EQ(t->cell_w, mode != 7 && i < 2 ? 8 : 9);
+			CHECK_EQ(int10(0x1200, 0x0010, 0, 0).cx & 0xff, i ? 9 : 8);
+		}
+		int10(0x0003, 0, 0, 0);
+		int10(0x1112, 0, 0, 0); // 80x43 at 350 lines
+		check_text(80, choices[i].rows8, 8);
+		int10(0x0010, 0, 0, 0);
+		CHECK_EQ(*pc_ram_at(0x485), 14);
+		CHECK_EQ(pc_video(800, 600, 24)->packed.place.h, 350);
+		CHECK_EQ(crtc_reg(0x12), 0x5d);
+	}
+}
+
+// AH=11h: a program's font and the ROM's, loaded alone (AL=00h-04h) or with the
+// rows made to fit (10h-14h), in each block; two shown at once by attribute bit
+// 3 (03h) (bd adn.5.15).
+static void test_text_fonts(void) {
+	static const struct {
+		uint8_t al, char_h, rows;
+	} own[] = {{0x02, 8, 50}, {0x01, 14, 28}, {0x04, 16, 25}};
+	static uint8_t rom[3][256 * 16], user[256 * 16];
+	start_caller();
+	for (unsigned i = 0; i < 3; ++i) { // the ROM's three, by the modes that use them
+		int10((uint16_t)(0x1200 | i), 0x0030, 0, 0);
+		int10(0x0003, 0, 0, 0);
+		memcpy(rom[i], rom_font(), 256u * own[i].char_h);
+	}
+	for (unsigned i = 0; i < sizeof user; ++i) {
+		user[i] = (uint8_t)(i * 151 >> 3 ^ i);
+	}
+	memcpy(pc_ram_at(CALL_DATA), user, sizeof user);
+	for (unsigned i = 0; i < 3; ++i) {
+		const uint8_t char_h = own[i].char_h;
+		int10(0x0003, 0, 0, 0);
+		for (uint8_t block = 1; block < 8; ++block) { // loaded, not shown
+			int10(0x1100 | own[i].al, block, 0, 0);
+			CHECK_EQ(block_diffs(block, rom[i], 0, 256, char_h), 0);
+		}
+		check_text(80, 25, 16);
+		CHECK_EQ(block_diffs(0, rom[2], 0, 256, 16), 0);
+		int10(0x1110 | own[i].al, 0, 0, 0); // shown, the rows by its height
+		CHECK_EQ(block_diffs(0, rom[i], 0, 256, char_h), 0);
+		check_text(80, own[i].rows, char_h);
+		CHECK_EQ(ram16(0x44c) >= 160u * own[i].rows, 1); // a page holds them
+		int10(0x0200, 0, 0, (uint16_t)((own[i].rows - 1) << 8)); // the last row is one
+		int10(0x0e5a, 0x0007, 0, 0);
+		CHECK_EQ(pc_char(0, own[i].rows - 1u), 'Z');
+
+		// Ten of a program's own from 'A' on, alone; then all of them.
+		int10(0x1100, (uint16_t)(char_h << 8), 10, 'A');
+		CHECK_EQ(block_diffs(0, user, 'A', 10, char_h), 0);
+		CHECK_EQ(block_diffs(0, rom[i], 0, 'A', char_h), 0);
+		CHECK_EQ(block_diffs(0, rom[i] + ('A' + 10) * char_h, 'A' + 10, 246 - 'A', char_h), 0);
+		check_text(80, own[i].rows, char_h);
+		int10(0x0003, 0, 0, 0);
+		int10(0x1110, (uint16_t)(char_h << 8), 256, 0);
+		CHECK_EQ(block_diffs(0, user, 0, 256, char_h), 0);
+		check_text(80, own[i].rows, char_h);
+
+		// The program's in block 5 for bright characters, the ROM's for the rest.
+		int10(0x0003, 0, 0, 0);
+		int10(0x1100, (uint16_t)(char_h << 8 | 5), 256, 0);
+		int10(0x1110 | own[i].al, 0, 0, 0);
+		int10(0x1103, 0x0024, 0, 0); // SR03h: 5 for bit 3 set (bits 5, 3 and 2), 0 for clear
+		CHECK_EQ(seq_reg(3), 0x24);
+		CHECK_EQ(pc_font_address(false), 0);
+		CHECK_EQ(pc_font_address(true), 0x6000);
+		int10(0x0200, 0, 0, 0);
+		int10(0x0941, 0x0007, 5, 0);
+		int10(0x0200, 0, 0, 5);
+		int10(0x0941, 0x000f, 5, 0);
+		check_text(80, own[i].rows, char_h);
+		const gfx_vga_text_t *t = &pc_video(800, 600, 24)->text;
+		for (unsigned r = 0; r < char_h; ++r) {
+			CHECK_EQ(t->font_a['A' * 32 + r], rom[i]['A' * char_h + r]);
+			CHECK_EQ(t->font_b['A' * 32 + r], user['A' * char_h + r]);
+		}
+	}
+}
+
 // AH=05h shows each page the mode has, and changes no memory; the cursors
 // are each page's own.
 static void test_ega_pages(void) {
@@ -2572,6 +2711,8 @@ int main(void) {
 	RUN(test_ega_pixels);
 	RUN(test_ega_text);
 	RUN(test_ega_scroll);
+	RUN(test_text_lines);
+	RUN(test_text_fonts);
 	RUN(test_ega_pages);
 	RUN(test_ega_page_drawing);
 	RUN(test_ega_palette);

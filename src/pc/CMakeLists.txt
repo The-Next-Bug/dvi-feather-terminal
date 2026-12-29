@@ -53,6 +53,7 @@ add_custom_command(
     ${CMAKE_CURRENT_LIST_DIR}/seabios/bell-scroll.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/graphics-pages.patch
     ${CMAKE_CURRENT_LIST_DIR}/seabios/mono-mode.patch
+    ${CMAKE_CURRENT_LIST_DIR}/seabios/scan-lines.patch
     ${_seabios_sources}
   COMMENT "Building SeaBIOS for letni-pc"
   VERBATIM)
