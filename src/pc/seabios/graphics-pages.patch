@@ -1,0 +1,149 @@
+letni-pc: SeaBIOS's VGA BIOS draws in the page asked for in the EGA's
+graphics modes (0Dh, 0Eh, 0Fh, 10h), as IBM's does (bd adn.5.16): pixels
+(INT 10h AH=0Ch and 0Dh), characters (AH=08h, 09h, 0Ah, 0Eh, 13h) and
+scrolls (AH=06h, 07h) all went to page 0.
+--- a/vgasrc/vgabios.c
++++ b/vgasrc/vgabios.c
+@@ -490,15 +490,13 @@
+ static void
+ handle_100c(struct bregs *regs)
+ {
+-    // XXX - page (regs->bh) is unused
+-    vgafb_write_pixel(regs->al, regs->cx, regs->dx);
++    vgafb_write_pixel(regs->al, regs->cx, regs->dx, regs->bh);
+ }
+ 
+ static void
+ handle_100d(struct bregs *regs)
+ {
+-    // XXX - page (regs->bh) is unused
+-    regs->al = vgafb_read_pixel(regs->cx, regs->dx);
++    regs->al = vgafb_read_pixel(regs->cx, regs->dx, regs->bh);
+ }
+ 
+ static void noinline
+--- a/vgasrc/vgafb.c
++++ b/vgasrc/vgafb.c
+@@ -51,7 +51,7 @@
+ {
+     if (!CONFIG_VGA_STDVGA_PORTS)
+         return;
+-    void *dest_far = (void*)(op->y * op->linelength + op->x / 8);
++    void *dest_far = (void*)(op->pagestart + op->y * op->linelength + op->x / 8);
+     int plane;
+     switch (op->op) {
+     default:
+@@ -84,7 +84,8 @@
+         }
+         break;
+     case GO_MEMMOVE: ;
+-        void *src_far = (void*)(op->srcy * op->linelength + op->x / 8);
++        void *src_far = (void*)(op->pagestart + op->srcy * op->linelength
++                                + op->x / 8);
+         for (plane = 0; plane < 4; plane++) {
+             stdvga_planar4_plane(plane);
+             memmove_stride(SEG_GRAPH, dest_far, src_far
+@@ -322,6 +323,17 @@
+     op->displaystart = vgahw_get_displaystart(curmode_g);
+ }
+ 
++// letni-pc: draw in a page of an EGA mode, as text_address does in text. The
++// others have one; a page past the 64 KB window counts as the first.
++static void
++gfx_page(struct gfx_op *op, u8 page)
++{
++    u32 size = GET_BDA(video_pagesize);
++    if (GET_GLOBAL(op->curmode_g->memmodel) == MM_PLANAR
++        && size * (page + 1) <= 64*1024)
++        op->pagestart = size * page;
++}
++
+ // Issue a graphics operation.
+ void
+ handle_gfx_op(struct gfx_op *op)
+@@ -351,6 +363,7 @@
+ {
+     struct gfx_op op;
+     init_gfx_op(&op, curmode_g);
++    gfx_page(&op, dest.page);
+     op.x = dest.x * 8;
+     op.xlen = movesize.x * 8;
+     int cheight = GET_BDA(char_height);
+@@ -368,6 +381,7 @@
+ {
+     struct gfx_op op;
+     init_gfx_op(&op, curmode_g);
++    gfx_page(&op, win.page);
+     op.x = win.x * 8;
+     op.xlen = winsize.x * 8;
+     int cheight = GET_BDA(char_height);
+@@ -407,6 +421,7 @@
+     struct segoff_s font = get_font_data(ca.car);
+     struct gfx_op op;
+     init_gfx_op(&op, curmode_g);
++    gfx_page(&op, cp.page);
+     op.x = cp.x * 8;
+     int cheight = GET_BDA(char_height);
+     op.y = cp.y * cheight;
+@@ -460,6 +475,7 @@
+     // Read cell from screen
+     struct gfx_op op;
+     init_gfx_op(&op, curmode_g);
++    gfx_page(&op, cp.page);
+     op.op = GO_READ8;
+     op.x = cp.x * 8;
+     op.y = cp.y * cheight;
+@@ -500,7 +516,7 @@
+ 
+ // Set the pixel at the given position.
+ void
+-vgafb_write_pixel(u8 color, u16 x, u16 y)
++vgafb_write_pixel(u8 color, u16 x, u16 y, u8 page)
+ {
+     struct vgamode_s *curmode_g = get_current_mode();
+     if (!curmode_g)
+@@ -508,6 +524,7 @@
+ 
+     struct gfx_op op;
+     init_gfx_op(&op, curmode_g);
++    gfx_page(&op, page);
+     op.x = ALIGN_DOWN(x, 8);
+     op.y = y;
+     op.op = GO_READ8;
+@@ -524,7 +541,7 @@
+ 
+ // Return the pixel at the given position.
+ u8
+-vgafb_read_pixel(u16 x, u16 y)
++vgafb_read_pixel(u16 x, u16 y, u8 page)
+ {
+     struct vgamode_s *curmode_g = get_current_mode();
+     if (!curmode_g)
+@@ -532,6 +549,7 @@
+ 
+     struct gfx_op op;
+     init_gfx_op(&op, curmode_g);
++    gfx_page(&op, page);
+     op.x = ALIGN_DOWN(x, 8);
+     op.y = y;
+     op.op = GO_READ8;
+--- a/vgasrc/vgafb.h
++++ b/vgasrc/vgafb.h
+@@ -6,6 +6,7 @@
+     struct vgamode_s *curmode_g;
+     u32 linelength;
+     u32 displaystart;
++    u16 pagestart; // letni-pc: of the page drawn in (gfx_page)
+ 
+     u8 op;
+     u16 x, y;
+@@ -37,7 +38,7 @@
+                   , int lines, struct carattr ca);
+ void vgafb_write_char(struct cursorpos cp, struct carattr ca);
+ struct carattr vgafb_read_char(struct cursorpos cp);
+-void vgafb_write_pixel(u8 color, u16 x, u16 y);
+-u8 vgafb_read_pixel(u16 x, u16 y);
++void vgafb_write_pixel(u8 color, u16 x, u16 y, u8 page);
++u8 vgafb_read_pixel(u16 x, u16 y, u8 page);
+ 
+ #endif // vgafb.h

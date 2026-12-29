@@ -1,0 +1,97 @@
+letni-pc: SeaBIOS's VGA BIOS sets the text modes with the scan lines a
+program chose before (INT 10h AH=12h, BL=30h), as IBM's does (bd adn.5.8):
+200 (characters of 8 lines) or 350 (of 14). It kept the choice and always
+set 400, so that 80x43, the 8-line font at 350 lines, came up as 80x50. The
+choice of 200 now outlasts a mode set, too.
+--- a/vgasrc/stdvga.h
++++ b/vgasrc/stdvga.h
+@@ -83,6 +83,7 @@
+ int stdvga_save_restore(int cmd, u16 seg, void *data);
+ void stdvga_enable_video_addressing(u8 disable);
+ int stdvga_setup(void);
++int stdvga_set_text_lines(int lines); // stdvgamodes.c
+ 
+ // stdvgaio.c
+ u8 stdvga_pelmask_read(void);
+--- a/vgasrc/stdvgamodes.c
++++ b/vgasrc/stdvgamodes.c
+@@ -532,6 +532,44 @@
+     return 0;
+ }
+ 
++// letni-pc: a text mode just set (at 400 lines) with 200 or 350 scan lines, as
++// IBM's BIOS sets them for a CGA's and an EGA's looks: characters of 8 or 14
++// lines, 8 pixels wide (9 in monochrome). Returns a character's lines.
++int
++stdvga_set_text_lines(int lines)
++{
++    // CRTC registers 09h-0Bh, 10h-12h, 15h, 16h
++    static u8 index[] VAR16 = { 0x09, 0x0a, 0x0b, 0x10, 0x11, 0x12, 0x15, 0x16 };
++    static u8 crtc_200[] VAR16 = { 0xc7, 0x06, 0x07, 0x9c, 0x8e, 0x8f, 0x96, 0xb9 };
++    static u8 crtc_350[] VAR16 = { 0x4d, 0x0b, 0x0c, 0x83, 0x85, 0x5d, 0x63, 0xba };
++
++    u8 *regs = lines == 200 ? crtc_200 : crtc_350;
++    u8 misc = stdvga_misc_read();
++    stdvga_misc_write((misc & 0x33) | (lines == 200 ? 0x40 : 0x80));
++    if (misc & 1) {
++        // The 25 MHz clock, and no ninth pixel
++        stdvga_misc_mask(0x0c, 0x00);
++        stdvga_sequ_write(0x00, 0x01);
++        stdvga_sequ_mask(0x01, 0x00, 0x01);
++        stdvga_sequ_write(0x00, 0x03);
++        stdvga_attr_mask(0x10, 0x04, 0x00);
++        stdvga_attr_write(0x13, 0x00);
++        stdvga_attrindex_write(0x20);
++    } else {
++        stdvga_misc_mask(0x0c, 0x04);
++    }
++    u16 crtc_addr = stdvga_get_crtc();
++    int i;
++    for (i = 0; i < ARRAY_SIZE(index); i++)
++        stdvga_crtc_write(crtc_addr, GET_GLOBAL(index[i]), GET_GLOBAL(regs[i]));
++    if (lines == 200) {
++        stdvga_load_font(get_global_seg(), vgafont8, 0x100, 0, 0, 8);
++        return 8;
++    }
++    stdvga_load_font(get_global_seg(), vgafont14, 0x100, 0, 0, 14);
++    return 14;
++}
++
+ // Load the standard palette associated with 8bpp packed pixel vga modes.
+ void
+ stdvga_set_packed_palette(void)
+--- a/vgasrc/vgabios.c
++++ b/vgasrc/vgabios.c
+@@ -139,6 +139,8 @@
+     stdvga_set_character_height(lines);
+     SET_BDA(char_height, lines);
+     u16 vertical_size = stdvga_get_vertical_size();
++    if (stdvga_crtc_read(stdvga_get_crtc(), 0x09) & 0x80)
++        vertical_size /= 2; // letni-pc: 200 lines, each twice
+     u8 rows = vertical_size / lines;
+     SET_BDA(video_rows, rows - 1);
+     u16 cols = GET_BDA(video_cols);
+@@ -275,6 +277,13 @@
+     int height = GET_GLOBAL(vmode_g->height);
+     u8 memmodel = GET_GLOBAL(vmode_g->memmodel);
+     int cheight = GET_GLOBAL(vmode_g->cheight);
++    // letni-pc: the scan lines chosen with AH=12h BL=30h, for the text modes set
++    // from then on: modeset_ctl's bit 4 for 400, bit 7 for 200 (a monochrome
++    // mode has none: 350), neither for 350.
++    u8 mctl = GET_BDA(modeset_ctl);
++    if (CONFIG_VGA_STDVGA_PORTS && memmodel == MM_TEXT && mode <= 7
++        && !(mctl & 0x10))
++        cheight = stdvga_set_text_lines((mctl & 0x80) && mode != 7 ? 200 : 350);
+     if (mode < 0x100)
+         SET_BDA(video_mode, mode);
+     else
+@@ -301,8 +310,7 @@
+     SET_BDA(crtc_address, CONFIG_VGA_STDVGA_PORTS ? stdvga_get_crtc() : 0);
+     SET_BDA(char_height, cheight);
+     SET_BDA(video_ctl, 0x60 | (flags & MF_NOCLEARMEM ? 0x80 : 0x00));
+-    SET_BDA(video_switches, 0xF9);
+-    SET_BDA(modeset_ctl, GET_BDA(modeset_ctl) & 0x7f);
++    SET_BDA(video_switches, (mctl & 0x90) == 0x80 ? 0xF8 : 0xF9);
+     int i;
+     for (i=0; i<8; i++)
+         SET_BDA(cursor_pos[i], 0x0000);

@@ -860,11 +860,9 @@ static void vga_initmode(VGAState *s)
     s->msr = 0x67;
     s->dac_mask = 0xff;
 
-    // clear screen
-    for (int i = 0; i < s->vga_ram_size / 4; i++) {
-        s->vga_ram[i * 4] = 0x20;
-        s->vga_ram[i * 4 + 1] = 0x07;
-    }
+    /* letni-pc: zeros, not blank characters, which are dots in a graphics mode
+     * that shows memory nobody has cleared; the VGA BIOS clears a text screen */
+    memset(s->vga_ram, 0, s->vga_ram_size);
 
     /* letni-pc: no font here: the VGA BIOS loads its own into plane 2 */
 

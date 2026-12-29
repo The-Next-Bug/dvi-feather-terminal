@@ -42,7 +42,13 @@ export -f one
 
 list=""
 for bin in "${bins[@]}"; do
-  listing=$(cd "$dir" && TEST_LIST=1 "./$bin") || { echo "FAIL $bin: listing"; exit 1; }
+  listing=$(cd "$dir" && TEST_LIST=1 "./$bin")
+  status=$?
+  if [[ $status -eq 77 ]]; then # as ctest's SKIP_RETURN_CODE: no Mac ROM, as in CI
+    echo "$bin: $listing"
+    continue
+  fi
+  [[ $status -eq 0 ]] || { echo "FAIL $bin: listing"; exit 1; }
   list+=$(sed -n "s/^test: /$bin /p" <<<"$listing" | awk '!seen[$0]++')$'\n'
 done
 results=$(printf '%s' "$list" | sed '/^$/d' | xargs -P "${JOBS:-$(nproc)}" -L 1 bash -c 'one "$1" "$2"' one)

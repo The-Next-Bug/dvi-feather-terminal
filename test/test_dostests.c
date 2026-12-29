@@ -3,8 +3,9 @@
 // renderer draws, and that the CGA Compatibility Tester starts. Text: the
 // size each of VGATEST's modes should have, and the picture against the
 // model of a VGA (pc_text_diffs). Graphics: points of its palette and test
-// card screens. What the renderer does not do yet (split screen, panning:
-// bd adn.5.7) is not looked at. And our FMTEST, listened to.
+// card screens. Its Split & Pan screens (bd adn.5.14), moved by its keys: text
+// against the model, graphics against their own unmoved lines. And our FMTEST,
+// listened to.
 
 #include <math.h>
 #include <stdio.h>
@@ -17,7 +18,7 @@
 #include "pc_host.h"
 #include "test.h"
 
-enum { KEY_ENTER = 0x28, KEY_ESC = 0x29 };
+enum { KEY_ENTER = 0x28, KEY_ESC = 0x29, KEY_PAGE_DOWN = 0x4e, KEY_RIGHT = 0x4f, KEY_LEFT = 0x50, KEY_UP = 0x52 };
 
 static void run_ms(unsigned ms) {
 	const uint64_t end = pc_now_us + ms * 1000u;
@@ -92,11 +93,10 @@ static void text_modes(unsigned first, unsigned count) {
 		uint8_t cols, rows, char_h;
 	} modes[] = {
 		// VGATEST asks for 200 lines in 01 and 03, 350 in a1, a3, 07 and 1a:
-		// 8 and 14 lines a character, and 43 rows. SeaBIOS's VGA BIOS sets
-		// 400 whatever INT 10h AH=12h BL=30h said (bd adn.5.8).
-		{"01", 40, 25, 16}, {"a1", 40, 25, 16}, {"b1", 40, 25, 16}, {"c1", 40, 25, 16}, {"03", 80, 25, 16},
-		{"a3", 80, 25, 16}, {"b3", 80, 25, 16}, {"c3", 80, 25, 16}, {"07", 80, 25, 16}, {"a7", 80, 25, 16},
-		{"11", 40, 30, 8}, {"1a", 80, 50, 8}, {"1b", 80, 50, 8}, {"1c", 80, 28, 14}, {"1d", 80, 30, 16},
+		// 8 and 14 lines a character, and 43 rows.
+		{"01", 40, 25, 8}, {"a1", 40, 25, 14}, {"b1", 40, 25, 16}, {"c1", 40, 25, 16}, {"03", 80, 25, 8},
+		{"a3", 80, 25, 14}, {"b3", 80, 25, 16}, {"c3", 80, 25, 16}, {"07", 80, 25, 14}, {"a7", 80, 25, 16},
+		{"11", 40, 30, 8}, {"1a", 80, 43, 8}, {"1b", 80, 50, 8}, {"1c", 80, 28, 14}, {"1d", 80, 30, 16},
 		{"1e", 80, 34, 14}, {"1f", 80, 60, 8},
 	};
 	if (!start("tf", "TEXT modes")) {
@@ -193,6 +193,177 @@ static void test_card(void) {
 }
 
 // The CGA Compatibility Tester: past its terms to its menu.
+// The text picture's next image, against the model.
+static unsigned moved_text_diffs(void) {
+	unsigned diffs = 0;
+	for (unsigned i = 0; i < 2; ++i) {
+		gfx_vga_t *v = i ? pc_video(640, 480, 19) : pc_video(800, 600, 24);
+		gfx_vga_begin(v);
+		diffs += pc_text_diffs(&v->text);
+	}
+	return diffs;
+}
+
+static void test_text_split(void) {
+	static const struct {
+		const char *keys;
+		uint16_t lines; // shown
+	} modes[] = {{"c3", 400}, {"07", 350}, {"1a", 350}, {"c1", 400}};
+	if (!start("ts", "TEXT modes")) {
+		return;
+	}
+	for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
+		const int before = test_failures;
+		type(modes[i].keys);
+		CHECK(pc_run_until("scanline=", 10));
+		run_ms(200);
+		const gfx_vga_text_t *t = &pc_video(800, 600, 24)->text;
+		const bool nine = t->cell_w == 9;
+		CHECK_EQ(moved_text_diffs(), 0);
+		CHECK_EQ(t->view.split, modes[i].lines / 2 + 1);
+		CHECK_EQ(t->view.pan, 0);
+		press(KEY_PAGE_DOWN);
+		for (unsigned k = 0; k < 3; ++k) {
+			press(KEY_UP);
+		}
+		for (unsigned k = 0; k < 4; ++k) { // 9 dots: from 8, none, to 4, five of them
+			press(nine ? KEY_LEFT : KEY_RIGHT);
+		}
+		press(0x57); // keypad +: the start address
+		CHECK_EQ(moved_text_diffs(), 0);
+		gfx_vga_begin(pc_video(800, 600, 24));
+		CHECK_EQ(t->view.split, modes[i].lines / 2 + 2);
+		CHECK_EQ(t->view.row, 3);
+		CHECK_EQ(t->view.pan, nine ? 5 : 4);
+		CHECK_EQ(t->start, 1);
+		if (test_failures != before) {
+			fprintf(stderr, "  ^ VGATEST's text split in mode %s\n", modes[i].keys);
+		}
+		press(KEY_ESC);
+		CHECK(pc_run_until("TEXT modes", 10));
+	}
+}
+
+// Guest pixels of a graphics picture's next image.
+static uint16_t guest[480][640];
+
+static const gfx_vga_packed_t *guest_image(void) {
+	static uint32_t line[2][512];
+	gfx_vga_t *v = pc_video(800, 600, 24);
+	const gfx_place_t *p = &v->packed.place;
+	CHECK(v->packed_shown);
+	for (unsigned y = 0; y < 600; ++y) {
+		gfx_vga_line(v, line[y & 1], y ? line[~y & 1] : NULL, y);
+		const uint16_t *got = (const uint16_t *)(const void *)line[y & 1];
+		if (y < p->y0 || (y - p->y0) / p->ys >= p->h) {
+			continue;
+		}
+		for (unsigned x = 0; x < p->w && x < 640; ++x) {
+			guest[(y - p->y0) / p->ys][x] = got[p->x0 + x * p->xs];
+		}
+	}
+	return &v->packed;
+}
+
+// Lines from `from` on that do not show those from the memory's start on,
+// `pan` pixels to the left.
+static unsigned lines_moved(unsigned from, unsigned count, unsigned w, unsigned pan, uint16_t unmoved[][640]) {
+	unsigned diffs = 0;
+	for (unsigned y = 0; y < count; ++y) {
+		diffs += memcmp(guest[from + y], &unmoved[y][pan], (w - pan) * sizeof guest[0][0]) != 0;
+	}
+	return diffs;
+}
+
+static void test_graphics_split(void) {
+	static uint16_t unmoved[480][640];
+	static const char *const modes[] = {"0d", "10", "12", "13", "18"};
+	if (!start("gs", "GRAPHICS modes")) {
+		return;
+	}
+	for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
+		const int before = test_failures;
+		type(modes[i]);
+		run_ms(4000); // drawn
+		const gfx_vga_packed_t *k = guest_image();
+		const unsigned w = k->place.w, h = k->place.h, split = k->view.split, step = k->bpp == 8 ? 2 : 1;
+		CHECK_EQ(split, h / 2); // the line before it is compared
+		memcpy(unmoved, guest, sizeof unmoved);
+		CHECK_EQ(lines_moved(split, h - split, w, 0, unmoved), 0);
+		// The numbers on the screen change with each key: the lines below them
+		// are looked at (256 colors: each line is two).
+		const unsigned from = k->bpp == 8 ? 180 : 90, count = h - split > from ? h - split - from : 0;
+		for (unsigned p = 0; p < 4; ++p) {
+			press(KEY_RIGHT);
+		}
+		run_ms(500);
+		guest_image();
+		CHECK_EQ(k->view.pan, 4 / step);
+		CHECK_EQ(lines_moved(from, split > from ? split - from : 0, w, 4 / step, unmoved + from), 0);
+		CHECK_EQ(lines_moved(split + from, count, w, 4 / step, unmoved + from), 0);
+		press(0x10); // m: the split stands still
+		run_ms(500);
+		guest_image();
+		CHECK(!k->view.split_pans);
+		CHECK_EQ(lines_moved(split + from, count, w, 0, unmoved + from), 0);
+		if (test_failures != before) {
+			fprintf(stderr, "  ^ VGATEST's split in graphics mode %s\n", modes[i]);
+		}
+		press(KEY_ESC);
+		CHECK(pc_run_until("GRAPHICS modes", 10));
+	}
+}
+
+// VGATEST's Scrolling, drawn a line at a time as the machine runs: the picture
+// moves by a pixel at most each frame, and all of it. It sets the start address
+// as the display begins, for the image after, and the pan in the retrace.
+static void test_scrolling(void) {
+	static const char *const modes[] = {"0d", "12", "13", "19", "1b"};
+	enum { W = 640, H = 480, LINES = 525, FRAMES = 30, LINE_NS = 31746 };
+	static uint32_t px[2][W / 2];
+	if (!start("gr", "GRAPHICS modes")) {
+		return;
+	}
+	const unsigned step_us = pc_clock_step_us;
+	for (unsigned i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
+		type(modes[i]);
+		run_ms(3000); // drawn
+		pc_clock_step_us = 2;
+		gfx_vga_t *v = pc_video(W, H, 0);
+		const gfx_place_t *p = &v->packed.place;
+		const uint64_t from = pc_now_us;
+		unsigned last = 0, jumps = 0, torn = 0, moved = 0;
+		for (unsigned line = 0; line < FRAMES * LINES; ++line) {
+			const unsigned f = line / LINES, y = line % LINES;
+			if (y < H) {
+				gfx_vga_line(v, px[y & 1], y ? px[~y & 1] : NULL, y);
+			}
+			if (f > 2 && y >= p->y0 && y < p->y0 + (unsigned)p->h * p->ys) {
+				const unsigned at = v->packed.start * (v->packed.bpp == 8 ? 4 : 8) + v->packed.view.pan;
+				if (y > p->y0) {
+					torn += at != last;
+				} else if (f > 3) {
+					jumps += at < last || at > last + 1;
+					moved += at != last;
+				}
+				last = at;
+			}
+			while (pc_now_us < from + (uint64_t)(line + 1) * LINE_NS / 1000) {
+				pc_run(20);
+			}
+		}
+		pc_clock_step_us = step_us;
+		CHECK_EQ(jumps, 0);
+		CHECK_EQ(torn, 0);
+		CHECK(moved >= 10);
+		if (jumps || torn || moved < 10) {
+			fprintf(stderr, "  ^ VGATEST's scrolling in mode %s: moved %u times\n", modes[i], moved);
+		}
+		press(KEY_ESC);
+		CHECK(pc_run_until("GRAPHICS modes", 10));
+	}
+}
+
 static void test_cga_comp(void) {
 	if (!run_program("cga_comp", "Do you agree to these terms?")) {
 		return;
@@ -341,6 +512,9 @@ int main(void) {
 	RUN(test_text_tweaked);
 	RUN(test_palette);
 	RUN(test_card);
+	RUN(test_text_split);
+	RUN(test_graphics_split);
+	RUN(test_scrolling);
 	RUN(test_cga_comp);
 	RUN(test_fmtest);
 	pc_host_end();

@@ -220,7 +220,7 @@ static void check_graphics(const screen_t *s, const pc_mode_t *m) {
 		static uint32_t lines[2][512];
 		const unsigned w = outputs[o].w, h = outputs[o].h;
 		const unsigned xs = m->w == 320 ? 2 : 1, ys = m->h == 200 ? 2 : 1;
-		// Above the status line, or over it if it does not fit.
+		// Above the status line, or under it if it does not fit.
 		const unsigned room = m->h * ys > h - outputs[o].bottom ? h : h - outputs[o].bottom;
 		const unsigned x0 = (w - m->w * xs) / 2, y0 = (room - m->h * ys) / 2;
 		gfx_vga_t *v = pc_video(w, h, outputs[o].bottom);
@@ -233,7 +233,8 @@ static void check_graphics(const screen_t *s, const pc_mode_t *m) {
 				const uint16_t got = (uint16_t)(line[x / 2] >> (x & 1) * 16);
 				uint16_t want = 0;
 				bool known = true;
-				if (x >= x0 && x < x0 + m->w * xs && y >= y0 && y < y0 + m->h * ys) {
+				if (x >= x0 && x < x0 + m->w * xs && y >= y0 && y < y0 + m->h * ys &&
+					y < h - outputs[o].bottom) {
 					want = color_of(s, pixel(m, (x - x0) / xs, (y - y0) / ys), &known);
 				}
 				if (known && got != want && bad++ < 4) {

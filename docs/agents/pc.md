@@ -84,9 +84,6 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 
 ## Known gaps
 
-Split screens and panning (bd adn.5.7), pages in the VGA BIOS's graphics modes
-(adn.5.16), 200 and 350 scan lines in text (adn.5.8), CGA's own ports (adn.5.9),
-slow ScanDisk (adn.24), line 0 late in every frame where the status line covers
-the picture's end (bgk; host model) and once as the picture becomes as high as
+CGA's own ports (adn.5.9), slow ScanDisk (adn.24), line 0 late once as the picture becomes as high as
 the output (adn.30.15), no double faults (a fault while an exception is
 delivered resets the PC) or hardware breakpoints (brp), no FPU, no A20 gate.

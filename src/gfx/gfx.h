@@ -167,7 +167,8 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 // drawn from their words, wherever these are: gathered from the planes
 // (gfx_vga_line, on a host), or fetched ahead from a memory core 1 may not
 // read (gfx_stage.h, on the boards).
-#define GFX_VGA_WORDS 160u // 1024 pixels' at 8 an address are 128; 640 at 4 (a Mac's 256 colors) 160
+#define GFX_VGA_EARLY 8u // lines: gfx_vga_t's retraces
+#define GFX_VGA_WORDS 161u // 1024 pixels' at 8 an address are 128; 640 at 4 (a Mac's 256 colors) 160; and one to pan
 
 typedef struct {
 	uint32_t at, bank; // the first address, and the bank bit in all of them
@@ -180,6 +181,18 @@ typedef struct {
 static inline uint32_t gfx_vga_address(const gfx_vga_run_t *r, unsigned i) {
 	return ((r->at + i) & r->wrap) | r->bank;
 }
+
+// How the CRTC and the attribute controller move an image besides its start
+// address (bd adn.5.7). All 0: not at all.
+typedef struct {
+	uint16_t split;   // guest lines above a split screen, which shows the memory
+	                  // from address 0 on (line compare + 1); 0: none
+	uint8_t row;      // the line of the first row's characters shown first
+	uint8_t pan;      // guest pixels to the left, less than an address has; the
+	                  // only one that changes within an image
+	uint8_t bytes;    // addresses the image is panned by, in its start already
+	bool split_pans;  // the part below the split is panned too, by both
+} gfx_vga_view_t;
 
 // ---- gfx_vga_text: a VGA's text modes from its planes (gfx_vga.c)
 //
@@ -196,6 +209,7 @@ typedef struct {
 	uint32_t mask;          // of a cell's address (a power of two less one)
 	uint32_t start;         // the first row's first cell (CRTC start address)
 	uint32_t stride;        // addresses from a row to the next
+	gfx_vga_view_t view;
 	// The fonts for attribute bit 3 clear and set, SRAM: 256 glyphs of
 	// GFX_VGA_GLYPH_ROWS bytes, bit 7 the leftmost pixel.
 	const uint8_t *font_a, *font_b;
@@ -208,6 +222,7 @@ typedef struct {
 	bool cursor_hidden;     // the cursor's blink phase
 	uint8_t underline_row;  // scan line + 1 underlined (x001 on x000), 0: none
 	int16_t cursor_row, cursor_col; // -1: none
+	int16_t split_cursor_row, split_cursor_col; // the same below a split
 	uint8_t cursor_top, cursor_bottom; // its scan lines
 	uint32_t colors[16];    // the attribute nibbles' colors, doubled RGB565
 } gfx_vga_text_t;
@@ -239,6 +254,7 @@ typedef struct {
 	uint32_t mask;          // of an address (a power of two less one)
 	uint32_t start;         // the first line's address (CRTC start address)
 	uint32_t stride;        // addresses from a character row to the next
+	gfx_vga_view_t view;
 	uint32_t bank;          // the address bit that the scan line's bit 0
 	                        // replaces (CGA's two banks); 0: none
 	uint16_t cols;          // addresses a line; 0: nothing shown (the border)
@@ -276,10 +292,20 @@ typedef struct {
 	// core 0 sets next_start, and core 1 takes it for both just before the
 	// image's first line. Programs wait for the retrace to begin, set the
 	// address of the page just drawn and draw in the other at once: so the
-	// retrace is to begin when an image has ended (core 1 counts it), and an
-	// address set in it is still for the next image.
+	// retrace is to begin as an image ends (core 1 counts retraces), and an
+	// address set in it is still for the next image. next_view goes with it.
 	volatile uint32_t next_start;
+	volatile gfx_vga_view_t next_view;
+	// The output's last lines that something else draws (the status line): an
+	// image reaching into them ends above them, and those left to draw here
+	// (below a status line that ends early) are border (bd bgk).
+	uint16_t covered;
 	volatile uint32_t ended; // images whose last line has been drawn
+	// Images whose retrace is to begin: as they end, but GFX_VGA_EARLY lines
+	// before if the next one follows at once, so that what a program sets in
+	// the retrace is there when it begins (bd ctn). Its pan waits until then.
+	volatile uint32_t retraces;
+	bool retraced; // core 1's: this image's is counted
 	volatile uint32_t begun; // images whose start address has been taken
 	uint16_t last_y;         // core 1's: the line drawn last,
 	bool drawing;            // begun and not ended
@@ -304,6 +330,9 @@ void gfx_vga_draw(const gfx_vga_t *g, const uint32_t *words, uint32_t *px, const
 // Begin the next image between two frames, for one that starts too near the
 // top. Nothing if one is begun.
 void gfx_vga_begin(gfx_vga_t *g);
+
+// Whether line y is one of the covered: then it is drawn, as border.
+bool gfx_vga_covered(const gfx_vga_t *g, uint32_t *px, unsigned y);
 
 const gfx_place_t *gfx_vga_place(const gfx_vga_t *g);
 // What guest line gy reads. Returns how many lines from it on read the same;
