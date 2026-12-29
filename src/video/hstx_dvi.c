@@ -76,8 +76,8 @@ static uint16_t tmds_ctrl[4] = { 0x354, 0x0ab, 0x154, 0x2ab };
 #define BLANK_WORDS (4 + 2 * PIECES)
 #define ACTIVE_WORDS (BLANK_WORDS + 1)
 // Vsync changes with the hsync pulse's leading edge, as CEA-861 and VESA have it,
-// not at the line's start, the front porch: a scaler may go by the two together
-// (bd 7oa). So a line's front porch still has the line before's level.
+// not at the line's start, the front porch: an mClassic scaler rolled the picture
+// then (bd 7oa). So a line's front porch still has the line before's level.
 static uint32_t blank_list[4][BLANK_WORDS]; // blank_of
 static uint32_t active_list[ACTIVE_WORDS];
 
