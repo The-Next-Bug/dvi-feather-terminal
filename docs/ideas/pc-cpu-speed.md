@@ -109,7 +109,14 @@ The board with adn.15's core: BENCH B7/9D, fill 33, copy 67, read 29; CheckIt un
 
 The shortcut (`host_paged`, `lib/tiny386/UPSTREAM.md`): a page used lately is reached in one call of 28 instructions. On the host, best of six, 32-bit work with paging: step 3 58 MIPS, adn.15 56, now 70; without paging no change beyond the noise.
 
-On the board, CheckIt under EMM386: 2986 Dhrystones, in the measuring build and the plain one: 42% over adn.15's core, 17% over step 2's 2560, the best before. Windows starts and is stable. Kept. BENCH with its paged row is not measured yet.
+On the board, CheckIt under EMM386: 2986 Dhrystones, in the measuring build and the plain one: 42% over adn.15's core, 17% over step 2's 2560, the best before. Windows starts and is stable. Kept. BENCH B7/9D, fill 35, copy 68, read 2B, and with paging B0 (176 ticks, 12% more than the same work without, 157); nothing to compare that row with from before the shortcut. Late lines: 0.
+
+| | all | our instructions | cpi | lsu | fold | lower SRAM: used, met another | upper |
+|---|---|---|---|---|---|---|---|
+| BENCH 16-bit | 115.6 | 83.4 | 24.9 | 7.9 | 2.2 | 34%, 10% | 12%, 2% |
+| picture off | 111.7 | 82.8 | 21.9 | 6.4 | 2.2 | 19%, 5% | 9%, 0% |
+| BENCH 32-bit | 100.8 | 73.8 | 21.1 | 7.5 | 2.3 | 34%, 10% | 11%, 2% |
+| picture off | 96.2 | 72.2 | 18.3 | 6.1 | 2.2 | 19%, 6% | 8%, 0% |
 
 ## Order
 A build that reports the counters; then 1 with 3 (the same code), 2, 4, each measured on the board alone; adn.15 and 5 after them.
