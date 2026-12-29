@@ -91,6 +91,29 @@ version `ATI4` reports), its sources and its
 settings (its rate, echo, the DCD and DTR levels, the network) are the
 terminal's to set: do not set those by hand, the next start sets them back.
 
+### A computer's own TCP/IP: PPP and SLIP
+
+A computer with a TCP/IP of its own (a Macintosh with MacTCP and MacPPP, a PC
+with a packet driver) can use the modem as its way to the network. It dials a
+number that stands for a mode:
+
+| Dial | Mode | |
+|---|---|---|
+| `ATDT5517546` or `AT+PPP` | PPP | the computer is told its address. Ends when it closes the link |
+| `ATDT5517545` or `AT+SLIP` | SLIP | give the computer the modem's own address (`ATI2`) by hand |
+
+Both also end at a reset of the modem, or when the computer drops DTR if
+`ATS63=2` was given before. The computer uses **the modem's own address** on the
+WiFi network, so everything sent there goes to it, and nothing else on the
+network needs setting up. Name servers are not passed on: enter your router's
+address, or another.
+
+This needs the Zimodem of 2026-12-29 or later: in earlier ones packets from the
+network never reached the computer with an ESP-12F.
+[Update its firmware](../terminal/wifi-modem.md#updating-the-modules-firmware).
+The Macintosh's settings are under
+[TCP/IP on the Mac](../hacking/building.md#tcpip-on-the-mac).
+
 ### The XH-C3F (ESP32-C3)
 
 **Not yet tested on hardware**: the build compiles and is packaged, and
