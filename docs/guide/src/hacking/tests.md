@@ -26,7 +26,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `sdformat`, `xfer`, `usbvol` | card formats, port 0Ah's files, which stick is `USB:` |
 | `drives` | disk images described otherwise than CP/M's: other directories, sector sizes, two sides |
 | `m68k`, `m68kbench` | the Macintosh's CPU: Musashi's own test programs, the speed trial's |
-| `mac` | the Macintosh LC with small programs of our own for its ROM: memory, bus errors, interrupts and timers, the picture, Egret's packets, SCSI disks and CDs, floppies in GCR and MFM, sound |
+| `mac` | the Macintosh LC with small programs of our own for its ROM: memory, bus errors, interrupts and timers, the picture, Egret's packets, SCSI disks and CDs, floppies in GCR and MFM, the modem port, sound |
 | `maclc` | the mac program's SCSI drives: after a change in set-up the Mac has the new images' sizes and kinds; CDs changed, put out and locked while it runs, floppies too |
 | `harness_mac_storage` | its set-up in the harness: seven SCSI drives and a floppy drive, a CD image beside the disks, new blank disks, its settings kept |
 | `mac_rom` | the same with Apple's ROM, [if it is there](#the-macintosh) |

@@ -36,6 +36,7 @@ typedef struct {
 #define MACLC_KEY_RAM 0x01
 #define MACLC_KEY_SPEED 0x02
 #define MACLC_KEY_MOUSE_SPEED 0x03
+#define MACLC_KEY_LINE_USE 0x04 // the Line widget's Use row: only the modem port yet
 #define MACLC_SPEED_FULL 0 // as fast as it goes
 #define MACLC_SPEED_LC 1   // the LC's 16 MHz at most
 extern maclc_settings_t maclc_settings; // in use
@@ -44,6 +45,9 @@ extern maclc_settings_t maclc_settings; // in use
 // the ROM's MAC_ROM_SIZE (romslots load there) and the picture's MAC_VRAM_SIZE,
 // on a board at its address around the cache (stage.h).
 void maclc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom, uint8_t *vram);
+
+// What is on its modem port, before maclc_start; NULL: nothing.
+void maclc_serial(const mac_serial_t *serial);
 
 // Switch it on: once its ROM is loaded (romslots_load).
 void maclc_start(uint64_t (*clock_us)(void), uint32_t (*wall_secs)(void));

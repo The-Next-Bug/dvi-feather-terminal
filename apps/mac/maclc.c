@@ -128,6 +128,10 @@ void maclc_memory(uint8_t *ram, uint32_t ram_size, uint8_t *rom, uint8_t *vram) 
 	roms.memory = rom;
 }
 
+void maclc_serial(const mac_serial_t *serial) {
+	config.serial = serial;
+}
+
 uint32_t maclc_ram_size(void) {
 	return config.ram_size;
 }
@@ -449,8 +453,16 @@ static const bios_widget_t machine_widget = {
 	.action = machine_action,
 };
 
+// The line's uses: a second, the printer port, is to come.
+static const line_use_t line_uses[] = {
+	{.name = "modem port", .needs = LINE_BYTES,
+		.sees = "The Mac's modem port, at the rate above until a program sets its own; a WiFi modem's rate stays."},
+};
+static const bios_line_uses_t line = {.uses = line_uses, .n = COUNT(line_uses), .key = MACLC_KEY_LINE_USE};
+
 static const bios_widget_t *const widgets[] = {
 	BIOS_PLATFORM_WIDGETS,
+	&bios_line_widget,
 	&bios_storage_widget,
 	&machine_widget,
 };
@@ -462,4 +474,5 @@ const bios_config_t maclc_bios = {
 	.save = bios_store_bound_save,
 	.clear_all = true,
 	.machine = MACHINE_TAG_MAC,
+	.line = &line,
 };

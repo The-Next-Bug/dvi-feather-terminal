@@ -10,6 +10,8 @@ expect "The machine cannot start without its ROM"
 key b
 expect "Macintosh LC set-up"
 key tab 3
+expect "Use                      [modem port]"
+key tab
 expect "Drive 0                  [none]"
 expect "Drive 6                  [none]"
 absent "Drive 7"
@@ -80,7 +82,7 @@ expect "Speed                    [as fast as it goes]"
 key f10
 absent "Macintosh LC set-up"
 key b
-key tab 4
+key tab 5
 expect "Memory                   [4 MB]"
 key shift+tab
 expect "Drive 0                  [HD0]"

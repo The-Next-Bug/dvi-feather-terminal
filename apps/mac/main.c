@@ -19,6 +19,7 @@
 #include "dvt_macros.h"
 #include "extram.h"
 #include "gfx.h"
+#include "line_glue.h"
 #include "mac.h"
 #include "maclc.h"
 #include "palette.h"
@@ -139,6 +140,9 @@ static void machine_uncover(void) {
 	show_machine();
 }
 
+static void setup_closed(void);
+static system_start_t start;
+
 static shell_config_t shell = {
 	.screen = &screen,
 	.title = "mac: a Macintosh LC on " DVT_BOARD,
@@ -151,13 +155,14 @@ static shell_config_t shell = {
 	.uncover = machine_uncover,
 	.machine = &maclc_machine,
 	.bios = &maclc_bios,
+	.bios_closed = setup_closed,
 };
 
-static system_start_t start;
 
 // Set-up changed something: a new video mode took the picture off, or the
 // status line came or went.
 static void setup_changed(void) {
+	line_glue_apply();
 	status_at = 0;
 	hide_status();
 	if (running && !covered && (video_mode() != shown_mode || status_wanted() != shown_status)) {
@@ -165,9 +170,15 @@ static void setup_changed(void) {
 	}
 }
 
+// Set-up closed: the line as it has it now, saved or put back, in use.
+static void setup_closed(void) {
+	bios_store_to_settings(&start.settings, BIOS_MOVED_LINE);
+	line_glue_apply();
+}
+
 static system_bios_t bios_program = {
 	.settings = &start.settings,
-	.moved = BIOS_MOVED_PLATFORM,
+	.moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
 	.changed = setup_changed,
 	.log_fs = NULL, // set in main: the shell's card
 };
@@ -201,9 +212,11 @@ static void take_memory(void) {
 
 int main(void) {
 	stackwatch_paint();
-	system_start(&(system_config_t){.name = "mac", .rtc = system_rtc,
-		.bios = &maclc_bios, .bios_moved = BIOS_MOVED_PLATFORM}, &start);
+	system_start(&(system_config_t){.name = "mac", .serial = system_serial, .modem = system_modem,
+		.rtc = system_rtc, .bios = &maclc_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
 	system_show_palette(&start.settings);
+	line_glue_init(&start.settings);
+	maclc_serial(&line_glue_port);
 
 	if (!extram_size()) { // for system_need_psram
 		static screen_line_t spare[SCREEN_ROWS];
@@ -235,6 +248,7 @@ int main(void) {
 		if (crash_redraw_status()) {
 			status_at = 0;
 		}
+		line_glue_poll();
 		shell_mode_t mode = shell_poll();
 		usbmouse_enable(mode == SHELL_GUEST);
 		if (mode == SHELL_GUEST) {

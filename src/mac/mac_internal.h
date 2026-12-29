@@ -61,6 +61,7 @@ uint8_t mac_asc_read(unsigned at);
 void mac_asc_write(unsigned at, uint8_t v);
 
 // ---- mac_scc.c
+void mac_scc_init(void);
 void mac_scc_reset(void);
 uint8_t mac_scc_read(bool data, bool channel_a);
 void mac_scc_write(bool data, bool channel_a, uint8_t v);

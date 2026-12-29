@@ -498,7 +498,7 @@ The CPU's 128 KB opcode table is in the PSRAM;
 
 `mac` is a Macintosh LC, in development, for the boards with PSRAM: a 68020,
 6 MB of memory, 640x480 in up to 256 colors, seven SCSI drives, a floppy
-drive, keyboard and mouse. There is no sound or serial port yet.
+drive, a serial port, keyboard and mouse. There is no sound yet.
 
 ```bash
 PROGRAMS=mac TARGET=feather-rp2350-hstx-psram-adalogger scripts/build.sh
@@ -544,6 +544,12 @@ The CD's other tool, Drive Setup, does not run on an LC.
 Then **Install System Software**, in the CD's System Software Installers,
 puts System 7.5.3 on it (Easy Install takes about 12 minutes at the LC's own
 speed, and longer with a slow card).
+
+The modem port is the board's serial line, as set-up's Line tab has it: a plain
+serial port at the rate the Mac's program sets, or the Frankless's WiFi modem,
+where the rate stays the modem's own. A terminal program such as ZTerm dials
+with Hayes commands (`ATDT host:port`) and hangs up with DTR. The printer port
+has nothing on it, so leave AppleTalk off.
 
 **Ctrl+Alt+F12** opens set-up while the Mac runs. The GUI (Windows) key is
 Command, Alt is Option. The parameter RAM is kept on the card in `PRAM.BIN`;

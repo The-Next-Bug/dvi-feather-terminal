@@ -305,6 +305,7 @@ void mac_init(const mac_config_t *config) {
 	mac_v8_init();
 	mac_egret_init();
 	mac_asc_init();
+	mac_scc_init();
 	start();
 }
 

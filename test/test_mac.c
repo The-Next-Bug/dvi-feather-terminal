@@ -716,6 +716,129 @@ static void test_floppy_eject(void) {
 	CHECK(!iwm_sense(3));
 }
 
+// ---- the modem port
+
+static uint8_t line_in[600], line_out[600];
+static unsigned line_in_n, line_in_at, line_out_n, line_out_room, line_baud;
+static bool line_dcd, line_dtr;
+
+static bool line_get(uint8_t *c) {
+	if (line_in_at == line_in_n) {
+		return false;
+	}
+	*c = line_in[line_in_at++];
+	return true;
+}
+
+static bool line_put(uint8_t c) {
+	if (line_out_n == line_out_room) {
+		return false;
+	}
+	line_out[line_out_n++] = c;
+	return true;
+}
+
+static bool line_carrier(void) {
+	return line_dcd;
+}
+
+static void line_set_dtr(bool on) {
+	line_dtr = on;
+}
+
+static void line_set(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits) {
+	CHECK(data_bits == 8 && parity == 'N' && stop_bits == 1);
+	line_baud = baud;
+}
+
+static void scc(unsigned reg, uint8_t v) {
+	mac_scc_write(false, true, (uint8_t)reg);
+	mac_scc_write(false, true, v);
+}
+
+static uint8_t scc_status(bool channel_a, unsigned reg) {
+	mac_scc_write(false, channel_a, (uint8_t)reg);
+	return mac_scc_read(false, channel_a);
+}
+
+// Bytes both ways by interrupts, the vector told by port B, the rate, DTR and DCD.
+static void test_serial(void) {
+	static const mac_serial_t serial = {line_get, line_put, line_carrier, line_set_dtr, line_set};
+	mac_host_defaults();
+	mac_host.serial = &serial;
+	line_in_n = line_in_at = line_out_n = line_out_room = line_baud = 0;
+	line_dcd = line_dtr = false;
+	boot(spin, 3);
+	handler(4, 0x1100, 0);
+	scc(9, 0x80);
+	scc(4, 0x44); // x16, 1 stop bit
+	scc(3, 0xc1);
+	scc(5, 0xea); // 8 bits, DTR, RTS, on
+	scc(11, 0x50);
+	scc(12, 10); // 9600
+	scc(13, 0);
+	scc(14, 1);
+	scc(15, 0x08);
+	mac_host_run(3);
+	CHECK_EQ(line_baud, 9600);
+	CHECK(line_dtr);
+	CHECK_EQ(scc_status(true, 0) & 0x2d, 0x24); // room, CTS; no byte, no DCD
+
+	// 300 bytes come, more than the port keeps: none is lost.
+	for (unsigned i = 0; i < 300; ++i) {
+		line_in[i] = (uint8_t)(i * 3u);
+	}
+	line_in_n = 300;
+	scc(1, 0x13);
+	scc(9, 0x08);
+	mac_host_run(3);
+	CHECK_EQ(scc_status(true, 3), 0x20);
+	CHECK_EQ(scc_status(false, 2) & 0x0e, 0x0c); // A's byte
+	for (unsigned i = 0; i < 300; ++i) {
+		if (!(scc_status(true, 0) & 1u)) {
+			mac_host_run(2);
+		}
+		CHECK_EQ(mac_scc_read(true, true), (uint8_t)(i * 3u));
+	}
+	CHECK(!(scc_status(true, 0) & 1u));
+	CHECK_EQ(scc_status(true, 3), 0);
+
+	// The line takes nothing at first, then all of it.
+	unsigned sent = 0;
+	while (scc_status(true, 0) & 4u && sent < 300) {
+		mac_scc_write(true, true, (uint8_t)(sent++ * 5u));
+	}
+	CHECK(sent > 1 && sent < 300);
+	CHECK(!(scc_status(true, 1) & 1u));
+	CHECK_EQ(scc_status(true, 3), 0);
+	line_out_room = sizeof line_out;
+	mac_host_run(3);
+	CHECK_EQ(line_out_n, sent);
+	CHECK(line_out[1] == 5 && line_out[sent - 1] == (uint8_t)((sent - 1) * 5u));
+	CHECK_EQ(scc_status(true, 3), 0x10); // room again
+	CHECK_EQ(scc_status(false, 2) & 0x0e, 0x08);
+	mac_scc_write(false, true, 0x28);
+	CHECK_EQ(scc_status(true, 3), 0);
+
+	line_dcd = true;
+	mac_host_run(3);
+	CHECK_EQ(scc_status(true, 3), 0x08);
+	CHECK(scc_status(true, 0) & 8u);
+	mac_scc_write(false, true, 0x10);
+	CHECK_EQ(scc_status(true, 3), 0);
+	scc(5, 0x6a);
+	mac_host_run(3);
+	CHECK(!line_dtr);
+
+	// Loopback stays inside.
+	scc(14, 0x11);
+	mac_scc_write(true, true, 0x5a);
+	CHECK_EQ(mac_scc_read(true, true), 0x5a);
+	mac_host_run(3);
+	CHECK_EQ(line_out_n, sent);
+	mac_host.serial = NULL;
+}
+
 static void test_sound(void) {
 	static uint8_t s[1024];
 	boot_spin();
@@ -768,6 +891,7 @@ int main(void) {
 	RUN(test_floppy_gcr);
 	RUN(test_floppy_mfm);
 	RUN(test_floppy_eject);
+	RUN(test_serial);
 	RUN(test_sound);
 	RUN(test_free_running);
 	return tests_done();
