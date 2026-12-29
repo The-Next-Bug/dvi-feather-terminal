@@ -131,11 +131,14 @@ F10 keeps it.
 ## Speed
 
 The [status line](#status-line) shows millions of instructions a second:
-about 2 in DOS. Programs that want a fast 386 are slow.
+2 to 4, depending on the program. The [CPU benchmark](test-disks.md#bench-the-cpu)
+makes 3.3 in 16-bit code and 3.8 in 32-bit code. Programs that want a fast 386
+are slow.
 
-- **Protected mode with paging** costs more: Windows for Workgroups 3.11 runs
-  at about 1, and `JEMM386` slows all of DOS. Leave it out of `FDCONFIG.SYS`
-  (`CONFIG.SYS`) unless a program needs it.
+- **Protected mode with paging** costs more: the benchmark takes 12% longer
+  with it, and Windows, which does much else besides, runs at about 1.6.
+  `EMM386` and `JEMM386` turn paging on for all of DOS: leave them out of
+  `CONFIG.SYS` (`FDCONFIG.SYS`) unless a program needs them.
 - **While a disk is read or written** the PC waits for the SD card, so the
   figure falls, at times to a tenth: MS-DOS's ScanDisk shows it most.
 

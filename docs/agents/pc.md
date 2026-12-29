@@ -36,6 +36,8 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   address is taken. A line that is late shows the one above it, and counts in
   `late`. With few ready core 1 rings a doorbell and core 0 holds the 386.
   `CMAKE_ARGS=-DLETNIPC_STAGE_STATS=1` has the ring's figures on the status line.
+  `-DLETNIPC_CYCLE_STATS=1` has core 0's cycles there and a table after BENCH
+  (`apps/letni-pc/cycles.h`; bd adn.30.14).
   Around a write to the flash the fetching stops (`nvflash_set_quiet`).
 - **Under set-up the guest stands still and its picture is off** altogether
   (`machine_cover`, `machine_uncover` in `main.c`): flash may be written then.
@@ -48,8 +50,13 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 - The BIOS must build to the same bytes each time (its CRC tells set-up
   whether the card has this firmware's).
 - The CPU is a 386 (`cpu_gen` 3). A change to `i386.c`: compare `pc_bench`
-  before and after, run `SST_TESTS=1 scripts/test.sh`, and see UPSTREAM.md
-  for what to look at in the disassembly.
+  before and after (its paged phase too), run `SST_TESTS=1 scripts/test.sh`,
+  and see UPSTREAM.md for what to look at in the disassembly. The host shows a
+  loss of some percent, not the board's gain: a change for speed stays only if
+  BENCH on the board is faster (`docs/ideas/pc-cpu-speed.md`).
+- **The CPU keeps shortcuts to memory** (`fast[]`, `paged[]`, `deny[]`, `hot[]`):
+  after a change of a segment, CR0 or the page tables' base call `seg_fast`,
+  `seg_fast_all` or `tlb_clear`, or it goes on with the old ones.
 - Ports: the fast ones are in `pc.c`, all others in `pc_isa.c`, which has the
   sound card's by the card picked. A port with nothing there reads FFh.
 - An interrupt line left up blocks the next interrupt: IRQ 5 is the DSP's
@@ -67,8 +74,9 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   `test_pc` (the machine through SeaBIOS, and FreeDOS; the sound and the FM
   chip, listened to), `test_pcvideo`
   (VIDTEST's screens), `test_dostests` (VGATEST, CGA_COMP, FMTEST), `test_sst`
-  (the CPU); `letni-pc-*.txt` in the harness (set-up, the
-  install, the guide's pictures).
+  (the CPU), `test_test386` (its protected mode, paging and the single-step
+  trap; it names the POST code it stopped in); `letni-pc-*.txt` in the harness
+  (set-up, the install, the guide's pictures).
 - By hand: `pc_bench` with `PC_BENCH_SCRIPT` types keys into any image and
   saves pictures (the guide's `hacking/tests.md`).
 - A new VIDTEST screen goes into `test/pcvideo/video.c`, `test_pcvideo.c` and
@@ -77,6 +85,8 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 ## Known gaps
 
 Split screens and panning (bd adn.5.7), pages in the VGA BIOS's graphics modes
-(adn.5.16), 200 and 350 scan lines in text (adn.5.8), CGA's own ports
-(adn.5.9), slow ScanDisk (adn.24), paging and V86 mode slow (adn.27), no tests
-of protected mode (adn.15), no A20 gate.
+(adn.5.16), 200 and 350 scan lines in text (adn.5.8), CGA's own ports (adn.5.9),
+slow ScanDisk (adn.24), line 0 late in every frame where the status line covers
+the picture's end (bgk; host model) and once as the picture becomes as high as
+the output (adn.30.15), no double faults (a fault while an exception is
+delivered resets the PC) or hardware breakpoints (brp), no FPU, no A20 gate.

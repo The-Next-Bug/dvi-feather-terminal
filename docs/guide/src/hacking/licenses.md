@@ -30,6 +30,7 @@ picosim.
 | MAME's Macintosh LC, a reference for `src/mac` (R. Belmont and others; in no release yet) | BSD-3-Clause |
 | emu8950 (a reference for letni-pc's FM chip, `src/sound/opl2.c`, our own code) | MIT (Mitsutaka Okazaki) |
 | moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
+| test386.asm (a host test of letni-pc's CPU: `lib/test386`, a submodule; not in the firmware) | GPL-3.0 (Marco Bortolin, Jeff Parsons) |
 | SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files the firmware carries and installs on the card) | LGPL-3.0; a submodule, its source also in the terminal's ZIP, with our patches (`src/pc/seabios/*.patch`) |
 | FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; in the firmware only its kernel and FreeCOM, on the test disk `DOSTEST.IMG`) | GPL-2.0 for its kernel and FreeCOM, whose packages with the source are in letni-pc's ZIP (`source/`); its packages' own licenses, in the image |
 | VGATEST 1.5 (letni-pc's test disk `DOSTEST.IMG`: `lib/vgatest`) | GPL-3.0-or-later (Marco Bortolin, `lib/vgatest/COPYING`); its source is on the disk too |

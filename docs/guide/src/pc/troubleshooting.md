@@ -36,5 +36,5 @@ which goes nowhere: choose AdLib or Sound Blaster for the music.
 **The mouse does not move, or too fast.** DOS needs a driver, and the speed is
 set-up's: [The mouse](overview.md#the-mouse).
 
-**It is slow.** See [Speed](overview.md#speed): `JEMM386`, Windows and long
-disk work cost most.
+**It is slow.** See [Speed](overview.md#speed): Windows and long disk
+work cost most, then `EMM386` and `JEMM386`.

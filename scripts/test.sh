@@ -31,6 +31,10 @@ if [[ -z "${CMAKE:-}" ]]; then
   [[ -x "$CMAKE" ]] || CMAKE=cmake
 fi
 CTEST="$(dirname "$(command -v "$CMAKE")")/ctest"
+[[ -f lib/test386/src/test386.asm ]] || {
+  echo "error: lib/test386 missing; run: git submodule update --init" >&2
+  exit 1
+}
 [[ -f lib/trs80-diagnosticrom/trs80m4pdiag.bin ]] || {
   echo "error: lib/trs80-diagnosticrom missing; run: git submodule update --init" >&2
   exit 1

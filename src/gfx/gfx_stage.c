@@ -5,7 +5,10 @@
 #include <stddef.h>
 
 // Between two frames, how long before the first line an image begins, and
-// after the last one's end while the gap is not known: all modes' is longer.
+// after the last one's end while the gap is not known. The gap is that between
+// the lines' drawing, not the signal's: video.c draws two lines ahead, so a
+// picture as high as the output has its first line drawn a line's time (31 us at
+// 640x480) after its last, before the blanking (bd adn.30.15).
 #define LEAD_US 250u
 #define FIRST_GAP_US 500u
 #define GAP_MAX_US 20000u // longer: the screen was blank, or a mode changed
@@ -179,6 +182,12 @@ static const uint32_t *words_of(gfx_stage_t *s, unsigned y) {
 	return NULL;
 }
 
+// No time between the frames to fetch ahead in: the next image begins as soon
+// as the last one has ended, and its first line cannot wait for the memory.
+static bool no_gap(const gfx_stage_t *s) {
+	return s->gap_us && s->gap_us <= 2u * LEAD_US && gfx_vga_place(s->g)->y0 < GFX_VGA_LEAD;
+}
+
 void gfx_stage_line(gfx_stage_t *s, uint32_t *px, const uint32_t *prev, unsigned y, uint32_t now_us) {
 	gfx_vga_t *g = s->g;
 	if (!y && now_us - s->ended_us < GAP_MAX_US) {
@@ -204,7 +213,7 @@ void gfx_stage_pump(gfx_stage_t *s, uint32_t now_us) {
 	gfx_vga_t *g = s->g;
 	if (!g->drawing && gfx_vga_place(g)->y0 < GFX_VGA_LEAD) {
 		const uint32_t gap = s->gap_us ? s->gap_us : FIRST_GAP_US;
-		if (now_us - s->ended_us >= (gap > 2u * LEAD_US ? gap - LEAD_US : gap / 2u)) {
+		if (no_gap(s) || now_us - s->ended_us >= gap - LEAD_US) {
 			gfx_vga_begin(g);
 		}
 	}
@@ -216,5 +225,5 @@ bool gfx_stage_short(gfx_stage_t *s, uint32_t now_us) {
 		s->seen = s->frame;
 		s->seen_us = now_us;
 	}
-	return s->ready < SHORT_BELOW && (s->last_line >= 0 || now_us - s->seen_us > SHORT_AFTER_US);
+	return s->ready < SHORT_BELOW && (s->last_line >= 0 || no_gap(s) || now_us - s->seen_us > SHORT_AFTER_US);
 }

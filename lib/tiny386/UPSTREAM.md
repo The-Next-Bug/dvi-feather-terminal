@@ -97,6 +97,46 @@ changes, each marked `letni-pc` where it is:
   - POPAD on a 16-bit stack takes ESP's top half from the ESP it pops;
   - a SIB byte with no index and a scale other than 0 scales the base.
 
+- Protected mode as a 386 has it, found with test386.asm (`lib/test386`,
+  bd adn.15; its ROM passes to POST FF):
+  - paging: the accessed bits of a directory and table entry are set only
+    when the access is allowed; a table outside the RAM has no pages (it was
+    read and written there);
+  - what a segment's type forbids raises #GP: writes to read-only data or
+    code, reads of execute-only code (`deny[]`, by `seg_fast`);
+  - loading a segment register checks the type, the privilege and the
+    present bit (`load_seg`, `stack_ok`); a null selector no longer reads
+    the GDT's entry 0. LTR and LLDT check theirs, LTR marks the TSS busy;
+  - task switches (`task_switch`) with 16-bit TSSs too, the checks, the busy
+    bits, the back link and NT, by a far CALL or JMP to a TSS or task gate,
+    an interrupt's task gate, and IRET; CR3 is loaded only with paging on;
+  - a more privileged level's stack comes from either kind of TSS, checked,
+    and a fault while it is filled leaves the old one (`inner_stack`);
+    16-bit gates out of V86 mode;
+  - a far CALL to a bad descriptor and an IRET to a bad SS raise #GP, an
+    IRET outside ring 0 leaves VM alone (all three reset the machine);
+  - ENTER takes all of ESP as the frame, and page-faults, before it
+    changes anything, if the stack's new top would;
+  - VERW never allows code; LAR and LSL check a system segment's privilege;
+    SMSW into a 32-bit register gives all of CR0.
+
+  Not done: a fault while an exception is delivered resets the machine (no
+  #DF), descriptors' accessed bits are not set, and LAR, LSL, VERR and VERW
+  take a page fault on the descriptor table as a bad selector.
+- With paging on, an access to a page of plain RAM used lately is made in one
+  step (`hot[]`, `hot_host`, `host_paged`; bd adn.30.14): 256 pages, each with
+  its host address and a tag for reads and one for writes, which hold the
+  page and the CPL. The write tag is set only by a write that marked the page
+  dirty, so the guest's table is written once. `translate_lpgno` fills an
+  entry, a page fault takes it out, `tlb_clear` all of them. `paged[]` is the
+  part of a segment that needs no other check (`seg_fast`). `tlb_refill` and
+  `page_fault` stay calls (`noinline`): folded into the common path they cost
+  CheckIt some 15% under EMM386.
+- The single-step trap (bd vj1; upstream has none): with TF set
+  `cpui386_step` runs one instruction, then raises #DB, but not after an INT
+  or between a load of SS and the next instruction. POPF and IRET that set
+  TF end the run. DR7's breakpoints are not there.
+- Also for the 386:
   - instructions a later generation added raise #UD below it (G4, G5,
     G6 in `i386ins.def`): on the 386, CPUID, BSWAP, XADD, CMPXCHG,
     INVD/WBINVD, INVLPG; RDTSC, RDMSR/WRMSR, CMPXCHG8B on the 486; CMOV,
@@ -118,10 +158,25 @@ changes, each marked `letni-pc` where it is:
   - `translate` takes the common case (inside the limit, a limit not 0,
     paging off) in few registers (`translate_fast`) and calls
     `translate_slow` for the rest; it stays a call at its ~400 sites;
-  - `ea_translate`: a memory operand's ModRM/SIB decoding and translation
+  - `ea_host`: a memory operand's ModRM/SIB decoding and translation
     in one call, for `E_helper` and `EG_helper`; the `__GE_helper`s do both
     inline;
+  - `fast[]`: for ES to GS, how much of the segment is plain RAM and its
+    host address (bd adn.30.14); length 0 with paging on. `host_at` and
+    `stack_load`/`stack_store` take it, or go by `host_paged` (above), which
+    leaves the rest to `translate`. Call `seg_fast` after any change of a
+    segment's base, limit or flags, and `seg_fast_all` after one of CR0;
   - `fetch8`'s fast path is inline everywhere (`fetch8_slow` the rest);
+  - the fetch has one position, a host pointer (`ifetch.pos`), in place of
+    `next_ip` and a physical address both counted up at each byte (bd
+    adn.30.14). While it is not 0, `next_ip` is stale: use `get_ip` and
+    `set_ip`, or `ip_sync` first in a function that uses `next_ip` itself
+    (the interrupt, far call and task code do), and before CS's base or the
+    paging changes. A jump inside the page costs no new look-up;
+  - `cpu_exec1` counts its instructions (`cycle`) once a run, and takes off
+    those not run on its way out: in it the macros' returns are jumps there
+    (`TRY`, `THROW`, `END_RUN`), and `stepcount` changes by `MORE_STEPS`.
+    `sp_mask` is read where it is used; the opcode stays in a register;
   - the gate-type message in `pmcall` goes through `dolog`: its `fprintf`
     pulled newlib's stdio and float formatting into the firmware.
 - Rare code apart, so that a firmware can leave it in flash (bd adn.22,

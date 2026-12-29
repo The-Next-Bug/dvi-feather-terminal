@@ -66,6 +66,17 @@ struct CPUI386 {
 		uword flags;
 	} seg[8];
 
+	/* letni-pc: ES to GS as plain RAM: an offset below len, and the 3 bytes
+	 * after it, are at host + offset; seg_fast keeps it (UPSTREAM.md) */
+	struct {
+		uword len;
+		uintptr_t host;
+	} fast[6];
+	uword paged[6]; /* with paging on, the offsets below it need no other check */
+	/* letni-pc: what a segment's type forbids, as translate's rwm: 2 to write
+	 * (read-only data, code), 1 to read (code that cannot be) */
+	u8 deny[8];
+
 	struct {
 		uword base;
 		uword limit;
@@ -78,7 +89,11 @@ struct CPUI386 {
 	struct {
 		unsigned long laddr;
 		uword xaddr;
-		uword paddr;
+		/* letni-pc: where the next instruction byte is on the host; 0:
+		 * nowhere, next_ip has it and the slow paths fetch. Otherwise
+		 * next_ip is stale and IP is pos - pos0. page is where the page's
+		 * first byte is (UPSTREAM.md) */
+		uintptr_t pos, pos0, page;
 	} ifetch;
 
 	struct {
@@ -100,6 +115,15 @@ struct CPUI386 {
 		} *tab;
 	} tlb;
 
+	/* letni-pc: pages of plain RAM used lately: laddr of one is at
+	 * host + laddr for reads if tag[0], for writes if tag[1] (the page is
+	 * marked dirty) is its HOT_TAG (UPSTREAM.md) */
+	struct hot_page {
+		uword tag[2];
+		uintptr_t host;
+		uword pad; /* 16 bytes, for the index */
+	} *hot;
+
 	u8 *phys_mem;
 	u32 phys_mem_last;
 
@@ -109,6 +133,7 @@ struct CPUI386 {
 	uword excerr;
 
 	bool intr;
+	bool soft_int; /* letni-pc: an INT ran, which TF does not trap after */
 	CPU_CB cb;
 
 	int gen;
@@ -318,7 +343,7 @@ static inline u32 pload32(CPUI386 *cpu, uword addr)
 {
 	u8 *mem = (u8 *) cpu->phys_mem;
 	return mem[addr] | (mem[addr + 1] << 8) |
-		(mem[addr + 2] << 16) | (mem[addr + 3] << 24);
+		(mem[addr + 2] << 16) | ((u32)mem[addr + 3] << 24);
 }
 
 static inline void pstore16(CPUI386 *cpu, uword addr, u16 val)
@@ -562,6 +587,36 @@ typedef struct {
 	uword addr2;
 } OptAddr;
 
+/* letni-pc: IP of the next byte to fetch, and setting it (a jump: the next
+ * instruction's fetch checks the page); ip_sync leaves it in next_ip, for code
+ * that uses that, and before CS's base or the paging changes (UPSTREAM.md). */
+static inline uword get_ip(const CPUI386 *cpu)
+{
+	return cpu->ifetch.pos ? (uword)(cpu->ifetch.pos - cpu->ifetch.pos0) : cpu->next_ip;
+}
+
+static inline void set_ip(CPUI386 *cpu, uword ip)
+{
+	if (likely(cpu->ifetch.pos)) {
+		cpu->ifetch.pos = cpu->ifetch.pos0 + ip;
+	} else {
+		cpu->next_ip = ip;
+	}
+}
+
+static inline void ip_sync(CPUI386 *cpu)
+{
+	cpu->next_ip = get_ip(cpu);
+	cpu->ifetch.pos = 0;
+}
+
+#define HOT_PAGES 256
+/* A page's address and the CPL in one: laddr ^ tag ^ CPL << 12 is the offset in
+ * the page, below 4096, only if both are the same, as pages that differ in
+ * bits 12 to 19 have other entries. HOT_NONE is entry i's that never is. */
+#define HOT_TAG(page, cpl) ((page) ^ (uword)(cpl) << 12)
+#define HOT_NONE(i) ((uword)((i) ^ 4) << 12)
+
 static unsigned tlb_gen; /* counts TLB clears (fast/fast.h keeps a TLB of its own) */
 
 static void tlb_clear(CPUI386 *cpu)
@@ -570,8 +625,12 @@ static void tlb_clear(CPUI386 *cpu)
 	for (int i = 0; i < tlb_size; i++) {
 		cpu->tlb.tab[i].lpgno = -1;
 	}
+	for (int i = 0; i < HOT_PAGES; i++) {
+		cpu->hot[i].tag[0] = cpu->hot[i].tag[1] = HOT_NONE(i);
+	}
 	cpu->ifetch.laddr = -1;
-	cpu->ifetch.paddr = 0;
+	ip_sync(cpu);
+	cpu->ifetch.page = 1; /* no pos is in it, 0 neither */
 }
 
 static int pte_lookup[2][4][2][2] = { //[wp != 0][(pte >> 1) & 3][cpl == 3][rwm > 1]
@@ -589,7 +648,10 @@ static int pte_lookup[2][4][2][2] = { //[wp != 0][(pte >> 1) & 3][cpl == 3][rwm 
 	}
 };
 
-static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgno)
+/* letni-pc: finds the page; its accessed bits are the caller's to set, once the
+ * access is allowed: *pde is the directory entry's low byte. A table outside
+ * the RAM has no pages in it (upstream reads and writes there; UPSTREAM.md). */
+static noinline bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgno, u8 **ppde)
 {
 	if (unlikely(GET_LM_EFER(cpu) & 0x100)) {
 		static u8 _[8];
@@ -597,6 +659,7 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
 		ent->xaddr = 0;
 		ent->pte_lookup = pte_lookup[1][3];
 		ent->ppte = _;
+		*ppde = _;
 		return true;
 	}
 
@@ -605,52 +668,57 @@ static bool IRAM_ATTR tlb_refill(CPUI386 *cpu, struct tlb_entry *ent, uword lpgn
 	uword j = lpgno & 1023;
 
 	u8 *mem = (u8 *) cpu->phys_mem;
+	if (unlikely(base_addr > cpu->phys_mem_last))
+		return false;
 	uword pde = pload32(cpu, base_addr + i * 4);
 	if (!(pde & 1))
 		return false;
-	mem[base_addr + i * 4] |= 1 << 5; // accessed
 
 	uword base_addr2 = pde & ~0xfff;
+	if (unlikely(base_addr2 > cpu->phys_mem_last))
+		return false;
 	uword pte = pload32(cpu, base_addr2 + j * 4);
 	if (!(pte & 1))
 		return false;
-
-	mem[base_addr2 + j * 4] |= 1 << 5; // accessed
-//	mem[base_addr2 + j * 4] |= 1 << 6; // dirty
 
 	ent->lpgno = lpgno;
 	ent->xaddr = (pte & ~0xfff) ^ (lpgno << 12);
 	pte = pte & ((pde & 7) | 0xfffffff8);
 	ent->pte_lookup = pte_lookup[!!(cpu->cr0 & CR0_WP)][(pte >> 1) & 3];
 	ent->ppte = &(mem[base_addr2 + j * 4]);
+	*ppde = &(mem[base_addr + i * 4]);
 	return true;
+}
+
+static inline bool in_iomem(uword addr)
+{
+	return (addr >= 0xa0000 && addr < 0xc0000) || addr >= 0xe0000000;
+}
+
+static noinline bool page_fault(CPUI386 *cpu, uword laddr, int rwm, int cpl, uword present)
+{
+	const uword i = (laddr >> 12) % HOT_PAGES;
+	cpu->hot[i].tag[0] = cpu->hot[i].tag[1] = HOT_NONE(i);
+	cpu->cr2 = laddr;
+	THROW(EX_PF, present | (rwm & 2) | (cpl == 3 ? 4 : 0));
 }
 
 static bool IRAM_ATTR translate_lpgno(CPUI386 *cpu, int rwm, uword lpgno, uword laddr, int cpl, uword *paddr)
 {
 	struct tlb_entry *ent = &(cpu->tlb.tab[lpgno % tlb_size]);
+	u8 *pde = NULL;
 	if (ent->lpgno != lpgno) {
-		if (!tlb_refill(cpu, ent, lpgno)) {
-			cpu->cr2 = laddr;
-			cpu->excno = EX_PF;
-			cpu->excerr = 0;
-			if (rwm & 2)
-				cpu->excerr |= 2;
-			if (cpl == 3)
-				cpu->excerr |= 4;
-			return false;
+		if (!tlb_refill(cpu, ent, lpgno, &pde)) {
+			return page_fault(cpu, laddr, rwm, cpl, 0);
 		}
 	}
 	if (ent->pte_lookup[cpl == 3][rwm > 1]) {
-		cpu->cr2 = laddr;
-		cpu->excno = EX_PF;
-		cpu->excerr = 1;
-		if (rwm & 2)
-			cpu->excerr |= 2;
-		if (cpl == 3)
-			cpu->excerr |= 4;
 		ent->lpgno = -1;
-		return false;
+		return page_fault(cpu, laddr, rwm, cpl, 1);
+	}
+	if (pde) {
+		*pde |= 1 << 5; /* accessed */
+		*(ent->ppte) |= 1 << 5;
 	}
 	*paddr = ent->xaddr ^ laddr;
 	if (rwm & 2) {
@@ -658,12 +726,35 @@ static bool IRAM_ATTR translate_lpgno(CPUI386 *cpu, int rwm, uword lpgno, uword 
 //		pstore8(cpu, ent->ppte,
 //			pload8(cpu, ent->ppte) | (1 << 6)); // dirty
 	}
+	const uword page = laddr & ~(uword)0xfff, at = *paddr & ~(uword)0xfff;
+	if (at < cpu->phys_mem_last && !in_iomem(at)) {
+		struct hot_page *hot = &cpu->hot[lpgno % HOT_PAGES];
+		hot->tag[0] = HOT_TAG(page, cpl);
+		hot->tag[1] = rwm & 2 ? HOT_TAG(page, cpl) : HOT_NONE(lpgno % HOT_PAGES);
+		hot->host = (uintptr_t)cpu->phys_mem + at - page;
+	}
 	return true;
+}
+
+/* letni-pc: laddr's host address by the pages used lately, or 0 */
+static inline __attribute__((always_inline)) uintptr_t hot_host(const CPUI386 *cpu, uword laddr, int rwm, int size, int cpl)
+{
+	const struct hot_page *hot = &cpu->hot[(laddr >> 12) % HOT_PAGES];
+	if (likely((laddr ^ HOT_TAG(hot->tag[rwm >> 1], cpl)) <= 0x1000 - (uword)size)) {
+		return hot->host + laddr;
+	}
+	return 0;
 }
 
 static bool IRAM_ATTR translate_laddr(CPUI386 *cpu, OptAddr *res, int rwm, uword laddr, int size, int cpl)
 {
 	if (cpu->cr0 & CR0_PG) {
+		const uintptr_t host = hot_host(cpu, laddr, rwm, size, cpl);
+		if (host) {
+			res->res = ADDR_OK1;
+			res->addr1 = (uword)(host - (uintptr_t)cpu->phys_mem);
+			return true;
+		}
 		uword lpgno = laddr >> 12;
 		uword paddr;
 		TRY(translate_lpgno(cpu, rwm, lpgno, laddr, cpl, &paddr));
@@ -728,6 +819,9 @@ static noinline bool translate_slow(CPUI386 *cpu, OptAddr *res, int rwm, int seg
 	uword laddr = cpu->seg[seg].base + addr;
 
 	TRYL(segcheck(cpu, rwm, seg, addr, size));
+	if (cpu->deny[seg] & rwm) {
+		THROW(EX_GP, 0);
+	}
 
 	return translate_laddr(cpu, res, rwm, laddr, size, cpl);
 }
@@ -740,7 +834,8 @@ static inline bool IRAM_ATTR translate_fast(CPUI386 *cpu, OptAddr *res, int rwm,
 {
 	assert(seg != -1);
 	uword limit = cpu->seg[seg].limit;
-	if (unlikely(addr > limit || limit - addr < (uword)(size - 1) || limit == 0 || (cpu->cr0 & CR0_PG))) {
+	if (unlikely(addr > limit || limit - addr < (uword)(size - 1) || limit == 0 || (cpu->cr0 & CR0_PG) ||
+		     (cpu->deny[seg] & rwm))) {
 		return translate_slow(cpu, res, rwm, seg, addr, size, cpl);
 	}
 	res->res = ADDR_OK1;
@@ -762,35 +857,15 @@ static bool IRAM_ATTR translate8r(CPUI386 *cpu, OptAddr *res, int seg, uword add
 
 	TRYL(segcheck(cpu, 1, seg, addr, 1));
 
+	res->res = ADDR_OK1;
+	res->addr1 = laddr;
 	if (cpu->cr0 & CR0_PG) {
-		uword lpgno = laddr >> 12;
-		struct tlb_entry *ent = &(cpu->tlb.tab[lpgno % tlb_size]);
-		if (ent->lpgno != lpgno) {
-			if (!tlb_refill(cpu, ent, lpgno)) {
-				cpu->cr2 = laddr;
-				cpu->excno = EX_PF;
-				cpu->excerr = 0;
-				if (cpu->cpl == 3)
-					cpu->excerr |= 4;
-				return false;
-			}
+		const uintptr_t host = hot_host(cpu, laddr, 1, 1, cpu->cpl);
+		if (!host) {
+			return translate_lpgno(cpu, 1, laddr >> 12, laddr, cpu->cpl, &res->addr1);
 		}
-		if (ent->pte_lookup[cpu->cpl == 3][0]) {
-			cpu->cr2 = laddr;
-			cpu->excno = EX_PF;
-			cpu->excerr = 1;
-			if (cpu->cpl == 3)
-				cpu->excerr |= 4;
-			ent->lpgno = -1;
-			return false;
-		}
-		res->res = ADDR_OK1;
-		res->addr1 = ent->xaddr ^ laddr;
-	} else {
-		res->res = ADDR_OK1;
-		res->addr1 = laddr;
+		res->addr1 = (uword)(host - (uintptr_t)cpu->phys_mem);
 	}
-
 	return true;
 }
 
@@ -809,11 +884,6 @@ static inline bool translate32(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uwo
 	return translate(cpu, res, rwm, seg, addr, 4, cpu->cpl);
 }
 
-static inline bool in_iomem(uword addr)
-{
-	return (addr >= 0xa0000 && addr < 0xc0000) || addr >= 0xe0000000;
-}
-
 static u8 IRAM_ATTR load8(CPUI386 *cpu, OptAddr *res)
 {
 	uword addr = res->addr1;
@@ -823,6 +893,43 @@ static u8 IRAM_ATTR load8(CPUI386 *cpu, OptAddr *res)
 		return 0;
 	}
 	return pload8(cpu, addr);
+}
+
+/* letni-pc: the part of a segment that a plain load or store reaches, after a
+ * change of the segment or of paging. None (len 0: translate and load8 and its
+ * like do it all) with paging on, for an expand-down or tiny segment, or one
+ * that begins in the video memory; and only up to that if it begins below. */
+static void seg_fast(CPUI386 *cpu, int seg)
+{
+	const uword base = cpu->seg[seg].base, limit = cpu->seg[seg].limit;
+	uword end = cpu->phys_mem_last < 0xdfffffff ? cpu->phys_mem_last + 1 : 0xe0000000;
+	if (base < 0xa0000 && end > 0xa0000) {
+		end = 0xa0000;
+	}
+	uword len = 0;
+	u8 deny = 0;
+	const uword type = cpu->seg[seg].flags;
+	if ((cpu->cr0 & 1) && !(cpu->flags & VM) && (type & 0x10)) {
+		deny = type & 8 ? (type & 2 ? 2 : 3) : (type & 2 ? 0 : 2);
+	}
+	cpu->deny[seg] = deny;
+	if (!deny && !(cpu->cr0 & CR0_PG) && (cpu->seg[seg].flags & 0xc) != 0x4 && limit > 2 && !in_iomem(base) &&
+	    base < end && end - base > 3) {
+		len = end - base - 3;
+		if (len > limit - 2) {
+			len = limit - 2;
+		}
+	}
+	cpu->paged[seg] = !deny && (cpu->cr0 & CR0_PG) && (type & 0xc) != 0x4 && limit > 2 ? limit - 2 : 0;
+	cpu->fast[seg].len = len;
+	cpu->fast[seg].host = (uintptr_t)cpu->phys_mem + base;
+}
+
+static void seg_fast_all(CPUI386 *cpu)
+{
+	for (int i = SEG_ES; i <= SEG_GS; i++) {
+		seg_fast(cpu, i);
+	}
 }
 
 static u16 IRAM_ATTR load16(CPUI386 *cpu, OptAddr *res)
@@ -851,12 +958,12 @@ static u32 IRAM_ATTR load32(CPUI386 *cpu, OptAddr *res)
 		switch(res->addr1 & 0xf) {
 		case 0xf:
 			return pload8(cpu, res->addr1) | (pload16(cpu, res->addr2) << 8) |
-				(pload8(cpu, res->addr2 + 2) << 24);
+				((u32)pload8(cpu, res->addr2 + 2) << 24);
 		case 0xe:
 			return pload16(cpu, res->addr1) | (pload16(cpu, res->addr2) << 16);
 		case 0xd:
 			return pload8(cpu, res->addr1) | (pload16(cpu, res->addr1 + 1) << 8) |
-				(pload8(cpu, res->addr2) << 24);
+				((u32)pload8(cpu, res->addr2) << 24);
 		}
 	}
 	assert(false);
@@ -924,7 +1031,7 @@ static void IRAM_ATTR store32(CPUI386 *cpu, OptAddr *res, u32 val)
 }
 
 #define LOADSTORE(BIT) \
-bool cpu_load ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT *res) \
+noinline bool cpu_load ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT *res) \
 { \
 	OptAddr o; \
 	TRY(translate ## BIT(cpu, &o, 1, seg, addr)); \
@@ -932,7 +1039,7 @@ bool cpu_load ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT *res) \
 	return true; \
 } \
 \
-bool cpu_store ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT val) \
+noinline bool cpu_store ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT val) \
 { \
 	OptAddr o; \
 	TRY(translate ## BIT(cpu, &o, 2, seg, addr)); \
@@ -943,6 +1050,96 @@ bool cpu_store ## BIT(CPUI386 *cpu, int seg, uword addr, u ## BIT val) \
 LOADSTORE(8)
 LOADSTORE(16)
 LOADSTORE(32)
+
+/* letni-pc: a memory operand in one step (UPSTREAM.md). host_at gives its host
+ * address if it is plain RAM; else 1, with res for load8 and its like; 0: a
+ * fault. hload and hstore take that and res. */
+#define HOST_HOW(rwm, seg, size) ((uword)(seg) | (uword)(rwm) << 4 | (uword)(size) << 8) /* in one register */
+static noinline uintptr_t IRAM_ATTR host_translate(CPUI386 *cpu, OptAddr *res, uword addr, uword how)
+{
+	return translate(cpu, res, how >> 4 & 15, how & 15, addr, how >> 8, cpu->cpl);
+}
+
+static noinline uintptr_t IRAM_ATTR host_paged(CPUI386 *cpu, OptAddr *res, uword addr, uword how)
+{
+	const int seg = how & 15, rwm = how >> 4 & 15, size = how >> 8;
+	if (likely(addr < cpu->paged[seg])) {
+		const uintptr_t host = hot_host(cpu, cpu->seg[seg].base + addr, rwm, size, cpu->cpl);
+		if (likely(host)) {
+			return host;
+		}
+	}
+	return host_translate(cpu, res, addr, how);
+}
+
+static inline __attribute__((always_inline)) uintptr_t host_at(CPUI386 *cpu, OptAddr *res, int rwm, int seg,
+							       uword addr, int size)
+{
+	if (likely(addr < cpu->fast[seg].len)) {
+		return cpu->fast[seg].host + addr;
+	}
+	return host_paged(cpu, res, addr, HOST_HOW(rwm, seg, size));
+}
+
+#define HOST_ACCESS(BIT) \
+struct host ## BIT { u ## BIT v; } __attribute__((packed, may_alias)); \
+static inline __attribute__((always_inline)) u ## BIT hload ## BIT(CPUI386 *cpu, uintptr_t host, OptAddr *res) \
+{ \
+	return likely(host > 1) ? ((const struct host ## BIT *)host)->v : load ## BIT(cpu, res); \
+} \
+static inline __attribute__((always_inline)) void hstore ## BIT(CPUI386 *cpu, uintptr_t host, OptAddr *res, u ## BIT v) \
+{ \
+	if (likely(host > 1)) { \
+		((struct host ## BIT *)host)->v = v; \
+	} else { \
+		store ## BIT(cpu, res, v); \
+	} \
+} \
+static noinline bool IRAM_ATTR stack_load_paged ## BIT(CPUI386 *cpu, uword addr, u ## BIT *val) \
+{ \
+	OptAddr o; \
+	const uintptr_t host = host_paged(cpu, &o, addr, HOST_HOW(1, SEG_SS, BIT / 8)); \
+	TRY(host); \
+	*val = hload ## BIT(cpu, host, &o); \
+	return true; \
+} \
+static noinline bool IRAM_ATTR stack_store_paged ## BIT(CPUI386 *cpu, uword addr, u ## BIT val) \
+{ \
+	OptAddr o; \
+	const uintptr_t host = host_paged(cpu, &o, addr, HOST_HOW(2, SEG_SS, BIT / 8)); \
+	TRY(host); \
+	hstore ## BIT(cpu, host, &o, val); \
+	return true; \
+} \
+/* The stack: offset addr of SS, already wrapped. */ \
+static inline __attribute__((always_inline)) bool stack_load ## BIT(CPUI386 *cpu, uword addr, u ## BIT *val) \
+{ \
+	if (likely(addr < cpu->fast[SEG_SS].len)) { \
+		*val = ((const struct host ## BIT *)(cpu->fast[SEG_SS].host + addr))->v; \
+		return true; \
+	} \
+	u ## BIT v; \
+	TRY(stack_load_paged ## BIT(cpu, addr, &v)); \
+	*val = v; \
+	return true; \
+} \
+static inline __attribute__((always_inline)) bool stack_store ## BIT(CPUI386 *cpu, uword addr, u ## BIT val) \
+{ \
+	if (likely(addr < cpu->fast[SEG_SS].len)) { \
+		((struct host ## BIT *)(cpu->fast[SEG_SS].host + addr))->v = val; \
+		return true; \
+	} \
+	return stack_store_paged ## BIT(cpu, addr, val); \
+}
+HOST_ACCESS(8)
+HOST_ACCESS(16)
+HOST_ACCESS(32)
+#define hl8(addr) hload8(cpu, host, addr)
+#define hs8(addr, v) hstore8(cpu, host, addr, v)
+#define hl16(addr) hload16(cpu, host, addr)
+#define hs16(addr, v) hstore16(cpu, host, addr, v)
+#define hl32(addr) hload32(cpu, host, addr)
+#define hs32(addr, v) hstore32(cpu, host, addr, v)
 
 static bool IRAM_ATTR peek8(CPUI386 *cpu, u8 *val)
 {
@@ -970,16 +1167,6 @@ static bool IRAM_ATTR peek8(CPUI386 *cpu, u8 *val)
 	return true;
 }
 
-static bool IRAM_ATTR peek8a(CPUI386 *cpu, u8 *val)
-{
-	if (likely(cpu->ifetch.paddr)) {
-		*val = pload8(cpu, cpu->ifetch.paddr);
-		return true;
-	}
-	TRY(peek8(cpu, val));
-	return true;
-}
-
 static noinline bool IRAM_ATTR fetch8_slow(CPUI386 *cpu, u8 *val)
 {
 	TRY(peek8(cpu, val));
@@ -990,18 +1177,33 @@ static noinline bool IRAM_ATTR fetch8_slow(CPUI386 *cpu, u8 *val)
 /* letni-pc: the fast path inline at its 267 sites, the rest called. On the
  * board (2026-12-22) inline was ~20% faster than called, for 13.6 KB of
  * SRAM: the M33 fetches code from SRAM with no cache, so calls and taken
- * branches are dear (UPSTREAM.md). */
-static inline __attribute__((always_inline)) bool fetch8(CPUI386 *cpu, u8 *val)
+ * branches are dear (UPSTREAM.md). Only the slow path takes an address, of
+ * its own variable: *val can stay in a register. */
+static inline __attribute__((always_inline)) bool peek8a(CPUI386 *cpu, u8 *val)
 {
-	uword pa = cpu->ifetch.paddr; /* once: *val could alias cpu */
-	if (likely(pa)) {
-		u8 v = pload8(cpu, pa);
-		cpu->ifetch.paddr = pa + 1;
-		cpu->next_ip++;
-		*val = v;
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos)) {
+		*val = *(const u8 *)pos;
 		return true;
 	}
-	return fetch8_slow(cpu, val);
+	u8 v;
+	TRY(peek8(cpu, &v));
+	*val = v;
+	return true;
+}
+
+static inline __attribute__((always_inline)) bool fetch8(CPUI386 *cpu, u8 *val)
+{
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos)) {
+		cpu->ifetch.pos = pos + 1;
+		*val = *(const u8 *)pos;
+		return true;
+	}
+	u8 v;
+	TRY(fetch8_slow(cpu, &v));
+	*val = v;
+	return true;
 }
 
 /* letni-pc: LOCK on anything but a read-modify-write of memory raises #UD,
@@ -1011,8 +1213,8 @@ static inline __attribute__((always_inline)) bool fetch8(CPUI386 *cpu, u8 *val)
  * then takes the same fault. */
 static bool lock_allowed(CPUI386 *cpu)
 {
-	uword ip = cpu->next_ip;
-	uword pa = cpu->ifetch.paddr;
+	const uword ip = cpu->next_ip;
+	const uintptr_t pos = cpu->ifetch.pos;
 	bool ok = true;
 	u8 op, op2 = 0, modrm = 0;
 	do {
@@ -1041,32 +1243,50 @@ static bool lock_allowed(CPUI386 *cpu)
 	ok = ok && (modrm >> 6) != 3;
 out:
 	cpu->next_ip = ip;
-	cpu->ifetch.paddr = pa;
+	cpu->ifetch.pos = pos;
 	return ok;
 }
 
-static bool IRAM_ATTR fetch8pf(CPUI386 *cpu, u8 *val)
+/* letni-pc: an instruction's first byte, when the last one did not end in the
+ * same page (or near its end: an instruction's 15 bytes and the two try_jcc8
+ * looks at must fit), or something moved the fetch elsewhere. */
+static noinline bool IRAM_ATTR fetch_first_slow(CPUI386 *cpu, u8 *val)
 {
+	ip_sync(cpu);
+	cpu->ip = cpu->next_ip;
 	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
 	if (likely((laddr ^ cpu->ifetch.laddr) < 4096 - 16)) {
-		uword paddr = cpu->ifetch.xaddr ^ laddr;
-		*val = pload8(cpu, paddr);
-		cpu->ifetch.paddr = paddr + 1;
-		cpu->next_ip++;
+		const uintptr_t pos = (uintptr_t)cpu->phys_mem + (cpu->ifetch.xaddr ^ laddr);
+		cpu->ifetch.page = pos - (laddr & 4095);
+		cpu->ifetch.pos0 = pos - cpu->next_ip;
+		cpu->ifetch.pos = pos + 1;
+		*val = *(const u8 *)pos;
 		return true;
 	}
-	cpu->ifetch.paddr = 0;
-	TRY(peek8(cpu, val));
-	cpu->next_ip++;
+	return fetch8_slow(cpu, val);
+}
+
+static inline __attribute__((always_inline)) bool fetch_first(CPUI386 *cpu, u8 *val)
+{
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos - cpu->ifetch.page < 4096 - 16)) {
+		cpu->ip = (uword)(pos - cpu->ifetch.pos0);
+		cpu->ifetch.pos = pos + 1;
+		*val = *(const u8 *)pos;
+		return true;
+	}
+	u8 v;
+	TRY(fetch_first_slow(cpu, &v));
+	*val = v;
 	return true;
 }
 
 static bool IRAM_ATTR fetch16(CPUI386 *cpu, u16 *val)
 {
-	if (likely(cpu->ifetch.paddr)) {
-		*val = pload16(cpu, cpu->ifetch.paddr);
-		cpu->ifetch.paddr += 2;
-		cpu->next_ip += 2;
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos)) {
+		cpu->ifetch.pos = pos + 2;
+		*val = pload16(cpu, (uword)(pos - (uintptr_t)cpu->phys_mem));
 		return true;
 	}
 	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
@@ -1083,10 +1303,10 @@ static bool IRAM_ATTR fetch16(CPUI386 *cpu, u16 *val)
 
 static bool IRAM_ATTR fetch32(CPUI386 *cpu, u32 *val)
 {
-	if (likely(cpu->ifetch.paddr)) {
-		*val = pload32(cpu, cpu->ifetch.paddr);
-		cpu->ifetch.paddr += 4;
-		cpu->next_ip += 4;
+	const uintptr_t pos = cpu->ifetch.pos;
+	if (likely(pos)) {
+		cpu->ifetch.pos = pos + 4;
+		*val = pload32(cpu, (uword)(pos - (uintptr_t)cpu->phys_mem));
 		return true;
 	}
 	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
@@ -1190,8 +1410,9 @@ static bool IRAM_ATTR modsib(CPUI386 *cpu, int adsz16, int mod, int rm, uword *a
 
 /* letni-pc: a memory operand's address decoded and translated in one call,
  * for the common operand forms: one call from cpu_exec1 instead of two,
- * and no address or segment passed back through memory (UPSTREAM.md). */
-static noinline bool IRAM_ATTR ea_translate(CPUI386 *cpu, OptAddr *res, int adsz16, int mod, int rm, int seg, int rwm, int size)
+ * and no address or segment passed back through memory (UPSTREAM.md).
+ * Returns what host_at does. */
+static noinline uintptr_t IRAM_ATTR ea_host(CPUI386 *cpu, OptAddr *res, int adsz16, int mod, int rm, int seg, int rwm, int size)
 {
 	uword addr;
 	if (adsz16) {
@@ -1199,7 +1420,7 @@ static noinline bool IRAM_ATTR ea_translate(CPUI386 *cpu, OptAddr *res, int adsz
 	} else {
 		TRY(modsib32(cpu, mod, rm, &addr, &seg));
 	}
-	return translate_fast(cpu, res, rwm, seg, addr, size, cpu->cpl);
+	return host_at(cpu, res, rwm, seg, addr, size);
 }
 
 static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
@@ -1232,6 +1453,9 @@ static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
 
 static bool set_seg(CPUI386 *cpu, int seg, int sel)
 {
+	if (seg == SEG_CS) {
+		ip_sync(cpu); /* letni-pc: its base changes */
+	}
 	sel = sel & 0xffff;
 	if (!(cpu->cr0 & 1) || (cpu->flags & VM)) {
 		cpu->seg[seg].sel = sel;
@@ -1250,13 +1474,18 @@ static bool set_seg(CPUI386 *cpu, int seg, int sel)
 		if (seg == SEG_SS) {
 			cpu->sp_mask = 0xffff;
 		}
+		if (seg <= SEG_GS) {
+			seg_fast(cpu, seg);
+		}
 		return true;
 	}
 
-	uword w1, w2;
-	TRY(read_desc(cpu, sel, &w1, &w2));
+	uword w1 = 0, w2 = 0;
+	if (sel & ~0x3) { /* letni-pc: a null one is not entry 0 of the GDT (UPSTREAM.md) */
+		TRY(read_desc(cpu, sel, &w1, &w2));
+	}
 
-	// TODO: various permission checks
+	// the privilege checks: load_seg's and stack_ok's
 	bool s = (w2 >> 12) & 1;
 	bool p = (w2 >> 15) & 1;
 	if (sel & ~0x3) {
@@ -1277,6 +1506,9 @@ static bool set_seg(CPUI386 *cpu, int seg, int sel)
 	if (w2 & 0x00800000)
 		cpu->seg[seg].limit = (cpu->seg[seg].limit << 12) | 0xfff;
 	cpu->seg[seg].flags = (w2 >> 8) & 0xffff; // (w2 >> 20) & 0xf;
+	if (seg <= SEG_GS) {
+		seg_fast(cpu, seg);
+	}
 	if (seg == SEG_CS) {
 //		if ((sel & 3) != cpu->cpl)
 //			dolog("set_seg: PVL %d => %d\n", cpu->cpl, sel & 3);
@@ -1295,6 +1527,44 @@ static bool set_seg(CPUI386 *cpu, int seg, int sel)
 	return true;
 }
 
+/* letni-pc: a selector for SS at privilege level pl: writable data of that
+ * level, present; else ex, or #SS if it is only not present (UPSTREAM.md) */
+static noinline bool stack_ok(CPUI386 *cpu, int sel, int pl, int ex)
+{
+	const uword err = (uword)sel & 0xfffc;
+	uword w2;
+	if (!err) THROW(ex, 0);
+	if (!read_desc(cpu, sel, NULL, &w2)) {
+		if (cpu->excno == EX_GP) cpu->excno = ex;
+		return false;
+	}
+	if ((sel & 3) != pl || (int)(w2 >> 13 & 3) != pl || (w2 >> 8 & 0x1a) != 0x12) THROW(ex, err);
+	if (!(w2 & 0x8000)) THROW(EX_SS, err);
+	return true;
+}
+
+/* letni-pc: a segment register loaded by an instruction, with the checks
+ * the 386 makes (upstream makes few; UPSTREAM.md). CS is not loaded so. */
+static noinline bool IRAM_ATTR load_seg(CPUI386 *cpu, int seg, int sel)
+{
+	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) {
+		if (seg == SEG_SS) {
+			TRY(stack_ok(cpu, sel, cpu->cpl, EX_GP));
+		} else if (sel & 0xfffc) {
+			const uword err = (uword)sel & 0xfffc;
+			uword w2;
+			TRY(read_desc(cpu, sel, NULL, &w2));
+			const uword type = w2 >> 8 & 0x1f;
+			const int dpl = w2 >> 13 & 3;
+			/* data, or code that can be read; conforming code at any level */
+			if (!(type & 0x10) || (type & 0x0a) == 0x08) THROW(EX_GP, err);
+			if ((type & 0x0c) != 0x0c && (dpl < cpu->cpl || dpl < (sel & 3))) THROW(EX_GP, err);
+			if (!(w2 & 0x8000)) THROW(EX_NP, err);
+		}
+	}
+	return set_seg(cpu, seg, sel);
+}
+
 static inline void clear_segs(CPUI386 *cpu)
 {
 	int segs[] = { SEG_DS, SEG_ES, SEG_FS, SEG_GS };
@@ -1309,6 +1579,7 @@ static inline void clear_segs(CPUI386 *cpu)
 				cpu->seg[segs[i]].base = 0;
 				cpu->seg[segs[i]].limit = 0;
 				cpu->seg[segs[i]].flags = 0;
+				seg_fast(cpu, segs[i]);
 			}
 		}
 	}
@@ -1326,8 +1597,9 @@ static inline void clear_segs(CPUI386 *cpu)
 	if (mod == 3) { \
 		INST ## SUFFIX(rm, lreg ## BIT, sreg ## BIT) \
 	} else { \
-		TRY(ea_translate(cpu, &meml, adsz16, mod, rm, curr_seg, rwm, BIT / 8)); \
-		INST ## SUFFIX(&meml, laddr ## BIT, saddr ## BIT) \
+		const uintptr_t host = ea_host(cpu, &meml, adsz16, mod, rm, curr_seg, rwm, BIT / 8); \
+		TRY(host); \
+		INST ## SUFFIX(&meml, hl ## BIT, hs ## BIT) \
 	}
 
 #define Eb(...) E_helper(8, , __VA_ARGS__)
@@ -1342,15 +1614,17 @@ static inline void clear_segs(CPUI386 *cpu)
 	if (mod == 3) { \
 		INST ## SUFFIX(rm, reg, lreg ## BIT, sreg ## BIT, lreg ## BIT, sreg ## BIT) \
 	} else { \
+		uintptr_t host; \
 		if (BT) { /* letni-pc: signed, and wrapped as a 16-bit address (UPSTREAM.md) */ \
 			TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
 			addr += (uword)(((s ## BIT)lreg ## BIT(reg) >> (BIT == 16 ? 4 : 5)) * (BIT / 8)); \
 			if (adsz16) addr &= 0xffff; \
-			TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+			host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
 		} else { \
-			TRY(ea_translate(cpu, &meml, adsz16, mod, rm, curr_seg, rwm, BIT / 8)); \
+			host = ea_host(cpu, &meml, adsz16, mod, rm, curr_seg, rwm, BIT / 8); \
 		} \
-		INST ## SUFFIX(&meml, reg, laddr ## BIT, saddr ## BIT, lreg ## BIT, sreg ## BIT) \
+		TRY(host); \
+		INST ## SUFFIX(&meml, reg, hl ## BIT, hs ## BIT, lreg ## BIT, sreg ## BIT) \
 	}
 
 #define EbGb(...) EG_helper(false, false, 8, , __VA_ARGS__)
@@ -1403,8 +1677,9 @@ static inline void clear_segs(CPUI386 *cpu)
 	} else { \
 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
 		TRY(fetch ## BIT(cpu, &imm ## BIT)); \
-		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
-		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, saddr ## BIT, limm, 0) \
+		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		TRY(host); \
+		INST ## SUFFIX(&meml, imm ## BIT, hl ## BIT, hs ## BIT, limm, 0) \
 	}
 
 #define EbIb(...) EI_helper(8, , __VA_ARGS__)
@@ -1447,8 +1722,9 @@ static inline void clear_segs(CPUI386 *cpu)
 		TRY(fetch8(cpu, &imm8)); \
 		imm ## BIT = (s ## BIT) ((s8) imm8); \
 		(void)BT; /* letni-pc: an immediate bit offset is masked, never moves the address (UPSTREAM.md) */ \
-		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
-		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, saddr ## BIT, limm, 0) \
+		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		TRY(host); \
+		INST ## SUFFIX(&meml, imm ## BIT, hl ## BIT, hs ## BIT, limm, 0) \
 	}
 
 #define EvIb(...) if (opsz16) { EIb_helper(false, 16, w, __VA_ARGS__) } else { EIb_helper(false, 32, d, __VA_ARGS__) }
@@ -1462,8 +1738,9 @@ static inline void clear_segs(CPUI386 *cpu)
 		INST ## SUFFIX(rm, 1, lreg ## BIT, sreg ## BIT, limm, 0) \
 	} else { \
 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
-		INST ## SUFFIX(&meml, 1, laddr ## BIT, saddr ## BIT, limm, 0) \
+		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		TRY(host); \
+		INST ## SUFFIX(&meml, 1, hl ## BIT, hs ## BIT, limm, 0) \
 	}
 
 #define Eb1(...) E1_helper(8, , __VA_ARGS__)
@@ -1477,8 +1754,9 @@ static inline void clear_segs(CPUI386 *cpu)
 		INST ## SUFFIX(rm, 1, lreg ## BIT, sreg ## BIT, lreg8, sreg8) \
 	} else { \
 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
-		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
-		INST ## SUFFIX(&meml, 1, laddr ## BIT, saddr ## BIT, lreg8, sreg8) \
+		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, BIT / 8); \
+		TRY(host); \
+		INST ## SUFFIX(&meml, 1, hl ## BIT, hs ## BIT, lreg8, sreg8) \
 	}
 
 #define EbCL(...) ECL_helper(8, , __VA_ARGS__)
@@ -1619,8 +1897,9 @@ static inline void clear_segs(CPUI386 *cpu)
 		TRY(fetch32(cpu, &addr)); \
 	} \
 	if (curr_seg == -1) curr_seg = SEG_DS; \
-	TRY(translate8(cpu, &meml, rwm, curr_seg, addr)); \
-	INST(0, &meml, lreg8, sreg8, laddr8, saddr8)
+	const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, 1); \
+	TRY(host); \
+	INST(0, &meml, lreg8, sreg8, hl8, hs8)
 
 #define AXOv(rwm, INST) \
 	if (adsz16) { \
@@ -1632,11 +1911,13 @@ static inline void clear_segs(CPUI386 *cpu)
 	} \
 	if (curr_seg == -1) curr_seg = SEG_DS; \
 	if (opsz16) { \
-		TRY(translate16(cpu, &meml, rwm, curr_seg, addr)); \
-		INST ## w(0, &meml, lreg16, sreg16, laddr16, saddr16) \
+		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, 2); \
+	TRY(host); \
+		INST ## w(0, &meml, lreg16, sreg16, hl16, hs16) \
 	} else { \
-		TRY(translate32(cpu, &meml, rwm, curr_seg, addr)); \
-		INST ## d(0, &meml, lreg32, sreg32, laddr32, saddr32) \
+		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, 4); \
+	TRY(host); \
+		INST ## d(0, &meml, lreg32, sreg32, hl32, hs32) \
 	}
 
 #define ObAL(rwm, INST) \
@@ -1648,8 +1929,9 @@ static inline void clear_segs(CPUI386 *cpu)
 		TRY(fetch32(cpu, &addr)); \
 	} \
 	if (curr_seg == -1) curr_seg = SEG_DS; \
-	TRY(translate8(cpu, &meml, rwm, curr_seg, addr)); \
-	INST(&meml, 0, laddr8, saddr8, lreg8, sreg8)
+	const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, 1); \
+	TRY(host); \
+	INST(&meml, 0, hl8, hs8, lreg8, sreg8)
 
 #define OvAX(rwm, INST) \
 	if (adsz16) { \
@@ -1661,11 +1943,13 @@ static inline void clear_segs(CPUI386 *cpu)
 	} \
 	if (curr_seg == -1) curr_seg = SEG_DS; \
 	if (opsz16) { \
-		TRY(translate16(cpu, &meml, rwm, curr_seg, addr)); \
-		INST ## w(&meml, 0, laddr16, saddr16, lreg16, sreg16) \
+		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, 2); \
+	TRY(host); \
+		INST ## w(&meml, 0, hl16, hs16, lreg16, sreg16) \
 	} else { \
-		TRY(translate32(cpu, &meml, rwm, curr_seg, addr)); \
-		INST ## d(&meml, 0, laddr32, saddr32, lreg32, sreg32) \
+		const uintptr_t host = host_at(cpu, &meml, rwm, curr_seg, addr, 4); \
+	TRY(host); \
+		INST ## d(&meml, 0, hl32, hs32, lreg32, sreg32) \
 	}
 
 #define PlusRegv(rwm, INST) \
@@ -1864,8 +2148,9 @@ static bool IRAM_ATTR __GE_helper ## BIT \
 		} else { \
 			TRY(modsib32(cpu, mod, rm, &addr, &curr_seg)); \
 		} \
-		TRY(translate_fast(cpu, &meml, 1, curr_seg, addr, BIT / 8, cpu->cpl)); \
-		*opr = laddr ## BIT(&meml); \
+		const uintptr_t host = host_at(cpu, &meml, 1, curr_seg, addr, BIT / 8); \
+		TRY(host); \
+		*opr = hl ## BIT(&meml); \
 	} \
 	return true; \
 }
@@ -1922,14 +2207,15 @@ GEN___GE_helper(32)
 
 noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 {
-	if (likely(cpu->ifetch.paddr)) {
-		u8 op = pload8(cpu, cpu->ifetch.paddr);
+	const u8 *next = (const u8 *)cpu->ifetch.pos;
+	if (likely(next)) {
+		u8 op = next[0];
 		// catches ~60%
 		if ((op & ~1) == 0x74) {
 			if ((cpu->cc.dst == 0) ^ (op & 1)) {
-				sword d = sext8(pload8(cpu, cpu->ifetch.paddr + 1));
-				cpu->next_ip += d + 2;
-				if (cpu->code16) cpu->next_ip &= 0xffff;
+				sword d = sext8(next[1]);
+				uword ip = get_ip(cpu) + d + 2;
+				set_ip(cpu, cpu->code16 ? ip & 0xffff : ip);
 			}
 		}
 	}
@@ -2408,8 +2694,8 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 #define MOVd(a, b, la, sa, lb, sb) sa(a, lb(b));
 #define MOVSeg(a, b, la, sa, lb, sb) \
 	if (a == SEG_CS) THROW0(EX_UD); \
-	if (a == SEG_SS) stepcount++; \
-	TRY(set_seg(cpu, a, lb(b)));
+	if (a == SEG_SS) MORE_STEPS(1); \
+	TRY(load_seg(cpu, a, lb(b)));
 #define MOVZXdb(a, b, la, sa, lb, sb) sa(a, lb(b));
 #define MOVZXwb(a, b, la, sa, lb, sb) sa(a, lb(b));
 #define MOVZXww(a, b, la, sa, lb, sb) sa(a, lb(b));
@@ -2479,6 +2765,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 			tlb_clear(cpu); \
 		if (cpu->fpu) new_cr0 |= 0x10; \
 		cpu->cr0 = new_cr0; \
+		seg_fast_all(cpu); \
 	} else if (reg == 2) { \
 		cpu->cr2 = lreg32(rm); \
 	} else if (reg == 3) { \
@@ -2487,13 +2774,27 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
 	} else if (reg == 4) { \
 	} else THROW0(EX_UD);
 
+/* letni-pc: a relative jump */
+#define JMP_REL(d) do { \
+		const uword target = get_ip(cpu) + (d); \
+		set_ip(cpu, code16 ? target & 0xffff : target); \
+	} while (0);
+
+/* letni-pc: more instructions to run than cpu_exec1 was asked for (or fewer);
+ * it counted them all as it began */
+#define MORE_STEPS(n) do { \
+		const int more = (n); \
+		cpu->cycle += more; \
+		stepcount += more; \
+	} while (0)
+
 #define INT3() \
-	cpu->ip = cpu->next_ip; \
+	cpu->ip = get_ip(cpu); \
 	THROW0(EX_BP);
 
 #define INTO() \
 	if (get_OF(cpu)) { \
-		cpu->ip = cpu->next_ip; \
+		cpu->ip = get_ip(cpu); \
 		THROW0(EX_OF); \
 	}
 
@@ -2505,11 +2806,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		if(get_IOPL(cpu) < 3) THROW(EX_GP, 0); \
 	} \
 	uword oldip = cpu->ip; \
-	cpu->ip = cpu->next_ip; \
+	cpu->ip = get_ip(cpu); \
 	if (!call_isr(cpu, li(i), false, 0)) { \
 		cpu->ip = oldip; \
-		return false; \
-	}
+		END_RUN(false); \
+	} \
+	cpu->soft_int = true;
 
 #define IRET() \
 	if ((cpu->cr0 & 1) && (!(cpu->flags & VM) || get_IOPL(cpu) < 3)) { \
@@ -2529,12 +2831,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		else cpu->flags = (cpu->flags & 0xffff0000) | laddr16(&meml3); \
 		cpu->flags &= EFLAGS_MASK; \
 		cpu->flags |= 0x2; \
-		if (!set_seg(cpu, SEG_CS, newcs)) { cpu->flags = oldflags; return false; } \
+		if (!set_seg(cpu, SEG_CS, newcs)) { cpu->flags = oldflags; END_RUN(false); } \
 		cpu->cc.mask = 0; \
 		set_sp(sp + 6, sp_mask); \
-		cpu->next_ip = newip; \
+		set_ip(cpu, newip); \
 	} \
-	if (cpu->intr && (cpu->flags & IF)) return true;
+	if ((cpu->intr && (cpu->flags & IF)) || (cpu->flags & TF)) END_RUN(true);
 
 #define RETFARw(i, li, _) \
 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
@@ -2549,7 +2851,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 			int newcs = laddr16(&meml2); \
 			TRY(set_seg(cpu, SEG_CS, newcs)); \
 			set_sp(sp + 4 + li(i), sp_mask); \
-			cpu->next_ip = newip; \
+			set_ip(cpu, newip); \
 		} else { \
 			OptAddr meml1, meml2; \
 			uword sp = lreg32(4); \
@@ -2560,7 +2862,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 			if (newip > 0xffff) THROW(EX_GP, 0); /* letni-pc: CS limit (UPSTREAM.md) */ \
 			TRY(set_seg(cpu, SEG_CS, newcs)); \
 			set_sp(sp + 8 + li(i), sp_mask); \
-			cpu->next_ip = newip; \
+			set_ip(cpu, newip); \
 		} \
 	}
 
@@ -2568,7 +2870,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 
 #define HLT() \
 	if (cpu->cpl != 0) THROW(EX_GP, 0); \
-	cpu->halt = true; return true;
+	cpu->halt = true; END_RUN(true);
 #define NOP()
 
 #define LAHF() \
@@ -2603,7 +2905,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 #define STI() \
 	if (get_IOPL(cpu) < cpu->cpl) THROW(EX_GP, 0); \
 	cpu->flags |= IF; \
-	if (cpu->intr || stepcount < 2) stepcount = 2;
+	if (cpu->intr || stepcount < 2) MORE_STEPS(2 - stepcount);
 
 #define CLD() \
 	cpu->flags &= ~DF;
@@ -2612,48 +2914,39 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	cpu->flags |= DF;
 
 #define PUSHb(a, la, sa) \
-	OptAddr meml1; \
 	uword sp = lreg32(4); \
 	uword val = sext8(la(a)); \
 	if (opsz16) { \
-		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask)); \
+		TRY(stack_store16(cpu, (sp - 2) & sp_mask, val)); \
 		set_sp(sp - 2, sp_mask); \
-		saddr16(&meml1, val); \
 	} else { \
-		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
+		TRY(stack_store32(cpu, (sp - 4) & sp_mask, val)); \
 		set_sp(sp - 4, sp_mask); \
-		saddr32(&meml1, val); \
 	}
 
 #define PUSHw(a, la, sa) \
-	OptAddr meml1; \
 	uword sp = lreg32(4); \
 	uword val = sext16(la(a)); \
-	TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask)); \
-	set_sp(sp - 2, sp_mask); \
-	saddr16(&meml1, val);
+	TRY(stack_store16(cpu, (sp - 2) & sp_mask, val)); \
+	set_sp(sp - 2, sp_mask);
 
 #define PUSHd(a, la, sa) \
-	OptAddr meml1; \
 	uword sp = lreg32(4); \
 	uword val = sext32(la(a)); \
-	TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
-	set_sp(sp - 4, sp_mask); \
-	saddr32(&meml1, val);
+	TRY(stack_store32(cpu, (sp - 4) & sp_mask, val)); \
+	set_sp(sp - 4, sp_mask);
 
 #define POPRegw(a, la, sa) \
-	OptAddr meml1; \
 	uword sp = lreg32(4); \
-	TRY(translate16(cpu, &meml1, 1, SEG_SS, sp & sp_mask)); \
-	u16 src = laddr16(&meml1); \
+	u16 src; \
+	TRY(stack_load16(cpu, sp & sp_mask, &src)); \
 	set_sp(sp + 2, sp_mask); \
 	sa(a, src);
 
 #define POPRegd(a, la, sa) \
-	OptAddr meml1; \
 	uword sp = lreg32(4); \
-	TRY(translate32(cpu, &meml1, 1, SEG_SS, sp & sp_mask)); \
-	u32 src = laddr32(&meml1); \
+	u32 src; \
+	TRY(stack_load32(cpu, sp & sp_mask, &src)); \
 	set_sp(sp + 4, sp_mask); \
 	sa(a, src);
 
@@ -2672,7 +2965,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 		if (!modsib(cpu, adsz16, mod, rm, &addr, &curr_seg) || \
 		    !translate ## BIT(cpu, &meml, 2, curr_seg, addr)) { \
 			set_sp(sp, sp_mask); \
-			return false; \
+			END_RUN(false); \
 		} \
 		saddr ## BIT(&meml, src); \
 	}
@@ -2723,7 +3016,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	cpu->flags &= EFLAGS_MASK; \
 	cpu->flags |= 0x2; \
 	cpu->cc.mask = 0; \
-	if (cpu->intr && (cpu->flags & IF)) return true;
+	if ((cpu->intr && (cpu->flags & IF)) || (cpu->flags & TF)) END_RUN(true);
 
 #define PUSHSeg(seg) \
 	if (opsz16) { \
@@ -2748,16 +3041,18 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
 	if (opsz16) { \
 		uword sp = lreg32(4); \
 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
-		TRY(set_seg(cpu, seg, laddr16(&meml))); \
-		set_sp(sp + 2, sp_mask); \
+		const uword mask = sp_mask; /* the old one, for POP SS */ \
+		TRY(load_seg(cpu, seg, laddr16(&meml))); \
+		set_sp(sp + 2, mask); \
 	} else { \
 		uword sp = lreg32(4); \
 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
-		TRY(set_seg(cpu, seg, laddr16(&meml))); \
-		set_sp(sp + 4, sp_mask); \
+		const uword mask = sp_mask; /* the old one, for POP SS */ \
+		TRY(load_seg(cpu, seg, laddr16(&meml))); \
+		set_sp(sp + 4, mask); \
 	}
 #define POP_ES() POPSeg(SEG_ES)
-#define POP_SS() POPSeg(SEG_SS) stepcount++;
+#define POP_SS() POPSeg(SEG_SS) MORE_STEPS(1);
 #define POP_DS() POPSeg(SEG_DS)
 #define POP_FS() POPSeg(SEG_FS)
 #define POP_GS() POPSeg(SEG_GS)
@@ -3229,39 +3524,39 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 #define JCXZb(i, li, _) \
 	sword d = sext8(li(i)); \
 	if (adsz16) { \
-		if (lreg16(1) == 0) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg16(1) == 0) { JMP_REL(d) } \
 	} else { \
-		if (lreg32(1) == 0) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg32(1) == 0) { JMP_REL(d) } \
 	}
 
 #define LOOPb(i, li, _) \
 	sword d = sext8(li(i)); \
 	if (adsz16) { \
 		sreg16(1, lreg16(1) - 1); \
-		if (lreg16(1)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg16(1)) { JMP_REL(d) } \
 	} else { \
 		sreg32(1, lreg32(1) - 1); \
-		if (lreg32(1)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg32(1)) { JMP_REL(d) } \
 	}
 
 #define LOOPEb(i, li, _) \
 	sword d = sext8(li(i)); \
 	if (adsz16) { \
 		sreg16(1, lreg16(1) - 1); \
-		if (lreg16(1) && get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg16(1) && get_ZF(cpu)) { JMP_REL(d) } \
 	} else { \
 		sreg32(1, lreg32(1) - 1); \
-		if (lreg32(1) && get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg32(1) && get_ZF(cpu)) { JMP_REL(d) } \
 	}
 
 #define LOOPNEb(i, li, _) \
 	sword d = sext8(li(i)); \
 	if (adsz16) { \
 		sreg16(1, lreg16(1) - 1); \
-		if (lreg16(1) && !get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg16(1) && !get_ZF(cpu)) { JMP_REL(d) } \
 	} else { \
 		sreg32(1, lreg32(1) - 1); \
-		if (lreg32(1) && !get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+		if (lreg32(1) && !get_ZF(cpu)) { JMP_REL(d) } \
 	}
 
 #define COND() \
@@ -3287,7 +3582,7 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 
 #define JCC_common(d) \
 	COND() \
-	if (cond) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+	if (cond) { JMP_REL(d) } \
 
 #define SETCCb(a, la, sa) \
 	COND() \
@@ -3311,30 +3606,30 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 
 #define JMPb(i, li, _) \
 	sword d = sext8(li(i)); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	JMP_REL(d)
 
 #define JMPw(i, li, _) \
 	sword d = sext16(li(i)); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	JMP_REL(d)
 
 #define JMPd(i, li, _) \
 	sword d = sext32(li(i)); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	JMP_REL(d)
 
 #define JMPABSw(i, li, _) \
-	cpu->next_ip = li(i);
+	set_ip(cpu, li(i));
 
 #define JMPABSd(i, li, _) \
 	uword nip = li(i); \
 	CHECK_IP(nip); \
-	cpu->next_ip = nip;
+	set_ip(cpu, nip);
 
 #define JMPFAR(addr, seg) \
 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
 		TRY(pmcall(cpu, opsz16, addr, seg, true)); \
 	} else { \
 	TRY(set_seg(cpu, SEG_CS, seg)); \
-	cpu->next_ip = addr; \
+	set_ip(cpu, addr); \
 	}
 
 #define CALLFAR(addr, seg) \
@@ -3348,66 +3643,62 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 		TRY(translate16(cpu, &meml2, 2, SEG_SS, (sp - 4) & sp_mask)); \
 		set_sp(sp - 4, sp_mask); \
 		saddr16(&meml1, cpu->seg[SEG_CS].sel); \
-		saddr16(&meml2, cpu->next_ip); \
+		saddr16(&meml2, get_ip(cpu)); \
 	} else { \
 		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
 		TRY(translate32(cpu, &meml2, 2, SEG_SS, (sp - 8) & sp_mask)); \
 		set_sp(sp - 8, sp_mask); \
 		saddr32(&meml1, cpu->seg[SEG_CS].sel); \
-		saddr32(&meml2, cpu->next_ip); \
+		saddr32(&meml2, get_ip(cpu)); \
 	} \
 	TRY(set_seg(cpu, SEG_CS, seg)); \
-	cpu->next_ip = addr; \
+	set_ip(cpu, addr); \
 	}
 
 #define CALLw(i, li, _) \
 	sword d = sext16(li(i)); \
 	uword sp = lreg32(4); \
-	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
+	TRY(stack_store16(cpu, (sp - 2) & sp_mask, get_ip(cpu))); \
 	set_sp(sp - 2, sp_mask); \
-	saddr16(&meml, cpu->next_ip); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	JMP_REL(d)
 
 #define CALLd(i, li, _) \
 	sword d = sext32(li(i)); \
 	uword sp = lreg32(4); \
-	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
+	TRY(stack_store32(cpu, (sp - 4) & sp_mask, get_ip(cpu))); \
 	set_sp(sp - 4, sp_mask); \
-	saddr32(&meml, cpu->next_ip); \
-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
+	JMP_REL(d)
 
 #define CALLABSw(i, li, _) \
 	uword nip = li(i); \
 	uword sp = lreg32(4); \
-	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
+	TRY(stack_store16(cpu, (sp - 2) & sp_mask, get_ip(cpu))); \
 	set_sp(sp - 2, sp_mask); \
-	saddr16(&meml, cpu->next_ip); \
-	cpu->next_ip = nip;
+	set_ip(cpu, nip);
 
 #define CALLABSd(i, li, _) \
 	uword nip = li(i); \
 	CHECK_IP(nip); \
 	uword sp = lreg32(4); \
-	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
+	TRY(stack_store32(cpu, (sp - 4) & sp_mask, get_ip(cpu))); \
 	set_sp(sp - 4, sp_mask); \
-	saddr32(&meml, cpu->next_ip); \
-	cpu->next_ip = nip;
+	set_ip(cpu, nip);
 
 #define RETw(i, li, _) \
 	if (opsz16) { \
 		uword sp = lreg32(4); \
-		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
-		uword nip = laddr16(&meml); \
+		u16 nip; \
+		TRY(stack_load16(cpu, sp & sp_mask, &nip)); \
 		CHECK_IP(nip); \
 		set_sp(sp + 2 + li(i), sp_mask); \
-		cpu->next_ip = nip; \
+		set_ip(cpu, nip); \
 	} else { \
 		uword sp = lreg32(4); \
-		TRY(translate32(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
-		uword nip = laddr32(&meml); \
+		u32 nip; \
+		TRY(stack_load32(cpu, sp & sp_mask, &nip)); \
 		CHECK_IP(nip); \
 		set_sp(sp + 4 + li(i), sp_mask); \
-		cpu->next_ip = nip; \
+		set_ip(cpu, nip); \
 	}
 
 #define RET() RETw(0, limm, 0)
@@ -3415,6 +3706,14 @@ static uword str_room(CPUI386 *cpu, int seg, uword off, bool a16, int dir)
 /* letni-pc: rewritten as Intel's ENTER (UPSTREAM.md): the nested frames
  * are copied from [BP - n] and the frame pointer pushed last; registers
  * change only once every access has succeeded. */
+/* letni-pc: ENTER faults, with nothing changed, if a write at the stack's new
+ * top would cause a page fault, as the 386's does (UPSTREAM.md) */
+static noinline bool enter_probe(CPUI386 *cpu, uword sp)
+{
+	OptAddr meml;
+	return translate_laddr(cpu, &meml, 2, cpu->seg[SEG_SS].base + sp, 1, cpu->cpl);
+}
+
 static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 			 int level, int allocsz)
 {
@@ -3432,7 +3731,8 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 		TRY(translate32(cpu, &meml1, 2, SEG_SS, sp & sp_mask));
 		saddr32(&meml1, bp);
 	}
-	uword frame = sp & sp_mask;
+	/* letni-pc: all of ESP, a 16-bit stack's top half too (UPSTREAM.md) */
+	const uword frame = (sp & sp_mask) | (lreg32(4) & ~sp_mask);
 
 	for (int i = 1; i < level; i++) {
 		bp = ((bp - sz) & sp_mask) | (bp & ~sp_mask);
@@ -3449,6 +3749,9 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 	}
 
 	sp -= sz;
+	if (cpu->cr0 & CR0_PG) {
+		TRY(enter_probe(cpu, (sp - allocsz) & sp_mask));
+	}
 	if (opsz16) {
 		TRY(translate16(cpu, &meml1, 2, SEG_SS, sp & sp_mask));
 		saddr16(&meml1, frame);
@@ -3467,6 +3770,9 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 	int level = l8(i8) % 32; \
 	if (level == 0) { \
 	uword sp = lreg32(4); \
+	if (cpu->cr0 & CR0_PG) { \
+		TRY(enter_probe(cpu, (sp - (opsz16 ? 2 : 4) - l16(i16)) & sp_mask)); \
+	} \
 	if (opsz16) { \
 		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask)); \
 		set_sp(sp - 2 - l16(i16), sp_mask); \
@@ -3476,7 +3782,7 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
 		set_sp(sp - 4 - l16(i16), sp_mask); \
 		saddr32(&meml1, lreg32(5)); \
-		sreg32(5, (sp - 4) & sp_mask); \
+		sreg32(5, ((sp - 4) & sp_mask) | (sp & ~sp_mask)); \
 	} \
 	} else { \
 		TRY(enter_helper(cpu, opsz16, sp_mask, level, l16(i16))); \
@@ -3485,13 +3791,15 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 #define LEAVE() \
 	uword sp = lreg32(5); \
 	if (opsz16) { \
-		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+		u16 bp; \
+		TRY(stack_load16(cpu, sp & sp_mask, &bp)); \
 		set_sp(sp + 2, sp_mask); \
-		sreg16(5, laddr16(&meml)); \
+		sreg16(5, bp); \
 	} else { \
-		TRY(translate32(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+		u32 bp; \
+		TRY(stack_load32(cpu, sp & sp_mask, &bp)); \
 		set_sp(sp + 4, sp_mask); \
-		sreg32(5, laddr32(&meml)); \
+		sreg32(5, bp); \
 	}
 
 #define SXXX(addr) \
@@ -3530,14 +3838,14 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 
 #define LLDT(a, la, sa) \
 	if (cpu->cpl != 0) THROW(EX_GP, 0); \
-	TRY(set_seg(cpu, SEG_LDT, la(a)));
+	TRY(load_sys(cpu, SEG_LDT, la(a)));
 
 #define SLDT(a, la, sa) \
 	sa(a, cpu->seg[SEG_LDT].sel);
 
 #define LTR(a, la, sa) \
 	if (cpu->cpl != 0) THROW(EX_GP, 0); \
-	TRY(set_seg(cpu, SEG_TR, la(a)));
+	TRY(load_sys(cpu, SEG_TR, la(a)));
 
 #define STR(a, la, sa) \
 	sa(a, cpu->seg[SEG_TR].sel);
@@ -3560,11 +3868,12 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
 	TRY(fetch8(cpu, &modrm));
 
 #define SMSW(addr, laddr, saddr) \
-	saddr(addr, cpu->cr0 & 0xffff);
+	saddr(addr, cpu->cr0); /* letni-pc: a 32-bit register takes all of CR0 (UPSTREAM.md) */
 
 #define LMSW(addr, laddr, saddr) \
 	if (cpu->cpl != 0) THROW(EX_GP, 0); \
-	cpu->cr0 = (cpu->cr0 & ((~0xf) | 1)) | (laddr(addr) & 0xf);
+	cpu->cr0 = (cpu->cr0 & ((~0xf) | 1)) | (laddr(addr) & 0xf); \
+	seg_fast_all(cpu);
 
 noinline static bool __LSEGd_helper(CPUI386 *cpu, int adsz16, int seg, int reg, int curr_seg, uword addr)
 {
@@ -3574,7 +3883,7 @@ noinline static bool __LSEGd_helper(CPUI386 *cpu, int adsz16, int seg, int reg, 
 	TRY(translate16(cpu, &meml2, 1, curr_seg, addr + 4)); \
 	u32 r = load32(cpu, &meml1); \
 	u32 s = load16(cpu, &meml2); \
-	TRY(set_seg(cpu, seg, s)); \
+	TRY(load_seg(cpu, seg, s)); \
 	sreg32(reg, r);
 	return true;
 }
@@ -3587,7 +3896,7 @@ noinline static bool __LSEGw_helper(CPUI386 *cpu, int adsz16, int seg, int reg, 
 	TRY(translate16(cpu, &meml2, 1, curr_seg, addr + 2)); \
 	u32 r = load16(cpu, &meml1); \
 	u32 s = load16(cpu, &meml2); \
-	TRY(set_seg(cpu, seg, s)); \
+	TRY(load_seg(cpu, seg, s)); \
 	sreg16(reg, r);
 	return true;
 }
@@ -3841,6 +4150,11 @@ static bool larsl_helper(CPUI386 *cpu, int sel, uword *ar, uword *sl, int *zf)
 		}
 	} else {
 		int type = (w2 >> 8) & 0xf;
+		int dpl = (w2 >> 13) & 0x3;
+		if (cpu->cpl > dpl || (sel & 0x3) > dpl) { /* letni-pc: here too */
+			*zf = 0;
+			return true;
+		}
 		if (ar) {
 			switch (type) {
 			case 0: case 6: case 7: case 8: case 10:
@@ -3907,8 +4221,8 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
 			return true;
 		}
 	} else {
-		/* code */
-		if (!wr && ((w2 >> 9) & 0x1) == 0) {
+		/* code: never to write (letni-pc) */
+		if (wr || ((w2 >> 9) & 0x1) == 0) {
 			*zf = 0;
 			return true;
 		}
@@ -4144,6 +4458,7 @@ uint64_t cpui386_nticks(void);
 
 static void __sysenter(CPUI386 *cpu, int pl, int cs)
 {
+	ip_sync(cpu);
 	cpu->seg[SEG_CS].sel = (cs & 0xfffc) | pl;
 	cpu->seg[SEG_CS].base = 0;
 	cpu->seg[SEG_CS].limit = 0xffffffff;
@@ -4155,6 +4470,7 @@ static void __sysenter(CPUI386 *cpu, int pl, int cs)
 	cpu->seg[SEG_SS].base = 0;
 	cpu->seg[SEG_SS].limit = 0xffffffff;
 	cpu->seg[SEG_SS].flags = SEG_B_BIT | 0x53 | (pl << 5);
+	seg_fast_all(cpu);
 }
 
 #define SYSENTER() \
@@ -4162,13 +4478,13 @@ static void __sysenter(CPUI386 *cpu, int pl, int cs)
 	cpu->flags &= ~(VM | IF); \
 	__sysenter(cpu, 0, cpu->sysenter.cs); \
 	REGi(4) = cpu->sysenter.esp; \
-	cpu->next_ip = cpu->sysenter.eip;
+	set_ip(cpu, cpu->sysenter.eip);
 
 #define SYSEXIT() \
 	if (!(cpu->cr0 & 1) || (cpu->sysenter.cs & ~0x3) == 0 || cpu->cpl) THROW(EX_GP, 0); \
 	__sysenter(cpu, 3, cpu->sysenter.cs + 16); \
 	REGi(4) = REGi(1); \
-	cpu->next_ip = REGi(2);
+	set_ip(cpu, REGi(2));
 
 #if defined(I386_ENABLE_MMX) || defined(I386_ENABLE_SSE)
 #define SIMD_i386_c
@@ -4178,6 +4494,7 @@ static void __sysenter(CPUI386 *cpu, int pl, int cs)
 
 static bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp);
 static bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret);
+static bool load_sys(CPUI386 *cpu, int seg, int sel);
 noinline static bool __IRETD_real_mode_helper(CPUI386 *cpu);
 
 static bool verbose;
@@ -4214,6 +4531,8 @@ static bool verbose;
 enum { COLD_NEXT = 2 };
 #define COLD_FLAGS(opsz16, adsz16, rep) ((opsz16) | (adsz16) << 1 | (rep) << 2)
 
+/* letni-pc: how a handler ends the run (return here; cpu_exec1 has its own) */
+#define END_RUN(v) return (v)
 static COLD_CODE int cpu_exec_cold(CPUI386 *cpu, int op, int flags, int curr_seg)
 {
 	bool opsz16 = flags & 1;
@@ -4381,7 +4700,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 #else
 #define eswitch(b)
 #define ecase(a)   f ## a
-#define ebreak     continue
+#define ebreak     goto next
 #define edefault   f0xf1
 #define default_ud THROW0(EX_UD)
 #undef CX
@@ -4392,13 +4711,34 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
 	u8 modrm;
 	OptAddr meml;
 	uword addr;
-	for (; stepcount > 0; stepcount--) {
+	if (stepcount <= 0) {
+		return true;
+	}
+	/* letni-pc: all counted here, those not run taken off at the way out:
+	 * the macros' returns go there (UPSTREAM.md) */
+	cpu->cycle += stepcount;
+#undef TRY
+#undef THROW
+#undef THROW0
+#undef END_RUN
+#define TRY(f) if(!(f)) { goto leave_false; }
+#define THROW(ex, err) do { cpu->excno = (ex); cpu->excerr = (err); goto leave_false; } while(0)
+#define THROW0(ex) do { cpu->excno = (ex); goto leave_false; } while(0)
+#define END_RUN(v) do { if (v) goto leave_true; goto leave_false; } while(0)
+/* read where it is used, not for each instruction */
+#define sp_mask cpu->sp_mask
+	goto first;
+next:
+	if (--stepcount == 0) { /* never below: MORE_STEPS leaves 1 or more */
+		return true;
+	}
+first: {
 	bool code16 = cpu->code16;
-	uword sp_mask = cpu->sp_mask;
 
-	cpu->ip = cpu->next_ip;
-	TRY(fetch8pf(cpu, &b1));
-	cpu->cycle++;
+	if (unlikely(!fetch_first(cpu, &b1))) {
+		cpu->cycle -= stepcount;
+		return false;
+	}
 
 #ifndef I386_OPT1
 	if (verbose) {
@@ -4677,101 +5017,266 @@ GRPEND
 		b1_cold = 0x0f00;
 	cold: {
 		int r = cpu_exec_cold(cpu, b1_cold | b1, COLD_FLAGS(opsz16, adsz16, rep), curr_seg);
-		if (r != COLD_NEXT) return r;
-		ebreak;
+		if (r != COLD_NEXT) END_RUN(r);
+		goto next;
 	}
 	}
+	}
+	goto next;
+
+leave_true:
+	cpu->cycle -= stepcount - 1;
+	return true;
+leave_false:
+	cpu->cycle -= stepcount - 1;
+	return false;
+}
+#undef COLD
+#undef sp_mask
+#undef TRY
+#undef THROW
+#undef THROW0
+#undef END_RUN
+#define TRY(f) if(!(f)) { return false; }
+#define THROW(ex, err) do { cpu->excno = (ex); cpu->excerr = (err); return false; } while(0)
+#define THROW0(ex) do { cpu->excno = (ex); return false; } while(0)
+
+/* letni-pc: task switches as the 386 manual has them (upstream's knew 32-bit
+ * TSSs only, checked nothing and shut down on a fault; UPSTREAM.md) */
+static bool sys_get(CPUI386 *cpu, uword laddr, int size, uword *v)
+{
+	OptAddr m;
+	TRY(translate_laddr(cpu, &m, 1, laddr, size, 0));
+	*v = size == 2 ? load16(cpu, &m) : load32(cpu, &m);
+	return true;
+}
+
+static bool sys_put(CPUI386 *cpu, uword laddr, int size, uword v)
+{
+	OptAddr m;
+	TRY(translate_laddr(cpu, &m, 2, laddr, size, 0));
+	if (size == 2) {
+		store16(cpu, &m, (u16)v);
+	} else {
+		store32(cpu, &m, v);
 	}
 	return true;
 }
-#undef COLD
 
-// XXX: incomplete
+static bool tss_busy(CPUI386 *cpu, int sel, bool busy)
+{
+	const uword at = cpu->gdt.base + ((uword)sel & 0xfff8) + 4;
+	uword w2;
+	TRY(sys_get(cpu, at, 4, &w2));
+	return sys_put(cpu, at, 4, busy ? w2 | (1 << 9) : w2 & ~(uword)(1 << 9));
+}
+
+/* A TSS's fields: 16-bit ones have no CR3, FS or GS. */
+#define TSS_IP(b32) ((b32) ? 0x20 : 0x0e)
+#define TSS_FLAGS(b32) ((b32) ? 0x24 : 0x10)
+#define TSS_REG(b32, i) ((b32) ? 0x28 + 4 * (uword)(i) : 0x12 + 2 * (uword)(i))
+#define TSS_SEG(b32, i) ((b32) ? 0x48 + 4 * (uword)(i) : 0x22 + 2 * (uword)(i))
+#define TSS_LDT(b32) ((b32) ? 0x60 : 0x2a)
+
 enum { TS_JMP, TS_CALL, TS_IRET };
 static COLD_CODE bool task_switch(CPUI386 *cpu, int tss, int sw_type)
 {
-	OptAddr meml;
-	int oldtss = cpu->seg[SEG_TR].sel;
-	int tr_type = cpu->seg[SEG_TR].flags & 0xf;
-	assert (tr_type == 9 || tr_type == 11);
+	ip_sync(cpu);
+	tss &= 0xffff;
+	const int bad = sw_type == TS_IRET ? EX_TS : EX_GP;
+	const uword err = (uword)tss & ~0x3;
+	uword w1, w2;
+	if (!err || (tss & 4) || ((uword)tss | 7) > cpu->gdt.limit) THROW(bad, err);
+	TRY(read_desc(cpu, tss, &w1, &w2));
+	/* available, or busy for the one an IRET goes back to */
+	if ((w2 >> 8 & 0x17) != (sw_type == TS_IRET ? 3u : 1u)) THROW(bad, err);
+	if (!(w2 & 0x8000)) THROW(EX_NP, err);
+	const bool new32 = w2 >> 11 & 1;
+	uword limit = (w2 & 0xf0000) | (w1 & 0xffff);
+	if (w2 & 0x00800000) limit = (limit << 12) | 0xfff;
+	if (limit < (new32 ? 0x67u : 0x2bu)) THROW(EX_TS, err);
+	const uword base = (w1 >> 16) | ((w2 & 0xff) << 16) | (w2 & 0xff000000);
 
-	TRY1(translate(cpu, &meml, 2, SEG_TR, 0x20, 4, 0));
-	store32(cpu, &meml, cpu->next_ip);
+	/* the new task, before anything changes */
+	const int size = new32 ? 4 : 2;
+	uword ip, flags, ldt, cr3 = 0, regs[8], segs[6] = {0};
+	TRY(sys_get(cpu, base + TSS_IP(new32), size, &ip));
+	TRY(sys_get(cpu, base + TSS_FLAGS(new32), size, &flags));
+	TRY(sys_get(cpu, base + TSS_LDT(new32), 2, &ldt));
+	for (int i = 0; i < 8; i++) {
+		TRY(sys_get(cpu, base + TSS_REG(new32, i), size, &regs[i]));
+		if (!new32) regs[i] |= 0xffff0000; /* as a 386 */
+	}
+	for (int i = 0; i < (new32 ? 6 : 4); i++) {
+		TRY(sys_get(cpu, base + TSS_SEG(new32, i), 2, &segs[i]));
+	}
+	if (new32) {
+		TRY(sys_get(cpu, base + 0x1c, 4, &cr3));
+	}
 
+	/* the old one */
+	const int oldtss = (int)cpu->seg[SEG_TR].sel;
+	const uword old = cpu->seg[SEG_TR].base;
+	const bool old32 = cpu->seg[SEG_TR].flags & 8;
+	const int oldsize = old32 ? 4 : 2;
 	refresh_flags(cpu);
-	TRY1(translate(cpu, &meml, 2, SEG_TR, 0x24, 4, 0));
-	if (sw_type == TS_IRET)
-		store32(cpu, &meml, cpu->flags & ~NT);
-	else
-		store32(cpu, &meml, cpu->flags);
-
+	cpu->cc.mask = 0;
+	TRY(sys_put(cpu, old + TSS_IP(old32), oldsize, cpu->next_ip));
+	TRY(sys_put(cpu, old + TSS_FLAGS(old32), oldsize, sw_type == TS_IRET ? cpu->flags & ~NT : cpu->flags));
 	for (int i = 0; i < 8; i++) {
-		TRY1(translate(cpu, &meml, 2, SEG_TR, 0x28 + 4 * i, 4, 0));
-		store32(cpu, &meml, REGi(i));
+		TRY(sys_put(cpu, old + TSS_REG(old32, i), oldsize, REGi(i)));
 	}
-
-	for (int i = 0; i < 6; i++) {
-		TRY1(translate(cpu, &meml, 2, SEG_TR, 0x48 + 4 * i, 4, 0));
-		store32(cpu, &meml, cpu->seg[i].sel);
+	for (int i = 0; i < (old32 ? 6 : 4); i++) {
+		TRY(sys_put(cpu, old + TSS_SEG(old32, i), 2, cpu->seg[i].sel));
 	}
-
-	// clear busy bit
-	if (sw_type == TS_JMP || sw_type == TS_IRET) {
-		uword addr = cpu->gdt.base + (cpu->seg[SEG_TR].sel & ~0x7);
-		TRY1(translate_laddr(cpu, &meml, 3, addr + 4, 4, 0));
-		store32(cpu, &meml, load32(cpu, &meml) & ~(1 << 9));
-	}
-
-	TRY1(set_seg(cpu, SEG_TR, tss));
-	int new_tr_type = cpu->seg[SEG_TR].flags & 0xf;
-	assert(new_tr_type == 9 || new_tr_type == 11);
-
-	// set busy bit
-	if (sw_type == TS_JMP || sw_type == TS_CALL) {
-		uword addr = cpu->gdt.base + (tss & ~0x7);
-		TRY1(translate_laddr(cpu, &meml, 3, addr + 4, 4, 0));
-		store32(cpu, &meml, load32(cpu, &meml) | (1 << 9));
-		cpu->seg[SEG_TR].flags |= 2;
-	}
-
-	cpu->cr0 |= 1 << 3; // set TS bit
-
-	TRY1(translate(cpu, &meml, 1, SEG_TR, 0x60, 4, 0));
-	TRY1(set_seg(cpu, SEG_LDT, load32(cpu, &meml)));
-
-	for (int i = 0; i < 8; i++) {
-		TRY1(translate(cpu, &meml, 1, SEG_TR, 0x28 + 4 * i, 4, 0));
-		REGi(i) = load32(cpu, &meml);
-	}
-
-	for (int i = 0; i < 6; i++) {
-		TRY1(translate(cpu, &meml, 1, SEG_TR, 0x48 + 4 * i, 4, 0));
-		TRY1(set_seg(cpu, i, load32(cpu, &meml)));
-	}
-
-	TRY1(translate(cpu, &meml, 1, SEG_TR, 0x20, 4, 0));
-	cpu->next_ip = load32(cpu, &meml);
-
-	TRY1(translate(cpu, &meml, 1, SEG_TR, 0x24, 4, 0));
-	cpu->flags = load32(cpu, &meml);
-	cpu->flags &= EFLAGS_MASK;
-	cpu->flags |= 0x2;
-	cpu->cc.mask = 0;	/* the new task's flags, not the old one's last operation's */
 	if (sw_type == TS_CALL) {
-		TRY1(translate(cpu, &meml, 2, SEG_TR, 0, 4, 0));
-		store32(cpu, &meml, oldtss);
+		TRY(sys_put(cpu, base, 2, (uword)oldtss));
+	} else {
+		TRY(tss_busy(cpu, oldtss, false));
+	}
+	if (sw_type != TS_IRET) {
+		TRY(tss_busy(cpu, tss, true));
+	}
+
+	/* over: from here a fault is the new task's, at its first instruction */
+	cpu->seg[SEG_TR].sel = (uword)tss;
+	cpu->seg[SEG_TR].base = base;
+	cpu->seg[SEG_TR].limit = limit;
+	cpu->seg[SEG_TR].flags = (w2 >> 8 & 0xffff) | 2;
+	cpu->cr0 |= 1 << 3; /* TS */
+	if (new32 && (cpu->cr0 & CR0_PG)) {
+		cpu->cr3 = cr3;
+	}
+	tlb_clear(cpu);
+	cpu->ip = cpu->next_ip = ip;
+	for (int i = 0; i < 8; i++) {
+		REGi(i) = regs[i];
+	}
+	cpu->flags = (flags & EFLAGS_MASK) | 0x2;
+	if (sw_type == TS_CALL) {
 		cpu->flags |= NT;
 	}
-
-	TRY1(translate(cpu, &meml, 1, SEG_TR, 0x1c, 4, 0));
-	cpu->cr3 = load32(cpu, &meml);
-	tlb_clear(cpu);
-
+	const bool vm = cpu->flags & VM;
+	cpu->cpl = vm ? 3 : (int)(segs[SEG_CS] & 3);
+	for (int i = 0; i < 6; i++) { /* the selectors are there even if one faults */
+		cpu->seg[i].sel = segs[i];
+	}
+	cpu->seg[SEG_LDT].sel = ldt;
+	cpu->seg[SEG_LDT].limit = 0;
+	if (ldt & ~3u) {
+		if (ldt & 4) THROW(EX_TS, ldt & ~3u);
+		uword l2;
+		if (!read_desc(cpu, (int)ldt, NULL, &l2)) {
+			if (cpu->excno == EX_GP) cpu->excno = EX_TS;
+			return false;
+		}
+		if ((l2 >> 8 & 0x9f) != 0x82) THROW(EX_TS, ldt & ~3u);
+		TRY(set_seg(cpu, SEG_LDT, (int)ldt));
+	}
+	static const u8 order[6] = {SEG_CS, SEG_SS, SEG_DS, SEG_ES, SEG_FS, SEG_GS};
+	if (!vm) {
+		uword c2;
+		const uword cerr = segs[SEG_CS] & ~3u;
+		if (!cerr) THROW(EX_TS, 0);
+		if (!read_desc(cpu, (int)segs[SEG_CS], NULL, &c2)) {
+			if (cpu->excno == EX_GP) cpu->excno = EX_TS;
+			return false;
+		}
+		const int dpl = c2 >> 13 & 3;
+		if ((c2 >> 8 & 0x18) != 0x18 || (c2 & 0x400 ? dpl > cpu->cpl : dpl != cpu->cpl)) THROW(EX_TS, cerr);
+		if (!(c2 & 0x8000)) THROW(EX_NP, cerr);
+	}
+	for (int i = 0; i < 6; i++) {
+		if (!(i ? load_seg : set_seg)(cpu, order[i], (int)segs[order[i]])) {
+			if (cpu->excno == EX_GP) cpu->excno = EX_TS;
+			return false;
+		}
+	}
 	return true;
+}
+
+/* LTR and LLDT: a selector in the GDT, of the right type and present; LTR
+ * marks the TSS busy. */
+static COLD_CODE bool load_sys(CPUI386 *cpu, int seg, int sel)
+{
+	sel &= 0xffff;
+	const uword err = (uword)sel & ~0x3;
+	uword w2;
+	if (!err) {
+		if (seg == SEG_TR) THROW(EX_GP, 0);
+		cpu->seg[seg].sel = (uword)sel;
+		cpu->seg[seg].limit = 0;
+		return true;
+	}
+	if (sel & 4) THROW(EX_GP, err);
+	TRY(read_desc(cpu, sel, NULL, &w2));
+	if (seg == SEG_LDT ? (w2 >> 8 & 0x1f) != 2 : (w2 >> 8 & 0x17) != 1) THROW(EX_GP, err);
+	if (!(w2 & 0x8000)) THROW(EX_NP, err);
+	TRY(set_seg(cpu, seg, sel));
+	if (seg == SEG_TR) {
+		cpu->seg[seg].flags |= 2;
+		return tss_busy(cpu, sel, true);
+	}
+	return true;
+}
+
+/* letni-pc: n words or dwords onto the stack, as the system's; all or none */
+static COLD_CODE bool push_frame(CPUI386 *cpu, const uword *v, int n, bool w16)
+{
+	const int size = w16 ? 2 : 4;
+	const uword mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
+	const uword sp = lreg32(4);
+	static OptAddr at[35]; /* not on the board's small stack */
+	for (int i = 0; i < n; i++) {
+		TRY(translate(cpu, &at[i], 2, SEG_SS, (sp - (uword)(size * (i + 1))) & mask, size, 0));
+	}
+	for (int i = 0; i < n; i++) {
+		if (w16) {
+			saddr16(&at[i], (u16)v[i]);
+		} else {
+			saddr32(&at[i], v[i]);
+		}
+	}
+	set_sp(sp - (uword)(size * n), mask);
+	return true;
+}
+
+/* letni-pc: the stack of a more privileged level, from the TSS, with n values
+ * on it (and VM off); if anything faults, the old one is back */
+static COLD_CODE bool inner_stack(CPUI386 *cpu, int pl, const uword *v, int n, bool w16)
+{
+	const uword oldsp = REGi(4), oldflags = cpu->flags;
+	uword sp, ss;
+	OptAddr m1, m2;
+	if (cpu->seg[SEG_TR].flags & 0x8) {
+		TRY(translate(cpu, &m1, 1, SEG_TR, 4 + 8 * pl, 4, 0));
+		TRY(translate(cpu, &m2, 1, SEG_TR, 8 + 8 * pl, 2, 0));
+		sp = load32(cpu, &m1);
+	} else {
+		TRY(translate(cpu, &m1, 1, SEG_TR, 2 + 4 * pl, 2, 0));
+		TRY(translate(cpu, &m2, 1, SEG_TR, 4 + 4 * pl, 2, 0));
+		sp = load16(cpu, &m1);
+	}
+	ss = load16(cpu, &m2);
+	TRY(stack_ok(cpu, (int)ss, pl, EX_TS));
+	__typeof__(cpu->seg[0]) old = cpu->seg[SEG_SS];
+	const uword oldmask = cpu->sp_mask;
+	cpu->flags &= ~VM;
+	REGi(4) = sp;
+	if (set_seg(cpu, SEG_SS, (int)ss) && push_frame(cpu, v, n, w16)) {
+		return true;
+	}
+	cpu->flags = oldflags;
+	REGi(4) = oldsp;
+	cpu->seg[SEG_SS] = old;
+	cpu->sp_mask = oldmask;
+	seg_fast(cpu, SEG_SS);
+	return false;
 }
 
 static COLD_CODE bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp)
 {
+	ip_sync(cpu);
 	sel = sel & 0xffff;
 	uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
 
@@ -4841,25 +5346,16 @@ static COLD_CODE bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, boo
 		if (dpl < cpu->cpl || dpl < (sel & 3))
 			THROW(EX_GP, sel & ~0x3);
 
-		// only 32bit TSS is supported now
-		int tr_type = cpu->seg[SEG_TR].flags & 0xf;
-		if (tr_type == 9 || tr_type == 11) {
-			if (gt == 9) {
-				// 32 bit TSS avail segs
-				return task_switch(cpu, sel,
-						   isjmp ? TS_JMP : TS_CALL);
-			}
-
-			if (gt == 5) {
-				// task gates
-				return task_switch(cpu, newcs,
-						   isjmp ? TS_JMP : TS_CALL);
-			}
+		if (gt == 1 || gt == 9) { /* a TSS */
+			return task_switch(cpu, sel, isjmp ? TS_JMP : TS_CALL);
+		}
+		if (gt == 5) { /* a task gate */
+			return task_switch(cpu, newcs, isjmp ? TS_JMP : TS_CALL);
 		}
 
 		if (gt != 4 && gt != 12) {
-			dolog("gate type = %d\n", gt); /* letni-pc: dolog, not fprintf (UPSTREAM.md) */
-			cpu_abort(cpu, -203);
+			dolog("gate type = %d\n", gt);
+			THROW(EX_GP, sel & ~0x3); /* letni-pc: as a 386, not a shutdown (UPSTREAM.md) */
 		}
 
 		// call gates
@@ -4882,82 +5378,21 @@ static COLD_CODE bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, boo
 		if (gate16) newip &= 0xffff;
 		if (!conforming && newdpl < cpu->cpl) {
 			// more privilege
-			OptAddr msp0, mss0;
-			uword oldss = cpu->seg[SEG_SS].sel;
-			uword oldsp = REGi(4);
-			uword params[31];
-			uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
-
-			if (!gate16) {
-				for (int i = 0; i < wc; i++) {
-					OptAddr meml;
-					TRY(translate(cpu, &meml, 1, SEG_SS, (oldsp + 4 * i) & sp_mask, 4, 0));
-					params[i] = laddr32(&meml);
-				}
-			} else {
-				for (int i = 0; i < wc; i++) {
-					OptAddr meml;
-					TRY(translate(cpu, &meml, 1, SEG_SS, (oldsp + 2 * i) & sp_mask, 2, 0));
-					params[i] = laddr16(&meml);
-				}
+			/* letni-pc: a JMP cannot (UPSTREAM.md) */
+			if (isjmp) THROW(EX_GP, newcs & ~0x3);
+			uword frame[2 + 31 + 2];
+			const uword oldsp = REGi(4);
+			const int size = gate16 ? 2 : 4;
+			frame[0] = cpu->seg[SEG_SS].sel;
+			frame[1] = oldsp;
+			for (int i = 0; i < wc; i++) {
+				OptAddr meml;
+				TRY(translate(cpu, &meml, 1, SEG_SS, (oldsp + (uword)(size * i)) & sp_mask, size, cpu->cpl));
+				frame[1 + wc - i] = gate16 ? laddr16(&meml) : laddr32(&meml);
 			}
-
-			if (!(cpu->seg[SEG_TR].flags & 0x8)) {
-				TRY(translate(cpu, &msp0, 1, SEG_TR, 2 + 4 * newdpl, 2, 0));
-				TRY(translate(cpu, &mss0, 1, SEG_TR, 4 + 4 * newdpl, 2, 0));
-				// TODO: Check SS...
-				REGi(4) = load16(cpu, &msp0);
-				TRY(set_seg(cpu, SEG_SS, load16(cpu, &mss0)));
-			} else {
-				TRY(translate(cpu, &msp0, 1, SEG_TR, 4 + 8 * newdpl, 4, 0));
-				TRY(translate(cpu, &mss0, 1, SEG_TR, 8 + 8 * newdpl, 4, 0));
-				// TODO: Check SS...
-				REGi(4) = load32(cpu, &msp0);
-				TRY(set_seg(cpu, SEG_SS, load32(cpu, &mss0)));
-			}
-			sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
-
-			if (!isjmp) {
-			if (!gate16) {
-				OptAddr meml1, meml2, meml3, meml4;
-				uword sp = lreg32(4);
-				TRY1(translate(cpu, &meml1, 2, SEG_SS, (sp - 4 * 1) & sp_mask, 4, 0));
-				TRY1(translate(cpu, &meml2, 2, SEG_SS, (sp - 4 * 2) & sp_mask, 4, 0));
-				TRY1(translate(cpu, &meml3, 2, SEG_SS, (sp - 4 * (3 + wc)) & sp_mask, 4, 0));
-				TRY1(translate(cpu, &meml4, 2, SEG_SS, (sp - 4 * (4 + wc)) & sp_mask, 4, 0));
-
-				for (int i = 0; i < wc; i++) {
-					OptAddr meml;
-					TRY1(translate(cpu, &meml, 2, SEG_SS, (sp - 4 * (2 + wc - i)) & sp_mask, 4, 0));
-					saddr32(&meml, params[i]);
-				}
-
-				saddr32(&meml1, oldss);
-				saddr32(&meml2, oldsp);
-				saddr32(&meml3, cpu->seg[SEG_CS].sel);
-				saddr32(&meml4, cpu->next_ip);
-				set_sp(sp - 4 * (4 + wc), sp_mask);
-			} else {
-				OptAddr meml1, meml2, meml3, meml4;
-				uword sp = lreg32(4);
-				TRY1(translate(cpu, &meml1, 2, SEG_SS, (sp - 2 * 1) & sp_mask, 2, 0));
-				TRY1(translate(cpu, &meml2, 2, SEG_SS, (sp - 2 * 2) & sp_mask, 2, 0));
-				TRY1(translate(cpu, &meml3, 2, SEG_SS, (sp - 2 * (3 + wc)) & sp_mask, 2, 0));
-				TRY1(translate(cpu, &meml4, 2, SEG_SS, (sp - 2 * (4 + wc)) & sp_mask, 2, 0));
-
-				for (int i = 0; i < wc; i++) {
-					OptAddr meml;
-					TRY1(translate(cpu, &meml, 2, SEG_SS, (sp - 2 * (2 + wc - i)) & sp_mask, 2, 0));
-					saddr16(&meml, params[i]);
-				}
-
-				saddr16(&meml1, oldss);
-				saddr16(&meml2, oldsp);
-				saddr16(&meml3, cpu->seg[SEG_CS].sel);
-				saddr16(&meml4, cpu->next_ip);
-				set_sp(sp - 2 * (4 + wc), sp_mask);
-			}
-			}
+			frame[2 + wc] = cpu->seg[SEG_CS].sel;
+			frame[3 + wc] = cpu->next_ip;
+			TRY(inner_stack(cpu, newdpl, frame, 4 + wc, gate16));
 			newcs = (newcs & 0xfffc) | newdpl;
 		} else {
 			// same privilege
@@ -5052,6 +5487,7 @@ static bool call_isr_pm(CPUI386 *cpu, int no, bool pusherr, int ext);
 
 static bool IRAM_ATTR call_isr(CPUI386 *cpu, int no, bool pusherr, int ext)
 {
+	ip_sync(cpu);
 	if (!(cpu->cr0 & 1)) {
 		/* REAL-ADDRESS-MODE */
 		uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
@@ -5118,14 +5554,9 @@ static COLD_CODE bool call_isr_pm(CPUI386 *cpu, int no, bool pusherr, int ext)
 	/* task gate */
 	if (gt == 5) {
 		TRY(task_switch(cpu, w1 >> 16, TS_CALL));
-		/* an exception's error code goes onto the new task's stack (a 32-bit TSS's: 4 bytes) */
+		/* an exception's error code goes onto the new task's stack */
 		if (pusherr) {
-			OptAddr meml1;
-			uword sp = lreg32(4);
-			uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
-			TRY(translate(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask, 4, cpu->cpl));
-			saddr32(&meml1, cpu->excerr);
-			set_sp(sp - 4, sp_mask);
+			TRY(push_frame(cpu, &cpu->excerr, 1, !(cpu->seg[SEG_TR].flags & 8)));
 		}
 		return true;
 	}
@@ -5191,139 +5622,26 @@ static COLD_CODE bool call_isr_pm(CPUI386 *cpu, int no, bool pusherr, int ext)
 	}
 	case 2: /* inter PVL */ {
 //		dolog("call_isr %d %x PVL %d => %d\n", no, no, cpu->cpl, csdpl);
-		OptAddr msp0, mss0;
-		int newpl = csdpl;
-		uword oldss = cpu->seg[SEG_SS].sel;
-		uword oldsp = REGi(4);
-		uword newss, newsp;
-		if (cpu->seg[SEG_TR].flags & 0x8) {
-			TRY(translate(cpu, &msp0, 1, SEG_TR, 4 + 8 * newpl, 4, 0));
-			TRY(translate(cpu, &mss0, 1, SEG_TR, 8 + 8 * newpl, 4, 0));
-			newsp = load32(cpu, &msp0);
-			newss = load32(cpu, &mss0) & 0xffff;
-		} else {
-			TRY(translate(cpu, &msp0, 1, SEG_TR, 2 + 4 * newpl, 2, 0));
-			TRY(translate(cpu, &mss0, 1, SEG_TR, 4 + 4 * newpl, 2, 0));
-			newsp = load16(cpu, &msp0);
-			newss = load16(cpu, &mss0);
-		}
-
-		REGi(4) = newsp;
-		TRY(set_seg(cpu, SEG_SS, newss));
-		uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
-		OptAddr meml1, meml2, meml3, meml4, meml5, meml6;
-		uword sp = lreg32(4);
-		if (gate16) {
-			TRY(translate(cpu, &meml1, 2, SEG_SS, (sp - 2 * 1) & sp_mask, 2, 0));
-			TRY(translate(cpu, &meml2, 2, SEG_SS, (sp - 2 * 2) & sp_mask, 2, 0));
-			TRY(translate(cpu, &meml3, 2, SEG_SS, (sp - 2 * 3) & sp_mask, 2, 0));
-			TRY(translate(cpu, &meml4, 2, SEG_SS, (sp - 2 * 4) & sp_mask, 2, 0));
-			TRY(translate(cpu, &meml5, 2, SEG_SS, (sp - 2 * 5) & sp_mask, 2, 0));
-			if (pusherr) {
-				TRY(translate(cpu, &meml6, 2, SEG_SS, (sp - 2 * 6) & sp_mask, 2, 0));
-			}
-			saddr16(&meml1, oldss);
-			saddr16(&meml2, oldsp);
-
-			refresh_flags(cpu);
-			cpu->cc.mask = 0;
-			saddr16(&meml3, cpu->flags);
-
-			saddr16(&meml4, cpu->seg[SEG_CS].sel);
-			saddr16(&meml5, cpu->ip);
-			if (pusherr) {
-				saddr16(&meml6, cpu->excerr);
-				set_sp(sp - 2 * 6, sp_mask);
-			} else {
-				set_sp(sp - 2 * 5, sp_mask);
-			}
-		} else {
-			TRY(translate(cpu, &meml1, 2, SEG_SS, (sp - 4 * 1) & sp_mask, 4, 0));
-			TRY(translate(cpu, &meml2, 2, SEG_SS, (sp - 4 * 2) & sp_mask, 4, 0));
-			TRY(translate(cpu, &meml3, 2, SEG_SS, (sp - 4 * 3) & sp_mask, 4, 0));
-			TRY(translate(cpu, &meml4, 2, SEG_SS, (sp - 4 * 4) & sp_mask, 4, 0));
-			TRY(translate(cpu, &meml5, 2, SEG_SS, (sp - 4 * 5) & sp_mask, 4, 0));
-			if (pusherr) {
-				TRY(translate(cpu, &meml6, 2, SEG_SS, (sp - 4 * 6) & sp_mask, 4, 0));
-			}
-			saddr32(&meml1, oldss);
-			saddr32(&meml2, oldsp);
-
-			refresh_flags(cpu);
-			cpu->cc.mask = 0;
-			saddr32(&meml3, cpu->flags);
-
-			saddr32(&meml4, cpu->seg[SEG_CS].sel);
-			saddr32(&meml5, cpu->ip);
-			if (pusherr) {
-				saddr32(&meml6, cpu->excerr);
-				sreg32(4, sp - 4 * 6);
-			} else {
-				sreg32(4, sp - 4 * 5);
-			}
-		}
+		const int newpl = csdpl;
+		refresh_flags(cpu);
+		cpu->cc.mask = 0;
+		const uword frame[6] = {cpu->seg[SEG_SS].sel, REGi(4), cpu->flags, cpu->seg[SEG_CS].sel, cpu->ip,
+					cpu->excerr};
+		TRY(inner_stack(cpu, newpl, frame, pusherr ? 6 : 5, gate16));
 		newcs = (newcs & (~3)) | newpl;
 		break;
 	}
 	case 3: /* from v8086 */ {
 //		dolog("int from v8086\n");
-		if (csdpl != 0) cpu_abort(cpu, -205);
-		if (gate16) cpu_abort(cpu, -206);
-//		dolog("call_isr %d %x PVL %d => 0\n", no, no, cpu->cpl, csdpl);
-		OptAddr msp0, mss0;
-		int newpl = 0;
-		uword oldss = cpu->seg[SEG_SS].sel;
-		uword oldsp = REGi(4);
-		uword newss, newsp;
-		if (!(cpu->seg[SEG_TR].flags & 0x8)) cpu_abort(cpu, -207);
-		TRY(translate(cpu, &msp0, 1, SEG_TR, 4 + 8 * newpl, 4, 0));
-		TRY(translate(cpu, &mss0, 1, SEG_TR, 8 + 8 * newpl, 4, 0));
-		newsp = load32(cpu, &msp0);
-		newss = load32(cpu, &mss0) & 0xffff;
-		uword oldflags = cpu->flags;
-		cpu->flags &= ~VM;
-		REGi(4) = newsp;
-		if (!set_seg(cpu, SEG_SS, newss)) {
-			cpu->flags = oldflags;
-			REGi(4) = oldsp;
-			return false;
-		}
-
-		uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
-		OptAddr memlg, memlf, memld, memle;
-		OptAddr meml1, meml2, meml3, meml4, meml5, meml6;
-		uword sp = lreg32(4);
-		TRY1(translate(cpu, &memlg, 2, SEG_SS, (sp - 4 * 1) & sp_mask, 4, 0));
-		TRY1(translate(cpu, &memlf, 2, SEG_SS, (sp - 4 * 2) & sp_mask, 4, 0));
-		TRY1(translate(cpu, &memld, 2, SEG_SS, (sp - 4 * 3) & sp_mask, 4, 0));
-		TRY1(translate(cpu, &memle, 2, SEG_SS, (sp - 4 * 4) & sp_mask, 4, 0));
-		TRY1(translate(cpu, &meml1, 2, SEG_SS, (sp - 4 * 5) & sp_mask, 4, 0));
-		TRY1(translate(cpu, &meml2, 2, SEG_SS, (sp - 4 * 6) & sp_mask, 4, 0));
-		TRY1(translate(cpu, &meml3, 2, SEG_SS, (sp - 4 * 7) & sp_mask, 4, 0));
-		TRY1(translate(cpu, &meml4, 2, SEG_SS, (sp - 4 * 8) & sp_mask, 4, 0));
-		TRY1(translate(cpu, &meml5, 2, SEG_SS, (sp - 4 * 9) & sp_mask, 4, 0));
-		if (pusherr) {
-			TRY(translate(cpu, &meml6, 2, SEG_SS, (sp - 4 * 10) & sp_mask, 4, 0));
-		}
-		saddr32(&memlg, cpu->seg[SEG_GS].sel);
-		saddr32(&memlf, cpu->seg[SEG_FS].sel);
-		saddr32(&memld, cpu->seg[SEG_DS].sel);
-		saddr32(&memle, cpu->seg[SEG_ES].sel);
-		saddr32(&meml1, oldss);
-		saddr32(&meml2, oldsp);
-
+		/* letni-pc: 16-bit gates and TSSs too (UPSTREAM.md) */
+		const int newpl = 0;
 		refresh_flags(cpu);
 		cpu->cc.mask = 0;
-		saddr32(&meml3, cpu->flags | VM);
-
-		saddr32(&meml4, cpu->seg[SEG_CS].sel);
-		saddr32(&meml5, cpu->ip);
-		if (pusherr) {
-			saddr32(&meml6, cpu->excerr);
-			set_sp(sp - 4 * 10, sp_mask);
-		} else {
-			set_sp(sp - 4 * 9, sp_mask);
-		}
+		const uword frame[10] = {
+			cpu->seg[SEG_GS].sel, cpu->seg[SEG_FS].sel, cpu->seg[SEG_DS].sel, cpu->seg[SEG_ES].sel,
+			cpu->seg[SEG_SS].sel, REGi(4), cpu->flags, cpu->seg[SEG_CS].sel, cpu->ip, cpu->excerr,
+		};
+		TRY(inner_stack(cpu, newpl, frame, pusherr ? 10 : 9, gate16));
 
 		newcs = (newcs & (~3)) | newpl;
 		TRY1(set_seg(cpu, SEG_DS, 0));
@@ -5414,6 +5732,7 @@ static bool __pmiret_check_cs_outer(CPUI386 *cpu, int sel)
 
 static COLD_CODE bool __IRETD_real_mode_helper(CPUI386 *cpu)
 {
+	ip_sync(cpu);
 	/* IRETD in real mode (V86 too): EIP, CS in a 32-bit slot, EFLAGS; real mode keeps VM, VIF and VIP, V86 IOPL \
 	   as well (the 386 manual's IRET) */
 	uword sp_mask = cpu->sp_mask;
@@ -5440,16 +5759,13 @@ static COLD_CODE bool __IRETD_real_mode_helper(CPUI386 *cpu)
 
 static COLD_CODE bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
 {
+	ip_sync(cpu);
 	if (isiret) {
 		if ((cpu->flags & VM)) THROW(EX_GP, 0);
 		if ((cpu->flags & NT)) {
 			OptAddr meml;
 			TRY(translate(cpu, &meml, 1, SEG_TR, 0, 2, 0));
 			int tssback = laddr16(&meml);
-			dolog("IRET NT: tss curr: %04x back: %04x\n",
-			      cpu->seg[SEG_TR].sel, tssback);
-			// win2000 needs it...
-			if (tssback == 0) THROW(EX_TS, 0);
 			return task_switch(cpu, tssback, TS_IRET);
 		}
 		if (opsz16)
@@ -5487,7 +5803,7 @@ static COLD_CODE bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
 
 	if (isiret) {
 		uword mask = 0;
-		if (cpu->cpl > 0) mask |= IOPL;
+		if (cpu->cpl > 0) mask |= IOPL | VM; /* letni-pc: VM is ring 0's to set (UPSTREAM.md) */
 		if (get_IOPL(cpu) < cpu->cpl) mask |= IF;
 		newflags = (oldflags & mask) | (newflags & ~mask);
 		newflags &= EFLAGS_MASK;
@@ -5495,11 +5811,9 @@ static COLD_CODE bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
 	}
 
 	if (isiret && (newflags & VM)) {
-		if (cpu->cpl != 0) cpu_abort(cpu, -208);
 		// return to v8086
 //		dolog("pmiret PVL %d => %d (vm) %04x:%08x\n", cpu->cpl, 3, newcs, newip);
 		OptAddr meml_vmes, meml_vmds, meml_vmfs, meml_vmgs;
-		if (opsz16) cpu_abort(cpu, -209);
 		TRY(translate(cpu, &meml4, 1, SEG_SS, (sp + 12) & sp_mask, 4, 0));
 		TRY(translate(cpu, &meml5, 1, SEG_SS, (sp + 16) & sp_mask, 4, 0));
 		TRY(translate(cpu, &meml_vmes, 1, SEG_SS, (sp + 20) & sp_mask, 4, 0));
@@ -5563,6 +5877,7 @@ static COLD_CODE bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
 			}
 			if (!isiret)
 				newsp += off;
+			TRY(stack_ok(cpu, (int)newss, newcs & 3, EX_GP)); /* letni-pc: not a shutdown (UPSTREAM.md) */
 
 			if (isiret)
 				cpu->flags = newflags;
@@ -5593,8 +5908,19 @@ void cpui386_step(CPUI386 *cpu, int stepcount)
 		return; /* letni-pc: the machine waits, not the CPU (UPSTREAM.md) */
 	}
 
-	int ret = cpu_exec1(cpu, stepcount);
-	cpu->ifetch.paddr = 0;
+	/* letni-pc: with TF set, one instruction (and the one after a load of
+	 * SS), then the single-step trap (UPSTREAM.md) */
+	const bool trace = cpu->flags & TF;
+	cpu->soft_int = false;
+	int ret = cpu_exec1(cpu, trace && stepcount > 1 ? 1 : stepcount);
+	ip_sync(cpu);
+	if (unlikely(trace && ret && !cpu->soft_int)) {
+		cpu->halt = false;
+		cpu->dr[6] |= 1 << 14;
+		cpu->ip = cpu->next_ip;
+		TRY1(call_isr(cpu, EX_DB, false, 1));
+		return;
+	}
 	if (!ret) {
 #ifdef AMD64_ENABLE_LEG32
 		if (cpu->excno == 0x8664)
@@ -5691,6 +6017,7 @@ void cpui386_reset(CPUI386 *cpu)
 	cpu->sysenter.eip = 0;
 	cpu->sysenter.esp = 0;
 	INIT_LM_EFER(cpu);
+	seg_fast_all(cpu);
 }
 
 void cpui386_reset_pm(CPUI386 *cpu, uint32_t start_addr)
@@ -5712,6 +6039,7 @@ void cpui386_reset_pm(CPUI386 *cpu, uint32_t start_addr)
 
 	cpu->seg[SEG_DS] = cpu->seg[SEG_SS];
 	cpu->seg[SEG_ES] = cpu->seg[SEG_SS];
+	seg_fast_all(cpu);
 }
 
 void IRAM_ATTR cpui386_raise_irq(CPUI386 *cpu)
@@ -5752,6 +6080,8 @@ CPUI386 *cpui386_new(int gen, char *phys_mem, int64_t phys_mem_size, CPU_CB **cb
 
 	cpu->tlb.size = tlb_size;
 	cpu->tlb.tab = tlb_state;
+	static struct hot_page hot_pages[HOT_PAGES];
+	cpu->hot = hot_pages;
 
 	cpu->phys_mem = (u8 *) phys_mem;
 	cpu->phys_mem_last = phys_mem_size - 1;
@@ -5832,6 +6162,7 @@ void cpui386_set_state(CPUI386 *cpu, CPUI386_State *state)
 	SET_LM_EFER(cpu, state->efer);
 	cpu->cpl = cpu->seg[SEG_CS].sel & 3;
 	tlb_clear(cpu);
+	seg_fast_all(cpu);
 }
 
 int cpui386_get_excno(CPUI386 *cpu)
@@ -5911,7 +6242,7 @@ static void cpu_debug(CPUI386 *cpu)
 bool cpui386_exec(CPUI386 *cpu, int stepcount)
 {
 	bool ret = cpu_exec1(cpu, stepcount);
-	cpu->ifetch.paddr = 0;
+	ip_sync(cpu);
 	if (ret)
 		cpu->ip = cpu->next_ip;
 	else

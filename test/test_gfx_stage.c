@@ -294,6 +294,39 @@ static void test_short(void) {
 	}
 }
 
+// As video.c draws: two lines ahead, so a frame's first two come right after
+// the last frame's end and the blanking after them (bd adn.30.15). The memory
+// is kept busy: a copy ends only while the 386 is held.
+static void test_ahead(void) {
+	static const struct {
+		uint16_t w, h, blank, lines;
+	} outputs[] = {{800, 600, 28, 480}, {640, 480, 45, 480}, {640, 480, 45, 400}, {720, 400, 49, 400}};
+	for (unsigned i = 0; i < sizeof outputs / sizeof outputs[0]; ++i) {
+		begin(outputs[i].w, outputs[i].h, outputs[i].blank);
+		packed(outputs[i].lines, 4, 1, 0);
+		start();
+		unsigned bad = 0;
+		for (unsigned f = 0; f < 5; ++f) {
+			if (f == 2) { // the gap is known, the picture settled
+				bad = 0;
+				s.late = 0;
+			}
+			for (unsigned y = 0; y < out_h; ++y) {
+				bad += !line(y);
+				for (unsigned p = 0; p < (y == 1 ? blank_lines + 1u : 1u) * 8u; ++p) {
+					now += LINE_US / 8u;
+					gfx_stage_pump(&s, now);
+					if (gfx_stage_short(&s, now)) {
+						finish();
+					}
+				}
+			}
+		}
+		CHECK_EQ(bad, 0);
+		CHECK_EQ(s.late, 0);
+	}
+}
+
 // Late the first time a doubled line is drawn, there the second: drawn then.
 static void test_late_doubled(void) {
 	begin(800, 600, 28);
@@ -448,6 +481,7 @@ int main(void) {
 	RUN(test_full_height);
 	RUN(test_late);
 	RUN(test_short);
+	RUN(test_ahead);
 	RUN(test_late_doubled);
 	RUN(test_page);
 	RUN(test_mode);
