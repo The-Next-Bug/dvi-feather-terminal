@@ -75,7 +75,10 @@ static uint16_t tmds_ctrl[4] = { 0x354, 0x0ab, 0x154, 0x2ab };
 #define PIECES 5
 #define BLANK_WORDS (4 + 2 * PIECES)
 #define ACTIVE_WORDS (BLANK_WORDS + 1)
-static uint32_t blank_list[2][BLANK_WORDS]; // [in the vsync pulse]
+// Vsync changes with the hsync pulse's leading edge, as CEA-861 and VESA have it,
+// not at the line's start, the front porch: a scaler may go by the two together
+// (bd 7oa). So a line's front porch still has the line before's level.
+static uint32_t blank_list[4][BLANK_WORDS]; // blank_of
 static uint32_t active_list[ACTIVE_WORDS];
 
 // Interrupt state; everything it reads is in SRAM.
@@ -103,11 +106,12 @@ static uint32_t *put_pieces(uint32_t *l, uint n, uint32_t symbols) {
 	return l;
 }
 
-// A line's front porch, sync pulse and the n pixels after it.
-static uint32_t *put_blanking(uint32_t *l, const hstx_timing_t *t, bool vsync, uint n) {
+// A line's front porch, sync pulse and the n pixels after it; before: the front
+// porch's vsync.
+static uint32_t *put_blanking(uint32_t *l, const hstx_timing_t *t, bool before, bool vsync, uint n) {
 	const bool h_idle = !t->h_positive; // the level outside the pulse
 	*l++ = HSTX_CMD_RAW_REPEAT | t->h_front;
-	*l++ = sync_symbols(vsync, h_idle);
+	*l++ = sync_symbols(before, h_idle);
 	*l++ = HSTX_CMD_RAW_REPEAT | t->h_sync;
 	*l++ = sync_symbols(vsync, !h_idle);
 	return put_pieces(l, n, sync_symbols(vsync, h_idle));
@@ -115,9 +119,16 @@ static uint32_t *put_blanking(uint32_t *l, const hstx_timing_t *t, bool vsync, u
 
 static void build_lists(const hstx_timing_t *t) {
 	const bool v_idle = !t->v_positive;
-	put_blanking(blank_list[0], t, v_idle, t->h_back + t->h_active);
-	put_blanking(blank_list[1], t, !v_idle, t->h_back + t->h_active);
-	*put_blanking(active_list, t, v_idle, t->h_back) = HSTX_CMD_TMDS | t->h_active;
+	for (uint i = 0; i < 4; ++i) {
+		put_blanking(blank_list[i], t, v_idle ^ (i >> 1), v_idle ^ (i & 1u), t->h_back + t->h_active);
+	}
+	*put_blanking(active_list, t, v_idle, v_idle, t->h_back) = HSTX_CMD_TMDS | t->h_active;
+}
+
+// Blanking line l's list: bit 0 for one in the vsync pulse, bit 1 for one after
+// such a line.
+static inline __attribute__((always_inline)) const uint32_t *blank_of(uint l) {
+	return blank_list[(l >= v_sync_start && l < v_sync_end) | (l > v_sync_start && l <= v_sync_end) << 1];
 }
 
 // Reload the channel that just finished with what follows the one now
@@ -128,7 +139,7 @@ static void __not_in_flash_func(dma_irq)(void) {
 	next_ch ^= 1;
 	dma_channel_hw_t *c = &dma_hw->ch[ch];
 	if (line < v_active_start) {
-		c->read_addr = (uintptr_t)blank_list[line >= v_sync_start && line < v_sync_end];
+		c->read_addr = (uintptr_t)blank_of(line);
 		c->transfer_count = BLANK_WORDS;
 	} else if (!pixels_next) {
 		c->read_addr = (uintptr_t)active_list;
@@ -157,7 +168,7 @@ static void __not_in_flash_func(setup_dma)(void) {
 		channel_config_set_chain_to(&c, dma_ch[i ^ 1]);
 		channel_config_set_dreq(&c, DREQ_HSTX);
 		dma_channel_configure(dma_ch[i], &c, &hstx_fifo_hw->fifo,
-			blank_list[i >= v_sync_start && i < v_sync_end], BLANK_WORDS, false);
+			blank_of(i), BLANK_WORDS, false);
 	}
 	next_ch = 0;
 	line = 2;
