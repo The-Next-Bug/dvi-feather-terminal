@@ -104,6 +104,7 @@ typedef struct {
 	bool fixed;        // the machine cannot have the disk changed under it:
 	                   // after a change the program restarts the machine
 	const char *image; // mounted when there is no DRIVES.CFG, or NULL
+	const char *what;  // set-up's note on the drive, 8 characters at most: "CD-ROM"; or NULL
 } drives_slot_t;
 
 #define DRIVES_TAKES(format) (1u << (format)) // formats 1 to 31

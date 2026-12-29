@@ -76,31 +76,33 @@ static void test_changed_disks(void) {
 	put_file("/MAC/COPY.IMG", 84 + 819200 + 19200);
 	maclc_settings.ram_mb = 4;
 	maclc_memory(ram, sizeof ram, rom, vram);
-	CHECK_EQ(drives_mount(3, "BIG"), DRIVES_OK);
+	CHECK_EQ(drives_mount(5, "BIG"), DRIVES_OK);
 	maclc_start(clock_us, wall_secs);
-	CHECK_EQ(blocks(3), 16384);
+	CHECK_EQ(blocks(5), 16384);
 	CHECK_EQ(blocks(4), 0);
 
-	drives_unmount(3);
-	CHECK_EQ(drives_mount(3, "SMALL"), DRIVES_OK);
+	drives_unmount(5);
+	CHECK_EQ(drives_mount(5, "SMALL"), DRIVES_OK);
 	CHECK_EQ(drives_mount(4, "CD"), DRIVES_OK); // where there was none
 	maclc_machine.reset();
-	CHECK_EQ(blocks(3), 6144);
+	CHECK_EQ(blocks(5), 6144);
 	CHECK_EQ(blocks(4), 512);
 	CHECK(blocks(4) && mac_config->scsi[4]->cd && !mac_config->scsi[4]->write);
 
-	drives_unmount(3);
+	drives_unmount(5);
 	drives_unmount(4);
 	CHECK_EQ(drives_mount(4, "BIG"), DRIVES_OK); // a disk where the CD was
 	maclc_machine.reset();
-	CHECK_EQ(blocks(3), 0);
+	CHECK_EQ(blocks(5), 0);
 	CHECK_EQ(blocks(4), 16384);
 	CHECK(blocks(4) && !mac_config->scsi[4]->cd && mac_config->scsi[4]->write);
 
 	// A CD in a CD drive changes without a reset, SCSI ID 3's also if it was
-	// empty; a hard disk, and a CD where no drive was, need one.
+	// empty; a hard disk, and a CD where no drive was, need one. ID 3 takes CDs only.
 	const drives_format_t cd = drives_image_format("CD"), hd = drives_image_format("SMALL");
 	CHECK(mac_config->scsi[3] && mac_config->scsi[3]->cd);
+	CHECK(drives_takes(3, cd) && !drives_takes(3, hd) && drives_takes(4, cd) && drives_takes(4, hd));
+	CHECK(drives_mount(3, "SMALL") != DRIVES_OK && !drives_name(3));
 	CHECK(!drives_restarts(3, cd) && !drives_restarts(3, DRIVES_NONE) && drives_restarts(3, hd));
 	CHECK(drives_restarts(4, DRIVES_NONE) && drives_restarts(5, cd));
 	CHECK_EQ(drives_mount(3, "CD"), DRIVES_OK);

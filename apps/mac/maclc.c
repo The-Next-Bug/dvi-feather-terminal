@@ -70,15 +70,20 @@ static const drives_geometry_t geometry[] = {
 	DISK_COPY("800 KB Disk Copy image", "DC800N", 2, 10, 0),
 	DISK_COPY("400 KB Disk Copy image", "DC400N", 1, 10, 0),
 };
-#define SCSI_FORMATS 10u
+#define SCSI_FORMATS 10u // the last is the CD-ROM's
+#define CDS DRIVES_TAKES(SCSI_FORMATS)
 #define SCSI_DISKS ((DRIVES_TAKES(SCSI_FORMATS) << 1) - 2u)
 #define FLOPPIES (((1u << (COUNT(geometry) - SCSI_FORMATS)) - 1u) << (SCSI_FORMATS + 1u))
 #define FLOPPY_UNIT 0x10u
+// The CD-ROM drive, where Apple's are, and only that. It is there without a disc
+// too: Mac OS's CD driver only looks for drives when it starts, so that is what
+// makes it possible to put the first CD in later.
+#define CD_ID 3u
 static const drives_slot_t slots[] = {
 	{"0", SCSI_DISKS, .unit = 0, .fixed = true, .image = "HD0"},
 	{"1", SCSI_DISKS, .unit = 1, .fixed = true},
 	{"2", SCSI_DISKS, .unit = 2, .fixed = true},
-	{"3", SCSI_DISKS, .unit = 3, .fixed = true},
+	{"3", CDS, .unit = CD_ID, .fixed = true, .what = "CD-ROM"},
 	{"4", SCSI_DISKS, .unit = 4, .fixed = true},
 	{"5", SCSI_DISKS, .unit = 5, .fixed = true},
 	{"6", SCSI_DISKS, .unit = 6, .fixed = true},
@@ -189,11 +194,6 @@ static void take_settings(void) {
 
 // ---- the SCSI drives
 
-// Where Apple's CD-ROM drives are: one is there without a disc too. Mac OS's CD
-// driver only looks for drives when it starts, so that is what makes it possible
-// to put the first CD in later.
-#define CD_ID 3u
-
 static mac_disk_t disks[MAC_SCSI_IDS];
 static struct {
 	uint8_t mounts;   // drives_mounts, when the Mac was told
@@ -242,7 +242,7 @@ static void take_disks(void) {
 	for (unsigned id = 0; id < MAC_SCSI_IDS; ++id) {
 		const unsigned d = drives_of_unit(id);
 		const uint32_t sectors = drives_sectors(d);
-		const bool cd = drives_kind(d) == KIND_CD || (!sectors && id == CD_ID);
+		const bool cd = drives_kind(d) == KIND_CD || id == CD_ID;
 		disks[id] = (mac_disk_t){
 			.read = disk_read,
 			.write = cd ? NULL : disk_write,

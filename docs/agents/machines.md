@@ -109,7 +109,7 @@ Moved from `CLAUDE.md`, which says when to read this.
   drives are SCSI IDs 0-6, all `fixed` (a change restarts the Mac), but for a
   CD in a CD drive the Mac has not locked (`drives_config_t.changeable`;
   `poll_discs` tells the machine, and takes a CD the Mac ejects out of its
-  drive, back at the next bus reset). ID 3 is a CD drive also when empty: Mac
+  drive, back at the next bus reset). ID 3 is the CD drive, for CDs only, also when empty: Mac
   OS's CD driver only looks for drives at start, and takes them by mode page
   30h. Its CD
   and floppy images have extensions of their own (`drives_config_t.more`, each of

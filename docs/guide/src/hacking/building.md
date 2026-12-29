@@ -521,9 +521,9 @@ Set-up's Storage tab has a drive for each SCSI ID, 0 to 6 (the Mac itself is
 from the first it finds. Changing a hard disk starts it anew, so shut it down in
 the Finder first.
 
-A CD can be changed while the Mac runs: SCSI ID 3 is a CD-ROM drive as long as
-no hard disk is in it, also when it is empty, and any other ID that had a CD
-when the Mac started is one too. Put the CD away in the Finder (drag it to the
+A CD can be changed while the Mac runs: SCSI ID 3 is the CD-ROM drive, there
+also when it is empty, and takes only `*.ISO` images. The other IDs take hard
+disks and CDs; one that had a CD when the Mac started is a CD-ROM drive too. Put the CD away in the Finder (drag it to the
 Trash, or **Command+Y**), then pick another in set-up (**Ctrl+Alt+F12**): it is
 on the desktop a few seconds later. While the Mac still uses a CD, changing it
 starts the Mac anew. A CD put away is back after a restart. This needs Apple's
@@ -550,6 +550,24 @@ serial port at the rate the Mac's program sets, or the Frankless's WiFi modem,
 where the rate stays the modem's own. A terminal program such as ZTerm dials
 with Hayes commands (`ATDT host:port`) and hangs up with DTR. The printer port
 has nothing on it, so leave AppleTalk off.
+
+TCP/IP goes over it with MacTCP, which System 7.5.3's Easy Install puts in, and
+MacPPP from that CD (tried in the host simulation, against a stand-in for the
+modem):
+
+1. Drag `Config PPP` and `PPP`, in the CD's `CD Extras`, `MacPPP`, onto the
+   System Folder, let the Mac put them where they belong, and restart.
+2. In a terminal program `ATI2` shows the modem's address on the WiFi network.
+   Quit that program: the port has one user at a time.
+3. Control panel **MacTCP**: click **PPP**, then **More**. Leave Obtain Address
+   at **Server**; under Domain Name Server Information put `.` as the domain,
+   your router's address, and click its Default.
+4. Control panel **Config PPP**: Port Name is **Modem Port**. In **Config** set
+   Port Speed to 57600, Phone num to `5517546` (Zimodem's PPP), and in
+   **IPCP Options** the Local IP Address to the modem's own. Without that
+   MacPPP says "not a reliable connection": Zimodem does not tell it the address
+   as it expects (bd isx.20).
+5. **Open** connects; so does any program that uses MacTCP. **Close** hangs up.
 
 **Ctrl+Alt+F12** opens set-up while the Mac runs. The GUI (Windows) key is
 Command, Alt is Option. The parameter RAM is kept on the card in `PRAM.BIN`;

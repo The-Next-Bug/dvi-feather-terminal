@@ -550,7 +550,8 @@ static void label(const bios_t *b, const bios_widget_t *w, const bios_field_t *f
 	(void)b;
 	(void)w;
 	if (f->id >= ID_DRIVE && f->id < ID_DRIVE + DRIVES && drives_slot((unsigned)(f->id - ID_DRIVE))) {
-		snprintf(text, n, "Drive %s", drives_slot((unsigned)(f->id - ID_DRIVE))->label);
+		const drives_slot_t *slot = drives_slot((unsigned)(f->id - ID_DRIVE));
+		snprintf(text, n, slot->what ? "Drive %s (%s)" : "Drive %s", slot->label, slot->what);
 	} else if (f->id >= ID_ROM && f->id < ID_ROM + ROMSLOTS_MAX && st.has_roms) {
 		snprintf(text, n, "%s", romslots_config()->slots[f->id - ID_ROM].what);
 	}

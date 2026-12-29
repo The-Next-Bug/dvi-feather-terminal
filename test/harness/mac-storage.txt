@@ -13,6 +13,7 @@ key tab 3
 expect "Use                      [modem port]"
 key tab
 expect "Drive 0                  [none]"
+expect "Drive 3 (CD-ROM)         [none]"
 expect "Drive 6                  [none]"
 absent "Drive 7"
 expect "Drive FD                 [none]"
@@ -21,9 +22,9 @@ expect "missing"
 # The CD in SCSI ID 3
 key down 4
 key right
-expect "Drive 3                  [CD] *"
+expect "Drive 3 (CD-ROM)         [CD] *"
 key return
-expect "Drive 3                  [CD]"
+expect "Drive 3 (CD-ROM)         [CD]"
 absent "could not be mounted"
 key down 7
 key return
@@ -63,6 +64,13 @@ expect "Drive 0                  [HD0] *"
 key return
 expect "Drive 0                  [HD0]"
 absent "could not be mounted"
+# The CD-ROM drive is not offered the hard disk
+key down 3
+key right
+expect "Drive 3 (CD-ROM)         [none] *"
+key right
+expect "Drive 3 (CD-ROM)         [CD]"
+key up 3
 # Neither takes the other's
 key down 7
 key right
@@ -86,4 +94,4 @@ key tab 5
 expect "Memory                   [4 MB]"
 key shift+tab
 expect "Drive 0                  [HD0]"
-expect "Drive 3                  [CD]"
+expect "Drive 3 (CD-ROM)         [CD]"
