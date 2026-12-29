@@ -420,7 +420,59 @@ static void test_mode(void) {
 	CHECK_EQ(s.late, 0);
 }
 
+// A Mac's 640x480 of 256 colors (bd isx.1): 160 words a line, pixels chunky,
+// its colors those of gfx_vga_packed_color, one by one.
+static void test_chunky(void) {
+	begin(800, 600, 28);
+	packed(480, 8, 1, 0);
+	g.packed.cols = g.packed.stride = 160;
+	g.packed.mask = 0x1ffffu;
+	gfx_place_center(&g.packed.place, out_w, out_h, 640, 480, 1, 1);
+	for (unsigned i = 0; i < 256; ++i) {
+		gfx_vga_packed_color(&g.packed, (uint8_t)i, (i * 257u ^ 0x5a5au) * 0x10001u);
+	}
+	const unsigned lines = WORDS / 160u; // what the planes here have
+	unsigned wrong = 0;
+	for (unsigned y = 0; y < lines; ++y) {
+		uint32_t px[400];
+		gfx_vga_packed_line(&g.packed, px, NULL, g.packed.place.y0 + y);
+		const uint16_t *o = (const uint16_t *)(const void *)px;
+		for (unsigned x = 0; x < 640; ++x) {
+			const unsigned v = ((const uint8_t *)planes)[y * 640u + x];
+			wrong += o[g.packed.place.x0 + x] != (uint16_t)(v * 257u ^ 0x5a5au);
+		}
+		wrong += o[g.packed.place.x0 - 1u] != 0 || o[g.packed.place.x0 + 640u] != 0;
+	}
+	CHECK_EQ(wrong, 0);
+	// The other depths, the leftmost pixel in a byte's high bits.
+	for (unsigned bpp = 1; bpp <= 4; bpp *= 2) {
+		uint16_t colors[16];
+		for (unsigned i = 0; i < 16; ++i) {
+			colors[i] = (uint16_t)(i * 4369u ^ 0x1234u);
+		}
+		g.packed.bpp = (uint8_t)bpp;
+		g.packed.chunky = true;
+		g.packed.cols = (uint16_t)(20u * bpp);
+		gfx_vga_packed_chunky(&g.packed, colors);
+		wrong = 0;
+		for (unsigned y = 0; y < lines; ++y) {
+			uint32_t px[400];
+			gfx_vga_packed_line(&g.packed, px, NULL, g.packed.place.y0 + y);
+			const uint16_t *o = (const uint16_t *)(const void *)px;
+			for (unsigned x = 0; x < 640; ++x) {
+				const uint8_t byte = ((const uint8_t *)planes)[y * 640u + x * bpp / 8u];
+				const unsigned v = byte >> (8u - bpp - x * bpp % 8u) & ((1u << bpp) - 1u);
+				wrong += o[g.packed.place.x0 + x] != colors[v];
+			}
+			wrong += o[g.packed.place.x0 - 1u] != 0 || o[g.packed.place.x0 + 640u] != 0;
+		}
+		CHECK_EQ(wrong, 0);
+	}
+	g.packed.chunky = false;
+}
+
 int main(void) {
+	RUN(test_chunky);
 	RUN(test_packed);
 	RUN(test_doubled);
 	RUN(test_banks);

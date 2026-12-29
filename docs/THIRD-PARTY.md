@@ -26,12 +26,26 @@ removed: open an issue at
 | [z80pack](https://github.com/udo-munk/z80pack) | Z80 CPU core, disk controller, assembler, CP/M and disk images, vendored (`lib/z80pack`, see its `UPSTREAM.md`); `src/machine/machine.c`, `src/machine/z80pack/` and `src/trs80/z80pack/` follow its picosim | MIT | `licenses/z80pack-MIT.txt` |
 | [xtrs](https://github.com/TimothyPMann/xtrs) (Clarendon Hill Software, Timothy P. Mann) | What `src/trs80/trs80.c` and `trs80_memory.c` (the TRS-80) do with interrupts, the cassette output's levels and at a reset, and which key `trs80_keyboard.c` has for a character, what the disk controller (`wd1793.c`) does, and the RS-232 port's ports and bits (`trs80_uart.c`), follows it | Clarendon Hill Software's (permissive) and MIT | `licenses/xtrs.txt` |
 | z80pack `z80core/log.h` (David McNaughton, from ESP-IDF) | Logging macros compiled into the CPU core | Apache-2.0 | `licenses/Apache-2.0.txt` |
-| [MAME](https://github.com/mamedev/mame)'s AY-3-8910 emulation (`src/devices/sound/ay8910.cpp`, Couriersud) | `src/sound/ay8910.c`'s noise generator and envelope are derived from it | BSD-3-Clause (that file's; MAME as a whole is GPL, and no other MAME code is used) | `licenses/MAME-ay8910-BSD-3-Clause.txt` |
+| [MAME](https://github.com/mamedev/mame)'s AY-3-8910 emulation (`src/devices/sound/ay8910.cpp`, Couriersud) | `src/sound/ay8910.c`'s noise generator and envelope are derived from it | BSD-3-Clause (that file's; MAME as a whole is GPL, and no other MAME code is used in the released firmware) | `licenses/MAME-ay8910-BSD-3-Clause.txt` |
 | [Ayumi](https://github.com/true-grue/ayumi) (Peter Sovietov) | the AY-3-8910's measured output levels in `src/sound/ay8910.c` | MIT | `licenses/Ayumi-MIT.txt` |
 | [FatFs](http://elm-chan.org/fsw/ff/) R0.16 with patches 1 and 2 (ChaN) | FAT file system on the SD card (`lib/fatfs`) | 1-clause BSD | `licenses/FatFs-BSD-1-Clause.txt` |
 | [Terminus Font](https://terminus-font.sourceforge.net/) 8x16 (Dimitar Toshkov Zhekov) | 80-column glyphs (the generated table is a derivative) | SIL OFL 1.1 | `licenses/Terminus-OFL-1.1.txt` |
 | misc-fixed 6x12, 6x10 and 6x13 (X.Org) | 132-column glyphs; with the ones we drew (`assets/fonts/trs80-glyphs.txt`) the TRS-80's characters | Public domain | - |
 | newlib and libgcc (Arm GNU Toolchain) | C library and compiler runtime | newlib: BSD-style licenses; libgcc: GPL-3.0 with the GCC Runtime Library Exception | in the toolchain's `license.txt` |
+
+## The Macintosh (in development)
+
+Not in any release yet (bd isx): `apps/mactrial`, a speed trial, and the
+host tests hold
+
+| Component | Used for | License | Text |
+|---|---|---|---|
+| [Musashi](https://github.com/kstenerud/Musashi) (Karl Stenerud) | The 68000 and 68020 CPU, vendored with our changes (`lib/musashi`, see its `UPSTREAM.md`), and its test programs (`lib/musashi/test`) | MIT | `lib/musashi/LICENSE` |
+| [MAME](https://github.com/mamedev/mame)'s Macintosh LC (`src/mame/apple/`: `maclc.cpp`, `v8.cpp`, `egret.cpp`, `macscsi.cpp`; `src/devices/`: `pseudovia.cpp`, `ariel.cpp`, `asc.cpp`; R. Belmont, Patrick Mackinlay, Tim Douglas, AJR) | A reference for what the LC's chips do; the code is our own (`src/mac`) | BSD-3-Clause (those files'; MAME as a whole is GPL) | `licenses/MAME-maclc-BSD-3-Clause.txt` |
+
+Its 512 KB ROM is Apple's, and in none of our files: the user provides it.
+The local test that starts it (`test/test_mac_rom.c`) names where a copy is
+described and is skipped without one.
 
 ## letni-pc
 

@@ -23,11 +23,12 @@ static int compare_names(const void *a, const void *b) {
 	return strcmp(a, b);
 }
 
-// The base names of the files matching pattern in folder (sorted).
-static unsigned list(const char *folder, const char *pattern, char names[][DRIVES_NAME_MAX + 1], unsigned max) {
+// The base names of the files matching pattern in folder, after the n there are:
+// how many then.
+static unsigned add_names(const char *folder, const char *pattern, char names[][DRIVES_NAME_MAX + 1], unsigned n,
+	unsigned max) {
 	DIR dir;
 	FILINFO info;
-	unsigned n = 0;
 	FRESULT r = f_findfirst(&dir, &info, folder, pattern);
 	for (; r == FR_OK && info.fname[0] && n < max; r = f_findnext(&dir, &info)) {
 		char *dot = strchr(info.fname, '.');
@@ -39,17 +40,34 @@ static unsigned list(const char *folder, const char *pattern, char names[][DRIVE
 		}
 	}
 	f_closedir(&dir);
-	qsort(names, n, sizeof names[0], compare_names);
 	return n;
+}
+
+// The same, sorted, a name with either extension once.
+static unsigned list(const char *folder, const char *ext, const char *alt_ext, char names[][DRIVES_NAME_MAX + 1],
+	unsigned max) {
+	char pattern[8];
+	snprintf(pattern, sizeof pattern, "*.%s", ext);
+	unsigned n = add_names(folder, pattern, names, 0, max);
+	if (alt_ext) {
+		snprintf(pattern, sizeof pattern, "*.%s", alt_ext);
+		n = add_names(folder, pattern, names, n, max);
+	}
+	qsort(names, n, sizeof names[0], compare_names);
+	unsigned kept = 0;
+	for (unsigned i = 0; i < n; ++i) {
+		if (!kept || strcmp(names[kept - 1u], names[i]) != 0) {
+			memmove(names[kept++], names[i], sizeof names[0]);
+		}
+	}
+	return kept;
 }
 
 unsigned drives_list(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 	if (!drives_count()) {
 		return 0;
 	}
-	char pattern[8];
-	snprintf(pattern, sizeof pattern, "*.%s", drives_ext());
-	unsigned n = list(drives_dir(), pattern, names, max);
+	unsigned n = list(drives_dir(), drives_ext(), drives_alt_ext(), names, max);
 	if (!drives_ramdisk_format() || max == 0) {
 		return n;
 	}
@@ -239,7 +257,7 @@ bool drives_set_path(char path[DRIVES_PATH_MAX], const char *set) {
 unsigned drives_sets(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 	char path[DRIVES_PATH_MAX];
 	dir_path(path, "SETS");
-	return list(path, "*.SET", names, max);
+	return list(path, "SET", NULL, names, max);
 }
 
 bool drives_set_read(const char *set, char images[DRIVES][DRIVES_NAME_MAX + 1]) {
@@ -332,6 +350,7 @@ drives_result_t drives_rename(const char *from, const char *to) {
 	if (f_stat(new_path, &info) == FR_OK) {
 		return DRIVES_EXISTS;
 	}
+	strcpy(strrchr(new_path, '.'), strrchr(old_path, '.')); // it keeps its extension
 	unsigned d = mounted_on(old_upper);
 	if (d < DRIVES) {
 		drives_unmount(d); // open files are not renamed

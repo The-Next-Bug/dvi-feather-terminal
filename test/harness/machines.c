@@ -13,6 +13,7 @@
 #include "keyview_storage.h"
 #include "palette.h"
 #include "letnipc.h"
+#include "maclc.h"
 #include "model4.h"
 #include "pc.h"
 #include "textrows.h"
@@ -190,15 +191,14 @@ static const harness_machine_t terminal = {
 // there, less of it here.
 #define PC_RAM_SIZE (2u << 20)
 
-static bool pc_power_on(bool new_board) {
-	static uint8_t ram[PC_RAM_SIZE], rom_space[LETNIPC_ROM_SPACE];
-	_Alignas(uint32_t) static uint8_t vram[LETNIPC_VRAM_SIZE];
-	letnipc_memory(ram, sizeof ram, rom_space, vram);
+// A machine whose set-up is in the settings store: its settings and display as
+// saved. Returns whether they were.
+static bool shell_power_on(const bios_config_t *bios, bool new_board) {
 	if (new_board) {
 		harness_store_clear();
 	}
 	const uint8_t mode = harness_display();
-	const bool saved = bios_store_bind(&letnipc_bios, &harness_store_slots);
+	const bool saved = bios_store_bind(bios, &harness_store_slots);
 	if (!saved) {
 		bios_display.display = mode;
 	}
@@ -207,6 +207,13 @@ static bool pc_power_on(bool new_board) {
 	board->colors(bios_display.colors, bios_display.palette);
 	board->status_line(bios_display.status_line);
 	return saved;
+}
+
+static bool pc_power_on(bool new_board) {
+	static uint8_t ram[PC_RAM_SIZE], rom_space[LETNIPC_ROM_SPACE];
+	_Alignas(uint32_t) static uint8_t vram[LETNIPC_VRAM_SIZE];
+	letnipc_memory(ram, sizeof ram, rom_space, vram);
+	return shell_power_on(&letnipc_bios, new_board);
 }
 
 static void pc_switch_on(uint64_t (*clock_us)(void)) {
@@ -233,6 +240,41 @@ static const harness_machine_t letnipc = {
 	.cols = 80,
 	.rows = 25,
 	.bios = &letnipc_bios,
+};
+
+// The Macintosh LC (apps/mac). Its ROM is only where the user has put it.
+static bool mac_power_on(bool new_board) {
+	static uint8_t ram[MACLC_RAM_MAX], rom[MAC_ROM_SIZE];
+	_Alignas(uint32_t) static uint8_t vram[MAC_VRAM_SIZE];
+	maclc_memory(ram, sizeof ram, rom, vram);
+	return shell_power_on(&maclc_bios, new_board);
+}
+
+static uint32_t mac_wall_secs(void) {
+	return 1546125600u; // 28 December 2026
+}
+
+static void mac_switch_on(uint64_t (*clock_us)(void)) {
+	maclc_start(clock_us, mac_wall_secs);
+}
+
+static void mac_guest_picture(video_guest_t *guest, unsigned w, unsigned h, unsigned bottom) {
+	*guest = (video_guest_t){.line = gfx_vga_line, .ctx = maclc_video(w, h, bottom)};
+}
+
+static const harness_machine_t mac = {
+	.name = "mac",
+	.machine = &maclc_machine,
+	.disks = &maclc_disks,
+	.files = HARNESS_FILES,
+	.power_on = mac_power_on,
+	.clear_settings = harness_store_clear,
+	.start = mac_switch_on,
+	.video = mac_guest_picture,
+	.run = maclc_run,
+	.key = maclc_key,
+	.escape = &maclc_escape,
+	.bios = &maclc_bios,
 };
 
 // keyview (apps/keyview), the set-up frame's test bed (bd o62.1): its key
@@ -305,4 +347,4 @@ static const harness_machine_t keyview = {
 	.bios = &keyview_bios,
 };
 
-const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &trs80_64, &terminal, &keyview, &letnipc, NULL};
+const harness_machine_t *const harness_machines[] = {&demobox, &trs80, &trs80_64, &terminal, &keyview, &letnipc, &mac, NULL};

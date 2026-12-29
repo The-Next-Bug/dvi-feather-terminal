@@ -81,7 +81,7 @@ the device's USB address (`xN` for repeats):
 | `vol`, `vol?`, `unvol` | the stick mounted as `USB:`, not mountable, unmounted |
 | `timeout`, `gone`, `ioerr`, `busy` | a stick transfer over 3 s, its stick pulled, failed, refused |
 | `led`, `led?` | the keyboard LEDs sent, or refused (busy) |
-| `stuck`, `probe?`, `probe!`, `nprobe` | the USB host restarted because it looked stuck |
+| `stuck`, `unknown`, `probe?`, `probe!`, `nprobe` | the USB host restarted because it looked stuck (`unknown`: a device on the port that was given up on) |
 | `mscrst` | restarted because a USB stick stopped answering (`timeout`, `badcsw` or `fenced` before it) |
 | `fenced` | TinyUSB refuses the stick's commands after a lost one |
 | `rstwait` | a restart waiting because the last one was too recent |

@@ -40,7 +40,7 @@ static romslots_config_t roms = {
 // it are the sizes set-up makes: 16 heads and 63 sectors, whole cylinders.
 
 #define HARD_DISK(name, cylinders) {name, "HD", cylinders, 16, 63, 512, 1, false, \
-	(uint32_t)(cylinders) * 16 * 63 * 512, false, true}
+	(uint32_t)(cylinders) * 16 * 63 * 512, false, true, false}
 
 static const drives_geometry_t geometry[] = {
 	DRIVES_GEOMETRY("360 KB floppy", "360K", 40, 2, 9, 512, 1, true),

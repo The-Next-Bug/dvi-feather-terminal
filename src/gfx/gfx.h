@@ -167,7 +167,7 @@ void gfx_cells_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y);
 // drawn from their words, wherever these are: gathered from the planes
 // (gfx_vga_line, on a host), or fetched ahead from a memory core 1 may not
 // read (gfx_stage.h, on the boards).
-#define GFX_VGA_WORDS 128u // 1024 pixels' at 8 an address
+#define GFX_VGA_WORDS 160u // 1024 pixels' at 8 an address are 128; 640 at 4 (a Mac's 256 colors) 160
 
 typedef struct {
 	uint32_t at, bank; // the first address, and the bank bit in all of them
@@ -229,8 +229,12 @@ void gfx_vga_text_line(void *ctx, uint32_t *px, const uint32_t *prev, unsigned y
 // colors go through 1 KB of finished pixel pairs, or 640 pixels would take
 // core 1 most of a line. At 8 bits a pixel (mode 13h and mode X alike) an
 // address has four, a plane's byte each, plane 0's the first.
+//
+// Or, chunky, a Macintosh's: a line's bytes in order, four an address, the
+// leftmost pixel in a byte's high bits, at 1, 2 or 4 bits a pixel through a
+// table of pixel pairs (8 bits a pixel are the same either way).
 typedef struct {
-	gfx_place_t place;      // w = cols x 8 pixels (8 bpp: 4), h the lines
+	gfx_place_t place;      // w = cols x 8 pixels (8 bpp: 4; chunky: 32 / bpp), h the lines
 	const uint32_t *planes; // the VGA's memory: gfx_vga_line's only
 	uint32_t mask;          // of an address (a power of two less one)
 	uint32_t start;         // the first line's address (CRTC start address)
@@ -240,6 +244,7 @@ typedef struct {
 	uint16_t cols;          // addresses a line; 0: nothing shown (the border)
 	uint8_t char_h;         // lines a character row (CGA: 2, one of each bank)
 	uint8_t bpp;            // 1, 2, 4 or 8
+	bool chunky;            // bpp 1, 2 or 4 as a Macintosh has them; place.xs 1
 	bool pairs_made;        // pairs are of colors (gfx_vga_packed_colors)
 	uint32_t colors[16];    // the pixel values' colors, doubled RGB565
 	// bpp 4: two pixels' output word, by their bits: plane p's at 2p, the
@@ -251,6 +256,10 @@ typedef struct {
 // Core 0: g->colors, and g->pairs from them if they changed. A frame being
 // drawn meanwhile shows some of each.
 void gfx_vga_packed_colors(gfx_vga_packed_t *g, const uint32_t colors[16]);
+
+// Core 0, chunky: g->pairs for g->bpp from its 1 << bpp colors (RGB565), two
+// pixels' output word by their bits, the left one's the higher; bpp 8: doubled.
+void gfx_vga_packed_chunky(gfx_vga_packed_t *g, const uint16_t *colors);
 
 // Core 0, bpp 8: pixel value v's color, doubled RGB565.
 void gfx_vga_packed_color(gfx_vga_packed_t *g, uint8_t v, uint32_t color);

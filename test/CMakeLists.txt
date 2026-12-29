@@ -168,6 +168,29 @@ if(ZLIB_FOUND)
     PROPERTIES COMPILE_OPTIONS "-w")
   target_link_libraries(sst_run ZLIB::ZLIB m)
 endif()
+# Musashi's CPU by its own test programs (bd isx.1).
+unit_test(m68k dvt_musashi)
+target_compile_definitions(test_m68k PRIVATE M68K_TESTS="${CMAKE_CURRENT_LIST_DIR}/../lib/musashi/test")
+unit_test(m68kbench dvt_m68k_bench)
+# The Macintosh (bd isx): without Apple's ROM; with it, where the user has put
+# it (roms/mac/MACLC.ROM, never in git): skipped without. mac_run, the same
+# machine from the command line, is optimized and not sanitized.
+add_library(mac_host STATIC mac_host.c)
+target_include_directories(mac_host PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+target_compile_options(mac_host PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
+target_link_libraries(mac_host PUBLIC dvt_mac)
+unit_test(mac mac_host)
+unit_test(mac_rom mac_host)
+target_compile_definitions(test_mac_rom PRIVATE MAC_ROM="${CMAKE_CURRENT_LIST_DIR}/../roms/mac/MACLC.ROM")
+set_tests_properties(mac_rom PROPERTIES SKIP_RETURN_CODE 77)
+add_library(mac_run_vendored STATIC)
+dvt_rebuild(mac_run_vendored dvt_musashi)
+target_compile_options(mac_run_vendored PRIVATE -O2 -w)
+add_executable(mac_run mac_run.c mac_host.c)
+dvt_rebuild(mac_run dvt_common dvt_input dvt_runner dvt_mac)
+target_include_directories(mac_run PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../lib/musashi)
+target_compile_options(mac_run PRIVATE -O2 -Wall -Wextra -Werror)
+target_link_libraries(mac_run mac_run_vendored)
 # test386.asm, a ROM that checks a 386's protected mode (bd adn.15).
 unit_test(test386 dvt_tiny386)
 set(_test386 ${CMAKE_CURRENT_LIST_DIR}/../lib/test386)
@@ -288,10 +311,11 @@ add_library(harness_lib STATIC harness/harness.c harness/machines.c harness/term
   ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80/model4_keys.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_bios.c ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview/keyview_storage.c
   ${CMAKE_CURRENT_LIST_DIR}/../apps/letni-pc/letnipc.c ${CMAKE_CURRENT_LIST_DIR}/../apps/letni-pc/letnipc_install.c
-  ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/mac/maclc.c ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal/terminal_bios.c)
 target_include_directories(harness_lib PUBLIC harness ${CMAKE_CURRENT_LIST_DIR} ${SRC} ${SRC}/video
   ${CMAKE_CURRENT_LIST_DIR}/../apps/demobox ${CMAKE_CURRENT_LIST_DIR}/../apps/trs80
   ${CMAKE_CURRENT_LIST_DIR}/../apps/keyview ${CMAKE_CURRENT_LIST_DIR}/../apps/letni-pc
+  ${CMAKE_CURRENT_LIST_DIR}/../apps/mac
   ${CMAKE_CURRENT_LIST_DIR}/../apps/terminal)
 target_compile_definitions(harness_lib PUBLIC DEMOBOX_ROMS="${CMAKE_BINARY_DIR}/demobox-roms"
   TRS80_ROMS="${CMAKE_BINARY_DIR}/trs80-roms" HARNESS_FILES="${CMAKE_CURRENT_LIST_DIR}/harness/files")
@@ -299,13 +323,14 @@ target_compile_options(harness_lib PUBLIC -Wall -Wextra -Werror -fsanitize=addre
 target_link_options(harness_lib PUBLIC -fsanitize=address,undefined)
 # dvt_trs80 before dvt_ui, which brings dvt_machine: both have z80pack's CPU,
 # and only one of them may be used here (as in apps/trs80).
-target_link_libraries(harness_lib PUBLIC dvt_trs80 dvt_trs80_disks dvt_pc dvt_pc_disks dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound dvt_term dvt_clock m)
+target_link_libraries(harness_lib PUBLIC dvt_trs80 dvt_trs80_disks dvt_pc dvt_pc_disks dvt_mac dvt_ui dvt_gfx dvt_runner dvt_render dvt_settings dvt_sound dvt_term dvt_clock m)
 # For the TRS-80 a ROM of the tests' own.
 add_custom_target(trs80_roms
   COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/trs80_rom.py ${CMAKE_BINARY_DIR}/trs80-roms
   VERBATIM)
 add_dependencies(harness_lib demobox_roms trs80_roms)
 unit_test(harness harness_lib)
+unit_test(maclc harness_lib)
 add_executable(harness harness/main.c)
 target_link_libraries(harness harness_lib)
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/harness-out)
@@ -326,6 +351,9 @@ foreach(_t install update settings guide)
   add_test(NAME harness_pc_${_t} COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/letni-pc-${_t}.txt
     ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 endforeach()
+# The Macintosh's Storage tab (bd isx.14).
+add_test(NAME harness_mac_storage COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/mac-storage.txt
+  ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)
 # A tour of every tab of its set-up (bd o62.5.8); the TRS-80's is below.
 add_test(NAME harness_terminal_tour COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal-tour.txt ${CMAKE_BINARY_DIR}/harness-out)
