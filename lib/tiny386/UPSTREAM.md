@@ -57,6 +57,7 @@ changes, each marked `letni-pc` where it is:
   until it is read, though a key comes meanwhile.
 - `vga.c`: a write to the planes no longer reads them first (`write_planes`):
   they are in the PSRAM, around its cache (bd adn.30.8).
+- `vga.c`: the planes are zeros at reset, not blank characters.
 - `vga.c`: the vertical retrace begins when a frame has ended on the screen
   (`vga_frame`), and by upstream's clock only without a picture.
 - `cpu_abort` no longer calls `abort()`: it calls `cpui386_shutdown()`,
