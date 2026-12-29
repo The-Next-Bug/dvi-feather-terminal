@@ -497,8 +497,8 @@ The CPU's 128 KB opcode table is in the PSRAM;
 ### mac
 
 `mac` is a Macintosh LC, in development, for the boards with PSRAM: a 68020,
-6 MB of memory, 640x480 in up to 256 colors, seven SCSI drives, keyboard and
-mouse. There is no sound, serial port or floppy drive yet.
+6 MB of memory, 640x480 in up to 256 colors, seven SCSI drives, a floppy
+drive, keyboard and mouse. There is no sound or serial port yet.
 
 ```bash
 PROGRAMS=mac TARGET=feather-rp2350-hstx-psram-adalogger scripts/build.sh
@@ -511,9 +511,10 @@ It needs on the SD card, in the directory `/MAC`:
 | `MACLC.ROM` | the LC's ROM, 512 KB, CRC-32 `71681726`. It is Apple's, so it comes with nothing here; the [ROM archive on archive.org](https://archive.org/details/mac_rom_archive_-_as_of_8-19-2011) has it as `350EACF0` |
 | `*.HDA` | hard disk images, whole disks with their driver and partitions, as BlueSCSI's |
 | `*.ISO` | CD-ROM images, only read |
+| `*.DSK`, `*.IMG` | floppy images: the sectors alone (400 KB, 800 KB, 1.4 MB), or as Disk Copy 4.2 makes them, which are only read |
 
-The names have up to eight characters before the dot. A disk and a CD of the
-same name are not both seen: the disk is.
+The names have up to eight characters before the dot. Of images with the same
+name only one is seen: the hard disk, then the CD.
 
 Set-up's Storage tab has a drive for each SCSI ID, 0 to 6 (the Mac itself is
 7). The Mac starts from the disk its Startup Disk control panel names, else
@@ -528,7 +529,14 @@ on the desktop a few seconds later. While the Mac still uses a CD, changing it
 starts the Mac anew. A CD put away is back after a restart. This needs Apple's
 CD-ROM extension, which System 7.5.3's Easy Install puts in.
 
-**Disks on the card** makes blank disks of 20 MB to 2 GB:
+Drive **FD** is the floppy drive. A floppy goes in while the Mac runs, and as on
+a real Mac only Mac OS puts it out: with **Command+E**, or dragged to the Trash
+(Command+E leaves its gray icon, and the Mac asks for the disk again when it
+needs it). Picking another in set-up while one is in starts the Mac anew. The
+Mac starts from a floppy with a system on it, if it is in at the start.
+
+**Disks on the card** makes blank floppies, which the Mac offers to initialize,
+and hard disks of 20 MB to 2 GB. For those,
 start from a System 7 CD and initialize them with **Apple HD SC Setup** (its
 **Drive** button goes to the next SCSI ID, **Initialize** makes driver and
 volume). Until then the Finder does not show such a disk, as with a real one.

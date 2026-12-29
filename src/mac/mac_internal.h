@@ -69,6 +69,7 @@ void mac_scc_write(bool data, bool channel_a, uint8_t v);
 void mac_swim_reset(void);
 uint8_t mac_swim_read(unsigned reg);
 void mac_swim_write(unsigned reg, uint8_t v);
+void mac_swim_head(bool upper); // VIA1's PA5: the head, and the drive's fourth line
 
 // For finding out what the ROM does: host builds with MAC_TRACE.
 #if MAC_TRACE

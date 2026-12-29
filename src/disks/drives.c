@@ -48,7 +48,7 @@ static uint8_t seek(unsigned d, unsigned track, unsigned side, unsigned sector, 
 	if (sector < g->first_sector || sector - g->first_sector >= g->sectors) {
 		return DRIVES_ST_SECTOR;
 	}
-	*pos = (((uint32_t)track * g->sides + side) * g->sectors + sector - g->first_sector) * g->sector_size;
+	*pos = g->before + (((uint32_t)track * g->sides + side) * g->sectors + sector - g->first_sector) * g->sector_size;
 	return DRIVES_ST_OK;
 }
 
@@ -87,7 +87,7 @@ static uint8_t seek_lba(unsigned d, uint32_t lba, unsigned count, uint32_t *pos)
 		count > drives_table[d].sectors - lba) {
 		return DRIVES_ST_SECTOR;
 	}
-	*pos = lba * drives_table[d].geometry->sector_size;
+	*pos = drives_table[d].geometry->before + lba * drives_table[d].geometry->sector_size;
 	return DRIVES_ST_OK;
 }
 
@@ -118,6 +118,9 @@ uint8_t drives_write_lba(unsigned d, uint32_t lba, unsigned count, const uint8_t
 		return st;
 	}
 	drive_t *v = &drives_table[d];
+	if (v->geometry->read_only) {
+		return DRIVES_ST_WRITE;
+	}
 	const unsigned size = v->geometry->sector_size * count;
 	st = start(d, pos);
 	if (st != DRIVES_ST_OK) {
@@ -173,6 +176,9 @@ uint8_t drives_write_sector(unsigned d, unsigned track, unsigned side, unsigned 
 	unsigned size = v->geometry->sector_size;
 	if (attr && (attr->size != size || attr->mfm != v->geometry->mfm || attr->deleted)) {
 		return DRIVES_ST_ATTR;
+	}
+	if (v->geometry->read_only) {
+		return DRIVES_ST_WRITE;
 	}
 	st = start(d, pos);
 	if (st != DRIVES_ST_OK) {

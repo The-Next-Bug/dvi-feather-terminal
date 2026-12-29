@@ -49,6 +49,7 @@ typedef struct {
 	uint64_t (*clock_us)(void);
 	uint32_t (*wall_secs)(void); // the wall clock (datetime.h's seconds)
 	const mac_disk_t *scsi[MAC_SCSI_IDS]; // NULL: no such target
+	const mac_disk_t *floppy; // 800, 1600 or 2880 blocks (400 KB, 800 KB, 1.4 MB); NULL or 0: no disk
 } mac_config_t;
 
 // Power on. config stays in use.
@@ -67,6 +68,11 @@ bool mac_disc_ejected(unsigned id);
 // Whether the Mac has locked the drive: it is using the disc, and would not
 // notice another in its place.
 bool mac_disc_locked(unsigned id);
+
+// Another disk is in the floppy drive, or none. Whether the Mac has put it out:
+// until the next change, or power-on.
+void mac_floppy_changed(void);
+bool mac_floppy_ejected(void);
 
 void mac_key(const key_event_t *ev);
 // The mouse moved by dx, dy (right and down); its button.

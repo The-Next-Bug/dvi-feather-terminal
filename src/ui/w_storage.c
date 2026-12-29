@@ -712,9 +712,11 @@ static void step(bios_t *b, const bios_widget_t *w, const bios_field_t *f, int d
 			++n;
 		}
 		if (n) {
+			const drives_geometry_t *g;
 			do { // one of any size is no size to make
 				st.new_format = (drives_format_t)((st.new_format - 1 + n + (unsigned)dir) % n + 1);
-			} while (drives_geometry(st.new_format)->any_size && n > 1);
+				g = drives_geometry(st.new_format);
+			} while ((g->any_size || g->read_only) && n > 1);
 		}
 	} else if (f->id == ID_STICK) {
 		const unsigned n = st.n_stick + (strcmp(st.stick_dir, "1:") == 0 ? 0 : 1);

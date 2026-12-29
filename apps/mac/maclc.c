@@ -34,10 +34,19 @@ static romslots_config_t roms = {
 // ---- its disks: SCSI IDs 0 to 6 (the Mac is 7), each a hard disk of any
 // size (.HDA) or a CD-ROM (.ISO), read by sectors of 512 bytes. A new disk is
 // blank: Mac OS's own disk set-up puts a driver and a volume on it. System 7
-// takes volumes up to 2 GB.
+// takes volumes up to 2 GB. And its floppy drive, a SuperDrive: images of the
+// sectors, or Disk Copy 4.2's, which have a header and (GCR) the sectors' tags,
+// and are not written: the header has a checksum of it all.
 
 #define HARD_DISK(name, cylinders) {name, "HD", cylinders, 16, 63, 512, 1, false, \
-	(uint32_t)(cylinders) * 16 * 63 * 512, false, true, false}
+	(uint32_t)(cylinders) * 16 * 63 * 512, false, true, 0, false, 0, 0}
+
+enum { KIND_HARD_DISK, KIND_CD, KIND_FLOPPY }; // by the extensions
+
+#define FLOPPY(name, short_name, sides, sectors) {name, short_name, 80, sides, sectors, 512, 1, true, \
+	80u * (sides) * (sectors) * 512u, false, false, KIND_FLOPPY, false, 0, 0}
+#define DISK_COPY(name, short_name, sides, sectors, tags) {name, short_name, 80, sides, sectors, 512, 1, true, \
+	80u * (sides) * (sectors) * 512u, false, false, KIND_FLOPPY, true, 84, tags}
 
 static const drives_geometry_t geometry[] = {
 	HARD_DISK("20 MB hard disk", 41),
@@ -51,23 +60,36 @@ static const drives_geometry_t geometry[] = {
 	{.name = "hard disk", .short_name = "HD", .tracks = 1, .sides = 16, .sectors = 63, .sector_size = 512,
 		.first_sector = 1, .size = 512, .any_size = true},
 	{.name = "CD-ROM", .short_name = "CD", .tracks = 1, .sides = 1, .sectors = 4, .sector_size = 512,
-		.first_sector = 1, .size = 2048, .any_size = true, .alt = true},
+		.first_sector = 1, .size = 2048, .any_size = true, .kind = KIND_CD, .read_only = true},
+	FLOPPY("1.4 MB floppy", "1440", 2, 18), // from here on: FLOPPIES
+	FLOPPY("800 KB floppy", "800", 2, 10), // on average: 12 to 8 sectors a track
+	FLOPPY("400 KB floppy", "400", 1, 10),
+	DISK_COPY("1.4 MB Disk Copy image", "DC1440", 2, 18, 0),
+	DISK_COPY("800 KB Disk Copy image", "DC800", 2, 10, 1600 * 12),
+	DISK_COPY("400 KB Disk Copy image", "DC400", 1, 10, 800 * 12),
+	DISK_COPY("800 KB Disk Copy image", "DC800N", 2, 10, 0),
+	DISK_COPY("400 KB Disk Copy image", "DC400N", 1, 10, 0),
 };
+#define SCSI_FORMATS 10u
+#define SCSI_DISKS ((DRIVES_TAKES(SCSI_FORMATS) << 1) - 2u)
+#define FLOPPIES (((1u << (COUNT(geometry) - SCSI_FORMATS)) - 1u) << (SCSI_FORMATS + 1u))
+#define FLOPPY_UNIT 0x10u
 static const drives_slot_t slots[] = {
-	{"0", DRIVES_TAKES_ANY, .unit = 0, .fixed = true, .image = "HD0"},
-	{"1", DRIVES_TAKES_ANY, .unit = 1, .fixed = true},
-	{"2", DRIVES_TAKES_ANY, .unit = 2, .fixed = true},
-	{"3", DRIVES_TAKES_ANY, .unit = 3, .fixed = true},
-	{"4", DRIVES_TAKES_ANY, .unit = 4, .fixed = true},
-	{"5", DRIVES_TAKES_ANY, .unit = 5, .fixed = true},
-	{"6", DRIVES_TAKES_ANY, .unit = 6, .fixed = true},
+	{"0", SCSI_DISKS, .unit = 0, .fixed = true, .image = "HD0"},
+	{"1", SCSI_DISKS, .unit = 1, .fixed = true},
+	{"2", SCSI_DISKS, .unit = 2, .fixed = true},
+	{"3", SCSI_DISKS, .unit = 3, .fixed = true},
+	{"4", SCSI_DISKS, .unit = 4, .fixed = true},
+	{"5", SCSI_DISKS, .unit = 5, .fixed = true},
+	{"6", SCSI_DISKS, .unit = 6, .fixed = true},
+	{"FD", FLOPPIES, .unit = FLOPPY_UNIT, .fixed = true},
 };
-_Static_assert(COUNT(slots) == MAC_SCSI_IDS, "a drive each");
+_Static_assert(COUNT(slots) == MAC_SCSI_IDS + 1, "a drive each, and the floppy's");
 static bool changeable(unsigned drive, drives_format_t f);
 const drives_config_t maclc_disks = {
 	.dir = "/MAC",
 	.ext = "HDA",
-	.alt_ext = "ISO",
+	.more = {{"ISO", KIND_CD}, {"DSK", KIND_FLOPPY}, {"IMG", KIND_FLOPPY}},
 	.drives = COUNT(slots),
 	.formats = COUNT(geometry),
 	.blank = 0,
@@ -175,13 +197,48 @@ static struct {
 	char ejected[DRIVES_NAME_MAX + 1]; // the CD the Mac has put out; "": none
 } told[MAC_SCSI_IDS];
 
+static mac_disk_t floppy;
+static uint8_t floppy_mounts; // drives_mounts, when the Mac was told
+
+static void take_floppy(void) {
+	const unsigned d = drives_of_unit(FLOPPY_UNIT);
+	floppy = (mac_disk_t){
+		.read = disk_read,
+		.write = drives_read_only(d) ? NULL : disk_write,
+		.blocks = drives_sectors(d),
+		.drive = (int)d,
+	};
+	config.floppy = &floppy;
+	if (drives_mounts(d) != floppy_mounts) {
+		floppy_mounts = drives_mounts(d);
+		mac_floppy_changed();
+	}
+}
+
+// A floppy the Mac puts out is out of its drive in set-up too (DRIVES.CFG is left
+// as it is), and one picked then goes in. While one is in, another needs a reset:
+// as on a Mac, only Mac OS puts it out.
+static void poll_floppy(void) {
+	const unsigned d = drives_of_unit(FLOPPY_UNIT);
+	if (floppy.blocks && mac_floppy_ejected()) {
+		if (drives_mounts(d) == floppy_mounts) {
+			drives_unmount(d);
+		}
+		floppy.blocks = 0;
+	}
+	if (!floppy.blocks && drives_sectors(d)) {
+		take_floppy();
+	}
+}
+
 // The drives as the images are now: their sizes and kinds. Also at a reset,
 // which is all a hard disk changed in set-up asks for.
 static void take_disks(void) {
+	take_floppy();
 	for (unsigned id = 0; id < MAC_SCSI_IDS; ++id) {
 		const unsigned d = drives_of_unit(id);
 		const uint32_t sectors = drives_sectors(d);
-		const bool cd = drives_is_alt(d) || (!sectors && id == CD_ID);
+		const bool cd = drives_kind(d) == KIND_CD || (!sectors && id == CD_ID);
 		disks[id] = (mac_disk_t){
 			.read = disk_read,
 			.write = cd ? NULL : disk_write,
@@ -199,7 +256,10 @@ static void take_disks(void) {
 static bool changeable(unsigned drive, drives_format_t f) {
 	const drives_geometry_t *g = drives_geometry(f);
 	const unsigned id = slots[drive].unit;
-	return started && config.scsi[id] && disks[id].cd && !mac_disc_locked(id) && (f == DRIVES_NONE || (g && g->alt));
+	if (id == FLOPPY_UNIT) {
+		return started && !floppy.blocks;
+	}
+	return started && config.scsi[id] && disks[id].cd && !mac_disc_locked(id) && (f == DRIVES_NONE || (g && g->kind == KIND_CD));
 }
 
 // The CDs, between the Mac and set-up. One the Mac puts out is out of its drive
@@ -225,7 +285,7 @@ static void poll_discs(void) {
 			told[id].ejected[0] = 0;
 		}
 		const uint32_t sectors = drives_sectors(d);
-		if ((drives_mounts(d) == told[id].mounts && sectors == told[id].sectors) || (sectors && !drives_is_alt(d))) {
+		if ((drives_mounts(d) == told[id].mounts && sectors == told[id].sectors) || (sectors && drives_kind(d) != KIND_CD)) {
 			continue; // the same, or a hard disk, for which the Mac is reset
 		}
 		const bool renamed = mac_disc_locked(id) && sectors == told[id].sectors;
@@ -318,6 +378,7 @@ gfx_vga_t *maclc_video(unsigned w, unsigned h, unsigned bottom) {
 
 void maclc_run(uint32_t max_us) {
 	poll_discs();
+	poll_floppy();
 	mac_run(max_us);
 	if (mac_picture()->changed != picture_changed) {
 		show_picture();

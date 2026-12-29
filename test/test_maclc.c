@@ -46,6 +46,16 @@ static void scsi_command(unsigned id, uint8_t op, uint8_t arg4) {
 	mac_scsi_write(1, 0);
 }
 
+// The IWM's registers, touched: the first drive on, its motor on (command 2) and
+// the disk out (7), each with the strobe.
+static void eject_floppy(void) {
+	static const uint8_t touch[] = {10, 9, 0, 3, 4, 7, 6, 1, 3, 5, 7, 6};
+	mac_swim_head(false);
+	for (unsigned i = 0; i < sizeof touch; ++i) {
+		(void)mac_swim_read(touch[i]);
+	}
+}
+
 // Drives changed in set-up only reset the Mac: it has the new images' sizes and
 // kinds then, not those of the images before them (bd isx.18).
 static void test_changed_disks(void) {
@@ -62,6 +72,8 @@ static void test_changed_disks(void) {
 	put_file("/MAC/SMALL.HDA", 3u << 20);
 	put_file("/MAC/CD.ISO", 1u << 20);
 	put_file("/MAC/CD2.ISO", 2u << 20);
+	put_file("/MAC/FLOP.DSK", 819200);
+	put_file("/MAC/COPY.IMG", 84 + 819200 + 19200);
 	maclc_settings.ram_mb = 4;
 	maclc_memory(ram, sizeof ram, rom, vram);
 	CHECK_EQ(drives_mount(3, "BIG"), DRIVES_OK);
@@ -120,6 +132,27 @@ static void test_changed_disks(void) {
 	maclc_run(1);
 	CHECK(drives_name(3) && strcmp(drives_name(3), "CD2") == 0);
 	CHECK_EQ(blocks(3), 1024);
+
+	// The floppy drive: a disk goes in without a reset; only the Mac puts it out,
+	// and then it is out in set-up too. A Disk Copy image is locked.
+	const drives_format_t raw = drives_image_format("FLOP"), copy = drives_image_format("COPY");
+	CHECK(drives_takes(7, raw) && drives_takes(7, copy) && !drives_takes(7, hd) && !drives_takes(0, raw));
+	CHECK(!drives_restarts(7, raw));
+	CHECK_EQ(drives_mount(7, "FLOP"), DRIVES_OK);
+	maclc_run(1);
+	CHECK_EQ(mac_config->floppy->blocks, 1600);
+	CHECK(mac_config->floppy->write && drives_restarts(7, copy) && drives_restarts(7, DRIVES_NONE));
+	eject_floppy();
+	CHECK(mac_floppy_ejected());
+	maclc_run(1);
+	CHECK(!drives_name(7) && !mac_config->floppy->blocks);
+	maclc_machine.reset();
+	CHECK(!mac_config->floppy->blocks && !drives_restarts(7, copy));
+	CHECK_EQ(drives_mount(7, "COPY"), DRIVES_OK);
+	maclc_run(1);
+	CHECK(!mac_floppy_ejected());
+	CHECK_EQ(mac_config->floppy->blocks, 1600);
+	CHECK(!mac_config->floppy->write);
 	drives_unmount_all();
 	f_unmount("");
 	diskio_ram_free();

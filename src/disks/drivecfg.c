@@ -43,14 +43,14 @@ static unsigned add_names(const char *folder, const char *pattern, char names[][
 	return n;
 }
 
-// The same, sorted, a name with either extension once.
-static unsigned list(const char *folder, const char *ext, const char *alt_ext, char names[][DRIVES_NAME_MAX + 1],
-	unsigned max) {
+// The same, sorted, a name with any of the extensions once. more: the images',
+// all of them.
+static unsigned list(const char *folder, const char *ext, bool more, char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 	char pattern[8];
 	snprintf(pattern, sizeof pattern, "*.%s", ext);
 	unsigned n = add_names(folder, pattern, names, 0, max);
-	if (alt_ext) {
-		snprintf(pattern, sizeof pattern, "*.%s", alt_ext);
+	for (unsigned i = 0; more && drives_more_ext(i); ++i) {
+		snprintf(pattern, sizeof pattern, "*.%s", drives_more_ext(i));
 		n = add_names(folder, pattern, names, n, max);
 	}
 	qsort(names, n, sizeof names[0], compare_names);
@@ -67,7 +67,7 @@ unsigned drives_list(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 	if (!drives_count()) {
 		return 0;
 	}
-	unsigned n = list(drives_dir(), drives_ext(), drives_alt_ext(), names, max);
+	unsigned n = list(drives_dir(), drives_ext(), true, names, max);
 	if (!drives_ramdisk_format() || max == 0) {
 		return n;
 	}
@@ -257,7 +257,7 @@ bool drives_set_path(char path[DRIVES_PATH_MAX], const char *set) {
 unsigned drives_sets(char names[][DRIVES_NAME_MAX + 1], unsigned max) {
 	char path[DRIVES_PATH_MAX];
 	dir_path(path, "SETS");
-	return list(path, "SET", NULL, names, max);
+	return list(path, "SET", false, names, max);
 }
 
 bool drives_set_read(const char *set, char images[DRIVES][DRIVES_NAME_MAX + 1]) {

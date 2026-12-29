@@ -68,15 +68,19 @@ typedef struct {
 	// A new image is only blank at its start (a megabyte); the rest is what
 	// the card had there: hard disks, too large to write whole (bd adn.3.3).
 	bool rough;
-	// Of the files with the description's other extension (alt_ext), which are
-	// only read: a CD-ROM's. Such a format is of any_size.
-	bool alt;
+	// Of the files with which extensions: 0, the description's ext; else those
+	// of its more with this kind.
+	uint8_t kind;
+	bool read_only; // never written, and no new disks of it: a CD-ROM's
+	// What the file has around the sectors (not in size): an image with a
+	// header. Not with any_size.
+	uint16_t before, after;
 } drives_geometry_t;
 
 // A drives_geometry_t, its size worked out.
 #define DRIVES_GEOMETRY(name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm) \
 	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
-		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false, false, false}
+		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false, false, 0, false, 0, 0}
 
 // A blank DMK disk for that table, where it lists what drives_create can
 // make; 1900h bytes a track are a 5" disk's in double density.
@@ -84,7 +88,7 @@ typedef struct {
 #define DRIVES_DMK_TRACK 0x1900u
 #define DRIVES_DMK_GEOMETRY(name, short_name, tracks, sides) \
 	{name, short_name, tracks, sides, 0, 0, 0, true, \
-		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false, false, false}
+		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false, false, 0, false, 0, 0}
 
 // A drive (bd c0e.10.1). They are numbered from 0 here, in the order of the
 // description; what the machine calls them is in unit, so its disk
@@ -105,17 +109,24 @@ typedef struct {
 #define DRIVES_TAKES(format) (1u << (format)) // formats 1 to 31
 #define DRIVES_TAKES_ANY (~0u)
 
+#define DRIVES_MORE 3 // extensions besides the first
+typedef struct {
+	const char *ext; // NULL: no more
+	uint8_t kind;    // of the formats with this kind
+} drives_ext_t;
+
 typedef struct {
 	const char *dir; // on the card, one level, 8 characters at most: "/DISKS80"
 	const char *ext; // the images' extension: "DSK"
-	// Another one, or NULL: "ISO", of the formats marked alt. They share the
-	// names: with A.HDA there, A.ISO is not seen. Not for DMKs.
-	const char *alt_ext;
+	// More of them, for other kinds of disks: {"ISO", 1}. All share the names:
+	// with A.HDA there, A.ISO is not seen. New disks get the first of their
+	// kind. Not for DMKs.
+	drives_ext_t more[DRIVES_MORE];
 	uint8_t drives;  // how many in slots, 1 to DRIVES
 	uint8_t formats; // how many in geometry
 	uint8_t blank;   // what a new disk (and the RAM disk) is filled with; DMK: 0
 	bool dmk;        // the images are DMKs, for drives that take any format; no RAM disk
-	// The formats, number 1 first. No two of one size: it tells them apart
+	// The formats, number 1 first. No two of one kind and size: it tells them apart
 	// (not DMKs: what new disks can be).
 	const drives_geometry_t *geometry;
 	const drives_slot_t *slots;
@@ -144,9 +155,11 @@ bool drives_takes(unsigned drive, drives_format_t f);
 bool drives_restarts(unsigned drive, drives_format_t f);
 const char *drives_dir(void); // its directory on the card
 const char *drives_ext(void); // its images' extension
-const char *drives_alt_ext(void); // the other one, or NULL
-// Whether the mounted image is one of those: only read.
-bool drives_is_alt(unsigned drive);
+const char *drives_more_ext(unsigned i); // the others, from 0; NULL past them
+// The kind of the mounted image (drives_geometry_t), 0 also for none; and
+// whether it cannot be written: its format, its file or the card.
+unsigned drives_kind(unsigned drive);
+bool drives_read_only(unsigned drive);
 // Make the directory if it is not there.
 bool drives_make_dir(void);
 // The path of the image upper (as from drives_normalize), with the extension of

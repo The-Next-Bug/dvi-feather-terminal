@@ -112,8 +112,14 @@ Moved from `CLAUDE.md`, which says when to read this.
   drive, back at the next bus reset). ID 3 is a CD drive also when empty: Mac
   OS's CD driver only looks for drives at start, and takes them by mode page
   30h. Its CD
-  images are the drives' second extension (`drives_config_t.alt_ext`, formats
-  marked `alt`): only read, one name space with the first, never made. New
+  and floppy images have extensions of their own (`drives_config_t.more`, each of
+  the formats of one `kind`), one name space for all; `read_only` formats
+  (CDs, Disk Copy images, whose header is `before`) are never made.
+  The floppy drive (`mac_swim.c`) works by bytes, not by time: the next one is
+  there when the Mac looks, and while it writes MFM the index pulse comes by the
+  bytes written. GCR sectors must be interleaved 2:1 (the ROM looks for sector 0
+  right after a formatted track). It is `fixed` but `changeable` while empty:
+  only the Mac puts a floppy out (`poll_floppy`). New
   disks are blank (`rough`): Mac OS's disk set-up writes driver and volume.
   The parameter RAM is `/MAC/PRAM.BIN`, not the settings store. Apple's ROM is
   never in git, CI or a release.

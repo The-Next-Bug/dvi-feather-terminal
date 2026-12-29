@@ -4,6 +4,7 @@
 
 #include "m68k.h"
 #include "mac_host.h"
+#include "mac_internal.h"
 
 #define RAM (mac_host_ram + (2u << 20)) // address 0, once the overlay is off
 
@@ -512,6 +513,209 @@ static void test_scsi_cd(void) {
 
 // ---- sound
 
+// ---- the floppy drive
+
+#define FLOPPY_BLOCKS 2880u
+static uint8_t floppy_data[2][FLOPPY_BLOCKS * 512u];
+static unsigned floppy_in; // which of them
+
+static bool floppy_read(const mac_disk_t *disk, uint32_t block, unsigned count, uint8_t *buf) {
+	CHECK(block + count <= disk->blocks);
+	memcpy(buf, floppy_data[floppy_in] + block * 512u, count * 512u);
+	return true;
+}
+
+static bool floppy_write(const mac_disk_t *disk, uint32_t block, unsigned count, const uint8_t *buf) {
+	CHECK(block + count <= disk->blocks);
+	memcpy(floppy_data[floppy_in] + block * 512u, buf, count * 512u);
+	return true;
+}
+
+static mac_disk_t floppy = {.read = floppy_read, .write = floppy_write};
+
+static void put_in(unsigned which, unsigned blocks) {
+	floppy_in = which;
+	floppy.blocks = blocks;
+	mac_floppy_changed();
+}
+
+// A Mac with floppy 0, of blocks, in its drive; every byte of it another than its
+// neighbors. Floppy 1 is blank.
+static void boot_floppy(unsigned blocks) {
+	mac_host_defaults();
+	mac_host.floppy = &floppy;
+	for (unsigned i = 0; i < sizeof floppy_data[0]; ++i) {
+		floppy_data[0][i] = (uint8_t)(i * 7u + (i >> 9) * 13u);
+	}
+	memset(floppy_data[1], 0, sizeof floppy_data[1]);
+	boot(spin, 3);
+	put_in(0, blocks);
+}
+
+// The drive's lines: which of its 16 signals or commands.
+static void iwm_line(unsigned l) {
+	for (unsigned i = 0; i < 3; ++i) {
+		(void)mac_swim_read(2u * i + (l >> i & 1u));
+	}
+	mac_swim_head(l & 8u);
+}
+
+static bool iwm_sense(unsigned l) {
+	iwm_line(l);
+	(void)mac_swim_read(13);
+	const bool on = mac_swim_read(14) & 0x80u;
+	(void)mac_swim_read(12);
+	return on;
+}
+
+static void iwm_command(unsigned l) {
+	iwm_line(l);
+	(void)mac_swim_read(7);
+	(void)mac_swim_read(6);
+}
+
+static void iwm_on(void) {
+	(void)mac_swim_read(10); // the first drive
+	(void)mac_swim_read(9);
+	iwm_command(2); // its motor
+}
+
+// 800 KB: a track read, and what was read written to another disk.
+static void test_floppy_gcr(void) {
+	static uint8_t raw[12000];
+	boot_floppy(1600);
+	iwm_on();
+	CHECK(!iwm_sense(7) && !iwm_sense(8) && iwm_sense(9) && iwm_sense(15)); // drive, disk, writable, not 1.4 MB
+	CHECK(!iwm_sense(10));
+	iwm_command(0);
+	for (unsigned track = 0; track < 80; ++track) {
+		const unsigned sectors = 12u - track / 16u;
+		for (unsigned side = 0; side < 2; ++side) {
+			put_in(0, 1600);
+			iwm_line(side ? 12 : 4);
+			(void)mac_swim_read(14);
+			unsigned heads = 0;
+			for (unsigned i = 0; i < sizeof raw; ++i) {
+				raw[i] = mac_swim_read(12);
+				CHECK(raw[i] & 0x80u);
+				heads += i >= 2 && raw[i - 2] == 0xd5 && raw[i - 1] == 0xaa && raw[i] == 0x96;
+			}
+			CHECK(heads >= sectors);
+			put_in(1, 1600);
+			(void)mac_swim_read(13);
+			mac_swim_write(15, 0xff);
+			for (unsigned i = 0; i < sizeof raw; ++i) {
+				mac_swim_write(13, raw[i]);
+			}
+			(void)mac_swim_read(14);
+			(void)mac_swim_read(12);
+		}
+		iwm_command(1);
+	}
+	CHECK(iwm_sense(10));
+	CHECK(memcmp(floppy_data[0], floppy_data[1], 1600u * 512u) == 0);
+
+	// Track 0's first header: track, sector, side, format 22h, and their sum.
+	static const uint8_t header[] = {0xd5, 0xaa, 0x96, 0x96, 0x96, 0x96, 0xd9, 0xd9, 0xde, 0xaa};
+	boot_floppy(1600);
+	iwm_on();
+	iwm_line(4);
+	(void)mac_swim_read(14);
+	uint8_t v = 0;
+	for (unsigned i = 0; i < 100 && v != 0xd5; ++i) {
+		v = mac_swim_read(12);
+	}
+	for (unsigned i = 1; i < sizeof header; ++i) {
+		CHECK_EQ(mac_swim_read(12), header[i]);
+	}
+}
+
+static void ism_on(void) {
+	static const uint8_t knock[4] = {0x57, 0x17, 0x57, 0x57};
+	(void)mac_swim_read(8);
+	(void)mac_swim_read(13);
+	for (unsigned i = 0; i < 4; ++i) {
+		mac_swim_write(15, knock[i]);
+	}
+	mac_swim_write(4, 0xf5);
+	CHECK_EQ(mac_swim_read(4), 0xf5);
+	mac_swim_write(7, 0x82); // the first drive
+	mac_swim_write(4, 0xf2);
+	mac_swim_write(4, 0xfa); // its motor
+	mac_swim_write(4, 0xf4);
+}
+
+// 1.4 MB: the marks, the header and its CRC as every PC writes them; a track
+// formatted from one index pulse to the next.
+static void test_floppy_mfm(void) {
+	boot_floppy(2880);
+	ism_on();
+	static const uint8_t header[] = {0xa1, 0xa1, 0xa1, 0xfe, 0, 0, 1, 2, 0xca, 0x6f};
+	mac_swim_write(7, 0x08);
+	for (unsigned i = 0; i < sizeof header; ++i) {
+		const uint8_t hand = mac_swim_read(7);
+		CHECK_EQ(hand & 0x81u, i < 3 ? 0x81 : 0x80);
+		CHECK_EQ(hand & 2u, i == 9 ? 0 : 2);
+		CHECK_EQ(mac_swim_read(1), header[i]);
+	}
+	mac_swim_write(6, 0x08);
+	mac_swim_write(7, 0x08); // on to the data
+	for (unsigned i = 0; i < 3; ++i) {
+		CHECK_EQ(mac_swim_read(1), 0xa1);
+	}
+	CHECK_EQ(mac_swim_read(0), 0xfb);
+	CHECK_EQ(mac_swim_read(0), floppy_data[0][0]);
+	CHECK_EQ(mac_swim_read(2), 0); // no error
+	mac_swim_write(6, 0x08);
+
+	put_in(1, 2880);
+	mac_swim_write(7, 0x18);
+	unsigned waited = 0;
+	while (mac_swim_read(7) & 0x08u && waited < 13500) {
+		mac_swim_write(0, 0x4e);
+		++waited;
+	}
+	CHECK(waited < 13500);
+	for (unsigned s = 1; s <= 18; ++s) {
+		static const uint8_t marks[2] = {0xfe, 0xfb};
+		for (unsigned k = 0; k < 2; ++k) {
+			for (unsigned i = 0; i < 3; ++i) {
+				mac_swim_write(1, 0xa1);
+			}
+			mac_swim_write(0, marks[k]);
+			const uint8_t id[4] = {0, 0, (uint8_t)s, 2};
+			for (unsigned i = 0; i < (k ? 512u : 4u); ++i) {
+				mac_swim_write(0, k ? (uint8_t)s : id[i]);
+			}
+			mac_swim_write(2, 0);
+			mac_swim_write(0, 0x4e);
+		}
+	}
+	mac_swim_write(6, 0x18);
+	for (unsigned s = 0; s < 18; ++s) {
+		CHECK_EQ(floppy_data[1][s * 512u], s + 1u);
+		CHECK_EQ(floppy_data[1][s * 512u + 511u], s + 1u);
+	}
+	CHECK_EQ(floppy_data[1][18u * 512u], 0);
+}
+
+static void test_floppy_eject(void) {
+	boot_floppy(1600);
+	floppy.write = NULL;
+	iwm_on();
+	CHECK(!iwm_sense(9)); // locked
+	floppy.write = floppy_write;
+	iwm_command(7);
+	CHECK(mac_floppy_ejected() && iwm_sense(8));
+	mac_reset();
+	CHECK(mac_floppy_ejected());
+	put_in(1, 1600);
+	iwm_on();
+	CHECK(!mac_floppy_ejected() && !iwm_sense(8) && iwm_sense(3)); // another disk
+	iwm_command(12);
+	CHECK(!iwm_sense(3));
+}
+
 static void test_sound(void) {
 	static uint8_t s[1024];
 	boot_spin();
@@ -561,6 +765,9 @@ int main(void) {
 	RUN(test_scsi_disk);
 	RUN(test_scsi_apple);
 	RUN(test_scsi_cd);
+	RUN(test_floppy_gcr);
+	RUN(test_floppy_mfm);
+	RUN(test_floppy_eject);
 	RUN(test_sound);
 	RUN(test_free_running);
 	return tests_done();

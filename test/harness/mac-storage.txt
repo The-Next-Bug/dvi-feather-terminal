@@ -1,5 +1,5 @@
-# The Macintosh's Storage tab (bd isx.14): seven SCSI drives, a CD-ROM image
-# (.ISO) beside the disks (.HDA), a new blank disk; and its Machine tab. No ROM
+# The Macintosh's Storage tab (bd isx.14): seven SCSI drives and a floppy
+# drive, a CD-ROM image (.ISO) beside the disks (.HDA), new blank disks; and its Machine tab. No ROM
 # on the card (it is Apple's), so the machine never starts.
 machine mac
 mode 800x600
@@ -13,6 +13,7 @@ key tab 3
 expect "Drive 0                  [none]"
 expect "Drive 6                  [none]"
 absent "Drive 7"
+expect "Drive FD                 [none]"
 expect "The Macintosh LC's ROM   [MACLC.ROM]"
 expect "missing"
 # The CD in SCSI ID 3
@@ -22,7 +23,7 @@ expect "Drive 3                  [CD] *"
 key return
 expect "Drive 3                  [CD]"
 absent "could not be mounted"
-key down 6
+key down 7
 key return
 expect "Disks on the card"
 expect "Its format               CD-ROM"
@@ -30,8 +31,13 @@ key down 3
 expect "Blank disk's format      [20 MB hard disk]"
 key right 2
 expect "Blank disk's format      [80 MB hard disk]"
-# Past the largest there is the first again: a CD is nothing to make
+# Past the largest, the floppies, and the first again: a CD and a Disk Copy image
+# are nothing to make
 key right 6
+expect "Blank disk's format      [1.4 MB floppy]"
+key right 2
+expect "Blank disk's format      [400 KB floppy]"
+key right
 expect "Blank disk's format      [20 MB hard disk]"
 key down
 type "HD0"
@@ -39,6 +45,14 @@ key return
 wait "Made HD0" 20000
 expect "Disk                     [HD0]"
 expect "Its format               20 MB hard disk"
+key up
+key left 2
+expect "Blank disk's format      [800 KB floppy]"
+key down
+type "FLOPPY"
+key return
+wait "Made FLOPPY" 20000
+expect "Its format               800 KB floppy"
 key esc
 key home
 key down
@@ -47,6 +61,15 @@ expect "Drive 0                  [HD0] *"
 key return
 expect "Drive 0                  [HD0]"
 absent "could not be mounted"
+# Neither takes the other's
+key down 7
+key right
+expect "Drive FD                 [FLOPPY] *"
+key right
+expect "Drive FD                 [none]"
+key left
+key return
+expect "Drive FD                 [FLOPPY] 800 KB"
 key tab
 expect "The Macintosh"
 expect "Memory                   [6 MB]"
