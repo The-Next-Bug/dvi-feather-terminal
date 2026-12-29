@@ -105,3 +105,10 @@ Moved from `CLAUDE.md`, which says when to read this.
   (bd k3o.7) with its cassette output, port FFh (bd k3o.34; sound only, user,
   2026-12-20): two bits that add up, with the motor (EC bit 1) on only if set-up's
   Tape sound says so (`trs80_set_tape_sound`, bd k3o.35; the default).
+- **The Macintosh LC** (`src/mac`, `apps/mac/maclc.c`, bd isx): its seven
+  drives are SCSI IDs 0-6, all `fixed` (a change restarts the Mac). Its CD
+  images are the drives' second extension (`drives_config_t.alt_ext`, formats
+  marked `alt`): only read, one name space with the first, never made. New
+  disks are blank (`rough`): Mac OS's disk set-up writes driver and volume.
+  The parameter RAM is `/MAC/PRAM.BIN`, not the settings store. Apple's ROM is
+  never in git, CI or a release.

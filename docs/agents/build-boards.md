@@ -40,8 +40,8 @@ Useful knobs:
 - `TEST_ONLY=mpm ./build/test/test_machine` runs tests whose names contain
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
-- `PROGRAMS="keyview"` builds only the named programs; gfxtest and
-  demobox are extras, built only when named (keyview is built by default
+- `PROGRAMS="keyview"` builds only the named programs; gfxtest,
+  demobox, mactrial (bd isx.1) and mac (bd isx.4) are extras, built only when named (keyview is built by default
   while it is set-up's test bed, user 2026-12-17). `EXPERIMENTAL=1` is
   needed for `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
 - `DISKIMG_DIR=build/disks/generated` lets test.sh/build.sh skip the

@@ -2013,7 +2013,7 @@ static void new_image_step(void *ctx, uint32_t done, uint32_t total) {
 static void test_new_images(void) {
 	static const drives_geometry_t sizes[] = {
 		DRIVES_GEOMETRY("1.44 MB floppy", "", 80, 2, 18, 512, 1, true),
-		{"20 MB hard disk", "", 40, 16, 63, 512, 1, false, 40u * 16 * 63 * 512, false, true},
+		{"20 MB hard disk", "", 40, 16, 63, 512, 1, false, 40u * 16 * 63 * 512, false, true, false},
 	};
 	static const drives_slot_t slot[] = {{"A", DRIVES_TAKES(1) | DRIVES_TAKES(2), .unit = 0}};
 	static const drives_config_t config = {.dir = "/LETNIPC", .ext = "IMG", .drives = 1, .formats = 2,

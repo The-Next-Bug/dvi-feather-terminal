@@ -270,6 +270,11 @@ static unsigned text_run(const gfx_vga_text_t *t, unsigned gy, gfx_vga_run_t *r)
 	return t->cols ? at.same : 0;
 }
 
+// Pixels an address.
+static unsigned pixels_per(const gfx_vga_packed_t *k) {
+	return k->bpp == 8 ? 4u : k->chunky ? 32u / k->bpp : 8u;
+}
+
 static unsigned packed_run(const gfx_vga_packed_t *k, unsigned gy, gfx_vga_run_t *r) {
 	const unsigned char_h = k->char_h, cols = k->cols;
 	const uint32_t bank = k->bank;
@@ -277,7 +282,7 @@ static unsigned packed_run(const gfx_vga_packed_t *k, unsigned gy, gfx_vga_run_t
 		return 0;
 	}
 	const vga_spot_t at = spot_of(&k->view, k->start, char_h, gy);
-	const unsigned n = gfx_visible(&k->place, cols, k->bpp == 8 ? 4 : 8) + PAN_PACKED;
+	const unsigned n = gfx_visible(&k->place, cols, pixels_per(k)) + PAN_PACKED;
 	r->wrap = k->mask & ~bank;
 	r->bank = at.line & 1u ? bank : 0;
 	r->limit = bank ? bank : k->mask + 1u;
@@ -388,6 +393,20 @@ void gfx_vga_packed_color(gfx_vga_packed_t *g, uint8_t v, uint32_t color) {
 	g->pairs[v] = color;
 }
 
+void gfx_vga_packed_chunky(gfx_vga_packed_t *g, const uint16_t *colors) {
+	g->pairs_made = false;
+	if (g->bpp == 8) {
+		for (unsigned v = 0; v < 256; ++v) {
+			g->pairs[v] = colors[v] * 0x10001u;
+		}
+		return;
+	}
+	const unsigned mask = (1u << g->bpp) - 1u;
+	for (unsigned i = 0; i < 1u << 2u * g->bpp; ++i) {
+		g->pairs[i] = colors[i >> g->bpp] | (uint32_t)colors[i & mask] << 16;
+	}
+}
+
 // The planes' bits of two pixels, at shift in each byte of v, side by side:
 // an index of gfx_vga_packed_t's pairs. The product's bytes add up without
 // carries: each plane's two bits land in places of their own.
@@ -416,7 +435,43 @@ static void draw_packed(const gfx_vga_packed_t *g, const uint32_t *words, uint32
 	const unsigned xs = p->xs, shown = run.n - PAN_PACKED;
 	const uint32_t *colors = g->colors, *const end = words + (at.pan ? run.n : shown);
 	uint32_t *w = at.pan ? panned : (uint32_t *)(void *)(o + p->x0);
-	if (g->bpp == 2 && xs == 2) {
+	if (g->chunky && g->bpp != 8) {
+		// Two pixels a word, by their bits in the byte.
+		const uint32_t *pairs = g->pairs;
+		const unsigned two = 2u * g->bpp;
+		if (two == 8) {
+			for (; words != end; ++words) {
+				const uint32_t v = *words;
+				w[0] = pairs[v & 255u];
+				w[1] = pairs[v >> 8 & 255u];
+				w[2] = pairs[v >> 16 & 255u];
+				w[3] = pairs[v >> 24];
+				w += 4;
+			}
+		} else if (two == 4) {
+			for (; words != end; ++words) {
+				const uint32_t v = *words;
+#pragma GCC unroll 4
+				for (unsigned x = 0; x < 4; ++x) {
+					w[2 * x] = pairs[v >> (8u * x + 4u) & 15u];
+					w[2 * x + 1] = pairs[v >> 8u * x & 15u];
+				}
+				w += 8;
+			}
+		} else {
+			for (; words != end; ++words) {
+				const uint32_t v = *words;
+#pragma GCC unroll 4
+				for (unsigned x = 0; x < 4; ++x) {
+					w[0] = pairs[v >> (8u * x + 6u) & 3u];
+					w[1] = pairs[v >> (8u * x + 4u) & 3u];
+					w[2] = pairs[v >> (8u * x + 2u) & 3u];
+					w[3] = pairs[v >> 8u * x & 3u];
+					w += 4;
+				}
+			}
+		}
+	} else if (g->bpp == 2 && xs == 2) {
 		// 320 pixels, a word each.
 		for (; words != end; ++words) {
 			const uint32_t v = *words;
@@ -473,6 +528,16 @@ static void draw_packed(const gfx_vga_packed_t *g, const uint32_t *words, uint32
 			w[3] = lut[v >> 24];
 			w += 4;
 		}
+	} else if (g->bpp == 8 && xs == 1) {
+		// 640 pixels of 256 colors (a Mac's), two a word: each color is in
+		// both halves of its own.
+		const uint32_t *lut = g->pairs;
+		for (; words != end; ++words) {
+			const uint32_t v = *words;
+			w[0] = (lut[v & 255u] & 0xffffu) | (lut[v >> 8 & 255u] & 0xffff0000u);
+			w[1] = (lut[v >> 16 & 255u] & 0xffffu) | (lut[v >> 24] & 0xffff0000u);
+			w += 2;
+		}
 	} else if (g->bpp == 8) {
 		uint16_t *q = (uint16_t *)(void *)w;
 		for (; words != end; ++words) {
@@ -504,7 +569,7 @@ static void draw_packed(const gfx_vga_packed_t *g, const uint32_t *words, uint32
 		w = (uint32_t *)(void *)q; // 8 pixels a column: whole words
 	}
 	if (at.pan) {
-		const unsigned width = shown * (g->bpp == 8 ? 4u : 8u) * xs;
+		const unsigned width = shown * pixels_per(g) * xs;
 		w = (uint32_t *)(void *)(o + p->x0);
 		pan_copy(w, panned, at.pan * xs, width);
 		w += width / 2u;

@@ -1,0 +1,64 @@
+# The Macintosh's Storage tab (bd isx.14): seven SCSI drives, a CD-ROM image
+# (.ISO) beside the disks (.HDA), a new blank disk; and its Machine tab. No ROM
+# on the card (it is Apple's), so the machine never starts.
+machine mac
+mode 800x600
+card CD.ISO
+
+key return
+expect "The machine cannot start without its ROM"
+key b
+expect "Macintosh LC set-up"
+key tab 3
+expect "Drive 0                  [none]"
+expect "Drive 6                  [none]"
+absent "Drive 7"
+expect "The Macintosh LC's ROM   [MACLC.ROM]"
+expect "missing"
+# The CD in SCSI ID 3
+key down 4
+key right
+expect "Drive 3                  [CD] *"
+key return
+expect "Drive 3                  [CD]"
+absent "could not be mounted"
+key down 6
+key return
+expect "Disks on the card"
+expect "Its format               CD-ROM"
+key down 3
+expect "Blank disk's format      [20 MB hard disk]"
+key right 2
+expect "Blank disk's format      [80 MB hard disk]"
+# Past the largest there is the first again: a CD is nothing to make
+key right 6
+expect "Blank disk's format      [20 MB hard disk]"
+key down
+type "HD0"
+key return
+wait "Made HD0" 20000
+expect "Disk                     [HD0]"
+expect "Its format               20 MB hard disk"
+key esc
+key home
+key down
+key right
+expect "Drive 0                  [HD0] *"
+key return
+expect "Drive 0                  [HD0]"
+absent "could not be mounted"
+key tab
+expect "The Macintosh"
+expect "Memory                   [6 MB]"
+key left
+expect "Memory                   [4 MB]"
+key down
+expect "Speed                    [as fast as it goes]"
+key f10
+absent "Macintosh LC set-up"
+key b
+key tab 4
+expect "Memory                   [4 MB]"
+key shift+tab
+expect "Drive 0                  [HD0]"
+expect "Drive 3                  [CD]"

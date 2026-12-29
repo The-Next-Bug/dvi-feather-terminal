@@ -68,12 +68,15 @@ typedef struct {
 	// A new image is only blank at its start (a megabyte); the rest is what
 	// the card had there: hard disks, too large to write whole (bd adn.3.3).
 	bool rough;
+	// Of the files with the description's other extension (alt_ext), which are
+	// only read: a CD-ROM's. Such a format is of any_size.
+	bool alt;
 } drives_geometry_t;
 
 // A drives_geometry_t, its size worked out.
 #define DRIVES_GEOMETRY(name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm) \
 	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
-		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false, false}
+		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false, false, false}
 
 // A blank DMK disk for that table, where it lists what drives_create can
 // make; 1900h bytes a track are a 5" disk's in double density.
@@ -81,7 +84,7 @@ typedef struct {
 #define DRIVES_DMK_TRACK 0x1900u
 #define DRIVES_DMK_GEOMETRY(name, short_name, tracks, sides) \
 	{name, short_name, tracks, sides, 0, 0, 0, true, \
-		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false, false}
+		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false, false, false}
 
 // A drive (bd c0e.10.1). They are numbered from 0 here, in the order of the
 // description; what the machine calls them is in unit, so its disk
@@ -105,6 +108,9 @@ typedef struct {
 typedef struct {
 	const char *dir; // on the card, one level, 8 characters at most: "/DISKS80"
 	const char *ext; // the images' extension: "DSK"
+	// Another one, or NULL: "ISO", of the formats marked alt. They share the
+	// names: with A.HDA there, A.ISO is not seen. Not for DMKs.
+	const char *alt_ext;
 	uint8_t drives;  // how many in slots, 1 to DRIVES
 	uint8_t formats; // how many in geometry
 	uint8_t blank;   // what a new disk (and the RAM disk) is filled with; DMK: 0
@@ -131,9 +137,13 @@ unsigned drives_of_unit(unsigned unit);
 bool drives_takes(unsigned drive, drives_format_t f);
 const char *drives_dir(void); // its directory on the card
 const char *drives_ext(void); // its images' extension
+const char *drives_alt_ext(void); // the other one, or NULL
+// Whether the mounted image is one of those: only read.
+bool drives_is_alt(unsigned drive);
 // Make the directory if it is not there.
 bool drives_make_dir(void);
-// The path of the image upper (as from drives_normalize).
+// The path of the image upper (as from drives_normalize), with the extension of
+// the file that is there.
 void drives_image_path(char path[DRIVES_PATH_MAX], const char *upper);
 
 // The geometry of format f, NULL for DRIVES_NONE or one not in the table

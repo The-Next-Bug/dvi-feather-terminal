@@ -39,7 +39,10 @@ and `hacking/source-map.md` first; this section is what they leave out.
   test pages, src/gfx's composers; not
   packaged), `apps/trs80/` (the TRS-80: LDOS and LS-DOS boot; packaged on
   its own, bd k3o.11.2), `apps/demobox/` (a made-up machine in the shell: disks, ROM,
-  reset; `demobox.c` is portable and tested; not packaged),
+  reset; `demobox.c` is portable and tested; not packaged), `apps/mactrial/`
+  (Musashi's 68020 timed on a PSRAM board, bd isx.1; not packaged),
+  `apps/mac/` (a Macintosh LC in the shell, bd isx.4: `maclc.c` portable,
+  in the harness; `main.c`, with letni-pc's `stage.c`; not packaged),
   `apps/hstx_test/`. package.sh
   packages the terminal (with the guide and the source) and, in a ZIP of
   its own each (binaries, licenses, `docs/TRS80.txt`, `docs/LETNI-PC.txt`), the

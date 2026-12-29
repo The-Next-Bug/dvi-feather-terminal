@@ -60,7 +60,7 @@ be used. Pull a stick only when `USB` is not lit.
 ## The USB host restarts by itself
 
 The firmware checks the USB host. When a device has been setting up for
-over 20 seconds, the hub (or the device on the port) stops answering a
+over 20 seconds, a device on the port could not be set up at all, the hub (or the device on the port) stops answering a
 status request sent every 5 seconds, or a USB stick stops answering in the
 middle of a command, it restarts the USB host: every device is dropped and
 set up again, without resetting the terminal or the machine; the

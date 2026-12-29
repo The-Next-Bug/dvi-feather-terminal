@@ -70,9 +70,14 @@ static bool text_lost, text_line_start = true;
 
 // The USB host's watchdog (usbkbd_poll): a device set up for too long, or
 // the probe, a GET_STATUS to the hub (or the device on the port) while
-// nothing is being set up, failing or never coming back, restarts the
-// host. A restart that does not help waits longer before the next.
+// nothing is being set up, failing or never coming back, or a device on the
+// port that TinyUSB does not know, restarts the host. A restart that does not help waits longer before the next.
 #define STUCK_SETUP_MS 20000
+// Something is on the port, and nothing is or is being set up: TinyUSB gave up
+// on it (enum_full_complete's USBH_ENUM_ROOT_RETRY_MAX) and would leave it so
+// until it is plugged in again. Its own retries follow at once, and do not reset
+// the bus (hcd_port_reset); a restart does (bd isx.17).
+#define UNKNOWN_MS 3000
 #define PROBE_EVERY_MS 5000
 #define PROBE_DEADLINE_MS 10000 // TinyUSB gives up on a control transfer after 5 s
 #define PROBE_FAILS 3
@@ -81,7 +86,8 @@ static bool text_lost, text_line_start = true;
 static struct {
 	uint32_t setup_since; // when a device started being set up (if setting_up)
 	uint32_t next_probe, probe_sent, healthy_since; // (healthy_since if healthy)
-	bool setting_up, healthy;
+	uint32_t unknown_since; // (if unknown)
+	bool setting_up, healthy, unknown;
 	uint8_t addr;   // probed device
 	uint8_t fails;  // probes in a row that failed
 	uint8_t backoff; // times the usual delays before the next restart
@@ -527,6 +533,16 @@ static uint8_t probe_target(void) {
 	return 0;
 }
 
+// A device on the port, but none known, hubs included.
+static bool port_unknown(void) {
+	for (uint8_t a = 1; a <= ADDRESSES; ++a) {
+		if (tuh_connected(a)) {
+			return false;
+		}
+	}
+	return hcd_port_connect_status(0);
+}
+
 static void refuse_done(tuh_xfer_t *xfer) {
 	uint8_t hub = refusing.hub_addr, port = refusing.hub_port;
 	if (xfer->result != XFER_RESULT_SUCCESS) {
@@ -589,7 +605,7 @@ unsigned usbkbd_refused(uint8_t *hub, uint8_t *port) {
 static __attribute__((noinline)) void watchdog(bool quiet, uint32_t now) {
 	uint32_t backoff = dog.backoff;
 	if (!quiet) {
-		dog.healthy = false;
+		dog.healthy = dog.unknown = false;
 		if (!dog.setting_up) {
 			dog.setting_up = true;
 			dog.setup_since = now;
@@ -605,6 +621,17 @@ static __attribute__((noinline)) void watchdog(bool quiet, uint32_t now) {
 	}
 	dog.setting_up = false;
 	dog.refused = false;
+	if (port_unknown()) {
+		dog.healthy = false;
+		if (!dog.unknown) {
+			dog.unknown = true;
+			dog.unknown_since = now;
+		} else if (now - dog.unknown_since > UNKNOWN_MS * backoff) {
+			usbkbd_reset("unknown");
+		}
+		return;
+	}
+	dog.unknown = false;
 	if (dog.busy) {
 		if (now - dog.probe_sent > PROBE_DEADLINE_MS * backoff) {
 			usbkbd_reset("nprobe");

@@ -95,14 +95,14 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [gfxtest](#gfxtest) and [demobox](#demobox)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [gfxtest](#gfxtest), [demobox](#demobox), [mactrial](#mactrial) and [mac](#mac)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
 pins: the first program to try on a new board) and the [TRS-80](#trs80),
-`trs80`, and [keyview](#keyview), the set-up's test bed; `gfxtest` and
-`demobox` (below) only when asked for.
+`trs80`, and [keyview](#keyview), the set-up's test bed; `gfxtest`,
+`demobox`, `mactrial` and `mac` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
@@ -460,6 +460,78 @@ disks or settings of its own), drawn as text rows over the picture. Its
 settings are the settings record every firmware shares; a mode an older
 gfxtest kept in its own record is not taken over. Build it with
 `PROGRAMS=gfxtest` (not in CI or the release ZIP).
+
+### mactrial
+
+`mactrial` times the 68000 and 68020 (`lib/musashi`) that a Macintosh is to
+be built on, on a board with PSRAM: six small 68k programs run for a second
+each, first on the 68020 and then on the 68000, over and over, with their
+memory in the PSRAM and a moving 640x480 picture of 256 colors coming from
+there at the same time. It needs no ROM and nothing on the card.
+
+| Program | What it does |
+|---|---|
+| copy | 64 KB copied, a long at a time |
+| sieve | the Sieve of Eratosthenes, byte by byte |
+| calls | a recursive function with a stack frame |
+| math | multiplying and dividing; on the 68020 with its own instructions |
+| walk | longs read and written all over 1 MB |
+| fill | the picture filled |
+
+Three rows under the picture have the 68020's figures, the 68000's (millions
+of instructions a second, and their harmonic mean) and the board's: where the
+opcode table is, core 1's longest line (under 100%) and the lines it drew
+late, then the picture's lines from the PSRAM: the fewest ready ahead
+("ring"), those not there in time ("late", which should stay 0), and how long
+the CPU was held for them in the last 6 seconds, in microseconds ("hold").
+A `!` after a figure means the program computed something
+wrong.
+
+```bash
+PROGRAMS=mactrial TARGET=frankless scripts/build.sh
+```
+
+The CPU's 128 KB opcode table is in the PSRAM;
+`CMAKE_ARGS=-DM68K_OPCODES_IN_PSRAM=OFF` puts it in SRAM, to compare. Not in CI or the release ZIP.
+
+### mac
+
+`mac` is a Macintosh LC, in development, for the boards with PSRAM: a 68020,
+6 MB of memory, 640x480 in up to 256 colors, seven SCSI drives, keyboard and
+mouse. There is no sound, serial port or floppy drive yet.
+
+```bash
+PROGRAMS=mac TARGET=feather-rp2350-hstx-psram-adalogger scripts/build.sh
+```
+
+It needs on the SD card, in the directory `/MAC`:
+
+| File | What it is |
+|---|---|
+| `MACLC.ROM` | the LC's ROM, 512 KB, CRC-32 `71681726`. It is Apple's, so it comes with nothing here; the [ROM archive on archive.org](https://archive.org/details/mac_rom_archive_-_as_of_8-19-2011) has it as `350EACF0` |
+| `*.HDA` | hard disk images, whole disks with their driver and partitions, as BlueSCSI's |
+| `*.ISO` | CD-ROM images, only read |
+
+The names have up to eight characters before the dot. A disk and a CD of the
+same name are not both seen: the disk is.
+
+Set-up's Storage tab has a drive for each SCSI ID, 0 to 6 (the Mac itself is
+7). The Mac starts from the disk its Startup Disk control panel names, else
+from the first it finds. Changing any drive starts it anew, so shut it down in
+the Finder first. **Disks on the card** makes blank disks of 20 MB to 2 GB:
+start from a System 7 CD and initialize them with **Apple HD SC Setup** (its
+**Drive** button goes to the next SCSI ID, **Initialize** makes driver and
+volume). Until then the Finder does not show such a disk, as with a real one.
+The CD's other tool, Drive Setup, does not run on an LC.
+Then **Install System Software**, in the CD's System Software Installers,
+puts System 7.5.3 on it (Easy Install takes about 12 minutes at the LC's own
+speed, and longer with a slow card).
+
+**Ctrl+Alt+F12** opens set-up while the Mac runs. The GUI (Windows) key is
+Command, Alt is Option. The parameter RAM is kept on the card in `PRAM.BIN`;
+deleting it is a Mac's "zapping the PRAM". The status line has the speed in
+millions of instructions a second, the memory, core 1's longest line, the
+picture lines shown late and the stack used.
 
 ### demobox
 
