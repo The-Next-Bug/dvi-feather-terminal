@@ -60,5 +60,24 @@ Cycles a guest instruction; the ticks stayed F8/D0, so the build measures true.
 - The picture costs 5 to 6%, in the lower half, where core 1's code is too; the upper half is idle (4%). Core 1's code in the scratch banks is worth a try, later.
 - FreeDOS with JEMMEX sat halted at its prompt (0.01 MIPS): no figure for paging yet, it needs a program that runs.
 
+### Findings 1 and 3: one fetch position (user's frankless, 2026-12-28)
+BENCH C5/AD (197/173 ticks): 26% and 20% faster than F8/D0. Memory fill 33 copy 68 read 28. Kept.
+
+| | all | our instructions | cpi | lsu | fold | lower SRAM: used, met another |
+|---|---|---|---|---|---|---|
+| BENCH 16-bit | 123.2 | 85.4 | 26.9 | 11.9 | 2.9 | 40%, 17% |
+| picture off | 121.1 | 88.7 | 25.8 | 8.6 | 3.2 | 25%, 14% |
+| BENCH 32-bit | 112.4 | 77.0 | 23.6 | 11.2 | 3.0 | 38%, 16% |
+| picture off | 104.3 | 76.2 | 21.5 | 7.5 | 3.0 | 24%, 13% |
+| CheckIt's main benchmark, 1.85 MIPS | 202.9 | 132.8 | 24.2 | 21.8 | 6.8 | 35%, 12% |
+| Windows' starfield, 1.61 MIPS | 234.2 | not known | | | | |
+
+- CheckIt: 2560 Dhrystones, "80386, 83.08 MHz"; none was taken before.
+- Windows' samples said 0 instructions of ours: the one and the two were always taken at the same places of a loop. They now take turns.
+- Open: `late` stood at 188 in Windows and 194 in CheckIt; it was 0 in BENCH, and 0 through Windows' start on 2026-12-24. Not known yet whether the faster core, the measuring build or neither is the cause.
+
+### Finding 2: RAM in one step (not yet measured on the board)
+Each segment keeps the length of its part that is plain RAM, and where that is in the host (`seg_fast`), so an access there is one compare and one add. Not only below A0000h: a segment that begins above the video memory too. For the stack's pushes, pops, near calls and returns, and the operands of the common instructions; string instructions still go by `translate`. SRAM: 6 KB. On the host 3 to 8% faster in BENCH's two CPU phases.
+
 ## Order
 A build that reports the counters; then 1 with 3 (the same code), 2, 4, each measured on the board alone; adn.15 and 5 after them.

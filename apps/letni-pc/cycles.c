@@ -90,9 +90,12 @@ static uint32_t sample(CPUI386 *cpu, int steps, counts_t *d) {
 static void add_samples(sums_t *s, CPUI386 *cpu) {
 	counts_t d[2];
 	uint32_t n[2];
-	for (unsigned i = 0; i < 2; ++i) {
-		n[i] = sample(cpu, (int)i + 1, &d[i]);
-	}
+	// Now the one first, now the two: in a loop of the guest's the same place
+	// may come up each time.
+	static unsigned turn;
+	const unsigned first = ++turn & 1;
+	n[first] = sample(cpu, (int)first + 1, &d[first]);
+	n[!first] = sample(cpu, (int)!first + 1, &d[!first]);
 	if (n[0] != 1 || n[1] != 2 || d[0].cycles > TOO_LONG || d[1].cycles > TOO_LONG) {
 		++s->dropped;
 		return;
@@ -117,7 +120,10 @@ void __wrap_cpui386_step(CPUI386 *cpu, int stepcount) {
 	int left = stepcount;
 	if (stepcount > 16) {
 		// The first takes the interrupt that may be waiting, unmeasured.
-		__real_cpui386_step(cpu, 1);
+		// Not always as many, for the same reason as add_samples' turns.
+		static unsigned skip;
+		skip = (skip + 3) & 7;
+		__real_cpui386_step(cpu, 1 + (int)skip);
 		add_samples(s, cpu);
 		left -= (int)(cpui386_get_cycle(cpu) - before);
 	}

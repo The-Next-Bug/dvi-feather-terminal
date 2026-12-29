@@ -118,9 +118,14 @@ changes, each marked `letni-pc` where it is:
   - `translate` takes the common case (inside the limit, a limit not 0,
     paging off) in few registers (`translate_fast`) and calls
     `translate_slow` for the rest; it stays a call at its ~400 sites;
-  - `ea_translate`: a memory operand's ModRM/SIB decoding and translation
+  - `ea_host`: a memory operand's ModRM/SIB decoding and translation
     in one call, for `E_helper` and `EG_helper`; the `__GE_helper`s do both
     inline;
+  - `fast[]`: for ES to GS, how much of the segment is plain RAM and its
+    host address (bd adn.30.14); length 0 with paging on. `host_at` and
+    `stack_load`/`stack_store` take it, or go by `translate` and `load8` and
+    its like. Call `seg_fast` after any change of a segment's base, limit or
+    flags, and `seg_fast_all` after one of CR0.PG;
   - `fetch8`'s fast path is inline everywhere (`fetch8_slow` the rest);
   - the fetch has one position, a host pointer (`ifetch.pos`), in place of
     `next_ip` and a physical address both counted up at each byte (bd
