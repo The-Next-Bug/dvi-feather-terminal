@@ -50,17 +50,16 @@ option(MAC_TRACE "The Macintosh prints Egret's packets and SCSI's commands" OFF)
 target_compile_definitions(dvt_mac PRIVATE MAC_TRACE=$<BOOL:${MAC_TRACE}>)
 
 # The speed trial's 68k programs (bd isx.1), for test_m68kbench and
-# apps/mactrial.
+# apps/mactrial. Made when configuring, not when building: the linter reads
+# m68k_bench.c in every board's build, and mactrial, an extra, is built in none.
 set(BENCH_OUT "${CMAKE_CURRENT_BINARY_DIR}/bench")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 file(MAKE_DIRECTORY ${BENCH_OUT})
-add_custom_command(
-  OUTPUT ${BENCH_OUT}/bench_code.h
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/bench_gen.py)
+execute_process(
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/bench_gen.py ${BENCH_OUT}/bench_code.h
-  DEPENDS ${CMAKE_CURRENT_LIST_DIR}/bench_gen.py
-  COMMENT "Generating the 68k speed trial's programs"
-  VERBATIM)
-add_library(dvt_m68k_bench STATIC EXCLUDE_FROM_ALL m68k_bench.c ${BENCH_OUT}/bench_code.h)
+  COMMAND_ERROR_IS_FATAL ANY)
+add_library(dvt_m68k_bench STATIC EXCLUDE_FROM_ALL m68k_bench.c)
 target_include_directories(dvt_m68k_bench PUBLIC ${CMAKE_CURRENT_LIST_DIR} PRIVATE ${BENCH_OUT})
 target_link_libraries(dvt_m68k_bench PRIVATE dvt_musashi)
 dvt_compile_options(dvt_m68k_bench)
