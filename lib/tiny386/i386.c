@@ -343,7 +343,7 @@ static inline u32 pload32(CPUI386 *cpu, uword addr)
 {
 	u8 *mem = (u8 *) cpu->phys_mem;
 	return mem[addr] | (mem[addr + 1] << 8) |
-		(mem[addr + 2] << 16) | (mem[addr + 3] << 24);
+		(mem[addr + 2] << 16) | ((u32)mem[addr + 3] << 24);
 }
 
 static inline void pstore16(CPUI386 *cpu, uword addr, u16 val)
@@ -958,12 +958,12 @@ static u32 IRAM_ATTR load32(CPUI386 *cpu, OptAddr *res)
 		switch(res->addr1 & 0xf) {
 		case 0xf:
 			return pload8(cpu, res->addr1) | (pload16(cpu, res->addr2) << 8) |
-				(pload8(cpu, res->addr2 + 2) << 24);
+				((u32)pload8(cpu, res->addr2 + 2) << 24);
 		case 0xe:
 			return pload16(cpu, res->addr1) | (pload16(cpu, res->addr2) << 16);
 		case 0xd:
 			return pload8(cpu, res->addr1) | (pload16(cpu, res->addr1 + 1) << 8) |
-				(pload8(cpu, res->addr2) << 24);
+				((u32)pload8(cpu, res->addr2) << 24);
 		}
 	}
 	assert(false);
