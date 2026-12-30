@@ -367,15 +367,23 @@ static void sized_file(const char *path, uint32_t bytes) {
 	CHECK_EQ(f_close(&f), FR_OK);
 }
 
-// The Macintosh's (bd isx.14): CD-ROMs beside the disks, by their extension.
-static void test_alt_ext(void) {
-	static const drives_geometry_t geometry[] = {
-		{"1 MB disk", "1M", 2, 16, 64, 512, 1, false, 1u << 20, false, true, false},
+// The Macintosh's (bd isx.14, isx.13): CD-ROMs and floppies beside the disks, by
+// their extensions; floppy images with a header.
+static void test_kinds(void) {
+	static drives_geometry_t geometry[] = {
+		{"1 MB disk", "1M", 2, 16, 64, 512, 1, false, 1u << 20, false, true, 0, false, 0, 0},
 		{.name = "hard disk", .short_name = "HD", .sector_size = 512, .size = 512, .any_size = true},
-		{.name = "CD-ROM", .short_name = "CD", .sector_size = 512, .size = 2048, .any_size = true, .alt = true},
+		{.name = "CD-ROM", .short_name = "CD", .sector_size = 512, .size = 2048, .any_size = true, .kind = 1,
+			.read_only = true},
+		DRIVES_GEOMETRY("copied floppy", "COPY", 2, 1, 4, 512, 1, true), // made into one with a header below
+		{"floppy", "FD", 2, 1, 4, 512, 1, true, 4096, false, false, 2, false, 0, 0},
 	};
+	geometry[3].kind = 2;
+	geometry[3].read_only = true;
+	geometry[3].before = 84;
+	geometry[3].after = 96;
 	static const drives_slot_t slots[] = {{"0", DRIVES_TAKES_ANY, .unit = 0}, {"1", DRIVES_TAKES_ANY, .unit = 1}};
-	static const drives_config_t config = {.dir = "/MAC", .ext = "HDA", .alt_ext = "ISO", .drives = 2, .formats = 3,
+	static const drives_config_t config = {.dir = "/MAC", .ext = "HDA", .more = {{"ISO", 1}, {"DSK", 2}, {"IMG", 2}}, .drives = 2, .formats = 5,
 		.geometry = geometry, .slots = slots};
 	static uint8_t scratch[4096];
 	card();
@@ -394,7 +402,8 @@ static void test_alt_ext(void) {
 	CHECK_EQ(drives_image_format("BOTH"), 2);
 	CHECK_EQ(drives_mount(0, "CD"), DRIVES_OK);
 	CHECK_EQ(drives_mount(1, "NEW"), DRIVES_OK);
-	CHECK(drives_is_alt(0) && !drives_is_alt(1) && !drives_is_alt(DRIVES));
+	CHECK(drives_kind(0) == 1 && drives_kind(1) == 0 && drives_kind(DRIVES) == 0);
+	CHECK(drives_read_only(0) && !drives_read_only(1) && !drives_read_only(DRIVES));
 	CHECK_EQ(drives_sectors(0), 2048);
 	uint8_t buf[512] = {1};
 	CHECK_EQ(drives_read_lba(0, 2047, 1, buf), DRIVES_ST_OK);
@@ -402,12 +411,38 @@ static void test_alt_ext(void) {
 	CHECK_EQ(drives_write_lba(1, 0, 1, buf), DRIVES_ST_OK);
 	CHECK_EQ(drives_rename("CD", "NEW"), DRIVES_EXISTS);
 	CHECK_EQ(drives_rename("CD", "SYS75"), DRIVES_OK);
-	CHECK(!strcmp(drives_name(0), "SYS75") && drives_is_alt(0));
+	CHECK(!strcmp(drives_name(0), "SYS75") && drives_kind(0) == 1);
 	FILINFO info;
 	CHECK_EQ(f_stat("/MAC/SYS75.ISO", &info), FR_OK);
 	CHECK_EQ(drives_remove("SYS75"), DRIVES_OK);
 	CHECK(drives_name(0) == NULL);
 	CHECK_EQ(f_stat("/MAC/SYS75.ISO", &info), FR_NO_FILE);
+
+	CHECK_EQ(drives_create("FLOPPY", 5, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(f_stat("/MAC/FLOPPY.DSK", &info), FR_OK);
+	CHECK_EQ(drives_create("FLOPPY", 1, scratch, sizeof scratch, NULL, NULL), DRIVES_EXISTS);
+	CHECK_EQ(drives_create("COPY", 4, scratch, sizeof scratch, NULL, NULL), DRIVES_NOT_FOUND);
+	sized_file("/MAC/COPY.IMG", 84 + 4096 + 96);
+	sized_file("/MAC/RAW.IMG", 4096);
+	sized_file("/MAC/ODD.IMG", 4097);
+	CHECK_EQ(drives_image_format("RAW"), 5);
+	CHECK_EQ(drives_image_format("ODD"), DRIVES_NONE);
+	FIL f;
+	UINT n;
+	CHECK_EQ(f_open(&f, "/MAC/COPY.IMG", FA_WRITE), FR_OK);
+	CHECK_EQ(f_lseek(&f, 84 + 512), FR_OK);
+	CHECK_EQ(f_write(&f, "second", 6, &n), FR_OK);
+	f_close(&f);
+	CHECK_EQ(drives_mount(0, "COPY"), DRIVES_OK);
+	CHECK_EQ(drives_format(0), 4);
+	CHECK_EQ(drives_sectors(0), 8);
+	CHECK_EQ(drives_read_lba(0, 1, 1, buf), DRIVES_ST_OK);
+	CHECK(memcmp(buf, "second", 7) == 0);
+	CHECK_EQ(drives_read_sector(0, 0, 0, 2, buf, sizeof buf, NULL), DRIVES_ST_OK);
+	CHECK(memcmp(buf, "second", 7) == 0);
+	CHECK(drives_read_only(0));
+	CHECK_EQ(drives_write_lba(0, 1, 1, buf), DRIVES_ST_WRITE);
+	CHECK_EQ(drives_write_sector(0, 0, 0, 2, buf, NULL), DRIVES_ST_WRITE);
 	drives_unmount_all();
 }
 
@@ -722,7 +757,7 @@ int main(void) {
 	RUN(test_trs80_config);
 	RUN(test_pc);
 	RUN(test_any_size);
-	RUN(test_alt_ext);
+	RUN(test_kinds);
 	RUN(test_seeks);
 	RUN(test_card_error);
 	RUN(test_dmk_blank);

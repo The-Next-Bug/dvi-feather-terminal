@@ -171,6 +171,10 @@ unsigned drivepanel_apply(drivepanel_t *p, bool *failed) {
 	*failed = false;
 	p->restart = false;
 	drives_flush();
+	bool restarts[DRIVES]; // asked while the old images are there
+	for (unsigned d = 0; d < DRIVES; ++d) {
+		restarts[d] = drives_restarts(d, p->choice[d] >= 0 ? p->formats[p->choice[d]] : DRIVES_NONE);
+	}
 	// Unmount first: an image may move from one drive to another.
 	for (unsigned d = 0; d < DRIVES; ++d) {
 		if (p->choice[d] != p->mounted[d]) {
@@ -182,7 +186,7 @@ unsigned drivepanel_apply(drivepanel_t *p, bool *failed) {
 			continue;
 		}
 		++changed;
-		p->restart |= drives_slot(d) && drives_slot(d)->fixed;
+		p->restart |= restarts[d];
 		if (p->choice[d] >= 0 && drives_mount(d, p->images[p->choice[d]]) != DRIVES_OK) {
 			*failed = true;
 		}
@@ -265,7 +269,12 @@ void drivepanel_delete_disk(drivepanel_t *p) {
 	char name[DRIVES_NAME_MAX + 1];
 	strcpy(name, p->images[p->disk]);
 	drives_flush();
+	bool restart = false;
+	for (unsigned d = 0; d < DRIVES; ++d) {
+		restart |= p->mounted[d] == (int)p->disk && drives_restarts(d, DRIVES_NONE);
+	}
 	drives_result_t r = drives_remove(name);
+	p->restart |= restart && r == DRIVES_OK;
 	if (r == DRIVES_OK) {
 		snprintf(p->message_buf, sizeof p->message_buf, "Deleted %s", name);
 	} else {

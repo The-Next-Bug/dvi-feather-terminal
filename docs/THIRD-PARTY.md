@@ -41,7 +41,8 @@ host tests hold
 | Component | Used for | License | Text |
 |---|---|---|---|
 | [Musashi](https://github.com/kstenerud/Musashi) (Karl Stenerud) | The 68000 and 68020 CPU, vendored with our changes (`lib/musashi`, see its `UPSTREAM.md`), and its test programs (`lib/musashi/test`) | MIT | `lib/musashi/LICENSE` |
-| [MAME](https://github.com/mamedev/mame)'s Macintosh LC (`src/mame/apple/`: `maclc.cpp`, `v8.cpp`, `egret.cpp`, `macscsi.cpp`; `src/devices/`: `pseudovia.cpp`, `ariel.cpp`, `asc.cpp`; R. Belmont, Patrick Mackinlay, Tim Douglas, AJR) | A reference for what the LC's chips do; the code is our own (`src/mac`) | BSD-3-Clause (those files'; MAME as a whole is GPL) | `licenses/MAME-maclc-BSD-3-Clause.txt` |
+| [MAME](https://github.com/mamedev/mame)'s Macintosh LC (`src/mame/apple/`: `maclc.cpp`, `v8.cpp`, `egret.cpp`, `macscsi.cpp`; `src/devices/`: `pseudovia.cpp`, `ariel.cpp`, `asc.cpp`; R. Belmont, Patrick Mackinlay, Tim Douglas, AJR) and its floppy drives (`swim1.cpp`, `iwm.cpp`, `floppy.cpp`, `src/lib/formats/flopimg.cpp`; Olivier Galibert, Nathan Woods, Miodrag Milanovic) | A reference for what the LC's chips do; the code is our own (`src/mac`) | BSD-3-Clause (those files'; MAME as a whole is GPL) | `licenses/MAME-maclc-BSD-3-Clause.txt` |
+| [Snow](https://github.com/twvd/snow) (Thomas W.), its `core/src/mac/scc.rs` and `localtalk_bridge.rs` | A reference for LocalTalk's frames on the Mac's printer port; the code is our own (`src/mac/mac_scc.c`) | MIT | `licenses/Snow-MIT.txt` |
 
 Its 512 KB ROM is Apple's, and in none of our files: the user provides it.
 The local test that starts it (`test/test_mac_rom.c`) names where a copy is

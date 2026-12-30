@@ -19,6 +19,7 @@ enum {
 #define IRQ_T1 0x40u
 #define PB_XCVR 0x08u // Egret's session, in
 #define PB_VIA_FULL 0x10u
+#define PA_HEAD 0x20u
 #define PB_SYS_SESSION 0x20u
 #define ACR_T1_AGAIN 0x40u
 #define ACR_SR_OUT 0x10u
@@ -142,6 +143,7 @@ void mac_via_write(unsigned reg, uint8_t v) {
 		// fall through
 	case VIA_A_NH:
 		via.a = v;
+		mac_swim_head(v & PA_HEAD);
 		break;
 	case VIA_DDRB:
 		via.ddrb = v;

@@ -106,9 +106,29 @@ Moved from `CLAUDE.md`, which says when to read this.
   2026-12-20): two bits that add up, with the motor (EC bit 1) on only if set-up's
   Tape sound says so (`trs80_set_tape_sound`, bd k3o.35; the default).
 - **The Macintosh LC** (`src/mac`, `apps/mac/maclc.c`, bd isx): its seven
-  drives are SCSI IDs 0-6, all `fixed` (a change restarts the Mac). Its CD
-  images are the drives' second extension (`drives_config_t.alt_ext`, formats
-  marked `alt`): only read, one name space with the first, never made. New
+  drives are SCSI IDs 0-6, all `fixed` (a change restarts the Mac), but for a
+  CD in a CD drive the Mac has not locked (`drives_config_t.changeable`;
+  `poll_discs` tells the machine, and takes a CD the Mac ejects out of its
+  drive, back at the next bus reset). ID 3 is the CD drive, for CDs only, also when empty: Mac
+  OS's CD driver only looks for drives at start, and takes them by mode page
+  30h. Its CD
+  and floppy images have extensions of their own (`drives_config_t.more`, each of
+  the formats of one `kind`), one name space for all; `read_only` formats
+  (CDs, Disk Copy images, whose header is `before`) are never made.
+  The floppy drive (`mac_swim.c`) works by bytes, not by time: the next one is
+  there when the Mac looks, and while it writes MFM the index pulse comes by the
+  bytes written. GCR sectors must be interleaved 2:1 (the ROM looks for sector 0
+  right after a formatted track). It is `fixed` but `changeable` while empty:
+  only the Mac puts a floppy out (`poll_floppy`). New
   disks are blank (`rough`): Mac OS's disk set-up writes driver and volume.
+  The modem port (`mac_scc.c`, `mac_serial_t`) is by bytes too: the line's flow
+  control paces what is sent; what comes is taken at the rate the program set, as
+  the managed modem's 921600 left the Mac time for nothing but its interrupts; `apps/mac/line_glue.c` puts it on the UART
+  or the WiFi modem.
+  The printer port is LocalTalk by whole LLAP frames (`mac_localtalk_t`, bd isx.19):
+  `mac_scc.c` gives the CTS and repeated ENQs' ACKs itself, as a network is too slow
+  for them; `src/modem/ltlink.c` carries the frames to Zimodem's `AT+LOCALTALK`
+  (LToUDP). The Line tab's Use gives the line to one port or the other
+  (`MACLC_USE_*`, `maclc_appletalk`).
   The parameter RAM is `/MAC/PRAM.BIN`, not the settings store. Apple's ROM is
   never in git, CI or a release.

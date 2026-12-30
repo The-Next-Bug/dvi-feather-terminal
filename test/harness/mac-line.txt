@@ -1,0 +1,24 @@
+# The Macintosh's serial line on set-up's Line tab (bd isx.7, isx.19), on the
+# frankless (the managed WiFi modem): the printer port, AppleTalk, only on the
+# modem. No ROM on the card (it is Apple's), so the machine never starts.
+machine mac
+board frankless
+card
+
+key return
+expect "The machine cannot start without its ROM"
+key b
+key tab 3
+expect "Mode                     [serial port]"
+expect "Use                      [modem port]"
+key end
+key right
+expect "Use                      [modem port]"
+key home
+key right
+expect "Mode                     [WiFi modem]"
+key end
+key right
+expect "Use                      [printer port]"
+expect "AppleTalk on the Mac's printer port"
+shot mac-line-appletalk

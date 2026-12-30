@@ -10,7 +10,7 @@
 //
 // A drive steps through the disk images on the card that it takes (and
 // "none"), drivepanel_apply mounts the choices and saves them. A drive whose
-// disk the machine cannot have changed under it (drives_slot_t's fixed) is
+// disk the machine cannot have changed under it (drives_restarts) is
 // mounted all the same, and drivepanel_apply says that the machine must
 // restart.
 //

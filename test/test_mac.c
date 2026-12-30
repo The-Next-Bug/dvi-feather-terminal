@@ -4,6 +4,7 @@
 
 #include "m68k.h"
 #include "mac_host.h"
+#include "mac_internal.h"
 
 #define RAM (mac_host_ram + (2u << 20)) // address 0, once the overlay is off
 
@@ -499,9 +500,353 @@ static void test_scsi_cd(void) {
 	CHECK_EQ(sense(3), 0x727);
 	CHECK_EQ(COMMAND(4, NULL, 0, false, 0, 0, 0, 0, 0, 0), 2);
 	CHECK_EQ(sense(4), 0x23a);
+	// Apple's CD driver takes a drive without a disc by its mode page 30h.
+	CHECK_EQ(COMMAND(4, d, 36, false, 0x1a, 0, 0x30, 0, 36, 0), 0);
+	CHECK(memcmp(d + 14, "APPLE COMPUTER, INC", 19) == 0);
+	// Another disc: told once.
+	CHECK_EQ(COMMAND(3, NULL, 0, false, 0, 0, 0, 0, 0, 0), 0);
+	mac_disc_changed(3);
+	CHECK_EQ(COMMAND(3, NULL, 0, false, 0, 0, 0, 0, 0, 0), 2);
+	CHECK_EQ(sense(3), 0x628);
+	CHECK_EQ(COMMAND(3, NULL, 0, false, 0, 0, 0, 0, 0, 0), 0);
 }
 
 // ---- sound
+
+// ---- the floppy drive
+
+#define FLOPPY_BLOCKS 2880u
+static uint8_t floppy_data[2][FLOPPY_BLOCKS * 512u];
+static unsigned floppy_in; // which of them
+
+static bool floppy_read(const mac_disk_t *disk, uint32_t block, unsigned count, uint8_t *buf) {
+	CHECK(block + count <= disk->blocks);
+	memcpy(buf, floppy_data[floppy_in] + block * 512u, count * 512u);
+	return true;
+}
+
+static bool floppy_write(const mac_disk_t *disk, uint32_t block, unsigned count, const uint8_t *buf) {
+	CHECK(block + count <= disk->blocks);
+	memcpy(floppy_data[floppy_in] + block * 512u, buf, count * 512u);
+	return true;
+}
+
+static mac_disk_t floppy = {.read = floppy_read, .write = floppy_write};
+
+static void put_in(unsigned which, unsigned blocks) {
+	floppy_in = which;
+	floppy.blocks = blocks;
+	mac_floppy_changed();
+}
+
+// A Mac with floppy 0, of blocks, in its drive; every byte of it another than its
+// neighbors. Floppy 1 is blank.
+static void boot_floppy(unsigned blocks) {
+	mac_host_defaults();
+	mac_host.floppy = &floppy;
+	for (unsigned i = 0; i < sizeof floppy_data[0]; ++i) {
+		floppy_data[0][i] = (uint8_t)(i * 7u + (i >> 9) * 13u);
+	}
+	memset(floppy_data[1], 0, sizeof floppy_data[1]);
+	boot(spin, 3);
+	put_in(0, blocks);
+}
+
+// The drive's lines: which of its 16 signals or commands.
+static void iwm_line(unsigned l) {
+	for (unsigned i = 0; i < 3; ++i) {
+		(void)mac_swim_read(2u * i + (l >> i & 1u));
+	}
+	mac_swim_head(l & 8u);
+}
+
+static bool iwm_sense(unsigned l) {
+	iwm_line(l);
+	(void)mac_swim_read(13);
+	const bool on = mac_swim_read(14) & 0x80u;
+	(void)mac_swim_read(12);
+	return on;
+}
+
+static void iwm_command(unsigned l) {
+	iwm_line(l);
+	(void)mac_swim_read(7);
+	(void)mac_swim_read(6);
+}
+
+static void iwm_on(void) {
+	(void)mac_swim_read(10); // the first drive
+	(void)mac_swim_read(9);
+	iwm_command(2); // its motor
+}
+
+// 800 KB: a track read, and what was read written to another disk.
+static void test_floppy_gcr(void) {
+	static uint8_t raw[12000];
+	boot_floppy(1600);
+	iwm_on();
+	CHECK(!iwm_sense(7) && !iwm_sense(8) && iwm_sense(9) && iwm_sense(15)); // drive, disk, writable, not 1.4 MB
+	CHECK(!iwm_sense(10));
+	iwm_command(0);
+	for (unsigned track = 0; track < 80; ++track) {
+		const unsigned sectors = 12u - track / 16u;
+		for (unsigned side = 0; side < 2; ++side) {
+			put_in(0, 1600);
+			iwm_line(side ? 12 : 4);
+			(void)mac_swim_read(14);
+			unsigned heads = 0;
+			for (unsigned i = 0; i < sizeof raw; ++i) {
+				raw[i] = mac_swim_read(12);
+				CHECK(raw[i] & 0x80u);
+				heads += i >= 2 && raw[i - 2] == 0xd5 && raw[i - 1] == 0xaa && raw[i] == 0x96;
+			}
+			CHECK(heads >= sectors);
+			put_in(1, 1600);
+			(void)mac_swim_read(13);
+			mac_swim_write(15, 0xff);
+			for (unsigned i = 0; i < sizeof raw; ++i) {
+				mac_swim_write(13, raw[i]);
+			}
+			(void)mac_swim_read(14);
+			(void)mac_swim_read(12);
+		}
+		iwm_command(1);
+	}
+	CHECK(iwm_sense(10));
+	CHECK(memcmp(floppy_data[0], floppy_data[1], 1600u * 512u) == 0);
+
+	// Track 0's first header: track, sector, side, format 22h, and their sum.
+	static const uint8_t header[] = {0xd5, 0xaa, 0x96, 0x96, 0x96, 0x96, 0xd9, 0xd9, 0xde, 0xaa};
+	boot_floppy(1600);
+	iwm_on();
+	iwm_line(4);
+	(void)mac_swim_read(14);
+	uint8_t v = 0;
+	for (unsigned i = 0; i < 100 && v != 0xd5; ++i) {
+		v = mac_swim_read(12);
+	}
+	for (unsigned i = 1; i < sizeof header; ++i) {
+		CHECK_EQ(mac_swim_read(12), header[i]);
+	}
+}
+
+static void ism_on(void) {
+	static const uint8_t knock[4] = {0x57, 0x17, 0x57, 0x57};
+	(void)mac_swim_read(8);
+	(void)mac_swim_read(13);
+	for (unsigned i = 0; i < 4; ++i) {
+		mac_swim_write(15, knock[i]);
+	}
+	mac_swim_write(4, 0xf5);
+	CHECK_EQ(mac_swim_read(4), 0xf5);
+	mac_swim_write(7, 0x82); // the first drive
+	mac_swim_write(4, 0xf2);
+	mac_swim_write(4, 0xfa); // its motor
+	mac_swim_write(4, 0xf4);
+}
+
+// 1.4 MB: the marks, the header and its CRC as every PC writes them; a track
+// formatted from one index pulse to the next.
+static void test_floppy_mfm(void) {
+	boot_floppy(2880);
+	ism_on();
+	static const uint8_t header[] = {0xa1, 0xa1, 0xa1, 0xfe, 0, 0, 1, 2, 0xca, 0x6f};
+	mac_swim_write(7, 0x08);
+	for (unsigned i = 0; i < sizeof header; ++i) {
+		const uint8_t hand = mac_swim_read(7);
+		CHECK_EQ(hand & 0x81u, i < 3 ? 0x81 : 0x80);
+		CHECK_EQ(hand & 2u, i == 9 ? 0 : 2);
+		CHECK_EQ(mac_swim_read(1), header[i]);
+	}
+	mac_swim_write(6, 0x08);
+	mac_swim_write(7, 0x08); // on to the data
+	for (unsigned i = 0; i < 3; ++i) {
+		CHECK_EQ(mac_swim_read(1), 0xa1);
+	}
+	CHECK_EQ(mac_swim_read(0), 0xfb);
+	CHECK_EQ(mac_swim_read(0), floppy_data[0][0]);
+	CHECK_EQ(mac_swim_read(2), 0); // no error
+	mac_swim_write(6, 0x08);
+
+	put_in(1, 2880);
+	mac_swim_write(7, 0x18);
+	unsigned waited = 0;
+	while (mac_swim_read(7) & 0x08u && waited < 13500) {
+		mac_swim_write(0, 0x4e);
+		++waited;
+	}
+	CHECK(waited < 13500);
+	for (unsigned s = 1; s <= 18; ++s) {
+		static const uint8_t marks[2] = {0xfe, 0xfb};
+		for (unsigned k = 0; k < 2; ++k) {
+			for (unsigned i = 0; i < 3; ++i) {
+				mac_swim_write(1, 0xa1);
+			}
+			mac_swim_write(0, marks[k]);
+			const uint8_t id[4] = {0, 0, (uint8_t)s, 2};
+			for (unsigned i = 0; i < (k ? 512u : 4u); ++i) {
+				mac_swim_write(0, k ? (uint8_t)s : id[i]);
+			}
+			mac_swim_write(2, 0);
+			mac_swim_write(0, 0x4e);
+		}
+	}
+	mac_swim_write(6, 0x18);
+	for (unsigned s = 0; s < 18; ++s) {
+		CHECK_EQ(floppy_data[1][s * 512u], s + 1u);
+		CHECK_EQ(floppy_data[1][s * 512u + 511u], s + 1u);
+	}
+	CHECK_EQ(floppy_data[1][18u * 512u], 0);
+}
+
+static void test_floppy_eject(void) {
+	boot_floppy(1600);
+	floppy.write = NULL;
+	iwm_on();
+	CHECK(!iwm_sense(9)); // locked
+	floppy.write = floppy_write;
+	iwm_command(7);
+	CHECK(mac_floppy_ejected() && iwm_sense(8));
+	mac_reset();
+	CHECK(mac_floppy_ejected());
+	put_in(1, 1600);
+	iwm_on();
+	CHECK(!mac_floppy_ejected() && !iwm_sense(8) && iwm_sense(3)); // another disk
+	iwm_command(12);
+	CHECK(!iwm_sense(3));
+}
+
+// ---- the modem port
+
+static uint8_t line_in[600], line_out[600];
+static unsigned line_in_n, line_in_at, line_out_n, line_out_room, line_baud;
+static bool line_dcd, line_dtr;
+
+static bool line_get(uint8_t *c) {
+	if (line_in_at == line_in_n) {
+		return false;
+	}
+	*c = line_in[line_in_at++];
+	return true;
+}
+
+static bool line_put(uint8_t c) {
+	if (line_out_n == line_out_room) {
+		return false;
+	}
+	line_out[line_out_n++] = c;
+	return true;
+}
+
+static bool line_carrier(void) {
+	return line_dcd;
+}
+
+static void line_set_dtr(bool on) {
+	line_dtr = on;
+}
+
+static void line_set(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits) {
+	CHECK(data_bits == 8 && parity == 'N' && stop_bits == 1);
+	line_baud = baud;
+}
+
+static void scc(unsigned reg, uint8_t v) {
+	mac_scc_write(false, true, (uint8_t)reg);
+	mac_scc_write(false, true, v);
+}
+
+static uint8_t scc_status(bool channel_a, unsigned reg) {
+	mac_scc_write(false, channel_a, (uint8_t)reg);
+	return mac_scc_read(false, channel_a);
+}
+
+// Bytes both ways by interrupts, the vector told by port B, the rate, DTR and DCD.
+static void test_serial(void) {
+	static const mac_serial_t serial = {line_get, line_put, line_carrier, line_set_dtr, line_set};
+	mac_host_defaults();
+	mac_host.serial = &serial;
+	line_in_n = line_in_at = line_out_n = line_out_room = line_baud = 0;
+	line_dcd = line_dtr = false;
+	boot(spin, 3);
+	handler(4, 0x1100, 0);
+	scc(9, 0x80);
+	scc(4, 0x44); // x16, 1 stop bit
+	scc(3, 0xc1);
+	scc(5, 0xea); // 8 bits, DTR, RTS, on
+	scc(11, 0x50);
+	scc(12, 10); // 9600
+	scc(13, 0);
+	scc(14, 1);
+	scc(15, 0x08);
+	mac_host_run(3);
+	CHECK_EQ(line_baud, 9600);
+	CHECK(line_dtr);
+	CHECK_EQ(scc_status(true, 0) & 0x2d, 0x24); // room, CTS; no byte, no DCD
+
+	// 300 bytes come, more than the port keeps: none is lost.
+	for (unsigned i = 0; i < 300; ++i) {
+		line_in[i] = (uint8_t)(i * 3u);
+	}
+	line_in_n = 300;
+	scc(1, 0x13);
+	scc(9, 0x08);
+	mac_host_run(3);
+	CHECK_EQ(scc_status(true, 3), 0x20);
+	CHECK_EQ(scc_status(false, 2) & 0x0e, 0x0c); // A's byte
+	for (unsigned i = 0; i < 300; ++i) {
+		if (!(scc_status(true, 0) & 1u)) {
+			mac_host_run(2);
+		}
+		CHECK_EQ(mac_scc_read(true, true), (uint8_t)(i * 3u));
+	}
+	CHECK(!(scc_status(true, 0) & 1u));
+	CHECK_EQ(scc_status(true, 3), 0);
+
+	// However fast the line is, they come at the rate set: about one a ms.
+	line_in_at = 0;
+	mac_host_run(50);
+	CHECK(line_in_at >= 45 && line_in_at <= 60);
+	line_in_at = line_in_n;
+	while (scc_status(true, 0) & 1u) {
+		mac_scc_read(true, true);
+	}
+
+	// The line takes nothing at first, then all of it.
+	unsigned sent = 0;
+	while (scc_status(true, 0) & 4u && sent < 300) {
+		mac_scc_write(true, true, (uint8_t)(sent++ * 5u));
+	}
+	CHECK(sent > 1 && sent < 300);
+	CHECK(!(scc_status(true, 1) & 1u));
+	CHECK_EQ(scc_status(true, 3), 0);
+	line_out_room = sizeof line_out;
+	mac_host_run(3);
+	CHECK_EQ(line_out_n, sent);
+	CHECK(line_out[1] == 5 && line_out[sent - 1] == (uint8_t)((sent - 1) * 5u));
+	CHECK_EQ(scc_status(true, 3), 0x10); // room again
+	CHECK_EQ(scc_status(false, 2) & 0x0e, 0x08);
+	mac_scc_write(false, true, 0x28);
+	CHECK_EQ(scc_status(true, 3), 0);
+
+	line_dcd = true;
+	mac_host_run(3);
+	CHECK_EQ(scc_status(true, 3), 0x08);
+	CHECK(scc_status(true, 0) & 8u);
+	mac_scc_write(false, true, 0x10);
+	CHECK_EQ(scc_status(true, 3), 0);
+	scc(5, 0x6a);
+	mac_host_run(3);
+	CHECK(!line_dtr);
+
+	// Loopback stays inside.
+	scc(14, 0x11);
+	mac_scc_write(true, true, 0x5a);
+	CHECK_EQ(mac_scc_read(true, true), 0x5a);
+	mac_host_run(3);
+	CHECK_EQ(line_out_n, sent);
+	mac_host.serial = NULL;
+}
 
 static void test_sound(void) {
 	static uint8_t s[1024];
@@ -538,6 +883,146 @@ static void test_free_running(void) {
 	CHECK(mac_instructions() > 2900000 && mac_instructions() < 3100000);
 }
 
+// ---- LocalTalk on the printer port
+
+static uint8_t lt_in[4][MAC_LLAP_MAX], lt_out[MAC_LLAP_MAX];
+static unsigned lt_in_n[4], lt_in_at, lt_in_count, lt_out_n, lt_sent_count;
+
+static void lt_link_send(const uint8_t *frame, unsigned n) {
+	memcpy(lt_out, frame, n);
+	lt_out_n = n;
+	++lt_sent_count;
+}
+
+static unsigned lt_link_get(uint8_t *frame) {
+	if (lt_in_at == lt_in_count) {
+		return 0;
+	}
+	memcpy(frame, lt_in[lt_in_at], lt_in_n[lt_in_at]);
+	return lt_in_n[lt_in_at++];
+}
+
+static void lt_arrives(const uint8_t *frame, unsigned n) {
+	memcpy(lt_in[lt_in_count], frame, n);
+	lt_in_n[lt_in_count++] = n;
+}
+
+static void sccb(unsigned reg, uint8_t v) {
+	mac_scc_write(false, false, (uint8_t)reg);
+	mac_scc_write(false, false, v);
+}
+
+// A frame as Apple's driver sends it, to when it listens again.
+static void driver_sends(const uint8_t *frame, unsigned n) {
+	sccb(5, 0x6b);
+	sccb(3, 0xd0);
+	mac_scc_write(false, false, 0x80);
+	for (unsigned i = 0; i < n; ++i) {
+		CHECK(scc_status(false, 0) & 4u);
+		mac_scc_write(true, false, frame[i]);
+	}
+	mac_scc_write(false, false, 0xc0);
+	unsigned looks = 0;
+	while (!(scc_status(false, 0) & 0x40u) && looks < 10) {
+		++looks;
+	}
+	CHECK(looks && looks < 10); // its end shows, but not at once
+	sccb(5, 0x60);
+	sccb(3, 0xc0);
+	mac_scc_read(true, false);
+	mac_scc_write(false, false, 0x30);
+	sccb(3, 0xdd);
+}
+
+// What the driver reads of a frame, 0: nothing came.
+static unsigned driver_reads(uint8_t *frame) {
+	unsigned n = 0;
+	while (scc_status(false, 0) & 1u && n < MAC_LLAP_MAX + 2) {
+		const bool last = scc_status(false, 1) & 0x80u;
+		frame[n++] = mac_scc_read(true, false);
+		if (last) {
+			CHECK(n > 2);
+			CHECK(!(scc_status(false, 0) & 1u));
+			mac_scc_write(false, false, 0x30);
+			return n - 2; // its check bytes
+		}
+	}
+	CHECK_EQ(n, 0);
+	return 0;
+}
+
+static void test_localtalk(void) {
+	static const mac_localtalk_t link = {lt_link_send, lt_link_get};
+	mac_host_defaults();
+	mac_host.localtalk = &link;
+	lt_in_at = lt_in_count = lt_out_n = lt_sent_count = 0;
+	boot(spin, 3);
+	handler(4, 0x1100, 0);
+	sccb(9, 0x40);
+	sccb(4, 0x20); // SDLC
+	sccb(6, 5);
+	sccb(3, 0xdd); // on, frames to node 5 or all
+	sccb(1, 0x09); // an interrupt at the first byte
+	sccb(9, 0x0a);
+	uint8_t got[MAC_LLAP_MAX + 2];
+
+	// Is 5 taken? Asked over and over: passed on once in a while.
+	static const uint8_t enq[3] = {5, 5, 0x81};
+	driver_sends(enq, 3);
+	driver_sends(enq, 3);
+	CHECK_EQ(lt_sent_count, 1);
+	CHECK(lt_out_n == 3 && memcmp(lt_out, enq, 3) == 0);
+	CHECK_EQ(driver_reads(got), 0);
+	// Its owner answers late: the next time there is an answer at once.
+	static const uint8_t ack[3] = {5, 5, 0x82};
+	lt_arrives(ack, 3);
+	mac_host_run(5);
+	CHECK_EQ(driver_reads(got), 0);
+	driver_sends(enq, 3);
+	CHECK_EQ(driver_reads(got), 3);
+	CHECK(memcmp(got, ack, 3) == 0);
+	CHECK_EQ(lt_sent_count, 1);
+
+	// Data to a node: its RTS gets a CTS here. To all: none.
+	sccb(6, 6);
+	static const uint8_t rts[3] = {9, 6, 0x84}, cts[3] = {6, 9, 0x85}, rts_all[3] = {0xff, 6, 0x84};
+	driver_sends(rts, 3);
+	CHECK_EQ(driver_reads(got), 3);
+	CHECK(memcmp(got, cts, 3) == 0);
+	uint8_t frame[MAC_LLAP_MAX] = {9, 6, 1};
+	for (unsigned i = 3; i < sizeof frame; ++i) {
+		frame[i] = (uint8_t)(i * 7u);
+	}
+	driver_sends(frame, sizeof frame);
+	CHECK_EQ(lt_sent_count, 2);
+	CHECK(lt_out_n == sizeof frame && memcmp(lt_out, frame, sizeof frame) == 0);
+	mac_host_run(5);
+	driver_sends(rts_all, 3);
+	CHECK_EQ(driver_reads(got), 0);
+	CHECK_EQ(lt_sent_count, 2);
+
+	// Frames come: another node's is not ours, one a time, with its interrupt.
+	lt_arrives(frame, 20);
+	frame[0] = 6;
+	lt_arrives(frame, sizeof frame);
+	frame[0] = 0xff;
+	lt_arrives(frame, 30);
+	mac_host_run(5);
+	CHECK_EQ(scc_status(true, 3), 0x04);
+	CHECK_EQ(scc_status(false, 2) & 0x0e, 0x04); // B's byte
+	// The driver is off for a moment before it has read any: it comes again.
+	sccb(3, 0xc0);
+	CHECK(!(scc_status(false, 0) & 1u));
+	sccb(3, 0xdd);
+	CHECK_EQ(driver_reads(got), sizeof frame);
+	CHECK(got[0] == 6 && memcmp(got + 1, frame + 1, sizeof frame - 1) == 0);
+	CHECK_EQ(scc_status(true, 3), 0);
+	mac_host_run(5);
+	CHECK_EQ(driver_reads(got), 30);
+	CHECK_EQ(got[0], 0xff);
+	mac_host.localtalk = NULL;
+}
+
 int main(void) {
 	RUN(test_overlay);
 	RUN(test_ram_config);
@@ -552,6 +1037,11 @@ int main(void) {
 	RUN(test_scsi_disk);
 	RUN(test_scsi_apple);
 	RUN(test_scsi_cd);
+	RUN(test_floppy_gcr);
+	RUN(test_floppy_mfm);
+	RUN(test_floppy_eject);
+	RUN(test_serial);
+	RUN(test_localtalk);
 	RUN(test_sound);
 	RUN(test_free_running);
 	return tests_done();

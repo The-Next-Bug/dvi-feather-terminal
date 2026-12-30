@@ -244,6 +244,7 @@ unit_test(rtc dvt_rtc_chips)
 unit_test(xonxoff dvt_common)
 unit_test(printjob dvt_printer)
 unit_test(modem dvt_modem)
+unit_test(ltlink dvt_modem)
 unit_test(zmi dvt_modem)
 unit_test(espflash dvt_modem)
 # Also checks the containers scripts/build-zimodem.sh made, if there are any.
@@ -351,7 +352,8 @@ foreach(_t install update settings guide)
   add_test(NAME harness_pc_${_t} COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/letni-pc-${_t}.txt
     ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 endforeach()
-# The Macintosh's Storage tab (bd isx.14).
+# The Macintosh's Line tab (bd isx.19), then its Storage tab (bd isx.14).
+add_test(NAME harness_mac_line COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/mac-line.txt ${CMAKE_BINARY_DIR}/harness-out)
 add_test(NAME harness_mac_storage COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/mac-storage.txt
   ${CMAKE_BINARY_DIR}/harness-out ${CMAKE_CURRENT_LIST_DIR}/harness/files)
 add_test(NAME harness_terminal COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/terminal.txt ${CMAKE_BINARY_DIR}/harness-out)

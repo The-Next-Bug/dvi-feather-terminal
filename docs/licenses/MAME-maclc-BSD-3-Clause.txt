@@ -8,6 +8,10 @@ Copyright (c) R. Belmont
 src/devices/video/ariel.cpp: Copyright (c) R. Belmont, Patrick Mackinlay
 src/devices/sound/asc.cpp: Copyright (c) R. Belmont, Tim Douglas
 src/mame/apple/macscsi.cpp: Copyright (c) AJR
+src/devices/machine/swim1.cpp, iwm.cpp, src/lib/formats/flopimg.cpp:
+Copyright (c) Olivier Galibert
+src/devices/imagedev/floppy.cpp: Copyright (c) Nathan Woods, Olivier Galibert,
+Miodrag Milanovic
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
