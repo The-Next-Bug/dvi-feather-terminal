@@ -600,7 +600,14 @@ run a router such as [TashRouter](https://github.com/lampmerchant/tashrouter) on
 computer on that network, with a LToUDP port and an EtherTalk port. The computer
 needs a cable to the network for that: WiFi often does not carry EtherTalk. WiFi access
 points that keep their clients apart, or hold back multicasts, stop LToUDP.
-(Tried with two simulated Macs so far, not on a board.)
+(Runs on a Frankless with TashRouter and netatalk, slowly so far.)
+
+A server that the Chooser lists but cannot connect to may still have the address
+it had before the router: atalkd's `atalkd.conf` then has one like `65280.10`,
+outside the router's networks. Restart netatalk while the router runs, or, if you
+cannot, give TashRouter's EtherTalk port that network (`seed_network_min=65280,
+seed_network_max=65280`). Apple keeps those numbers for networks without a router,
+so other Macs may not like it.
 
 **Ctrl+Alt+F12** opens set-up while the Mac runs. The GUI (Windows) key is
 Command, Alt is Option. The parameter RAM is kept on the card in `PRAM.BIN`;
