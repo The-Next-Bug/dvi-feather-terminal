@@ -98,6 +98,10 @@ set(TRS80DISK "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80disk.py")
 set(TRS80BASIC "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80basic.py")
 set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/../disks/diskimg_gen.py")
 file(MAKE_DIRECTORY ${TRS80_DISKS})
+# LS-DOS's drive table (DCT$, lib/lsdos-src/l631sys/Lowcore.asm) has drives 2
+# and 3 off: a RET where 0 and 1 have a JP to the driver. The machine has all
+# four (bd k3o.37); LDOS's table has them on.
+set(LSDOS_DRIVES --patch 2784:c93d0e4444=c33d0e4444 --patch 278e:c93d0e4448=c33d0e4448)
 set(LSGAMES basic6:${MISOSYS}/ultrek.bas)
 foreach(_g BANKO CONCENT DOGSTAR EZPLOT SINWAVE TREASURE)
   list(APPEND LSGAMES basic6:${MISOSYS}/lance.zip/${_g}.BAS)
@@ -106,6 +110,7 @@ add_custom_command(
   OUTPUT ${TRS80_DISKS}/trs80_disks.c
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
+    ${LSDOS_DRIVES}
   COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
     --name GAMES --date 07/27/97 --tracks 80 --sides 2 ${TRS80_DISKS}/games.dmk
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas

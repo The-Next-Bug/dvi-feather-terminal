@@ -3,6 +3,7 @@
 reads, and back; blank DMK images (bd k3o.1); LDOS disks with files on them.
 
 Usage: trs80disk.py convert IN OUT [--to dmk|jv1|jv3] [--tracks N]
+                    [--patch OFFSET:OLD=NEW ...]
        trs80disk.py blank OUT.DMK [--tracks N] [--sides 1|2]
        trs80disk.py ldos --boot LDOS.DSK --name NAME --date MM/DD/YY
                     [--tracks 40|80] [--sides 1|2] [--fixes FIXES] OUT.DMK FILE ...
@@ -16,6 +17,8 @@ or from --to. OUT is always a whole new file.
     (--tracks: another number), so that it can be formatted again in a drive
     that cannot make the file longer. From DMK to DMK: the same disk with
     the file made whole, where another emulator left it short.
+  - --patch: bytes of IN changed first (all in hex, OFFSET in the file), an
+    error if they are not OLD.
   - To JV1 or JV3: sectors only, so what those formats cannot keep (wrong
     track numbers in the sector headers, sectors without data or one over
     the other, as copy protections have) is refused, and no file written.
@@ -653,6 +656,24 @@ def make_ldos(boot_image, name, date, tracks, sides, specs, fixes=None):
     return write_dmk(disk.disk(), tracks)
 
 
+def patched(image, patches):
+    """image with each patch, "OFFSET:OLD=NEW" in hex, made."""
+    image = bytearray(image)
+    for patch in patches:
+        try:
+            at, _, change = patch.partition(":")
+            old, new = (bytes.fromhex(x) for x in change.split("="))
+            at = int(at, 16)
+        except ValueError:
+            raise DiskError("--patch is OFFSET:OLD=NEW in hex, not %s" % patch) from None
+        if not old or len(old) != len(new):
+            raise DiskError("--patch %s: as many new bytes as old ones" % patch)
+        if image[at : at + len(old)] != old:
+            raise DiskError("--patch %s: the image has %s there" % (patch, image[at : at + len(old)].hex()))
+        image[at : at + len(new)] = new
+    return bytes(image)
+
+
 def main():
     parser = argparse.ArgumentParser(description="TRS-80 floppy disk images: JV1, JV3 and DMK.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -661,6 +682,7 @@ def main():
     c.add_argument("output")
     c.add_argument("--to", choices=("dmk", "jv1", "jv3"), help="else by OUTPUT's extension")
     c.add_argument("--tracks", type=int, help="a DMK's (default: 40 or 80)")
+    c.add_argument("--patch", action="append", default=[], metavar="OFFSET:OLD=NEW", help="bytes of INPUT to change, hex")
     b = commands.add_parser("blank", help="make an unformatted DMK")
     b.add_argument("output")
     b.add_argument("--tracks", type=int, default=40)
@@ -720,7 +742,7 @@ def main():
         with open(args.input, "rb") as f:
             image = f.read()
         try:
-            made, notes = convert(image, to, args.tracks)
+            made, notes = convert(patched(image, args.patch), to, args.tracks)
         except DiskError as e:
             sys.exit("trs80disk: %s: %s" % (args.input, e))
         for note in notes:

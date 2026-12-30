@@ -167,7 +167,8 @@ The TRS-80's (`apps/trs80`), made from
   download and use this software and documentation and to redistribute it
   to others, provided this notice is retained. All other rights are
   reserved" (`licenses/Misosys.txt`, the notice in full; the program also
-  writes it to the card beside the disks). LS-DOS's disk has MODELA/III, an
+  writes it to the card beside the disks). Ours: LS-DOS's drives 2 and 3
+  are on (two bytes, changed by the build). LS-DOS's disk has MODELA/III, an
   image of the Model III's ROM for the Model 4P (Microsoft's and Tandy's
   code, with Frank Durda IV's drivers, kept with his permission): no
   license comes with its Microsoft and Tandy parts, as with the ROMs below.

@@ -223,6 +223,12 @@ class Ldos(unittest.TestCase):
         made = t.make_ldos(boot, name, (1991, 12, 13), tracks, sides, list(files))
         return {(s.track, s.side, s.number): s for s in t.read(made).sectors()}
 
+    def test_patched(self):
+        self.assertEqual(t.patched(b"\xc9\x01\xc9\x02", ["0:c901=c301", "2:c9=c3"]), b"\xc3\x01\xc3\x02")
+        for bad in ("0:c3=c9", "3:0203=0000", "0:c9=", "0:c9=c3c3", "zz", "0:=", "0:c9"):
+            with self.assertRaises(t.DiskError):
+                t.patched(b"\xc9\x01\xc9\x02", [bad])
+
     def test_hashes(self):
         self.assertEqual(t.ldos_name_hash(b"BOOT    SYS"), 0xa2)
         self.assertEqual(t.ldos_name_hash(b"DIR     SYS"), 0xc4)
