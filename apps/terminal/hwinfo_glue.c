@@ -28,9 +28,6 @@
 #ifndef PSRAM_BANKS
 #define PSRAM_BANKS 0
 #endif
-#ifndef VIDEO_DIAG
-#define VIDEO_DIAG 0
-#endif
 
 // "GP<pin>", as text at compile time (board.h's pins are plain numbers).
 #define GP(pin) "GP" BOARD_STR(pin)
@@ -126,9 +123,6 @@ static size_t flow_record(uint8_t *buf) {
 	case SERIAL_FLOW_RTSCTS:
 #if !BOARD_HAS_RTSCTS
 		break; // not without the pins
-#elif VIDEO_DIAG
-		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Flow control",
-			"RTS/CTS (Line tab): RTS " GP(BOARD_UART_RTS_PIN) ", CTS off for VIDEO_DIAG");
 #else
 		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Flow control",
 			"RTS/CTS (Line tab): RTS " GP(BOARD_UART_RTS_PIN) " / CTS " GP(BOARD_UART_CTS_PIN));
@@ -178,9 +172,6 @@ static size_t stick_record(uint8_t *buf) {
 
 static size_t led_record(uint8_t *buf) {
 #ifdef PICO_DEFAULT_LED_PIN
-	if (VIDEO_DIAG) {
-		return hwinfo_record(buf, HWINFO_ST_PRESENT, "Status LED", GP(PICO_DEFAULT_LED_PIN) ", VIDEO_DIAG's");
-	}
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "Status LED", GP(PICO_DEFAULT_LED_PIN) ": disks, serial, heartbeat");
 #else
 	(void)buf;

@@ -240,11 +240,13 @@ if ((${#pc_infos[@]})); then
       GPL-2.0.txt VGATEST-GPL-3.0.txt CGA_COMP-MIT.txt; do
     cp "$stage/licenses/$l" "$pstage/licenses/"
   done
-  # The built-in disk DOSTEST has FreeDOS's kernel and shell (GPL-2.0): their
+  # The built-in disk DOSTEST has FreeDOS's kernel (with SYS), shell, FORMAT
+  # and EDIT (GPL-2.0): their
   # packages with the sources, as FreeDOS's release has them. (VGATEST's
   # source is on the disk itself.)
   mkdir -p "$pstage/source"
-  python3 -B test/freedos/packages.py assets/pc/FD14-LiteUSB.zip "$pstage/source" KERNEL FREECOM
+  python3 -B test/freedos/packages.py assets/pc/FD14-LiteUSB.zip "$pstage/source" KERNEL FREECOM FORMAT
+  cp assets/pc/edit07d.zip "$pstage/source/FreeDOS-EDIT-0.7d.zip"
   (cd "$pstage" && sha256sum -- */FIRMWARE.UF2 */letni-pc.bin > SHA256SUMS)
   (cd "$DIST_DIR" && rm -f "$pc.zip" && python3 -m zipfile -c "$pc.zip" "$pc")
 else

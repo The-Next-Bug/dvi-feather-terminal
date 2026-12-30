@@ -34,14 +34,12 @@
 #include <string.h>
 
 #include "pico/stdlib.h"
-#include "hardware/clocks.h"
 
 #include "audio.h"
 #include "bell.h"
 #include "bios_board.h"
 #include "bios_store.h"
 #include "board.h"
-#include "diag.h"
 #include "diskcard.h"
 #include "extram.h"
 #include "palette.h"
@@ -78,24 +76,6 @@ bool key_pressed;
 settings_t settings;
 settings_colors_t colors;
 unsigned default_columns;
-
-// With VIDEO_DIAG, report core 1's timing on UART0 TX twice a second.
-static void diag_poll(void) {
-	static absolute_time_t next;
-	if (!VIDEO_DIAG || !time_reached(next)) {
-		return;
-	}
-	next = make_timeout_time_ms(500);
-	video_stats_t st = video_stats();
-	char text[160];
-	snprintf(text, sizeof text,
-		"video: core1 stage %lu  frames %lu  max encode %lu of %lu cycles/line (%lu%%)  late %lu  clk %lu kHz\r\n",
-		(unsigned long)st.core1_stage, (unsigned long)st.frames, (unsigned long)st.max_line_cycles, (unsigned long)st.cycles_budget,
-		(unsigned long)(st.max_line_cycles * 100 / st.cycles_budget), (unsigned long)st.late,
-		(unsigned long)(clock_get_hz(clk_sys) / 1000));
-	uart_puts(BOARD_UART_INST, text);
-	diag_heartbeat();
-}
 
 bool line_rate(unsigned rate) {
 	if (!rate) {
@@ -227,7 +207,6 @@ static bool wait_for_input(absolute_time_t until, uint8_t *buf, size_t max, size
 		}
 		keyboard_poll();
 		serial_poll();
-		diag_poll();
 	}
 	*n = 0;
 	return false;
@@ -324,12 +303,10 @@ int main(void) {
 	// done.
 	modem_glue_start();
 	keys_init();
-	diag_mark("usbkbd_init done");
 
 	screen_init(&screen, TERM_COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	system_need_psram(&screen);
 	video_start(&screen);
-	diag_mark("video_start done (core 1 launched)");
 
 	uint8_t buf[256];
 	size_t pending = 0;
@@ -522,7 +499,6 @@ int main(void) {
 		status_clock_poll();
 		status_flow_poll();
 		video_update(&screen);
-		diag_poll();
 		debug_status_pass();
 	}
 }

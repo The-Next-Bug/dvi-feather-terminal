@@ -40,9 +40,10 @@ disk's format**, then a name at **New blank disk**.
 
 - **A floppy** of 360 KB, 720 KB, 1.2 MB or 1.44 MB is formatted, ready for
   files.
+  To start the PC from it, start from `DOSTEST` as C: and run `SYS A:`.
 - **A hard disk** of 20, 40, 100, 250 or 500 MB, 1 or 2 GB is empty, as a
   real new one. Put it in D:, run `FDISK` in DOS to partition it, restart the
-  PC, then `FORMAT D:`. Only its start is written when it is made: the rest
+  PC, then `FORMAT D:`. `DOSTEST` has `FORMAT` and `SYS`, but no `FDISK`. Only its start is written when it is made: the rest
   holds what the card had there before.
 
 ## The files on the card
@@ -53,7 +54,7 @@ disk's format**, then a name at **New blank disk**.
 | `VGABIOS.BIN` | the VGA BIOS: SeaBIOS's | the firmware |
 | `VIDTEST.IMG` | our [video tests](test-disks.md#vidtest-the-screen), a hard disk | the firmware |
 | `BENCH.IMG` | a [CPU benchmark](test-disks.md#bench-the-cpu), a hard disk | the firmware |
-| `DOSTEST.IMG` | a small FreeDOS hard disk with [other tests](test-disks.md#dostest-other-peoples-tests) | the firmware |
+| `DOSTEST.IMG` | a small FreeDOS hard disk with `FORMAT`, `SYS`, `EDIT` and [other tests](test-disks.md#dostest-other-peoples-tests) | the firmware |
 | `TOOLS.IMG` | a floppy with [tools](#the-tools-floppy) for DOS | the firmware |
 | `FREEDOS.IMG` | the disk C: starts with | you ([Getting started](overview.md#getting-started)) |
 

@@ -100,8 +100,7 @@ void video_set_guest(const video_guest_t *guest);
 // the next frame.
 void video_set_text_rows(uint32_t rows);
 
-// Diagnostics, collected in every build (the debug status line; VIDEO_DIAG
-// prints them on UART0 too).
+// Diagnostics, collected in every build (the debug status line).
 typedef struct {
 	uint32_t frames;           // frames composed by core 1
 	uint32_t max_line_cycles;  // longest scanline compose since the last call

@@ -84,12 +84,16 @@ and its packages under their own licenses) is kept unchanged as
 `scripts/pc-card.sh` puts its image on the card. The image is not in the
 firmware.
 
-The built-in disk `DOSTEST` (`test/dostests`) has two files of it, FreeDOS's
+The built-in disk `DOSTEST` (`test/dostests`) has four files of it, FreeDOS's
 kernel 2043 (with no wait for F5 and F8: one byte of its settings, as its SYS
-CONFIG sets it) and FreeCom 0.86a, both GPL-2.0 (`licenses/GPL-2.0.txt`).
-FreeDOS's packages of the two, with their source, are in letni-pc's ZIP as
-`source/FreeDOS-KERNEL.zip` and `source/FreeDOS-FREECOM.zip`, and in the
-LiteUSB zip. The disk also has
+CONFIG sets it), the kernel's SYS, FreeCom 0.86a and FORMAT 0.92a (Brian E.
+Reifsnyder), all GPL-2.0 (`licenses/GPL-2.0.txt`). FreeDOS's packages of them,
+with their source, are in letni-pc's ZIP as `source/FreeDOS-KERNEL.zip`,
+`source/FreeDOS-FREECOM.zip` and `source/FreeDOS-FORMAT.zip`, and in the
+LiteUSB zip. The disk's EDIT is FreeDOS Edit 0.7d (Shaun Raven, Joe Cosentino,
+Eric Auer and others, from Dr. Dobb's Journal's D-Flat), GPL-2.0, from
+FreeDOS's archive: `assets/pc/edit07d.zip`, program and source, in letni-pc's
+ZIP as `source/FreeDOS-EDIT-0.7d.zip`. The disk also has
 [VGATEST](https://github.com/barotto/VGATEST) 1.5 (Marco Bortolin; parts by
 Robert C. Pendleton, public domain), GPL-3.0-or-later: `lib/vgatest` has its
 source, its license (`COPYING`) and the author's 16-bit program; the disk

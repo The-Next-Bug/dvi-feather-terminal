@@ -50,7 +50,6 @@ set(LOGO_MS 10000 CACHE STRING "How long the startup logo shows, in ms")
 # flash read clock that nvflash_retime sets after the DVI clock change.
 option(LOGO_IN_FLASH "Keep the startup logo data in flash instead of SRAM" ON)
 option(STARTUP_DEMO "Then cycle the 80/132-column demo until UART0 receives data or a key is pressed" OFF)
-option(VIDEO_DIAG "Bring-up diagnostics on UART0 TX: boot markers, core 1 timing, faults" OFF)
 # Run from SRAM: the boot-time XIP setup is chosen for clk_sys <= 150 MHz, and
 # at the 400 MHz DVI clock flash execution is unreliable (on the RP2040 it hung
 # above 252 MHz). See bd dvi-feather-terminal-dmt.10.
@@ -178,7 +177,6 @@ target_compile_definitions(dvt_render PRIVATE LOGO_IN_FLASH=$<BOOL:${LOGO_IN_FLA
 # installed); the Z80 machine's banks.
 target_compile_definitions(dvt_disks PUBLIC DISKIMG_IN_FLASH=1)
 target_compile_definitions(dvt_z80pack PUBLIC MACHINE_BANKS=${MACHINE_BANKS})
-target_compile_definitions(dvt_platform PUBLIC VIDEO_DIAG=$<BOOL:${VIDEO_DIAG}>)
 # DVI_MODE is the default: the Display setting's until one is saved
 # (bd cpx.6), and the mode hstx_test starts in (its CMakeLists.txt).
 if(DVT_DVI_MODE STREQUAL "1024x600")

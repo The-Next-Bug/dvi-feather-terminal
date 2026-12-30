@@ -85,7 +85,3 @@ if(PSRAM_BANKS)
   target_link_libraries(dvi_terminal hardware_psram)
 endif()
 
-if(VIDEO_DIAG)
-  # Stack overflows fault (and are reported) instead of corrupting memory.
-  target_compile_definitions(dvi_terminal PRIVATE PICO_USE_STACK_GUARDS=1)
-endif()

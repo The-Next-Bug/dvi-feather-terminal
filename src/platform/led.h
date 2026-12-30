@@ -5,8 +5,7 @@
 // off while the screen is on, flashing while the SD card, a USB stick or
 // the serial line is busy; with the screen blanked, a short flash every
 // second from the main loop besides, so a hung board shows as a light that
-// stays on or stays off. Core 0 only. No-ops without an LED and in
-// VIDEO_DIAG builds (diag.c has the LED then).
+// stays on or stays off. Core 0 only. No-ops without an LED.
 
 #include <stdbool.h>
 
