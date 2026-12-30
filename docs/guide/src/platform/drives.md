@@ -52,6 +52,12 @@ What is done to the disks is done at once and stays, saved or not.
 
 ## The card
 
+The clock is the fastest that the card and the board do: 32 MHz for a card
+with high-speed mode, else 21 MHz. Everything read and written is checked. At
+the first error at 32 MHz the transfer is repeated at 21 MHz, and the card
+stays there until the next restart: a card that shows 21 MHz after a while, not
+at first, has a poor connection.
+
 **The card >** says what was found (**SD card**: its kind, size and clock), and
 has:
 
@@ -78,12 +84,6 @@ For a new card or one the firmware cannot read ("no FAT file system").
 **Everything on the card is lost**, not only the machine's disks, so it
 asks first (**Y**; anything else leaves the card alone). A running machine
 starts again when set-up closes.
-
-The clock is the fastest that the card and the board do: 32 MHz for a card
-with high-speed mode, else 21 MHz. Everything read and written is checked. At
-the first error at 32 MHz the transfer is repeated at 21 MHz, and the card
-stays there until the next restart: a card that shows 21 MHz after a while, not
-at first, has a poor connection.
 
 The format follows the card's size: up to 2 GB FAT16 (FAT12 on the
 smallest), FAT32 above it (4 KB clusters below 4 GB, 32 KB up to 64 GB,
