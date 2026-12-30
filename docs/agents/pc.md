@@ -85,6 +85,6 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 
 ## Known gaps
 
-CGA's own ports (adn.5.9), slow ScanDisk (adn.24), line 0 late once as the picture becomes as high as
+CGA's own ports (adn.5.9), the 386 standing still during card transfers (adn.32), line 0 late once as the picture becomes as high as
 the output (adn.30.15), no double faults (a fault while an exception is
 delivered resets the PC) or hardware breakpoints (brp), no FPU, no A20 gate.
