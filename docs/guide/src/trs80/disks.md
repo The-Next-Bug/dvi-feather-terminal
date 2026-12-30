@@ -104,6 +104,22 @@ installed by v0.25.0 or older has drives 2 and 3 off: install the built-in disks
 again, or type `SYSTEM (DRIVE=2,ENABLE)` and the same for 3, each time it starts.)
 `BACKUP :0 :1` copies a whole disk onto it.
 
+## Dates
+
+Both systems take dates from 1980 to 2079, by Matthew Reed's patches: at the
+start, in `DATE`, and in the dates of files and disks that `DIR`, `PURGE` and
+`BACKUP` show and choose by. LS-DOS says `Level-1L`.
+
+- The disks installed by v0.25.0 or older stop at 2011 and ask again for a later
+  date: install the built-in disks again. That replaces them, so copy your own
+  files off first.
+- Another LDOS or LS-DOS without the patches shows a file from 2012 or later 32
+  or 64 years too early. Files up to 2011 are the same for all.
+- `REPAIR`, for disks of other systems, sets its files' dates back to the 1980s,
+  as it always did.
+- LDOS's own patch `SYS0CLK5/FI1`, for a clock chip this machine does not have,
+  no longer goes onto the disk.
+
 ## Other disks
 
 The drives take DMK images, which keep everything that was on a real

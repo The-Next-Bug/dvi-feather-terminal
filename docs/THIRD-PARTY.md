@@ -168,7 +168,10 @@ The TRS-80's (`apps/trs80`), made from
   to others, provided this notice is retained. All other rights are
   reserved" (`licenses/Misosys.txt`, the notice in full; the program also
   writes it to the card beside the disks). Ours: LS-DOS's drives 2 and 3
-  are on (two bytes, changed by the build). LS-DOS's disk has MODELA/III, an
+  are on (two bytes, changed by the build), and both systems take dates to
+  2079 by Matthew Reed's patches (www.trs-80.org, 2011 and 2013;
+  `lib/misosys/dates-*.fix`), published on his site and trs-80.com for
+  everyone to put on their disks; no license comes with them. LS-DOS's disk has MODELA/III, an
   image of the Model III's ROM for the Model 4P (Microsoft's and Tandy's
   code, with Frank Durda IV's drivers, kept with his permission): no
   license comes with its Microsoft and Tandy parts, as with the ROMs below.

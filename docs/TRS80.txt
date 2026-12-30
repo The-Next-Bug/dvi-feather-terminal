@@ -43,7 +43,7 @@ a USB keyboard.
    page "ROMs" has the list, two diagnostics among them.
    Done again later, that REPLACES those four disks: what you saved on them
    is lost (it asks first), so keep your work on disks of your own.
-   Esc leaves set-up and the machine starts: LS-DOS asks for the date (as 12/13/91; years up to 2011).
+   Esc leaves set-up and the machine starts: LS-DOS asks for the date (as 12/30/26; years up to 2079).
 
 3. F12 opens set-up (the disks on its Storage tab; the Model 4's keyboard,
    reset and cold boot on its Machine tab), F11 is the reset button, Esc is BREAK; Home, Num Lock or Alt is CLEAR.
