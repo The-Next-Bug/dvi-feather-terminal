@@ -170,5 +170,10 @@ chip, 24 seconds long. Set-up's **Sound card** has to be `AdLib` or
 **Esc** ends it. It works on any PC with an AdLib or Sound Blaster, so a real
 one can be compared.
 
+It has FreeDOS's `FORMAT`, `SYS` and `EDIT` too, enough to edit a file or to
+make a floppy that starts the PC: put a disk in A:, then `FORMAT A:` and
+`SYS A:`. There is little room on DOSTEST itself, and installing the built-in
+disks again replaces it: keep your files on another image.
+
 How the images are made, and how the build runs them by itself:
 [Tests and lint](../hacking/tests.md#the-pcs-video-tests).

@@ -31,7 +31,7 @@ set(SPLIT_machine 12)
 set(SPLIT_pc 6)
 set(SPLIT_pcvideo 4)
 set(SPLIT_runner 3)
-set(SPLIT_dostests 5)
+set(SPLIT_dostests 6)
 function(unit_test name)
   set(srcs "")
   set(libs "")
@@ -144,6 +144,7 @@ add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG
   COMMAND ${CMAKE_CURRENT_LIST_DIR}/dostests/build.sh ${CMAKE_BINARY_DIR}/dostests
   DEPENDS ${_dostests_sources} ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
+    ${CMAKE_CURRENT_LIST_DIR}/../assets/pc/edit07d.zip
   COMMENT "Making the DOS video tests' disk (test/dostests)"
   VERBATIM)
 add_custom_target(pc_dostest_image DEPENDS ${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG)

@@ -5,7 +5,8 @@
 // model of a VGA (pc_text_diffs). Graphics: points of its palette and test
 // card screens. Its Split & Pan screens (bd adn.5.14), moved by its keys: text
 // against the model, graphics against their own unmoved lines. Our FMTEST,
-// listened to. And our tools' floppy (src/pc/tools) used on that disk.
+// listened to. Our tools' floppy (src/pc/tools) used on that disk. And its
+// FORMAT, SYS and EDIT: a floppy made that starts the PC.
 
 #include <math.h>
 #include <stdio.h>
@@ -600,6 +601,44 @@ static void test_clrbad(void) {
 	CHECK(memcmp(now, fat, each * 1024) == 0);
 }
 
+// FreeDOS's FORMAT and SYS make a floppy that starts the PC, and EDIT runs
+// (bd adn.10).
+static void test_format_sys_edit(void) {
+	enum { A = 2 };
+	static uint8_t floppy[1474560];
+	FILE *f = fopen(PC_TOOLS_IMG, "rb"); // used, and the PC starts from C: with it in A:
+	CHECK(f && fread(floppy, 1, sizeof floppy, f) == sizeof floppy);
+	if (f) {
+		fclose(f);
+	}
+	CHECK(pc_card_image(PC_DOSTEST_IMG, "DOSTEST"));
+	pc_add_image(A, "NEW", floppy, sizeof floppy);
+	pc_floppies = true;
+	pc_start(0);
+	pc_floppies = false;
+	CHECK(pc_run_until("VGATSRC.ZIP", 20) && pc_run_until("C:\\>", 5));
+	command("format a:");
+	CHECK(pc_run_until("Press ENTER when", 10));
+	press(KEY_ENTER);
+	CHECK(pc_run_until("volume label", 20));
+	press(KEY_ENTER);
+	CHECK(pc_run_until("QuickFormat complete", 60) && pc_run_until("Format another floppy", 10));
+	command("n");
+	run_ms(500);
+	command("sys a:");
+	CHECK(pc_run_until("System transferred", 60));
+	run_ms(1000);
+	pc_floppies = true; // off and on, the floppy still in: the PC starts from A:
+	pc_start(0);
+	pc_floppies = false;
+	CHECK(pc_run_until("new date", 30));
+	press(KEY_ENTER);
+	press(KEY_ENTER);
+	CHECK(pc_run_until("A:\\>", 10));
+	command("c:edit new");
+	CHECK(pc_run_until("FreeDOS Edit 0.7d", 20));
+}
+
 int main(void) {
 	if (!pc_host_begin()) {
 		return 1;
@@ -617,6 +656,7 @@ int main(void) {
 	RUN(test_cga_comp);
 	RUN(test_fmtest);
 	RUN(test_clrbad);
+	RUN(test_format_sys_edit);
 	pc_host_end();
 	return tests_done();
 }
