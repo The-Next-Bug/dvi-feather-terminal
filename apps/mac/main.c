@@ -227,7 +227,8 @@ static void take_memory(void) {
 int main(void) {
 	stackwatch_paint();
 	system_start(&(system_config_t){.name = "mac", .serial = system_serial, .modem = system_modem,
-		.rtc = system_rtc, .bios = &maclc_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
+		.rtc = system_rtc, .sound = system_sound, .bios = &maclc_bios,
+		.bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
 	system_show_palette(&start.settings);
 	line_glue_init(&start.settings);
 	maclc_serial(&line_glue_port);
