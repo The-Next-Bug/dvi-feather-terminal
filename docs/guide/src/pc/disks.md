@@ -15,6 +15,11 @@ the PC's own.
 
 They are raw images, named `*.IMG` in `/LETNIPC`.
 
+A large image is quickest when it lies on the card in few pieces. One copied to
+a card that has been used for a while can be in many; above 511 the disk gets
+slower the further in a program reads. Copied to a freshly formatted card, it is
+in one piece.
+
 To change a floppy while a program waits for it, press Ctrl+Alt+F12, pick
 the image and leave set-up; DOS notices.
 
