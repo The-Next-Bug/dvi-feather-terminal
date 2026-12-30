@@ -81,6 +81,11 @@
     - [Sound](pc/sound.md)
     - [Troubleshooting](pc/troubleshooting.md)
     - [Test disks](pc/test-disks.md)
+- [The Macintosh LC](mac/overview.md)
+    - [Getting started](mac/start.md)
+    - [Disks](mac/disks.md)
+    - [Networking](mac/network.md)
+    - [Troubleshooting](mac/troubleshooting.md)
 
 # Building and hacking
 

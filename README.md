@@ -25,6 +25,10 @@ and a WiFi modem, with emulated machines built on it:
 - **letni-pc, a PC** (`dvi-letni-pc-<version>.zip`, for boards with PSRAM;
   early work): a 386 with a VGA, a mouse and a Sound Blaster, running DOS
   from floppy and hard disk images on the SD card.
+- **The Macintosh LC** (`dvi-mac-<version>.zip`, for boards with PSRAM; an
+  alpha version): a 68020 with 256 colors, running System 7 from hard disk,
+  CD-ROM and floppy images on the SD card. Apple's ROM and System software
+  are not included.
 
 The name comes from where it started, the Adafruit Feather RP2040 DVI
 (supported up to v0.4.0; the firmware outgrew the RP2040).
@@ -52,6 +56,7 @@ Good places to start:
 | [The Z80 CP/M machine](docs/guide/src/cpm/overview.md) | the CP/M machine; [terminal mode](docs/guide/src/terminal/index.md) and [its set-up](docs/guide/src/terminal/setup.md) are in its chapter |
 | [The TRS-80 Model 4](docs/guide/src/trs80/overview.md) | the TRS-80 firmware |
 | [letni-pc](docs/guide/src/pc/overview.md) | the PC firmware |
+| [The Macintosh LC](docs/guide/src/mac/overview.md) | the Macintosh firmware |
 | [Building from source](docs/guide/src/hacking/building.md) | toolchain, scripts and build options |
 | [How it works](docs/guide/src/hacking/how-it-works.md), [Source map](docs/guide/src/hacking/source-map.md) | the design and where each part of it lives |
 
@@ -69,7 +74,9 @@ Good places to start:
    Pico 2's GP0/GP1); F12 opens set-up. For the CP/M machine or the
    TRS-80, add a FAT-formatted microSD card
    ([Setting up an SD card](docs/guide/src/cpm/new-card.md)); for the PC, one
-   with a DOS on it ([letni-pc](docs/guide/src/pc/overview.md#getting-started)).
+   with a DOS on it ([letni-pc](docs/guide/src/pc/overview.md#getting-started));
+   for the Macintosh, one with its ROM and a System 7
+   ([Getting started](docs/guide/src/mac/start.md)).
 
 ## Building
 

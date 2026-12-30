@@ -1,8 +1,9 @@
 # Troubleshooting
 
 What follows holds for every firmware: the display, the keyboard, USB
-sticks and crashes. The [TRS-80](../trs80/troubleshooting.md) and
-[letni-pc](../pc/troubleshooting.md) have pages of their own for the machine
+sticks and crashes. The [TRS-80](../trs80/troubleshooting.md),
+[letni-pc](../pc/troubleshooting.md) and the
+[Macintosh](../mac/troubleshooting.md) have pages of their own for the machine
 itself.
 
 The tools for finding out more are [set-up](setup.md)'s, in every

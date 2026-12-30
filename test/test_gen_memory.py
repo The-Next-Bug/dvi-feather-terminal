@@ -17,7 +17,7 @@ class Memory(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
 
-    def build(self, target, version="v1", end=0x2007d400, size=1500000, programs=("dvi_terminal", "trs80", "letni-pc"),
+    def build(self, target, version="v1", end=0x2007d400, size=1500000, programs=("dvi_terminal", "trs80", "letni-pc", "mac"),
               skipped=""):
         path = os.path.join(self.dir.name, target)
         os.makedirs(path)
@@ -36,17 +36,17 @@ class Memory(unittest.TestCase):
 
     def test_figures(self):
         self.build("a")
-        self.assertEqual(self.rows("a"), (["| `a` | 1.50 MB | 9.0 KB | 1.50 MB | 9.0 KB | 1.50 MB | 9.0 KB |"], []))
+        self.assertEqual(self.rows("a"), (["| `a` |" + " 1.50 MB | 9.0 KB |" * 4], []))
 
     def test_a_skipped_program_is_not_missing(self):
-        self.build("a", programs=("dvi_terminal", "trs80"), skipped="letni-pc(needs PSRAM) ")
-        self.assertEqual(self.rows("a"), (["| `a` | 1.50 MB | 9.0 KB | 1.50 MB | 9.0 KB | – | – |"], []))
+        self.build("a", programs=("dvi_terminal", "trs80"), skipped="letni-pc(needs PSRAM) mac(needs PSRAM) ")
+        self.assertEqual(self.rows("a"), (["| `a` | 1.50 MB | 9.0 KB | 1.50 MB | 9.0 KB | – | – | – | – |"], []))
 
     def test_missing_and_old_builds_have_none(self):
         self.build("old", version="v0")
         self.build("half", programs=("dvi_terminal",))
         rows, missing = self.rows("none", "old", "half")
-        self.assertEqual(rows, ["| `%s` | not built | – | – | – | – | – |" % t for t in ("none", "old", "half")])
+        self.assertEqual(rows, [("| `%s` | not built |" % t) + " – |" * 7 for t in ("none", "old", "half")])
         self.assertEqual(len(missing), 3)
         self.assertIn("none is not built", missing[0])
         self.assertIn("old is of v0, not v1", missing[1])

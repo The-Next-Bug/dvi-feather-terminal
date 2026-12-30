@@ -12,6 +12,8 @@ pages in this part are about that platform, whichever firmware runs:
   [TRS-80 Model 4](../trs80/overview.md).
 - **letni-pc** (`dvi-letni-pc-<version>.zip`): [a PC](../pc/overview.md), on
   the boards with PSRAM.
+- **The Macintosh LC** (`dvi-mac-<version>.zip`): [a color
+  Macintosh](../mac/overview.md), on the same boards.
 
 [Firmware updates](firmware-update.md) change from one to another; the
 board's settings ([set-up](setup.md)'s) are shared by all, and each keeps

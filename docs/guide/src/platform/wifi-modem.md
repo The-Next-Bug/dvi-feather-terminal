@@ -112,7 +112,7 @@ This needs the Zimodem of 2026-12-29 or later: in earlier ones packets from the
 network never reached the computer with an ESP-12F.
 [Update its firmware](../terminal/wifi-modem.md#updating-the-modules-firmware).
 The Macintosh's settings are under
-[TCP/IP on the Mac](../hacking/building.md#tcpip-on-the-mac).
+[TCP/IP on the Mac](../mac/network.md#tcpip-on-the-mac).
 
 ### AppleTalk: LocalTalk over WiFi
 
@@ -124,7 +124,7 @@ WiFi network. The mode ends with a frame of the one byte 0, at a reset of the
 modem, or when the computer drops DTR if `ATS63=2` was given before.
 
 The Macintosh does all that by itself:
-[AppleTalk over WiFi](../hacking/building.md#appletalk-over-wifi). It needs the
+[AppleTalk over WiFi](../mac/network.md#appletalk-over-wifi). It needs the
 Zimodem of 2026-12-30 or later.
 
 ### The XH-C3F (ESP32-C3)

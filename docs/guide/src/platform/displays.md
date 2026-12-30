@@ -4,7 +4,7 @@ Every firmware drives the DVI/HDMI output in the same modes, chosen by the
 Display mode on the Display tab of [set-up](setup.md), one setting for
 every firmware on the board.
 The text layouts below are the Z80 CP/M machine's console; a machine with a
-picture of its own, as the TRS-80 and letni-pc, fits it into the same modes
+picture of its own, as the TRS-80, letni-pc and the Macintosh, fits it into the same modes
 ([Graphics for machines](#graphics-for-machines)).
 
 Sources: `src/video/` (the output, the modes, core 1's scanlines),
@@ -95,7 +95,8 @@ machine asks. The composers (`src/gfx`) do:
 - **lines** drawn into a picture of the mode's own size.
 
 The [TRS-80](../trs80/overview.md) uses the character cells, and
-[letni-pc](../pc/overview.md#the-screen) the VGA's memory; the packed pixels
+[letni-pc](../pc/overview.md#the-screen) the VGA's memory, which the
+[Macintosh](../mac/overview.md#the-screen) borrows for its own; the packed pixels
 are there for machines still to come. Each pixel is the same
 size as the next, so a picture is scaled by whole steps; the
 [TRS-80's picture sizes](../trs80/settings.md#the-pictures-size) show how
@@ -110,7 +111,7 @@ screen off after that long without a key. The DVI signal stops and the
 outputs are left undriven, as if the cable were pulled, so the monitor goes
 into power saving and turns its backlight off. Output from the host or the
 machine does not wake it; it carries on unseen. The next key (in letni-pc
-the mouse too) wakes it and is not sent anywhere. While set-up is open, a firmware update included, the
+and the Macintosh the mouse too) wakes it and is not sent anywhere. While set-up is open, a firmware update included, the
 screen stays on.
 
 On waking the monitor has to find the signal again, which takes it a few

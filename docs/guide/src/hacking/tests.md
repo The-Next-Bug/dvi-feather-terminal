@@ -178,7 +178,7 @@ under `#if DVT_TESTING`, in its header too; only the test build defines
 
 ### The Macintosh
 
-The Macintosh LC in development (`src/mac`) is tested without Apple's ROM,
+The [Macintosh LC](../mac/overview.md) (`src/mac`) is tested without Apple's ROM,
 which is not ours to publish. `mac_rom` also starts the real one, and is
 skipped unless it is there: `roms/mac/MACLC.ROM`, 512 KB, CRC-32 `71681726`
 (git ignores `roms/`). It is the LC's `350EACF0` of the
