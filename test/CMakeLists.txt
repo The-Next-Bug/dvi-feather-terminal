@@ -451,6 +451,8 @@ add_test(NAME doxyfilter COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/
 add_test(NAME pages_site COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_pages_site.py)
 # The converter of TRS-80 disk images (tools/trs80disk.py).
 add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
+# LS-DOS from its source (tools/lsdos.py, tools/mras.py): the vendored disk again.
+add_test(NAME lsdos COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_lsdos.py)
 # DIAG4P.ROM's bytes (bd v0z.1): the vendored bin, the hex beside it, and
 # the image the build made (src/trs80/DIAG4P.ROM, as the harness's
 # trs80-diag4p boots it).

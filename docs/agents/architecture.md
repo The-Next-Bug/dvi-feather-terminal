@@ -58,7 +58,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
   are submodules, in the release's source/ at their commits (user,
   2026-12-19); z80pack (MIT,
   `UPSTREAM.md` lists our local changes), dri-cpm, intel80tools, f83,
-  wordstar, misosys, lsdos-src (LS-DOS 6.3.1's source, bd 9cf), trs80-roms,
+  wordstar, misosys, lsdos-src (LS-DOS 6.3.1's source, built by tools/lsdos.py), trs80-roms,
   fatfs are vendored.
 
 ## Cores and timing

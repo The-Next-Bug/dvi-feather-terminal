@@ -213,15 +213,17 @@ The TRS-80's (`apps/trs80`), made from
   Revived Site): addresses, bytes and instructions, not the site's comments.
   No license comes with them; they are included as abandoned and widely
   distributed, and are removed on request (`licenses/TRS-80-ROM-set.txt`).
-
-In the repository only:
-
 - `lib/lsdos-src`: LS-DOS 6.3.1's source as Pete Cervasio typed it in and
   brought to 6.3.1 (1997-1998), under Roy Soltoff's notice above
   ("free permission to everyone to download and use this software and
   documentation and to redistribute it to others, provided this notice is
   retained") and Cervasio's ("Permission to do whatever you want with my
   changes is granted, as long as my copyright notice is left intact").
+  The build assembles the built-in `LSDOS` disk's files from it
+  (`tools/lsdos.py`), the same bytes as Misosys's.
+
+In the repository only:
+
 - `src/trs80/roms/reference`: the reference bytes of the ROMs above, the
   Model 4's first one too, as rows and images (its `UPSTREAM.md`).
 

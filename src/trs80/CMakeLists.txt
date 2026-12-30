@@ -98,13 +98,24 @@ set(TRS80DISK "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80disk.py")
 set(TRS80BASIC "${CMAKE_CURRENT_LIST_DIR}/../../tools/trs80basic.py")
 set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/../disks/diskimg_gen.py")
 file(MAKE_DIRECTORY ${TRS80_DISKS})
-# LS-DOS's drive table (DCT$, lib/lsdos-src/l631sys/Lowcore.asm) has drives 2
+# LS-DOS's files are assembled from its source (tools/lsdos.py, bd 9cf.2) onto
+# the vendored disk, which has those without one; the result is that disk again,
+# byte for byte (test_lsdos). What we change is changed in it after that.
+# Its drive table (DCT$, lib/lsdos-src/l631sys/Lowcore.asm) has drives 2
 # and 3 off: a RET where 0 and 1 have a JP to the driver. The machine has all
 # four (bd k3o.37); LDOS's table has them on. Both systems take dates to 2079
 # by Matthew Reed's patches (bd 9cf.3), and today's from the board's clock at
 # their start (bd 9cf.4). Each loads its RS-232 driver then, by an AUTO command
 # (bd k3o.30).
 set(LSDOS_DRIVES --patch 2784:c93d0e4444=c33d0e4444 --patch 278e:c93d0e4448=c33d0e4448)
+set(LSDOS_SRC "${CMAKE_CURRENT_LIST_DIR}/../../lib/lsdos-src")
+set(LSDOS_PY "${CMAKE_CURRENT_LIST_DIR}/../../tools/lsdos.py")
+file(GLOB LSDOS_FILES CONFIGURE_DEPENDS ${LSDOS_SRC}/l631sys/* ${LSDOS_SRC}/l631utl/*)
+add_custom_command(
+  OUTPUT ${TRS80_DISKS}/lsdos-631.dsk
+  COMMAND Python3::Interpreter ${LSDOS_PY} ${LSDOS_SRC} ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos-631.dsk
+  DEPENDS ${LSDOS_PY} ${CMAKE_CURRENT_LIST_DIR}/../../tools/mras.py ${TRS80DISK} ${LSDOS_FILES} ${MISOSYS}/lsdos-631.dsk
+  VERBATIM)
 set(LSGAMES basic6:${MISOSYS}/ultrek.bas)
 foreach(_g BANKO CONCENT DOGSTAR EZPLOT SINWAVE TREASURE)
   list(APPEND LSGAMES basic6:${MISOSYS}/lance.zip/${_g}.BAS)
@@ -114,7 +125,7 @@ add_custom_command(
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
     --fix ${MISOSYS}/dates-ldos.fix --fix ${MISOSYS}/clock-ldos.fix
     --auto "SET *CL RS232T/DVR"
-  COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
+  COMMAND Python3::Interpreter ${TRS80DISK} convert ${TRS80_DISKS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
     ${LSDOS_DRIVES} --fix ${MISOSYS}/dates-lsdos.fix --fix ${MISOSYS}/clock-lsdos.fix
     --auto "SET *CL COM/DVR"
   COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
@@ -135,7 +146,7 @@ add_custom_command(
     MODEL4G2.ROM=${TRS80_ROMS_OUT}/MODEL4G2.ROM XDROM.ROM=${TRS80_ROMS_OUT}/XDROM.ROM
     XROM.ROM=${TRS80_ROMS_OUT}/XROM.ROM XDIAG.ROM=${TRS80_ROMS_OUT}/XDROMDIAG.ROM
   DEPENDS ${TRS80DISK} ${TRS80BASIC} ${MISOSYS}/basic6-fixes.txt ${MISOSYS}/dates-ldos.fix ${MISOSYS}/dates-lsdos.fix
-    ${MISOSYS}/clock-ldos.fix ${MISOSYS}/clock-lsdos.fix ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
+    ${MISOSYS}/clock-ldos.fix ${MISOSYS}/clock-lsdos.fix ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas ${MISOSYS}/ultratrek.txt
     ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom ${DIAG4P_ROM}
     ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM
