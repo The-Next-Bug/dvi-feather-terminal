@@ -15,6 +15,7 @@ crystal: include one of the SDK's, as the Pico DVI Sock's includes
 | `BOARD_UART`, `BOARD_UART_TX_PIN`, `BOARD_UART_RX_PIN` | yes | the terminal's UART (0 or 1) and its pins |
 | `BOARD_UART_CTS_PIN`, `BOARD_UART_RTS_PIN` | no | for RTS/CTS flow control; without them set-up offers XON/XOFF only |
 | `BOARD_SD_SPI`, `BOARD_SD_{MISO,CS,SCK,MOSI}_PIN` | yes | the SD card's SPI and pins (CS any GPIO) |
+| `BOARD_SD_MAX_HZ` | no | the card's fastest SPI clock (default 50000000); 25000000 keeps it out of high-speed mode, for long or poor wiring |
 | `BOARD_USB_VBUS_EN_PIN`, `_LEVEL` | no | a pin that switches on the USB port's 5 V (on first thing at boot) |
 | `PICO_DEFAULT_LED_PIN` | no | the status LED |
 | `BOARD_PSRAM_CS_PIN` | no | a PSRAM on the QSPI bus's second chip select (GP0, 8, 19 or 47) |

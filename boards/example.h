@@ -124,6 +124,9 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 #define BOARD_SD_CS_PIN 5
 #define BOARD_SD_SCK_PIN 6
 #define BOARD_SD_MOSI_PIN 7
+// The fastest clock for it (50 MHz if not set; the card may do less): 25000000
+// keeps to the default speed, for long or poor wiring.
+// #define BOARD_SD_MAX_HZ 25000000
 
 // --- USB host ---
 //

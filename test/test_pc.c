@@ -81,7 +81,9 @@ static const uint8_t rows50[] = {
 // Lines of w x h that differ from the model, the cursor shown (at row 1,
 // column 3) and an underline at scan line 7 (mode 03h's is out of the cell).
 static unsigned picture_diffs(unsigned w, unsigned h, unsigned bottom) {
-	gfx_vga_text_t *t = &pc_video(w, h, bottom)->text;
+	gfx_vga_t *v = pc_video(w, h, bottom);
+	gfx_vga_begin(v); // the address and the view of the next image
+	gfx_vga_text_t *t = &v->text;
 	t->cursor_hidden = false;
 	t->cursor_row = 1;
 	t->cursor_col = 3;
@@ -494,7 +496,7 @@ typedef struct {
 static uint64_t frame_hash;
 
 // Pixels of an out_w x out_h output that differ from the model centered
-// above the bottom lines (over them where it does not fit), black around.
+// above the bottom lines (ending at them where it does not fit), black around.
 static unsigned frame_diffs(unsigned out_w, unsigned out_h, unsigned bottom, const model_t *m) {
 	static uint32_t lines[2][1024];
 	gfx_vga_t *v = pc_video(out_w, out_h, bottom);
@@ -510,7 +512,7 @@ static unsigned frame_diffs(unsigned out_w, unsigned out_h, unsigned bottom, con
 		const uint16_t *got = (const uint16_t *)(const void *)line;
 		for (unsigned x = 0; x < out_w; ++x) {
 			uint16_t want = 0;
-			if (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) {
+			if (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h && y < out_h - bottom) {
 				want = m->pixel(m->ctx, (x - x0) / m->xs, (y - y0) / m->ys);
 			}
 			if (got[x] != want) {
@@ -809,8 +811,10 @@ static unsigned planes_diffs(const ega_mode_t *m, const char *what) {
 	return diffs;
 }
 
+static uint32_t page_at; // the model draws in the page here
+
 static uint32_t pixel_address(const ega_mode_t *m, unsigned x, unsigned y) {
-	return y * (m->w / 8u) + x / 8;
+	return page_at + y * (m->w / 8u) + x / 8;
 }
 
 static void plot(const ega_mode_t *m, unsigned x, unsigned y, unsigned color) {
@@ -1057,9 +1061,147 @@ static void test_ega_scroll(void) {
 	}
 }
 
+// ---- text modes through the VGA BIOS: their scan lines and fonts
+
+// Plane 2's glyphs from first on in a font block (INT 10h AH=11h's BL), against
+// char_h bytes each at font.
+static unsigned block_diffs(unsigned block, const uint8_t *font, unsigned first, unsigned count, unsigned char_h) {
+	const uint32_t at = (block & 3u) << 14 | (block & 4u) << 11;
+	unsigned diffs = 0;
+	for (unsigned c = 0; c < count; ++c) {
+		for (unsigned r = 0; r < char_h; ++r) {
+			diffs += pc_vram[(at + (first + c) * 32 + r) * 4 + 2] != font[c * char_h + r];
+		}
+	}
+	return diffs;
+}
+
+static const uint8_t *rom_font(void) { // INT 43h's
+	return pc_ram_at(ram16(0x43 * 4 + 2) * 16u + ram16(0x43 * 4));
+}
+
+// The text shown is rows of char_h lines, by the BIOS's variables, the CRTC
+// and the picture.
+static void check_text(unsigned cols, unsigned rows, unsigned char_h) {
+	CHECK_EQ(ram16(0x44a), cols);
+	CHECK_EQ(*pc_ram_at(0x484) + 1, rows);
+	CHECK_EQ(ram16(0x485), char_h);
+	const uint16_t crtc = ram16(0x463); // 3B4h in monochrome
+	pc_vga_write(crtc, 9);
+	CHECK_EQ((pc_vga_read(crtc + 1u) & 31) + 1, char_h);
+	const gfx_vga_text_t *t = &pc_video(800, 600, 24)->text;
+	CHECK_EQ(t->cols, cols);
+	CHECK_EQ(t->rows, rows);
+	CHECK_EQ(t->char_h, char_h);
+	CHECK_EQ(picture_diffs(800, 600, 24), 0);
+	CHECK_EQ(picture_diffs(640, 480, 19), 0);
+}
+
+// AH=12h BL=30h: 200, 350 or 400 scan lines for the text modes set after it,
+// until another choice; graphics modes keep their own (bd adn.5.8).
+static void test_text_lines(void) {
+	static const struct {
+		uint8_t lines, char_h, rows8; // AL; rows with the 8-line font
+	} choices[] = {{0, 8, 25}, {1, 14, 43}, {2, 16, 50}};
+	static const uint8_t modes[] = {0, 1, 2, 3, 7};
+	start_caller();
+	CHECK_EQ(int10(0x1200, 0x0010, 0, 0).cx & 0xff, 9);
+	for (unsigned i = 0; i < 3; ++i) {
+		CHECK_EQ(int10(0x1200 | choices[i].lines, 0x0030, 0, 0).ax & 0xff, 0x12);
+		for (unsigned k = 0; k < sizeof modes; ++k) {
+			const uint8_t mode = modes[k];
+			const unsigned char_h = mode == 7 && i == 0 ? 14 : choices[i].char_h; // no 200 lines there
+			int10(mode, 0, 0, 0);
+			for (const char *s = "Lines"; *s; ++s) {
+				int10((uint16_t)(0x0e00 | (uint8_t)*s), 0x0007, 0, 0);
+			}
+			check_text(mode < 2 ? 40 : 80, 25, char_h);
+			CHECK_EQ(pc_char(4, 0), 's');
+			CHECK_EQ(block_diffs(0, rom_font(), 0, 256, char_h), 0);
+			const gfx_vga_text_t *t = &pc_video(800, 600, 24)->text;
+			CHECK_EQ(t->place.ys, char_h == 8 ? 2 : 1);
+			CHECK_EQ(t->cell_w, mode != 7 && i < 2 ? 8 : 9);
+			CHECK_EQ(int10(0x1200, 0x0010, 0, 0).cx & 0xff, i ? 9 : 8);
+		}
+		int10(0x0003, 0, 0, 0);
+		int10(0x1112, 0, 0, 0); // 80x43 at 350 lines
+		check_text(80, choices[i].rows8, 8);
+		int10(0x0010, 0, 0, 0);
+		CHECK_EQ(*pc_ram_at(0x485), 14);
+		CHECK_EQ(pc_video(800, 600, 24)->packed.place.h, 350);
+		CHECK_EQ(crtc_reg(0x12), 0x5d);
+	}
+}
+
+// AH=11h: a program's font and the ROM's, loaded alone (AL=00h-04h) or with the
+// rows made to fit (10h-14h), in each block; two shown at once by attribute bit
+// 3 (03h) (bd adn.5.15).
+static void test_text_fonts(void) {
+	static const struct {
+		uint8_t al, char_h, rows;
+	} own[] = {{0x02, 8, 50}, {0x01, 14, 28}, {0x04, 16, 25}};
+	static uint8_t rom[3][256 * 16], user[256 * 16];
+	start_caller();
+	for (unsigned i = 0; i < 3; ++i) { // the ROM's three, by the modes that use them
+		int10((uint16_t)(0x1200 | i), 0x0030, 0, 0);
+		int10(0x0003, 0, 0, 0);
+		memcpy(rom[i], rom_font(), 256u * own[i].char_h);
+	}
+	for (unsigned i = 0; i < sizeof user; ++i) {
+		user[i] = (uint8_t)(i * 151 >> 3 ^ i);
+	}
+	memcpy(pc_ram_at(CALL_DATA), user, sizeof user);
+	for (unsigned i = 0; i < 3; ++i) {
+		const uint8_t char_h = own[i].char_h;
+		int10(0x0003, 0, 0, 0);
+		for (uint8_t block = 1; block < 8; ++block) { // loaded, not shown
+			int10(0x1100 | own[i].al, block, 0, 0);
+			CHECK_EQ(block_diffs(block, rom[i], 0, 256, char_h), 0);
+		}
+		check_text(80, 25, 16);
+		CHECK_EQ(block_diffs(0, rom[2], 0, 256, 16), 0);
+		int10(0x1110 | own[i].al, 0, 0, 0); // shown, the rows by its height
+		CHECK_EQ(block_diffs(0, rom[i], 0, 256, char_h), 0);
+		check_text(80, own[i].rows, char_h);
+		CHECK_EQ(ram16(0x44c) >= 160u * own[i].rows, 1); // a page holds them
+		int10(0x0200, 0, 0, (uint16_t)((own[i].rows - 1) << 8)); // the last row is one
+		int10(0x0e5a, 0x0007, 0, 0);
+		CHECK_EQ(pc_char(0, own[i].rows - 1u), 'Z');
+
+		// Ten of a program's own from 'A' on, alone; then all of them.
+		int10(0x1100, (uint16_t)(char_h << 8), 10, 'A');
+		CHECK_EQ(block_diffs(0, user, 'A', 10, char_h), 0);
+		CHECK_EQ(block_diffs(0, rom[i], 0, 'A', char_h), 0);
+		CHECK_EQ(block_diffs(0, rom[i] + ('A' + 10) * char_h, 'A' + 10, 246 - 'A', char_h), 0);
+		check_text(80, own[i].rows, char_h);
+		int10(0x0003, 0, 0, 0);
+		int10(0x1110, (uint16_t)(char_h << 8), 256, 0);
+		CHECK_EQ(block_diffs(0, user, 0, 256, char_h), 0);
+		check_text(80, own[i].rows, char_h);
+
+		// The program's in block 5 for bright characters, the ROM's for the rest.
+		int10(0x0003, 0, 0, 0);
+		int10(0x1100, (uint16_t)(char_h << 8 | 5), 256, 0);
+		int10(0x1110 | own[i].al, 0, 0, 0);
+		int10(0x1103, 0x0024, 0, 0); // SR03h: 5 for bit 3 set (bits 5, 3 and 2), 0 for clear
+		CHECK_EQ(seq_reg(3), 0x24);
+		CHECK_EQ(pc_font_address(false), 0);
+		CHECK_EQ(pc_font_address(true), 0x6000);
+		int10(0x0200, 0, 0, 0);
+		int10(0x0941, 0x0007, 5, 0);
+		int10(0x0200, 0, 0, 5);
+		int10(0x0941, 0x000f, 5, 0);
+		check_text(80, own[i].rows, char_h);
+		const gfx_vga_text_t *t = &pc_video(800, 600, 24)->text;
+		for (unsigned r = 0; r < char_h; ++r) {
+			CHECK_EQ(t->font_a['A' * 32 + r], rom[i]['A' * char_h + r]);
+			CHECK_EQ(t->font_b['A' * 32 + r], user['A' * char_h + r]);
+		}
+	}
+}
+
 // AH=05h shows each page the mode has, and changes no memory; the cursors
-// are each page's own. (Drawing goes to page 0 whatever BH or the page
-// shown says, unlike IBM's BIOS: not tested, bd adn.5.16.)
+// are each page's own.
 static void test_ega_pages(void) {
 	start_caller();
 	for (unsigned i = 0; i < EGA_MODES; ++i) {
@@ -1077,6 +1219,53 @@ static void test_ega_pages(void) {
 			CHECK_EQ(int10(0x0300, (uint16_t)(p << 8), 0, 0).dx, 0x0101 * (p + 1));
 		}
 		CHECK_EQ(planes_diffs(m, "pages"), 0);
+	}
+}
+
+// Drawing goes to the page in BH (pixels, characters, strings) or the one shown
+// (teletype, scrolls), and to no other; the first, if the mode has no such page
+// in its 64 KB (bd adn.5.16).
+static void test_ega_page_drawing(void) {
+	start_caller();
+	for (unsigned i = 0; i < EGA_MODES; ++i) {
+		const ega_mode_t *m = &ega_modes[i];
+		const unsigned right = m->w / 8u - 1, bottom = m->h / m->char_h - 1u;
+		ega_set(m);
+		noise();
+		for (uint16_t p = 0; p <= m->pages; ++p) {
+			const uint16_t bh = (uint16_t)(p << 8), other = p ? 0 : (uint16_t)(m->pages - 1u);
+			page_at = p < m->pages ? (uint32_t)p * m->page_size : 0;
+			int10(0x0500 | other, 0, 0, 0); // another one shown, if there is
+			int10(0x0c0b, bh, m->w - 1u, m->h - 1u);
+			plot(m, m->w - 1u, m->h - 1u, 11);
+			CHECK_EQ(int10(0x0d00, bh, m->w - 1u, m->h - 1u).ax & 0xff, 11);
+			if (p > 7) {
+				continue; // no cursor of its own
+			}
+			int10(0x0200, bh, 0, 0x0305);
+			int10(0x0941, bh | 0x0e, 2, 0);
+			plot_char(m, 5, 3, 'A', 0x0e);
+			plot_char(m, 6, 3, 'A', 0x0e);
+			CHECK_EQ(int10(0x0800, bh, 0, 0).ax & 0xff, 'A');
+			int10(0x0a67, bh | 0x89, 1, 0);
+			plot_char(m, 5, 3, 'g', 0x89);
+			memcpy(pc_ram_at(CALL_DATA), "Page", 4);
+			int10(0x1300, bh | 0x0c, 4, 0x0903);
+			for (unsigned k = 0; k < 4; ++k) {
+				plot_char(m, 3 + k, 9, (uint8_t)"Page"[k], 0x0c);
+			}
+			CHECK_EQ(planes_diffs(m, "a page not shown"), 0);
+			if (p == m->pages) {
+				continue;
+			}
+			int10(0x0500 | p, 0, 0, 0);
+			int10(0x0e54, 0x0003, 0, 0); // T, at the page's cursor
+			plot_char(m, 5, 3, 'T', 3);
+			int10(0x0602, 0x0900, 0x0000, (uint16_t)(bottom << 8 | right));
+			scroll(m, 0, 0, right, bottom, 2, 9);
+			CHECK_EQ(planes_diffs(m, "the page shown"), 0);
+		}
+		page_at = 0;
 	}
 }
 
@@ -1300,7 +1489,7 @@ static void test_page_flip(void) {
 	gfx_vga_t *v = pc_video(800, 600, 24); // the image: lines 88 to 487
 	uint16_t shown = 0;
 	draw_lines(v, 0, 600);
-	CHECK(retrace_within(2000)); // by the picture's frames from here
+	CHECK(pc_vga_read(0x3da) & 8); // by the picture's frames from here, at once
 	for (unsigned i = 0; i < 6; ++i) {
 		const uint16_t next = shown ? 0 : 0x2000;
 		set_start(next); // in the retrace
@@ -1312,7 +1501,7 @@ static void test_page_flip(void) {
 		CHECK_EQ(v->packed.start, next);
 		CHECK(!retrace_within(4000));
 		draw_lines(v, 487, 488); // its last line
-		CHECK(retrace_within(2000));
+		CHECK(pc_vga_read(0x3da) & 8);
 		draw_lines(v, 488, 576);
 		shown = next;
 	}
@@ -1548,6 +1737,169 @@ static void test_vga_mode_x(void) {
 
 // Ctrl+Alt+Del: SeaBIOS asks the keyboard controller for a reset, then
 // triple-faults; either way the machine starts again (it once aborted).
+// ---- the split screen and panning (bd adn.5.7, adn.5.14)
+
+typedef struct {
+	uint8_t mode, bpp, per;         // bits a pixel, 0: text; pixels an address
+	uint8_t char_h, doubled;        // lines of a row; whether each is shown twice
+	uint16_t w, h, xs;
+	uint32_t stride, bank;          // addresses a row; CGA's bank
+} moved_mode_t;
+
+typedef struct {
+	const moved_mode_t *m;
+	unsigned start, bytes, row, pan, compare; // pan: AR13h's
+	bool fixed;                               // AR10h bit 5: nothing below the split pans
+	const gfx_vga_t *v;                       // its colors, tested elsewhere
+} moved_t;
+
+// The color a VGA would show at (x, y), from its memory and what the test set.
+static uint16_t moved_color(const void *ctx, unsigned x, unsigned y) {
+	const moved_t *k = ctx;
+	const moved_mode_t *m = k->m;
+	const unsigned ys = m->doubled ? 2 : 1;
+	const bool below = y * ys > k->compare;
+	const unsigned line = below ? y - (k->compare / ys + 1) : y + k->row;
+	if (!below || !k->fixed) {
+		x += m->bpp == 8 ? k->pan / 2 : m->per == 9 ? (k->pan + 1) % 9 : k->pan;
+	}
+	uint32_t a = (below ? 0 : k->start) + (below && k->fixed ? 0 : k->bytes) + line / m->char_h * m->stride + x / m->per;
+	const unsigned in = line % m->char_h, at = x % m->per;
+	if (m->bank) {
+		a = (a & (m->bank - 1)) | (in & 1 ? m->bank : 0);
+	}
+	const uint8_t *b = &pc_vram[(a & 0xffff) * 4];
+	switch (m->bpp) {
+	case 0: {
+		const unsigned glyph = pc_vram[(b[0] * 32u + in) * 4 + 2];
+		const bool on = at < 8 ? glyph >> (7 - at) & 1 : b[0] >= 0xc0 && b[0] <= 0xdf && (glyph & 1);
+		return (uint16_t)k->v->text.colors[on ? b[1] & 15 : b[1] >> 4];
+	}
+	case 2:
+		return (uint16_t)k->v->packed.colors[b[at / 4] >> (6 - at % 4 * 2) & 3];
+	case 4: {
+		unsigned c = 0;
+		for (unsigned p = 0; p < 4; ++p) {
+			c |= (b[p] >> (7 - at) & 1u) << p;
+		}
+		return (uint16_t)k->v->packed.colors[c];
+	}
+	default:
+		return (uint16_t)k->v->packed.pairs[b[at]];
+	}
+}
+
+static unsigned moved_diffs(moved_t *k, unsigned w, unsigned h, unsigned bottom) {
+	const moved_mode_t *m = k->m;
+	set_reg(0x3d4, 0x0c, (uint8_t)(k->start >> 8));
+	set_reg(0x3d4, 0x0d, (uint8_t)k->start);
+	set_reg(0x3d4, 0x08, (uint8_t)(k->bytes << 5 | k->row));
+	set_reg(0x3d4, 0x11, crtc_reg(0x11) & 0x7f); // CR07h can be written
+	set_reg(0x3d4, 0x18, (uint8_t)k->compare);
+	set_reg(0x3d4, 0x07, (uint8_t)((crtc_reg(7) & ~0x10) | (k->compare >> 4 & 0x10)));
+	set_reg(0x3d4, 0x09, (uint8_t)((crtc_reg(9) & ~0x40) | (k->compare >> 3 & 0x40)));
+	(void)pc_vga_read(0x3da);
+	pc_vga_write(0x3c0, 0x13);
+	pc_vga_write(0x3c0, (uint8_t)k->pan);
+	const uint8_t control = attr_reg(0x10);
+	(void)pc_vga_read(0x3da);
+	pc_vga_write(0x3c0, 0x10);
+	pc_vga_write(0x3c0, (uint8_t)((control & ~0x20) | (k->fixed ? 0x20 : 0)));
+	pc_vga_write(0x3c0, 0x20);
+	k->v = pc_video(w, h, bottom);
+	return frame_diffs(w, h, bottom, &(model_t){m->w, m->h, m->xs, m->doubled ? 2 : 1, moved_color, k});
+}
+
+static void test_moved(void) {
+	static const moved_mode_t moved_modes[] = {
+		{0x01, 0, 9, 16, 0, 360, 400, 2, 40, 0}, {0x03, 0, 9, 16, 0, 720, 400, 1, 80, 0},
+		{0x04, 2, 8, 2, 1, 320, 200, 2, 40, 0x1000}, {0x0d, 4, 8, 1, 1, 320, 200, 2, 40, 0},
+		{0x0e, 4, 8, 1, 1, 640, 200, 1, 80, 0}, {0x10, 4, 8, 1, 0, 640, 350, 1, 80, 0},
+		{0x12, 4, 8, 1, 0, 640, 480, 1, 80, 0}, {0x13, 8, 4, 2, 0, 320, 400, 2, 80, 0},
+	};
+	start_caller();
+	for (unsigned i = 0; i < sizeof moved_modes / sizeof moved_modes[0]; ++i) {
+		const moved_mode_t *m = &moved_modes[i];
+		const int before = test_failures;
+		int10(m->mode, 0, 0, 0);
+		int10(0x0100, 0, 0x2000, 0); // no cursor
+		int10(0x1003, 0, 0, 0);      // attribute bit 7 is a color
+		uint32_t v = 0x2545f491;
+		for (uint32_t a = 0; a < 0x10000; ++a) {
+			v ^= v << 13;
+			v ^= v >> 17;
+			v ^= v << 5;
+			memcpy(&pc_vram[a * 4], &v, m->bpp ? 4 : 2); // the fonts stay
+		}
+		const unsigned none = m->per == 9 ? 8 : 0, most = m->bpp == 8 ? 6 : 7, last = m->h * (m->doubled ? 2u : 1u) - 1;
+		moved_t k = {.m = m, .compare = 0x3ff, .pan = none};
+		CHECK_EQ(moved_diffs(&k, 800, 600, 24), 0);
+		for (unsigned pan = 0; pan <= most; ++pan) { // each step of a smooth scroll
+			if (m->bpp != 8 || pan % 2 == 0) {
+				k.pan = pan;
+				CHECK_EQ(moved_diffs(&k, 800, 600, 24), 0);
+			}
+		}
+		k.start = 0x0321;
+		for (unsigned fixed = 0; fixed < 2; ++fixed) {
+			static const uint16_t compares[] = {0, 1, 100, 198, 199, 255, 256, 319};
+			k.fixed = fixed;
+			for (unsigned c = 0; c < sizeof compares / sizeof compares[0]; ++c) {
+				k.compare = compares[c];
+				k.bytes = c & 3;
+				k.pan = c % 3 ? 2 * (c % 3) : none;
+				k.row = c % m->char_h;
+				CHECK_EQ(moved_diffs(&k, 800, 600, 24), 0);
+			}
+		}
+		k.compare = last - 1; // the last line alone
+		CHECK_EQ(moved_diffs(&k, 1024, 768, 24), 0);
+		k.compare = last;
+		CHECK_EQ(moved_diffs(&k, 1024, 768, 24), 0);
+		if (test_failures != before) {
+			fprintf(stderr, "  ^ mode %02x\n", m->mode);
+		}
+	}
+}
+
+// A program that waits for the retrace sees it at the first read after core 1
+// has counted it, not up to a slice of instructions later: the next image's
+// first line may be 9 lines' time away (bd ctn).
+static void test_retrace_read(void) {
+	start_caller();
+	int10(0x000d, 0, 0, 0);
+	gfx_vga_t *v = pc_video(720, 400, 0);
+	pc_now_us += 100000; // any retrace by the clock is over at the second read
+	(void)pc_vga_read(0x3da);
+	for (unsigned i = 0; i < 3; ++i) {
+		pc_now_us += 1000;
+		(void)pc_vga_read(0x3da);
+		pc_now_us += 1000;
+		(void)pc_vga_read(0x3da);
+		CHECK_EQ(pc_vga_read(0x3da) & 8, 0);
+		++v->retraces;
+		CHECK_EQ(pc_vga_read(0x3da) & 9, 9);
+	}
+}
+
+// The text cursor in a scrolled image and below its split.
+static void test_moved_cursor(void) {
+	start_caller();
+	int10(0x0003, 0, 0, 0);
+	set_reg(0x3d4, 0x0d, 160);  // from the third row on
+	set_reg(0x3d4, 0x18, 0x9f); // ten rows, then the memory's start
+	set_reg(0x3d4, 0x07, crtc_reg(7) & ~0x10);
+	set_reg(0x3d4, 0x09, crtc_reg(9) & ~0x40);
+	set_reg(0x3d4, 0x0e, 0);
+	set_reg(0x3d4, 0x0f, 165);
+	const gfx_vga_text_t *t = &pc_video(800, 600, 24)->text;
+	CHECK_EQ(t->view.split, 160);
+	CHECK_EQ(t->cursor_row, 0);
+	CHECK_EQ(t->cursor_col, 5);
+	CHECK_EQ(t->split_cursor_row, 2);
+	CHECK_EQ(t->split_cursor_col, 5);
+}
+
 static void test_ctrl_alt_del(void) {
 	uint8_t mbr[512] = {0};
 	memcpy(mbr, echo, sizeof echo);
@@ -2524,7 +2876,10 @@ int main(void) {
 	RUN(test_ega_pixels);
 	RUN(test_ega_text);
 	RUN(test_ega_scroll);
+	RUN(test_text_lines);
+	RUN(test_text_fonts);
 	RUN(test_ega_pages);
+	RUN(test_ega_page_drawing);
 	RUN(test_ega_palette);
 	RUN(test_ega_picture);
 	RUN(test_ega_start);
@@ -2533,6 +2888,9 @@ int main(void) {
 	RUN(test_vga_13h);
 	RUN(test_vga_13h_picture);
 	RUN(test_vga_mode_x);
+	RUN(test_moved);
+	RUN(test_moved_cursor);
+	RUN(test_retrace_read);
 	RUN(test_ctrl_alt_del);
 	RUN(test_dos);
 	RUN(test_speaker);

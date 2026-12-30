@@ -24,6 +24,7 @@
 #include "cycles.h"
 #endif
 #include "diskcard.h"
+#include "diskstats.h"
 #include "dvt_macros.h"
 #include "extram.h"
 #include "fm.h"
@@ -130,6 +131,13 @@ static void draw_status(uint32_t now) {
 	stage_text(ring, sizeof ring);
 	snprintf(text, sizeof text, " %u.%02u %s  %u%% late %lu", kips / 1000, kips % 1000 / 10, ring, pct,
 		(unsigned long)st.late);
+#elif LETNIPC_DISK_STATS
+	char text[COLS + 1];
+	char disk[COLS + 20];
+	status_at = now + 1000;
+	(void)pct;
+	diskstats_text(disk, sizeof disk, ms);
+	snprintf(text, sizeof text, " %u.%02u  %s", kips / 1000, kips % 1000 / 10, disk);
 #elif LETNIPC_XIP_STATS
 	char text[COLS + 1];
 	char xip[32];
@@ -158,7 +166,9 @@ static uint64_t clock_us(void) {
 static void show_machine(void) {
 	shown_mode = video_mode();
 	shown_status = status_wanted();
-	gfx_vga_t *picture = letnipc_video(video_width(), video_height(), shown_status ? text_row_height() : 0);
+	// To the output's end: at 480 lines the last text row ends before it.
+	const unsigned under = shown_status ? video_height() - STATUS_ROW * text_row_height() : 0;
+	gfx_vga_t *picture = letnipc_video(video_width(), video_height(), under);
 	guest = (video_guest_t){.line = stage_line, .ctx = picture};
 	show_text_rows();
 	stage_on(picture);

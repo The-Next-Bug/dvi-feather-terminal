@@ -38,6 +38,7 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   `CMAKE_ARGS=-DLETNIPC_STAGE_STATS=1` has the ring's figures on the status line.
   `-DLETNIPC_CYCLE_STATS=1` has core 0's cycles there and a table after BENCH
   (`apps/letni-pc/cycles.h`; bd adn.30.14).
+  `-DLETNIPC_DISK_STATS=1` has core 0's waits for the card (`diskstats.h`; bd adn.24).
   Around a write to the flash the fetching stops (`nvflash_set_quiet`).
 - **Under set-up the guest stands still and its picture is off** altogether
   (`machine_cover`, `machine_uncover` in `main.c`): flash may be written then.
@@ -84,9 +85,6 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 
 ## Known gaps
 
-Split screens and panning (bd adn.5.7), pages in the VGA BIOS's graphics modes
-(adn.5.16), 200 and 350 scan lines in text (adn.5.8), CGA's own ports (adn.5.9),
-slow ScanDisk (adn.24), line 0 late in every frame where the status line covers
-the picture's end (bgk; host model) and once as the picture becomes as high as
+CGA's own ports (adn.5.9), the 386 standing still during card transfers (adn.32), line 0 late once as the picture becomes as high as
 the output (adn.30.15), no double faults (a fault while an exception is
 delivered resets the PC) or hardware breakpoints (brp), no FPU, no A20 gate.

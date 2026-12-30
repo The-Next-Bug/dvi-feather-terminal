@@ -146,9 +146,11 @@ All these times are in hexadecimal.
 It boots to a DOS prompt with
 [VGATEST](https://github.com/barotto/VGATEST) by Marco Bortolin (GPL-3.0 or
 later; its source is on the disk): type `VGATEST0`, then the letters and
-mode numbers it lists. Expected for now: its Split & Pan and Scrolling
-screens do not move smoothly or split, and the text modes of 200 and 350
-lines have 400.
+mode numbers it lists. In Split & Pan the arrows, Page Up, Page Down,
+`+` and `-` move the picture and its split. It starts split in the middle,
+with the top of the picture shown twice. As on a VGA, Left and Right move it
+by up to 7 pixels and then start over, and Up and Down only within a
+character's lines. Scrolling is the screen that should move smoothly.
 
 It also has Jim Leonard's
 [CGA Compatibility Tester](http://www.oldskool.org/pc/cgacomp) (MIT

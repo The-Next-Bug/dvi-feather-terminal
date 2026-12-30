@@ -26,11 +26,13 @@ void gfx_stage_start(gfx_stage_t *s, gfx_vga_t *g, bool (*busy)(void),
 }
 
 // The guest lines on the screen.
-static unsigned lines_of(const gfx_place_t *p) {
-	if (p->y0 >= p->out_h || !p->ys) {
+static unsigned lines_of(const gfx_vga_t *g) {
+	const gfx_place_t *p = gfx_vga_place(g);
+	const unsigned out_h = p->out_h - g->covered;
+	if (p->y0 >= out_h || !p->ys) {
 		return 0;
 	}
-	const unsigned fit = (p->out_h - p->y0 + p->ys - 1u) / p->ys;
+	const unsigned fit = (out_h - p->y0 + p->ys - 1u) / p->ys;
 	return p->h < fit ? p->h : fit;
 }
 
@@ -83,7 +85,7 @@ static void pump(gfx_stage_t *s) {
 		if (s->count == GFX_STAGE_SLOTS) {
 			return;
 		}
-		const unsigned lines = lines_of(gfx_vga_place(g));
+		const unsigned lines = lines_of(g);
 		k = slot(s, s->count);
 		const unsigned same = s->next_line < lines ? gfx_vga_run(g, s->next_line, &k->run) : 0;
 		if (!same) {
@@ -121,7 +123,7 @@ static const uint32_t *words_of(gfx_stage_t *s, unsigned y) {
 		return NULL;
 	}
 	const unsigned gy = (y - p->y0) / p->ys;
-	if (gy >= lines_of(p)) {
+	if (gy >= lines_of(g)) {
 		return NULL;
 	}
 	const bool again = (int)gy == s->last_line;
@@ -190,6 +192,9 @@ static bool no_gap(const gfx_stage_t *s) {
 
 void gfx_stage_line(gfx_stage_t *s, uint32_t *px, const uint32_t *prev, unsigned y, uint32_t now_us) {
 	gfx_vga_t *g = s->g;
+	if (gfx_vga_covered(g, px, y)) {
+		return; // the next image may be under way
+	}
 	if (!y && now_us - s->ended_us < GAP_MAX_US) {
 		s->gap_us = now_us - s->ended_us;
 	}

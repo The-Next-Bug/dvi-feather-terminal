@@ -30,19 +30,75 @@ static uint32_t start_address(void) {
 	return (uint32_t)(vga.cr[0x0c] << 8 | vga.cr[0x0d]);
 }
 
+// The guest's display has begun again and the next image, below its border, has
+// not: a VGA has taken that image's address and first row by now.
+static bool address_taken(void) {
+	const uint32_t ended = picture.ended;
+	return ended && picture.begun == ended && !(vga.st01 & 0x08);
+}
+
+static bool address_waits; // one set since then: for the image after
+
+// How the picture is moved, as the registers have it: for the next image.
+static void next_image(void) {
+	static uint32_t start;
+	static uint8_t row;
+	const uint8_t preset = vga.cr[8], bytes = preset >> 5 & 3u;
+	address_waits = address_taken();
+	if (!address_waits) {
+		start = start_address();
+		row = preset & 31u;
+	}
+	picture.next_start = start + bytes;
+	// Line compare counts the monitor's lines, both of a doubled one.
+	unsigned above = (vga.cr[0x18] | (vga.cr[7] & 0x10u) << 4 | (vga.cr[9] & 0x40u) << 3) + 1u;
+	above = vga.cr[9] & 0x80 ? (above + 1u) / 2u : above;
+	const uint8_t pan = vga.ar[0x13] & 15u;
+	unsigned pixels = pan & 7u;
+	if (vga.gr[6] & 1) {
+		pixels = vga.gr[5] & 0x40 ? pixels / 2u : pixels; // 256 colors: two dots each
+	} else if (!(vga.sr[1] & 1)) {
+		pixels = pan < 8 ? pan + 1u : 0; // characters of 9 dots: 8 is none
+		pixels = pixels == 8 && picture.text.cell_w == 8 ? 7u : pixels; // shown as 8
+	}
+	picture.next_view.split = (uint16_t)above;
+	picture.next_view.row = row;
+	picture.next_view.pan = (uint8_t)pixels;
+	picture.next_view.bytes = bytes;
+	picture.next_view.split_pans = !(vga.ar[0x10] & 0x20);
+}
+
+void pc_vga_step(void) {
+	// The guest's vertical retrace begins as an image ends on the screen
+	// (gfx_vga_t's retraces); without a picture (set-up, the screen blanked), by the clock.
+	static uint32_t retraces;
+	const uint32_t n = picture.retraces;
+	if (n != retraces) {
+		retraces = n;
+		vga_frame(&vga);
+	}
+	(void)vga_step(&vga);
+	if (address_waits && !address_taken()) {
+		next_image();
+	}
+}
+
 void pc_vga_reset(void) {
 	vga_init(&vga, config_vram(), (int)config_vram_size());
 	vga.plane_updated = 0x0f;
 }
 
 uint8_t pc_vga_read(unsigned port) {
+	if (port == 0x3da || port == 0x3ba) {
+		pc_vga_step(); // a program may be waiting for just this
+	}
 	return (uint8_t)vga_ioport_read(&vga, port);
 }
 
 void pc_vga_write(unsigned port, uint8_t value) {
 	vga_ioport_write(&vga, port, value);
-	if (port == 0x3d5 || port == 0x3b5) {
-		picture.next_start = start_address(); // for the next frame, not at update's
+	if (port == 0x3d5 || port == 0x3b5 || port == 0x3c0) {
+		next_image(); // now, not at update's
 	}
 }
 
@@ -60,18 +116,6 @@ void pc_vga_mem_write16(uint32_t addr, uint16_t value) {
 
 void pc_vga_mem_write32(uint32_t addr, uint32_t value) {
 	vga_mem_write32(&vga, addr, value);
-}
-
-void pc_vga_step(void) {
-	// The guest's vertical retrace begins when an image has ended on the screen
-	// (gfx_vga_t); without a picture (set-up, the screen blanked), by the clock.
-	static uint32_t ended;
-	const uint32_t n = picture.ended;
-	if (n != ended) {
-		ended = n;
-		vga_frame(&vga);
-	}
-	(void)vga_step(&vga);
 }
 
 // ---- the CRTC's text geometry
@@ -199,16 +243,23 @@ static void load_fonts(gfx_vga_text_t *text) {
 }
 
 static void cursor(gfx_vga_text_t *text) {
-	uint32_t off = (uint32_t)(vga.cr[0x0e] << 8 | vga.cr[0x0f]) - start_address();
+	const uint32_t at = (uint32_t)(vga.cr[0x0e] << 8 | vga.cr[0x0f]);
+	uint32_t off = at - picture.next_start;
 	uint32_t per_row = row_addresses();
 	unsigned row = per_row ? off / per_row : 0, col = per_row ? off % per_row : 0;
 	unsigned top = vga.cr[0x0a] & 31u, bottom = vga.cr[0x0b] & 31u;
 	if (bottom >= text->char_h) {
 		bottom = text->char_h - 1u;
 	}
-	bool off_screen = (vga.cr[0x0a] & 0x20) || row >= text->rows || col >= text->cols || top > bottom;
+	const bool none = (vga.cr[0x0a] & 0x20) || top > bottom;
+	// One more of each may show in part.
+	const bool off_screen = none || row > text->rows || col > text->cols;
 	text->cursor_row = off_screen ? -1 : (int16_t)row;
 	text->cursor_col = off_screen ? -1 : (int16_t)col;
+	const uint32_t below = at - (picture.next_view.split_pans ? picture.next_view.bytes : 0);
+	const bool no_split = none || !per_row || below / per_row > text->rows;
+	text->split_cursor_row = no_split ? -1 : (int16_t)(below / per_row);
+	text->split_cursor_col = no_split ? -1 : (int16_t)(below % per_row);
 	text->cursor_top = (uint8_t)top;
 	text->cursor_bottom = (uint8_t)bottom;
 }
@@ -320,9 +371,10 @@ static void update(bool now_anyway) {
 	refreshed_ns = now;
 	// Core 1 reads these as they are written: a change of the mode may
 	// show half made for a line or two, as on the card.
-	picture.next_start = start_address();
+	next_image();
 	if (now_anyway) { // the first picture: no frame to wait for
 		picture.text.start = picture.packed.start = picture.next_start;
+		picture.text.view = picture.packed.view = picture.next_view;
 	}
 	const bool graphics = vga.gr[6] & 1;
 	if (!(vga.ar_index & 0x20)) {
@@ -347,7 +399,7 @@ gfx_vga_t *pc_video(unsigned w, unsigned h, unsigned bottom) {
 	out_w = w;
 	out_h = h;
 	out_bottom = bottom;
-	picture = (gfx_vga_t){.text = {.cursor_row = -1, .cursor_col = -1}};
+	picture = (gfx_vga_t){.text = {.cursor_row = -1, .cursor_col = -1}, .covered = (uint16_t)bottom};
 	// All border until a mode is drawn: the guest's may be one that is not
 	// (update), and core 1 needs the output's size for black lines too.
 	gfx_place_center(&picture.text.place, w, h, 0, 0, 1, 1);

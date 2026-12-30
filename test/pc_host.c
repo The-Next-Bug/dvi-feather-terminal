@@ -213,11 +213,19 @@ static uint16_t model_pixel(const gfx_vga_text_t *t, unsigned x, unsigned y) {
 		return p->border;
 	}
 	unsigned gx = (x - p->x0) / p->xs, gy = (y - p->y0) / p->ys;
-	unsigned col = gx / t->cell_w, px = gx % t->cell_w, row = gy / t->char_h, line = gy % t->char_h;
-	if (!t->rows || row >= t->rows || col >= t->cols) {
+	if (!t->rows) {
 		return p->border;
 	}
-	uint32_t a = (t->start + row * t->stride + col) & t->mask;
+	// Moved: below the split from address 0 on, panned there only if it says so.
+	const gfx_vga_view_t *v = &t->view;
+	const bool below = v->split && gy >= v->split;
+	gx += below && !v->split_pans ? 0 : v->pan;
+	gy = below ? gy - v->split : gy + v->row;
+	const uint32_t from = below ? (v->split_pans ? v->bytes : 0u) : t->start;
+	const int cursor_row = below ? t->split_cursor_row : t->cursor_row,
+		cursor_col = below ? t->split_cursor_col : t->cursor_col;
+	unsigned col = gx / t->cell_w, px = gx % t->cell_w, row = gy / t->char_h, line = gy % t->char_h;
+	uint32_t a = (from + row * t->stride + col) & t->mask;
 	unsigned ch = pc_vram[a * 4], at = pc_vram[a * 4 + 1];
 	unsigned fg = at & 15, bg = at >> 4;
 	if (t->blink_attr) {
@@ -236,7 +244,7 @@ static uint16_t model_pixel(const gfx_vga_text_t *t, unsigned x, unsigned y) {
 	if (line + 1 == t->underline_row && (at & 0x77) == 0x01) {
 		on = true;
 	}
-	if (!t->cursor_hidden && (int)row == t->cursor_row && (int)col == t->cursor_col && line >= t->cursor_top &&
+	if (!t->cursor_hidden && (int)row == cursor_row && (int)col == cursor_col && line >= t->cursor_top &&
 		line <= t->cursor_bottom) {
 		on = true;
 	}

@@ -73,7 +73,9 @@ its 32-bit byte swap in C, not the 486's BSWAP, so it runs on a 386;
 ports a VGA answers there, 3B4h-3BAh: it reset the attribute controller
 through 3DAh, and wrote the CRTC before moving it; `bell-scroll.patch`:
 a bell no longer scrolls the screen when the cursor is hidden below it;
-`any-floppy.patch`: a floppy drive takes disks of any size, and its change
+`graphics-pages.patch`: the VGA BIOS draws in the page asked for in the EGA's
+graphics modes, not always the first; `scan-lines.patch`: text modes with
+the 200 or 350 scan lines a program asked for; `any-floppy.patch`: a floppy drive takes disks of any size, and its change
 line is looked at).
 
 FreeDOS 1.4's LiteUSB release (FreeDOS's GPL-2.0 kernel and command shell,

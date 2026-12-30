@@ -358,6 +358,152 @@ static void test_late_doubled(void) {
 	CHECK_EQ(frame(2), 0);
 }
 
+// Panned and split images: the words fetched are those their lines read, the
+// split from its first line on, and a change waits for the next image.
+static void test_view(void) {
+	static const struct {
+		unsigned kind; // 0: 640x480x16, 1: 320x200x256 doubled, 2: text
+		gfx_vga_view_t view;
+	} cases[] = {
+		{0, {.split = 300, .pan = 5}}, {0, {.split = 1, .pan = 1, .split_pans = true, .bytes = 2}},
+		{0, {.split = 479}}, {1, {.split = 77, .pan = 3}}, {1, {.pan = 2}}, {2, {.split = 201, .row = 9, .pan = 4}},
+		{2, {.row = 15, .split = 1}}, {2, {.pan = 7, .split_pans = true, .split = 399}},
+	};
+	for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+		begin(800, 600, 28);
+		if (cases[i].kind == 2) {
+			text();
+		} else {
+			packed(cases[i].kind ? 200 : 480, cases[i].kind ? 8 : 4, 1, 0);
+		}
+		start();
+		CHECK_EQ(frame(2), 0);
+		for (unsigned y = 0; y < out_h; ++y) {
+			if (y == 250) { // in an image: not in it yet
+				g.next_start = 0x1234;
+				g.next_view.split = cases[i].view.split;
+				g.next_view.row = cases[i].view.row;
+				g.next_view.pan = cases[i].view.pan;
+				g.next_view.bytes = cases[i].view.bytes;
+				g.next_view.split_pans = cases[i].view.split_pans;
+			}
+			CHECK(line(y));
+			between(2);
+			if (y == 300) {
+				CHECK_EQ(g.text.view.split, 0);
+				CHECK_EQ(g.text.view.pan, cases[i].view.pan); // but this at once
+			}
+		}
+		CHECK_EQ(frame(2), 0);
+		CHECK_EQ(g.text.view.split, cases[i].view.split);
+		CHECK_EQ(g.text.start, 0x1234);
+		CHECK_EQ(frame(2), 0);
+		CHECK_EQ(s.late, 0);
+	}
+}
+
+// A smooth scroll as games do it: the start address set while an image is shown,
+// the pan or the first row's line once its retrace has begun, for the next one,
+// all of it (bd ctn). In a picture as high as the output that image begins with
+// no time between: the retrace begins before the last one's end.
+static void test_scroll(void) {
+	static const struct {
+		uint16_t w, h, blank, lines;
+	} outputs[] = {{640, 480, 45, 480}, {720, 400, 49, 200}, {800, 600, 28, 480}};
+	for (unsigned i = 0; i < 2 * sizeof outputs / sizeof outputs[0]; ++i) {
+		const bool rows = i & 1; // up, by lines of rows of 8; else to the left
+		begin(outputs[i / 2].w, outputs[i / 2].h, outputs[i / 2].blank);
+		packed(outputs[i / 2].lines, 4, rows ? 8 : 1, 0);
+		start();
+		unsigned at = 0, bad = 0, worst = 0;
+		uint32_t retraces = g.retraces;
+		unsigned react = 0;
+		for (unsigned f = 0; f < 40; ++f) {
+			unsigned off = 0;
+			if (f == 3) { // the gap between the frames is known
+				bad = 0;
+				s.late = 0;
+			}
+			for (unsigned y = 0; y < out_h; ++y) {
+				if (y == out_h / 2) {
+					++at; // one pixel further
+					g.next_start = at / 8 * (rows ? 80 : 1);
+				}
+				bad += !line(y);
+				const gfx_place_t *p = &g.packed.place;
+				if (y >= p->y0 && y < p->y0 + (unsigned)p->h * p->ys) {
+					// Moved by a pixel a frame, whatever the address: at's, or the last
+					off += (rows ? g.packed.start / 80 * 8 + g.packed.view.row :
+						g.packed.start * 8 + g.packed.view.pan) != (y < out_h / 2 ? at : at - 1);
+				}
+				for (unsigned k = 0; k < (y == 1 ? blank_lines + 1u : 1u) * 8u; ++k) {
+					now += LINE_US / 8u;
+					if (g.retraces != retraces) {
+						retraces = g.retraces;
+						react = 32; // four lines' time until the program sees it
+					}
+					if (react && !--react) {
+						*(rows ? &g.next_view.row : &g.next_view.pan) = at % 8;
+					}
+					gfx_stage_pump(&s, now);
+					finish();
+				}
+			}
+			if (f > 2) {
+				worst = off > worst ? off : worst;
+			}
+		}
+		CHECK_EQ(bad, 0);
+		CHECK_EQ(s.late, 0);
+		CHECK_EQ(worst, 0);
+		if (worst) {
+			fprintf(stderr, "  %ux%u: %u lines of an image off, %s\n", out_w, out_h, worst, rows ? "rows" : "pan");
+		}
+	}
+}
+
+// The output's last lines are the status line's, and any below it border: an
+// image that reaches into them ends above, and the next is in time (bd bgk).
+static void test_covered(void) {
+	static const struct {
+		uint16_t w, h, blank, lines, covered, below; // the last: under the status line
+	} outputs[] = {{720, 400, 49, 400, 16, 0}, {800, 600, 28, 600, 24, 0}, {640, 480, 45, 480, 24, 5}};
+	for (unsigned i = 0; i < sizeof outputs / sizeof outputs[0]; ++i) {
+		begin(outputs[i].w, outputs[i].h, outputs[i].blank);
+		packed(outputs[i].lines, 4, 1, 0);
+		g.covered = outputs[i].covered;
+		start();
+		unsigned bad = 0;
+		for (unsigned f = 0; f < 5; ++f) {
+			const uint32_t ended = g.ended;
+			if (f == 2) {
+				bad = 0;
+				s.late = s.missed = 0;
+			}
+			for (unsigned y = 0; y < out_h; ++y) {
+				if (y < out_h - g.covered) {
+					bad += !line(y);
+				} else if (y >= out_h - outputs[i].below) {
+					static uint32_t black[512];
+					gfx_stage_line(&s, drawn[y & 1], NULL, y, now);
+					bad += memcmp(drawn[y & 1], black, out_w * 2u) != 0;
+				}
+				for (unsigned p = 0; p < (y == 1 ? blank_lines + 1u : 1u) * 8u; ++p) {
+					now += LINE_US / 8u;
+					gfx_stage_pump(&s, now);
+					if (gfx_stage_short(&s, now)) {
+						finish();
+					}
+				}
+			}
+			CHECK_EQ(g.ended, ended + 1);
+		}
+		CHECK_EQ(bad, 0);
+		CHECK_EQ(s.late, 0);
+		CHECK_EQ(s.missed, 0);
+	}
+}
+
 // Another page: nothing fetched of the old one is shown.
 static void test_page(void) {
 	begin(800, 600, 28);
@@ -483,6 +629,9 @@ int main(void) {
 	RUN(test_short);
 	RUN(test_ahead);
 	RUN(test_late_doubled);
+	RUN(test_view);
+	RUN(test_scroll);
+	RUN(test_covered);
 	RUN(test_page);
 	RUN(test_mode);
 	return tests_done();
