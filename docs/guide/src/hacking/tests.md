@@ -22,6 +22,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `speaker` | a machine's speaker: tones and pulse widths as samples, pauses, two clocks that differ |
 | `xonxoff` | XON/XOFF decisions |
 | `printjob` | print jobs through a fake Zimodem |
+| `lineshare` | the same modem shared by print jobs and a connection |
 | `modem`, `zmi`, `espflash` | the WiFi modem's start-up, its firmware container, flashing it through the ESP's boot loader, each against a fake |
 | `sdformat`, `xfer`, `usbvol` | card formats, port 0Ah's files, which stick is `USB:` |
 | `drives` | disk images described otherwise than CP/M's: other directories, sector sizes, two sides |

@@ -168,6 +168,12 @@ void printjob_put(printjob_t *pj, uint8_t c, uint64_t now_us) {
 	}
 }
 
+void printjob_refuse(printjob_t *pj, printjob_error_t e, uint64_t now_us) {
+	++pj->jobs;
+	pj->end_asked = false;
+	fail(pj, e, now_us);
+}
+
 void printjob_end(printjob_t *pj) {
 	if (pj->state != PRINTJOB_IDLE) {
 		pj->end_asked = true;
@@ -233,7 +239,7 @@ static void opening(printjob_t *pj, uint64_t now_us) {
 		break;
 	case OPEN_TIMEOUT:
 		if (replied(pj, "OK")) {
-			snprintf(line, sizeof line, "AT+PRINT%c:%s\r", pj->cfg.text ? 'A' : 'R', pj->cfg.target);
+			snprintf(line, sizeof line, "AT%s+PRINT%c:%s\r", pj->before, pj->cfg.text ? 'A' : 'R', pj->cfg.target);
 			send(pj, line);
 			step(pj, OPEN_PRINT, now_us);
 		} else if (replied(pj, "ERROR")) {

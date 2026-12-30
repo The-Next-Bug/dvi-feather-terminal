@@ -179,7 +179,7 @@ static void settings_show(void) {
 static void settings_changed(void) {
 	settings_show();
 	model4_apply(video_height(), text_row_height());
-	serial_glue_apply(model4_printing());
+	serial_glue_apply(model4_printing(), model4_rs232());
 	statusline_redraw();
 }
 
@@ -277,7 +277,7 @@ int main(void) {
 	speaker_start();
 	settings_show();
 	serial_glue_init(&start.settings);
-	serial_glue_apply(model4_printing());
+	serial_glue_apply(model4_printing(), model4_rs232());
 	wifimodem_start(&start.settings, true, &modem_files); // Hayes's echo and codes, for the machine's programs
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);

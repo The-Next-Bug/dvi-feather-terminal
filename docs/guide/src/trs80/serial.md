@@ -5,14 +5,15 @@
      set-up's Line tab), src/system/wifimodem.c. -->
 
 The board has one [serial port](../platform/serial.md). The TRS-80 uses it
-either as its RS-232 port or for its printer, as the **Use** on set-up's
-Line tab says. The other one is then not there: a program finds no RS-232
-board, or a printer that is always ready and prints nothing.
+as its RS-232 port, for its printer, or for both over a WiFi modem, as the
+**Use** on set-up's Line tab says. The one not chosen is not there: a program
+finds no RS-232 board, or a printer that is always ready and prints nothing.
 
 Sources: `src/trs80/trs80_uart.c` (the RS-232 port), `src/trs80/trs80.c`
 (the printer's port), `apps/trs80/serial_glue.c` (the board's line behind
 them), `apps/trs80/model4_bios.c` (the uses), `src/bios-ui/w_line.c` (the
-Line tab), `src/printer/` (the print jobs, the CP/M machine's too),
+Line tab), `src/printer/` (the print jobs, the CP/M machine's too, and `lineshare.c`,
+the modem shared),
 `src/system/wifimodem.c` (the WiFi modem, the terminal's too).
 
 ## The Line tab
@@ -27,6 +28,7 @@ then **Tab** to it), the same tab every firmware has: its rows are
 |---|---|
 | RS-232 (ports E8h-EBh) | the Model 4's RS-232 board, below; the default, and the only one on a plain serial port |
 | printer (port F8h) | the printer, below, through a Zimodem on the line: only in the **WiFi modem** mode |
+| RS-232 and printer | both, [taking turns](#both-on-one-modem) on the modem: only in the **WiFi modem** mode |
 
 The line's own rows (its mode, the modem's kind, its rate, framing and flow
 control, the WiFi network, and the printer's IPP sends, Job ends after and
@@ -114,6 +116,27 @@ and the modem).
 - BASIC's `LPRINT` and `LLIST`, and the systems' printer device (`*PR`),
   print through this port.
 
-Both at once over one WiFi modem (a terminal connection and print jobs) is
-not possible yet: a print job takes the modem's attention, which would end
-a connection.
+## Both on one modem
+
+*Use: RS-232 and printer*. The modem is the RS-232 port's until something is
+printed. A job then borrows it, and an open connection (a BBS, say) waits
+and goes on afterwards.
+
+- Before the job the line must be silent for a moment: with a connection open
+  it takes about four seconds until the first byte goes to the printer. The job
+  is over once nothing came for **Job ends after**, so a short time there
+  (5 s) gives the connection back sooner. The status line says `printing, line
+  waits`.
+- What the other end sends meanwhile is kept by it and the modem, and what the
+  TRS-80 sends waits: nothing is lost, but a file transfer may give up
+  waiting. Do not print during one.
+- The other end gets the `+++` that calls the modem, as with any Hayes modem.
+- If the connection ends during the job, the program gets `NO CARRIER` after it.
+- If you left a connection with `+++` yourself (`ATO` would go back to it), a
+  job ends it.
+- This needs the board's managed modem, whose carrier line says that a connection
+  is open. With a bare Zimodem on the line a job ends the connection.
+- The line keeps the Line tab's rate, whatever a program sets.
+
+Not tried on a board yet: the tests run it against a modem made after
+Zimodem's source.
