@@ -9,11 +9,11 @@ local build. Its runners install the pinned toolchain with
 | `disks` | the built-in CP/M disk images, once (`scripts/disks.sh`): `test` and `build` wait for it and compile its output in (`DISKIMG_DIR`) instead of each making them |
 | `test` | the host tests, two jobs at once: `suite`, all of them (JUnit report) and lint; `alone`, each test on its own. Both use every core; nasm (apt) for the PC's guests |
 | `pc-card` | letni-pc's card (`scripts/pc-card.sh`): its ROMs, FreeDOS and the test images, as `letni-pc-card` |
-| `build` | the firmware programs for each target (a matrix of the six boards), lint; installs nasm too (apt; for letni-pc's built-in disks); keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. keyview too (set-up's test bed); the extras (gfxtest, demobox) are not built: `PROGRAMS=gfxtest` locally |
+| `build` | the firmware programs for each target (a matrix of the six boards), lint; installs nasm too (apt; for letni-pc's built-in disks); keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. keyview too (set-up's test bed); the extras (gfxtest, demobox, mactrial) are not built: `PROGRAMS=gfxtest` locally |
 | `zimodem`, `zimodem-xhc3f` | the WiFi modem's firmware for the ESP-12F and the XH-C3F (`scripts/build-zimodem.sh`), with its own cached toolchain |
 | `docs` | this guide (`scripts/docs.sh`), after `build`: the [memory figures](memory.md#each-boards-figures) come from every board's build; nasm (apt), as the harness that makes its pictures has letni-pc |
-| `package` | the release ZIPs: the terminal's, the TRS-80's and letni-pc's |
-| `release` | `v*` tags only: a GitHub Release with both ZIPs, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |
+| `package` | the release ZIPs: the terminal's, the TRS-80's, letni-pc's and the Macintosh's |
+| `release` | `v*` tags only: a GitHub Release with those ZIPs, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |
 
 ## The guide online
 
@@ -55,18 +55,23 @@ The [TRS-80](../trs80/overview.md) is a ZIP of its own,
 (`docs/TRS80.txt`), `THIRD-PARTY.md`, the license texts of what it holds,
 `CHANGES.md` and `SHA256SUMS`. Its guide and source are the terminal ZIP's.
 [letni-pc](../pc/overview.md) is another, `dvi-letni-pc-<version>.zip`, with
-the boards that have PSRAM and `docs/LETNI-PC.txt` as its `README.txt`.
+the boards that have PSRAM and `docs/LETNI-PC.txt` as its `README.txt`, and the
+[Macintosh LC](../mac/overview.md) one more, `dvi-mac-<version>.zip`, for the
+same boards with `docs/MAC.txt`: nothing of Apple's is in it.
 `package.sh` fails when a board's build lacks one of its programs.
 
 ## Releasing
 
 One tag releases every packaged firmware at the same version: the terminal,
-the TRS-80 and letni-pc. Push an annotated tag:
+the TRS-80, letni-pc and the Macintosh. Push an annotated tag:
 
 ```sh
 git tag -a vX.Y.Z -m "dvi-feather-terminal X.Y.Z"
 git push origin vX.Y.Z
 ```
+
+A tag with a hyphen, such as `vX.Y.Z-alpha1`, makes a pre-release. It has all the
+firmwares too, and its guide is in the ZIPs only.
 
 Planned work and known issues are tracked with `bd` (beads): `bd ready`,
 `bd list`.

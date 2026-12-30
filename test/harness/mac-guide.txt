@@ -1,0 +1,35 @@
+# The guide's pictures of the Macintosh (docs/guide/src/mac/, made by
+# scripts/docs.sh): the Storage tab with a CD and a new hard disk, and the
+# Machine tab. No ROM (it is Apple's): the pictures say so.
+machine mac
+mode 800x600
+card CD.ISO
+
+key return
+expect "The machine cannot start without its ROM"
+key b
+key tab 4
+expect "Drive 0                  [none]"
+key end
+key up 2
+key return
+expect "Disks on the card"
+key end
+expect "Blank disk's format      [20 MB hard disk]"
+type "HD0"
+key return
+wait "Made HD0" 60000
+key esc
+key home
+key down
+key right 2
+expect "Drive 0                  [HD0] *"
+key down 3
+key right
+expect "Drive 3 (CD-ROM)         [CD] *"
+key return
+absent "] *"
+shot mac-storage
+key tab
+expect "Memory                   [6 MB]"
+shot mac-machine

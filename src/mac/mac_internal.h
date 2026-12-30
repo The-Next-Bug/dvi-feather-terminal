@@ -57,6 +57,7 @@ void mac_scsi_dma_write(uint8_t v);
 // ---- mac_asc.c
 void mac_asc_init(void);
 void mac_asc_reset(void);
+void mac_asc_advance(void); // after a run: the sound up to the machine's time
 uint8_t mac_asc_read(unsigned at);
 void mac_asc_write(unsigned at, uint8_t v);
 

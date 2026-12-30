@@ -51,7 +51,7 @@ static void colors(uint8_t hue, uint8_t mono) {
 
 static void set_mode(uint8_t display) {
 	video_set_mode(system_display_mode(display));
-	changed(); // a guest's picture is the program's to put back
+	changed(); // a guest's picture: the shell has it made again (shell.h)
 }
 
 static uint8_t mode_in_use(void) {

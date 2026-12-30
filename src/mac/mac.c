@@ -315,6 +315,7 @@ void mac_reset(void) {
 
 void mac_run(uint32_t max_us) {
 	runner_run(&mac_runner, max_us);
+	mac_asc_advance();
 }
 
 uint64_t mac_instructions(void) {

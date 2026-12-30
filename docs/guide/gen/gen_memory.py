@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-PROGRAMS = (("dvi_terminal", "Terminal"), ("trs80", "TRS-80"), ("letni-pc", "letni-pc"))
+PROGRAMS = (("dvi_terminal", "Terminal"), ("trs80", "TRS-80"), ("letni-pc", "letni-pc"), ("mac", "Macintosh"))
 # The link sets a 2 KB .heap aside below the main SRAM's end (20080000h).
 LIMIT = 0x2007f800
 END = re.compile(r"^\s*(0x[0-9a-f]+)\s+__end__ = \.", re.M)
@@ -50,7 +50,7 @@ def board(build, version):
     built = info.get("git_describe", "unknown")
     if built != version:
         raise Missing("%s is of %s, not %s" % (build, built, version))
-    # A program that needs what the board has not (letni-pc, PSRAM) is skipped there.
+    # A program that needs what the board has not (letni-pc and mac, PSRAM) is skipped there.
     skipped = [s.split("(")[0] for s in info.get("skipped", "").split()]
     return [None if name in skipped else program(build, name) for name, _ in PROGRAMS]
 

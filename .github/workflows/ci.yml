@@ -319,8 +319,8 @@ jobs:
           retention-days: 90
 
   # The release ZIPs from every board's build, the modem's firmware and the
-  # guide: the terminal's (with the guide and the source) and the TRS-80's
-  # (bd k3o.11.2); the other programs are in the build-<target> artifacts only.
+  # guide: the terminal's (with the guide and the source), the TRS-80's (bd
+  # k3o.11.2), letni-pc's and the Macintosh's; the other programs are in the build-<target> artifacts only.
   package:
     runs-on: ubuntu-24.04
     needs: [test, pc-card, build, zimodem, zimodem-xhc3f, docs]
@@ -382,4 +382,5 @@ jobs:
           [[ "$TAG" == *-* ]] && pre=(--prerelease)
           gh release create "$TAG" --title "$TAG" --notes-file dist/CHANGES.md --verify-tag "${pre[@]}" \
             "dist/dvi-terminal-$TAG.zip" "dist/dvi-trs80-$TAG.zip" "dist/dvi-letni-pc-$TAG.zip" \
+            "dist/dvi-mac-$TAG.zip" \
             "dist/dvi-terminal-$TAG-guide.zip"

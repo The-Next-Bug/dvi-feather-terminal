@@ -5,7 +5,7 @@
 # Steps: build docgen and the machine harness with the host tests' build
 # (test/CMakeLists.txt) and run them (screenshots from the firmware's own
 # portable code, of the demo machine, the TRS-80 (its keyboard page, trs80-guide.txt)
-# letni-pc's set-up (letni-pc-guide.txt) and its video tests
+# letni-pc's set-up (letni-pc-guide.txt), the Macintosh's (mac-guide.txt) and letni-pc's video tests
 # (docs/guide/gen/vidtest.txt, by pc_bench)),
 # turn its PPMs into PNGs, write the tables from headers
 # (gen_tables.py: HWINFO items, board pins), the firmware's size and free
@@ -61,6 +61,7 @@ mkdir -p "$generated" "$book/src/images/generated"
 "$TEST_BUILD_DIR/harness" test/harness/trs80-keyboard.txt "$gen" lib/trs80-roms
 "$TEST_BUILD_DIR/harness" test/harness/trs80-guide.txt "$gen" lib/trs80-roms
 "$TEST_BUILD_DIR/harness" test/harness/letni-pc-guide.txt "$gen"
+"$TEST_BUILD_DIR/harness" test/harness/mac-guide.txt "$gen" test/harness/files
 # Its "shot" lines name files in the current directory.
 test_build="$(realpath "$TEST_BUILD_DIR")"
 (cd "$gen" && PC_BENCH_SCRIPT="$ROOT/docs/guide/gen/vidtest.txt" \

@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "speaker.h"
+
 #define RAM_MAX (10u << 20)
 #define BLOCK 512u
 #define HASH 65536u
@@ -128,6 +130,57 @@ bool mac_host_save(unsigned id, const char *path) {
 	return (!f || !fclose(f)) && ok;
 }
 
+// ---- the sound
+
+#define BLOCK_FRAMES 256u // 8 ms, as the audio engine's
+
+static speaker_t speaker;
+static uint64_t heard_us; // when the next block is due
+static int loudest;
+static FILE *wav;
+static uint32_t wav_frames;
+
+static bool wav_header(void) {
+	const uint32_t rate = 1000000000u / SPEAKER_SAMPLE_NS, bytes = 2u * wav_frames;
+	const uint32_t h[11] = {0x46464952, 36 + bytes, 0x45564157, 0x20746d66, 16, 1u << 16 | 1u, rate, 2u * rate,
+		16u << 16 | 2u, 0x61746164, bytes}; // on a little-endian host
+	return !fseek(wav, 0, SEEK_SET) && fwrite(h, sizeof h, 1, wav) == 1;
+}
+
+bool mac_host_wav(const char *path) {
+	bool ok = true;
+	if (wav) {
+		ok = wav_header();
+		ok = !fclose(wav) && ok;
+		wav = NULL;
+	}
+	if (path) {
+		wav = fopen(path, "wb");
+		wav_frames = 0;
+		ok = wav && wav_header() && ok;
+	}
+	return ok;
+}
+
+int mac_host_loudest(void) {
+	const int v = loudest;
+	loudest = 0;
+	return v;
+}
+
+static void hear(void) {
+	for (; heard_us <= now_us; heard_us += BLOCK_FRAMES * SPEAKER_SAMPLE_NS / 1000u) {
+		int32_t block[BLOCK_FRAMES];
+		speaker_render(&speaker, block, BLOCK_FRAMES);
+		for (unsigned f = 0; f < BLOCK_FRAMES; ++f) {
+			const int32_t v = block[f] > 32767 ? 32767 : block[f] < -32768 ? -32768 : block[f];
+			loudest = abs(v) > loudest ? abs(v) : loudest;
+			const int16_t sample = (int16_t)v;
+			wav_frames += wav ? (uint32_t)fwrite(&sample, 2, 1, wav) : 0;
+		}
+	}
+}
+
 // ---- the machine
 
 void mac_host_defaults(void) {
@@ -138,6 +191,10 @@ void mac_host_defaults(void) {
 	now_us = idle_us = 0;
 	mips = 0;
 	pressed = false;
+	speaker_init(&speaker);
+	mac_set_sound(&speaker);
+	heard_us = 0;
+	loudest = 0;
 	mac_host = (mac_config_t){
 		.ram = mac_host_ram,
 		.ram_size = 4u << 20,
@@ -181,6 +238,7 @@ void mac_host_run(uint32_t ms) {
 		if (!mips) {
 			mac_run(1000000);
 		}
+		hear();
 	}
 }
 

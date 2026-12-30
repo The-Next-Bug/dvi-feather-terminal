@@ -47,7 +47,9 @@ raster: about 20 KB where the raster takes 113. The PC's video memory is in
 the PSRAM ([below](#psram)); in SRAM are only copies of the two fonts its text
 shows (16 KB) and a ring of 16 lines, about 9 KB, which a DMA channel fills
 ahead of core 1 (`src/gfx/gfx_stage.c`, `apps/letni-pc/stage.c`). The PC's
-CPU (`lib/tiny386/i386.c`) is all in SRAM, its rare instructions too.
+CPU (`lib/tiny386/i386.c`) is all in SRAM, its rare instructions too. The Macintosh draws
+its rows and reads its picture in the same way; of its CPU the rare instructions are
+in flash.
 
 ## Each board's figures
 
@@ -76,7 +78,8 @@ letni-pc's is laid out in its own way: after set-up's data and the disk
 controller's buffers, a VGA's whole 256 KB of video memory
 (`LETNIPC_VRAM_SIZE`), 256 KB for the PC's ROMs (C0000h-FFFFFh), then the PC's
 memory, all that is left in whole 64 KB (`take_memory` in
-`apps/letni-pc/main.c`). The video memory is only ever reached around the XIP
+`apps/letni-pc/main.c`). The Macintosh's likewise: 512 KB for its picture, 512 KB
+for its ROM, then its 6 MB of memory (`apps/mac/main.c`). The video memory is only ever reached around the XIP
 cache, 04000000h higher, where the DMA reads it too; the PC's memory only
 through the cache.
 

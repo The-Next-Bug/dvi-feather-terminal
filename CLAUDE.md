@@ -117,8 +117,8 @@ and `experimental/*` (never run, not in CI).
 
 A VT100 serial terminal with DVI output on the RP2350 (no RP2040). A second
 mode turns the screen and keyboard into the console of a Z80 CP/M machine;
-`apps/trs80/` is a TRS-80 Model 4, `apps/letni-pc/` a 386 PC (PSRAM
-boards). Libraries are `src/<name>/` (static `dvt_<name>`), most portable
+`apps/trs80/` is a TRS-80 Model 4, `apps/letni-pc/` a 386 PC,
+`apps/mac/` a Macintosh LC (both PSRAM boards). Libraries are `src/<name>/` (static `dvt_<name>`), most portable
 and host-tested, with no pico-sdk includes; only `apps/` link SDK libraries.
 
 Rules that hold everywhere:
@@ -182,5 +182,6 @@ Rules that hold everywhere:
 - keyview is not packaged; the release has the terminal's ZIP (with the
   guide and the source of everything), the TRS-80's (its UF2s only; its
   ROMs and GAMES stay inside trs80.uf2: user, 2026-12-15, bd k3o.11.3) and
-  letni-pc's (user, 2026-12-23; the only DOS in
-  it is the built-in test disk DOSTEST, with its source: 2026-12-24).
+  letni-pc's (user, 2026-12-23; the only DOS in it is the built-in test disk
+  DOSTEST, with its source: 2026-12-24) and the Macintosh's (never Apple's
+  ROM or software: user, 2026-12-30).

@@ -1,0 +1,82 @@
+The Macintosh LC
+================
+
+A Macintosh LC on the boards with PSRAM: a 68020 with 6 MB of memory, 640x480
+in up to 256 colors on the DVI output, a USB keyboard and mouse as its own, and
+hard disks, CD-ROMs and floppies as images on the SD card. It runs System 7.
+On the Frankless it has sound, and TCP/IP or AppleTalk through the WiFi modem.
+
+THIS IS AN ALPHA VERSION: keep copies of the disk images you care about.
+Nothing prints from it yet, AppleTalk over WiFi is very slow, and TCP/IP and
+AppleTalk do not work at the same time.
+
+APPLE'S ROM AND SYSTEM SOFTWARE ARE NOT IN HERE. You provide them.
+
+It is a firmware of its own: flashed, it replaces the terminal (or another
+machine) until that is flashed back. They share the board's settings (display,
+clock, sound, the serial line) and each keeps its own beside them.
+
+The user guide's part "The Macintosh LC" has all of this in more detail. The
+guide is in the terminal's ZIP of the same release
+(dvi-terminal-<version>.zip, guide/index.html), on its own as
+dvi-terminal-<version>-guide.zip, and online at
+https://the-next-bug.github.io/dvi-feather-terminal/ (a pre-release's only in
+the ZIPs). The terminal's ZIP also holds the source of every program, this one
+included.
+
+Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
+(the firmware), mac.bin and build-info.txt:
+
+  frankless                           Frankless (a reworked MicroFRANK)
+  feather-rp2350-hstx-psram           Adafruit Feather RP2350 with HSTX Port,
+                                      its 8 MB PSRAM fitted
+  feather-rp2350-hstx-psram-adalogger the same with an Adalogger FeatherWing's RTC
+
+It needs an SD card (FAT32), wired as for the terminal's CP/M machine, a USB
+keyboard and a USB mouse; on a Feather also a hub for the two and 5 V for its USB
+port, as from a powered OTG adapter.
+
+1. Make a folder /MAC on the card and put in it:
+   - MACLC.ROM: the Macintosh LC's ROM, 512 KB, CRC-32 71681726, Apple's
+     checksum 350EACF0. No other Mac's works.
+   - a System 7 CD as *.ISO, or a hard disk image with a system on it as *.HDA
+     (a whole disk with driver and partitions, as BlueSCSI's). Floppies are
+     *.DSK or *.IMG. Names have up to eight characters before the dot.
+     System 7.1.2 and 7.5.3 have been tried.
+
+2. Flash the firmware, either way:
+   - over USB: hold BOOTSEL, plug the board into a PC, and copy
+     <target>/FIRMWARE.UF2 onto the RP2350 drive. (Frankless: USB switch to the
+     USB-C socket, and back to the hub afterwards. Feather: first unplug the 5 V
+     supply or powered adapter and the keyboard.)
+   - from another of our firmwares: copy <target>/FIRMWARE.UF2 from this ZIP to
+     the root of the SD card or a USB stick, open set-up, its Exit tab, Update
+     the firmware. It says "Another firmware" before it asks: Y installs it.
+
+3. At the start press B for set-up. On its Storage tab pick the CD at Drive 3
+   (CD-ROM), a hard disk at another drive, and press Return. F10 saves and leaves
+   set-up, and the Mac starts; it tests its memory first, with a gray screen.
+   To install on a new disk: Disks on the card makes a blank one; start from the
+   CD, run Apple HD SC Setup on it, then the installer.
+
+4. Ctrl+Alt+F12 opens set-up while the Mac runs. The Windows key is Command, Alt
+   is Option. Use Shut Down in the Finder's Special menu before you switch off
+   or change a hard disk.
+
+5. On the Frankless, TCP/IP (MacTCP and MacPPP) and AppleTalk need a recent
+   Zimodem on the WiFi modem. It is in the terminal's ZIP, modem/, not in this
+   one; the guide's "Networking" has the steps.
+
+Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from
+dvi-terminal-<version>.zip) to the card or a stick, and choose Update the
+firmware on set-up's Exit tab; or flash it with BOOTSEL as above.
+
+The BIN files (<target>/mac.bin) are the same images as raw flash contents, for
+SWD programmers (load at 0x10000000). SHA256SUMS covers the UF2 and BIN files.
+
+THIRD-PARTY.md lists the open-source components built into the firmware
+(pico-sdk, TinyUSB, FatFs, Terminus Font, Musashi) and those that were its
+references (MAME's Macintosh LC, Snow); the license texts are in licenses/.
+
+Macintosh, Mac OS and System 7 are Apple's. This project has nothing to do with
+Apple.

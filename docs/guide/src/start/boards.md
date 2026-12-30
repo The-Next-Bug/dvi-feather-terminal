@@ -11,7 +11,8 @@ terminal, the SD card for the CP/M machine, and the USB port for a keyboard.
 The [TRS-80 Model 4](../trs80/overview.md) firmware runs on every board
 below, with 128 KB of RAM on each (in SRAM, also on boards with a PSRAM);
 it needs the SD card and a keyboard. [letni-pc](../pc/overview.md) needs them
-and a PSRAM: the Frankless, or the Feather with one.
+and a PSRAM: the Frankless, or the Feather with one; so does the
+[Macintosh LC](../mac/overview.md), with a mouse too.
 
 ## Pico 2 with the Pico DVI Sock (`pico2-dvi-sock`)
 

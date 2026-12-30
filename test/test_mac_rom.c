@@ -31,6 +31,7 @@ static void test_gray_screen(void) {
 	mac_init(&mac_host);
 	mac_host_run(6500);
 	CHECK(!mac_halted());
+	CHECK(mac_host_loudest() > 1000); // the start-up chime
 	CHECK(gray() > 950);
 	CHECK(!memcmp(mac_host_pram + 0x0c, "NuMc", 4)); // it set the PRAM up
 }

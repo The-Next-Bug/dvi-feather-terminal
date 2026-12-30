@@ -14,9 +14,10 @@ rows in set-up),
    `<target>/FIRMWARE.UF2`.
 2. Put the card or stick in. The stick is the one the status line shows as
    `USB`.
-3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab (**F12**).
-   On the TRS-80's start screens **B** opens set-up, so
-   an update needs no disks, ROMs or saved settings there. With
+3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab (**F12**; in
+   letni-pc and the Macintosh **Ctrl+Alt+F12**).
+   On the start screens of the TRS-80, letni-pc and the Macintosh **B** opens
+   set-up, so an update needs no disks, ROMs or saved settings there. With
    `FIRMWARE.UF2` on both, it asks which to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a
    bootable image that fits), shows its size, which firmware and version it
@@ -45,9 +46,10 @@ after every update ([its card](../pc/disks.md#installing-the-firmwares-files)).
 ## Changing to another firmware
 
 The same rows install any firmware for the board, not only a newer
-terminal: the [TRS-80](../trs80/overview.md) and [letni-pc](../pc/overview.md),
-released beside it in `dvi-trs80-<version>.zip` and
-`dvi-letni-pc-<version>.zip`, and the project's own
+terminal: the [TRS-80](../trs80/overview.md), [letni-pc](../pc/overview.md)
+and the [Macintosh LC](../mac/overview.md), released beside it in
+`dvi-trs80-<version>.zip`, `dvi-letni-pc-<version>.zip` and
+`dvi-mac-<version>.zip`, and the project's own
 [test programs](../hacking/building.md#gfxtest). When the file holds
 another program than the one running it says `Another firmware` before it
 asks. The board's settings ([set-up](setup.md)'s: the display, the clock,

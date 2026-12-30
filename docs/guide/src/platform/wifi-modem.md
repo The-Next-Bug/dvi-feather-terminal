@@ -83,8 +83,8 @@ The module runs our Zimodem build (`lib/zimodem`, its own `BUILDING.md`):
 hardware RTS/CTS on GPIO13/15 for J8, DCD on GPIO14 and DTR on GPIO12 for
 J1, as wired above. The build fixes those pins: whatever the module saved
 before is ignored, and `ATS47`, `ATS49`, `ATS51`, `ATS55` refuse other pins,
-so a module flashed with it is wired right without any setting. Every
-release ZIP has it in `modem/`: `zimodem.bin`, its `build-info.txt` (the
+so a module flashed with it is wired right without any setting. The
+terminal's release ZIP has it in `modem/`: `zimodem.bin`, its `build-info.txt` (the
 version `ATI4` reports), its sources and its
 [licenses](../hacking/licenses.md#the-wifi-modems-firmware);
 `modem/README.txt` tells how to flash it with esptool. Zimodem's other
@@ -112,7 +112,7 @@ This needs the Zimodem of 2026-12-29 or later: in earlier ones packets from the
 network never reached the computer with an ESP-12F.
 [Update its firmware](../terminal/wifi-modem.md#updating-the-modules-firmware).
 The Macintosh's settings are under
-[TCP/IP on the Mac](../hacking/building.md#tcpip-on-the-mac).
+[TCP/IP on the Mac](../mac/network.md#tcpip-on-the-mac).
 
 ### AppleTalk: LocalTalk over WiFi
 
@@ -124,13 +124,13 @@ WiFi network. The mode ends with a frame of the one byte 0, at a reset of the
 modem, or when the computer drops DTR if `ATS63=2` was given before.
 
 The Macintosh does all that by itself:
-[AppleTalk over WiFi](../hacking/building.md#appletalk-over-wifi). It needs the
+[AppleTalk over WiFi](../mac/network.md#appletalk-over-wifi). It needs the
 Zimodem of 2026-12-30 or later.
 
 ### The XH-C3F (ESP32-C3)
 
 The frankless-wifi carrier also takes a Sparkleiot XH-C3F, an ESP32-C3 in
-the ESP-12F's footprint, and the release ZIP has a Zimodem build for it in
+the ESP-12F's footprint, and the terminal's release ZIP has a Zimodem build for it in
 `modem/xhc3f/` (`ZIMODEM.ZMI` for the terminal, `zimodem-xhc3f.bin` for
 esptool, its `build-info.txt`, sources and licenses). Its pins are on the
 same pads under the C3's names: CTS IO5, RTS IO10, DCD IO3, DTR IO4, boot

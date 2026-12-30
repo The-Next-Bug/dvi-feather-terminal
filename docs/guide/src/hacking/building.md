@@ -95,21 +95,21 @@ parts in the container, module `xhc3f`, for the terminal to flash).
 | `EXPERIMENTAL=1` | allow a header from `boards/experimental/` |
 | `BUILD_DIR` | output root (default `build`; the build lands in `BUILD_DIR/TARGET`) |
 | `CMAKE_ARGS` | extra CMake arguments, e.g. `-DDVI_MODE=800x600` |
-| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [gfxtest](#gfxtest), [demobox](#demobox), [mactrial](#mactrial) and [mac](#mac)) |
+| `PROGRAMS` | the programs to build, e.g. `PROGRAMS=keyview` (default: all but the extras, [gfxtest](#gfxtest), [demobox](#demobox) and [mactrial](#mactrial)) |
 | `SDCARD` | a mounted SD card to copy `FIRMWARE.UF2` to |
 
 It builds the programs in `apps/`: the terminal, `dvi_terminal`, and the
 HSTX test pattern, `hstx_test` (only the video and the board's early
 pins: the first program to try on a new board) and the [TRS-80](#trs80),
 `trs80`, and [keyview](#keyview), the set-up's test bed; `gfxtest`,
-`demobox`, `mactrial` and `mac` (below) only when asked for.
+`demobox` and `mactrial` (below) only when asked for.
 Each comes out as `<program>.uf2`, `.bin`, `.elf`,
 the disassembly and map; it copies the terminal's UF2 to `FIRMWARE.UF2`,
 writes `build-info.txt` and runs `scripts/check_sram_only.py` on each,
 which fails the build if code that must never read the flash could reach
 code or data left there (the firmware update's final copy, the video core,
-the clock change, the flash writes). The release has the terminal in its ZIP, and the TRS-80 and letni-pc
-(`apps/letni-pc`, boards with PSRAM only) each in one of its own
+the clock change, the flash writes). The release has the terminal in its ZIP, and the TRS-80, letni-pc and the
+[Macintosh](#mac) (`apps/letni-pc`, `apps/mac`, boards with PSRAM only) each in one of its own
 ([CI and releases](ci.md#the-release-zips)).
 
 ### A program's start-up
@@ -268,6 +268,12 @@ board. The start screen before it has **B** too, so an update needs neither
 card nor ROM. Once started, the machine
 no longer needs the ROM files: a card changed later may lack them.
 
+The machine's picture is the program's `picture` (`shell_config_t`): it
+makes the picture for an output of the size it is given and shows it. The shell
+calls it when the guest has started, and again whenever set-up or the ROMs'
+screen closes, having taken the picture off when they opened. So a new video
+mode, or a status line turned on or off, needs nothing in the program.
+
 The machine stands still while set-up is open: the program
 runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
 `src/disks/diskcard.c`, which the CP/M machine uses too;
@@ -405,9 +411,10 @@ The start screen and what opens set-up are the platform's
 shell (`src/ui/shell.c`, with the board behind it in
 `src/system/shell_board.c`), which keyview and gfxtest share and any
 program with a guest can use: the program gives its titles, the guest's
-key handler, what to draw when the guest starts, and what to do when the
-set-up covers the guest's rows (keyview keeps them
-and puts them back; gfxtest shows them as text rows over its picture),
+key handler, what to draw when the guest starts, how to make its picture
+for an output's size (`picture`; the shell takes it off under set-up), and
+what else to do when set-up covers the guest's rows (keyview, all text, keeps
+them and puts them back),
 and, if it has one, how to show its logo first (`logo` and `logo_end`;
 the TRS-80 shows the terminal's with `video_splash`), and a page of its own
 over set-up (`shell_page_t`: the TRS-80's keyboard).
@@ -463,8 +470,8 @@ gfxtest kept in its own record is not taken over. Build it with
 
 ### mactrial
 
-`mactrial` times the 68000 and 68020 (`lib/musashi`) that a Macintosh is to
-be built on, on a board with PSRAM: six small 68k programs run for a second
+`mactrial` times the 68000 and 68020 (`lib/musashi`) that the
+[Macintosh](#mac) is built on, on a board with PSRAM: six small 68k programs run for a second
 each, first on the 68020 and then on the 68000, over and over, with their
 memory in the PSRAM and a moving 640x480 picture of 256 colors coming from
 there at the same time. It needs no ROM and nothing on the card.
@@ -496,124 +503,16 @@ The CPU's 128 KB opcode table is in the PSRAM;
 
 ### mac
 
-`mac` is a Macintosh LC, in development, for the boards with PSRAM: a 68020,
-6 MB of memory, 640x480 in up to 256 colors, seven SCSI drives, a floppy
-drive, a serial port, keyboard and mouse. There is no sound yet.
+`mac` is the [Macintosh LC](../mac/overview.md), for the boards with PSRAM. It is
+in the default build there, and in the release:
 
 ```bash
-PROGRAMS=mac TARGET=feather-rp2350-hstx-psram-adalogger scripts/build.sh
+PROGRAMS=mac TARGET=frankless scripts/build.sh
 ```
 
-It needs on the SD card, in the directory `/MAC`:
-
-| File | What it is |
-|---|---|
-| `MACLC.ROM` | the LC's ROM, 512 KB, CRC-32 `71681726`. It is Apple's, so it comes with nothing here; the [ROM archive on archive.org](https://archive.org/details/mac_rom_archive_-_as_of_8-19-2011) has it as `350EACF0` |
-| `*.HDA` | hard disk images, whole disks with their driver and partitions, as BlueSCSI's |
-| `*.ISO` | CD-ROM images, only read |
-| `*.DSK`, `*.IMG` | floppy images: the sectors alone (400 KB, 800 KB, 1.4 MB), or as Disk Copy 4.2 makes them, which are only read |
-
-The names have up to eight characters before the dot. Of images with the same
-name only one is seen: the hard disk, then the CD.
-
-Set-up's Storage tab has a drive for each SCSI ID, 0 to 6 (the Mac itself is
-7). The Mac starts from the disk its Startup Disk control panel names, else
-from the first it finds. Changing a hard disk starts it anew, so shut it down in
-the Finder first.
-
-A CD can be changed while the Mac runs: SCSI ID 3 is the CD-ROM drive, there
-also when it is empty, and takes only `*.ISO` images. The other IDs take hard
-disks and CDs; one that had a CD when the Mac started is a CD-ROM drive too. Put the CD away in the Finder (drag it to the
-Trash, or **Command+Y**), then pick another in set-up (**Ctrl+Alt+F12**): it is
-on the desktop a few seconds later. While the Mac still uses a CD, changing it
-starts the Mac anew. A CD put away is back after a restart. This needs Apple's
-CD-ROM extension, which System 7.5.3's Easy Install puts in.
-
-Drive **FD** is the floppy drive. A floppy goes in while the Mac runs, and as on
-a real Mac only Mac OS puts it out: with **Command+E**, or dragged to the Trash
-(Command+E leaves its gray icon, and the Mac asks for the disk again when it
-needs it). Picking another in set-up while one is in starts the Mac anew. The
-Mac starts from a floppy with a system on it, if it is in at the start.
-
-**Disks on the card** makes blank floppies, which the Mac offers to initialize,
-and hard disks of 20 MB to 2 GB. For those,
-start from a System 7 CD and initialize them with **Apple HD SC Setup** (its
-**Drive** button goes to the next SCSI ID, **Initialize** makes driver and
-volume). Until then the Finder does not show such a disk, as with a real one.
-The CD's other tool, Drive Setup, does not run on an LC.
-Then **Install System Software**, in the CD's System Software Installers,
-puts System 7.5.3 on it (Easy Install takes about 12 minutes at the LC's own
-speed, and longer with a slow card).
-
-The modem port is the board's serial line, as set-up's Line tab has it: a plain
-serial port at the rate the Mac's program sets, or the Frankless's WiFi modem,
-where the line to the modem stays at 921600 baud whatever the program sets (what
-comes in still reaches the Mac at the program's rate). A terminal program such as ZTerm dials
-with Hayes commands (`ATDT host:port`) and hangs up with DTR. The printer port
-has nothing on it then, so leave AppleTalk off, or see
-[AppleTalk over WiFi](#appletalk-over-wifi).
-
-#### TCP/IP on the Mac
-
-MacTCP, which System 7.5.3's Easy Install puts in, and MacPPP, from that CD,
-put the Mac on the network through the WiFi modem's
-[PPP](../platform/wifi-modem.md#a-computers-own-tcpip-ppp-and-slip). The modem
-needs a Zimodem that has it working: see there. (Runs on a Frankless with the
-XH-C3F.)
-
-1. Join the modem to the WiFi network (set-up's Line tab).
-2. On the 7.5.3 CD open `CD Extras`, then `MacPPP`. Drag `Config PPP` and `PPP`
-   onto the System Folder, let the Mac put them where they belong, and restart.
-3. In the Chooser (Apple menu) make AppleTalk **Inactive**.
-4. Control panel **MacTCP**: click **PPP**, then **More**. Leave Obtain Address
-   at **Server**, so that the modem gives the Mac its address. Under Domain Name Server Information put `.` as the domain and
-   your router's address (or another name server's), and click its Default.
-5. Control panel **Config PPP**: Port Name is **Modem Port**. In **Config** set
-   Port Speed to 57600 and Phone num to `5517546`; the rest stays as it is.
-6. **Open** connects, and so does any program that uses MacTCP. **Close** hangs
-   up.
-
-The port has one user at a time: quit ZTerm first. MacPPP's "not a reliable
-connection" means an older Zimodem on the modem.
-
-#### AppleTalk over WiFi
-
-The Mac's printer port can be a LocalTalk network that goes over WiFi, for file
-sharing with other Macs, emulators and, through a router, EtherTalk. It takes the
-line that the modem port has otherwise, so it is this or MacPPP.
-
-1. The modem needs a Zimodem with
-   [`AT+LOCALTALK`](../platform/wifi-modem.md#appletalk-localtalk-over-wifi).
-   Join it to the WiFi network (set-up's Line tab).
-2. On the Line tab set **Use** to **printer port**. The status line then says
-   `AppleTalk on` once the modem has it; `refused` means that the modem has no
-   WiFi network, or a Zimodem too old for this, `no modem` that nothing answers.
-   It tries again by itself.
-3. In the Chooser make AppleTalk **Active**. If it was active while the modem
-   still started, turn it off and on again, so that the Mac makes sure its node
-   number is free.
-4. **AppleShare** in the Chooser lists the file servers.
-
-A second Mac here, or an emulator that speaks LToUDP, such as Snow, is on
-the same network without more. For EtherTalk, which netatalk and later Macs speak,
-run a router such as [TashRouter](https://github.com/lampmerchant/tashrouter) on a
-computer on that network, with a LToUDP port and an EtherTalk port. The computer
-needs a cable to the network for that: WiFi often does not carry EtherTalk. WiFi access
-points that keep their clients apart, or hold back multicasts, stop LToUDP.
-(Runs on a Frankless with TashRouter and netatalk, slowly so far.)
-
-A server that the Chooser lists but cannot connect to may still have the address
-it had before the router: atalkd's `atalkd.conf` then has one like `65280.10`,
-outside the router's networks. Restart netatalk while the router runs, or, if you
-cannot, give TashRouter's EtherTalk port that network (`seed_network_min=65280,
-seed_network_max=65280`). Apple keeps those numbers for networks without a router,
-so other Macs may not like it.
-
-**Ctrl+Alt+F12** opens set-up while the Mac runs. The GUI (Windows) key is
-Command, Alt is Option. The parameter RAM is kept on the card in `PRAM.BIN`;
-deleting it is a Mac's "zapping the PRAM". The status line has the speed in
-millions of instructions a second, the memory, core 1's longest line, the
-picture lines shown late and the stack used.
+builds it alone. It needs Apple's ROM on the card ([Getting
+started](../mac/start.md#the-rom)); `test/mac_run` runs the same machine on the
+host ([Tests](tests.md#the-macintosh)).
 
 ### demobox
 

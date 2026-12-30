@@ -116,7 +116,7 @@ typedef struct {
 	const keyroute_escape_t *escape; // shell_config_t's
 } harness_machine_t;
 
-// Have the output in this mode, the machine's picture placed for it.
+// Have the output in this mode, a machine's picture taken off.
 void harness_mode(unsigned w, unsigned h);
 
 // The settings store's two slots, in RAM, every machine's (as on a board):

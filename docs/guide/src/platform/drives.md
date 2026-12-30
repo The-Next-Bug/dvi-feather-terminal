@@ -2,10 +2,11 @@
 
 Every machine's disks are image files on the SD card, put into its drives
 and taken out on [set-up's Storage tab](setup.md#the-storage-tab) (**F12**,
-**Ctrl+Alt+F12** in letni-pc, or **Ctrl+Alt+Del** held for 2 seconds in the
+**Ctrl+Alt+F12** in letni-pc and the Macintosh, or **Ctrl+Alt+Del** held for 2 seconds in the
 test programs, then the Storage tab). What differs from machine to machine (its drives, the formats
 of its images, its built-in disks) is on its own page: [the Z80 CP/M
-machine's](../cpm/drives.md), [the TRS-80's](../trs80/disks.md), [letni-pc's](../pc/disks.md).
+machine's](../cpm/drives.md), [the TRS-80's](../trs80/disks.md), [letni-pc's](../pc/disks.md),
+[the Macintosh's](../mac/disks.md).
 
 Sources: `src/ui/w_storage.c` (the Storage tab), `src/ui/drivepanel.c` (the
 drives' logic under it), `src/disks/` (the images, the drive sets,
@@ -22,7 +23,8 @@ card it takes, or `none`, with its size beside it (`[FREEDOS] 32 MB`), and a
 **Esc** asks first; **N** puts the picks back as they were.
 
 Nothing is reset for a floppy: the machine's system finds a new disk the
-next time it looks, as with a real one. Do not change a drive a program is
+next time it looks, as with a real one (the Macintosh puts its own out:
+[Floppies](../mac/disks.md#floppies)). Do not change a drive a program is
 using. A drive the machine cannot have changed under it (a fixed disk on a
 machine that has one) makes the machine start again when set-up closes.
 Which images are in which drives is kept in `DRIVES.CFG` in the machine's

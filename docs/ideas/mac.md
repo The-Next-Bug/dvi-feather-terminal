@@ -1,10 +1,11 @@
 # A classic Macintosh: what it would take
 
-Status: begun 2026-12-29 (bd epic isx, whose tickets have the order of the
-work): a color Mac LC (68020), then an LC II (68030), not the Plus this
-study favors, which is the fallback; so far the CPU and its speed trial
-(`lib/musashi`, `src/mac`, `apps/mactrial`). What follows is the study of
-2026-12-21. Speculation and prior art only (user, 2026-12-21). Where it
+Status, 2026-12-30: a color Mac LC (68020) runs, `apps/mac` and `src/mac`
+(the guide's `mac/`; bd epic isx has the work), not the Plus this study
+favors. An LC II (68030) is to follow (bd isx.8). Route B, a Basilisk-style
+Mac, is not being built: [what it would be](#route-b-for-reference) is kept
+here. What follows is the study of 2026-12-21, unchanged but for that section
+and the end. Speculation and prior art only (user, 2026-12-21). Where it
 fits: [multi-firmware.md](multi-firmware.md). Speeds are estimates unless
 they say measured, and the measured ones are other people's, on other
 boards: measure again before relying on them. The machines' specifications
@@ -135,6 +136,47 @@ A first, with IIpi's MIT speed work (the hot handlers in SRAM, the PSRAM
 access, the native traps where they are ours) from the start; B kept as an
 option for "System 7 in color" if a GPL program is acceptable.
 
+## Route B, for reference
+
+Was bd isx.9, closed 2026-12-30 (user): the LC does what it was the fallback
+for, System 7 in color, without GPL code. Kept in case it is wanted again.
+
+**What it is.** A Mac that is not emulated as hardware, as
+[fruitjam-mac-IIpi](#fruitjam-mac-iipi-in-detail) does it: a Mac IIsi's ROM,
+patched, on Musashi's 68030 without MMU and FPU. Where the ROM would talk to
+a VIA, SCC, SCSI or sound chip, the patches call Basilisk II's replacement
+drivers (its EMUL_OP opcodes), which work on whole blocks, samples and key
+events.
+
+| | Route B | Our LC |
+|---|---|---|
+| CPU | 68030, no MMU or FPU | 68020 |
+| Speed | 2.85 to 4.13 MIPS in its author's benchmark, at 264-288 MHz | about 3 MIPS in `mactrial`, at 384 MHz |
+| Memory | 8 MB | 6 MB |
+| Disks | raw HFS images and CDs, found at start only; no floppies | whole SCSI disks, CDs, floppies, changed while it runs |
+| Serial, AppleTalk | none | the modem port, or LocalTalk over WiFi |
+| ROM | the IIsi's (checksum 36B7FB6C), patched by a script | the LC's, as it is |
+| License | GPLv2 or later as a whole | MIT |
+
+**What it could still give:** a 68030 for software that asks for one (but
+none that needs its MMU), and time saved by not emulating chips. The LC II
+gives the first without the GPL.
+
+**What it would take:**
+
+- **The user's decision on a GPL program.** Basilisk II's drivers make the
+  whole of that firmware GPLv2 or later. It would be a program of its own, its
+  source in the release under that license, sharing only MIT code with the others.
+- **The picture.** IIpi's 256-color frame buffer is 300 KB of SRAM and does not
+  fit beside the platform. `src/mac`'s way, the picture in the PSRAM and read
+  by DMA ahead of core 1, would do instead.
+- **The CPU on core 0.** IIpi gives the 68030 core 1; here that is the video's.
+- **The ROM's patches**, made for the IIsi's ROM only, on the board or by a
+  script the user runs: a patched ROM cannot be published.
+
+Nothing of umac's `disc.c` and `sonydrv.S` may be taken for the MIT programs
+either: they are Basilisk II's.
+
 ## What the platform has, and lacks
 
 - **Has:** the runner (P7: real-speed slices, timed events), disk images
@@ -151,7 +193,7 @@ option for "System 7 in color" if a GPL program is acceptable.
 
 ## The work, in order
 
-The beads under epic isx (isx.1-isx.10, in this order), all deferred:
+As planned on 2026-12-21; the beads under epic isx have what became of it:
 
 1. A trial: Musashi on the RP2350 in our firmware (from demobox), its
    table and hot handlers in SRAM, a 4 MB RAM in PSRAM, video running:
@@ -169,5 +211,6 @@ The beads under epic isx (isx.1-isx.10, in this order), all deferred:
 7. The serial ports: the SCC on the line (the modem, the printer).
 8. The SE/30: Musashi's 68030 with the MMU and FPU, the ASC, Snow as the
    reference. Measure before committing to it.
-9. Route B, if the user takes a GPL program: a Basilisk-style 68030 Mac.
+9. Route B, if the user takes a GPL program: a Basilisk-style 68030 Mac (not
+   taken: [above](#route-b-for-reference)).
 10. The guide and the release.

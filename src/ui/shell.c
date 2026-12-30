@@ -19,6 +19,7 @@ static const shell_config_t *cfg;
 static const shell_platform_t *plat;
 static shell_mode_t mode = SHELL_START;
 static bool started;            // the guest has started
+static bool covered;            // the running guest's screen is the shell's
 static bool halted;             // a ROM it needs is missing: not to run before guest_open
 static bool first_setup;        // the frame opened once for a board with nothing saved (bios_unsaved)
 static bios_t bios;             // the set-up frame
@@ -127,10 +128,37 @@ static void clear_rows(unsigned from, unsigned to) {
 	}
 }
 
+// The guest's picture for the output there is (none is shown).
+static void picture_on(void) {
+	if (cfg->picture) {
+		unsigned w, h;
+		plat->output(&w, &h);
+		cfg->picture(w, h);
+	}
+}
+
 static void cover(unsigned top, unsigned rows) {
+	if (covered) {
+		return; // set-up from the ROMs' screen, or that after set-up
+	}
+	covered = true;
+	if (cfg->picture) {
+		plat->picture_off();
+	}
 	if (cfg->cover) {
 		cfg->cover(top, rows);
 	}
+}
+
+static void uncover(void) {
+	if (!covered) {
+		return;
+	}
+	covered = false;
+	if (cfg->uncover) {
+		cfg->uncover();
+	}
+	picture_on();
 }
 
 // ---- the machine's card (diskcard.c) and disks: set-up's Storage tab has
@@ -385,9 +413,7 @@ static void roms_open(void) {
 
 // The guest with the keys, its rows its own again.
 static void guest_mode(void) {
-	if (started && cfg->uncover) {
-		cfg->uncover();
-	}
+	uncover();
 	mode = SHELL_GUEST;
 	keyroute_menu(&route, false, plat->now());
 }
@@ -421,6 +447,7 @@ static void guest_open(bool look) {
 	keyroute_set_escape(&route, &escape, on_escape, NULL);
 	started = true;
 	cfg->guest_start();
+	picture_on();
 }
 
 // ---- the set-up frame (bios.h)
@@ -672,7 +699,7 @@ void shell_init(const shell_config_t *config, const shell_platform_t *platform) 
 	fw_platform.check = plat->check;
 	fw_platform.stage = plat->stage;
 	fw_platform.commit = plat->commit;
-	started = halted = start_looked = start_seen = first_setup = false;
+	started = covered = halted = start_looked = start_seen = first_setup = false;
 	logo = cfg->logo ? LOGO_DUE : LOGO_NONE;
 	bios_storage_init(NULL, NULL);
 	if (cfg->machine) {

@@ -15,7 +15,7 @@ scripts/build.sh              # TARGET=<boards/NAME.h> (default pico2-dvi-sock) 
 scripts/harness.sh SCRIPT     # a machine in the shell run by a script (test/harness), its pictures as PNG
 scripts/lint.sh               # clang-tidy over build/test and build/$TARGET (build both first)
 scripts/docs.sh               # the user guide (mdBook) -> build/docs/html
-scripts/package.sh            # every built target -> dist/dvi-terminal-<describe>.zip, dvi-trs80-, dvi-letni-pc- (needs docs.sh)
+scripts/package.sh            # every built target -> dist/dvi-terminal-<describe>.zip, dvi-trs80-, dvi-letni-pc-, dvi-mac- (needs docs.sh)
 scripts/all.sh                # everything CI does: disks, tests, every board, lint, docs, package
 scripts/disks.sh              # only the built-in CP/M disk images -> build/disks/generated
 scripts/build-zimodem.sh      # the WiFi modem's firmware (MODULE=xhc3f for the ESP32-C3 module)
@@ -41,7 +41,7 @@ Useful knobs:
   a word (comma list); `TEST_ONLY==test_wordstar` exactly one;
   `TEST_LIST=1` lists them (test/test.h).
 - `PROGRAMS="keyview"` builds only the named programs; gfxtest,
-  demobox, mactrial (bd isx.1) and mac (bd isx.4) are extras, built only when named (keyview is built by default
+  demobox and mactrial (bd isx.1) are extras, built only when named (keyview is built by default
   while it is set-up's test bed, user 2026-12-17). `EXPERIMENTAL=1` is
   needed for `boards/experimental/`. Other CMake options go through `CMAKE_ARGS`.
 - `DISKIMG_DIR=build/disks/generated` lets test.sh/build.sh skip the
@@ -69,7 +69,9 @@ interfaces, the escape sequences included); `trs80/` is the TRS-80's. A
 machine's page links to the platform's rather than repeating it, and
 wiring goes on the platform's pages. Generated parts
 (screenshots from `docs/guide/gen/docgen.c`, letni-pc's from
-`test/harness/letni-pc-guide.txt` and `gen/vidtest.txt` through `pc_bench`, board
+`test/harness/letni-pc-guide.txt` and `gen/vidtest.txt` through `pc_bench`, the
+Macintosh's from `test/harness/mac-guide.txt` (without a ROM: never a picture of
+Apple's), board
 pin tables from `gen_tables.py`, memory figures from `gen_memory.py`) are made by scripts/docs.sh;
 `checklinks.py` fails the build on a broken link. The API reference (bd t1s)
 is `docs/api/`, in the guide as `api/`: Doxygen over the platform's headers
@@ -111,7 +113,7 @@ and docs the same way.
 
 After any change that adds static data or code, build and run
 `python3 docs/guide/gen/gen_memory.py`: each board's image size and free
-SRAM, of the terminal, `trs80` and `letni-pc`, from `build/<target>/*.elf.map` and
+SRAM, of the terminal, `trs80`, `letni-pc` and `mac`, from `build/<target>/*.elf.map` and
 `*.bin` (no figures for a board not built at this commit; the guide's memory
 page has the same table, made by `scripts/docs.sh`; CI builds every board
 first and needs them all). No figures are kept here. The link needs a 2 KB
@@ -119,7 +121,7 @@ first and needs them all). No figures are kept here. The link needs a 2 KB
 0x2007f800**. Nothing calls malloc.
 
 The tightest is feather-rp2350-hstx-adalogger for the terminal, the
-frankless for `trs80` (`letni-pc` has some 150 KB free there): check them after adding to
+frankless for `trs80` (`letni-pc` has some 150 KB free there, `mac` 90): check them after adding to
 one. The other PSRAM boards have far more room in the terminal.
 
 - SRAM-only boards are nearly full: new features there usually need cold

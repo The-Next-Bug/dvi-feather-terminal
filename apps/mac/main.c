@@ -10,6 +10,7 @@
 
 #include "pico/stdlib.h"
 
+#include "audio.h"
 #include "bios_board.h"
 #include "bios_store.h"
 #include "bios_widgets.h"
@@ -27,6 +28,7 @@
 #include "screen.h"
 #include "settings.h"
 #include "shell_board.h"
+#include "speaker.h"
 #include "stackwatch.h"
 #include "stage.h"
 #include "system.h"
@@ -45,8 +47,6 @@ static screen_t screen = {.lines = screen_lines};
 static bool covered; // set-up, or the ROMs' screen, is over the guest
 static video_guest_t guest;
 static bool running; // the machine has started
-static video_mode_t shown_mode; // the mode the machine's picture was made for
-static bool shown_status;       // and whether with the status line under it
 
 // The status line, unless set-up's Display tab hides it: then the row is
 // the picture's.
@@ -102,12 +102,10 @@ static uint64_t clock_us(void) {
 	return time_us_64();
 }
 
-// The machine's picture for the video mode in use (again after set-up
-// changes the mode, which takes it off the screen, or the status line).
-static void show_machine(void) {
-	shown_mode = video_mode();
-	shown_status = status_wanted();
-	gfx_vga_t *picture = maclc_video(video_width(), video_height(), shown_status ? text_row_height() : 0);
+// The machine's picture for the output, the status line under it if it is
+// wanted (shell_config_t's picture).
+static void show_machine(unsigned w, unsigned h) {
+	gfx_vga_t *picture = maclc_video(w, h, status_wanted() ? text_row_height() : 0);
 	guest = (video_guest_t){.line = stage_line, .ctx = picture};
 	show_text_rows();
 	stage_on(picture);
@@ -115,31 +113,32 @@ static void show_machine(void) {
 	status_at = 0;
 }
 
+// The machine's sound, on a board with a DAC.
+static void sound_start(void) {
+#if BOARD_AUDIO_I2S
+	static speaker_t speaker;
+	speaker_init(&speaker);
+	mac_set_sound(&speaker);
+	audio_attach_speaker(&speaker);
+#endif
+}
+
 static void machine_start(void) {
 	line_glue_apply(); // the settings are all there now
 	maclc_start(clock_us, rtc_now);
-	show_machine();
 	running = true;
 }
 
 static void machine_cover(unsigned top, unsigned rows) {
 	(void)top;
-	(void)rows; // always all but the status line's: the picture goes altogether
-	if (covered) {
-		return; // set-up from the ROMs' screen, or that after set-up
-	}
+	(void)rows; // always all but the status line's
 	covered = true;
-	video_set_guest(NULL);
 	stage_off();
 	hide_status();
 }
 
 static void machine_uncover(void) {
-	if (!covered) {
-		return;
-	}
 	covered = false;
-	show_machine();
 }
 
 static void setup_closed(void);
@@ -155,21 +154,18 @@ static shell_config_t shell = {
 	.guest_start = machine_start,
 	.cover = machine_cover,
 	.uncover = machine_uncover,
+	.picture = show_machine,
 	.machine = &maclc_machine,
 	.bios = &maclc_bios,
 	.bios_closed = setup_closed,
 };
 
 
-// Set-up changed something: a new video mode took the picture off, or the
-// status line came or went.
+// Set-up changed something.
 static void setup_changed(void) {
 	line_glue_apply();
 	status_at = 0;
 	hide_status();
-	if (running && !covered && (video_mode() != shown_mode || status_wanted() != shown_status)) {
-		show_machine();
-	}
 }
 
 // Set-up closed: the line as it has it now, saved or put back, in use.
@@ -215,7 +211,8 @@ static void take_memory(void) {
 int main(void) {
 	stackwatch_paint();
 	system_start(&(system_config_t){.name = "mac", .serial = system_serial, .modem = system_modem,
-		.rtc = system_rtc, .bios = &maclc_bios, .bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
+		.rtc = system_rtc, .sound = system_sound, .bios = &maclc_bios,
+		.bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
 	system_show_palette(&start.settings);
 	line_glue_init(&start.settings);
 	maclc_serial(&line_glue_port);
@@ -229,6 +226,7 @@ int main(void) {
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	system_need_psram(&screen);
 	take_memory();
+	sound_start();
 	drives_init(&maclc_disks);
 	video_set_idle(stage_idle);
 	shell.previous_crash = start.previous_crash;

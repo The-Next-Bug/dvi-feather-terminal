@@ -3,8 +3,9 @@
 Firmware version: {{#include generated/version.md}}
 
 The latest release's guide is online at
-<https://the-next-bug.github.io/dvi-feather-terminal/>. Each release ZIP
-carries its own in `guide/`.
+<https://the-next-bug.github.io/dvi-feather-terminal/>. The terminal's
+release ZIP (`dvi-terminal-<version>.zip`) carries its own in `guide/`, for every
+firmware of that release.
 
 The source code, the releases and the issue tracker are on GitHub:
 <https://github.com/The-Next-Bug/dvi-feather-terminal>.
@@ -29,6 +30,10 @@ emulated computer that uses the platform as its hardware:
 - **[letni-pc, a PC](pc/overview.md)** (`dvi-letni-pc-<version>.zip`, for
   boards with PSRAM; early work): a 386 with a VGA, a mouse and a Sound
   Blaster, running DOS from floppy and hard disk images on the SD card.
+- **[The Macintosh LC](mac/overview.md)** (`dvi-mac-<version>.zip`, for boards
+  with PSRAM; an alpha version): a color Macintosh running System 7 from hard
+  disk, CD-ROM and floppy images on the SD card. You provide Apple's ROM and
+  System software.
 
 One firmware runs at a time; a [firmware update](platform/firmware-update.md)
 from the card or a stick changes to another, and each keeps its own
@@ -78,6 +83,13 @@ settings.
   and 80x24 screens with block graphics in white, green, amber or blue, at
   its own 2 or 4 MHz or faster; LS-DOS, LDOS and a disk of games built in.
   See [The TRS-80 Model 4](trs80/overview.md).
+- **letni-pc**: a 386 with about 7.7 MB of memory, a VGA, a mouse, floppy and
+  hard disks, and on the Frankless a Sound Blaster 16. See
+  [letni-pc](pc/overview.md).
+- **The Macintosh LC**: a 68020 with 6 MB of memory, 640x480 in up to 256
+  colors, a keyboard and mouse, seven SCSI drives and a floppy drive, on the
+  Frankless sound, and TCP/IP or AppleTalk through its WiFi modem. See
+  [The Macintosh LC](mac/overview.md).
 
 ![LS-DOS on the TRS-80 Model 4](images/generated/trs80-lsdos.png)
 
@@ -97,7 +109,9 @@ settings.
   - **The TRS-80 Model 4** (a firmware of its own): its disks, settings and
     keyboard;
   - **letni-pc** (a firmware of its own): the PC, its disks, sound and test
-    disks.
+    disks;
+  - **The Macintosh LC** (a firmware of its own): getting started with your
+    ROM and System software, its disks and networking.
 - **Building and hacking**: building the firmware, adding a board or a
   machine, how it works inside, and where everything is in the source.
 

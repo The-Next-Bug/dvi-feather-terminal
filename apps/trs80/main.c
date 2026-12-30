@@ -52,14 +52,12 @@
 #define COLS 80
 #define STATUS_ROW SHELL_STATUS_ROW
 #define ROWS_STATUS (1u << STATUS_ROW)
-#define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
 static uint8_t ram[BOARD_TRS80_RAM_KB * 1024];
 static screen_t screen = {.lines = SCREEN_LINES};
 static video_guest_t guest;
 static system_start_t start;
 static bool running; // the machine has started
-static video_mode_t shown_mode; // the mode the machine's picture was made for
 
 // ---- the status line
 
@@ -104,21 +102,18 @@ static uint64_t clock_us(void) {
 	return time_us_64();
 }
 
-static void machine_uncover(void) {
-	video_set_text_rows(status_shown() ? ROWS_STATUS : 0);
-}
-
 static void machine_cover(unsigned top, unsigned rows) {
-	status_at = 0;
-	video_set_text_rows(ROWS_STATUS | ROWS(top, rows));
+	(void)top;
+	(void)rows;
+	status_at = 0; // the status line shows now, if it did not
 }
 
-// Its picture in the output there is; no guest is shown.
-static void show_machine(void) {
-	shown_mode = video_mode();
-	model4_apply(video_height(), text_row_height());
+// Its picture for the output (shell_config_t's picture).
+static void show_machine(unsigned w, unsigned h) {
+	model4_apply(h, text_row_height());
 	guest = (video_guest_t){.frame = trs80_picture_frame, .line = gfx_cells_line,
-		.ctx = trs80_picture_init(video_width(), video_height())};
+		.ctx = trs80_picture_init(w, h)};
+	video_set_text_rows(status_shown() ? ROWS_STATUS : 0);
 	video_set_guest(&guest);
 	status_at = 0;
 }
@@ -137,8 +132,6 @@ static void speaker_start(void) {
 
 static void machine_start(void) {
 	model4_start(clock_us, ram, BOARD_TRS80_RAM_KB, &serial_glue_io);
-	machine_uncover();
-	show_machine();
 	running = true;
 }
 
@@ -153,20 +146,13 @@ static void settings_show(void) {
 	shell.box_fg = settings_colors(&start.settings).status_fg;
 }
 
+// Set-up changed something (bios_board.h's changed, model4_bios_changed): in
+// use at once.
 static void settings_changed(void) {
 	settings_show();
 	model4_apply(video_height(), text_row_height());
 	serial_glue_apply(model4_printing());
 	status_at = 0;
-}
-
-// Set-up changed something (bios_board.h's changed, model4_bios_changed): in
-// use at once; a new video mode takes the picture off, so it is put back.
-static void setup_changed(void) {
-	settings_changed();
-	if (running && video_mode() != shown_mode) {
-		show_machine();
-	}
 }
 
 static bool status_debug(uint8_t debug) {
@@ -176,7 +162,7 @@ static bool status_debug(uint8_t debug) {
 static system_bios_t bios_program = {
 	.settings = &start.settings,
 	.moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
-	.changed = setup_changed,
+	.changed = settings_changed,
 	.status_debug = status_debug,
 	.print_job = serial_glue_print_job,
 	.log_fs = NULL, // set in main: the shell's card
@@ -224,7 +210,7 @@ static shell_config_t shell = {
 	.guest_key = trs80_key,
 	.guest_start = machine_start,
 	.cover = machine_cover,
-	.uncover = machine_uncover,
+	.picture = show_machine,
 	.machine = &model4_machine,
 	.page = &model4_keys_page,
 	.logo = logo_show,
@@ -250,7 +236,7 @@ int main(void) {
 	system_start(&(system_config_t){.name = "trs80", .video_mode = video_mode_wanted,
 		.serial = system_serial, .modem = system_modem, .rtc = system_rtc, .sound = system_sound, .bios = &model4_bios,
 		.bios_moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE}, &start);
-	model4_bios_changed = setup_changed;
+	model4_bios_changed = settings_changed;
 	speaker_start();
 	settings_show();
 	serial_glue_init(&start.settings);

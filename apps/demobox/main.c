@@ -34,12 +34,10 @@
 #define COLS 80
 #define STATUS_ROW SHELL_STATUS_ROW
 #define ROWS_STATUS (1u << STATUS_ROW)
-#define ROWS(top, n) (((1u << ((top) + (n))) - 1) & ~((1u << (top)) - 1))
 
 static screen_t screen = {.lines = SCREEN_LINES};
 static video_guest_t guest;
 static bool running; // the machine has started
-static video_mode_t shown_mode; // the mode the machine's picture was made for
 
 // ---- the status line
 
@@ -76,12 +74,9 @@ static uint64_t clock_us(void) {
 	return time_us_64();
 }
 
-// The machine's picture for the video mode in use (again after set-up
-// changes the mode, which takes it off the screen).
-static void show_machine(void) {
-	shown_mode = video_mode();
-	guest = (video_guest_t){.line = gfx_cells_line,
-		.ctx = demobox_video(video_width(), video_height(), text_row_height())};
+// The machine's picture for the output (shell_config_t's picture).
+static void show_machine(unsigned w, unsigned h) {
+	guest = (video_guest_t){.line = gfx_cells_line, .ctx = demobox_video(w, h, text_row_height())};
 	video_set_text_rows(ROWS_STATUS);
 	video_set_guest(&guest);
 	status_at = 0;
@@ -90,16 +85,7 @@ static void show_machine(void) {
 static void machine_start(void) {
 	demobox_start(clock_us);
 	audio_attach_speaker(demobox_speaker());
-	show_machine();
 	running = true;
-}
-
-static void machine_cover(unsigned top, unsigned rows) {
-	video_set_text_rows(ROWS_STATUS | ROWS(top, rows));
-}
-
-static void machine_uncover(void) {
-	video_set_text_rows(ROWS_STATUS);
 }
 
 static shell_config_t shell = {
@@ -109,20 +95,16 @@ static shell_config_t shell = {
 	.countdown = "The machine starts in %u s.",
 	.guest_key = demobox_key,
 	.guest_start = machine_start,
-	.cover = machine_cover,
-	.uncover = machine_uncover,
+	.picture = show_machine,
 	.machine = &demobox_machine,
 	.bios = &demobox_bios,
 };
 
 static system_start_t start;
 
-// Set-up changed something: a new video mode took the picture off.
+// Set-up changed something.
 static void setup_changed(void) {
 	status_at = 0;
-	if (running && video_mode() != shown_mode) {
-		show_machine();
-	}
 }
 
 // Its settings are the store's platform sections, every firmware's (bd

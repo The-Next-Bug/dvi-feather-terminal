@@ -44,7 +44,7 @@ add_library(dvt_mac STATIC EXCLUDE_FROM_ALL
   mac_v8.c
 )
 target_include_directories(dvt_mac PUBLIC ${CMAKE_CURRENT_LIST_DIR})
-target_link_libraries(dvt_mac PUBLIC dvt_common dvt_input dvt_musashi dvt_runner)
+target_link_libraries(dvt_mac PUBLIC dvt_common dvt_input dvt_musashi dvt_runner PRIVATE dvt_sound)
 dvt_compile_options(dvt_mac)
 option(MAC_TRACE "The Macintosh prints Egret's packets and SCSI's commands" OFF)
 target_compile_definitions(dvt_mac PRIVATE MAC_TRACE=$<BOOL:${MAC_TRACE}>)

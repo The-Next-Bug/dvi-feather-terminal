@@ -26,9 +26,10 @@ picosim.
 | The Model 4's second-generation ROM, XDROM, XROM and the XDROM Diagnostic (`src/trs80/roms`, installed with its disks; their reference data in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the code is Tandy's and Microsoft's and, XDROM, XROM and the Diagnostic, Frank Durda's (M.A.D. Software); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
 | Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices and VGA from TinyEMU and QEMU, MIT (Fabrice Bellard, and Vassili Karpov for the DMA controller, in each file) |
-| Musashi (the 68000 and 68020 of the Macintosh in development, `lib/musashi`, vendored; in no release yet) | MIT (Karl Stenerud, `lib/musashi/LICENSE`) |
-| MAME's Macintosh LC, a reference for `src/mac` (R. Belmont, Olivier Galibert and others; in no release yet) | BSD-3-Clause |
-| Snow, a reference for LocalTalk in `src/mac/mac_scc.c` (Thomas W.; in no release yet) | MIT |
+| Musashi (the Macintosh's 68020, `lib/musashi`, vendored) | MIT (Karl Stenerud, `lib/musashi/LICENSE`) |
+| MAME's Macintosh LC, a reference for `src/mac` (R. Belmont, Olivier Galibert and others) | BSD-3-Clause |
+| Snow, a reference for LocalTalk in `src/mac/mac_scc.c` (Thomas W.) | MIT |
+| The Macintosh LC's ROM and System software | Apple's: not in the repository or the release, the user provides them |
 | emu8950 (a reference for letni-pc's FM chip, `src/sound/opl2.c`, our own code) | MIT (Mitsutaka Okazaki) |
 | moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
 | test386.asm (a host test of letni-pc's CPU: `lib/test386`, a submodule; not in the firmware) | GPL-3.0 (Marco Bortolin, Jeff Parsons) |
@@ -48,8 +49,8 @@ picosim.
 
 `THIRD-PARTY.md` in the release ZIPs lists every third-party component in
 the firmware with its license, and `licenses/` holds the texts: the
-terminal's ZIP all of them, the TRS-80's those of what `trs80.uf2` holds,
-with the ROMs' notes as `licenses/TRS-80-ROMs.txt`,
+terminal's ZIP all of them, each other machine's those of what its firmware
+holds; the TRS-80's also has the ROMs' notes, as `licenses/TRS-80-ROMs.txt`,
 `licenses/TRS-80-ROM-set.txt` and `licenses/TRS-80-Diagnostic.txt`.
 
 ## Vintage software, and how to have something removed
@@ -62,7 +63,7 @@ and wish to see removed, please reach out to us to get it removed:
 
 ## The WiFi modem's firmware
 
-The release ZIP's `modem/` holds a second program, the
+The terminal's release ZIP's `modem/` holds a second program, the
 [WiFi modem](../terminal/wifi-modem.md)'s firmware: our build of Zimodem
 (`lib/zimodem`, `scripts/build-zimodem.sh`; [our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) of
 [the original](https://github.com/bozimmerman/Zimodem)). It has its own licenses, in `modem/licenses/`,

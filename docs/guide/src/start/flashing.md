@@ -22,7 +22,9 @@ The same release has `dvi-trs80-<version>.zip`, the
 `<target>/FIRMWARE.UF2` flashed in the same ways, with `README.txt`, its
 licenses and checksums; its guide and source are the terminal's. So has it
 `dvi-letni-pc-<version>.zip`, [letni-pc](../pc/overview.md), a PC for the
-boards with PSRAM. The guide
+boards with PSRAM, and `dvi-mac-<version>.zip`, a
+[Macintosh LC](../mac/overview.md) for the same boards (without Apple's ROM,
+which you provide). The guide
 alone is `dvi-terminal-<version>-guide.zip`.
 
 ## Flashing over USB (BOOTSEL)

@@ -126,20 +126,31 @@ static void commit(void) {
 	++commits;
 	mounted_at_commit = anything_open();
 }
+// The output, and the guest's picture on it.
+static unsigned out_w, out_h;
+static bool picture_shown, covered_with_picture;
+static unsigned pictures, picture_w, picture_h;
+static void output(unsigned *w, unsigned *h) {
+	*w = out_w;
+	*h = out_h;
+}
+static void picture_off(void) {
+	picture_shown = false;
+}
 static uint32_t lit_ms; // when the shell last kept the screen from blanking
 static void keep_lit(void) {
 	lit_ms = clock_ms;
 }
 static const shell_platform_t host = {
 	.now = now, .keyboards = count_keyboards, .stick = stick, .card_info = card_info, .card_pins = "GP4-7",
-	.hardware = hardware, .show = show, .busy = busy, .keep_lit = keep_lit, .restart = restart, .firmware = &running, .check = check, .stage = stage,
+	.hardware = hardware, .show = show, .output = output, .picture_off = picture_off, .busy = busy, .keep_lit = keep_lit, .restart = restart, .firmware = &running, .check = check, .stage = stage,
 	.commit = commit,
 };
 
 // ---- the guest ----
 
 static screen_t screen = {.lines = SCREEN_LINES};
-static unsigned starts, guest_keys, covered_top, covered_rows, uncovers, resets, cold_boots, closings;
+static unsigned starts, guest_keys, covers, covered_top, covered_rows, uncovers, resets, cold_boots, closings;
 static char a_at_start[DRIVES_NAME_MAX + 1]; // what was in A: when the guest started
 static shell_mode_t mode;
 
@@ -155,6 +166,15 @@ static void guest_start(void) {
 static void guest_cover(unsigned top, unsigned rows) {
 	covered_top = top;
 	covered_rows = rows;
+	++covers;
+	covered_with_picture |= picture_shown;
+}
+static void guest_picture(unsigned w, unsigned h) {
+	CHECK(starts && !picture_shown); // nothing drawn from what it changes
+	picture_shown = true;
+	picture_w = w;
+	picture_h = h;
+	++pictures;
 }
 static void guest_uncover(void) {
 	++uncovers;
@@ -269,6 +289,7 @@ static void logo_end(void) {
 	logo_on = false;
 }
 static bool with_logo; // start's
+static bool with_picture; // start's
 
 static void start(const shell_machine_t *m) {
 	static shell_config_t config;
@@ -277,6 +298,7 @@ static void start(const shell_machine_t *m) {
 		.starts_now = "Any other key starts it now.", .countdown = "It starts in %u s.", .box_bg = 4,
 		.guest_key = guest_key, .guest_start = guest_start, .cover = guest_cover, .uncover = guest_uncover,
 		.machine = m, .page = page, .bios = current_setup, .bios_closed = bios_closed,
+		.picture = with_picture ? guest_picture : NULL,
 		.logo = with_logo ? logo_show : NULL, .logo_end = with_logo ? logo_end : NULL,
 	};
 	clock_ms = 1000;
@@ -284,6 +306,10 @@ static void start(const shell_machine_t *m) {
 	shows = busy_calls = restarts = commits = 0;
 	values = (settings_test_t){0};
 	applies = bios_closes = 0;
+	out_w = 800;
+	out_h = 600;
+	picture_shown = covered_with_picture = false;
+	pictures = covers = 0;
 	starts = guest_keys = covered_top = covered_rows = uncovers = resets = cold_boots = closings = 0;
 	screen_init(&screen, 80, 7, 0);
 	shell_init(&config, &host);
@@ -963,8 +989,69 @@ static void test_machine_roms(void) {
 	CHECK(!mounted_at_restart);
 }
 
+// The guest's picture (bd wxr): made when it starts, off under set-up, and
+// made again for the output there is when set-up closes.
+static void test_picture(void) {
+	make_card(true);
+	card_in = true;
+	with_picture = true;
+	start(&machine);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(pictures, 1);
+	CHECK(picture_shown && picture_w == 800 && picture_h == 600);
+
+	hold_escape();
+	CHECK_EQ(mode, SHELL_BIOS);
+	CHECK(!picture_shown && covers == 1);
+	out_w = 640; // the Display tab's doing
+	out_h = 480;
+	mode = shell_poll();
+	CHECK(!picture_shown);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(pictures, 2);
+	CHECK(picture_shown && picture_w == 640 && picture_h == 480);
+
+	// Closed with nothing changed, and by the machine's reset.
+	hold_escape();
+	key(ESC);
+	CHECK(picture_shown && pictures == 3);
+	hold_escape();
+	setup_row(2);
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK_EQ(resets, 1);
+	CHECK(picture_shown && pictures == 4 && covers == 3 && uncovers == 3);
+
+	// A ROM gone at a cold boot: its screen, and set-up from there, are one
+	// cover.
+	make_roms();
+	put("/PC/BIOS.ROM", bios[0], sizeof bios[0]);
+	put("/PC/VIDEO.ROM", video_rom, sizeof video_rom);
+	start(&rom_machine);
+	key(RETURN);
+	CHECK_EQ(mode, SHELL_GUEST);
+	hold_escape();
+	CHECK_EQ(f_unlink("/PC/BIOS.ROM"), FR_OK);
+	setup_row(3);
+	CHECK_EQ(mode, SHELL_ROMS);
+	type("b");
+	CHECK_EQ(mode, SHELL_BIOS);
+	key(ESC);
+	CHECK_EQ(mode, SHELL_ROMS);
+	CHECK(!picture_shown && pictures == 1 && covers == 1 && uncovers == 0);
+	diskcard_unmount();
+	put("/PC/BIOS.ROM", bios[0], sizeof bios[0]);
+	type("c");
+	CHECK_EQ(mode, SHELL_GUEST);
+	CHECK(picture_shown && pictures == 2 && uncovers == 1 && cold_boots == 1);
+	CHECK(!covered_with_picture);
+	with_picture = false;
+}
+
 int main(void) {
 	RUN(test_plain_guest);
+	RUN(test_picture);
 	RUN(test_hot_keys);
 	RUN(test_page);
 	RUN(test_machine_card);

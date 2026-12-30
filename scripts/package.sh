@@ -25,8 +25,12 @@
 # for the boards with PSRAM, made the same way: letni-pc.uf2, letni-pc.bin,
 # docs/LETNI-PC.txt as README.txt. Without such a board there is none.
 #
+# The Macintosh LC (apps/mac, bd isx.10) likewise, dvi-mac-<version>.zip:
+# mac.uf2, mac.bin, docs/MAC.txt as README.txt. No ROM or system software of
+# Apple's is in it, or may be.
+#
 # Tagged builds (tags like v0.1.0) are named dvi-terminal-<tag>,
-# dvi-trs80-<tag> and dvi-letni-pc-<tag>; anything else has <git describe>.
+# dvi-trs80-<tag>, dvi-letni-pc-<tag> and dvi-mac-<tag>; anything else has <git describe>.
 #
 # Environment overrides:
 #   BUILD_DIR   build output root from build.sh (default: build)
@@ -67,16 +71,17 @@ done
 
 rev="$(info "${infos[0]}" git_describe)"
 sha="$(info "${infos[0]}" git_sha)"
-pc_infos=()
+psram_infos=()
 for f in "${infos[@]}"; do
   [[ "$(info "$f" git_sha)" == "$sha" ]] || { echo "error: $f is from another commit" >&2; exit 1; }
   # The terminal, the TRS-80 and, where the board has the PSRAM it needs,
-  # letni-pc are packaged (bd c0e.1.7, k3o.11.2, adn.8); a build of other
+  # letni-pc and the Macintosh are packaged (bd c0e.1.7, k3o.11.2, adn.8,
+  # isx.10; both need the same boards); a build of other
   # programs alone (PROGRAMS=...) would leave older ones there.
   needed="dvi_terminal trs80"
   if [[ "$(info "$f" skipped)" != *"letni-pc("* ]]; then
-    needed+=" letni-pc"
-    pc_infos+=("$f")
+    needed+=" letni-pc mac"
+    psram_infos+=("$f")
   fi
   for program in $needed; do
     [[ " $(info "$f" programs) " == *" $program "* ]] || {
@@ -125,6 +130,9 @@ license docs/licenses/QEMU-DMA-MIT.txt QEMU-DMA-MIT.txt
 license docs/licenses/emu8950-MIT.txt emu8950-MIT.txt
 license lib/vgatest/COPYING VGATEST-GPL-3.0.txt
 license lib/cga_comp/LICENSE CGA_COMP-MIT.txt
+license lib/musashi/LICENSE Musashi-MIT.txt
+license docs/licenses/MAME-maclc-BSD-3-Clause.txt MAME-maclc-BSD-3-Clause.txt
+license docs/licenses/Snow-MIT.txt Snow-MIT.txt
 license lib/seabios/COPYING.LESSER SeaBIOS-LGPL-3.0.txt
 license lib/seabios/COPYING SeaBIOS-GPL-3.0.txt
 
@@ -206,9 +214,10 @@ for f in "${infos[@]}"; do
 done
 cp LICENSE docs/THIRD-PARTY.md "$stage/CHANGES.md" "$tstage/"
 cp docs/TRS80.txt "$tstage/README.txt"
-# What trs80.uf2 holds (docs/THIRD-PARTY.md): no CP/M disks, no AY-3-8910.
+# What trs80.uf2 holds (docs/THIRD-PARTY.md): no CP/M disks. The AY-3-8910 is in
+# every firmware (set-up's chime for the sound chip's level).
 for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt z80pack-MIT.txt FatFs-BSD-1-Clause.txt \
-    Terminus-OFL-1.1.txt xtrs.txt Misosys.txt GPL-2.0.txt; do
+    Terminus-OFL-1.1.txt xtrs.txt Misosys.txt GPL-2.0.txt MAME-ay8910-BSD-3-Clause.txt Ayumi-MIT.txt; do
   cp "$stage/licenses/$l" "$tstage/licenses/"
 done
 cp lib/trs80-roms/UPSTREAM.md "$tstage/licenses/TRS-80-ROMs.txt"
@@ -219,12 +228,12 @@ cp src/trs80/roms/reference/NOTICE.txt "$tstage/licenses/TRS-80-ROM-set.txt"
 
 # letni-pc's ZIP (bd adn.8), as the TRS-80's.
 pc=
-if ((${#pc_infos[@]})); then
+if ((${#psram_infos[@]})); then
   pc="dvi-letni-pc-$rev"
   pstage="$DIST_DIR/$pc"
   rm -rf "$pstage"
   mkdir -p "$pstage/licenses"
-  for f in "${pc_infos[@]}"; do
+  for f in "${psram_infos[@]}"; do
     dir="$(dirname "$f")"
     target="$(info "$f" target)"
     mkdir -p "$pstage/$target"
@@ -237,7 +246,7 @@ if ((${#pc_infos[@]})); then
   # What letni-pc.uf2 holds: no Z80, no CP/M or TRS-80 disks.
   for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt FatFs-BSD-1-Clause.txt \
       Terminus-OFL-1.1.txt Tiny386-BSD-3-Clause.txt Bellard-MIT.txt QEMU-DMA-MIT.txt emu8950-MIT.txt SeaBIOS-LGPL-3.0.txt SeaBIOS-GPL-3.0.txt \
-      GPL-2.0.txt VGATEST-GPL-3.0.txt CGA_COMP-MIT.txt; do
+      GPL-2.0.txt VGATEST-GPL-3.0.txt CGA_COMP-MIT.txt MAME-ay8910-BSD-3-Clause.txt Ayumi-MIT.txt; do
     cp "$stage/licenses/$l" "$pstage/licenses/"
   done
   # The built-in disk DOSTEST has FreeDOS's kernel (with SYS), shell, FORMAT
@@ -250,10 +259,38 @@ if ((${#pc_infos[@]})); then
   (cd "$pstage" && sha256sum -- */FIRMWARE.UF2 */letni-pc.bin > SHA256SUMS)
   (cd "$DIST_DIR" && rm -f "$pc.zip" && python3 -m zipfile -c "$pc.zip" "$pc")
 else
-  echo "warning: no board with PSRAM among the builds: no letni-pc ZIP" >&2
+  echo "warning: no board with PSRAM among the builds: no letni-pc or mac ZIP" >&2
+fi
+
+# The Macintosh's ZIP (bd isx.10), as letni-pc's.
+mac=
+if ((${#psram_infos[@]})); then
+  mac="dvi-mac-$rev"
+  mstage="$DIST_DIR/$mac"
+  rm -rf "$mstage"
+  mkdir -p "$mstage/licenses"
+  for f in "${psram_infos[@]}"; do
+    dir="$(dirname "$f")"
+    target="$(info "$f" target)"
+    mkdir -p "$mstage/$target"
+    cp "$dir/mac.uf2" "$mstage/$target/FIRMWARE.UF2"
+    cp "$dir/mac.bin" "$mstage/$target/mac.bin"
+    cp "$f" "$mstage/$target/build-info.txt"
+  done
+  cp LICENSE docs/THIRD-PARTY.md "$stage/CHANGES.md" "$mstage/"
+  cp docs/MAC.txt "$mstage/README.txt"
+  # What mac.uf2 holds, and its references: no disks, nothing of Apple's.
+  for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt FatFs-BSD-1-Clause.txt \
+      Terminus-OFL-1.1.txt Musashi-MIT.txt MAME-maclc-BSD-3-Clause.txt Snow-MIT.txt \
+      MAME-ay8910-BSD-3-Clause.txt Ayumi-MIT.txt; do
+    cp "$stage/licenses/$l" "$mstage/licenses/"
+  done
+  (cd "$mstage" && sha256sum -- */FIRMWARE.UF2 */mac.bin > SHA256SUMS)
+  (cd "$DIST_DIR" && rm -f "$mac.zip" && python3 -m zipfile -c "$mac.zip" "$mac")
 fi
 
 echo "$DIST_DIR/$release.zip"
 echo "$DIST_DIR/$trs80.zip"
 [[ -z "$pc" ]] || echo "$DIST_DIR/$pc.zip"
+[[ -z "$mac" ]] || echo "$DIST_DIR/$mac.zip"
 echo "$DIST_DIR/$guide.zip"

@@ -465,16 +465,15 @@ static void on_key(void *ctx, const key_event_t *ev) {
 }
 
 static void pages_start(void) {
+}
+
+// The page placed for the output, as the shell asks (shell_config_t's
+// picture); page_show takes the size from the video driver, as M does.
+static void pages_picture(unsigned w, unsigned h) {
+	(void)w;
+	(void)h;
 	status_at = 0;
 	page_show(page);
-}
-
-static void pages_cover(unsigned top, unsigned rows) {
-	video_set_text_rows(ROWS_STATUS | ROWS(top, rows));
-}
-
-static void pages_uncover(void) {
-	video_set_text_rows(page_text_rows());
 }
 
 // ---- set-up (bd o62.11): the platform's widgets, nothing of its own
@@ -494,15 +493,10 @@ static const bios_config_t gfxtest_bios = {
 	.machine = MACHINE_TAG_GFXTEST,
 };
 
-static bool setup_changed_mode; // set-up's Display showed another mode: the page placed again after it
-
 // Set-up changed the display (bios_board.h's changed): the palette is shown
-// already; a new mode is the one kept, its page placed once set-up closes.
+// already; a new mode is the one kept.
 static void setup_changed(void) {
-	if (video_mode() != mode_kept) {
-		mode_kept = video_mode();
-		setup_changed_mode = true;
-	}
+	mode_kept = video_mode();
 }
 
 static shell_config_t shell = {
@@ -512,8 +506,7 @@ static shell_config_t shell = {
 	.countdown = "The test pages start in %u s.",
 	.guest_key = on_key,
 	.guest_start = pages_start,
-	.cover = pages_cover,
-	.uncover = pages_uncover,
+	.picture = pages_picture,
 	.bios = &gfxtest_bios,
 };
 
@@ -562,10 +555,6 @@ int main(void) {
 			status_at = 0; // a hang report was over the status line
 		}
 		shell_mode_t mode = shell_poll();
-		if (mode == SHELL_GUEST && setup_changed_mode) {
-			setup_changed_mode = false;
-			page_requested = (int)page; // placed for the new size
-		}
 		if (mode == SHELL_GUEST) {
 			mode_service(to_ms_since_boot(get_absolute_time()));
 		}

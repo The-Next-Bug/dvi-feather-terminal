@@ -178,7 +178,7 @@ under `#if DVT_TESTING`, in its header too; only the test build defines
 
 ### The Macintosh
 
-The Macintosh LC in development (`src/mac`) is tested without Apple's ROM,
+The [Macintosh LC](../mac/overview.md) (`src/mac`) is tested without Apple's ROM,
 which is not ours to publish. `mac_rom` also starts the real one, and is
 skipped unless it is there: `roms/mac/MACLC.ROM`, 512 KB, CRC-32 `71681726`
 (git ignores `roms/`). It is the LC's `350EACF0` of the
@@ -195,8 +195,8 @@ build/test/mac_run roms/mac/MACLC.ROM disk 3 System-7.5.3.iso blank 0 80 \
 
 `disk ID FILE` and `blank ID MB` give it disks, `ram MB` and `small` (the
 512x384 monitor) change it, `free MIPS` runs it as a board does; then `run
-SECONDS`, `to X Y`, `click`, `double`, `down`, `up`, `type TEXT`, `command KEY`
-and `shot FILE.ppm`. Disk images are only read; `save ID FILE` writes a new
+SECONDS`, `to X Y`, `click`, `double`, `down`, `up`, `type TEXT`, `command KEY`,
+`shot FILE.ppm` and `wav FILE.wav`, which records the sound from there on. Disk images are only read; `save ID FILE` writes a new
 file with what the Mac has changed. A build with `-DMAC_TRACE=ON` prints
 Egret's packets and the SCSI commands.
 
