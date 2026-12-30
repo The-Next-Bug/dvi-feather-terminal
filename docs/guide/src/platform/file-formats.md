@@ -23,7 +23,7 @@ The [WiFi modem](../terminal/wifi-modem.md)'s firmware with what it is
 for, so that the terminal can refuse a wrong file before it erases
 anything ([Updating the module's firmware](../terminal/wifi-modem.md#updating-the-modules-firmware)).
 `scripts/build-zimodem.sh` writes it with `src/modem/zmi_gen.py`, and the
-release ZIP has it in `modem/` (the ESP-12F's) and `modem/xhc3f/` (the
+terminal's release ZIP has it in `modem/` (the ESP-12F's) and `modem/xhc3f/` (the
 XH-C3F's); `src/modem/zmi.c` reads it. Little-endian:
 
 | Offset | Size | Field |

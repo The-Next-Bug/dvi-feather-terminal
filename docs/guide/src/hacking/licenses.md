@@ -62,7 +62,7 @@ and wish to see removed, please reach out to us to get it removed:
 
 ## The WiFi modem's firmware
 
-The release ZIP's `modem/` holds a second program, the
+The terminal's release ZIP's `modem/` holds a second program, the
 [WiFi modem](../terminal/wifi-modem.md)'s firmware: our build of Zimodem
 (`lib/zimodem`, `scripts/build-zimodem.sh`; [our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) of
 [the original](https://github.com/bozimmerman/Zimodem)). It has its own licenses, in `modem/licenses/`,

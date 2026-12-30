@@ -239,7 +239,7 @@ Used on the build host only; nothing of them is in the firmware.
 
 ## WiFi modem firmware
 
-`modem/zimodem.bin` in the release ZIP is a separate program: the firmware
+`modem/zimodem.bin` in the terminal's release ZIP is a separate program: the firmware
 for the ESP8266 WiFi modem a board can have on its serial port, not part of
 the terminal's firmware. It is our build of Zimodem (`lib/zimodem`), made
 by `scripts/build-zimodem.sh` with the ESP8266 Arduino core:
