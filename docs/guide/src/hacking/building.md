@@ -547,7 +547,8 @@ speed, and longer with a slow card).
 
 The modem port is the board's serial line, as set-up's Line tab has it: a plain
 serial port at the rate the Mac's program sets, or the Frankless's WiFi modem,
-where the rate stays the modem's own. A terminal program such as ZTerm dials
+where the line to the modem stays at 921600 baud whatever the program sets (what
+comes in still reaches the Mac at the program's rate). A terminal program such as ZTerm dials
 with Hayes commands (`ATDT host:port`) and hangs up with DTR. The printer port
 has nothing on it, so leave AppleTalk off.
 
@@ -556,18 +557,19 @@ has nothing on it, so leave AppleTalk off.
 MacTCP, which System 7.5.3's Easy Install puts in, and MacPPP, from that CD,
 put the Mac on the network through the WiFi modem's
 [PPP](../platform/wifi-modem.md#a-computers-own-tcpip-ppp-and-slip). The modem
-needs a Zimodem that has it working: see there. (Tried in the host simulation
-with the modem's own PPP code, not yet with a module.)
+needs a Zimodem that has it working: see there. (Runs on a Frankless with the
+XH-C3F.)
 
 1. Join the modem to the WiFi network (set-up's Line tab).
 2. On the 7.5.3 CD open `CD Extras`, then `MacPPP`. Drag `Config PPP` and `PPP`
    onto the System Folder, let the Mac put them where they belong, and restart.
-3. Control panel **MacTCP**: click **PPP**, then **More**. Leave Obtain Address
-   at **Server**. Under Domain Name Server Information put `.` as the domain and
+3. In the Chooser (Apple menu) make AppleTalk **Inactive**.
+4. Control panel **MacTCP**: click **PPP**, then **More**. Leave Obtain Address
+   at **Server**, so that the modem gives the Mac its address. Under Domain Name Server Information put `.` as the domain and
    your router's address (or another name server's), and click its Default.
-4. Control panel **Config PPP**: Port Name is **Modem Port**. In **Config** set
+5. Control panel **Config PPP**: Port Name is **Modem Port**. In **Config** set
    Port Speed to 57600 and Phone num to `5517546`; the rest stays as it is.
-5. **Open** connects, and so does any program that uses MacTCP. **Close** hangs
+6. **Open** connects, and so does any program that uses MacTCP. **Close** hangs
    up.
 
 The port has one user at a time: quit ZTerm first. MacPPP's "not a reliable

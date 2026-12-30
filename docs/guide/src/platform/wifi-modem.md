@@ -116,9 +116,6 @@ The Macintosh's settings are under
 
 ### The XH-C3F (ESP32-C3)
 
-**Not yet tested on hardware**: the build compiles and is packaged, and
-the terminal can write it, but no XH-C3F has run it yet.
-
 The frankless-wifi carrier also takes a Sparkleiot XH-C3F, an ESP32-C3 in
 the ESP-12F's footprint, and the release ZIP has a Zimodem build for it in
 `modem/xhc3f/` (`ZIMODEM.ZMI` for the terminal, `zimodem-xhc3f.bin` for
