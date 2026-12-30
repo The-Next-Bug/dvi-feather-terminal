@@ -883,6 +883,146 @@ static void test_free_running(void) {
 	CHECK(mac_instructions() > 2900000 && mac_instructions() < 3100000);
 }
 
+// ---- LocalTalk on the printer port
+
+static uint8_t lt_in[4][MAC_LLAP_MAX], lt_out[MAC_LLAP_MAX];
+static unsigned lt_in_n[4], lt_in_at, lt_in_count, lt_out_n, lt_sent_count;
+
+static void lt_link_send(const uint8_t *frame, unsigned n) {
+	memcpy(lt_out, frame, n);
+	lt_out_n = n;
+	++lt_sent_count;
+}
+
+static unsigned lt_link_get(uint8_t *frame) {
+	if (lt_in_at == lt_in_count) {
+		return 0;
+	}
+	memcpy(frame, lt_in[lt_in_at], lt_in_n[lt_in_at]);
+	return lt_in_n[lt_in_at++];
+}
+
+static void lt_arrives(const uint8_t *frame, unsigned n) {
+	memcpy(lt_in[lt_in_count], frame, n);
+	lt_in_n[lt_in_count++] = n;
+}
+
+static void sccb(unsigned reg, uint8_t v) {
+	mac_scc_write(false, false, (uint8_t)reg);
+	mac_scc_write(false, false, v);
+}
+
+// A frame as Apple's driver sends it, to when it listens again.
+static void driver_sends(const uint8_t *frame, unsigned n) {
+	sccb(5, 0x6b);
+	sccb(3, 0xd0);
+	mac_scc_write(false, false, 0x80);
+	for (unsigned i = 0; i < n; ++i) {
+		CHECK(scc_status(false, 0) & 4u);
+		mac_scc_write(true, false, frame[i]);
+	}
+	mac_scc_write(false, false, 0xc0);
+	unsigned looks = 0;
+	while (!(scc_status(false, 0) & 0x40u) && looks < 10) {
+		++looks;
+	}
+	CHECK(looks && looks < 10); // its end shows, but not at once
+	sccb(5, 0x60);
+	sccb(3, 0xc0);
+	mac_scc_read(true, false);
+	mac_scc_write(false, false, 0x30);
+	sccb(3, 0xdd);
+}
+
+// What the driver reads of a frame, 0: nothing came.
+static unsigned driver_reads(uint8_t *frame) {
+	unsigned n = 0;
+	while (scc_status(false, 0) & 1u && n < MAC_LLAP_MAX + 2) {
+		const bool last = scc_status(false, 1) & 0x80u;
+		frame[n++] = mac_scc_read(true, false);
+		if (last) {
+			CHECK(n > 2);
+			CHECK(!(scc_status(false, 0) & 1u));
+			mac_scc_write(false, false, 0x30);
+			return n - 2; // its check bytes
+		}
+	}
+	CHECK_EQ(n, 0);
+	return 0;
+}
+
+static void test_localtalk(void) {
+	static const mac_localtalk_t link = {lt_link_send, lt_link_get};
+	mac_host_defaults();
+	mac_host.localtalk = &link;
+	lt_in_at = lt_in_count = lt_out_n = lt_sent_count = 0;
+	boot(spin, 3);
+	handler(4, 0x1100, 0);
+	sccb(9, 0x40);
+	sccb(4, 0x20); // SDLC
+	sccb(6, 5);
+	sccb(3, 0xdd); // on, frames to node 5 or all
+	sccb(1, 0x09); // an interrupt at the first byte
+	sccb(9, 0x0a);
+	uint8_t got[MAC_LLAP_MAX + 2];
+
+	// Is 5 taken? Asked over and over: passed on once in a while.
+	static const uint8_t enq[3] = {5, 5, 0x81};
+	driver_sends(enq, 3);
+	driver_sends(enq, 3);
+	CHECK_EQ(lt_sent_count, 1);
+	CHECK(lt_out_n == 3 && memcmp(lt_out, enq, 3) == 0);
+	CHECK_EQ(driver_reads(got), 0);
+	// Its owner answers late: the next time there is an answer at once.
+	static const uint8_t ack[3] = {5, 5, 0x82};
+	lt_arrives(ack, 3);
+	mac_host_run(5);
+	CHECK_EQ(driver_reads(got), 0);
+	driver_sends(enq, 3);
+	CHECK_EQ(driver_reads(got), 3);
+	CHECK(memcmp(got, ack, 3) == 0);
+	CHECK_EQ(lt_sent_count, 1);
+
+	// Data to a node: its RTS gets a CTS here. To all: none.
+	sccb(6, 6);
+	static const uint8_t rts[3] = {9, 6, 0x84}, cts[3] = {6, 9, 0x85}, rts_all[3] = {0xff, 6, 0x84};
+	driver_sends(rts, 3);
+	CHECK_EQ(driver_reads(got), 3);
+	CHECK(memcmp(got, cts, 3) == 0);
+	uint8_t frame[MAC_LLAP_MAX] = {9, 6, 1};
+	for (unsigned i = 3; i < sizeof frame; ++i) {
+		frame[i] = (uint8_t)(i * 7u);
+	}
+	driver_sends(frame, sizeof frame);
+	CHECK_EQ(lt_sent_count, 2);
+	CHECK(lt_out_n == sizeof frame && memcmp(lt_out, frame, sizeof frame) == 0);
+	mac_host_run(5);
+	driver_sends(rts_all, 3);
+	CHECK_EQ(driver_reads(got), 0);
+	CHECK_EQ(lt_sent_count, 2);
+
+	// Frames come: another node's is not ours, one a time, with its interrupt.
+	lt_arrives(frame, 20);
+	frame[0] = 6;
+	lt_arrives(frame, sizeof frame);
+	frame[0] = 0xff;
+	lt_arrives(frame, 30);
+	mac_host_run(5);
+	CHECK_EQ(scc_status(true, 3), 0x04);
+	CHECK_EQ(scc_status(false, 2) & 0x0e, 0x04); // B's byte
+	// The driver is off for a moment before it has read any: it comes again.
+	sccb(3, 0xc0);
+	CHECK(!(scc_status(false, 0) & 1u));
+	sccb(3, 0xdd);
+	CHECK_EQ(driver_reads(got), sizeof frame);
+	CHECK(got[0] == 6 && memcmp(got + 1, frame + 1, sizeof frame - 1) == 0);
+	CHECK_EQ(scc_status(true, 3), 0);
+	mac_host_run(5);
+	CHECK_EQ(driver_reads(got), 30);
+	CHECK_EQ(got[0], 0xff);
+	mac_host.localtalk = NULL;
+}
+
 int main(void) {
 	RUN(test_overlay);
 	RUN(test_ram_config);
@@ -901,6 +1041,7 @@ int main(void) {
 	RUN(test_floppy_mfm);
 	RUN(test_floppy_eject);
 	RUN(test_serial);
+	RUN(test_localtalk);
 	RUN(test_sound);
 	RUN(test_free_running);
 	return tests_done();

@@ -124,6 +124,11 @@ Moved from `CLAUDE.md`, which says when to read this.
   The modem port (`mac_scc.c`, `mac_serial_t`) is by bytes too: the line's flow
   control paces what is sent; what comes is taken at the rate the program set, as
   the managed modem's 921600 left the Mac time for nothing but its interrupts; `apps/mac/line_glue.c` puts it on the UART
-  or the WiFi modem. Port B (LocalTalk) has nothing on it.
+  or the WiFi modem.
+  The printer port is LocalTalk by whole LLAP frames (`mac_localtalk_t`, bd isx.19):
+  `mac_scc.c` gives the CTS and repeated ENQs' ACKs itself, as a network is too slow
+  for them; `src/modem/ltlink.c` carries the frames to Zimodem's `AT+LOCALTALK`
+  (LToUDP). The Line tab's Use gives the line to one port or the other
+  (`MACLC_USE_*`, `maclc_appletalk`).
   The parameter RAM is `/MAC/PRAM.BIN`, not the settings store. Apple's ROM is
   never in git, CI or a release.

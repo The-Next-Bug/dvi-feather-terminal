@@ -114,6 +114,19 @@ network never reached the computer with an ESP-12F.
 The Macintosh's settings are under
 [TCP/IP on the Mac](../hacking/building.md#tcpip-on-the-mac).
 
+### AppleTalk: LocalTalk over WiFi
+
+`AT+LOCALTALK` puts the modem on a LocalTalk network that goes over WiFi as
+LToUDP: each frame is a UDP multicast to 239.192.76.84, port 1954, after four
+bytes that tell its sender. On the serial line each frame (to, from, type and
+data, without its check bytes) is a SLIP frame. The answer is `ERROR` without a
+WiFi network. The mode ends with a frame of the one byte 0, at a reset of the
+modem, or when the computer drops DTR if `ATS63=2` was given before.
+
+The Macintosh does all that by itself:
+[AppleTalk over WiFi](../hacking/building.md#appletalk-over-wifi). It needs the
+Zimodem of 2026-12-30 or later.
+
 ### The XH-C3F (ESP32-C3)
 
 The frankless-wifi carrier also takes a Sparkleiot XH-C3F, an ESP32-C3 in

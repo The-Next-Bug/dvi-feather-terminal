@@ -88,9 +88,10 @@ static void draw_status(uint32_t now) {
 	status_last = now;
 	status_instructions = n;
 	char text[COLS + 1];
-	snprintf(text, sizeof text, " %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u", kips / 1000,
+	const char *line = line_glue_status();
+	snprintf(text, sizeof text, " %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u%s%s", kips / 1000,
 		kips % 1000 / 10, mac_halted() ? " (halted)" : "", (unsigned long)(maclc_ram_size() >> 10), pct,
-		late_lines(&st), stackwatch_used(), stackwatch_size());
+		late_lines(&st), stackwatch_used(), stackwatch_size(), line ? "  " : "", line ? line : "");
 	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
 }
@@ -115,6 +116,7 @@ static void show_machine(void) {
 }
 
 static void machine_start(void) {
+	line_glue_apply(); // the settings are all there now
 	maclc_start(clock_us, rtc_now);
 	show_machine();
 	running = true;
@@ -217,6 +219,7 @@ int main(void) {
 	system_show_palette(&start.settings);
 	line_glue_init(&start.settings);
 	maclc_serial(&line_glue_port);
+	maclc_localtalk(&line_glue_localtalk);
 
 	if (!extram_size()) { // for system_need_psram
 		static screen_line_t spare[SCREEN_ROWS];

@@ -137,6 +137,14 @@ void maclc_serial(const mac_serial_t *serial) {
 	config.serial = serial;
 }
 
+void maclc_localtalk(const mac_localtalk_t *localtalk) {
+	config.localtalk = localtalk;
+}
+
+bool maclc_appletalk(void) {
+	return bios_serial.mode == SETTINGS_LINE_MODEM && bios_serial.use == MACLC_USE_PRINTER;
+}
+
 uint32_t maclc_ram_size(void) {
 	return config.ram_size;
 }
@@ -453,10 +461,11 @@ static const bios_widget_t machine_widget = {
 	.action = machine_action,
 };
 
-// The line's uses: a second, the printer port, is to come.
 static const line_use_t line_uses[] = {
-	{.name = "modem port", .needs = LINE_BYTES,
+	[MACLC_USE_MODEM] = {.name = "modem port", .needs = LINE_BYTES,
 		.sees = "The Mac's modem port, at the rate above until a program sets its own; a WiFi modem's rate stays."},
+	[MACLC_USE_PRINTER] = {.name = "printer port", .needs = LINE_DIAL,
+		.sees = "AppleTalk on the Mac's printer port, over the modem's WiFi (LToUDP). Nothing on the modem port."},
 };
 static const bios_line_uses_t line = {.uses = line_uses, .n = COUNT(line_uses), .key = MACLC_KEY_LINE_USE};
 

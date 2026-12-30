@@ -47,6 +47,15 @@ typedef struct {
 	void (*line)(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits); // as a program sets it
 } mac_serial_t;
 
+// LocalTalk on the printer port: whole LLAP frames (to, from, type, data),
+// without their check bytes. The RTS and CTS around each are the port's own: they
+// never leave it. From inside mac_run.
+#define MAC_LLAP_MAX 603
+typedef struct {
+	void (*send)(const uint8_t *frame, unsigned n);
+	unsigned (*get)(uint8_t *frame); // the next that came, at most MAC_LLAP_MAX bytes; 0: none
+} mac_localtalk_t;
+
 typedef struct {
 	uint8_t *ram;      // cleared by mac_init
 	uint32_t ram_size; // 2, 4, 6 or 10 MB
@@ -60,6 +69,7 @@ typedef struct {
 	const mac_disk_t *scsi[MAC_SCSI_IDS]; // NULL: no such target
 	const mac_disk_t *floppy; // 800, 1600 or 2880 blocks (400 KB, 800 KB, 1.4 MB); NULL or 0: no disk
 	const mac_serial_t *serial; // NULL: nothing plugged in
+	const mac_localtalk_t *localtalk; // the same
 } mac_config_t;
 
 // Power on. config stays in use.

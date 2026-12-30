@@ -550,7 +550,8 @@ serial port at the rate the Mac's program sets, or the Frankless's WiFi modem,
 where the line to the modem stays at 921600 baud whatever the program sets (what
 comes in still reaches the Mac at the program's rate). A terminal program such as ZTerm dials
 with Hayes commands (`ATDT host:port`) and hangs up with DTR. The printer port
-has nothing on it, so leave AppleTalk off.
+has nothing on it then, so leave AppleTalk off, or see
+[AppleTalk over WiFi](#appletalk-over-wifi).
 
 #### TCP/IP on the Mac
 
@@ -574,6 +575,32 @@ XH-C3F.)
 
 The port has one user at a time: quit ZTerm first. MacPPP's "not a reliable
 connection" means an older Zimodem on the modem.
+
+#### AppleTalk over WiFi
+
+The Mac's printer port can be a LocalTalk network that goes over WiFi, for file
+sharing with other Macs, emulators and, through a router, EtherTalk. It takes the
+line that the modem port has otherwise, so it is this or MacPPP.
+
+1. The modem needs a Zimodem with
+   [`AT+LOCALTALK`](../platform/wifi-modem.md#appletalk-localtalk-over-wifi).
+   Join it to the WiFi network (set-up's Line tab).
+2. On the Line tab set **Use** to **printer port**. The status line then says
+   `AppleTalk on` once the modem has it; `refused` means that the modem has no
+   WiFi network, or a Zimodem too old for this, `no modem` that nothing answers.
+   It tries again by itself.
+3. In the Chooser make AppleTalk **Active**. If it was active while the modem
+   still started, turn it off and on again, so that the Mac makes sure its node
+   number is free.
+4. **AppleShare** in the Chooser lists the file servers.
+
+A second Mac here, or an emulator that speaks LToUDP, such as Snow, is on
+the same network without more. For EtherTalk, which netatalk and later Macs speak,
+run a router such as [TashRouter](https://github.com/lampmerchant/tashrouter) on a
+computer on that network, with a LToUDP port and an EtherTalk port. The computer
+needs a cable to the network for that: WiFi often does not carry EtherTalk. WiFi access
+points that keep their clients apart, or hold back multicasts, stop LToUDP.
+(Tried with two simulated Macs so far, not on a board.)
 
 **Ctrl+Alt+F12** opens set-up while the Mac runs. The GUI (Windows) key is
 Command, Alt is Option. The parameter RAM is kept on the card in `PRAM.BIN`;

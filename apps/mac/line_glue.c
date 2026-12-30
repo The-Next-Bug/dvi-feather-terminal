@@ -4,6 +4,9 @@
 // its DCD and DTR (Hayes commands dial). While the modem starts or is flashed
 // the line is its own: the Mac gets nothing, and what it sends waits.
 //
+// Or, as the tab's Use has it, the printer port's LocalTalk through the modem
+// (ltlink.h, bd isx.19); the modem port has nothing on it then.
+//
 // Cold (in flash, ld/): from the main loop, at the line's rate at most, never on
 // core 1 or while the flash is written.
 
@@ -11,7 +14,11 @@
 
 #include <stdio.h>
 
+#include "pico/time.h"
+
 #include "diskcard.h"
+#include "ltlink.h"
+#include "maclc.h"
 #include "modem_lines.h"
 #include "serial.h"
 #include "system.h"
@@ -22,29 +29,31 @@ static const settings_t *settings;
 static settings_t applied; // the line's settings last put on the UART
 static bool dtr = true;    // as the Mac has it
 static bool dtr_shown = true;
+static bool talks;   // LocalTalk has the line
+static bool linked;  // and its link was started
 
 static bool line_get(uint8_t *c) {
-	return !wifimodem_owns_line && serial_read(c, 1) == 1;
+	return !talks && !wifimodem_owns_line && serial_read(c, 1) == 1;
 }
 
 static bool line_put(uint8_t c) {
-	return !wifimodem_owns_line && serial_tx_room() > 0 && serial_write(&c, 1) == 1;
+	return talks || (!wifimodem_owns_line && serial_tx_room() > 0 && serial_write(&c, 1) == 1);
 }
 
 static bool line_carrier(void) {
-	return !settings_wifi(settings) || wifimodem_carrier();
+	return !talks && (!settings_wifi(settings) || wifimodem_carrier());
 }
 
 static void line_dtr(bool on) {
 	dtr = on;
-	if (settings_wifi(settings) && !wifimodem_owns_line && dtr != dtr_shown) {
+	if (settings_wifi(settings) && !talks && !wifimodem_owns_line && dtr != dtr_shown) {
 		modem_set_dtr(dtr);
 		dtr_shown = dtr;
 	}
 }
 
 static void line_set(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits) {
-	if (settings_wifi(settings)) {
+	if (talks || settings_wifi(settings)) {
 		return; // the modem's own rate
 	}
 	if (baud && serial_baud_possible(baud)) {
@@ -59,6 +68,81 @@ const mac_serial_t line_glue_port = {
 	.dtr = line_dtr,
 	.line = line_set,
 };
+
+// ---- LocalTalk
+
+static uint32_t now(void) {
+	return to_ms_since_boot(get_absolute_time());
+}
+
+static size_t link_read(uint8_t *buf, size_t max) {
+	return serial_read(buf, max);
+}
+
+static void link_write(const uint8_t *data, size_t n) {
+	serial_write(data, n);
+}
+
+static void link_dtr(bool on) {
+	if (settings_wifi(settings)) {
+		modem_set_dtr(on);
+		dtr_shown = on;
+	}
+}
+
+static const ltlink_io_t link_io = {.read = link_read, .room = serial_tx_room, .write = link_write, .dtr = link_dtr};
+
+static void link_poll(void) {
+	if (wifimodem_owns_line) {
+		linked = false; // it is reset, or was
+		return;
+	}
+	if (talks && !linked) {
+		ltlink_start(&link_io, now());
+	} else if (!talks && linked) {
+		ltlink_stop();
+	}
+	linked = talks;
+	if (linked) {
+		ltlink_poll(now());
+	}
+}
+
+static void frame_send(const uint8_t *frame, unsigned n) {
+	if (linked && !wifimodem_owns_line) {
+		ltlink_send(frame, n);
+	}
+}
+
+// Each ms of the Mac's: between the main loop's passes too.
+static unsigned frame_get(uint8_t *frame) {
+	link_poll();
+	return linked ? (unsigned)ltlink_get(frame) : 0;
+}
+
+const mac_localtalk_t line_glue_localtalk = {.send = frame_send, .get = frame_get};
+
+// Short: some 20 columns are left for it.
+const char *line_glue_status(void) {
+	if (!talks) {
+		return NULL;
+	}
+	if (!linked) {
+		return "AppleTalk waits";
+	}
+	switch (ltlink_state()) {
+	case LTLINK_ON:
+		return "AppleTalk on";
+	case LTLINK_REFUSED:
+		return "AppleTalk refused";
+	case LTLINK_SILENT:
+		return "AppleTalk: no modem";
+	default:
+		return "AppleTalk starting";
+	}
+}
+
+// ---- the modem and the settings
 
 // ZIMODEM.ZMI for the modem's firmware: the card is the shell's, mounted while
 // the machine runs; else a USB stick.
@@ -90,12 +174,15 @@ void line_glue_apply(void) {
 		system_serial_apply(settings);
 		applied = *settings;
 	}
+	talks = maclc_appletalk();
 }
 
 void line_glue_poll(void) {
 	if (wifimodem_owns_line) {
 		wifimodem_poll();
-	} else {
+	}
+	link_poll();
+	if (!wifimodem_owns_line) {
 		line_dtr(dtr); // what the Mac did meanwhile
 	}
 }

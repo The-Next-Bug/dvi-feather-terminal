@@ -1,13 +1,22 @@
 // The serial chip, an 85C30: its port A, the Mac's modem port, asynchronous on
 // the platform's line (mac_serial_t, bd isx.7); port B, the printer's, with
-// nothing plugged in: what is sent there is gone at once. Local loopback on both
-// (the ROM's test).
+// LocalTalk on it (mac_localtalk_t, bd isx.19) or nothing: what is sent there is
+// gone at once. Local loopback on both (the ROM's test).
 //
-// By bytes, not bits. What is sent waits only for the line to have room. What
+// Port A goes by bytes, not bits. What is sent waits only for the line to have room. What
 // comes is taken from the line no faster than the rate the program has set,
 // though the line may have it sooner (the managed modem's is at 921600): with an
 // interrupt a byte, more than that leaves the Mac no time for anything else, not
 // even the mouse. The line's own flow control holds the rest back.
+//
+// Port B's SDLC goes by frames, whole ones: a byte is there, and there is room for
+// one, whenever Apple's driver looks, which reads and writes a frame in one go with
+// the interrupts off. The answers LocalTalk wants within 200 us cannot come from a
+// network: a CTS is given here for every RTS to a single node, and neither is
+// passed on; and as the driver asks many times whether a node number is taken,
+// the first is passed on, and once somebody was heard with it the next is
+// answered here. The CTS, and when a frame can start and where it ends, are as in
+// Snow's scc.rs and localtalk_bridge.rs (Thomas W., MIT); the code is ours.
 
 #include <string.h>
 
@@ -17,11 +26,17 @@
 #define FIFO 128u // a power of 2: 11 KB/s for more than 10 ms
 
 // WR0's commands
-enum { CMD_HIGH = 1, CMD_RESET_EXT = 2, CMD_RESET_TX = 5 };
+enum { CMD_HIGH = 1, CMD_RESET_EXT = 2, CMD_ABORT = 3, CMD_NEXT_RX = 4, CMD_RESET_TX = 5, CMD_RESET_ERROR = 6 };
+#define WR0_CRC 0xc0u
+#define WR0_CRC_TX 0x80u       // a frame starts
+#define WR0_CRC_UNDERRUN 0xc0u // running out of bytes ends it
 #define WR1_EXT 0x01u
 #define WR1_TX 0x02u
 #define WR1_RX 0x18u
+#define WR1_RX_FIRST 0x08u // an interrupt at a frame's first byte
 #define WR3_RX 0x01u
+#define WR3_ADDRESS 0x04u // only frames to WR6's node, or to all
+#define WR3_HUNT 0x10u
 #define WR5_TX 0x08u
 #define WR5_DTR 0x80u
 #define WR9_STATUS_HIGH 0x10u
@@ -33,6 +48,20 @@ enum { CMD_HIGH = 1, CMD_RESET_EXT = 2, CMD_RESET_TX = 5 };
 #define RR0_SYNC 0x10u
 #define RR0_CTS 0x20u
 #define RR0_UNDERRUN 0x40u
+#define RR1_SENT 0x01u
+#define RR1_RESIDUE 0x06u // whole bytes
+#define RR1_END 0x80u     // of a frame
+
+// LLAP (Inside AppleTalk, chapter 1)
+#define LLAP_ALL 0xffu
+#define LLAP_ENQ 0x81u // is this node number taken?
+#define LLAP_ACK 0x82u // it is
+#define LLAP_RTS 0x84u
+#define LLAP_CTS 0x85u
+#define LLAP_CHECK 2u // its check bytes
+#define GAP_POLLS 2u  // between frames, as between LLAP's dialogs (400 us or more)
+#define HEARD_POLLS 30000u // a node is remembered for this long, up to twice
+#define ENQ_POLLS 16u // the driver asks hundreds of times in a row: once in so many ms is passed on
 
 typedef struct {
 	uint8_t bytes[FIFO];
@@ -47,6 +76,24 @@ typedef struct {
 	uint8_t latched;
 } channel_t;
 static channel_t channels[2]; // B, A
+
+// Port B's frames.
+static struct {
+	uint8_t tx[MAC_LLAP_MAX], net[MAC_LLAP_MAX], reply[3];
+	unsigned tx_n;
+	bool underrun; // RR0's latch
+	bool starved;  // looked at once since the last byte: at the next look the frame is over
+	const uint8_t *rx; // what is being received, NULL: nothing
+	unsigned rx_n, rx_at;
+	bool first, end;      // the first byte's interrupt; RR1's end of frame
+	unsigned net_n;       // one that came and waits, 0: none
+	unsigned reply_polls; // the CTS or ACK that is due, for so long
+	unsigned gap;
+	uint8_t enq;
+	unsigned enq_polls;
+	uint8_t heard[2][32]; // a bit a node: lately, and before
+	unsigned heard_polls;
+} lt;
 
 static runner_event_t poll_event;
 
@@ -78,7 +125,16 @@ static const mac_serial_t *line_of(const channel_t *c) {
 
 // ---- interrupts: a bit each, as in RR3 (for port B, bits 0 to 2)
 
+static bool sdlc(const channel_t *c) {
+	return c == &channels[0] && (c->wr[4] & 0x3cu) == 0x20u;
+}
+
 static unsigned pending_of(const channel_t *c) {
+	if (sdlc(c)) {
+		const unsigned mode = c->wr[1] & WR1_RX;
+		return (c->ext_pending ? 1u : 0) | (c->tx_pending ? 2u : 0) |
+			(lt.rx && mode && (mode != WR1_RX_FIRST || lt.first) ? 4u : 0);
+	}
 	return (c->ext_pending ? 1u : 0) | (c->tx_pending ? 2u : 0) | (c->wr[1] & WR1_RX && count(&c->rx) ? 4u : 0);
 }
 
@@ -107,6 +163,151 @@ static uint8_t vector(void) {
 		return (uint8_t)((v & 0x8fu) | (code & 1u) << 6 | (code & 2u) << 4 | (code & 4u) << 2);
 	}
 	return (uint8_t)((v & 0xf1u) | code << 1);
+}
+
+// ---- LocalTalk
+
+static void lt_reply(uint8_t to, uint8_t from, uint8_t type) {
+	lt.reply[0] = to;
+	lt.reply[1] = from;
+	lt.reply[2] = type;
+	lt.reply_polls = GAP_POLLS;
+}
+
+static void lt_hear(uint8_t node) {
+	lt.heard[0][node / 8] |= (uint8_t)(1u << node % 8);
+}
+
+static bool lt_taken(uint8_t node) {
+	return (lt.heard[0][node / 8] | lt.heard[1][node / 8]) >> node % 8 & 1u;
+}
+
+// Receive what is due, if the Mac listens: the answer, else what came.
+static void lt_receive(void) {
+	const channel_t *c = &channels[0];
+	if (lt.rx || lt.tx_n || !sdlc(c) || !(c->wr[3] & WR3_RX)) {
+		return;
+	}
+	if (lt.reply_polls) {
+		lt.reply_polls = 0;
+		lt.rx = lt.reply;
+		lt.rx_n = sizeof lt.reply;
+	} else if (lt.net_n && !lt.gap) {
+		lt.rx = lt.net;
+		lt.rx_n = lt.net_n;
+	} else {
+		return;
+	}
+	lt.rx_at = 0;
+	lt.first = true;
+	lt.end = false;
+	update_irq();
+}
+
+static void lt_poll(void) {
+	const channel_t *c = &channels[0];
+	const mac_localtalk_t *link = mac_config->localtalk;
+	lt.enq_polls += lt.enq_polls < ENQ_POLLS;
+	lt.reply_polls -= lt.reply_polls > 0;
+	if (++lt.heard_polls == HEARD_POLLS) {
+		lt.heard_polls = 0;
+		memcpy(lt.heard[1], lt.heard[0], sizeof lt.heard[1]);
+		memset(lt.heard[0], 0, sizeof lt.heard[0]);
+	}
+	lt.gap -= lt.gap > 0;
+	// The link keeps the rest while the Mac does not listen.
+	for (unsigned tries = 0; link && tries < 8 && !lt.net_n && sdlc(c) && c->wr[3] & WR3_RX; ++tries) {
+		const unsigned n = link->get(lt.net);
+		if (!n) {
+			break;
+		}
+		if (n < 3) {
+			continue;
+		}
+		if (lt.net[2] == LLAP_ACK || lt.net[2] < 0x80) { // an ENQ's sender has no number yet
+			lt_hear(lt.net[1]);
+		}
+		const bool ours = !(c->wr[3] & WR3_ADDRESS) || lt.net[0] == LLAP_ALL || lt.net[0] == c->wr[6];
+		if (ours && (lt.net[2] < 0x80 || lt.net[2] == LLAP_ENQ)) { // the others come too late
+			lt.net_n = n;
+		}
+	}
+	lt_receive();
+}
+
+static uint8_t lt_read(channel_t *c) {
+	if (lt.rx && c->wr[3] & WR3_RX) {
+		c->last = lt.rx_at < lt.rx_n ? lt.rx[lt.rx_at] : 0; // nobody looks at the check bytes
+		lt.first = false;
+		if (++lt.rx_at == lt.rx_n + LLAP_CHECK) {
+			if (lt.rx == lt.net) {
+				lt.net_n = 0;
+			}
+			lt.rx = NULL;
+			lt.end = true;
+			lt.gap = GAP_POLLS;
+		}
+		update_irq();
+	}
+	return c->last;
+}
+
+// The receiver goes off, or looks for the next frame: one it has read none of
+// comes again, as its sender would not have had a CTS.
+static void lt_stop(void) {
+	if (lt.rx == lt.net && lt.rx_at) {
+		lt.net_n = 0;
+	}
+	lt.rx = NULL;
+	lt.end = false;
+}
+
+static void lt_sent(void) {
+	const mac_localtalk_t *link = mac_config->localtalk;
+	const uint8_t *f = lt.tx;
+	const unsigned n = lt.tx_n;
+	lt.tx_n = 0;
+	lt.underrun = true;
+	if (!link || n < 3 || f[2] == LLAP_CTS) {
+		return;
+	}
+	if (f[2] == LLAP_RTS) {
+		lt.gap = GAP_POLLS; // its frame comes next
+		if (f[0] != LLAP_ALL) {
+			lt_reply(f[1], f[0], LLAP_CTS);
+		}
+		return;
+	}
+	if (f[2] == LLAP_ENQ) {
+		if (lt_taken(f[0])) {
+			lt_reply(f[1], f[0], LLAP_ACK);
+			return;
+		}
+		if (f[0] == lt.enq && lt.enq_polls < ENQ_POLLS) {
+			return;
+		}
+		lt.enq = f[0];
+		lt.enq_polls = 0;
+	}
+	link->send(f, n);
+}
+
+static void lt_write(const channel_t *c, uint8_t v) {
+	if (c->wr[5] & WR5_TX && lt.tx_n < sizeof lt.tx) {
+		lt.tx[lt.tx_n++] = v;
+		lt.starved = false;
+	}
+}
+
+// RR0's latch, as it is looked at.
+static bool lt_underrun(void) {
+	if (!lt.underrun && lt.tx_n) {
+		if (lt.starved) {
+			lt_sent();
+		}
+		lt.starved = true;
+	}
+	return lt.underrun;
 }
 
 // ---- the line
@@ -170,6 +371,7 @@ static void send(channel_t *c) {
 }
 
 static void poll(void) {
+	lt_poll();
 	channel_t *c = &channels[1];
 	const mac_serial_t *s = mac_config->serial;
 	if (!s) {
@@ -201,6 +403,8 @@ static void transmit(channel_t *c, uint8_t v) {
 		if (count(&c->rx) < FIFO) {
 			push(&c->rx, v);
 		}
+	} else if (sdlc(c)) {
+		lt_write(c, v);
 	} else if (line_of(c) && c->wr[5] & WR5_TX && count(&c->tx) < FIFO) {
 		push(&c->tx, v);
 		send(c);
@@ -216,11 +420,17 @@ static void transmit(channel_t *c, uint8_t v) {
 static uint8_t status(const channel_t *c) {
 	const uint8_t lines = c->ext_pending ? c->latched : c->lines;
 	// Hunting for a flag: nobody is talking on LocalTalk.
+	if (sdlc(c)) {
+		return (uint8_t)((lt_underrun() ? RR0_UNDERRUN : 0) | RR0_SYNC | lines | RR0_TX_EMPTY | (lt.rx ? RR0_RX : 0));
+	}
 	return (uint8_t)(RR0_UNDERRUN | RR0_SYNC | lines | (count(&c->tx) < FIFO ? RR0_TX_EMPTY : 0) |
 		(count(&c->rx) ? RR0_RX : 0));
 }
 
 static uint8_t read_data(channel_t *c) {
+	if (sdlc(c)) {
+		return lt_read(c);
+	}
 	if (count(&c->rx)) {
 		c->last = pop(&c->rx);
 		update_irq();
@@ -241,6 +451,10 @@ uint8_t mac_scc_read(bool data, bool channel_a) {
 		return status(c);
 	case 1:
 	case 5:
+		if (sdlc(c)) {
+			const bool end = lt.end || (lt.rx && lt.rx_at == lt.rx_n + LLAP_CHECK - 1);
+			return (uint8_t)(RR1_SENT | RR1_RESIDUE | (end ? RR1_END : 0));
+		}
 		return count(&c->tx) ? 0x06 : 0x07; // all sent
 	case 2:
 	case 6:
@@ -266,10 +480,22 @@ static void reset_channel(channel_t *c) {
 	c->tx.out = c->tx.in;
 	c->tx_pending = c->ext_pending = false;
 	c->pointer = 0;
+	if (c == &channels[0]) {
+		lt_stop();
+		lt.tx_n = lt.reply_polls = 0;
+		lt.underrun = true;
+	}
 }
 
 static void command(channel_t *c, uint8_t v) {
 	c->pointer = v & 7u;
+	if (c == &channels[0]) {
+		if ((v & WR0_CRC) == WR0_CRC_TX) {
+			lt.tx_n = 0;
+		} else if ((v & WR0_CRC) == WR0_CRC_UNDERRUN) {
+			lt.underrun = lt.starved = false;
+		}
+	}
 	switch (v >> 3 & 7u) {
 	case CMD_HIGH:
 		c->pointer |= 8u;
@@ -279,6 +505,17 @@ static void command(channel_t *c, uint8_t v) {
 		break;
 	case CMD_RESET_TX:
 		c->tx_pending = false;
+		break;
+	case CMD_ABORT:
+		if (c == &channels[0]) {
+			lt.tx_n = 0;
+		}
+		break;
+	case CMD_NEXT_RX:
+		lt.first |= c == &channels[0];
+		break;
+	case CMD_RESET_ERROR:
+		lt.end &= c != &channels[0];
 		break;
 	default:
 		break;
@@ -297,7 +534,19 @@ void mac_scc_write(bool data, bool channel_a, uint8_t v) {
 		command(c, v);
 	} else {
 		c->pointer = 0;
+		const uint8_t was = c->wr[reg];
 		c->wr[reg] = v;
+		if (sdlc(c)) {
+			if (reg == 3 && (!(v & WR3_RX) || (v & WR3_HUNT && lt.rx_at))) {
+				lt_stop();
+			}
+			if (reg == 3 && v & WR3_RX) {
+				lt_receive();
+			}
+			if (reg == 5 && was & WR5_TX && !(v & WR5_TX) && lt.tx_n) {
+				lt_sent(); // it did not wait for the end
+			}
+		}
 		if (reg == 1) {
 			c->tx_pending = c->tx_pending && v & WR1_TX;
 			c->ext_pending = c->ext_pending && v & WR1_EXT;
@@ -319,6 +568,9 @@ void mac_scc_write(bool data, bool channel_a, uint8_t v) {
 void mac_scc_reset(void) {
 	memset(channels, 0, sizeof channels);
 	memset(&told, 0, sizeof told);
+	memset(&lt, 0, sizeof lt);
+	lt.underrun = true;
+	lt.enq_polls = ENQ_POLLS;
 	rx_credit = 0;
 	told.dtr = true; // so that the line hears of it
 	runner_at(&mac_runner, &poll_event, POLL_NS, POLL_NS);
