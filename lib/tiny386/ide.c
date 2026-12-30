@@ -1992,4 +1992,12 @@ void ide_fill_cmos(IDEIFState *s, void *cmos,
         set(cmos, 0x2c, s->drives[1]->sectors);
     }
     set(cmos, 0x12, d_0x12);
+    /* letni-pc: SeaBIOS's translation, two bits a drive, as QEMU sets it: LBA (1)
+       for one of more than 1024 cylinders, whose rest INT 13h cannot name */
+    uint8_t trans = 0;
+    for (int i = 0; i < 2; i++) {
+        if (s->drives[i] && s->drives[i]->cylinders > 1024)
+            trans |= 1 << (i * 2);
+    }
+    set(cmos, 0x39, trans);
 }

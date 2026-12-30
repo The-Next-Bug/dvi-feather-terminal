@@ -155,6 +155,24 @@ void pc_card(const uint8_t *boot, uint32_t sectors) {
 	NEED(drives_mount(0, "BOOT") == DRIVES_OK);
 }
 
+void pc_card_large(const uint8_t *boot, uint32_t sectors) {
+	drives_unmount_all();
+	f_unmount("");
+	diskio_ram_init(sectors + 0x8000);
+	const MKFS_PARM opt = {.fmt = FM_FAT32, .au_size = 4096};
+	NEED(f_mkfs("", &opt, scratch, sizeof scratch) == FR_OK);
+	NEED(f_mount(&fs, "", 1) == FR_OK);
+	drives_init(&disks);
+	NEED(drives_make_dir());
+	FIL f;
+	UINT n;
+	NEED(f_open(&f, "/LETNIPC/BOOT.IMG", FA_WRITE | FA_CREATE_NEW) == FR_OK);
+	NEED(f_expand(&f, (FSIZE_t)sectors * 512, 1) == FR_OK);
+	NEED(f_write(&f, boot, 512, &n) == FR_OK && n == 512);
+	NEED(f_close(&f) == FR_OK);
+	NEED(drives_mount(0, "BOOT") == DRIVES_OK);
+}
+
 // A RAM card (FAT32) with the image at path as /LETNIPC/name.IMG, mounted
 // as drive 0.
 bool pc_card_image(const char *path, const char *name) {

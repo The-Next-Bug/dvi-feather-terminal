@@ -12,8 +12,11 @@
 // the FAT and the data, so a random sector of an 8 MB disk cost 2.4 card
 // reads with 32 KB clusters and 7 with 4 KB ones, now 1. Two words for
 // each piece the file is in and two more: 16 for up to 7 pieces. A file in
-// more is read without it.
+// more has a map in the PSRAM, on boards with one, for up to 511. In still
+// more it is read without: a seek back follows the FAT from its start, 512
+// card reads near the end of 2 GB with 32 KB clusters.
 #define DRIVE_MAP_WORDS 16
+#define DRIVE_LARGE_MAP_WORDS 1024
 
 typedef struct {
 	FIL file; // unused for the RAM disk
