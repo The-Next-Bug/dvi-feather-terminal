@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Make letni-pc's small FreeDOS boot disk (bd adn.2) from the LiteUSB zip.
 
-Usage: mkboot.py [--autoexec FILE] [--ctmouse] FD14-LiteUSB.zip OUT.IMG [FILE[=NAME] ...]
+Usage: mkboot.py [--autoexec FILE] [--ctmouse] [--package NAME:FILE ...] FD14-LiteUSB.zip OUT.IMG [FILE[=NAME] ...]
 
 A 4 MB hard disk image: an MBR with one FAT16 partition holding only
 FreeDOS's KERNEL.SYS and COMMAND.COM, as the LiteUSB image has them, and an
 FDCONFIG.SYS and AUTOEXEC.BAT of ours (--autoexec: that file, its lines'
-ends made DOS's), CuteMouse's CTMOUSE.EXE from the image's package (--ctmouse)
-and the FILEs, in the root, as NAME or their own names, so it boots straight to the prompt
+ends made DOS's), CuteMouse's CTMOUSE.EXE from the image's package (--ctmouse),
+BIN/FILE of its other packages (--package FORMAT:FORMAT.EXE) and the FILEs, in the root, as NAME or their own names, so it boots straight to the prompt
 (no installer, no date and time asked, and no wait for F5 or F8 in the
 kernel: its SkipConfigSeconds is 0). The MBR's code and the partition's
 boot sector (FreeDOS's FAT16 boot code, which finds KERNEL.SYS in the root
@@ -122,6 +122,7 @@ def main():
     args = argparse.ArgumentParser(usage=__doc__.split("\n\n")[1].removeprefix("Usage: "))
     args.add_argument("--autoexec")
     args.add_argument("--ctmouse", action="store_true")
+    args.add_argument("--package", action="append", default=[])
     args.add_argument("zip")
     args.add_argument("out")
     args.add_argument("files", nargs="*")
@@ -134,10 +135,15 @@ def main():
     found, lite_bs = fat16_files(lite, FILES_FROM_LITE)
     files = [("KERNEL.SYS", no_config_wait(found["KERNEL.SYS"])), ("COMMAND.COM", found["COMMAND.COM"]),
              ("FDCONFIG.SYS", FDCONFIG), ("AUTOEXEC.BAT", autoexec)]
-    if args.ctmouse:
-        package = fat16_files(lite, ("CTMOUSE.ZIP",), ("PACKAGES", "BASE"))[0]["CTMOUSE.ZIP"]
-        with zipfile.ZipFile(io.BytesIO(package)) as z:
-            files.append(("CTMOUSE.EXE", z.read("BIN/CTMOUSE.EXE")))
+    for arg in ["CTMOUSE:CTMOUSE.EXE"] * args.ctmouse + args.package:
+        package, _, name = arg.partition(":")
+        package += ".ZIP"
+        data = fat16_files(lite, (package,), ("PACKAGES", "BASE"))[0][package]
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            member = next((n for n in z.namelist() if n.upper() == "BIN/" + name), None)
+            if not member:
+                sys.exit(f"mkboot.py: no {name} in {package}")
+            files.append((name, z.read(member)))
     for arg in args.files:
         path, _, name = arg.partition("=")
         with open(path, "rb") as f:

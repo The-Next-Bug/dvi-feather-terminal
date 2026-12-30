@@ -14,7 +14,7 @@ expect "unknown"
 key end
 key return
 key return
-expect "Replace the BIOS files and the test disks with this firmware's? Y / N"
+expect "Replace the BIOS files and the built-in disks with this firmware's? Y / N"
 key n
 absent "Replace the BIOS"
 key esc
@@ -24,7 +24,7 @@ key return
 key return
 key y
 run 3000
-expect "Installed: 3 disks and 2 ROMs written"
+expect "Installed: 4 disks and 2 ROMs written"
 key esc
 absent "unknown"
 expect "  SeaBIOS, this firmware's"

@@ -11,7 +11,8 @@ for the tests; the program loads it from the card).
     `f324060157e3e630a6064666e85450cf`), as it is
   - `lsdos-631.dsk`: `ld4-631.dsk` (MD5 `6c3af4041c773198c5bafeb3d67f2b84`)
     from `ld4-631.zip` (MD5 `f2678aa45b76d935a34a0cd2b108925d`), as it is
-    (MODELA/III back on it since 2026-12-15)
+    (MODELA/III back on it since 2026-12-15); the build turns drives 2 and 3 on
+    in its copy, two bytes (`LSDOS_DRIVES` in `src/trs80/CMakeLists.txt`)
   - `cornsoft.zip`: `Cornsoft.zip` (MD5 `427ae5c8f3a332a2b0953ce4cfb54763`),
     Cornsoft's games (Frogger, Scarfman, Bounce, Painter, Castle), as it is
   - `lance.zip`: `Lance.zip` (MD5 `9cc473826760e18f9ef9608d66d8a551`), Leo

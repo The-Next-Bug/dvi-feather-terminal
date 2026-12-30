@@ -31,7 +31,7 @@ set(SPLIT_machine 12)
 set(SPLIT_pc 6)
 set(SPLIT_pcvideo 4)
 set(SPLIT_runner 3)
-set(SPLIT_dostests 5)
+set(SPLIT_dostests 6)
 function(unit_test name)
   set(srcs "")
   set(libs "")
@@ -137,17 +137,27 @@ unit_test(dostests dvt_pc dvt_disks dvt_sound)
 target_sources(test_dostests PRIVATE pc_host.c diskio_ram.c)
 target_link_libraries(test_dostests fatfs m)
 target_compile_definitions(test_dostests PRIVATE PC_BIOS_DIR="${CMAKE_BINARY_DIR}/seabios"
-  PC_DOSTEST_IMG="${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG")
+  PC_DOSTEST_IMG="${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG" PC_TOOLS_IMG="${CMAKE_BINARY_DIR}/pctools/TOOLS.IMG")
 file(GLOB_RECURSE _dostests_sources "${CMAKE_CURRENT_LIST_DIR}/dostests/*" "${CMAKE_CURRENT_LIST_DIR}/../lib/vgatest/*"
   "${CMAKE_CURRENT_LIST_DIR}/../lib/cga_comp/*")
 add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG
   COMMAND ${CMAKE_CURRENT_LIST_DIR}/dostests/build.sh ${CMAKE_BINARY_DIR}/dostests
   DEPENDS ${_dostests_sources} ${CMAKE_CURRENT_LIST_DIR}/freedos/mkboot.py ${_fd_zip}
+    ${CMAKE_CURRENT_LIST_DIR}/../assets/pc/edit07d.zip
   COMMENT "Making the DOS video tests' disk (test/dostests)"
   VERBATIM)
 add_custom_target(pc_dostest_image DEPENDS ${CMAKE_BINARY_DIR}/dostests/DOSTEST.IMG)
-add_dependencies(test_dostests pc_seabios pc_dostest_image)
+# And our own DOS tools' floppy, run from that disk.
+file(GLOB _pctools_sources "${CMAKE_CURRENT_LIST_DIR}/../src/pc/tools/*")
+add_custom_command(
+  OUTPUT ${CMAKE_BINARY_DIR}/pctools/TOOLS.IMG
+  COMMAND ${CMAKE_CURRENT_LIST_DIR}/../src/pc/tools/build.sh ${CMAKE_BINARY_DIR}/pctools
+  DEPENDS ${_pctools_sources}
+  COMMENT "Making letni-pc's tools floppy (src/pc/tools)"
+  VERBATIM)
+add_custom_target(pc_tools_image DEPENDS ${CMAKE_BINARY_DIR}/pctools/TOOLS.IMG)
+add_dependencies(test_dostests pc_seabios pc_dostest_image pc_tools_image)
 # The guest's VGA, its registers and planes (lib/tiny386/vga.c, bd adn.11).
 unit_test(vga dvt_tiny386)
 # SingleStepTests on Tiny386's core (bd adn.2): test_sst runs the committed

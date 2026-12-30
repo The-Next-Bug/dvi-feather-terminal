@@ -93,8 +93,7 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 
 // --- Terminal UART ---
 //
-// The serial line to the host (and, in VIDEO_DIAG builds, the diagnostics
-// on its TX): UART 0 or 1, and its pins. On the RP2350 GPIO n belongs to
+// The serial line to the host: UART 0 or 1, and its pins. On the RP2350 GPIO n belongs to
 // UART ((n + 4) >> 3) & 1 (GP0-3 UART0, GP4-11 UART1, GP12-19 UART0,
 // GP20-27 UART1, ...), as n % 4 = 0 TX, 1 RX, 2 CTS, 3 RTS; n % 4 = 2 and
 // 3 can also be TX and RX (the auxiliary function).
@@ -226,8 +225,8 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 // --- LED ---
 //
 // Flashes on SD card, USB stick and serial activity, and once a second
-// while the screen is blanked (src/platform/led.c); VIDEO_DIAG builds and hstx_test
-// blink it their own way. Leave it out if the board has none.
+// while the screen is blanked (src/platform/led.c); hstx_test
+// blinks it its own way. Leave it out if the board has none.
 #define PICO_DEFAULT_LED_PIN 25
 
 #endif

@@ -20,8 +20,9 @@ work: see [what it does not have](#what-it-does-not-have).
 ## Getting started
 
 1. Put a DOS on the SD card (FAT32): the firmware brings only a [small
-   test disk](test-disks.md#dostest-other-peoples-tests). FreeDOS 1.4's
-   [LiteUSB](https://download.freedos.org/1.4/FD14-LiteUSB.zip) does: copy
+   FreeDOS disk](test-disks.md#dostest-other-peoples-tests) with test programs,
+   `FORMAT`, `SYS` and `EDIT`. FreeDOS 1.4's
+   [LiteUSB](https://download.freedos.org/1.4/FD14-LiteUSB.zip) has more: copy
    the `FD14LITE.img` in it to the card as `/LETNIPC/FREEDOS.IMG`.
 2. Flash `<target>/FIRMWARE.UF2`, or install it from another firmware's
    set-up ([Firmware updates](../platform/firmware-update.md)).
