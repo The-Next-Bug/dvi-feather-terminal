@@ -37,6 +37,10 @@ void pc_host_end(void);
 void pc_card(const uint8_t *boot, uint32_t sectors);
 bool pc_card_image(const char *path, const char *name);
 
+// The same with an image of many sectors, zeros but for the first; its card
+// takes memory only where it is written.
+void pc_card_large(const uint8_t *boot, uint32_t sectors);
+
 // Another image on the card, into a drive (0, 1: C:, D:; 2, 3: A:, B:).
 void pc_add_image(unsigned drive, const char *name, const uint8_t *data, uint32_t size);
 

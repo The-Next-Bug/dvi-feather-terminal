@@ -32,7 +32,8 @@ changes, each marked `letni-pc` where it is:
 - `ide.c`, `ide.h`: the file, ESP32 SD card and CISO backends, CD changing
   and the PIIX3 PCI function are gone; `BlockDevice` is in `ide.h`, and the
   machine attaches its own with `ide_attach_bs` and `ide_attach_cd_bs`;
-  its `wanted` tells it how much more the command will read (bd adn.24).
+  its `wanted` tells it how much more the command will read (bd adn.24);
+  `ide_fill_cmos` sets the BIOS's translation, CMOS 39h (bd adn.33).
   The drives, with their buffers, are in the PSRAM.
 - `i8254.c`: `pit_get_loads` counts the counts loaded into a channel, for
   the speaker (bd adn.6.1).
