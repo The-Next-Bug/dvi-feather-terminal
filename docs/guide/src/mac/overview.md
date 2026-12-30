@@ -77,8 +77,9 @@ firmware](../platform/setup.md#the-tabs).
 
 The picture is 640x480 at its own size, in the middle of the output. It fits
 every [display mode](../platform/displays.md) but 720x400, which cuts off
-its last 80 lines. In 640x480 and 720x480 the [status line](#status-line)
-covers its last 19 lines; hide it to see them.
+its last 80 lines, and the status line covers 16 more there. In 640x480 and
+720x480 the [status line](#status-line) covers 19 lines near the bottom. Hide it to
+see them.
 
 ## The keyboard and mouse
 

@@ -23,6 +23,22 @@ WiFi modem by Hayes commands (`ATDT host:port`) and hangs up with DTR. The
 line to the Frankless's modem stays at 921600 baud whatever the program sets; what comes in
 still reaches the Mac at the program's rate.
 
+## Turning the WiFi modem on
+
+1. Shut the Mac down: saving a new Mode restarts the board.
+2. On set-up's **Line** tab set **Mode** to **WiFi modem**; on the Frankless **Modem**
+   is then `managed`.
+3. **Return** on **WiFi network** opens its page: type the **Network** and its
+   **Password**.
+4. **F10** saves and restarts the board, and the modem joins the network. The same page
+   then shows it at **Joined**.
+
+TCP/IP and AppleTalk both need a recent Zimodem on the modem. It is in the
+**terminal's** release ZIP, not in the Mac's: `modem/ZIMODEM.ZMI` for the ESP-12F,
+`modem/xhc3f/ZIMODEM.ZMI` for the XH-C3F. Copy it to the root of the card or a stick and
+choose **Update its firmware** on the WiFi network page
+([more](../terminal/wifi-modem.md#updating-the-modules-firmware)).
+
 ## TCP/IP on the Mac
 
 MacTCP, which System 7.5.3's Easy Install puts in, and MacPPP, from that CD,
@@ -31,7 +47,7 @@ put the Mac on the network through the WiFi modem's
 needs a Zimodem that has it working: see there. (Runs on a Frankless with the
 XH-C3F.)
 
-1. Join the modem to the WiFi network (set-up's Line tab).
+1. [Turn the WiFi modem on](#turning-the-wifi-modem-on), with **Use** at **modem port**.
 2. On the 7.5.3 CD open `CD Extras`, then `MacPPP`. Drag `Config PPP` and `PPP`
    onto the System Folder, let the Mac put them where they belong, and restart.
 3. In the Chooser (Apple menu) make AppleTalk **Inactive**.
@@ -54,8 +70,8 @@ line that the modem port has otherwise, so it is this or MacPPP.
 
 1. The modem needs a Zimodem with
    [`AT+LOCALTALK`](../platform/wifi-modem.md#appletalk-localtalk-over-wifi).
-   Join it to the WiFi network (set-up's Line tab).
-2. On the Line tab set **Use** to **printer port**. The status line then says
+   [Turn it on and join it to the network](#turning-the-wifi-modem-on).
+2. On the Line tab set **Use** to **printer port** (no restart; **F10** keeps it). The status line then says
    `AppleTalk on` once the modem has it; `refused` means that the modem has no
    WiFi network, or a Zimodem too old for this, `no modem` that nothing answers.
    It tries again by itself.

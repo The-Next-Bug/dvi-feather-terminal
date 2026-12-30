@@ -15,8 +15,8 @@ The numbers are SCSI IDs; the Mac itself is 7. It starts from the disk its Start
 Disk control panel names, else from the first it finds with a system on it.
 
 **Shut the Mac down before you change a hard disk**, with **Shut Down** in the
-Finder's Special menu: set-up starts the Mac anew at once, and what the system had
-not written yet is lost.
+Finder's Special menu: the disk is changed at **Return**, the Mac starts anew when
+set-up closes, and what the system had not written yet is lost.
 
 ## The images
 

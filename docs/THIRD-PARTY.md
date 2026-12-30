@@ -1,10 +1,11 @@
 # Third-party components
 
 The firmware images (`<target>/FIRMWARE.UF2`, `dvi_terminal.bin` in the
-terminal's release ZIP, `trs80.bin` in the TRS-80's) contain code and data
+terminal's release ZIP, `trs80.bin` in the TRS-80's, `letni-pc.bin` and `mac.bin` in theirs) contain code and data
 from the projects below; the TRS-80's only the pico-sdk, TinyUSB, z80pack's
 CPU core, xtrs, FatFs, the fonts, the C library and its built-in disks and
-ROMs. Their license texts are in `licenses/` in the
+ROMs; [letni-pc](#letni-pc) and [the Macintosh LC](#the-macintosh-lc) have sections
+of their own. Their license texts are in `licenses/` in the
 release package (`scripts/package.sh` copies them from the sources the build
 used). The project's own code is under the MIT license, in `LICENSE`.
 

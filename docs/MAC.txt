@@ -51,14 +51,18 @@ keyboard and a USB mouse.
      the firmware. It says "Another firmware" before it asks: Y installs it.
 
 3. At the start press B for set-up. On its Storage tab pick the CD at Drive 3
-   (CD-ROM), a hard disk at another drive, and press Return. Esc leaves set-up
-   and the Mac starts; it tests its memory first, with a gray screen.
+   (CD-ROM), a hard disk at another drive, and press Return. F10 saves and leaves
+   set-up, and the Mac starts; it tests its memory first, with a gray screen.
    To install on a new disk: Disks on the card makes a blank one; start from the
    CD, run Apple HD SC Setup on it, then the installer.
 
 4. Ctrl+Alt+F12 opens set-up while the Mac runs. The Windows key is Command, Alt
    is Option. Use Shut Down in the Finder's Special menu before you switch off
    or change a hard disk.
+
+5. On the Frankless, TCP/IP (MacTCP and MacPPP) and AppleTalk need a recent
+   Zimodem on the WiFi modem. It is in the terminal's ZIP, modem/, not in this
+   one; the guide's "Networking" has the steps.
 
 Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from
 dvi-terminal-<version>.zip) to the card or a stick, and choose Update the

@@ -49,8 +49,7 @@ picosim.
 `THIRD-PARTY.md` in the release ZIPs lists every third-party component in
 the firmware with its license, and `licenses/` holds the texts: the
 terminal's ZIP all of them, each other machine's those of what its firmware
-holds, and the TRS-80's
-with the ROMs' notes as `licenses/TRS-80-ROMs.txt`,
+holds; the TRS-80's also has the ROMs' notes, as `licenses/TRS-80-ROMs.txt`,
 `licenses/TRS-80-ROM-set.txt` and `licenses/TRS-80-Diagnostic.txt`.
 
 ## Vintage software, and how to have something removed

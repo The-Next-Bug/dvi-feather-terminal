@@ -12,8 +12,8 @@
 | DVI | Digital Visual Interface: the video signal HDMI carries |
 | FatFs | ChaN's FAT file system library, for the SD card and sticks |
 | HSTX | the RP2350's high-speed serial transmit peripheral, with a TMDS encoder |
-| LToUDP | LocalTalk's frames in UDP multicasts: AppleTalk between emulated and real Macs over a network ([Networking](../mac/network.md#appletalk-over-wifi)) |
 | LNM | New line mode: Return sends CR LF, LF also returns the cursor |
+| LToUDP | LocalTalk's frames in UDP multicasts: AppleTalk between emulated and real Macs over a network ([Networking](../mac/network.md#appletalk-over-wifi)) |
 | PSG | a file of AY register writes per frame |
 | PSRAM | pseudo-static RAM on the flash's QSPI bus, on some boards |
 | RIS | Reset to Initial State: `ESC c` |

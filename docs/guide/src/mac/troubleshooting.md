@@ -3,10 +3,14 @@
 This page is about the Mac itself. No picture at all, no keyboard, or a crash
 of the firmware: the platform's [Troubleshooting](../platform/troubleshooting.md).
 
-## "The machine cannot start without its ROM"
+## "The machine cannot start without its ROMs"
 
-`MACLC.ROM` is not in `/MAC` on the card, or has the wrong size. See set-up's
-Storage tab, the row **The Macintosh LC's ROM**, and [The ROM](start.md#the-rom).
+`MACLC.ROM` is not in `/MAC` on the card, or cannot be read; the lines under the
+message say more. See [The ROM](start.md#the-rom).
+
+If the Mac does not come up and set-up's Storage tab says `unknown` under **The
+Macintosh LC's ROM**, the file is not the LC's ROM or is not whole: compare its
+size and CRC-32 with [those there](start.md#the-rom).
 
 ## The screen stays gray
 
@@ -23,8 +27,10 @@ Storage tab, the row **The Macintosh LC's ROM**, and [The ROM](start.md#the-rom)
   ([how](start.md#installing-system-7-on-a-hard-disk)).
 - **A CD** needs Apple's CD-ROM extension when the Mac was not started from it.
 - **An image that set-up does not list**: its name has more than eight characters
-  before the dot, another extension, or the name of another image; or a floppy
-  image is of another size or kind.
+  before the dot, another extension, or the name of another image.
+- **"A disk could not be mounted (not a disk image?)"**: the file is not of a size
+  that the drive takes, such as a floppy image that is not of 400 KB, 800 KB or 1.4
+  MB ([The images](disks.md#the-images)).
 
 ## The Mac starts from the wrong disk
 
@@ -41,9 +47,14 @@ image: they are plain files, so copy them on a PC now and then.
 ## No sound
 
 - Only a board with a DAC (the Frankless) has sound.
-- Set-up's **Clock & Sound** tab: **Sound DAC** must be on and **Sound chip** not
-  at 0. Without these rows the board has no DAC.
+- Set-up's **Clock & Sound** tab: **Sound DAC** must be `fitted` and **Sound
+  chip** not `off`. Without these rows the board has no DAC.
 - Mac OS's **Sound** control panel: its **Volumes** page may have Mute on.
+
+## The status line says `(halted)`
+
+The Mac's CPU has stopped for good, after a crash or with a wrong ROM: **Reset the
+machine** on set-up's Machine tab.
 
 ## A program does not run
 
