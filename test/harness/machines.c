@@ -250,11 +250,19 @@ static bool mac_power_on(bool new_board) {
 	return shell_power_on(&maclc_bios, new_board);
 }
 
+static speaker_t mac_sound;
+
+static speaker_t *mac_speaker(void) {
+	return &mac_sound;
+}
+
 static uint32_t mac_wall_secs(void) {
 	return 1546125600u; // 28 December 2026
 }
 
 static void mac_switch_on(uint64_t (*clock_us)(void)) {
+	speaker_init(&mac_sound);
+	mac_set_sound(&mac_sound);
 	maclc_start(clock_us, mac_wall_secs);
 }
 
@@ -275,6 +283,7 @@ static const harness_machine_t mac = {
 	.key = maclc_key,
 	.escape = &maclc_escape,
 	.bios = &maclc_bios,
+	.speaker = mac_speaker,
 };
 
 // keyview (apps/keyview), the set-up frame's test bed (bd o62.1): its key

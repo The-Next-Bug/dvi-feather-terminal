@@ -101,7 +101,7 @@ Moved from `CLAUDE.md`, which says when to read this.
   loop and that IRQ (same core, no locks); about 20 ms are kept, corrected
   by a sample now and then. Feed `speaker_advance` the runner's `time_ns`
   after each `runner_run`, not `runner_time` (free running that is ahead of
-  the events still to come). Its users: demobox, and the TRS-80's port 90h
+  the events still to come). Its users: demobox, letni-pc, the Macintosh, and the TRS-80's port 90h
   (bd k3o.7) with its cassette output, port FFh (bd k3o.34; sound only, user,
   2026-12-20): two bits that add up, with the motor (EC bit 1) on only if set-up's
   Tape sound says so (`trs80_set_tape_sound`, bd k3o.35; the default).
@@ -130,5 +130,8 @@ Moved from `CLAUDE.md`, which says when to read this.
   for them; `src/modem/ltlink.c` carries the frames to Zimodem's `AT+LOCALTALK`
   (LToUDP). The Line tab's Use gives the line to one port or the other
   (`MACLC_USE_*`, `maclc_appletalk`).
+  Its sound (`mac_asc.c`, `mac_set_sound`, bd isx.6) goes to a speaker, each sample
+  from its own time on: those due while the Mac ran late are caught up. Mac OS's volume
+  and Mute are only in the volume register's bits 5-7, which MAME's V8 leaves out.
   The parameter RAM is `/MAC/PRAM.BIN`, not the settings store. Apple's ROM is
   never in git, CI or a release.

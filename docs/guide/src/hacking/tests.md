@@ -195,8 +195,8 @@ build/test/mac_run roms/mac/MACLC.ROM disk 3 System-7.5.3.iso blank 0 80 \
 
 `disk ID FILE` and `blank ID MB` give it disks, `ram MB` and `small` (the
 512x384 monitor) change it, `free MIPS` runs it as a board does; then `run
-SECONDS`, `to X Y`, `click`, `double`, `down`, `up`, `type TEXT`, `command KEY`
-and `shot FILE.ppm`. Disk images are only read; `save ID FILE` writes a new
+SECONDS`, `to X Y`, `click`, `double`, `down`, `up`, `type TEXT`, `command KEY`,
+`shot FILE.ppm` and `wav FILE.wav`, which records the sound from there on. Disk images are only read; `save ID FILE` writes a new
 file with what the Mac has changed. A build with `-DMAC_TRACE=ON` prints
 Egret's packets and the SCSI commands.
 

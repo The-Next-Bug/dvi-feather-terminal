@@ -1,8 +1,8 @@
 // The Macintosh on the host (mac_host.h), told what to do by its arguments:
 //   mac_run ROM [disk ID FILE | blank ID MB | ram MB | small | free MIPS | start]
 //     [run SECONDS | shot FILE.ppm | to X Y | click | double | down | up |
-//      type TEXT | command KEY | save ID FILE]...
-// Files of disks are only read; `save` writes a new one with what the Mac
+//      type TEXT | command KEY | save ID FILE | wav FILE.wav]...
+// `wav` records the sound from there on. Files of disks are only read; `save` writes a new one with what the Mac
 // wrote. The Mac starts at the first word that needs it, or `start`.
 
 #include <errno.h>
@@ -98,6 +98,11 @@ int main(int argc, char **argv) {
 			mac_host_type(a);
 			mac_host_key(0xe3, false);
 			++i;
+		} else if (!strcmp(w, "wav")) {
+			if (!mac_host_wav(a)) {
+				return fail(a);
+			}
+			++i;
 		} else if (!strcmp(w, "save")) {
 			if (!mac_host_save(id, b)) {
 				return fail(b);
@@ -107,6 +112,9 @@ int main(int argc, char **argv) {
 			fprintf(stderr, "mac_run: what is %s?\n", w);
 			return 2;
 		}
+	}
+	if (!mac_host_wav(NULL)) {
+		return fail("the WAV");
 	}
 	fprintf(stderr, "%u ms, %llu instructions%s\n", (unsigned)(mac_host_us() / 1000),
 		(unsigned long long)mac_instructions(), mac_halted() ? ", halted" : "");

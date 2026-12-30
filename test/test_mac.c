@@ -5,6 +5,7 @@
 #include "m68k.h"
 #include "mac_host.h"
 #include "mac_internal.h"
+#include "speaker.h"
 
 #define RAM (mac_host_ram + (2u << 20)) // address 0, once the overlay is off
 
@@ -848,27 +849,108 @@ static void test_serial(void) {
 	mac_host.serial = NULL;
 }
 
-static void test_sound(void) {
-	static uint8_t s[1024];
-	boot_spin();
-	(void)mac_sound(s, sizeof s);
-	CHECK_EQ(peek(0xf14800), 0xe8);
+// Half the FIFO at one level and half at another: how long each is heard, in the
+// speaker's samples; the last one stays.
+#define HALF_HEARD (512u * 44930u / SPEAKER_SAMPLE_NS)
+static speaker_t speaker;
+static unsigned heard_high, heard_low;
+
+static void write_two_levels(void) {
+	speaker_init(&speaker);
+	mac_set_sound(&speaker);
+	mac_run(1); // to the machine's time
+	speaker.tail = speaker.head;
+	heard_high = heard_low = 0;
 	for (unsigned i = 0; i < 1024; ++i) {
-		poke(0xf14000, (uint8_t)i);
+		poke(0xf14000 + i % 4u, i < 512 ? 0xc0 : 0x40);
 	}
+}
+
+static void hear(void) {
+	for (; speaker.tail != speaker.head; ++speaker.tail) {
+		const int16_t v = speaker.ring[speaker.tail % SPEAKER_RING];
+		heard_high += v == 0x4000;
+		heard_low += v == -0x4000;
+	}
+}
+
+static void test_sound(void) {
+	boot_spin();
+	CHECK_EQ(peek(0xf14800), 0xe8);
+	poke(0xf14806, 0xe0);
+	write_two_levels();
 	CHECK_EQ(peek(0xf14804) & 1, 0); // more than half full
-	mac_host_run(30);
-	CHECK_EQ(peek(0xf14804) & 1, 1);
+	for (unsigned ms = 0; ms < 20; ++ms) {
+		mac_host_run(1);
+		hear();
+	}
+	CHECK_EQ(peek(0xf14804) & 3, 0);
+	CHECK(!(peek(0xf26003) & 0x10));
+	for (unsigned ms = 20; ms < 40; ++ms) {
+		mac_host_run(1);
+		hear();
+	}
+	CHECK_EQ(peek(0xf14804) & 3, 1);
 	CHECK(peek(0xf26003) & 0x10);
-	const unsigned n = mac_sound(s, sizeof s);
-	CHECK(n >= 600 && n <= 700);
-	unsigned at = 0;
-	while (at < n && s[at] != 1) { // from before it had any
-		++at;
+	CHECK(heard_high >= HALF_HEARD - 1 && heard_high <= HALF_HEARD);
+	const unsigned low = heard_low;
+	for (unsigned ms = 0; ms < 40; ++ms) {
+		mac_host_run(1);
+		hear();
 	}
-	for (unsigned i = at; i < n; ++i) {
-		CHECK_EQ(s[i], (uint8_t)(i - at + 1));
+	CHECK_EQ(peek(0xf14804) & 3, 3);
+	CHECK_EQ(heard_low - low, 1280); // 40 ms: not a sample left out
+	// A reset is silence.
+	mac_reset();
+	mac_host_run(1);
+	hear();
+	heard_low = 0;
+	mac_host_run(5);
+	hear();
+	CHECK_EQ(heard_low, 0);
+	mac_set_sound(NULL);
+}
+
+// The volume register's upper three bits, as Mac OS's slider and Mute write them.
+static void test_sound_volume(void) {
+	static const struct {
+		uint8_t reg;
+		int16_t level;
+	} volumes[] = {{0xe0, 0x4000}, {0x60, 0x4000 * 3 / 7}, {0x20, 0x4000 / 7}, {0x00, 0}};
+	for (unsigned i = 0; i < 4; ++i) {
+		boot_spin();
+		poke(0xf14806, volumes[i].reg);
+		write_two_levels();
+		mac_host_run(5);
+		CHECK_EQ(speaker.ring[(speaker.head - 1) % SPEAKER_RING], volumes[i].level);
 	}
+	mac_set_sound(NULL);
+}
+
+// The Mac runs only now and then (a slow disk): what was due is all played.
+static uint64_t late_us;
+
+static uint64_t late_clock(void) {
+	return late_us++;
+}
+
+static void test_sound_late(void) {
+	mac_host_defaults();
+	mac_host.khz = 0;
+	mac_host.clock_us = late_clock;
+	boot(spin, 3);
+	poke(0xf14806, 0xe0);
+	write_two_levels();
+	const uint32_t dropped = speaker.dropped;
+	for (unsigned i = 0; i < 6; ++i) {
+		late_us += 12000;
+		mac_run(100);
+		hear();
+	}
+	CHECK_EQ(speaker.dropped, dropped);
+	CHECK(heard_high >= HALF_HEARD - 1 && heard_high <= HALF_HEARD);
+	CHECK(heard_low > HALF_HEARD);
+	mac_set_sound(NULL);
 }
 
 // As on a board: the machine's time is the clock's.
@@ -1043,6 +1125,8 @@ int main(void) {
 	RUN(test_serial);
 	RUN(test_localtalk);
 	RUN(test_sound);
+	RUN(test_sound_volume);
+	RUN(test_sound_late);
 	RUN(test_free_running);
 	return tests_done();
 }

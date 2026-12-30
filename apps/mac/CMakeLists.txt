@@ -27,6 +27,7 @@ target_link_libraries(mac
   dvt_rtc
   dvt_screen
   dvt_settings
+  dvt_sound
   dvt_storage
   dvt_system
   dvt_term

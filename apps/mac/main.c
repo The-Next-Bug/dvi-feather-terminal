@@ -10,6 +10,7 @@
 
 #include "pico/stdlib.h"
 
+#include "audio.h"
 #include "bios_board.h"
 #include "bios_store.h"
 #include "bios_widgets.h"
@@ -27,6 +28,7 @@
 #include "screen.h"
 #include "settings.h"
 #include "shell_board.h"
+#include "speaker.h"
 #include "stackwatch.h"
 #include "stage.h"
 #include "system.h"
@@ -113,6 +115,16 @@ static void show_machine(void) {
 	stage_on(picture);
 	video_set_guest(&guest);
 	status_at = 0;
+}
+
+// The machine's sound, on a board with a DAC.
+static void sound_start(void) {
+#if BOARD_AUDIO_I2S
+	static speaker_t speaker;
+	speaker_init(&speaker);
+	mac_set_sound(&speaker);
+	audio_attach_speaker(&speaker);
+#endif
 }
 
 static void machine_start(void) {
@@ -229,6 +241,7 @@ int main(void) {
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
 	system_need_psram(&screen);
 	take_memory();
+	sound_start();
 	drives_init(&maclc_disks);
 	video_set_idle(stage_idle);
 	shell.previous_crash = start.previous_crash;

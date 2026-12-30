@@ -24,6 +24,11 @@ void mac_host_blank(unsigned id, uint32_t blocks);
 bool mac_host_save(unsigned id, const char *path);
 
 uint64_t mac_host_us(void);
+// What the sound's DAC gets, from now on, as a WAV (32 kHz, mono): until closed
+// with NULL. False: errno.
+bool mac_host_wav(const char *path);
+// The loudest of it since the last call, of 32767.
+int mac_host_loudest(void);
 void mac_host_run(uint32_t ms);
 uint32_t mac_host_pixel(unsigned x, unsigned y); // 00rrggbb
 bool mac_host_ppm(const char *path);

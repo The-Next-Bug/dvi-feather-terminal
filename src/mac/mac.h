@@ -112,7 +112,9 @@ typedef struct {
 } mac_picture_t;
 const mac_picture_t *mac_picture(void);
 
-// Sound: samples (unsigned, 22257 a second) since the last call, at most n.
-unsigned mac_sound(uint8_t *samples, unsigned n);
+// Where its sound goes (speaker.h, speaker_init done; before mac_init), NULL:
+// nowhere.
+struct speaker;
+void mac_set_sound(struct speaker *s);
 
 #endif
