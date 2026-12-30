@@ -4,9 +4,8 @@
 #include "hardware/timer.h"
 
 #include "board.h"
-#include "diag.h"
 
-#if defined(PICO_DEFAULT_LED_PIN) && !VIDEO_DIAG
+#ifdef PICO_DEFAULT_LED_PIN
 
 // Each flash is on this long, then off at least as long: continuous
 // activity shows as a steady ~12 Hz flicker, a single sector as one flash.

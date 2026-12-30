@@ -68,8 +68,7 @@ Moved from `CLAUDE.md`, which says when to read this.
   transfers (keyboard LEDs, the probe) from `usbkbd_poll` only once every
   device is mounted, never from TinyUSB callbacks.
 - CTS/RTS pins use `GPIO_FUNC_UART` (UART_FUNCSEL_NUM is wrong for GPIO
-  2/3 on the RP2350). Under VIDEO_DIAG, CTS stays off (its blocking
-  writes would hang on a held CTS).
+  2/3 on the RP2350).
 - The I2S word select must switch one BCK before each MSB (Philips I2S),
   or the TDA1387 reads bit 14 as the sign.
 - After a monitor wakes from blanking, the DVI signal is taken off for

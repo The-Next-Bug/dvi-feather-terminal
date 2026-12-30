@@ -7,7 +7,6 @@
 #include "hardware/structs/systick.h"
 #include "hardware/sync.h"
 
-#include "diag.h"
 #include "hstx_dvi.h"
 #include "palette.h"
 #include "splash.h"
@@ -315,8 +314,6 @@ void video_init(video_mode_t mode) {
 	hstx_dvi_select(mode);
 	mode_size(mode);
 	hstx_dvi_init();
-	diag_reinit(115200);
-	diag_mark("clocks and HSTX set up");
 }
 
 void video_set_palette(const uint16_t colors[PALETTE_SIZE]) {
@@ -418,7 +415,6 @@ void video_start(screen_t *screen) {
 	video_screen = screen;
 	video_text_start(screen);
 	video_update(screen);
-	diag_mark("screen drawn; launching core 1");
 	core1_launched = true;
 	multicore_launch_core1(core1_main);
 }
