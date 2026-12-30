@@ -45,11 +45,13 @@ type "device"
 key return
 wait "Floppy #2, Cyls= 40" 6000
 expect "[LSDOS631]"
+# All four drives (bd k3o.37)
+wait "Floppy #8, Cyls= 40" 9000
+expect "Floppy #4, Cyls= 40"
+run 2000
 type "memory"
 key return
 wait "32K Banks avail = 03/03" 4000
-type "system (drive=2,enable)"
-key return
 run 1000
 type "format :2 (sides=2,cyl=80,q=n,abs)"
 key return

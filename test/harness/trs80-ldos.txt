@@ -42,6 +42,14 @@ wait "Fri, Dec 13, 1991" 1000
 wait "Time ?" 1000
 key return
 wait "LDOS Ready" 3000
+# All four drives, on LDOS's own disk as it comes
+type "device"
+key return
+wait "Floppy #8 Cyl= 40" 9000
+expect "Floppy #2 Cyl= 40"
+expect "Floppy #4 Cyl= 40"
+wait "Options:" 3000
+run 1000
 type "dir :0"
 key return
 wait "BASIC/HLP" 4000

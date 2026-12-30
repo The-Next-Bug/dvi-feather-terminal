@@ -99,6 +99,9 @@ them, need LDOS.
 one: its size first (**Blank disk's format**: 40 tracks with one side or two,
 or 80 tracks with two), then a name. A blank disk is not formatted: put it in a
 drive and format it with the system, as a new floppy: `FORMAT :1`.
+LDOS and LS-DOS use all four drives: `DEVICE` lists them. (An `LSDOS` disk
+installed by v0.25.0 or older has drives 2 and 3 off: install the built-in disks
+again, or type `SYSTEM (DRIVE=2,ENABLE)` and the same for 3, each time it starts.)
 `BACKUP :0 :1` copies a whole disk onto it.
 
 ## Other disks
