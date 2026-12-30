@@ -157,15 +157,18 @@ void model4_start(uint64_t (*clock_us)(void), uint8_t *ram, unsigned ram_kb, con
 	trs80_start(&(trs80_config_t){.clock_us = clock_us, .rom = rom, .ram = ram, .ram_kb = ram_kb});
 }
 
-void model4_status(char *text, size_t n) {
+void model4_rom_text(char *text, size_t n) {
 	const rom_report_t *r = &romslots_state(0)->report;
+	snprintf(text, n, "%s (%s)", r->rom ? r->rom->name : "ROM not known", r->file);
+}
+
+void model4_mode_text(char *text, size_t n) {
 	const uint32_t khz = trs80_khz();
 	char speed[20] = "free running";
 	if (khz) {
 		snprintf(speed, sizeof speed, "%lu MHz", (unsigned long)((khz + 500) / 1000));
 	}
-	snprintf(text, n, "%s (%s)  %s  %s", r->rom ? r->rom->name : "ROM not known", r->file,
-		trs80_video().cols80 ? "80x24" : "64x16", speed);
+	snprintf(text, n, "%s  %s", trs80_video().cols80 ? "80x24" : "64x16", speed);
 }
 
 const shell_machine_t model4_machine = {

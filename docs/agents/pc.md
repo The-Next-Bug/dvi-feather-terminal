@@ -66,7 +66,7 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
 - **DOSTEST has GPL programs** (FreeDOS's kernel, SYS, FreeCOM, FORMAT and EDIT, VGATEST):
   `scripts/package.sh` puts their sources and licenses in letni-pc's ZIP
   (`test/freedos/packages.py`). Another program on it needs the same.
-- `core 1 %` on the status line is the picture's lines only, not the FM:
+- `core 1 %` on the status line (as debug) is the picture's lines only, not the FM:
   `late` shows whether the two fit.
 
 ## Tests

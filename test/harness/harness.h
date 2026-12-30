@@ -31,6 +31,8 @@
 //   wait "text" MS         ... until text shows, MS at most
 //   expect "text"          text shows, or the script fails
 //   absent "text"          it does not
+//   lit "A" MS             goes on until A is lit on the status line (a drive)
+//   dark "A" MS            until it is not
 //   shot NAME              write the picture to NAME.ppm
 //   cellshot NAME          the same, the screen's rows drawn as cells (a
 //                          guest program's renderer, video_cells.c)

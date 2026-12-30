@@ -81,6 +81,7 @@ bool model4_status_shown(unsigned h, unsigned row_h);
 void model4_start(uint64_t (*clock_us)(void), uint8_t *ram, unsigned ram_kb, const model4_io_t *io);
 
 // What it is doing, for a status line: "Model 4 (MODEL4.ROM)  64x16  2 MHz".
-void model4_status(char *text, size_t n);
+void model4_rom_text(char *text, size_t n);  // "Model 4 Gen 2 (MODEL4G2.ROM)"
+void model4_mode_text(char *text, size_t n); // "80x24  4 MHz"
 
 #endif

@@ -5,9 +5,10 @@
 // (letnipc_install.c). The machine's picture has the text rows above
 // the status line; set-up is text rows over it.
 //
-// The status line has the POST code, the speed (millions of instructions
-// a second, an average over the line's half second), the memory, core 1's
-// longest line, and how much of core 0's stack was ever used.
+// The status line (statusline.h) has the drives, the POST code, the speed
+// (millions of instructions a second, an average over half a second) and the
+// memory; as debug, core 1's longest line and how much of core 0's stack was
+// ever used instead of the memory.
 #include <stdio.h>
 
 #include "hardware/structs/xip.h"
@@ -39,6 +40,7 @@
 #include "speaker.h"
 #include "stackwatch.h"
 #include "stage.h"
+#include "statusfields.h"
 #include "system.h"
 #include "textrows.h"
 #include "usbkbd.h"
@@ -84,8 +86,7 @@ static void hide_status(void) {
 
 // ---- the status line
 
-static uint32_t status_at, status_last; // ms
-static uint64_t status_instructions;
+static unsigned kips; // thousands of instructions a second
 
 #if LETNIPC_XIP_STATS
 // The XIP cache since the last call: hits of all accesses, the flash's too, in
@@ -101,59 +102,88 @@ static void xip_text(char *text, size_t n, uint32_t ms) {
 }
 #endif
 
-// Lines not composed in time, and those not fetched in time.
-static unsigned long late_lines(const video_stats_t *st) {
-	return (unsigned long)(st->late + stage_late());
+static void field_post(void) {
+	char text[12];
+	snprintf(text, sizeof text, "POST %02X", pc_post_code());
+	statusline_put(text, false);
 }
 
-static void draw_status(uint32_t now) {
-	if (!status_wanted() || (int32_t)(now - status_at) < 0) {
-		return;
-	}
-	status_at = now + 500;
-	video_stats_t st = video_stats(); // the worst line since the last call
-	unsigned pct = st.cycles_budget ? st.max_line_cycles * 100u / st.cycles_budget : 0;
-	uint64_t n = pc_instructions();
-	uint32_t ms = now - status_last;
-	unsigned kips = ms ? (unsigned)((n - status_instructions) / ms) : 0; // thousands a second
-	status_last = now;
-	status_instructions = n;
-#if LETNIPC_CYCLE_STATS
-	char text[COLS + 40]; // cut at the screen's edge
-	static char cycles[COLS + 20];
-	status_at = now + 2000; // steadier
-	cycles_text(cycles, sizeof cycles);
-	(void)pct;
-	snprintf(text, sizeof text, " %u.%02u %s late %lu", kips / 1000, kips % 1000 / 10, cycles, late_lines(&st));
-#elif LETNIPC_STAGE_STATS
-	char text[COLS + 1];
-	char ring[COLS];
-	stage_text(ring, sizeof ring);
-	snprintf(text, sizeof text, " %u.%02u %s  %u%% late %lu", kips / 1000, kips % 1000 / 10, ring, pct,
-		(unsigned long)st.late);
-#elif LETNIPC_DISK_STATS
-	char text[COLS + 1];
-	char disk[COLS + 20];
-	status_at = now + 1000;
-	(void)pct;
-	diskstats_text(disk, sizeof disk, ms);
-	snprintf(text, sizeof text, " %u.%02u  %s", kips / 1000, kips % 1000 / 10, disk);
-#elif LETNIPC_XIP_STATS
-	char text[COLS + 1];
-	char xip[32];
-	xip_text(xip, sizeof xip, ms);
-	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %s  core 1 %u%%  late %lu", pc_post_code(), kips / 1000,
-		kips % 1000 / 10, pc_halted() ? " (HLT)" : "", xip, pct, late_lines(&st));
-#else
-	char text[COLS + 1];
-	snprintf(text, sizeof text, " POST %02X  %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u",
-		pc_post_code(), kips / 1000, kips % 1000 / 10, pc_halted() ? " (HLT)" : "",
-		(unsigned long)(letnipc_ram_size() >> 10), pct, late_lines(&st), stackwatch_used(),
-		stackwatch_size());
-#endif
-	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
-	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
+static void field_speed(void) {
+	char text[32];
+	snprintf(text, sizeof text, "%u.%02u MIPS%s", kips / 1000, kips % 1000 / 10, pc_halted() ? " (HLT)" : "");
+	statusline_put(text, false);
 }
+
+static void field_memory(void) {
+	char text[16];
+	snprintf(text, sizeof text, "%lu KB", (unsigned long)(letnipc_ram_size() >> 10));
+	statusline_put(text, false);
+}
+
+#define STATS (LETNIPC_CYCLE_STATS || LETNIPC_STAGE_STATS || LETNIPC_DISK_STATS || LETNIPC_XIP_STATS)
+#if LETNIPC_CYCLE_STATS
+#define STATUS_MS 2000 // steadier
+#elif LETNIPC_DISK_STATS
+#define STATUS_MS 1000
+#else
+#define STATUS_MS 500
+#endif
+
+#if STATS
+static char stats[COLS + 20]; // a build's own figures
+
+static void field_stats(void) {
+	statusline_put(stats, false);
+}
+#endif
+
+static bool debug_on(void) {
+	return bios_display.status_line == SETTINGS_STATUS_DEBUG;
+}
+
+static statusline_field_t *const *status_fields(void) {
+#if STATS
+	static statusline_field_t *const normal[] = {field_speed, field_stats, system_status_video, NULL};
+	static statusline_field_t *const *const debug = normal;
+#else
+	static statusline_field_t *const normal[] = {statusline_drives, statusline_usb, field_post, field_speed,
+		field_memory, NULL};
+	static statusline_field_t *const debug[] = {statusline_drives, statusline_usb, field_post, field_speed,
+		system_status_video, NULL};
+#endif
+	return !status_wanted() ? NULL : debug_on() ? debug : normal;
+}
+
+static void status_measure(uint32_t now) {
+	static uint32_t last;
+	static uint64_t instructions;
+	const uint64_t n = pc_instructions();
+	const uint32_t ms = now - last;
+	kips = ms ? (unsigned)((n - instructions) / ms) : 0;
+	last = now;
+	instructions = n;
+	system_status_measure(stage_late()); // and the lines not fetched in time
+#if LETNIPC_CYCLE_STATS
+	cycles_text(stats, sizeof stats);
+#elif LETNIPC_STAGE_STATS
+	stage_text(stats, sizeof stats);
+#elif LETNIPC_DISK_STATS
+	diskstats_text(stats, sizeof stats, ms);
+#elif LETNIPC_XIP_STATS
+	xip_text(stats, sizeof stats, ms);
+#endif
+}
+
+// The debug figures have the clock's place.
+static unsigned status_clock(char text[DATETIME_CLOCK_MAX + 1]) {
+	text[0] = '\0';
+	return debug_on() ? 0 : system_status_clock(text);
+}
+
+static const statusline_config_t status_line = {
+	.screen = &screen, .row = STATUS_ROW, .between = "  ", .refresh_ms = STATUS_MS, .fields = status_fields,
+	.measure = status_measure, .clock = status_clock, .usb = system_status_usb,
+};
 
 // ---- the machine in the shell
 
@@ -173,7 +203,7 @@ static void show_machine(void) {
 	show_text_rows();
 	stage_on(picture);
 	video_set_guest(&guest);
-	status_at = 0;
+	statusline_redraw();
 }
 
 #if LETNIPC_CYCLE_STATS
@@ -298,17 +328,22 @@ static system_start_t start;
 // Set-up changed something: a new video mode took the picture off, or the
 // status line came or went.
 static void setup_changed(void) {
-	status_at = 0;
+	statusline_redraw();
 	hide_status();
 	if (running && !covered && (video_mode() != shown_mode || status_wanted() != shown_status)) {
 		show_machine();
 	}
 }
 
+static bool status_debug(uint8_t debug) {
+	return debug == SETTINGS_STATUS_DEBUG; // the figures; no USB or serial lines
+}
+
 static system_bios_t bios_program = {
 	.settings = &start.settings,
 	.moved = BIOS_MOVED_PLATFORM,
 	.changed = setup_changed,
+	.status_debug = status_debug,
 	.log_fs = NULL, // set in main: the shell's card
 };
 
@@ -355,6 +390,7 @@ int main(void) {
 	system_need_psram(&screen);
 	take_memory();
 	drives_init(&letnipc_disks);
+	statusline_init(&status_line);
 	sound_start();
 #if LETNIPC_CYCLE_STATS
 	cycles_init();
@@ -378,7 +414,7 @@ int main(void) {
 		usbkbd_poll();
 		system_poll();
 		if (crash_redraw_status()) {
-			status_at = 0;
+			statusline_redraw();
 		}
 		shell_mode_t mode = shell_poll();
 		usbmouse_enable(mode == SHELL_GUEST);
@@ -395,7 +431,7 @@ int main(void) {
 		}
 #endif
 		if (running && mode != SHELL_ROMS) {
-			draw_status(to_ms_since_boot(get_absolute_time()));
+			statusline_poll(to_ms_since_boot(get_absolute_time()));
 		}
 		video_update(&screen);
 	}

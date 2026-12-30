@@ -297,6 +297,8 @@ foreach(_t drives wd1793)
 endforeach()
 unit_test(drivepanel dvt_ui)
 target_sources(test_drivepanel PRIVATE diskio_ram.c)
+unit_test(statusline dvt_ui)
+target_sources(test_statusline PRIVATE diskio_ram.c)
 unit_test(shell dvt_ui)
 target_sources(test_shell PRIVATE diskio_ram.c)
 # The demo machine (apps/demobox, portable), and its ROMs as rom_gen.py makes them.

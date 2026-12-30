@@ -44,3 +44,15 @@ expect "letni-pc set-up"
 key esc
 absent "letni-pc set-up"
 expect "SeaBIOS (version 1.17.0-letni-pc"
+# DOSTEST put into drive C, the PC starts from it: C lit on the status line
+# while it is read, and dark again (bd k3o.36)
+key ctrl+alt+f12
+key tab 3
+key home
+key down 3
+key right 2
+expect "Drive C                  [DOSTEST] *"
+key return
+key esc
+lit "C" 20000
+dark "C" 20000

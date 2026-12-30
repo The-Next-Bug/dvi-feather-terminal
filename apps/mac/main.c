@@ -29,6 +29,7 @@
 #include "shell_board.h"
 #include "stackwatch.h"
 #include "stage.h"
+#include "statusfields.h"
 #include "system.h"
 #include "textrows.h"
 #include "usbkbd.h"
@@ -67,34 +68,58 @@ static void hide_status(void) {
 
 // ---- the status line
 
-static uint32_t status_at, status_last; // ms
-static uint64_t status_instructions;
+static unsigned kips; // thousands of instructions a second
 
-// Lines not composed in time, and those not fetched in time.
-static unsigned long late_lines(const video_stats_t *st) {
-	return (unsigned long)(st->late + stage_late());
+static void field_speed(void) {
+	char text[32];
+	snprintf(text, sizeof text, "%u.%02u MIPS%s", kips / 1000, kips % 1000 / 10, mac_halted() ? " (halted)" : "");
+	statusline_put(text, false);
 }
 
-static void draw_status(uint32_t now) {
-	if (!status_wanted() || (int32_t)(now - status_at) < 0) {
-		return;
-	}
-	status_at = now + 500;
-	video_stats_t st = video_stats(); // the worst line since the last call
-	unsigned pct = st.cycles_budget ? st.max_line_cycles * 100u / st.cycles_budget : 0;
-	uint64_t n = mac_instructions();
-	uint32_t ms = now - status_last;
-	unsigned kips = ms ? (unsigned)((n - status_instructions) / ms) : 0; // thousands a second
-	status_last = now;
-	status_instructions = n;
-	char text[COLS + 1];
+static void field_memory(void) {
+	char text[16];
+	snprintf(text, sizeof text, "%lu KB", (unsigned long)(maclc_ram_size() >> 10));
+	statusline_put(text, false);
+}
+
+static void field_line(void) {
 	const char *line = line_glue_status();
-	snprintf(text, sizeof text, " %u.%02u MIPS%s  %lu KB  core 1 %u%%  late %lu  stack %u/%u%s%s", kips / 1000,
-		kips % 1000 / 10, mac_halted() ? " (halted)" : "", (unsigned long)(maclc_ram_size() >> 10), pct,
-		late_lines(&st), stackwatch_used(), stackwatch_size(), line ? "  " : "", line ? line : "");
-	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
-	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
+	statusline_put(line ? line : "", false);
 }
+
+static bool debug_on(void) {
+	return bios_display.status_line == SETTINGS_STATUS_DEBUG;
+}
+
+static statusline_field_t *const *status_fields(void) {
+	static statusline_field_t *const normal[] = {statusline_drives, statusline_usb, field_speed, field_memory,
+		field_line, NULL};
+	static statusline_field_t *const debug[] = {statusline_drives, statusline_usb, field_speed,
+		system_status_video, field_line, NULL};
+	return !status_wanted() ? NULL : debug_on() ? debug : normal;
+}
+
+static void status_measure(uint32_t now) {
+	static uint32_t last;
+	static uint64_t instructions;
+	const uint64_t n = mac_instructions();
+	const uint32_t ms = now - last;
+	kips = ms ? (unsigned)((n - instructions) / ms) : 0;
+	last = now;
+	instructions = n;
+	system_status_measure(stage_late()); // and the lines not fetched in time
+}
+
+// The debug figures have the clock's place.
+static unsigned status_clock(char text[DATETIME_CLOCK_MAX + 1]) {
+	text[0] = '\0';
+	return debug_on() ? 0 : system_status_clock(text);
+}
+
+static const statusline_config_t status_line = {
+	.screen = &screen, .row = STATUS_ROW, .between = "  ", .refresh_ms = 500, .fields = status_fields,
+	.measure = status_measure, .clock = status_clock, .usb = system_status_usb,
+};
 
 // ---- the machine in the shell
 
@@ -112,7 +137,7 @@ static void show_machine(void) {
 	show_text_rows();
 	stage_on(picture);
 	video_set_guest(&guest);
-	status_at = 0;
+	statusline_redraw();
 }
 
 static void machine_start(void) {
@@ -165,7 +190,7 @@ static shell_config_t shell = {
 // status line came or went.
 static void setup_changed(void) {
 	line_glue_apply();
-	status_at = 0;
+	statusline_redraw();
 	hide_status();
 	if (running && !covered && (video_mode() != shown_mode || status_wanted() != shown_status)) {
 		show_machine();
@@ -178,10 +203,15 @@ static void setup_closed(void) {
 	line_glue_apply();
 }
 
+static bool status_debug(uint8_t debug) {
+	return debug == SETTINGS_STATUS_DEBUG; // the figures; no USB or serial lines
+}
+
 static system_bios_t bios_program = {
 	.settings = &start.settings,
 	.moved = BIOS_MOVED_PLATFORM | BIOS_MOVED_LINE,
 	.changed = setup_changed,
+	.status_debug = status_debug,
 	.log_fs = NULL, // set in main: the shell's card
 };
 
@@ -230,6 +260,7 @@ int main(void) {
 	system_need_psram(&screen);
 	take_memory();
 	drives_init(&maclc_disks);
+	statusline_init(&status_line);
 	video_set_idle(stage_idle);
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
@@ -249,7 +280,7 @@ int main(void) {
 		usbkbd_poll();
 		system_poll();
 		if (crash_redraw_status()) {
-			status_at = 0;
+			statusline_redraw();
 		}
 		line_glue_poll();
 		shell_mode_t mode = shell_poll();
@@ -258,7 +289,7 @@ int main(void) {
 			maclc_run(10000);
 		}
 		if (running && mode != SHELL_ROMS) {
-			draw_status(to_ms_since_boot(get_absolute_time()));
+			statusline_poll(to_ms_since_boot(get_absolute_time()));
 		}
 		video_update(&screen);
 	}

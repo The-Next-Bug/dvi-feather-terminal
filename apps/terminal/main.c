@@ -46,6 +46,7 @@
 #include "rtc.h"
 #include "serial.h"
 #include "splash.h"
+#include "statusline.h"
 #include "system.h"
 #include "term_build.h"
 #include "terminal.h"
@@ -336,15 +337,11 @@ int main(void) {
 	term_set_reply(&term, send_reply, NULL);
 	setup_glue_init();
 	term_started = true;
-	status_t shown = status_now();
 	unsigned shown_resets = term.screen_resets;
 	unsigned setup_requests = term.setup_requests;
 	unsigned bells = term.bells;
-	if (cpm.on) {
-		draw_cpm_status();
-	} else {
-		draw_status(&shown);
-	}
+	status_start();
+	statusline_poll(to_ms_since_boot(get_absolute_time()));
 
 	static char banner[SCREEN_MAX_COLS + 1];
 	snprintf(banner, sizeof banner, "DVI Feather Terminal build %s (%s, %s)",
@@ -404,21 +401,10 @@ int main(void) {
 	}
 	video_update(&screen);
 
-	absolute_time_t next_status = make_timeout_time_ms(STATUS_INTERVAL_MS);
 	debug_status_start();
 	while (true) {
 		if (cpm.on) {
 			cpm_step();
-			// A drive light changed: show it now, not at the next status update.
-			if (drive_lights(to_ms_since_boot(get_absolute_time())) != cpm.lit) {
-				draw_cpm_status();
-			}
-			// So does the printer's PRN (a job started, ended, failed).
-			static printer_status_t prn_shown;
-			if (printer_status() != prn_shown) {
-				prn_shown = printer_status();
-				draw_cpm_status();
-			}
 			// The Z80's output asked for SET-UP (CSI ? 999 ~).
 			if (term.setup_requests != setup_requests) {
 				setup_requests = term.setup_requests;
@@ -463,41 +449,17 @@ int main(void) {
 		// whether or not the width changes.
 		if (term.screen_resets != shown_resets) {
 			shown_resets = term.screen_resets;
-			if (cpm.on) {
-				draw_cpm_status();
-			} else {
-				draw_status(&shown);
-			}
+			statusline_redraw();
 		}
 		if (crash_redraw_status()) { // a hang report was over it
-			if (cpm.on) {
-				draw_cpm_status();
-			} else {
-				draw_status(&shown);
-			}
-		}
-		if (time_reached(next_status)) {
-			next_status = make_timeout_time_ms(STATUS_INTERVAL_MS);
-			if (debug_status_on()) {
-				debug_status_refresh();
-			}
-			if (cpm.on) {
-				draw_cpm_status();
-			} else {
-				status_t st = status_now();
-				if (debug_status_on() || !status_equal(&st, &shown)) {
-					shown = st;
-					draw_status(&shown);
-				}
-			}
+			statusline_redraw();
 		}
 		// BEL from the host or the CP/M console.
 		if (term.bells != bells) {
 			bells = term.bells;
 			bell_ring();
 		}
-		status_clock_poll();
-		status_flow_poll();
+		statusline_poll(to_ms_since_boot(get_absolute_time()));
 		video_update(&screen);
 		debug_status_pass();
 	}

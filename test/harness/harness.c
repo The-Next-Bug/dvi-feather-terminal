@@ -19,6 +19,7 @@
 #include "raster.h"
 #include "scratch.h"
 #include "settings.h"
+#include "statusline.h"
 #include "test_helpers.h"
 
 #define COLS 80
@@ -691,13 +692,22 @@ screen_t *harness_screen(void) {
 	return &screen;
 }
 
-static void draw_status(void) {
+// Its status line: this, and the machine's drives as the firmware has them.
+static void field_host(void) {
 	char text[COLS + 1];
-	snprintf(text, sizeof text, " %s on the host  %ux%u  %lu.%lu s", machine->name, text_width(), text_height(),
+	snprintf(text, sizeof text, "%s on the host  %ux%u  %lu.%lu s", machine->name, text_width(), text_height(),
 		(unsigned long)(harness_ms() / 1000), (unsigned long)(harness_ms() / 100 % 10));
-	screen_clear_line(&screen, SHELL_STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
-	screen_puts(&screen, 0, SHELL_STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
+	statusline_put(text, false);
 }
+
+static statusline_field_t *const *status_fields(void) {
+	static statusline_field_t *const fields[] = {field_host, statusline_drives, NULL};
+	return fields;
+}
+
+static const statusline_config_t status_line = {
+	.screen = &screen, .row = SHELL_STATUS_ROW, .between = "  ", .refresh_ms = 100, .fields = status_fields,
+};
 
 static void power_on(void) {
 	const bool new_board = !restarting;
@@ -732,6 +742,7 @@ static void power_on(void) {
 	mix.speaker = NULL;
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	drives_init(machine->disks);
+	statusline_init(&status_line);
 	shell_init(&config, &host);
 }
 
@@ -745,7 +756,7 @@ static void shell_pass(void) {
 		machine->run(PASS_US);
 	}
 	if (running && mode != SHELL_ROMS) { // that screen has its own
-		draw_status();
+		statusline_poll(harness_ms());
 	}
 }
 
@@ -1276,6 +1287,48 @@ static bool do_expect(char **words, unsigned n) {
 	return shows(words[0]) || fail("\"%s\" does not show", words[0]);
 }
 
+// text on the status line, lit: every cell of it in the text's colors.
+static bool lit(const char *text) {
+	const screen_line_t *l = &screen.lines[screen.row_map[SHELL_STATUS_ROW]];
+	const size_t len = strlen(text);
+	for (size_t col = 0; col + len <= screen.cols; ++col) {
+		size_t i = 0;
+		while (i < len && l->glyph[col + i] == (uint8_t)text[i] && l->fg[col + i] == PALETTE_TEXT &&
+			l->bg[col + i] == PALETTE_BACKGROUND) {
+			++i;
+		}
+		if (i == len) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool wait_lit(char **words, bool on) {
+	uint32_t ms;
+	if (!number(words[1], ALL_MS, &ms)) {
+		return false;
+	}
+	const uint64_t end = now_us + ms * 1000ull;
+	while (lit(words[0]) != on) {
+		if (now_us >= end) {
+			return fail("\"%s\" on the status line not %s in %lu ms", words[0], on ? "lit" : "dark", (unsigned long)ms);
+		}
+		pass();
+	}
+	return true;
+}
+
+static bool do_lit(char **words, unsigned n) {
+	(void)n;
+	return wait_lit(words, true);
+}
+
+static bool do_dark(char **words, unsigned n) {
+	(void)n;
+	return wait_lit(words, false);
+}
+
 static bool do_absent(char **words, unsigned n) {
 	(void)n;
 	return !shows(words[0]) || fail("\"%s\" shows", words[0]);
@@ -1458,6 +1511,8 @@ static const struct {
 	{"wait", 2, 2, true, do_wait},
 	{"expect", 1, 1, true, do_expect},
 	{"absent", 1, 1, true, do_absent},
+	{"lit", 2, 2, true, do_lit},
+	{"dark", 2, 2, true, do_dark},
 	{"shot", 1, 1, true, do_shot},
 	{"cellshot", 1, 1, true, do_cellshot},
 	{"save", 1, 1, true, do_save},

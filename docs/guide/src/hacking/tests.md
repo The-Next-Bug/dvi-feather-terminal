@@ -247,6 +247,7 @@ shot setup
 | `run MS` | lets MS milliseconds pass |
 | `wait "text" MS` | the same until the text shows; fails if it does not in that time |
 | `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
+| `lit "A" MS`, `dark "A" MS` | goes on until that name on the status line is lit (a drive being read or written), or is not; fails after MS |
 | `shot NAME` | writes the picture |
 | `cellshot NAME` | writes the picture with the screen's rows drawn as cells, as letni-pc draws them (bold emboldened, 80 columns) |
 | `save PATH` | copies a file of the card's, e.g. `/TRS80/COPY.DMK`, to the output directory |

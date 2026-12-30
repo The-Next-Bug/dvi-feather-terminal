@@ -76,9 +76,6 @@ typedef struct {
 	uint8_t keys[CPM_KEY_QUEUE];
 	unsigned key_head, key_tail;
 	uint32_t khz; // last measured emulated clock
-	uint32_t light_until[DRIVES]; // ms: the drive's letter is lit until then
-	uint32_t usb_light_until; // ms: USB is lit until then
-	uint16_t lit; // drive letters (bits 0-7) and USB (bit 8) shown lit on the status line
 } cpm_state_t;
 
 extern cpm_state_t cpm;
@@ -98,31 +95,12 @@ void hardware_look(void);
 
 // ---- status.c ----
 
-typedef struct {
-	unsigned keyboards;
-	settings_t settings;
-	unsigned baud;      // in use: CP/M can change it (line_rate)
-	char usb[12];       // usb_label
-	const char *type;   // term_type_name: the host can switch VT52 mode
-	uint8_t telnet;     // telnet_glue_status (telnet_status_t)
-	char modem[WIFI_MODEM ? 40 : 1]; // modem_glue_notice: the WiFi modem starting, or ""
-	uint8_t wifi;       // modem_glue_status (modem_status_t)
-	bool carrier;       // modem_glue_carrier: a connection open
-	bool echo;          // local echo in effect (the setting, off while connected)
-} status_t;
-
-bool status_shown(void);
-status_t status_now(void);
-bool status_equal(const status_t *a, const status_t *b);
-void draw_status(const status_t *st);
-void draw_cpm_status(void);
-uint16_t drive_lights(uint32_t now);
-void status_clock_poll(void); // each main-loop pass: the clock's colon and minute
-void status_flow_poll(void);  // each main-loop pass: the flow control field's lit names
+// The line itself is statusline_poll's, each main-loop pass.
+void status_start(void);
+bool status_shown(void); // the Status line setting: not hidden
 bool debug_status_on(void);
 void debug_status_start(void);
 void debug_status_pass(void);
-void debug_status_refresh(void);
 
 // ---- input_glue.c ----
 
