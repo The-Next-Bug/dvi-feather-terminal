@@ -25,7 +25,8 @@
 //                          ctrl+alt+del, shift+1
 //   hold CHORD MS          the same, held for MS
 //   type "text"            the keys for text (a US keyboard)
-//   send "text"            the terminal's host sends text; in it \e is
+//   send "text"            the terminal's host, or the other end of the
+//                          TRS-80's RS-232 port, sends text; in it \e is
 //                          Escape, and \r, \n, \a and \\ as in C
 //   run MS                 let MS pass
 //   wait "text" MS         ... until text shows, MS at most
@@ -38,6 +39,7 @@
 //                          guest program's renderer, video_cells.c)
 //   printed "text"         the TRS-80's printer got this, as send has it, since
 //                          the last printed, and nothing else
+//   sent "text"            the same for what its RS-232 port sent
 //   text                   print the screen as text
 //   tone HZ MS             let time pass until a tone of HZ sounds, MS at most
 //   silence MS             let MS pass, in which nothing may sound
@@ -100,6 +102,7 @@ typedef struct {
 	bool (*status)(unsigned h, unsigned row_h);
 	// Run what is due, for max_us at most.
 	void (*run)(uint32_t max_us);
+	void (*host)(const uint8_t *data, size_t len); // its serial line gets this; NULL: it has none
 	key_event_fn key;
 	// Its screen as text, for expect; NULL if it has none.
 	char (*character)(unsigned col, unsigned row);
@@ -150,6 +153,8 @@ bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLI
 void harness_restart(void);
 // The machine's printer gets a byte (the script's printed).
 void harness_printer(uint8_t c);
+// Its serial line sends one (the script's sent).
+void harness_sent(uint8_t c);
 // The board set-up's widgets have (bios_board_t): a program applies what it
 // read at its start through it.
 const bios_board_t *harness_bios_board(void);

@@ -102,7 +102,8 @@ file(MAKE_DIRECTORY ${TRS80_DISKS})
 # and 3 off: a RET where 0 and 1 have a JP to the driver. The machine has all
 # four (bd k3o.37); LDOS's table has them on. Both systems take dates to 2079
 # by Matthew Reed's patches (bd 9cf.3), and today's from the board's clock at
-# their start (bd 9cf.4).
+# their start (bd 9cf.4). Each loads its RS-232 driver then, by an AUTO command
+# (bd k3o.30).
 set(LSDOS_DRIVES --patch 2784:c93d0e4444=c33d0e4444 --patch 278e:c93d0e4448=c33d0e4448)
 set(LSGAMES basic6:${MISOSYS}/ultrek.bas)
 foreach(_g BANKO CONCENT DOGSTAR EZPLOT SINWAVE TREASURE)
@@ -112,8 +113,10 @@ add_custom_command(
   OUTPUT ${TRS80_DISKS}/trs80_disks.c
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
     --fix ${MISOSYS}/dates-ldos.fix --fix ${MISOSYS}/clock-ldos.fix
+    --auto "SET *CL RS232T/DVR"
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
     ${LSDOS_DRIVES} --fix ${MISOSYS}/dates-lsdos.fix --fix ${MISOSYS}/clock-lsdos.fix
+    --auto "SET *CL COM/DVR"
   COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
     --name GAMES --date 07/27/97 --tracks 80 --sides 2 ${TRS80_DISKS}/games.dmk
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas

@@ -169,7 +169,8 @@ The TRS-80's (`apps/trs80`), made from
   reserved" (`licenses/Misosys.txt`, the notice in full; the program also
   writes it to the card beside the disks). Ours: LS-DOS's drives 2 and 3
   are on and both take the date and time from the board's clock
-  (`lib/misosys/clock-*.fix`), a few bytes changed by the build; and both systems take dates to
+  (`lib/misosys/clock-*.fix`) and load their RS-232 driver by an `AUTO`
+  command, a few bytes changed by the build; and both systems take dates to
   2079 by Matthew Reed's patches (www.trs-80.org, 2011 and 2013;
   `lib/misosys/dates-*.fix`), published on his site and trs-80.com for
   everyone to put on their disks; no license comes with them. LS-DOS's disk has MODELA/III, an

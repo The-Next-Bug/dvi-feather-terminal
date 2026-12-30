@@ -22,6 +22,8 @@ for the tests; the program loads it from the card).
     start-up reads ports B8h to BBh where it looked whether to ask for the date
     and time, and the machine here answers with the board's clock. Anywhere
     else such a disk finds FFh there: it starts without a date
+  - the build also gives both an `AUTO` command that loads their RS-232 driver
+    (bd k3o.30, `trs80disk.py convert --auto`)
   - `cornsoft.zip`: `Cornsoft.zip` (MD5 `427ae5c8f3a332a2b0953ce4cfb54763`),
     Cornsoft's games (Frogger, Scarfman, Bounce, Painter, Castle), as it is
   - `lance.zip`: `Lance.zip` (MD5 `9cc473826760e18f9ef9608d66d8a551`), Leo

@@ -250,6 +250,24 @@ class Ldos(unittest.TestCase):
             with self.assertRaises(t.DiskError):
                 t.fixed(image, bad)
 
+    def test_auto(self):
+        misosys = os.path.join(os.path.dirname(TOOL), "..", "lib", "misosys")
+        for system, at, offset in (("ldos-531.dsk", (20, 0, 0), 0xe0), ("lsdos-631.dsk", (0, 0, 2), 0x20)):
+            with open(os.path.join(misosys, system), "rb") as f:
+                image = f.read()
+            made = t.with_auto(image, "set *cl x/dvr")
+            old = {(s.track, s.side, s.number): s.data for s in t.read(image).sectors()}
+            new = {(s.track, s.side, s.number): s.data for s in t.read(made).sectors()}
+            self.assertEqual([k for k in old if old[k] != new[k]], [at])
+            self.assertEqual(new[at][offset:offset + 14], b"SET *CL X/DVR\r")
+            self.assertEqual(new[at][:offset] + new[at][offset + 14:], old[at][:offset] + old[at][offset + 14:])
+            with self.assertRaisesRegex(t.DiskError, "already"):
+                t.with_auto(made, "dir")
+            with self.assertRaisesRegex(t.DiskError, "31 characters"):
+                t.with_auto(image, "x" * 32)
+        with self.assertRaisesRegex(t.DiskError, "neither"):
+            t.with_auto(t.blank_dmk(40, 1), "dir")
+
     def test_hashes(self):
         self.assertEqual(t.ldos_name_hash(b"BOOT    SYS"), 0xa2)
         self.assertEqual(t.ldos_name_hash(b"DIR     SYS"), 0xc4)

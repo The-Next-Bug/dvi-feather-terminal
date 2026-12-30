@@ -744,6 +744,29 @@ def fixed(image, text):
     return write_dmk(disk)
 
 
+def with_auto(image, command):
+    """image, an LDOS or LS-DOS system disk without an AUTO command, with this
+    one, as the AUTO command puts it there, as a DMK."""
+    disk = read(image)
+    sectors = {(s.track, s.side, s.number): s for s in disk.sectors()}
+    try:
+        version = sectors[0, 0, 2].data[0]
+        # LS-DOS keeps it in its system information sector, LDOS in the GAT.
+        at, offset = {0x63: ((0, 0, 2), 0x20), 0x53: ((sectors[0, 0, 0].data[2], 0, 0), 0xe0)}[version]
+        old = sectors[at]
+    except (KeyError, IndexError):
+        raise DiskError("neither an LDOS 5.3 nor an LS-DOS 6.3 system disk")
+    text = command.upper().encode("ascii") + b"\r"
+    if len(text) > 32:
+        raise DiskError("an AUTO command has 31 characters at most")
+    if old.data[offset] != 0x0d:
+        raise DiskError("the disk has an AUTO command already")
+    data = old.data[:offset] + text + old.data[offset + len(text):]
+    for side in disk.tracks[at[0]]:
+        side[:] = [s._replace(data=data) if (s.track, s.side, s.number) == at else s for s in side]
+    return write_dmk(disk)
+
+
 def main():
     parser = argparse.ArgumentParser(description="TRS-80 floppy disk images: JV1, JV3 and DMK.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -754,6 +777,7 @@ def main():
     c.add_argument("--tracks", type=int, help="a DMK's (default: 40 or 80)")
     c.add_argument("--patch", action="append", default=[], metavar="OFFSET:OLD=NEW", help="bytes of INPUT to change, hex")
     c.add_argument("--fix", action="append", default=[], help="a file of PATCH/CMD's lines, for an LDOS or LS-DOS system disk")
+    c.add_argument("--auto", metavar="COMMAND", help="what an LDOS or LS-DOS system disk does at its start")
     b = commands.add_parser("blank", help="make an unformatted DMK")
     b.add_argument("output")
     b.add_argument("--tracks", type=int, default=40)
@@ -817,6 +841,8 @@ def main():
             for name in args.fix:
                 with open(name) as f:
                     image = fixed(image, f.read())
+            if args.auto:
+                image = with_auto(image, args.auto)
             made, notes = convert(image, to, args.tracks)
         except DiskError as e:
             sys.exit("trs80disk: %s: %s" % (args.input, e))

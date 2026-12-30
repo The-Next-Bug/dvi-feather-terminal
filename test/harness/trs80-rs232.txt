@@ -1,0 +1,87 @@
+# The RS-232 driver on LS-DOS's and LDOS's built-in disks (bd k3o.30): an AUTO
+# command loads it at the start (tools/trs80disk.py convert --auto), and each
+# system's terminal program talks over the line, first at the
+# driver's own 300 baud, 7 bits, even parity, then at 9600 8N1.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+disk 1 COPY 40x1
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+# The clock set, as an RTC keeps it
+key tab 2
+key home
+key return
+type "20261230"
+key return
+key down
+key return
+type "134500"
+key return
+expect "[13:45:0"
+key tab 2
+key end
+key return
+key return
+run 2000
+expect "Installed: 4 disks written"
+key esc
+expect "Drive 0                  [LSDOS]"
+key esc
+key f11
+wait "COM driver is now resident" 8000
+run 1500
+type "auto ?"
+key return
+wait "SET *CL COM/DVR" 3000
+run 1500
+type "setcom"
+key return
+wait "Baud=300, Word=7, Stop=1, Parity=EVEN" 4000
+run 1500
+type "setcom (baud=9600,word=8,parity=off)"
+key return
+run 4000
+type "comm *cl"
+key return
+wait "for menu" 5000
+run 1000
+# 90 characters within a second: 3 s at 300 baud
+send "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy LS-DOS\r"
+wait "y LS-DOS" 1000
+type "atdt"
+run 1000
+sent "atdt"
+
+# LDOS: its LCOMM wants its keyboard driver too
+hold ctrl+alt+del 2100
+key tab 4
+key home
+key down
+key left
+key return
+expect "Drive 0                  [LDOS]"
+key esc
+key f11
+wait "RS232T Serial Driver" 9000
+wait "LDOS Ready" 3000
+run 1500
+type "set *cl rs232t/dvr (baud=9600,word=8,parity=off)"
+key return
+run 5000
+type "set *ki ki/dvr"
+key return
+run 4000
+type "lcomm *cl"
+key return
+run 5000
+absent "requires KI/DVR"
+send "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy LDOS\r"
+wait "y LDOS" 1000
+type "ATDT"
+run 1000
+sent "ATDT"

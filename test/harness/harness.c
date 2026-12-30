@@ -1219,13 +1219,14 @@ static bool do_send(char **words, unsigned n) {
 	uint8_t bytes[BYTES_MAX];
 	size_t len;
 	(void)n;
-	if (!machine->program) {
+	void (*const host)(const uint8_t *, size_t) = machine->program ? machine->program->host : machine->host;
+	if (!host) {
 		return fail("send: %s has no host", machine->name);
 	}
 	if (!unescape("send", words[0], bytes, &len)) {
 		return false;
 	}
-	machine->program->host(bytes, len);
+	host(bytes, len);
 	pass();
 	return true;
 }
@@ -1465,35 +1466,55 @@ static bool do_machine(char **words, unsigned n) {
 	return fail("there is no machine %s", words[0]);
 }
 
-// The machine's printer (harness_printer), since the last "printed".
-static uint8_t printer_got[4096];
-static size_t printer_len;
+// What the machine's printer and its serial line got (harness_printer,
+// harness_sent), since the last "printed" and "sent".
+typedef struct {
+	uint8_t bytes[4096];
+	size_t len;
+} got_t;
+static got_t printer_got, line_got;
+
+static void got_put(got_t *got, uint8_t c) {
+	if (got->len < sizeof got->bytes) {
+		got->bytes[got->len++] = c;
+	}
+}
 
 void harness_printer(uint8_t c) {
-	if (printer_len < sizeof printer_got) {
-		printer_got[printer_len++] = c;
+	got_put(&printer_got, c);
+}
+
+void harness_sent(uint8_t c) {
+	got_put(&line_got, c);
+}
+
+static bool got_check(got_t *got, const char *command, const char *who, const char *wanted) {
+	uint8_t want[BYTES_MAX];
+	size_t len;
+	if (!unescape(command, wanted, want, &len)) {
+		return false;
 	}
+	if (got->len != len || memcmp(got->bytes, want, len) != 0) {
+		char text[200] = "";
+		size_t at = 0;
+		for (size_t i = 0; i < got->len && at < sizeof text - 5; ++i) {
+			const uint8_t c = got->bytes[i];
+			at += (size_t)snprintf(text + at, sizeof text - at, c >= 0x20 && c < 0x7f ? "%c" : "<%02X>", c);
+		}
+		return fail("%s got %zu bytes: %s", who, got->len, text);
+	}
+	got->len = 0;
+	return true;
 }
 
 static bool do_printed(char **words, unsigned n) {
 	(void)n;
-	uint8_t want[BYTES_MAX];
-	size_t len;
-	if (!unescape("printed", words[0], want, &len)) {
-		return false;
-	}
-	const bool same = printer_len == len && memcmp(printer_got, want, len) == 0;
-	if (!same) {
-		char text[200] = "";
-		size_t at = 0;
-		for (size_t i = 0; i < printer_len && at < sizeof text - 5; ++i) {
-			const uint8_t c = printer_got[i];
-			at += (size_t)snprintf(text + at, sizeof text - at, c >= 0x20 && c < 0x7f ? "%c" : "<%02X>", c);
-		}
-		return fail("the printer got %zu bytes: %s", printer_len, text);
-	}
-	printer_len = 0;
-	return true;
+	return got_check(&printer_got, "printed", "the printer", words[0]);
+}
+
+static bool do_sent(char **words, unsigned n) {
+	(void)n;
+	return got_check(&line_got, "sent", "the serial line", words[0]);
 }
 
 static const struct {
@@ -1526,6 +1547,7 @@ static const struct {
 	{"cellshot", 1, 1, true, do_cellshot},
 	{"save", 1, 1, true, do_save},
 	{"printed", 1, 1, true, do_printed},
+	{"sent", 1, 1, true, do_sent},
 	{"text", 0, 0, true, do_text},
 	{"tone", 2, 2, true, do_tone},
 	{"silence", 1, 1, true, do_silence},

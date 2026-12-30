@@ -39,9 +39,29 @@ when set-up closes.
 
 *Use: RS-232 (ports E8h-EBh)*, the default. This is the Model 4's
 RS-232 board: its UART at ports E8h-EBh, with its interrupts, for the
-systems' communications drivers (LS-DOS's `COM/DVR`), terminal programs
-and file transfers. Not tried on hardware with those yet: the tests drive
-the ports with programs of their own.
+systems' communications drivers, terminal programs and file transfers. The
+tests run both systems' drivers and terminal programs over it; not tried on
+hardware with those yet.
+
+The built-in disks load their driver as they start, as the device `*CL`:
+
+| | LS-DOS | LDOS |
+|---|---|---|
+| The `AUTO` command on the disk | `SET *CL COM/DVR` | `SET *CL RS232T/DVR` |
+| Terminal program | `COMM *CL` | `SET *KI KI/DVR` once, then `LCOMM *CL` |
+| Another rate and framing | `SETCOM (BAUD=9600,WORD=8,PARITY=OFF)` | `SET *CL RS232T/DVR (BAUD=9600,WORD=8,PARITY=OFF)` |
+
+- Both drivers start at 300 baud, 7 bits, even parity, their own default, and
+  the board's port follows. Set the line's rate as
+  above, after each start, before you use it. (With the managed WiFi modem the
+  board's port stays at the modem's rate, but the bytes still come at this one.)
+- `AUTO` alone takes the command off the disk (the driver uses a little memory);
+  `AUTO` with a command puts another there. Holding **Return** at the start
+  skips it once.
+- On a board without a clock LDOS may skip it too when you answer its `Time ?`
+  very quickly: type `SET *CL RS232T/DVR`, or press **F11**.
+- Disks installed before this need **Install the built-in disks** again, which
+  replaces them.
 
 - The line starts at the Line tab's rate, framing and flow control. Once a
   program sets a rate (50 to 19,200 baud) and framing, the board's port
