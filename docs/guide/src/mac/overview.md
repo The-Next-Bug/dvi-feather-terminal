@@ -61,8 +61,12 @@ firmware](../platform/setup.md#the-tabs).
 - **Sound**: the LC's, on a board with a DAC ([below](#sound)).
 - **The modem port**, on the board's serial port or the WiFi modem, or the
   **printer port** as AppleTalk over WiFi ([Networking](network.md)).
-- **The clock**: the board's. The Mac can set its own; the change lasts until
-  a cold boot or power-off.
+- **The clock**: set from the board's at power-on and at a cold boot. It falls
+  behind while set-up is open, and while the Mac waits for a slow disk. The Mac
+  can set its own; the change lasts until a cold boot or power-off. A board
+  without a clock chip (the PSRAM Feather without the Adalogger) starts at 1
+  January 2026: set the date and time on set-up's **Clock & Sound** tab before
+  the Mac starts.
 
 ## What it does not have
 
@@ -76,10 +80,10 @@ firmware](../platform/setup.md#the-tabs).
 ## The screen
 
 The picture is 640x480 at its own size, in the middle of the output. It fits
-every [display mode](../platform/displays.md) but 720x400, which cuts off
-its last 80 lines, and the status line covers 16 more there. In 640x480 and
-720x480 the [status line](#status-line) covers 19 lines near the bottom. Hide it to
-see them.
+every [display mode](../platform/displays.md) but 720x400, which cuts off its
+last 80 lines, and the status line covers 16 more there. In 640x480 and 720x480
+the [status line](#status-line) covers 19 lines near the bottom. Hide it to see
+them.
 
 ## The keyboard and mouse
 

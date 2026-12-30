@@ -26,8 +26,9 @@ size and CRC-32 with [those there](start.md#the-rom).
 - **A new hard disk** must be initialized first with Apple HD SC Setup
   ([how](start.md#installing-system-7-on-a-hard-disk)).
 - **A CD** needs Apple's CD-ROM extension when the Mac was not started from it.
-- **An image that set-up does not list**: its name has more than eight characters
-  before the dot, another extension, or the name of another image.
+- **An image that set-up does not list**: it has another extension, or the name of
+  another image. One with more than eight characters before the dot shows under a
+  short form such as `SYSTEM~1`: rename it on a PC.
 - **"A disk could not be mounted (not a disk image?)"**: the file is not of a size
   that the drive takes, such as a floppy image that is not of 400 KB, 800 KB or 1.4
   MB ([The images](disks.md#the-images)).
@@ -53,8 +54,9 @@ image: they are plain files, so copy them on a PC now and then.
 
 ## The status line says `(halted)`
 
-The Mac's CPU has stopped for good, after a crash or with a wrong ROM: **Reset the
-machine** on set-up's Machine tab.
+The Mac's CPU has stopped for good. After a crash, **Reset the machine** on
+set-up's Machine tab. If it does so at every start, the ROM may be the wrong
+one: see [above](#the-machine-cannot-start-without-its-roms).
 
 ## A program does not run
 

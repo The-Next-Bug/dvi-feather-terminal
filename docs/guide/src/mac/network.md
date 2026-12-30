@@ -1,7 +1,7 @@
 # Networking
 
-The board's one serial line is either of the Mac's two ports, as **Use** on set-up's
-**Line** tab says:
+The board's one serial line is either of the Mac's two ports, as **Use** on
+set-up's **Line** tab says:
 
 | Mode | Use | The Mac has |
 |---|---|---|
@@ -9,34 +9,37 @@ The board's one serial line is either of the Mac's two ports, as **Use** on set-
 | WiFi modem | `modem port` | the [WiFi modem](../platform/wifi-modem.md) on its modem port: for [dialing out](#the-modem-port) and [TCP/IP](#tcpip-on-the-mac) |
 | WiFi modem | `printer port` | [AppleTalk over WiFi](#appletalk-over-wifi) on its printer port, and nothing on the modem port |
 
-So it is TCP/IP or AppleTalk, not both at once. With `modem port` nothing is on the
-printer port: leave AppleTalk **Inactive** in the Chooser.
+So it is TCP/IP or AppleTalk, not both at once. With `modem port` nothing is on
+the printer port: leave AppleTalk **Inactive** in the Chooser.
 
-Only the Frankless has a WiFi modem of its own. On the Feathers a Zimodem can be wired
-to the serial port ([Set-up](../platform/setup.md#the-line-tab), a **bare** one); that
-has not been tried with the Mac.
+Only the Frankless has a WiFi modem of its own. On the Feathers a Zimodem can be
+wired to the serial port ([Set-up](../platform/setup.md#the-line-tab), a
+**bare** one); that has not been tried with the Mac.
 
 ## The modem port
 
-A terminal program such as ZTerm talks to what is on the serial port, or dials with the
-WiFi modem by Hayes commands (`ATDT host:port`) and hangs up with DTR. The
-line to the Frankless's modem stays at 921600 baud whatever the program sets; what comes in
-still reaches the Mac at the program's rate.
+A terminal program such as ZTerm talks to what is on the serial port, or dials
+with the WiFi modem by Hayes commands (`ATDT host:port`) and hangs up with DTR.
+The line to the Frankless's modem stays at 921600 baud whatever the program
+sets; what comes in still reaches the Mac at the program's rate.
 
 ## Turning the WiFi modem on
 
+This is for the Frankless; a Zimodem wired to a Feather is set up on the modem
+itself.
+
 1. Shut the Mac down: saving a new Mode restarts the board.
-2. On set-up's **Line** tab set **Mode** to **WiFi modem**; on the Frankless **Modem**
-   is then `managed`.
+2. On set-up's **Line** tab set **Mode** to **WiFi modem**; on the Frankless
+   **Modem** is then `managed`.
 3. **Return** on **WiFi network** opens its page: type the **Network** and its
    **Password**.
-4. **F10** saves and restarts the board, and the modem joins the network. The same page
-   then shows it at **Joined**.
+4. **F10** saves and restarts the board, and the modem joins the network. The
+   same page then shows it at **Joined**.
 
 TCP/IP and AppleTalk both need a recent Zimodem on the modem. It is in the
-**terminal's** release ZIP, not in the Mac's: `modem/ZIMODEM.ZMI` for the ESP-12F,
-`modem/xhc3f/ZIMODEM.ZMI` for the XH-C3F. Copy it to the root of the card or a stick and
-choose **Update its firmware** on the WiFi network page
+**terminal's** release ZIP, not in the Mac's: `modem/ZIMODEM.ZMI` for the
+ESP-12F, `modem/xhc3f/ZIMODEM.ZMI` for the XH-C3F. Copy it to the root of the
+card or a stick and choose **Update its firmware** on the WiFi network page
 ([more](../terminal/wifi-modem.md#updating-the-modules-firmware)).
 
 ## TCP/IP on the Mac
@@ -47,13 +50,15 @@ put the Mac on the network through the WiFi modem's
 needs a Zimodem that has it working: see there. (Runs on a Frankless with the
 XH-C3F.)
 
-1. [Turn the WiFi modem on](#turning-the-wifi-modem-on), with **Use** at **modem port**.
+1. [Turn the WiFi modem on](#turning-the-wifi-modem-on), with **Use** at **modem
+   port**.
 2. On the 7.5.3 CD open `CD Extras`, then `MacPPP`. Drag `Config PPP` and `PPP`
    onto the System Folder, let the Mac put them where they belong, and restart.
 3. In the Chooser (Apple menu) make AppleTalk **Inactive**.
 4. Control panel **MacTCP**: click **PPP**, then **More**. Leave Obtain Address
-   at **Server**, so that the modem gives the Mac its address. Under Domain Name Server Information put `.` as the domain and
-   your router's address (or another name server's), and click its Default.
+   at **Server**, so that the modem gives the Mac its address. Under Domain Name
+   Server Information put `.` as the domain and your router's address (or
+   another name server's), and click its Default.
 5. Control panel **Config PPP**: Port Name is **Modem Port**. In **Config** set
    Port Speed to 57600 and Phone num to `5517546`; the rest stays as it is.
 6. **Open** connects, and so does any program that uses MacTCP. **Close** hangs
@@ -71,22 +76,23 @@ line that the modem port has otherwise, so it is this or MacPPP.
 1. The modem needs a Zimodem with
    [`AT+LOCALTALK`](../platform/wifi-modem.md#appletalk-localtalk-over-wifi).
    [Turn it on and join it to the network](#turning-the-wifi-modem-on).
-2. On the Line tab set **Use** to **printer port** (no restart; **F10** keeps it). The status line then says
-   `AppleTalk on` once the modem has it; `refused` means that the modem has no
-   WiFi network, or a Zimodem too old for this, `no modem` that nothing answers.
-   It tries again by itself.
+2. On the Line tab set **Use** to **printer port** (no restart; **F10** keeps
+   it). The status line then says `AppleTalk on` once the modem has it;
+   `refused` means that the modem has no WiFi network, or a Zimodem too old for
+   this, `no modem` that nothing answers. It tries again by itself.
 3. In the Chooser make AppleTalk **Active**. If it was active while the modem
    still started, turn it off and on again, so that the Mac makes sure its node
    number is free.
 4. **AppleShare** in the Chooser lists the file servers.
 
-A second Mac here, or an emulator that speaks LToUDP, such as Snow, is on
-the same network without more. For EtherTalk, which netatalk and later Macs speak,
-run a router such as [TashRouter](https://github.com/lampmerchant/tashrouter) on a
-computer on that network, with a LToUDP port and an EtherTalk port. The computer
-needs a cable to the network for that: WiFi often does not carry EtherTalk. WiFi access
-points that keep their clients apart, or hold back multicasts, stop LToUDP.
-(Runs on a Frankless with TashRouter and netatalk, slowly so far.)
+A second Mac here, or an emulator that speaks LToUDP, such as Snow, is on the
+same network without more. For EtherTalk, which netatalk and later Macs speak,
+run a router such as [TashRouter](https://github.com/lampmerchant/tashrouter) on
+a computer on that network, with a LToUDP port and an EtherTalk port. The
+computer needs a cable to the network for that: WiFi often does not carry
+EtherTalk. WiFi access points that keep their clients apart, or hold back
+multicasts, stop LToUDP. (Runs on a Frankless with TashRouter and netatalk,
+slowly so far.)
 
 A server that the Chooser lists but cannot connect to may still have the address
 it had before the router: atalkd's `atalkd.conf` then has one like `65280.10`,

@@ -60,8 +60,8 @@ The Mac starts from a floppy with a system on it if it is in at the start.
 **Disks on the card** on the Storage tab makes blank images: **Blank disk's
 format**, then a name at **New blank disk**.
 
-- **A floppy** of 400 KB, 800 KB or 1.4 MB: the Mac offers to initialize it when it
-  goes in.
+- **A floppy** of 400 KB, 800 KB or 1.4 MB: the Mac offers to initialize it when
+  it goes in.
 - **A hard disk** of 20, 40, 80, 160, 250 or 500 MB, 1 or 2 GB: empty, as a real
   new one. The Finder does not show it until it is initialized with **Apple HD SC
   Setup** ([how](start.md#installing-system-7-on-a-hard-disk)).

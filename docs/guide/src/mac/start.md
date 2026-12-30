@@ -46,15 +46,16 @@ the colors, the volume), and `DRIVES.CFG`, which images are in which drives.
 
 1. Flash `<target>/FIRMWARE.UF2` from `dvi-mac-<version>.zip` over USB
    ([Flashing](../start/flashing.md)), or install it from another firmware's set-up
-   ([Firmware updates](../platform/firmware-update.md)).
+   ([Firmware updates](../platform/firmware-update.md)). On the Frankless, after
+   flashing over USB, set the USB switch back to the hub.
 2. At the start press **B** for set-up. (A new board opens it by itself, until
    something is saved.) On the **Storage** tab the ROM's row says
    `Macintosh LC` under it when the file is the right one, `missing` when it is
    not on the card.
 3. Pick a disk with a system on it: a CD at **Drive 3 (CD-ROM)**, a hard disk
    image at another drive. **Return** puts the picks in.
-4. **F10** saves and leaves set-up, and the Mac starts. It tests its memory first, with the
-   screen gray, then loads the system from the disk.
+4. **F10** saves and leaves set-up, and the Mac starts. It tests its memory
+   first, with the screen gray, then loads the system from the disk.
 
 ![The Storage tab](../images/generated/mac-storage.png)
 
@@ -68,8 +69,8 @@ This is what was done with System 7.5.3's CD:
    format** (250 MB is plenty) and type a name at **New blank disk**. Back on the
    tab, put the new disk in **Drive 0**, the CD in **Drive 3 (CD-ROM)**, and
    press **Return**.
-2. Leave set-up: the Mac starts from the CD. The new disk does not show in the Finder yet, as
-   with a real new one.
+2. Leave set-up: the Mac starts from the CD. The new disk does not show in the
+   Finder yet, as with a real new one.
 3. On the CD run **Apple HD SC Setup**. Its **Drive** button goes to the next
    SCSI ID; stop at 0 and choose **Initialize**, which makes the driver and the
    volume. (The CD's other tool, Drive Setup, does not run on an LC.)
