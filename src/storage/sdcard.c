@@ -17,6 +17,10 @@
 // one too. And no write waits for the card to finish its last block, which
 // takes much longer than to send it: a guest runs on meanwhile, and what
 // comes next to the card waits first (bd adn.24).
+//
+// Commands and blocks have their CRCs, checked at both ends. A transfer that
+// fails in high-speed mode is done again at default speed, where the card
+// then stays (fall_back, bd bm5).
 
 #include "sdcard.h"
 #include "sdcard_internal.h"
@@ -32,7 +36,9 @@
 #include "diskio.h"
 
 static sdcard_type_t type;
-static uint32_t blocks;
+static sd_card_t card_info;
+static bool slow_only; // high-speed mode has failed here
+bool sd_crc_on;
 
 static struct {
 	bool open;   // a CMD25 waits for more blocks, the card selected
@@ -47,7 +53,35 @@ sdcard_type_t sdcard_type(void) {
 }
 
 uint32_t sdcard_blocks(void) {
-	return blocks;
+	return card_info.blocks;
+}
+
+uint32_t sdcard_hz(void) {
+	return card_info.hz;
+}
+
+// A command's CRC7, with the end bit.
+static uint8_t crc7(const uint8_t *p, unsigned n) {
+	uint8_t crc = 0;
+	for (; n; --n) {
+		crc ^= *p++;
+		for (int i = 0; i < 8; ++i) {
+			crc = (uint8_t)(crc & 0x80 ? crc << 1 ^ 0x12 : crc << 1);
+		}
+	}
+	return crc | 1;
+}
+
+// A block's: CCITT, x^16 + x^12 + x^5 + 1, from 0. A byte at a time without
+// a table: a few cycles beside the 100 and more its transfer takes.
+static uint16_t crc16(const uint8_t *p, unsigned n) {
+	uint32_t crc = 0;
+	for (; n; --n) {
+		uint32_t x = (crc >> 8 ^ *p++) & 0xff;
+		x ^= x >> 4;
+		crc = crc << 8 ^ x << 12 ^ x << 5 ^ x;
+	}
+	return (uint16_t)crc;
 }
 
 uint8_t sd_xfer(uint8_t out) {
@@ -95,10 +129,9 @@ uint8_t sd_command(uint8_t cmd, uint32_t arg) {
 	if (!sd_select_card()) {
 		return 0xff;
 	}
-	// Only CMD0 and CMD8 are checked for a CRC in SPI mode.
-	uint8_t crc = cmd == CMD0 ? 0x95 : cmd == CMD8 ? 0x87 : 0x01;
 	uint8_t frame[6] = {(uint8_t)(0x40 | cmd), (uint8_t)(arg >> 24), (uint8_t)(arg >> 16), (uint8_t)(arg >> 8),
-		(uint8_t)arg, crc};
+		(uint8_t)arg, 0};
+	frame[5] = crc7(frame, 5);
 	spi_write_blocking(SD_SPI, frame, sizeof frame);
 	uint8_t r = 0xff;
 	for (int i = 0; i < 10 && (r & 0x80); ++i) {
@@ -119,11 +152,10 @@ bool sd_read_data(uint8_t *buf, unsigned len, uint32_t ms) {
 		return false;
 	}
 	spi_read_blocking(SD_SPI, 0xff, buf, len);
-	sd_xfer(0xff); // CRC, unchecked
-	sd_xfer(0xff);
-	return true;
+	uint16_t crc = (uint16_t)(sd_xfer(0xff) << 8);
+	crc |= sd_xfer(0xff);
+	return !sd_crc_on || crc == crc16(buf, len);
 }
-
 
 // End the open CMD25, if any: the card is busy while it finishes.
 static void stream_end(void) {
@@ -148,6 +180,23 @@ static bool stream_failed(void) {
 	return failed;
 }
 
+// After a failed transfer: whether to do it again. In high-speed mode the
+// link is the likely cause, so the card is started again without it, for
+// good. Not a card that is still busy (what it was given before may be
+// lost: that is to be reported), nor another one than FatFs has mounted.
+static bool fall_back(void) {
+	if (!card_info.fast || !sd_select_card()) {
+		return false;
+	}
+	sd_deselect();
+	slow_only = true;
+	const sd_card_t was = card_info;
+	type = sd_card_init(&card_info, false);
+	if (type != SDCARD_NONE && memcmp(was.cid, card_info.cid, sizeof was.cid) != 0) {
+		type = SDCARD_NONE; // until it is mounted
+	}
+	return type != SDCARD_NONE;
+}
 
 static uint32_t address(LBA_t sector) {
 	return type == SDCARD_SDHC ? (uint32_t)sector : (uint32_t)sector * BLOCK;
@@ -162,7 +211,7 @@ DSTATUS sdcard_disk_status(void) {
 DSTATUS sdcard_disk_initialize(void) {
 	stream_end();
 	stream.failed = false; // another card, perhaps
-	type = sd_card_init(&blocks);
+	type = sd_card_init(&card_info, !slow_only);
 	return sdcard_disk_status();
 }
 
@@ -170,7 +219,8 @@ DSTATUS sdcard_disk_initialize(void) {
 // selected, and the byte after the command is not the answer yet). Whether
 // the card took it.
 static bool read_stop(void) {
-	const uint8_t frame[6] = {0x40 | CMD12, 0, 0, 0, 0, 0x01};
+	uint8_t frame[6] = {0x40 | CMD12};
+	frame[5] = crc7(frame, 5);
 	spi_write_blocking(SD_SPI, frame, sizeof frame);
 	sd_xfer(0xff);
 	uint8_t r = 0xff;
@@ -180,11 +230,7 @@ static bool read_stop(void) {
 	return r == 0 && sd_wait_ready(500);
 }
 
-DRESULT sdcard_disk_read(BYTE *buff, LBA_t sector, UINT count) {
-	if (type == SDCARD_NONE) {
-		return RES_NOTRDY;
-	}
-	stream_end();
+static bool read_blocks(BYTE *buff, LBA_t sector, UINT count) {
 	const bool many = count > 1;
 	bool ok = sd_command(many ? CMD18 : CMD17, address(sector)) == 0;
 	const bool started = ok;
@@ -195,7 +241,15 @@ DRESULT sdcard_disk_read(BYTE *buff, LBA_t sector, UINT count) {
 		ok = read_stop() && ok;
 	}
 	sd_deselect();
-	return ok ? RES_OK : RES_ERROR;
+	return ok;
+}
+
+DRESULT sdcard_disk_read(BYTE *buff, LBA_t sector, UINT count) {
+	if (type == SDCARD_NONE) {
+		return RES_NOTRDY;
+	}
+	stream_end();
+	return read_blocks(buff, sector, count) || (fall_back() && read_blocks(buff, sector, count)) ? RES_OK : RES_ERROR;
 }
 
 // Send a data block after a write command: the card answers with a data
@@ -205,44 +259,55 @@ static bool write_block(uint8_t token, const uint8_t *buf) {
 	if (!sd_wait_ready(500)) {
 		return false;
 	}
+	const uint16_t crc = crc16(buf, BLOCK);
 	sd_xfer(token);
 	spi_write_blocking(SD_SPI, buf, BLOCK);
-	sd_xfer(0xff); // CRC, unchecked
-	sd_xfer(0xff);
+	sd_xfer((uint8_t)(crc >> 8));
+	sd_xfer((uint8_t)crc);
 	return (sd_xfer(0xff) & 0x1f) == 0x05;
+}
+
+// Write what it can of count sectors; returns how many the card took.
+static UINT write_blocks(const BYTE *buff, LBA_t sector, UINT count) {
+	if (!stream.open || sector != stream.next) {
+		const bool goes_on = after_single && sector == after_single;
+		stream_end();
+		if (stream.failed) {
+			return 0;
+		}
+		if (count == 1 && !goes_on) {
+			const bool ok = sd_command(CMD24, address(sector)) == 0 && write_block(TOKEN_START, buff);
+			sd_deselect();
+			after_single = ok ? sector + 1 : 0;
+			return ok;
+		}
+		if (sd_command(CMD25, address(sector)) != 0) {
+			sd_deselect();
+			return 0;
+		}
+		stream.open = true;
+	}
+	stream.next = sector + count;
+	for (UINT done = 0; done < count; ++done, buff += BLOCK) {
+		if (!write_block(TOKEN_START_MULTI, buff)) {
+			stream_end(); // the stop token is due after a rejected block too
+			return done;
+		}
+	}
+	return count;
 }
 
 DRESULT sdcard_disk_write(const BYTE *buff, LBA_t sector, UINT count) {
 	if (type == SDCARD_NONE) {
 		return RES_NOTRDY;
 	}
-	if (!stream.open || sector != stream.next) {
-		const bool goes_on = after_single && sector == after_single;
-		stream_end();
-		if (stream_failed()) {
-			return RES_ERROR;
-		}
-		if (count == 1 && !goes_on) {
-			const bool ok = sd_command(CMD24, address(sector)) == 0 && write_block(TOKEN_START, buff);
-			sd_deselect();
-			after_single = ok ? sector + 1 : 0;
-			return ok ? RES_OK : RES_ERROR;
-		}
-		if (sd_command(CMD25, address(sector)) != 0) {
-			sd_deselect();
-			return RES_ERROR;
-		}
-		stream.open = true;
+	UINT done = write_blocks(buff, sector, count);
+	// A stream whose end failed may have lost earlier writes: no second try
+	// makes up for those.
+	if (done < count && !stream.failed && fall_back()) {
+		done += write_blocks(buff + done * BLOCK, sector + done, count - done);
 	}
-	stream.next = sector + count;
-	for (; count; --count, buff += BLOCK) {
-		if (!write_block(TOKEN_START_MULTI, buff)) {
-			stream_end(); // the stop token is due after a rejected block too
-			stream.failed = false;
-			return RES_ERROR;
-		}
-	}
-	return RES_OK;
+	return !stream_failed() && done == count ? RES_OK : RES_ERROR;
 }
 
 DRESULT sdcard_disk_ioctl(BYTE cmd, void *buff) {
@@ -258,8 +323,8 @@ DRESULT sdcard_disk_ioctl(BYTE cmd, void *buff) {
 		return !stream_failed() && ok ? RES_OK : RES_ERROR;
 	}
 	case GET_SECTOR_COUNT:
-		*(LBA_t *)buff = blocks;
-		return blocks ? RES_OK : RES_ERROR;
+		*(LBA_t *)buff = card_info.blocks;
+		return card_info.blocks ? RES_OK : RES_ERROR;
 	case GET_SECTOR_SIZE:
 		*(WORD *)buff = BLOCK;
 		return RES_OK;

@@ -8,5 +8,6 @@
 #define BOARD_SD_CS_PIN 5
 #define BOARD_SD_SCK_PIN 6
 #define BOARD_SD_MOSI_PIN 7
+#define BOARD_SD_MAX_HZ 50000000
 
 #endif
