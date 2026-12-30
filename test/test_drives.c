@@ -461,8 +461,9 @@ static unsigned random_reads(unsigned d, unsigned n) {
 	return diskio_ram_reads();
 }
 
-// A seek costs no FAT reads (fast seek), and an image in more pieces than
-// the map has room for works all the same.
+// A seek costs no FAT reads (fast seek), also for an image in more pieces than
+// the small map has room for; one in more than the large one has (bd g53)
+// works all the same.
 static void test_seeks(void) {
 	card();
 	drives_init(&pc);
@@ -475,8 +476,8 @@ static void test_seeks(void) {
 		const char *name, *path;
 		unsigned piece;
 		bool mapped;
-	} files[] = {{"FEW", "/PC/FEW.IMG", 90 * 1024, true}, {"MANY", "/PC/MANY.IMG", 2048, false}};
-	for (unsigned i = 0; i < 2; ++i) {
+	} files[] = {{"FEW", "/PC/FEW.IMG", 90 * 1024, true}, {"MANY", "/PC/MANY.IMG", 2048, true}, {"DUST", "/PC/DUST.IMG", 512, false}};
+	for (unsigned i = 0; i < 3; ++i) {
 		FIL f, other;
 		CHECK_EQ(f_open(&f, files[i].path, FA_WRITE | FA_CREATE_ALWAYS), FR_OK);
 		CHECK_EQ(f_open(&other, "/OTHER", FA_WRITE | FA_CREATE_ALWAYS), FR_OK);

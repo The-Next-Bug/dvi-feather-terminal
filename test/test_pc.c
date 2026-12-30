@@ -2042,6 +2042,50 @@ static void test_new_images(void) {
 	CHECK(drives_read_lba(0, 40u * 16 * 63, 1, s) != DRIVES_ST_OK);
 }
 
+// INT 13h reaches all of a disk of more than 1024 cylinders x 16 heads x 63
+// (504 MB): the last sector it offers is near the image's end, and is that
+// one. It offered 504 MB, and DOS's cylinder 1024 came out as 0 (bd adn.33).
+static void test_large_disk(void) {
+	static const uint8_t code[] = {
+		0x31, 0xc0, 0x8e, 0xd8,       // xor ax, ax; mov ds, ax
+		0xb4, 0x08, 0xb2, 0x80,       // mov ah, 8; mov dl, 80h: its geometry
+		0xcd, 0x13,                   // int 13h
+		0x89, 0x0e, 0x00, 0x06,       // mov [600h], cx
+		0x89, 0x16, 0x02, 0x06,       // mov [602h], dx
+		0x31, 0xc0, 0x8e, 0xc0,       // xor ax, ax; mov es, ax
+		0xbb, 0x00, 0x7c,             // mov bx, 7C00h
+		0xb2, 0x80,                   // mov dl, 80h
+		0xb8, 0x01, 0x03,             // mov ax, 301h: this sector there
+		0xcd, 0x13,                   // int 13h
+		0x0f, 0x92, 0x06, 0x04, 0x06, // setc [604h]
+		0xc6, 0x06, 0x05, 0x06, 0x5a, // mov byte [605h], 5Ah
+		0xfa, 0xf4, 0xeb, 0xfd,       // cli; hlt; jmp to the hlt
+	};
+	static const uint32_t sizes[] = {500u * 2048, 600u * 2048, 2000u * 2048};
+	uint8_t mbr[512] = {0};
+	memcpy(mbr, code, sizeof code);
+	mbr[510] = 0x55;
+	mbr[511] = 0xaa;
+	for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+		pc_card_large(mbr, sizes[i]);
+		pc_start(0);
+		const uint8_t *ram = pc_ram_at(0x600);
+		const uint64_t end = pc_now_us + 30000000;
+		while (ram[5] != 0x5a && pc_now_us < end) {
+			pc_run(1000);
+		}
+		CHECK_EQ(ram[5], 0x5a);
+		CHECK_EQ(ram[4], 0);
+		const uint32_t cylinder = ram[1] | (ram[0] & 0xc0u) << 2, heads = ram[3] + 1u, sector = ram[0] & 63u;
+		const uint32_t lba = (cylinder * heads + ram[3]) * 63 + sector - 1;
+		CHECK_EQ(sector, 63);
+		CHECK(lba < sizes[i] && lba + 3 * heads * 63 > sizes[i]);
+		uint8_t s[512];
+		CHECK_EQ(drives_read_lba(0, lba, 1, s), DRIVES_ST_OK);
+		CHECK(memcmp(s, mbr, 512) == 0);
+	}
+}
+
 static void test_floppy_boot(void) {
 	uint8_t mbr[512] = {0};
 	pc_card(mbr, 2100); // C: is no system
@@ -2899,6 +2943,7 @@ int main(void) {
 	RUN(test_adlib);
 	RUN(test_sound_cards);
 	RUN(test_new_images);
+	RUN(test_large_disk);
 	RUN(test_floppy_boot);
 	RUN(test_floppy_bios);
 	RUN(test_floppy_registers);

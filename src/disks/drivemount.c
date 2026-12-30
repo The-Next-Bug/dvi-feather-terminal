@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "drives_internal.h"
+#include "dvt_macros.h"
 #include "ff.h"
 
 static const drives_config_t no_drives = {.dir = "/", .ext = ""};
@@ -240,13 +241,25 @@ bool drives_normalize(const char *in, char out[DRIVES_NAME_MAX + 1]) {
 #define WRITTEN 256u // a byte written takes as long as those of about this many
 
 // Map the clusters of drive d's file for fast seeks, if they fit.
+static bool map_into(FIL *file, DWORD *map, unsigned words) {
+	map[0] = words;
+	file->cltbl = map;
+	if (f_lseek(file, CREATE_LINKMAP) == FR_OK) {
+		return true;
+	}
+	file->cltbl = NULL;
+	return false;
+}
+
 static void map_clusters(unsigned d) {
 	drive_t *v = &drives_table[d];
-	v->map[0] = DRIVE_MAP_WORDS;
-	v->file.cltbl = v->map;
-	if (f_lseek(&v->file, CREATE_LINKMAP) != FR_OK) {
-		v->file.cltbl = NULL;
+	if (map_into(&v->file, v->map, DRIVE_MAP_WORDS)) {
+		return;
 	}
+#if PSRAM_BANKS || defined(DVT_TESTING)
+	static DWORD large[DRIVES][DRIVE_LARGE_MAP_WORDS] DVT_PSRAM_BSS(drivemount);
+	map_into(&v->file, large[d], DRIVE_LARGE_MAP_WORDS);
+#endif
 }
 
 // Drive d has the image upper of format f: in memory ram, or its file open.
