@@ -14,8 +14,9 @@ rows in set-up),
    `<target>/FIRMWARE.UF2`.
 2. Put the card or stick in. The stick is the one the status line shows as
    `USB`.
-3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab (**F12**).
-   On the TRS-80's start screens **B** opens set-up, so
+3. Choose **Update the firmware** on [set-up](setup.md)'s Exit tab (**F12**; in
+   letni-pc and the Macintosh **Ctrl+Alt+F12**).
+   On the machines' start screens **B** opens set-up, so
    an update needs no disks, ROMs or saved settings there. With
    `FIRMWARE.UF2` on both, it asks which to install.
 4. It reads the file through and checks it (a UF2 for the RP2350 with a

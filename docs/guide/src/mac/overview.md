@@ -64,7 +64,7 @@ firmware](../platform/setup.md#the-tabs).
 - **The clock**: set from the board's at power-on and at a cold boot. It falls
   behind while set-up is open, and while the Mac waits for a slow disk. The Mac
   can set its own; the change lasts until a cold boot or power-off. A board
-  without a clock chip (the PSRAM Feather without the Adalogger) starts at 1
+  without a clock chip (a PSRAM Feather without the Adalogger and its `-adalogger` firmware) starts at 1
   January 2026: set the date and time on set-up's **Clock & Sound** tab before
   the Mac starts.
 

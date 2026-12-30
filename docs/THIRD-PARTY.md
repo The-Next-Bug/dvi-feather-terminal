@@ -3,7 +3,7 @@
 The firmware images (`<target>/FIRMWARE.UF2`, `dvi_terminal.bin` in the
 terminal's release ZIP, `trs80.bin` in the TRS-80's, `letni-pc.bin` and `mac.bin` in theirs) contain code and data
 from the projects below; the TRS-80's only the pico-sdk, TinyUSB, z80pack's
-CPU core, xtrs, FatFs, the fonts, the C library and its built-in disks and
+CPU core, xtrs, FatFs, the fonts, the AY-3-8910 (set-up's chime), the C library and its built-in disks and
 ROMs; [letni-pc](#letni-pc) and [the Macintosh LC](#the-macintosh-lc) have sections
 of their own. Their license texts are in `licenses/` in the
 release package (`scripts/package.sh` copies them from the sources the build
@@ -57,7 +57,7 @@ described and is skipped without one.
 
 `letni-pc.uf2` (apps/letni-pc, bd adn), built for the boards with PSRAM,
 is in the release's `dvi-letni-pc-<version>.zip`. Beyond pico-sdk, CMSIS,
-TinyUSB, FatFs and the Terminus font above it holds:
+TinyUSB, FatFs, the Terminus font and the AY-3-8910 (set-up's chime) above it holds:
 
 | Component | Used for | License | Text |
 |---|---|---|---|

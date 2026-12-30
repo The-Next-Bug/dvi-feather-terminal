@@ -42,7 +42,8 @@ platform, each machine, and building and hacking on the source.
   [the one in development](https://the-next-bug.github.io/dvi-feather-terminal/latest-dev/)
 - The platform's [API reference](https://the-next-bug.github.io/dvi-feather-terminal/latest-dev/api/),
   for writing a machine or changing the source (the version in development's)
-- In every release ZIP as `guide/`
+- In the terminal's release ZIP (`dvi-terminal-<version>.zip`) as `guide/`, for
+  every firmware
 - Source: [`docs/guide/src/`](docs/guide/src/SUMMARY.md) (mdBook; this
   branch's, which may be ahead of the release)
 

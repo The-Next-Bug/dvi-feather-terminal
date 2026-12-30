@@ -33,7 +33,8 @@ Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
   feather-rp2350-hstx-psram-adalogger the same with an Adalogger FeatherWing's RTC
 
 It needs an SD card (FAT32), wired as for the terminal's CP/M machine, a USB
-keyboard and a USB mouse.
+keyboard and a USB mouse; on a Feather also a hub for the two and 5 V for its USB
+port, as from a powered OTG adapter.
 
 1. Make a folder /MAC on the card and put in it:
    - MACLC.ROM: the Macintosh LC's ROM, 512 KB, CRC-32 71681726, Apple's
@@ -45,7 +46,9 @@ keyboard and a USB mouse.
 
 2. Flash the firmware, either way:
    - over USB: hold BOOTSEL, plug the board into a PC, and copy
-     <target>/FIRMWARE.UF2 onto the RP2350 drive;
+     <target>/FIRMWARE.UF2 onto the RP2350 drive. (Frankless: USB switch to the
+     USB-C socket, and back to the hub afterwards. Feather: first unplug the 5 V
+     supply or powered adapter and the keyboard.)
    - from another of our firmwares: copy <target>/FIRMWARE.UF2 from this ZIP to
      the root of the SD card or a USB stick, open set-up, its Exit tab, Update
      the firmware. It says "Another firmware" before it asks: Y installs it.

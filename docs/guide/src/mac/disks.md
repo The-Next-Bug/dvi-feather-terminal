@@ -28,7 +28,7 @@ set-up closes, and what the system had not written yet is lost.
 
 - Names have up to eight characters before the dot. Of images with the same name
   only one is seen: the hard disk, then the CD.
-- System 7 takes volumes of up to 2 GB; FAT32 files end at 4 GB.
+- Keep volumes to 2 GB, the most that System 7.1 takes; FAT32 files end at 4 GB.
 - A CD's audio tracks do not play.
 
 ## Changing a CD

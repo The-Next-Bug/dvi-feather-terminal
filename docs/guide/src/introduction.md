@@ -3,8 +3,9 @@
 Firmware version: {{#include generated/version.md}}
 
 The latest release's guide is online at
-<https://the-next-bug.github.io/dvi-feather-terminal/>. Each release ZIP
-carries its own in `guide/`.
+<https://the-next-bug.github.io/dvi-feather-terminal/>. The terminal's
+release ZIP (`dvi-terminal-<version>.zip`) carries its own in `guide/`, for every
+firmware of that release.
 
 The source code, the releases and the issue tracker are on GitHub:
 <https://github.com/The-Next-Bug/dvi-feather-terminal>.
