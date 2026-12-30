@@ -1,5 +1,6 @@
 /* mac's own cold code, INCLUDEd by ld/section_copy_to_ram_rodata.incl. */
 *mac.dir/maclc.c.o(.text* .rodata*)
+*mac.dir/line_glue.c.o(.text* .rodata*)
 
 /* Its mouse, as keyview's: from inside TinyUSB's tuh_task, itself in flash. */
 *libdvt_input.a:hidmouse.c.o(.text* .rodata*)

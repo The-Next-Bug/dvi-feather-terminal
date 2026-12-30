@@ -292,6 +292,7 @@ static void start(void) {
 
 void mac_init(const mac_config_t *config) {
 	mac_config = config;
+	mac_floppy_changed();
 	memset(config->ram, 0, config->ram_size);
 	memset(config->vram, 0, MAC_VRAM_SIZE);
 	m68k_init();
@@ -304,6 +305,7 @@ void mac_init(const mac_config_t *config) {
 	mac_v8_init();
 	mac_egret_init();
 	mac_asc_init();
+	mac_scc_init();
 	start();
 }
 

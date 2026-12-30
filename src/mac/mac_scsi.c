@@ -64,6 +64,7 @@ typedef struct {
 	uint8_t key, code;
 	bool blocks_512;  // a CD's, as the Mac asked for
 	bool ejected;
+	bool locked;      // by the Mac, while it uses the disc
 	bool new_disc;    // not told yet
 } target_t;
 static target_t targets[MAC_SCSI_IDS];
@@ -263,7 +264,7 @@ static void mode_sense(uint8_t page, unsigned most) {
 		buffer[n + 5] = 16;
 		n += 24;
 	}
-	if (!d->cd && (want == 0x30 || want == 0x3f)) {
+	if (want == 0x30 || want == 0x3f) { // Apple's: its CD driver takes no other drive
 		buffer[n] = 0x30;
 		buffer[n + 1] = 0x16;
 		memcpy(buffer + n + 2, "APPLE COMPUTER, INC   ", 22);
@@ -311,6 +312,10 @@ static void read_toc(bool msf, uint8_t track, unsigned most) {
 // The drive's own way: the tracks, the disc's end, or where a track is.
 static void sony_toc(void) {
 	const uint8_t *c = bus.command;
+	if (!there()) {
+		finish(2, 0x3a);
+		return;
+	}
 	memset(buffer, 0, 4);
 	switch (c[9] >> 6) {
 	case 0:
@@ -329,6 +334,7 @@ static void sony_toc(void) {
 
 static void eject(void) {
 	targets[bus.id].ejected = true;
+	targets[bus.id].locked = false;
 	good();
 }
 
@@ -414,6 +420,10 @@ static void run_command(void) {
 		put32(buffer + 4, cd && !t->blocks_512 ? 2048 : 512);
 		reply(8, 8);
 		break;
+	case 0x1e: // PREVENT REMOVAL
+		t->locked = c[4] & 1u;
+		good();
+		break;
 	case 0x37: // READ DEFECT DATA: none
 		memset(buffer, 0, 4);
 		buffer[1] = c[2];
@@ -438,7 +448,6 @@ static void run_command(void) {
 	case 0x16: // RESERVE, RELEASE
 	case 0x17:
 	case 0x1d: // SEND DIAGNOSTIC
-	case 0x1e: // PREVENT REMOVAL
 	case 0x2b: // SEEK (10)
 	case 0x2f: // VERIFY
 	case 0x35: // SYNCHRONIZE CACHE
@@ -647,6 +656,19 @@ void mac_scsi_dma_write(uint8_t v) {
 	if (bus.req && !inward()) {
 		accept(v);
 	}
+}
+
+void mac_disc_changed(unsigned id) {
+	targets[id].ejected = targets[id].locked = false;
+	targets[id].new_disc = true;
+}
+
+bool mac_disc_locked(unsigned id) {
+	return targets[id].locked;
+}
+
+bool mac_disc_ejected(unsigned id) {
+	return targets[id].ejected;
 }
 
 void mac_scsi_reset(void) {

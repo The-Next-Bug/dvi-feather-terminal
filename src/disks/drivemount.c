@@ -50,6 +50,11 @@ bool drives_takes(unsigned d, drives_format_t f) {
 	return d < config->drives && (f & DRIVES_DMK || (drives_geometry(f) && config->slots[d].formats & DRIVES_TAKES(f)));
 }
 
+bool drives_restarts(unsigned drive, drives_format_t f) {
+	const drives_slot_t *s = drives_slot(drive);
+	return s && s->fixed && !(config->changeable && config->changeable(drive, f));
+}
+
 const char *drives_dir(void) {
 	return config->dir;
 }
@@ -58,13 +63,18 @@ const char *drives_ext(void) {
 	return config->ext;
 }
 
-const char *drives_alt_ext(void) {
-	return config->alt_ext;
+const char *drives_more_ext(unsigned i) {
+	return i < DRIVES_MORE ? config->more[i].ext : NULL;
 }
 
-bool drives_is_alt(unsigned d) {
-	const drives_geometry_t *g = d < DRIVES ? drives_geometry(drives_format(d)) : NULL;
-	return g && g->alt;
+unsigned drives_kind(unsigned d) {
+	const drives_geometry_t *g = drives_geometry(drives_format(d));
+	return g ? g->kind : 0;
+}
+
+bool drives_read_only(unsigned d) {
+	const drives_geometry_t *g = drives_geometry(drives_format(d));
+	return g && (g->read_only || (!drives_table[d].ram && !(drives_table[d].file.flag & FA_WRITE)));
 }
 
 bool drives_make_dir(void) {
@@ -75,11 +85,15 @@ bool drives_make_dir(void) {
 void drives_image_path(char path[DRIVES_PATH_MAX], const char *upper) {
 	snprintf(path, DRIVES_PATH_MAX, "%s/%.8s.%s", config->dir, upper, config->ext);
 	FILINFO info;
-	if (config->alt_ext && f_stat(path, &info) == FR_NO_FILE) {
+	if (!drives_more_ext(0) || f_stat(path, &info) != FR_NO_FILE) {
+		return;
+	}
+	for (unsigned i = 0; drives_more_ext(i); ++i) {
 		char other[DRIVES_PATH_MAX];
-		snprintf(other, sizeof other, "%s/%.8s.%s", config->dir, upper, config->alt_ext);
+		snprintf(other, sizeof other, "%s/%.8s.%s", config->dir, upper, drives_more_ext(i));
 		if (f_stat(other, &info) == FR_OK) {
 			strcpy(path, other);
+			return;
 		}
 	}
 }
@@ -90,26 +104,32 @@ const drives_geometry_t *drives_geometry(drives_format_t f) {
 
 // The format of an image of size bytes, DRIVES_NONE if none: one of that
 // size, else one taking any size that this one is (a whole number of its
-// sectors, its least size at least). alt: a file with the other extension.
-static drives_format_t format_of_size(FSIZE_t size, bool alt) {
+// sectors, its least size at least). kind: its extension's.
+static drives_format_t format_of_size(FSIZE_t size, unsigned kind) {
 	for (drives_format_t f = 1; f <= config->formats; ++f) {
-		if (drives_geometry(f)->size == size && !drives_geometry(f)->alt && !alt) {
+		const drives_geometry_t *g = drives_geometry(f);
+		if (!g->any_size && g->kind == kind && size == (FSIZE_t)g->size + g->before + g->after) {
 			return f;
 		}
 	}
 	for (drives_format_t f = 1; f <= config->formats; ++f) {
 		const drives_geometry_t *g = drives_geometry(f);
-		if (g->any_size && g->alt == alt && size >= g->size && size % g->sector_size == 0) { // FAT32: under 4 GB
+		if (g->any_size && g->kind == kind && size >= g->size && size % g->sector_size == 0) { // FAT32: under 4 GB
 			return f;
 		}
 	}
 	return DRIVES_NONE;
 }
 
-// Whether path ends in the other extension.
-static bool is_alt(const char *path) {
+// The kind of the extension path ends in.
+static unsigned kind_of(const char *path) {
 	const char *dot = strrchr(path, '.');
-	return config->alt_ext && dot && strcmp(dot + 1, config->alt_ext) == 0;
+	for (unsigned i = 0; dot && drives_more_ext(i); ++i) {
+		if (strcmp(dot + 1, drives_more_ext(i)) == 0) {
+			return config->more[i].kind;
+		}
+	}
+	return 0;
 }
 
 // ---- DMK images: the header's bytes
@@ -281,8 +301,7 @@ drives_result_t drives_mount(unsigned d, const char *name) {
 	char path[DRIVES_PATH_MAX];
 	FIL *file = &drives_table[d].file;
 	drives_image_path(path, upper);
-	const bool alt = is_alt(path);
-	FRESULT r = f_open(file, path, alt ? FA_READ : FA_READ | FA_WRITE);
+	FRESULT r = f_open(file, path, FA_READ | FA_WRITE);
 	if (r == FR_DENIED || r == FR_WRITE_PROTECTED) { // read-only file or card
 		r = f_open(file, path, FA_READ);
 	}
@@ -292,7 +311,7 @@ drives_result_t drives_mount(unsigned d, const char *name) {
 	if (r != FR_OK) {
 		return DRIVES_IO_ERROR;
 	}
-	drives_format_t f = config->dmk ? dmk_format(file, &drives_table[d].dmk) : format_of_size(f_size(file), alt);
+	drives_format_t f = config->dmk ? dmk_format(file, &drives_table[d].dmk) : format_of_size(f_size(file), kind_of(path));
 	if (!drives_takes(d, f)) {
 		f_close(file);
 		return f ? DRIVES_WRONG_KIND : DRIVES_BAD_IMAGE;
@@ -340,7 +359,7 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	drives_progress_t progress, void *ctx) {
 	char upper[DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
 	const drives_geometry_t *g = drives_geometry(f);
-	if (!g || g->alt || !drives_normalize(name, upper)) {
+	if (!g || g->any_size || g->read_only || !drives_normalize(name, upper)) {
 		return DRIVES_NOT_FOUND;
 	}
 	if (strcmp(upper, DRIVES_RAMDISK) == 0) {
@@ -349,7 +368,17 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	if (!drives_make_dir()) {
 		return DRIVES_IO_ERROR;
 	}
-	drives_image_path(path, upper); // an image of the other kind has the name too
+	FILINFO info;
+	drives_image_path(path, upper); // an image of another kind has the name too
+	if (f_stat(path, &info) == FR_OK) {
+		return DRIVES_EXISTS;
+	}
+	for (unsigned i = 0; g->kind && drives_more_ext(i); ++i) {
+		if (config->more[i].kind == g->kind) {
+			snprintf(path, sizeof path, "%s/%.8s.%s", config->dir, upper, drives_more_ext(i));
+			break;
+		}
+	}
 	FRESULT r = f_open(&work, path, FA_WRITE | FA_CREATE_NEW);
 	if (r == FR_EXIST) {
 		return DRIVES_EXISTS;
@@ -431,7 +460,7 @@ drives_format_t drives_image_look(const char *name, uint32_t *size) {
 		f_close(&work);
 		return f && info.fattrib & AM_RDO ? f | DRIVES_DMK_PROTECTED : f;
 	}
-	return format_of_size(info.fsize, is_alt(path));
+	return format_of_size(info.fsize, kind_of(path));
 }
 
 drives_result_t drives_protect(const char *name, bool on) {

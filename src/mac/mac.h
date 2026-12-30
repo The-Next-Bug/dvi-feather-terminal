@@ -38,6 +38,24 @@ typedef struct mac_disk {
 	int drive; // the caller's
 } mac_disk_t;
 
+// What is on the modem port. From inside mac_run.
+typedef struct {
+	bool (*get)(uint8_t *c); // the next byte that came, false: none
+	bool (*put)(uint8_t c);  // false: no room now
+	bool (*carrier)(void);   // DCD (the Mac's GPi); NULL: always there
+	void (*dtr)(bool on);    // may be NULL; as the next
+	void (*line)(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits); // as a program sets it
+} mac_serial_t;
+
+// LocalTalk on the printer port: whole LLAP frames (to, from, type, data),
+// without their check bytes. The RTS and CTS around each are the port's own: they
+// never leave it. From inside mac_run.
+#define MAC_LLAP_MAX 603
+typedef struct {
+	void (*send)(const uint8_t *frame, unsigned n);
+	unsigned (*get)(uint8_t *frame); // the next that came, at most MAC_LLAP_MAX bytes; 0: none
+} mac_localtalk_t;
+
 typedef struct {
 	uint8_t *ram;      // cleared by mac_init
 	uint32_t ram_size; // 2, 4, 6 or 10 MB
@@ -49,6 +67,9 @@ typedef struct {
 	uint64_t (*clock_us)(void);
 	uint32_t (*wall_secs)(void); // the wall clock (datetime.h's seconds)
 	const mac_disk_t *scsi[MAC_SCSI_IDS]; // NULL: no such target
+	const mac_disk_t *floppy; // 800, 1600 or 2880 blocks (400 KB, 800 KB, 1.4 MB); NULL or 0: no disk
+	const mac_serial_t *serial; // NULL: nothing plugged in
+	const mac_localtalk_t *localtalk; // the same
 } mac_config_t;
 
 // Power on. config stays in use.
@@ -57,6 +78,21 @@ void mac_init(const mac_config_t *config);
 void mac_reset(void);
 // Run what is due, for at most about max_us.
 void mac_run(uint32_t max_us);
+
+// Another disc is in the CD drive at this SCSI ID, or none: its mac_disk_t has
+// changed. Any other disk only changes before mac_init or mac_reset.
+void mac_disc_changed(unsigned id);
+// Whether the Mac has put the disc out: until the next change, or until it
+// resets the bus, at its start: the disc is in the drive again then.
+bool mac_disc_ejected(unsigned id);
+// Whether the Mac has locked the drive: it is using the disc, and would not
+// notice another in its place.
+bool mac_disc_locked(unsigned id);
+
+// Another disk is in the floppy drive, or none. Whether the Mac has put it out:
+// until the next change, or power-on.
+void mac_floppy_changed(void);
+bool mac_floppy_ejected(void);
 
 void mac_key(const key_event_t *ev);
 // The mouse moved by dx, dy (right and down); its button.
