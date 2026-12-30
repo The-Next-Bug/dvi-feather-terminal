@@ -78,7 +78,7 @@ add_custom_target(trs80_romset DEPENDS
 add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
-target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_sound dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)
+target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_clock dvt_sound dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)
 dvt_compile_options(dvt_trs80)
 
 # The built-in disks, compressed (src/disks/diskimg.h): LDOS and LS-DOS, as
@@ -101,7 +101,8 @@ file(MAKE_DIRECTORY ${TRS80_DISKS})
 # LS-DOS's drive table (DCT$, lib/lsdos-src/l631sys/Lowcore.asm) has drives 2
 # and 3 off: a RET where 0 and 1 have a JP to the driver. The machine has all
 # four (bd k3o.37); LDOS's table has them on. Both systems take dates to 2079
-# by Matthew Reed's patches (bd 9cf.3).
+# by Matthew Reed's patches (bd 9cf.3), and today's from the board's clock at
+# their start (bd 9cf.4).
 set(LSDOS_DRIVES --patch 2784:c93d0e4444=c33d0e4444 --patch 278e:c93d0e4448=c33d0e4448)
 set(LSGAMES basic6:${MISOSYS}/ultrek.bas)
 foreach(_g BANKO CONCENT DOGSTAR EZPLOT SINWAVE TREASURE)
@@ -110,9 +111,9 @@ endforeach()
 add_custom_command(
   OUTPUT ${TRS80_DISKS}/trs80_disks.c
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
-    --fix ${MISOSYS}/dates-ldos.fix
+    --fix ${MISOSYS}/dates-ldos.fix --fix ${MISOSYS}/clock-ldos.fix
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
-    ${LSDOS_DRIVES} --fix ${MISOSYS}/dates-lsdos.fix
+    ${LSDOS_DRIVES} --fix ${MISOSYS}/dates-lsdos.fix --fix ${MISOSYS}/clock-lsdos.fix
   COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
     --name GAMES --date 07/27/97 --tracks 80 --sides 2 ${TRS80_DISKS}/games.dmk
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas
@@ -130,7 +131,8 @@ add_custom_command(
     DIAG4P.ROM=${DIAG4P_ROM}
     MODEL4G2.ROM=${TRS80_ROMS_OUT}/MODEL4G2.ROM XDROM.ROM=${TRS80_ROMS_OUT}/XDROM.ROM
     XROM.ROM=${TRS80_ROMS_OUT}/XROM.ROM XDIAG.ROM=${TRS80_ROMS_OUT}/XDROMDIAG.ROM
-  DEPENDS ${TRS80DISK} ${TRS80BASIC} ${MISOSYS}/basic6-fixes.txt ${MISOSYS}/dates-ldos.fix ${MISOSYS}/dates-lsdos.fix ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
+  DEPENDS ${TRS80DISK} ${TRS80BASIC} ${MISOSYS}/basic6-fixes.txt ${MISOSYS}/dates-ldos.fix ${MISOSYS}/dates-lsdos.fix
+    ${MISOSYS}/clock-ldos.fix ${MISOSYS}/clock-lsdos.fix ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${MISOSYS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas ${MISOSYS}/ultratrek.txt
     ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom ${DIAG4P_ROM}
     ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM

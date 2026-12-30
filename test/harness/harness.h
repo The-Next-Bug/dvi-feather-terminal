@@ -140,6 +140,10 @@ screen_t *harness_screen(void);
 // For a program: a millisecond clock, whether a card and a stick are in, and
 // its restart, once its pass is over.
 uint32_t harness_ms(void);
+
+// The simulated board's clock for a machine, once the script set it (set-up's
+// Clock tab): until then false, as a board without one.
+bool harness_clock(uint32_t *secs);
 bool harness_card_in(void);
 bool harness_stick_in(void);
 bool harness_hardware(unsigned i, char name[HWLIST_NAME_MAX + 1], char text[HWLIST_TEXT_MAX]); // hwlist_fn

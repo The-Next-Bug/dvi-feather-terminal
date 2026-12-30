@@ -284,8 +284,16 @@ static uint32_t clock_now(void) {
 	return clock_base + (uint32_t)(now_us / 1000000u);
 }
 
+static bool clock_real; // set in the script, so that the machines take it
+
 static void clock_set(uint32_t secs) {
+	clock_real = true;
 	clock_base = secs - (uint32_t)(now_us / 1000000u);
+}
+
+bool harness_clock(uint32_t *secs) {
+	*secs = clock_now();
+	return clock_real;
 }
 
 static const char *clock_chip(void) {
@@ -711,6 +719,7 @@ static const statusline_config_t status_line = {
 
 static void power_on(void) {
 	const bool new_board = !restarting;
+	clock_real = clock_real && !new_board;
 	running = restarting = false;
 	chiptune_stop(); // the last script's
 	ay_init(&chip, AY_CLOCK_RC2014, MIXER_RATE);

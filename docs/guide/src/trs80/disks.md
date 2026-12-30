@@ -110,6 +110,10 @@ Both systems take dates from 1980 to 2079, by Matthew Reed's patches: at the
 start, in `DATE`, and in the dates of files and disks that `DIR`, `PURGE` and
 `BACKUP` show and choose by. LS-DOS says `Level-1L`.
 
+- With the board's [clock](../terminal/clock.md) running (a clock chip, or the
+  time set in set-up since the power came on) both take the date and time from it
+  whenever they start, and do not ask. While they run they keep their own time,
+  which stands still during disk transfers: **F11** or `BOOT` sets it right.
 - The disks installed by v0.25.0 or older stop at 2011 and ask again for a later
   date: install the built-in disks again. That replaces them, so copy your own
   files off first.

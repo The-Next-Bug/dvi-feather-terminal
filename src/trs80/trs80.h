@@ -84,6 +84,15 @@ typedef struct {
 void trs80_set_serial(const trs80_serial_t *serial);
 void trs80_set_printer(const trs80_printer_t *printer);
 
+// The board's clock (datetime.h's seconds) for LDOS and LS-DOS at their start,
+// false while its time is not known: they ask then. Ours, not a Model 4's (bd
+// 9cf.4): where the built-in disks' start-up looked whether to ask for the
+// date, and for the time, it reads a port of these instead (lib/misosys/
+// clock-*.fix), and the machine puts the clock's into the system's memory. It
+// stays through a reset and trs80_start; NULL: none.
+#define TRS80_PORT_CLOCK 0xb8 // LS-DOS's date and time, LDOS's date and time
+void trs80_set_clock(bool (*clock)(uint32_t *secs));
+
 // The one-bit speaker (port 90h, bd k3o.7) and the cassette output, which
 // games play through (port FFh, bd k3o.34): s
 // (speaker.h, initialized) gets their level together, silent after a reset.

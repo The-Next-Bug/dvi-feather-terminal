@@ -243,6 +243,8 @@ class Ldos(unittest.TestCase):
             self.assertEqual(sum(x != y for x, y in zip(before, after)), wanted)
             with self.assertRaisesRegex(t.DiskError, "the disk has"):
                 t.fixed(made, fix)  # already on it
+            with open(os.path.join(misosys, dates.replace("dates", "clock"))) as f:
+                t.fixed(made, f.read())  # goes on after it
         for bad in ("D00,00=01", "PATCH SYS0/SYS\nD00,00=1", "PATCH SYS0/SYS\nD00,00=01",
                     "PATCH NONE/SYS\nD00,00=01\nF00,00=02", "PATCH SYS0/SYS\nDFF,00=01\nFFF,00=02"):
             with self.assertRaises(t.DiskError):

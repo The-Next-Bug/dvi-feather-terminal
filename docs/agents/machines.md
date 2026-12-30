@@ -31,7 +31,8 @@ Moved from `CLAUDE.md`, which says when to read this.
   tests use them, and the program installs them with its disks, but loads
   them from the card as any ROM (a 4P's boot ROM perhaps later). LDOS and
   LS-DOS are its built-in disks
-  (`lib/misosys`, as distributed, MODELA/III too), with GAMES, an LDOS data
+  (`lib/misosys`, with the build's changes: `*.fix`, dates to 2079 and the
+  board's clock by ports B8h-BBh, `trs80_set_clock`; MODELA/III too), with GAMES, an LDOS data
   disk `tools/trs80disk.py ldos` makes of Misosys's games (Model III mode),
   and LSGAMES, seven of their BASIC ones turned into text for LS-DOS's BASIC
   (`tools/trs80basic.py`; lines changed by hand in

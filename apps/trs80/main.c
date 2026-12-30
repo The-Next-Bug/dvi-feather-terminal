@@ -33,6 +33,7 @@
 #include "gfx.h"
 #include "model4.h"
 #include "palette.h"
+#include "rtc.h"
 #include "screen.h"
 #include "serial_glue.h"
 #include "settings.h"
@@ -150,7 +151,14 @@ static void speaker_start(void) {
 #endif
 }
 
+// The board's clock, once its time is real.
+static bool wall_clock(uint32_t *secs) {
+	*secs = rtc_now();
+	return rtc_valid();
+}
+
 static void machine_start(void) {
+	trs80_set_clock(wall_clock);
 	model4_start(clock_us, ram, BOARD_TRS80_RAM_KB, &serial_glue_io);
 	machine_uncover();
 	show_machine();

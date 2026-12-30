@@ -18,6 +18,10 @@ for the tests; the program loads it from the card).
     https://www.trs-80.com/main-zaps-and-patches.htm#dos, taken 2026-12-30; the
     build puts them on its copies (`trs80disk.py convert --fix`). No license
     is stated
+  - `clock-ldos.fix`, `clock-lsdos.fix`: ours (bd 9cf.4), after those: the
+    start-up reads ports B8h to BBh where it looked whether to ask for the date
+    and time, and the machine here answers with the board's clock. Anywhere
+    else such a disk finds FFh there: it starts without a date
   - `cornsoft.zip`: `Cornsoft.zip` (MD5 `427ae5c8f3a332a2b0953ce4cfb54763`),
     Cornsoft's games (Frogger, Scarfman, Bounce, Painter, Castle), as it is
   - `lance.zip`: `Lance.zip` (MD5 `9cc473826760e18f9ef9608d66d8a551`), Leo

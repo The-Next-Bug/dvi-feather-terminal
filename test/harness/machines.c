@@ -101,6 +101,7 @@ static speaker_t *trs80_speaker(void) {
 static void trs80_sound_on(void) {
 	speaker_init(&trs80_sound);
 	trs80_set_speaker(&trs80_sound);
+	trs80_set_clock(harness_clock);
 }
 
 static const model4_io_t trs80_io = {.printer = &trs80_printer};
