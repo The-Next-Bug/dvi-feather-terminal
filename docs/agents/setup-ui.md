@@ -38,6 +38,9 @@ Moved from `CLAUDE.md`, which says when to read this.
   the guest starts, let go only before an update's commit or a restart;
   its ROMs are loaded then, and it does not start without those it needs
   (`SHELL_ROMS`).
+  The guest's picture is `shell_config_t.picture(w, h)`: called after
+  `guest_start` and after each uncover, with none shown (the shell takes it
+  off when it covers the guest), so no program compares video modes (bd wxr).
   Run the machine only when `shell_poll` returned `SHELL_GUEST`. The
   escape (and F12 or Pause with `hot_keys`) opens set-up; there is no menu
   (bd o62.12.5). A machine's drives and ROMs are set-up's

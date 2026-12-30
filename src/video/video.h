@@ -29,8 +29,8 @@ void video_init(video_mode_t mode);
 // for a key, and go back without one, displayask.h); 3 s later it starts a
 // second time, as after a wake. Returns as soon as the screen is
 // rendered for the new mode, before the signal is back. A guest is taken
-// off (its picture was placed for the old size): set it again. Not while
-// the splash shows.
+// off (its picture was placed for the old size): set it again (after
+// set-up the shell sees to that, shell.h). Not while the splash shows.
 void video_set_mode(video_mode_t mode);
 
 // The mode in use.

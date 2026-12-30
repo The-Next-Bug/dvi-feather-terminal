@@ -523,10 +523,13 @@ const bios_board_t *harness_bios_board(void) {
 	return &host_bios;
 }
 
+static void output_size(unsigned *w, unsigned *h);
+static void picture_off(void);
+
 static const shell_platform_t host = {
 	.now = harness_ms, .keyboards = keyboards, .stick = harness_stick_in, .card_info = card_info, .card_pins = "the host",
 	.hardware = harness_hardware,
-	.show = show, .busy = busy, .restart = harness_restart, .firmware = &identity, .check = check, .stage = stage,
+	.show = show, .output = output_size, .picture_off = picture_off, .busy = busy, .restart = harness_restart, .firmware = &identity, .check = check, .stage = stage,
 	.commit = commit, .bios = &host_bios, .clear_settings = clear_settings,
 };
 
@@ -630,24 +633,35 @@ static screen_t screen = {.lines = SCREEN_LINES};
 static video_guest_t guest;
 static uint32_t text_rows;
 static bool on, running; // the board; the machine
+static bool guest_on; // its picture is shown
 static uint32_t frames;
 
 static uint32_t status_rows(void) {
 	return !machine->status || machine->status(text_height(), text_row_height()) ? ROWS_STATUS : 0;
 }
 
-static void place_guest(void) {
-	if (!machine->video) {
-		return;
-	}
-	machine->video(&guest, text_width(), text_height(), status_rows() ? text_row_height() : 0);
+// The board's part of a guest's picture, as shell_board.c has it.
+static void output_size(unsigned *w, unsigned *h) {
+	*w = text_width();
+	*h = text_height();
 }
 
+static void picture_off(void) {
+	guest_on = false;
+	text_rows = ROWS(0, SCREEN_ROWS);
+}
+
+static void machine_picture(unsigned w, unsigned h) {
+	machine->video(&guest, w, h, status_rows() ? text_row_height() : 0);
+	text_rows = status_rows();
+	guest_on = true;
+}
+
+// As video_set_mode, a guest's picture goes: the shell has it made again once
+// set-up closes.
 void harness_mode(unsigned w, unsigned h) {
+	picture_off();
 	text_set_size(w, h);
-	if (running) {
-		place_guest();
-	}
 }
 
 void harness_set_display(uint8_t display) {
@@ -670,21 +684,8 @@ uint8_t harness_display(void) {
 
 static void machine_start(void) {
 	machine->start(clock_us);
-	place_guest();
 	mix.speaker = machine->speaker ? machine->speaker() : NULL;
-	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : status_rows();
 	running = true;
-}
-
-static void machine_cover(unsigned top, unsigned rows) {
-	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : ROWS_STATUS | ROWS(top, rows);
-}
-
-static void machine_uncover(void) {
-	text_rows = machine->text ? ROWS(0, SCREEN_ROWS) : status_rows();
-	if (machine->uncover) {
-		machine->uncover();
-	}
 }
 
 screen_t *harness_screen(void) {
@@ -706,6 +707,7 @@ static void power_on(void) {
 	ay_init(&chip, AY_CLOCK_RC2014, MIXER_RATE);
 	mix.ay = NULL;
 	on = true;
+	picture_off();
 	if (machine->program) {
 		mix.speaker = NULL;
 		machine->program->power_on(&screen, &mix, new_board);
@@ -723,7 +725,8 @@ static void power_on(void) {
 		.box_bg = settings_colors(&settings).status_bg, .box_fg = settings_colors(&settings).status_fg,
 		.bios = machine->bios, .bios_closed = machine->bios_closed,
 		.guest_key = machine->key, .escape = machine->escape, .guest_start = machine_start,
-		.cover = machine_cover, .uncover = machine_uncover, .machine = machine->machine,
+		.uncover = machine->uncover, .picture = machine->video ? machine_picture : NULL,
+		.machine = machine->machine,
 		.page = machine->page,
 	};
 	if (machine->power_on) {
@@ -764,7 +767,7 @@ static void pass(void) {
 		shell_pass();
 	}
 	++frames;
-	if (running && guest.frame) { // as core 1 does for every frame
+	if (guest_on && guest.frame) { // as core 1 does for every frame
 		guest.frame(guest.ctx, frames);
 	}
 	if (now_us < end) {
@@ -1287,7 +1290,7 @@ static bool shot(char **words, bool cells) {
 		return fail("shot: a name, not a path: %s", words[0]);
 	}
 	snprintf(path, sizeof path, "%s/%s.ppm", options->out, words[0]);
-	picture_t picture = {.screen = &screen, .guest = running && !machine->text ? &guest : NULL, .text_rows = text_rows,
+	picture_t picture = {.screen = &screen, .guest = guest_on ? &guest : NULL, .text_rows = text_rows,
 		.frame_no = frames, .cursor = true, .hue = look.hue, .mono = look.mono, .cells = cells};
 	if (look.status_hidden) {
 		picture.text_rows &= ~ROWS_STATUS;

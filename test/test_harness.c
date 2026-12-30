@@ -203,6 +203,37 @@ static void test_picture(void) {
 	remove("size.ppm");
 }
 
+// A mode changed in set-up (bd wxr): set-up stays on the screen, and then the
+// machine's picture is as when started in that mode. But for the seconds it
+// ran, and the status line.
+static void test_mode_change(void) {
+	static uint16_t direct[480][640];
+	CHECK(run("machine demobox\nmode 640x480\ncard BOX11.ROM\nkey return\nkey esc\nshot mode\n"));
+	unsigned drawn = 0;
+	for (unsigned y = 0; y < 480; ++y) {
+		for (unsigned x = 0; x < 640; ++x) {
+			direct[y][x] = picture_pixel(x, y);
+			drawn += y < 38 && direct[y][x] == direct[0][0]; // the border
+		}
+	}
+	CHECK_EQ(drawn, 38 * 640);
+	CHECK(direct[0][0] != 0);
+#define CHANGED "machine demobox\nmode 800x600\ncard BOX11.ROM\nkey return\nkey esc\nhold ctrl+alt+del 2100\n" \
+	"key tab\nexpect \"Display mode\"\nkey right\nkey return\nrun 1000\nkey space\nexpect \"Kept: F10 saves it.\"\n"
+	CHECK(run(CHANGED "expect \"demobox set-up\"\nshot mode\n"));
+	CHECK_EQ(text_width(), 640);
+	CHECK(picture_pixel(1, 1) != direct[0][0]); // the frame's title bar
+	CHECK(run(CHANGED "key f10\nabsent \"demobox set-up\"\nshot mode\n"));
+	unsigned other = 0;
+	for (unsigned y = 0; y < SHELL_STATUS_ROW * 19u; ++y) {
+		for (unsigned x = 0; x < 640 && (y < 102 || y >= 118); ++x) {
+			other += picture_pixel(x, y) != direct[y][x];
+		}
+	}
+	CHECK_EQ(other, 0);
+	remove("mode.ppm");
+}
+
 int main(void) {
 	RUN(test_script);
 	RUN(test_card);
@@ -211,6 +242,7 @@ int main(void) {
 	RUN(test_sound);
 	RUN(test_time);
 	RUN(test_picture);
+	RUN(test_mode_change);
 	(void)run("");
 	return tests_done();
 }

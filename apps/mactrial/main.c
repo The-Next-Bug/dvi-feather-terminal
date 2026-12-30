@@ -46,16 +46,16 @@ static screen_line_t screen_lines[SCREEN_ROWS] DVT_PSRAM_BSS(main);
 static screen_t screen = {.lines = screen_lines};
 static gfx_vga_t picture;
 static video_guest_t guest;
-static bool running, covered;
+static bool running;
 static system_start_t start;
 
 // ---- the picture
 
-static void show_picture(void) {
+static void show_picture(unsigned out_w, unsigned out_h) {
 	gfx_vga_packed_t *g = &picture.packed;
-	unsigned h = video_height() - REPORT_ROWS * text_row_height();
-	gfx_place_center(&g->place, video_width(), h, PICTURE_W, PICTURE_H, 1, 1);
-	g->place.out_h = (uint16_t)video_height();
+	unsigned h = out_h - REPORT_ROWS * text_row_height();
+	gfx_place_center(&g->place, out_w, h, PICTURE_W, PICTURE_H, 1, 1);
+	g->place.out_h = (uint16_t)out_h;
 	g->mask = M68K_BENCH_VRAM_SIZE / 4u - 1u;
 	g->stride = PICTURE_W / 4u;
 	g->cols = PICTURE_W / 4u;
@@ -153,26 +153,17 @@ static void trial_start(void) {
 	snprintf(report[REPORT_020], sizeof report[0], "mactrial: figures in %u s, both CPUs' in %u s", M68K_BENCHES,
 		2u * M68K_BENCHES);
 	report_new = true;
-	show_picture();
 	running = true;
 }
 
 static void trial_cover(unsigned top, unsigned rows) {
 	(void)top;
 	(void)rows;
-	if (!covered) {
-		covered = true;
-		video_set_guest(NULL);
-		stage_off();
-	}
+	stage_off();
 }
 
 static void trial_uncover(void) {
-	if (covered) {
-		covered = false;
-		report_new = true;
-		show_picture();
-	}
+	report_new = true;
 }
 
 static const bios_widget_t *const widgets[] = {
@@ -198,6 +189,7 @@ static shell_config_t shell = {
 	.guest_start = trial_start,
 	.cover = trial_cover,
 	.uncover = trial_uncover,
+	.picture = show_picture,
 	.bios = &trial_bios,
 };
 

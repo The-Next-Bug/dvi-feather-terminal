@@ -26,7 +26,9 @@
 // (bios_keys.h). Everything is drawn into the program's
 // screen; over a running guest set-up covers rows, which
 // the program is told about (cover, uncover), so it can keep them (a
-// stash) or show them as text rows over its picture.
+// stash). A guest's picture is taken off the screen then, and made again
+// after it, for the output as it is by then (picture): set-up may have
+// changed the video mode, or whether there is a status line (bd wxr).
 //
 // Around a machine with disks (shell_machine_t, bd c0e.10.2) the SD card is
 // the shell's (diskcard.h): mounted, and the drives with it, for the start
@@ -83,6 +85,8 @@ typedef struct {
 	const char *card_pins;          // said when there is none
 	hwlist_fn hardware; // the board's rows on the start screen (NULL: none)
 	void (*show)(screen_t *s); // show the screen now, during long work
+	void (*output)(unsigned *w, unsigned *h); // the output's size in the mode in use
+	void (*picture_off)(void); // no guest's picture: every row is the screen's
 	void (*busy)(void);        // called during long work: the hang check, the keyboards (usbkbd_poll)
 	// Not idle: called by each shell_poll that leaves the keys with the shell,
 	// so the screen does not blank under set-up or its update (NULL: nothing).
@@ -154,9 +158,16 @@ typedef struct {
 	// its screen. From shell_poll; a machine's card is mounted, if it can
 	// be (diskcard_problem).
 	void (*guest_start)(void);
+	// Make the guest's picture for an output of w x h and show it, with the
+	// text rows over it (video_set_guest, video_set_text_rows). None is shown
+	// when it is called: after guest_start, and after each uncover. NULL: the
+	// guest is text in the screen's rows. So a program need not look at the
+	// video mode, unless it changes the mode itself.
+	void (*picture)(unsigned w, unsigned h);
 	// Set-up, or the ROMs' screen, is about to cover rows top .. top + rows -
-	// 1 of the running guest's screen; uncover: it is closed, its rows
-	// cleared. NULL: nothing to do.
+	// 1 of the running guest's screen, its picture off already; uncover: it
+	// is closed, its rows cleared. Once each, whatever was opened from
+	// there. NULL: nothing to do.
 	void (*cover)(unsigned top, unsigned rows);
 	void (*uncover)(void);
 	const shell_machine_t *machine; // NULL: no disks, the card left alone

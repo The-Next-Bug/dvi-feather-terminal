@@ -268,6 +268,12 @@ board. The start screen before it has **B** too, so an update needs neither
 card nor ROM. Once started, the machine
 no longer needs the ROM files: a card changed later may lack them.
 
+The machine's picture is the program's `picture` (`shell_config_t`): it
+makes the picture for an output of the size it is given and shows it. The shell
+calls it when the guest has started, and again whenever set-up or the ROMs'
+screen closes, having taken the picture off when they opened. So a new video
+mode, or a status line turned on or off, needs nothing in the program.
+
 The machine stands still while set-up is open: the program
 runs it only when `shell_poll` returned `SHELL_GUEST`. The card itself is
 `src/disks/diskcard.c`, which the CP/M machine uses too;
@@ -405,9 +411,10 @@ The start screen and what opens set-up are the platform's
 shell (`src/ui/shell.c`, with the board behind it in
 `src/system/shell_board.c`), which keyview and gfxtest share and any
 program with a guest can use: the program gives its titles, the guest's
-key handler, what to draw when the guest starts, and what to do when the
-set-up covers the guest's rows (keyview keeps them
-and puts them back; gfxtest shows them as text rows over its picture),
+key handler, what to draw when the guest starts, how to make its picture
+for an output's size (`picture`; the shell takes it off under set-up), and
+what else to do when set-up covers the guest's rows (keyview, all text, keeps
+them and puts them back),
 and, if it has one, how to show its logo first (`logo` and `logo_end`;
 the TRS-80 shows the terminal's with `video_splash`), and a page of its own
 over set-up (`shell_page_t`: the TRS-80's keyboard).
