@@ -65,6 +65,15 @@ expect "Baud rate                [115200]"
 absent "WiFi network"
 key right
 
+# Its line's rate: faster ones, which the fixed Baud rate row shows
+key down
+expect "Modem rate               [921600]"
+key right 3
+expect "Modem rate               [2000000]"
+expect "Baud rate                2000000 (managed modem)"
+key left 3
+expect "Baud rate                921600 (managed modem)"
+
 # The managed modem's network: its sub-pane, the modem's state
 key down
 expect "The managed modem's"
@@ -163,7 +172,7 @@ expect "[60 s idle]"
 shot line-printer
 
 # Back to the serial port: the printing use goes, the bytes one is chosen
-key up 5
+key up 6
 expect "Mode                     [WiFi modem]"
 key left
 expect "Mode                     [serial port]"
@@ -171,7 +180,7 @@ expect "Use                      [demo bytes]"
 absent "IPP sends"
 # the WiFi modem again, still managed; its printing use
 key right
-key down 3
+key down 4
 key right
 expect "Use                      [demo printer]"
 
@@ -187,7 +196,7 @@ expect "Modem                    [managed]"
 expect "Use                      [demo printer]"
 expect "  [192.168.1.20:631/ipp/print                     ]"
 expect "Job ends after           [60 s idle]"
-key down 2
+key down 3
 key return
 expect "Network                  [Harness Net_]"
 expect "Addressing               [static]"

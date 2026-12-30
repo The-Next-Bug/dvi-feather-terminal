@@ -167,7 +167,8 @@ void wifimodem_start(const settings_t *s, bool echo, const wifimodem_files_t *f)
 		return;
 	}
 	modem_config_t cfg = {
-		.baud = SETTINGS_MODEM_BAUD,
+		.baud = settings_baud_rate(s),
+		.safe_baud = SETTINGS_MODEM_BAUD,
 		.echo = echo,
 	};
 	use_network(&cfg, s);
@@ -186,6 +187,10 @@ void wifimodem_poll(void) {
 		flash_poll(now);
 		return;
 	}
+	static uint32_t errors;
+	const uint32_t errors_now = serial_stats().errors;
+	modem_errors(&modem, errors_now - errors);
+	errors = errors_now;
 	uint8_t buf[64];
 	size_t n;
 	while ((n = serial_read(buf, sizeof buf)) > 0) {
@@ -533,6 +538,10 @@ bool wifimodem_started(void) {
 
 bool wifimodem_joined(void) {
 	return started && !flashing && modem_joined(&modem);
+}
+
+unsigned wifimodem_baud(void) {
+	return started ? modem.link : 0;
 }
 
 const char *wifimodem_problem(void) {

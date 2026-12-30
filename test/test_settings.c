@@ -182,6 +182,10 @@ static void test_wifi_port(void) {
 	s.port = SETTINGS_PORT_WIFI;
 	CHECK(settings_wifi(&s));
 	CHECK_EQ(settings_baud_rate(&s), SETTINGS_MODEM_BAUD);
+	s.modem_baud = 15;
+	CHECK_EQ(settings_baud_rate(&s), 2000000);
+	s.modem_baud = 8; // never slower than 921600
+	CHECK_EQ(settings_baud_rate(&s), SETTINGS_MODEM_BAUD);
 	CHECK_EQ(settings_flow(&s), SETTINGS_FLOW_RTSCTS);
 	unsigned bits, stop;
 	char parity;
@@ -201,12 +205,17 @@ static void test_line_and_colors(void) {
 	CHECK_EQ(settings_baud_rate(&s), 921600);
 	s.baud = 12; // 74880 (bd ubc): appended, so stored values keep their rates
 	CHECK_EQ(settings_baud_rate(&s), 74880);
-	s.baud = 13; // past the list: the default
+	static const unsigned fast[] = {1000000, 1500000, 2000000, 3000000, 4000000}; // appended too (bd 878)
+	for (unsigned i = 0; i < 5; ++i) {
+		s.baud = (uint8_t)(13 + i);
+		CHECK_EQ(settings_baud_rate(&s), fast[i]);
+	}
+	s.baud = 18; // past the list: the default
 	CHECK_EQ(settings_baud_rate(&s), 115200);
 	// Set-up lists it by rate, between 57600 and 115200, each its stored
 	// value's.
 	static const settings_field_t list = {SETTINGS_CHOICES_BAUD}, *f = &list;
-	CHECK_EQ(f->n_choices, 13);
+	CHECK_EQ(f->n_choices, 18);
 	for (unsigned i = 0; i < f->n_choices; ++i) {
 		s.baud = f->values[i];
 		CHECK_EQ(settings_baud_rate(&s), atoi(f->labels[i]));

@@ -90,7 +90,7 @@ typedef enum {
 #define BIOS_TEXT_MAX 63 // the longest text row
 
 // A row's choices: the values stored, each with its label.
-#define BIOS_CHOICES_MAX 16
+#define BIOS_CHOICES_MAX 18
 typedef struct {
 	uint8_t n;
 	uint8_t values[BIOS_CHOICES_MAX];

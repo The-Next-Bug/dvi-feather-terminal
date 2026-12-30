@@ -14,9 +14,10 @@ _Static_assert(offsetof(settings_t, printer_target) == SETTINGS_FIELDS, "one byt
 // are for a host with RTS/CTS (the Frankless's Zimodem, ATB): without flow
 // control the terminal falls behind a full-screen burst at these rates.
 // 74880: the ESP8266's boot ROM's rate (bd ubc), its boot text readable on
-// the terminal.
+// the terminal. Over 921600 (bd 878): the rates an ESP8266's UART has exactly
+// or within 1.3%.
 static const unsigned baud_rates[] = {300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800,
-	921600, 74880};
+	921600, 74880, 1000000, 1500000, 2000000, 3000000, 4000000};
 #define BAUD_DEFAULT SETTINGS_BAUD_DEFAULT
 
 static const struct {
@@ -63,7 +64,8 @@ unsigned settings_flow(const settings_t *s) {
 
 unsigned settings_baud_rate(const settings_t *s) {
 	if (settings_wifi(s)) {
-		return SETTINGS_MODEM_BAUD;
+		const unsigned rate = s->modem_baud < COUNT(baud_rates) ? baud_rates[s->modem_baud] : 0;
+		return rate > SETTINGS_MODEM_BAUD ? rate : SETTINGS_MODEM_BAUD;
 	}
 	return baud_rates[s->baud < COUNT(baud_rates) ? s->baud : BAUD_DEFAULT];
 }

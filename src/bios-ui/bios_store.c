@@ -274,6 +274,7 @@ void bios_store_to_settings(settings_t *s, unsigned moved) {
 #if WIFI_MODEM
 		settings_set_wifi_ssid(s, bios_serial.ssid);
 		settings_set_wifi_password(s, bios_serial.password);
+		s->modem_baud = bios_serial.modem_baud;
 		s->wifi_addressing = bios_serial.addressing;
 		memcpy(s->wifi_address, bios_serial.address, sizeof s->wifi_address);
 #endif

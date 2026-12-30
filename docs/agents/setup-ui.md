@@ -113,8 +113,8 @@ The chain: UART0 -> the line's **mode** -> what the machine sees on it.
   what kind of Zimodem is on the line:
   - **Managed** (WIFI_MODEM boards only: the frankless, its module on J8
     with the reset, boot, DCD and DTR lines on J1). The firmware starts
-    the ESP32 and flashes it. Baud, Framing and Flow are fixed at 921600
-    8N1 RTS/CTS, and the Network sub-pane, Reset, Defaults and Update
+    the ESP32 and flashes it. Baud, Framing and Flow are fixed at Modem
+    rate (921600 by default, or faster) 8N1 RTS/CTS, and the Network sub-pane, Reset, Defaults and Update
     firmware are there.
   - **Bare Zimodem on the port** (every board). A Zimodem wired to the
     serial port's pins only, as the printer and the dial-out already

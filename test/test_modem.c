@@ -19,6 +19,8 @@ static struct {
 	bool powered;        // out of reset
 	unsigned rate;       // its UART's
 	unsigned saved_rate; // AT&W's (what it boots at)
+	unsigned max_rate;   // ATB refuses faster ones; 0: takes any
+	unsigned bad_rate;   // long answers at it lose a byte
 	bool echo, saved_echo;
 	int q, v, f, r, s46, s47, s54, s55, s63;
 	int saved_s63;
@@ -121,6 +123,10 @@ static void command(const char *cmd) {
 		snprintf(line, sizeof line,
 			"ATB%u%sQ%dV%dX1F%dR%dS0=0S40=127S46=%dS47=%dS48=0S49=13S50=0S51=15S54=%dS55=%dS63=%d&P0&O0\r\n",
 			z.rate, z.echo ? "E1" : "E0", z.q, z.v, z.f, z.r, z.s46, z.s47, z.s54, z.s55, z.s63);
+		if (z.rate == z.bad_rate) {
+			line[60] = '\x01';
+			memcpy(line + 61, "\x01\x01\x01", 3);
+		}
 		emit(line);
 		reply(true);
 	} else if (strcmp(a, "I13") == 0) {
@@ -150,6 +156,10 @@ static void command(const char *cmd) {
 	} else if (a[0] == 'B') {
 		unsigned rate;
 		CHECK(sscanf(a + 1, "%u", &rate) == 1);
+		if (z.max_rate && rate > z.max_rate) {
+			reply(false); // at the old one
+			return;
+		}
 		z.rate = rate;
 		reply(true); // at the new rate
 	} else if (strcmp(a, "&F") == 0) {
@@ -344,6 +354,13 @@ static void start(bool echo, const char *ssid, const char *password) {
 	modem_start(&m, now);
 }
 
+static void start_fast(unsigned baud) {
+	modem_config_t cfg = {.baud = baud, .safe_baud = 921600, .ssid = "Home Net", .password = "secret 1"};
+	now = 1000;
+	modem_init(&m, &io, &cfg);
+	modem_start(&m, now);
+}
+
 // Run until the start-up ends (or limit ms), a millisecond at a time.
 static uint32_t run(uint32_t limit) {
 	uint32_t began = now;
@@ -395,6 +412,59 @@ static void test_fresh_module(void) {
 	CHECK(m.problem == NULL);
 	CHECK(strcmp(modem_step_name(&m), "ready") == 0);
 	CHECK_EQ(z.our_rate, 921600);
+}
+
+// A rate over 921600 (bd 878): tested, then saved; found at it at the next
+// start, and back from it at 921600.
+static void test_fast_rate(void) {
+	fresh_module();
+	start_fast(4000000);
+	run(60000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK(z.rate == 4000000 && z.saved_rate == 4000000 && z.our_rate == 4000000 && m.link == 4000000);
+	CHECK_EQ(z.resets, 1);
+	CHECK(m.problem == NULL);
+	const unsigned saves = z.saves;
+	modem_start(&m, now);
+	CHECK(run(60000) < 5000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK(z.our_rate == 4000000 && z.saves == saves);
+	start_fast(921600);
+	run(60000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK(z.our_rate == 921600 && z.saved_rate == 921600);
+	CHECK(m.problem == NULL);
+}
+
+// An older Zimodem refuses it; a line that garbles it: 921600, saying so.
+static void test_fast_rate_fails(void) {
+	for (unsigned garbled = 0; garbled < 2; ++garbled) {
+		fresh_module();
+		z.max_rate = garbled ? 0 : 921600;
+		z.bad_rate = garbled ? 2000000 : 0;
+		start_fast(2000000);
+		CHECK(run(60000) < 15000);
+		CHECK_EQ(m.state, MODEM_READY);
+		CHECK(z.rate == 921600 && z.our_rate == 921600 && z.saved_rate == 921600 && m.link == 921600);
+		CHECK(modem_joined(&m));
+		CHECK(m.problem && strstr(m.problem, "faster rate"));
+	}
+}
+
+// Noise as the module starts, then silence while it joins: the scan finds
+// nothing, and it is waited for all the same. The UART's errors count as noise.
+static void test_noise_then_join(void) {
+	fresh_module();
+	start(false, "Home Net", "secret 1");
+	run(60000);
+	z.join_ms = 20000;
+	modem_start(&m, now);
+	run(1000);
+	modem_errors(&m, MODEM_NOISE);
+	run(60000);
+	CHECK_EQ(m.state, MODEM_READY);
+	CHECK_EQ(z.resets, 2); // no second reset
+	CHECK(z.our_rate == 921600 && modem_joined(&m));
 }
 
 // An XH-C3F (bd xir.17.12): its ROM talks at 115200, so the start-up's
@@ -480,7 +550,7 @@ static void test_dead_module(void) {
 	uint32_t took = run(200000);
 	CHECK_EQ(m.state, MODEM_FAILED);
 	CHECK_EQ(z.resets, MODEM_ATTEMPTS);
-	CHECK(took < MODEM_ATTEMPTS * (MODEM_JOIN_WAIT_MS + 11 * MODEM_SCAN_MS + 1000));
+	CHECK(took < MODEM_ATTEMPTS * (MODEM_JOIN_WAIT_MS + 17 * MODEM_SCAN_MS + 1000));
 	CHECK(m.problem && strstr(m.problem, "no answer"));
 	CHECK(strcmp(modem_step_name(&m), "no answer") == 0);
 	CHECK_EQ(z.our_rate, 921600);
@@ -799,6 +869,9 @@ static void test_ati9_no_ssid(void) {
 
 int main(void) {
 	RUN(test_fresh_module);
+	RUN(test_fast_rate);
+	RUN(test_fast_rate_fails);
+	RUN(test_noise_then_join);
 	RUN(test_c3_module);
 	RUN(test_no_module_answer);
 	RUN(test_configured_module);

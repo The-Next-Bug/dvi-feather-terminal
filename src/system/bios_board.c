@@ -3,6 +3,8 @@
 // nvflash_retime.
 #include "bios_board.h"
 
+#include <stdio.h>
+
 #include "bios_store.h"
 #include "bios_widgets.h"
 #include "board.h"
@@ -141,10 +143,14 @@ static bool print_job(char *text, size_t n) {
 static void modem(bios_modem_t *m) {
 	uint32_t done, total;
 	wifimodem_writing(&done, &total);
+	static char ready[24];
+	snprintf(ready, sizeof ready, "ready at %u", wifimodem_baud());
+	const modem_status_t status = wifimodem_status();
+	const bool is_ready = status == MODEM_STATUS_WIFI || status == MODEM_STATUS_NO_WIFI;
 	*m = (bios_modem_t){
 		.started = wifimodem_started(),
 		.busy = wifimodem_owns_line,
-		.state = wifimodem_step(),
+		.state = is_ready ? ready : wifimodem_step(),
 		.joined = wifimodem_joined(),
 		.ssid = wifimodem_ssid(),
 		.ip = wifimodem_ip(),

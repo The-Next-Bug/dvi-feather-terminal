@@ -527,7 +527,7 @@ void draw_status(const status_t *st) {
 	bool modem = st->modem[0] != '\0';
 	int n0 = snprintf(text, sizeof text, "%s%s%s %s %ux24 | %s | ", modem ? " " : "", st->modem, modem ? " |" : "",
 		st->type, screen.cols, TERM_BUILD_ID);
-	// The WiFi modem's line is fixed (921600 8N1): its state in their place.
+	// The WiFi modem's line is fixed (8N1): its state in their place.
 	const char *wifi = wifi_label(st->wifi);
 	unsigned wifi_col = 0;
 	if (n0 > 0 && (size_t)n0 < sizeof text) {

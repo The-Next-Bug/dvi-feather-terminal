@@ -123,6 +123,11 @@ data, without its check bytes) is a SLIP frame. The answer is `ERROR` without a
 WiFi network. The mode ends with a frame of the one byte 0, at a reset of the
 modem, or when the computer drops DTR if `ATS63=2` was given before.
 
+A computer on the network can send the modem the same packets at its own
+address, UDP port 1955. While they come, at least one in 5 seconds (the four
+bytes alone will do), the modem drops the multicasts. `tools/ltoudp.py relay`
+does that; [why](../mac/network.md#if-appletalk-is-slow).
+
 The Macintosh does all that by itself:
 [AppleTalk over WiFi](../mac/network.md#appletalk-over-wifi). It needs the
 Zimodem of 2026-12-30 or later.

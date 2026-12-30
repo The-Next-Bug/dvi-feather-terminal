@@ -31,9 +31,10 @@ static volatile uint8_t tx_control; // XON or XOFF to send ahead of the queue; 0
 #define RX_PAUSE_ROOM 64
 #define RX_RESUME_ROOM (SERIAL_RX_BUFFER_SIZE / 2)
 
-// Transmit queue: filled and drained by the main loop only.
+// Transmit queue: filled by the main loop, drained by send_queued.
 static uint8_t tx_buffer[SERIAL_TX_BUFFER_SIZE];
-static uint32_t tx_head, tx_tail;
+static volatile uint32_t tx_head; // written by serial_write
+static volatile uint32_t tx_tail; // written by send_queued
 
 static void set_rx_irqs(bool on) {
 	uart_hw_t *hw = uart_get_hw(serial_uart);
@@ -53,6 +54,30 @@ static void __not_in_flash_func(send_control)(void) {
 			++stats.throttled;
 		}
 		tx_control = 0;
+	}
+}
+
+// Queued bytes to the FIFO while it has room, and the interrupt on for the
+// rest: it comes as the FIFO falls to its watermark, and more than that is in
+// it whenever something is left in the queue. With interrupts off (or in the
+// IRQ). An XOFF from the host turns it off; its XON comes through the IRQ.
+static void __not_in_flash_func(send_queued)(void) {
+	uart_hw_t *hw = uart_get_hw(serial_uart);
+	send_control();
+	bool more = false;
+	if (!tx_control && !(flow == SERIAL_FLOW_XONXOFF && xon.stopped)) {
+		uint32_t t = tx_tail;
+		const uint32_t h = tx_head;
+		while (t != h && !(hw->fr & UART_UARTFR_TXFF_BITS)) {
+			hw->dr = tx_buffer[t++ % SERIAL_TX_BUFFER_SIZE];
+		}
+		tx_tail = t;
+		more = t != h;
+	}
+	if (more || tx_control) {
+		hw_set_bits(&hw->imsc, UART_UARTIMSC_TXIM_BITS);
+	} else {
+		hw_clear_bits(&hw->imsc, UART_UARTIMSC_TXIM_BITS);
 	}
 }
 
@@ -115,6 +140,9 @@ static void __not_in_flash_func(serial_irq)(void) {
 	if (flow == SERIAL_FLOW_XONXOFF) {
 		check_level(h - rx_tail);
 	}
+	if (tx_head != tx_tail || tx_control || hw->mis & UART_UARTMIS_TXMIS_BITS) {
+		send_queued();
+	}
 }
 
 void serial_init(uart_inst_t *uart, unsigned baud, unsigned tx_pin, unsigned rx_pin, int cts_pin,
@@ -136,9 +164,11 @@ void serial_init(uart_inst_t *uart, unsigned baud, unsigned tx_pin, unsigned rx_
 	uart_set_irqs_enabled(uart, true, false);
 	// RX interrupt (and RTS watermark) at half the 32-byte FIFO: the RX
 	// timeout interrupt still delivers stragglers promptly, and after RTS
-	// drops there are 16 bytes of room for what the host already sent.
-	hw_write_masked(&uart_get_hw(uart)->ifls, 2u << UART_UARTIFLS_RXIFLSEL_LSB,
-		UART_UARTIFLS_RXIFLSEL_BITS);
+	// drops there are 16 bytes of room for what the host already sent. TX at
+	// half too: 40 us to refill it at 4000000 baud.
+	hw_write_masked(&uart_get_hw(uart)->ifls,
+		2u << UART_UARTIFLS_RXIFLSEL_LSB | 2u << UART_UARTIFLS_TXIFLSEL_LSB,
+		UART_UARTIFLS_RXIFLSEL_BITS | UART_UARTIFLS_TXIFLSEL_BITS);
 }
 
 void serial_set_flow(serial_flow_t f) {
@@ -209,9 +239,11 @@ unsigned serial_baud(void) {
 }
 
 // The UART divides clk_peri by 16 x a 16-bit integer part (plus a 6-bit
-// fraction); uart_set_baudrate quietly takes the largest for slower rates.
+// fraction); uart_set_baudrate quietly takes the largest for slower rates,
+// and 1 for faster ones.
 bool serial_baud_possible(unsigned baud) {
-	return baud && clock_get_hz(clk_peri) / 16 / baud < 65535;
+	const uint32_t fastest = clock_get_hz(clk_peri) / 16;
+	return baud && baud <= fastest && fastest / baud < 65535;
 }
 
 size_t serial_read(uint8_t *buf, size_t max) {
@@ -241,7 +273,9 @@ size_t serial_read(uint8_t *buf, size_t max) {
 size_t serial_write(const uint8_t *data, size_t len) {
 	size_t n = 0;
 	for (; n < len && tx_head - tx_tail < SERIAL_TX_BUFFER_SIZE; ++n) {
-		tx_buffer[tx_head++ % SERIAL_TX_BUFFER_SIZE] = data[n];
+		tx_buffer[tx_head % SERIAL_TX_BUFFER_SIZE] = data[n];
+		__compiler_memory_barrier(); // there before the IRQ may send it
+		tx_head = tx_head + 1;
 	}
 	if (n) {
 		led_activity();
@@ -266,15 +300,10 @@ bool serial_tx_drained(void) {
 }
 
 void serial_poll(void) {
-	// Interrupts off: the IRQ may send XON/XOFF into the same FIFO. At most
-	// 32 register writes.
+	// Interrupts off: the IRQ sends into the same FIFO. At most 32 register
+	// writes.
 	uint32_t saved = save_and_disable_interrupts();
-	send_control();
-	if (!tx_control && !(flow == SERIAL_FLOW_XONXOFF && xon.stopped)) {
-		while (tx_tail != tx_head && uart_is_writable(serial_uart)) {
-			uart_get_hw(serial_uart)->dr = tx_buffer[tx_tail++ % SERIAL_TX_BUFFER_SIZE];
-		}
-	}
+	send_queued();
 	restore_interrupts(saved);
 }
 

@@ -7,7 +7,7 @@
 #define ESC_END 0xdcu
 #define ESC_ESC 0xddu
 
-#define RING 4096u // a power of 2: three of the longest frames, however many bytes take two
+#define RING 8192u // a power of 2: ATP's burst of eight frames and more; six, if all their bytes take two
 
 typedef struct {
 	uint8_t bytes[RING];

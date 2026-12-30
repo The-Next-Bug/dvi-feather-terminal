@@ -7,7 +7,7 @@
 #include "ltlink.h"
 #include "test.h"
 
-static uint8_t to_modem[8192], from_modem[8192];
+static uint8_t to_modem[16384], from_modem[16384];
 static size_t to_n, from_n, from_at, room;
 static bool dtr, in_mode, has_mode, awake;
 static char command[64];
@@ -105,7 +105,7 @@ static void test_frames(void) {
 	// The longest ones wait on the line when nobody takes them; one too long is
 	// dropped.
 	from_n = from_at = 0;
-	for (unsigned f = 0; f < 10; ++f) {
+	for (unsigned f = 0; f < 16; ++f) {
 		from_modem[from_n++] = 0xc0;
 		memset(from_modem + from_n, (int)f, f == 4 ? LTLINK_FRAME_MAX + 1 : LTLINK_FRAME_MAX);
 		from_n += f == 4 ? LTLINK_FRAME_MAX + 1 : LTLINK_FRAME_MAX;
@@ -113,7 +113,7 @@ static void test_frames(void) {
 	}
 	run(5);
 	CHECK(from_at < from_n);
-	for (unsigned f = 0; f < 10; ++f) {
+	for (unsigned f = 0; f < 16; ++f) {
 		if (f != 4) {
 			CHECK_EQ(ltlink_get(got), LTLINK_FRAME_MAX);
 			CHECK(got[0] == f && got[LTLINK_FRAME_MAX - 1] == f);
@@ -125,7 +125,7 @@ static void test_frames(void) {
 	// The line takes little: whole frames wait, and what does not fit is lost.
 	to_n = 0;
 	room = 0;
-	for (unsigned f = 0; f < 12; ++f) {
+	for (unsigned f = 0; f < 16; ++f) {
 		memset(got, (int)f + 1, sizeof got);
 		ltlink_send(got, sizeof got);
 	}
@@ -133,7 +133,7 @@ static void test_frames(void) {
 	room = 7;
 	run(2000);
 	const size_t each = LTLINK_FRAME_MAX + 2;
-	CHECK(to_n && to_n % each == 0 && to_n < 12 * each);
+	CHECK(to_n && to_n % each == 0 && to_n < 16 * each);
 	CHECK(to_modem[1] == 1 && to_modem[to_n - 2] == to_n / each);
 
 	room = 256;

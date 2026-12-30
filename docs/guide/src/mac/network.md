@@ -20,7 +20,7 @@ wired to the serial port ([Set-up](../platform/setup.md#the-line-tab), a
 
 A terminal program such as ZTerm talks to what is on the serial port, or dials
 with the WiFi modem by Hayes commands (`ATDT host:port`) and hangs up with DTR.
-The line to the Frankless's modem stays at 921600 baud whatever the program
+The line to the Frankless's modem stays at the Line tab's **Modem rate** (921600 baud unless changed) whatever the program
 sets; what comes in still reaches the Mac at the program's rate.
 
 ## Turning the WiFi modem on
@@ -93,6 +93,20 @@ computer needs a cable to the network for that: WiFi often does not carry
 EtherTalk. WiFi access points that keep their clients apart, or hold back
 multicasts, stop LToUDP. (Runs on a Frankless with TashRouter and netatalk,
 slowly so far.)
+
+### If AppleTalk is slow
+
+- Set a faster **Modem rate** on the Line tab, with this release's Zimodem in the
+  module ([Faster than 921600](../terminal/wifi-modem.md#faster-than-921600)).
+- On the computer that runs the router, run `tools/ltoudp.py relay` (Python 3; in
+  the source). It sends the network's packets to the modem alone: over WiFi
+  multicasts are slow, are not sent again when lost, and wait while any station
+  of the network sleeps. The Zimodem must be this release's.
+- `tools/ltoudp.py watch` there shows every 5 seconds what goes over the network,
+  how long file servers' answers take, and how many requests were made again.
+
+Both take `--interface` and the computer's address on that network, if it has
+more than one. The relay has not been run with a real modem yet.
 
 A server that the Chooser lists but cannot connect to may still have the address
 it had before the router: atalkd's `atalkd.conf` then has one like `65280.10`,

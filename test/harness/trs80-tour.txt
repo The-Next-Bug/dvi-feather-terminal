@@ -50,7 +50,7 @@ expect "Use                      [RS-232 (ports E8h-EBh)]"
 key right
 expect "Modem                    [managed]"
 shot trs80-tour-line
-key down 2
+key down 3
 key return
 expect "Join the network"
 expect "Reset the modem"

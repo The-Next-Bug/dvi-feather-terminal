@@ -89,7 +89,7 @@ static void test_bios_store_platform(void) {
 	CHECK(s.longest <= SETTINGS_BODY_MAX);
 	static const uint16_t tags[] = {SETTINGS_SECTION_DISPLAY, SETTINGS_SECTION_CLOCK, SETTINGS_SECTION_SOUND,
 		SETTINGS_SECTION_LINE, SETTINGS_SECTION_DIAG, SETTINGS_SECTION_MACHINE(MACHINE_TAG_KEYVIEW)};
-	static const uint8_t fields[] = {5, 3, 4, 15, 1, 0}; // no uses: the Line's not stored; the network's (WIFI_MODEM)
+	static const uint8_t fields[] = {5, 3, 4, 16, 1, 0}; // no uses: the Line's not stored; the network's (WIFI_MODEM)
 	CHECK_EQ(s.schema.n, COUNT(tags));
 	for (unsigned i = 0; i < COUNT(tags) && i < s.schema.n; ++i) {
 		CHECK_EQ(s.sections[i].tag, tags[i]);
@@ -126,7 +126,7 @@ static void test_bios_store_keyview(void) {
 	bios_clock = (bios_clock_t){.clock = SETTINGS_CLOCK_12H, .seconds = 1, .date = SETTINGS_DATE_ISO};
 	bios_sound = (bios_sound_t){.bell = 1, .chip = 2, .dac = 0, .stereo = SETTINGS_STEREO_ABC};
 	bios_diag = (bios_diag_t){.usb_log = SETTINGS_USB_LOG_SD};
-	bios_serial = (bios_serial_t){.mode = SETTINGS_LINE_MODEM, .baud = 4, .framing = 2, .flow = 2, .modem = 1,
+	bios_serial = (bios_serial_t){.mode = SETTINGS_LINE_MODEM, .baud = 4, .framing = 2, .flow = 2, .modem = 1, .modem_baud = 17,
 		.printer_text = 0, .printer_idle = 5, .printer_target = "pr:631/ipp", .use = 1};
 	const bios_serial_t serial = bios_serial;
 	const bios_display_t display = bios_display;

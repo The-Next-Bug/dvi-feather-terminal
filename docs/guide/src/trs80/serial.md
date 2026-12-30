@@ -52,7 +52,7 @@ the ports with programs of their own.
   other side off: nothing is lost to an overrun, as on the real board.
 - The modem lines read as connected (CTS, DSR, carrier).
 - With the board's managed WiFi modem on the line (the Frankless), the line
-  stays at the modem's 921600 baud whatever the program sets: the program talks to
+  stays at the modem's rate (921600 baud unless changed) whatever the program sets: the program talks to
   Zimodem (`ATDT host:port` and the rest, see
   [WiFi modem](../terminal/wifi-modem.md)), with its echo and result codes
   on, as for CP/M programs.

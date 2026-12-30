@@ -172,7 +172,8 @@ modem's carrier is up; `hangup` while a hang-up is under way.
   build fills the UART instead ([the Zimodem build](../platform/wifi-modem.md#the-zimodem-build)).
   The flow control field on the status line shows which side holds the
   other off, and the debug serial status line the bytes per second.
-- Faster than 115200: Zimodem's `ATB230400` (up to `ATB921600`) switches
+- Faster than 115200: Zimodem's `ATB230400` (up to `ATB921600`, with this
+  release's Zimodem `ATB4000000`) switches
   the modem right after its OK; then set the same Baud rate on set-up's
   Line tab and,
   once both talk, `AT&W` on the modem. Only with RTS/CTS on both sides.

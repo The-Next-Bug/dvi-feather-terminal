@@ -76,7 +76,7 @@ extern const bios_widget_t bios_sound_widget;
 //   Modem           (the modem's mode) bare on the port's pins, or the
 //                   board's managed one (WIFI_MODEM boards; else fixed at
 //                   bare, saying why)
-//   Baud, Framing, Flow  the line; fixed at 921600 8N1 RTS/CTS under the
+//   Baud, Framing, Flow  the line; fixed at Modem rate's, 8N1 RTS/CTS under the
 //                   managed modem; RTS/CTS offered only where the board has
 //                   the pins
 //   Network         (the managed modem) a sub-pane: Network, Password,
@@ -104,6 +104,7 @@ typedef struct {
 	// without drops the keys when it saves, as settings_t has them).
 	char ssid[SETTINGS_SSID_MAX + 1];
 	char password[SETTINGS_PASSWORD_MAX + 1];
+	uint8_t modem_baud; // settings_t's: 921600 or faster
 	uint8_t addressing; // SETTINGS_ADDRESSING_*
 	uint8_t address[SETTINGS_ADDRESSES][4]; // SETTINGS_ADDR_*: static's, kept under DHCP too
 #endif
@@ -116,6 +117,7 @@ typedef struct {
 #define BIOS_LINE_FRAMING 0x03
 #define BIOS_LINE_FLOW 0x04
 #define BIOS_LINE_MODEM 0x05
+#define BIOS_LINE_MODEM_BAUD 0x06 // the managed modem's (bd 878; WIFI_MODEM builds)
 #define BIOS_LINE_IPP_SENDS 0x10
 #define BIOS_LINE_JOB_IDLE 0x11
 #define BIOS_LINE_TARGET 0x12

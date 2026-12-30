@@ -81,6 +81,7 @@ typedef struct {
 	// BIOS_MOVED_LINE). After the texts, so no settings_fields entry lands
 	// on them.
 	uint8_t line_mode;  // SETTINGS_LINE_*: what is on the line
+	uint8_t modem_baud; // the managed modem's rate: an index as baud's, 921600 or faster
 } settings_t;
 
 // The line's mode (settings_t.line_mode, the Line widget's Mode): a plain
@@ -117,7 +118,7 @@ typedef struct {
 
 // The terminal UART (bd xir.17.3): a plain serial port, or the board's WiFi
 // modem (WIFI_MODEM builds only; elsewhere the field is kept but has no
-// effect): the line then runs at SETTINGS_MODEM_BAUD, 8N1, with RTS/CTS,
+// effect): the line then runs at modem_baud's rate, 8N1, with RTS/CTS,
 // whatever Baud rate, Data/parity/stop and Flow control say. A change
 // reboots.
 #define SETTINGS_PORT_SERIAL 0
@@ -127,7 +128,9 @@ typedef struct {
 // only for the VT100 in terminal mode (settings_utf8).
 #define SETTINGS_CHARSET_LATIN1 0
 #define SETTINGS_CHARSET_UTF8 1
-#define SETTINGS_MODEM_BAUD 921600 // = BOARD_MODEM_BAUD (main.c checks it)
+// The managed modem's rate by default, and the one it goes back to when a
+// faster one fails; = BOARD_MODEM_BAUD (system.c checks it).
+#define SETTINGS_MODEM_BAUD 921600
 
 // The printer (settings_t.printer; printjob.h's PRINTJOB_* values).
 #define SETTINGS_PRINTER_OFF 0
@@ -213,7 +216,7 @@ static inline bool settings_display_only_80(uint8_t display) {
 // others are empty (n_choices 0): the set-up frame's widgets have the lists,
 // some of them from the SETTINGS_CHOICES_* below.
 #define SETTINGS_FIELDS 29
-#define SETTINGS_MAX_CHOICES 13
+#define SETTINGS_MAX_CHOICES 18
 
 // Choice lists of the set-up frame's widgets (the terminal's,
 // apps/terminal/terminal_bios.c, and the Line's): count, values, labels, for
@@ -227,11 +230,15 @@ static inline bool settings_display_only_80(uint8_t display) {
 	{"VT100", "VT52", "ADM-3A"}
 #define SETTINGS_CHOICES_CHARSET 2, {SETTINGS_CHARSET_UTF8, SETTINGS_CHARSET_LATIN1}, {"UTF-8", "Latin-1"}
 // The line's (the Line widget's too): Baud rate by rate, the stored values
-// baud_rates' indices (74880 appended last); Data/parity/stop; Flow control;
+// baud_rates' indices (74880 and those over 921600 appended later); Data/parity/stop; Flow control;
 // the printer's IPP sends and Job ends after.
-#define SETTINGS_CHOICES_BAUD 13, {0, 1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11}, \
+#define SETTINGS_CHOICES_BAUD 18, {0, 1, 2, 3, 4, 5, 6, 7, 12, 8, 9, 10, 11, 13, 14, 15, 16, 17}, \
 	{"300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "74880", "115200", "230400", "460800", \
-		"921600"}
+		"921600", "1000000", "1500000", "2000000", "3000000", "4000000"}
+// The managed modem's, of the same indices.
+#define SETTINGS_CHOICES_MODEM_BAUD 6, {11, 13, 14, 15, 16, 17}, \
+	{"921600", "1000000", "1500000", "2000000", "3000000", "4000000"}
+#define SETTINGS_MODEM_BAUD_DEFAULT 11 // SETTINGS_MODEM_BAUD
 #define SETTINGS_CHOICES_FRAMING 8, {0, 1, 2, 3, 4, 5, 6, 7}, {"8N1", "8E1", "8O1", "8N2", "7E1", "7O1", "7N1", "7N2"}
 #define SETTINGS_CHOICES_FLOW 3, {SETTINGS_FLOW_NONE, SETTINGS_FLOW_RTSCTS, SETTINGS_FLOW_XONXOFF}, \
 	{"none", "RTS/CTS", "XON/XOFF"}

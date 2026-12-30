@@ -280,14 +280,20 @@ static void test_line_managed(void) {
 	CHECK(shows("Baud rate                921600 (managed modem)"));
 	CHECK(shows("Data/parity/stop         8N1 (managed modem)"));
 	CHECK(shows("Flow control             RTS/CTS (managed modem)"));
-	keys(DOWN); // past the fixed rows
+	keys(DOWN);
+	CHECK(selected("Modem rate"));
+	keys(RIGHT RIGHT);
+	CHECK(shows("Modem rate               [1500000]"));
+	CHECK(shows("Baud rate                1500000 (managed modem)"));
+	keys(LEFT LEFT DOWN); // past the fixed rows
 	CHECK(selected("WiFi network"));
 	keys(DOWN);
 	CHECK(selected("Use"));
 	CHECK_EQ(bios_serial.baud, SETTINGS_BAUD_DEFAULT);
 	CHECK_EQ(bios_serial.flow, SETTINGS_FLOW_NONE);
 	// Bare: the line the user's again
-	keys(UP UP LEFT);
+	keys(UP UP UP LEFT);
+	CHECK(!shows("Modem rate"));
 	CHECK(shows("Baud rate                [115200]"));
 }
 
@@ -702,8 +708,8 @@ static void test_line_store(void) {
 	CHECK(bios_store_init(&s, &config) == NULL);
 	CHECK_EQ(s.schema.n, 2);
 	CHECK_EQ(s.sections[0].tag, SETTINGS_SECTION_LINE);
-	CHECK_EQ(s.sections[0].n, 15);
-	static const uint16_t keys_wanted[] = {BIOS_LINE_MODE, BIOS_LINE_MODEM, BIOS_LINE_BAUD, BIOS_LINE_FRAMING,
+	CHECK_EQ(s.sections[0].n, 16);
+	static const uint16_t keys_wanted[] = {BIOS_LINE_MODE, BIOS_LINE_MODEM, BIOS_LINE_MODEM_BAUD, BIOS_LINE_BAUD, BIOS_LINE_FRAMING,
 		BIOS_LINE_FLOW, BIOS_LINE_SSID, BIOS_LINE_PASSWORD, BIOS_LINE_ADDRESSING, BIOS_LINE_IP, BIOS_LINE_MASK,
 		BIOS_LINE_GATEWAY, BIOS_LINE_DNS, BIOS_LINE_IPP_SENDS, BIOS_LINE_JOB_IDLE, BIOS_LINE_TARGET};
 	for (unsigned i = 0; i < COUNT(keys_wanted) && i < s.sections[0].n; ++i) {
@@ -718,7 +724,7 @@ static void test_line_store(void) {
 	memset(flash, 0xff, sizeof flash);
 	CHECK(!bios_store_load(&s, &slots));
 	bios_serial = (bios_serial_t){.mode = SETTINGS_LINE_MODEM, .baud = 12, .framing = 7,
-		.flow = SETTINGS_FLOW_XONXOFF, .modem = SETTINGS_LINE_MODEM_MANAGED, .printer_text = 0,
+		.flow = SETTINGS_FLOW_XONXOFF, .modem = SETTINGS_LINE_MODEM_MANAGED, .modem_baud = 15, .printer_text = 0,
 		.printer_idle = 120, .printer_target = "host:631/x", .ssid = "my net", .password = "pass word",
 		.addressing = SETTINGS_ADDRESSING_STATIC, .address = {{10, 0, 0, 5}, {255, 0, 0, 0}, {10, 0, 0, 1}, {10, 0, 0, 2}},
 		.use = 2};
@@ -754,7 +760,7 @@ static void test_line_to_settings(void) {
 	settings_t s;
 	settings_defaults(&s);
 	bios_serial = (bios_serial_t){.mode = SETTINGS_LINE_MODEM, .baud = 10, .framing = 3,
-		.flow = SETTINGS_FLOW_RTSCTS, .modem = SETTINGS_LINE_MODEM_MANAGED, .printer_text = 0,
+		.flow = SETTINGS_FLOW_RTSCTS, .modem = SETTINGS_LINE_MODEM_MANAGED, .modem_baud = 15, .printer_text = 0,
 		.printer_idle = 5, .printer_target = "pr:631/ipp"};
 	snprintf(bios_serial.ssid, sizeof bios_serial.ssid, "my net");
 	snprintf(bios_serial.password, sizeof bios_serial.password, "pw");

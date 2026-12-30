@@ -129,7 +129,8 @@ Moved from `CLAUDE.md`, which says when to read this.
   `mac_scc.c` gives the CTS and repeated ENQs' ACKs itself, as a network is too slow
   for them; `src/modem/ltlink.c` carries the frames to Zimodem's `AT+LOCALTALK`
   (LToUDP). The Line tab's Use gives the line to one port or the other
-  (`MACLC_USE_*`, `maclc_appletalk`).
+  (`MACLC_USE_*`, `maclc_appletalk`). `tools/ltoudp.py` watches the network's
+  transactions, or relays its multicasts to the modem alone (bd isx.25).
   Its sound (`mac_asc.c`, `mac_set_sound`, bd isx.6) goes to a speaker, each sample
   from its own time on: those due while the Mac ran late are caught up. Mac OS's volume
   and Mute are only in the volume register's bits 5-7, which MAME's V8 leaves out.
