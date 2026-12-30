@@ -26,7 +26,10 @@ typedef enum {
 // What the last initialization found, and its size in 512-byte blocks.
 sdcard_type_t sdcard_type(void);
 uint32_t sdcard_blocks(void);
-// Both as text, "SDHC/SDXC, 7.4 GB"; NULL: none (sdinfo.c, cold code).
+// The clock it runs at, in Hz. Falls to default speed at the first error in
+// high-speed mode, until the board restarts.
+uint32_t sdcard_hz(void);
+// All as text, "SDHC/SDXC, 7.4 GB, 32 MHz"; NULL: none (sdinfo.c, cold code).
 const char *sdcard_info(void);
 
 // FatFs's disk_* for drive 0.

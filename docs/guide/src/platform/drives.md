@@ -52,7 +52,14 @@ What is done to the disks is done at once and stays, saved or not.
 
 ## The card
 
-**The card >** says what was found (**SD card**), and has:
+The clock is the fastest that the card and the board do: 32 MHz for a card
+with high-speed mode, else 21 MHz. Everything read and written is checked. At
+the first error at 32 MHz the transfer is repeated at 21 MHz, and the card
+stays there until the next restart: a card that shows 21 MHz after a while, not
+at first, has a poor connection.
+
+**The card >** says what was found (**SD card**: its kind, size and clock), and
+has:
 
 - **Install the built-in disks**: the machine's own disks put on the card,
   as this firmware has them. **Built-in disks that are on the card already

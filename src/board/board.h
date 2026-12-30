@@ -134,6 +134,11 @@
 #error "BOARD_SD_MOSI_PIN is not a TX pin of BOARD_SD_SPI"
 #endif
 #define BOARD_SD_SPI_INST SPI_INSTANCE(BOARD_SD_SPI)
+// The fastest SPI clock the card's wiring is trusted with: a card in
+// high-speed mode does 50 MHz. The next clk_peri divides down to is used.
+#ifndef BOARD_SD_MAX_HZ
+#define BOARD_SD_MAX_HZ 50000000
+#endif
 
 // --- PSRAM (optional) ---
 
