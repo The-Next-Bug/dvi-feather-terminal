@@ -122,7 +122,8 @@ Moved from `CLAUDE.md`, which says when to read this.
   only the Mac puts a floppy out (`poll_floppy`). New
   disks are blank (`rough`): Mac OS's disk set-up writes driver and volume.
   The modem port (`mac_scc.c`, `mac_serial_t`) is by bytes too: the line's flow
-  control paces it, not the rate set; `apps/mac/line_glue.c` puts it on the UART
+  control paces what is sent; what comes is taken at the rate the program set, as
+  the managed modem's 921600 left the Mac time for nothing but its interrupts; `apps/mac/line_glue.c` puts it on the UART
   or the WiFi modem. Port B (LocalTalk) has nothing on it.
   The parameter RAM is `/MAC/PRAM.BIN`, not the settings store. Apple's ROM is
   never in git, CI or a release.

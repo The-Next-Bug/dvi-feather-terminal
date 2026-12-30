@@ -3,9 +3,11 @@
 // nothing plugged in: what is sent there is gone at once. Local loopback on both
 // (the ROM's test).
 //
-// By bytes, not bits: what has come is there to be read at once, and what is sent
-// waits only for the line to have room, so a program's speed is the line's and
-// not the rate it has set. The line's own flow control holds it back.
+// By bytes, not bits. What is sent waits only for the line to have room. What
+// comes is taken from the line no faster than the rate the program has set,
+// though the line may have it sooner (the managed modem's is at 921600): with an
+// interrupt a byte, more than that leaves the Mac no time for anything else, not
+// even the mouse. The line's own flow control holds the rest back.
 
 #include <string.h>
 
@@ -55,6 +57,8 @@ static struct {
 	bool dtr;
 	uint32_t registers; // as they were at the last poll
 } told;
+static uint32_t rx_credit; // bits a second x ms: what may come in still
+#define RX_BYTE (9u * 1000u) // of those, a byte's: not 10, so that a line at the same rate never backs up
 
 static unsigned count(const fifo_t *f) {
 	return f->in - f->out;
@@ -116,10 +120,18 @@ static void set_lines(channel_t *c, uint8_t lines) {
 	}
 }
 
+static unsigned rate(const channel_t *c) {
+	static const uint8_t divisors[4] = {1, 16, 32, 64};
+	const unsigned baud = 3686400u / divisors[c->wr[4] >> 6];
+	if ((c->wr[11] & 0x18u) == 0x10u) { // by the baud rate generator
+		return baud / (2u * ((c->wr[13] << 8 | c->wr[12]) + 2u));
+	}
+	return baud;
+}
+
 // Its rate and form, once a program has set them all.
 static void tell_line(const channel_t *c, const mac_serial_t *s) {
 	static const uint8_t bits[4] = {5, 7, 6, 8};
-	static const uint8_t divisors[4] = {1, 16, 32, 64};
 	const bool dtr = c->wr[5] & WR5_DTR;
 	if (s->dtr && dtr != told.dtr) {
 		s->dtr(dtr);
@@ -133,10 +145,7 @@ static void tell_line(const channel_t *c, const mac_serial_t *s) {
 	if (!still || !s->line || !(c->wr[5] & WR5_TX) || !(c->wr[4] & 0x0cu)) {
 		return; // not sending, or synchronous
 	}
-	unsigned baud = 3686400u / divisors[c->wr[4] >> 6];
-	if ((c->wr[11] & 0x18u) == 0x10u) { // by the baud rate generator
-		baud /= 2u * ((c->wr[13] << 8 | c->wr[12]) + 2u);
-	}
+	const unsigned baud = rate(c);
 	const unsigned data_bits = bits[c->wr[5] >> 5 & 3u];
 	const unsigned stop_bits = (c->wr[4] & 0x0cu) == 0x04u ? 1 : 2;
 	const char parity = !(c->wr[4] & 1u) ? 'N' : c->wr[4] & 2u ? 'E' : 'O';
@@ -169,7 +178,15 @@ static void poll(void) {
 	tell_line(c, s);
 	send(c);
 	uint8_t v;
-	while (count(&c->rx) < FIFO && s->get(&v)) {
+	const uint32_t credit = rx_credit + rate(c) * (POLL_NS / 1000000u);
+	const uint32_t most = FIFO * RX_BYTE;
+	rx_credit = credit < most ? credit : most;
+	while (rx_credit >= RX_BYTE && count(&c->rx) < FIFO) {
+		if (!s->get(&v)) {
+			rx_credit %= RX_BYTE; // a quiet line saves nothing up
+			break;
+		}
+		rx_credit -= RX_BYTE;
 		if (c->wr[3] & WR3_RX && !(c->wr[14] & WR14_LOOPBACK)) {
 			push(&c->rx, v); // else nobody listens
 		}
@@ -302,6 +319,7 @@ void mac_scc_write(bool data, bool channel_a, uint8_t v) {
 void mac_scc_reset(void) {
 	memset(channels, 0, sizeof channels);
 	memset(&told, 0, sizeof told);
+	rx_credit = 0;
 	told.dtr = true; // so that the line hears of it
 	runner_at(&mac_runner, &poll_event, POLL_NS, POLL_NS);
 }

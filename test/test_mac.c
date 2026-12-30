@@ -803,6 +803,15 @@ static void test_serial(void) {
 	CHECK(!(scc_status(true, 0) & 1u));
 	CHECK_EQ(scc_status(true, 3), 0);
 
+	// However fast the line is, they come at the rate set: about one a ms.
+	line_in_at = 0;
+	mac_host_run(50);
+	CHECK(line_in_at >= 45 && line_in_at <= 60);
+	line_in_at = line_in_n;
+	while (scc_status(true, 0) & 1u) {
+		mac_scc_read(true, true);
+	}
+
 	// The line takes nothing at first, then all of it.
 	unsigned sent = 0;
 	while (scc_status(true, 0) & 4u && sent < 300) {
