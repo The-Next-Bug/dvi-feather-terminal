@@ -61,13 +61,14 @@ add_custom_target(pc_seabios DEPENDS ${PC_SEABIOS_OUT}/BIOS.BIN ${PC_SEABIOS_OUT
 
 # What the firmware installs on the card (pc_disks.h, bd adn.19): those ROMs,
 # our benchmark's and video tests' disks (nasm, the host's gcc), and the DOS
-# tests' (FreeDOS out of assets/pc, VGATEST, CGA_COMP, our FMTEST),
+# tests' (FreeDOS out of assets/pc, VGATEST, CGA_COMP, our FMTEST), our
+# DOS tools' floppy (tools/),
 # compressed; mostly empty, so small. Built only for what links it.
 set(PC_DISKS "${CMAKE_CURRENT_BINARY_DIR}/disks")
 set(PC_GUESTS "${CMAKE_CURRENT_LIST_DIR}/../../test")
 set(DISKIMG_GEN "${CMAKE_CURRENT_LIST_DIR}/../disks/diskimg_gen.py")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-file(GLOB _pc_guest_sources "${PC_GUESTS}/pcbench/*" "${PC_GUESTS}/pcvideo/*" "${PC_GUESTS}/dostests/*"
+file(GLOB _pc_guest_sources "${CMAKE_CURRENT_LIST_DIR}/tools/*" "${PC_GUESTS}/pcbench/*" "${PC_GUESTS}/pcvideo/*" "${PC_GUESTS}/dostests/*"
   "${PC_GUESTS}/freedos/mkboot.py" "${CMAKE_CURRENT_LIST_DIR}/../../lib/vgatest/*"
   "${CMAKE_CURRENT_LIST_DIR}/../../lib/cga_comp/*" "${CMAKE_CURRENT_LIST_DIR}/../../assets/pc/*.zip")
 add_custom_command(
@@ -75,9 +76,10 @@ add_custom_command(
   COMMAND ${PC_GUESTS}/pcbench/build.sh ${PC_DISKS}/bench
   COMMAND ${PC_GUESTS}/pcvideo/build.sh ${PC_DISKS}/video
   COMMAND ${PC_GUESTS}/dostests/build.sh ${PC_DISKS}/dostests
+  COMMAND ${CMAKE_CURRENT_LIST_DIR}/tools/build.sh ${PC_DISKS}/tools
   COMMAND Python3::Interpreter ${DISKIMG_GEN} ${PC_DISKS}/pc_disks.c --list pc_disks
     BENCH=${PC_DISKS}/bench/BENCH.IMG VIDTEST=${PC_DISKS}/video/VIDTEST.IMG
-    DOSTEST=${PC_DISKS}/dostests/DOSTEST.IMG
+    DOSTEST=${PC_DISKS}/dostests/DOSTEST.IMG TOOLS=${PC_DISKS}/tools/TOOLS.IMG
     BIOS.BIN=${PC_SEABIOS_OUT}/BIOS.BIN VGABIOS.BIN=${PC_SEABIOS_OUT}/VGABIOS.BIN
   DEPENDS ${DISKIMG_GEN} ${_pc_guest_sources} ${PC_SEABIOS_OUT}/BIOS.BIN ${PC_SEABIOS_OUT}/VGABIOS.BIN
   COMMENT "Packing letni-pc's ROMs and disks"

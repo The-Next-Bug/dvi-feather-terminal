@@ -4,14 +4,15 @@
 // size each of VGATEST's modes should have, and the picture against the
 // model of a VGA (pc_text_diffs). Graphics: points of its palette and test
 // card screens. Its Split & Pan screens (bd adn.5.14), moved by its keys: text
-// against the model, graphics against their own unmoved lines. And our FMTEST,
-// listened to.
+// against the model, graphics against their own unmoved lines. Our FMTEST,
+// listened to. And our tools' floppy (src/pc/tools) used on that disk.
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "drives.h"
 #include "fm.h"
 #include "gfx.h"
 #include "pc.h"
@@ -501,6 +502,104 @@ static void test_fmtest(void) {
 	pc_sound_card = PC_SOUND_SB16;
 }
 
+// A command line, with its Enter.
+static void command(const char *line) {
+	for (const char *c = line; *c; ++c) {
+		key_event_t shift = {.usage = 0xe1, .down = true};
+		if (*c == ':') {
+			pc_key(NULL, &shift);
+			press(0x33);
+			shift.down = false;
+			pc_key(NULL, &shift);
+		} else if (*c == ' ' || *c == '/') {
+			press(*c == ' ' ? 0x2c : 0x38);
+		} else {
+			type((const char[]){*c, 0});
+		}
+	}
+	press(KEY_ENTER);
+}
+
+// n sectors of drive d from lba on.
+static void sectors(unsigned d, uint32_t lba, unsigned n, uint8_t *buf, bool write) {
+	CHECK_EQ(write ? drives_write_lba(d, lba, n, buf) : drives_read_lba(d, lba, n, buf), DRIVES_ST_OK);
+}
+
+// CLRBAD of the tools' floppy (bd adn.34), which stays in A: while the PC
+// starts from C:. It counts the clusters marked bad, clears them in both
+// copies of the FAT with /W and changes nothing else; and nothing at all
+// when a file leads into one. FAT16, and the floppy's own FAT12.
+static void test_clrbad(void) {
+	enum { A = 2, FAT_AT = 64, SIZE = 512 * 64 };
+	static uint8_t floppy[1474560], was[SIZE], now[SIZE], fat[SIZE], small[9 * 512];
+	FILE *f = fopen(PC_TOOLS_IMG, "rb");
+	CHECK(f != NULL);
+	if (!f) {
+		return;
+	}
+	CHECK_EQ(fread(floppy, 1, sizeof floppy, f), sizeof floppy);
+	fclose(f);
+	CHECK(pc_card_image(PC_DOSTEST_IMG, "DOSTEST"));
+	pc_add_image(A, "TOOLS", floppy, sizeof floppy);
+
+	uint8_t boot[512];
+	sectors(0, FAT_AT - 1, 1, boot, false);
+	const unsigned each = boot[22] | boot[23] << 8; // sectors a FAT
+	CHECK(each && each * 2 <= SIZE / 512 && each * 256 > 4000);
+	sectors(0, FAT_AT, each * 2, was, false);
+	memcpy(fat, was, sizeof fat);
+	static const uint16_t marks[] = {3000, 3001, 3002, 3599, 3900};
+	for (unsigned i = 0; i < sizeof marks / sizeof marks[0]; ++i) {
+		CHECK(!was[marks[i] * 2] && !was[marks[i] * 2 + 1]);
+		for (unsigned k = 0; k < 2; ++k) {
+			fat[k * each * 512 + marks[i] * 2] = 0xf7;
+			fat[k * each * 512 + marks[i] * 2 + 1] = 0xff;
+		}
+	}
+	sectors(0, FAT_AT, each * 2, fat, true);
+	// The floppy's: clusters 1001 (odd) and 2000 (even).
+	memcpy(small, floppy + 512, sizeof small);
+	small[1501] |= 0x70;
+	small[1502] = 0xff;
+	small[3000] = 0xf7;
+	small[3001] |= 0x0f;
+	sectors(A, 1, 9, small, true);
+	sectors(A, 10, 9, small, true);
+
+	pc_floppies = true;
+	pc_start(0);
+	pc_floppies = false;
+	CHECK(pc_run_until("VGATSRC.ZIP", 20) && pc_run_until("C:\\>", 5));
+	command("a:clrbad c:");
+	CHECK(pc_run_until("5 clusters are marked bad.", 10) && pc_run_until("Nothing changed.", 5));
+	sectors(0, FAT_AT, each * 2, now, false);
+	CHECK(memcmp(now, fat, each * 1024) == 0);
+	command("a:clrbad c: /w");
+	CHECK(pc_run_until("Cleared.", 10));
+	sectors(0, FAT_AT, each * 2, now, false);
+	CHECK(memcmp(now, was, each * 1024) == 0);
+	command("a:clrbad a: /w");
+	CHECK(pc_run_until("2 clusters are marked bad.", 10));
+	run_ms(3000);
+	for (unsigned k = 0; k < 2; ++k) {
+		sectors(A, 1 + k * 9, 9, small, false);
+		CHECK(memcmp(small, floppy + 512, sizeof small) == 0);
+	}
+
+	// Cluster 3100 leads to 3000.
+	fat[3100 * 2] = 3000 & 0xff;
+	fat[3100 * 2 + 1] = 3000 >> 8;
+	sectors(0, FAT_AT, each * 2, fat, true);
+	pc_floppies = true;
+	pc_start(0);
+	pc_floppies = false;
+	CHECK(pc_run_until("VGATSRC.ZIP", 20) && pc_run_until("C:\\>", 5));
+	command("a:clrbad c: /w");
+	CHECK(pc_run_until("run SCANDISK first", 10));
+	sectors(0, FAT_AT, each * 2, now, false);
+	CHECK(memcmp(now, fat, each * 1024) == 0);
+}
+
 int main(void) {
 	if (!pc_host_begin()) {
 		return 1;
@@ -517,6 +616,7 @@ int main(void) {
 	RUN(test_scrolling);
 	RUN(test_cga_comp);
 	RUN(test_fmtest);
+	RUN(test_clrbad);
 	pc_host_end();
 	return tests_done();
 }
