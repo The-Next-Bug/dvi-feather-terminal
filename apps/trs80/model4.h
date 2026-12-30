@@ -44,14 +44,18 @@ void model4_bios_defaults(model4_bios_t *m);
 extern void (*model4_bios_changed)(void);
 // The board has one serial line (bd k3o.17, k3o.18): the RS-232 port's
 // (ports E8h-EBh), or the printer's (port F8h), which prints through a
-// Zimodem on it, as the CP/M machine's TTY2 does. The other one is not there.
+// Zimodem on it, as the CP/M machine's TTY2 does; the other one is not there.
+// Or both share the Zimodem (bd k3o.29, lineshare.h).
 // The Line widget's uses, in this order (the values its MODEL4_BIOS_USE
 // keeps: never reused).
 #define MODEL4_USE_RS232 0
 #define MODEL4_USE_PRINTER 1
+#define MODEL4_USE_BOTH 2
 
-// Whether the line is the printer's: its use, where the line's mode prints.
+// Whether the line is the printer's, and the RS-232 port's: its use, where the
+// line's mode prints.
 bool model4_printing(void);
+bool model4_rs232(void);
 
 // The board's serial line, as the RS-232 port and as the printer (NULL:
 // none of either).
@@ -81,6 +85,7 @@ bool model4_status_shown(unsigned h, unsigned row_h);
 void model4_start(uint64_t (*clock_us)(void), uint8_t *ram, unsigned ram_kb, const model4_io_t *io);
 
 // What it is doing, for a status line: "Model 4 (MODEL4.ROM)  64x16  2 MHz".
-void model4_status(char *text, size_t n);
+void model4_rom_text(char *text, size_t n);  // "Model 4 Gen 2 (MODEL4G2.ROM)"
+void model4_mode_text(char *text, size_t n); // "80x24  4 MHz"
 
 #endif

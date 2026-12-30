@@ -42,7 +42,8 @@ shares with the other machines), `src/disks/` (the disk images).
   XROM, the Model III's, and two diagnostics, the XDROM's and Adrian
   Black's, installed on the card with the
   built-in disks ([ROMs](roms.md)); others can be copied from a USB stick.
-- **RS-232 port or printer** on the board's serial port, one or the other:
+- **RS-232 port and printer** on the board's serial port, one or the other, or
+  both taking turns on a WiFi modem:
   the printer prints over WiFi through a Zimodem, as the CP/M machine's
   ([Serial port and printer](serial.md)).
 - **Sound**: the Model 4's one-bit speaker (port 90h: LS-DOS's `@SOUND`, its
@@ -53,7 +54,6 @@ shares with the other machines), `src/disks/` (the disk images).
 
 - cassettes: nothing to load from or save to (the sound of the cassette output
   is there, above);
-- the RS-232 port and the printer at the same time;
 - hard disks;
 - the high-resolution graphics board;
 - the Model 4P's boot ROM.

@@ -33,6 +33,7 @@
 #include "gfx.h"
 #include "model4.h"
 #include "palette.h"
+#include "rtc.h"
 #include "screen.h"
 #include "serial_glue.h"
 #include "settings.h"
@@ -40,6 +41,7 @@
 #include "speaker.h"
 #include "splash.h"
 #include "stackwatch.h"
+#include "statusfields.h"
 #include "system.h"
 #include "textrows.h"
 #include "trs80.h"
@@ -61,36 +63,50 @@ static bool running; // the machine has started
 
 // ---- the status line
 
-static uint32_t status_at;
-
-static void draw_status(uint32_t now) {
-	if ((int32_t)(now - status_at) < 0) {
-		return;
-	}
-	status_at = now + 500;
-	video_stats_t st = video_stats(); // the worst line since the last call
-	unsigned pct = st.cycles_budget ? st.max_line_cycles * 100u / st.cycles_budget : 0;
-	char machine[48], text[COLS + 1];
-	model4_status(machine, sizeof machine);
-	const char *printer = serial_glue_status();
-	int n = snprintf(text, sizeof text, " %s%s%s", machine, printer ? "  " : "", printer ? printer : "");
-	char clock[DATETIME_CLOCK_MAX + 1];
-	unsigned clock_cols = 0;
-	if (bios_display.status_line == SETTINGS_STATUS_DEBUG) {
-		snprintf(text + n, sizeof text - (unsigned)n, "  core 1 %u%%  late %lu  stack %u/%u", pct,
-			(unsigned long)st.late, stackwatch_used(), stackwatch_size());
-	} else {
-		clock_cols = system_status_clock(clock); // at the right, a space after it
-		if (clock_cols && (unsigned)n > COLS - clock_cols - 2) {
-			text[COLS - clock_cols - 2] = '\0';
-		}
-	}
-	screen_clear_line(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT);
-	screen_puts(&screen, 0, STATUS_ROW, text, PALETTE_BACKGROUND, PALETTE_TEXT);
-	if (clock_cols) {
-		screen_puts(&screen, COLS - clock_cols - 1, STATUS_ROW, clock, PALETTE_BACKGROUND, PALETTE_TEXT);
-	}
+static void field_rom(void) {
+	char text[48];
+	model4_rom_text(text, sizeof text);
+	statusline_put(text, false);
 }
+
+static void field_mode(void) {
+	char text[32];
+	model4_mode_text(text, sizeof text);
+	statusline_put(text, false);
+}
+
+static void field_printer(void) {
+	const char *printer = serial_glue_status();
+	statusline_put(printer ? printer : "", false);
+}
+
+static bool debug_on(void) {
+	return bios_display.status_line == SETTINGS_STATUS_DEBUG;
+}
+
+static statusline_field_t *const *status_fields(void) {
+	static statusline_field_t *const normal[] = {statusline_drives, statusline_usb, field_rom, field_mode,
+		field_printer, NULL};
+	static statusline_field_t *const debug[] = {statusline_drives, statusline_usb, field_mode, field_printer,
+		system_status_video, NULL};
+	return debug_on() ? debug : normal;
+}
+
+static void status_measure(uint32_t now) {
+	(void)now;
+	system_status_measure(0);
+}
+
+// The debug figures have the clock's place.
+static unsigned status_clock(char text[DATETIME_CLOCK_MAX + 1]) {
+	text[0] = '\0';
+	return debug_on() ? 0 : system_status_clock(text);
+}
+
+static const statusline_config_t status_line = {
+	.screen = &screen, .row = STATUS_ROW, .between = "  ", .refresh_ms = 500, .fields = status_fields,
+	.measure = status_measure, .clock = status_clock, .usb = system_status_usb,
+};
 
 // ---- the machine in the shell
 
@@ -105,7 +121,7 @@ static uint64_t clock_us(void) {
 static void machine_cover(unsigned top, unsigned rows) {
 	(void)top;
 	(void)rows;
-	status_at = 0; // the status line shows now, if it did not
+	statusline_redraw(); // it shows now, if it did not
 }
 
 // Its picture for the output (shell_config_t's picture).
@@ -115,7 +131,7 @@ static void show_machine(unsigned w, unsigned h) {
 		.ctx = trs80_picture_init(w, h)};
 	video_set_text_rows(status_shown() ? ROWS_STATUS : 0);
 	video_set_guest(&guest);
-	status_at = 0;
+	statusline_redraw();
 }
 
 static shell_config_t shell;
@@ -130,7 +146,14 @@ static void speaker_start(void) {
 #endif
 }
 
+// The board's clock, once its time is real.
+static bool wall_clock(uint32_t *secs) {
+	*secs = rtc_now();
+	return rtc_valid();
+}
+
 static void machine_start(void) {
+	trs80_set_clock(wall_clock);
 	model4_start(clock_us, ram, BOARD_TRS80_RAM_KB, &serial_glue_io);
 	running = true;
 }
@@ -151,8 +174,8 @@ static void settings_show(void) {
 static void settings_changed(void) {
 	settings_show();
 	model4_apply(video_height(), text_row_height());
-	serial_glue_apply(model4_printing());
-	status_at = 0;
+	serial_glue_apply(model4_printing(), model4_rs232());
+	statusline_redraw();
 }
 
 static bool status_debug(uint8_t debug) {
@@ -240,13 +263,14 @@ int main(void) {
 	speaker_start();
 	settings_show();
 	serial_glue_init(&start.settings);
-	serial_glue_apply(model4_printing());
+	serial_glue_apply(model4_printing(), model4_rs232());
 	wifimodem_start(&start.settings, true, &modem_files); // Hayes's echo and codes, for the machine's programs
 
 	screen_init(&screen, COLS, PALETTE_TEXT, PALETTE_BACKGROUND);
 	crash_set_display(&screen, STATUS_ROW, PALETTE_BACKGROUND, PALETTE_TEXT); // reversed, as the status line
 	system_need_psram(&screen);
 	drives_init(&model4_disks);
+	statusline_init(&status_line);
 	shell.previous_crash = start.previous_crash;
 	shell.bios_unsaved = !start.bios_saved; // nothing saved: set-up first
 	static shell_platform_t board;
@@ -262,7 +286,7 @@ int main(void) {
 		usbkbd_poll();
 		system_poll(); // the hang check, a USB stick coming or going, the LED
 		if (crash_redraw_status()) {
-			status_at = 0; // a hang report was over the status line
+			statusline_redraw(); // a hang report was over the status line
 		}
 		serial_glue_poll();
 		shell_mode_t mode = shell_poll();
@@ -271,7 +295,7 @@ int main(void) {
 		}
 		if (running && mode != SHELL_ROMS) { // that screen has its own
 			trs80_picture_update(); // a reset as set-up closed too
-			draw_status(to_ms_since_boot(get_absolute_time()));
+			statusline_poll(to_ms_since_boot(get_absolute_time()));
 		}
 		video_update(&screen);
 	}

@@ -253,6 +253,7 @@ unit_test(speaker dvt_sound)
 unit_test(rtc dvt_rtc_chips)
 unit_test(xonxoff dvt_common)
 unit_test(printjob dvt_printer)
+unit_test(lineshare dvt_printer)
 unit_test(modem dvt_modem)
 unit_test(ltlink dvt_modem)
 unit_test(zmi dvt_modem)
@@ -297,6 +298,8 @@ foreach(_t drives wd1793)
 endforeach()
 unit_test(drivepanel dvt_ui)
 target_sources(test_drivepanel PRIVATE diskio_ram.c)
+unit_test(statusline dvt_ui)
+target_sources(test_statusline PRIVATE diskio_ram.c)
 unit_test(shell dvt_ui)
 target_sources(test_shell PRIVATE diskio_ram.c)
 # The demo machine (apps/demobox, portable), and its ROMs as rom_gen.py makes them.
@@ -381,7 +384,7 @@ foreach(_b sock frankless tour storage line adalogger)
 endforeach()
 # With the real ROM (lib/trs80-roms).
 set(_roms "${CMAKE_CURRENT_LIST_DIR}/../lib/trs80-roms")
-foreach(_t basic ldos lsdos lsdos-64k lsdos-12mhz install keyboard games lsgames lsplot print sound tape guide tour)
+foreach(_t basic clock dates-both dates-ldos dates-lsdos ldos lsdos lsdos-64k lsdos-12mhz install keyboard games lsgames lsplot print rs232 sound tape guide tour)
   add_test(NAME harness_trs80_${_t}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
 endforeach()
@@ -448,6 +451,8 @@ add_test(NAME doxyfilter COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/
 add_test(NAME pages_site COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_pages_site.py)
 # The converter of TRS-80 disk images (tools/trs80disk.py).
 add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
+# LS-DOS from its source (tools/lsdos.py, tools/mras.py): the vendored disk again.
+add_test(NAME lsdos COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_lsdos.py)
 # DIAG4P.ROM's bytes (bd v0z.1): the vendored bin, the hex beside it, and
 # the image the build made (src/trs80/DIAG4P.ROM, as the harness's
 # trs80-diag4p boots it).

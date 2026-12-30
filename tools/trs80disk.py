@@ -3,7 +3,7 @@
 reads, and back; blank DMK images (bd k3o.1); LDOS disks with files on them.
 
 Usage: trs80disk.py convert IN OUT [--to dmk|jv1|jv3] [--tracks N]
-                    [--patch OFFSET:OLD=NEW ...]
+                    [--patch OFFSET:OLD=NEW ...] [--fix FILE ...]
        trs80disk.py blank OUT.DMK [--tracks N] [--sides 1|2]
        trs80disk.py ldos --boot LDOS.DSK --name NAME --date MM/DD/YY
                     [--tracks 40|80] [--sides 1|2] [--fixes FIXES] OUT.DMK FILE ...
@@ -19,6 +19,9 @@ or from --to. OUT is always a whole new file.
     the file made whole, where another emulator left it short.
   - --patch: bytes of IN changed first (all in hex, OFFSET in the file), an
     error if they are not OLD.
+  - --fix: changes to the files of an LDOS or LS-DOS system disk, as the lines
+    PATCH/CMD takes (PATCH NAME/EXT before each file's): Drr,bb= new bytes,
+    Frr,bb= what must be there before.
   - To JV1 or JV3: sectors only, so what those formats cannot keep (wrong
     track numbers in the sector headers, sectors without data or one over
     the other, as copy protections have) is refused, and no file written.
@@ -45,6 +48,7 @@ description; docs/ideas/trs80.md has what matters of them.
 import argparse
 import binascii
 import os
+import re
 import sys
 import zipfile
 from collections import namedtuple
@@ -482,8 +486,8 @@ def ldos_name(name):
 
 
 def ldos_date(year, month, day):
-    if not 1980 <= year <= 2011:
-        raise DiskError("LDOS takes years 1980 to 2011, not %d" % year)
+    if not 1980 <= year <= 2079:
+        raise DiskError("LDOS takes years 1980 to 2079, not %d" % year)
     return year, month, day
 
 
@@ -546,8 +550,10 @@ class LdosDisk:
         if date:
             y, m, d = date
             e[1] = m
-            e[2] = d << 3 | ((y - 1980) & 7)
-            user = (y - 1980) << 8  # LDOS 5.3.1's dates: the year beside the time
+            # LDOS 5.3.1's dates: the year beside the time, 5 bits; its bits above
+            # those are in the old year field, as lib/misosys/dates-*.fix have it.
+            e[2] = d << 3 | (((y - 1980) & 7) ^ ((y - 1980) >> 5))
+            user = ((y - 1980) & 0x1f) << 8
         e[3] = eof
         e[5:16] = name11
         e[16:18] = owner.to_bytes(2, "little")
@@ -674,6 +680,93 @@ def patched(image, patches):
     return bytes(image)
 
 
+def system_file(sectors, name):
+    """Where a system disk's file is: its records as (track, side, sector)."""
+    dir_cyl = sectors[(0, 0, 0)].data[2]
+    sides = 1 + max(side for _, side, _ in sectors)
+    for side in range(sides):
+        for number in range(2 if side == 0 else 0, LDOS_SECTORS):
+            entries = sectors[(dir_cyl, side, number)].data
+            for at in range(0, 256, 32):
+                e = entries[at : at + 32]
+                if e[0] & 0x90 == 0x10 and e[5:16] == ldos_name(name):  # in use, and no second entry
+                    found = []
+                    for cyl, gran in zip(e[22:30:2], e[23:30:2]):
+                        if cyl == 0xff:
+                            break
+                        first = cyl * LDOS_SECTORS * sides + (gran >> 5) * LDOS_GRANULE
+                        found += range(first, first + ((gran & 0x1f) + 1) * LDOS_GRANULE)
+                    return [(n // (LDOS_SECTORS * sides), n // LDOS_SECTORS % sides, n % LDOS_SECTORS) for n in found]
+    raise DiskError("the disk has no %s" % name)
+
+
+def read_fix(text):
+    """The changes of a file of PATCH/CMD's lines (lib/misosys/dates-*.fix):
+    {file: {(record, byte): [old, new]}}."""
+    files, changes = {}, None
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line or line.startswith("."):
+            continue
+        if line.startswith("PATCH "):
+            changes = files.setdefault(line[6:].strip(), {})
+            continue
+        m = re.fullmatch(r"([DF])([0-9A-F]{2}),([0-9A-F]{2})=((?:[0-9A-F]{2} ?)+)", line)
+        if not m or changes is None:
+            raise DiskError("line %d of the fix: %s" % (n, line))
+        for i, byte in enumerate(bytes.fromhex(m[4])):
+            at = divmod(int(m[2], 16) * 256 + int(m[3], 16) + i, 256)
+            change = changes.setdefault(at, [None, None])
+            if change[m[1] == "D"] is not None:
+                raise DiskError("line %d of the fix: byte %02X,%02X twice" % (n, *at))
+            change[m[1] == "D"] = byte
+    return files
+
+
+def fixed(image, text):
+    """image, a system disk, with read_fix's changes made, as a DMK."""
+    disk = read(image)
+    sectors = {(s.track, s.side, s.number): s for s in disk.sectors()}
+    data = {at: bytearray(s.data) for at, s in sectors.items()}
+    for name, changes in read_fix(text).items():
+        where = system_file(sectors, name)
+        for (record, byte), (old, new) in changes.items():
+            if record >= len(where):
+                raise DiskError("%s has no record %02X" % (name, record))
+            sector = data[where[record]]
+            if old is None or new is None:
+                raise DiskError("%s %02X,%02X: the fix lacks its D or F" % (name, record, byte))
+            if sector[byte] != old:
+                raise DiskError("%s %02X,%02X: the disk has %02X there, not %02X" % (name, record, byte, sector[byte], old))
+            sector[byte] = new
+    for track in disk.tracks:
+        for side in track:
+            side[:] = [s._replace(data=bytes(data[(s.track, s.side, s.number)])) for s in side]
+    return write_dmk(disk)
+
+
+def with_auto(image, command):
+    """image, an LDOS or LS-DOS system disk without an AUTO command, with this
+    one, as the AUTO command puts it there, as a DMK."""
+    disk = read(image)
+    sectors = {(s.track, s.side, s.number): s for s in disk.sectors()}
+    try:
+        version = sectors[0, 0, 2].data[0]
+        # LS-DOS keeps it in its system information sector, LDOS in the GAT.
+        at, offset = {0x63: ((0, 0, 2), 0x20), 0x53: ((sectors[0, 0, 0].data[2], 0, 0), 0xe0)}[version]
+        old = sectors[at]
+    except (KeyError, IndexError):
+        raise DiskError("neither an LDOS 5.3 nor an LS-DOS 6.3 system disk")
+    text = command.upper().encode("ascii") + b"\r"
+    if len(text) > 32:
+        raise DiskError("an AUTO command has 31 characters at most")
+    if old.data[offset] != 0x0d:
+        raise DiskError("the disk has an AUTO command already")
+    data = old.data[:offset] + text + old.data[offset + len(text):]
+    for side in disk.tracks[at[0]]:
+        side[:] = [s._replace(data=data) if (s.track, s.side, s.number) == at else s for s in side]
+    return write_dmk(disk)
+
+
 def main():
     parser = argparse.ArgumentParser(description="TRS-80 floppy disk images: JV1, JV3 and DMK.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -683,6 +776,8 @@ def main():
     c.add_argument("--to", choices=("dmk", "jv1", "jv3"), help="else by OUTPUT's extension")
     c.add_argument("--tracks", type=int, help="a DMK's (default: 40 or 80)")
     c.add_argument("--patch", action="append", default=[], metavar="OFFSET:OLD=NEW", help="bytes of INPUT to change, hex")
+    c.add_argument("--fix", action="append", default=[], help="a file of PATCH/CMD's lines, for an LDOS or LS-DOS system disk")
+    c.add_argument("--auto", metavar="COMMAND", help="what an LDOS or LS-DOS system disk does at its start")
     b = commands.add_parser("blank", help="make an unformatted DMK")
     b.add_argument("output")
     b.add_argument("--tracks", type=int, default=40)
@@ -692,7 +787,7 @@ def main():
     m.add_argument("files", nargs="*")
     m.add_argument("--boot", required=True, help="the LDOS system disk, for its boot sector")
     m.add_argument("--name", required=True)
-    m.add_argument("--date", required=True, help="MM/DD/YY, 1980 to 2011")
+    m.add_argument("--date", required=True, help="MM/DD/YY, 1980 to 2079")
     m.add_argument("--tracks", type=int, default=40, choices=(40, 80))
     m.add_argument("--sides", type=int, default=1, choices=(1, 2))
     m.add_argument("--fixes", help="the lines of basic6: programs changed by hand")
@@ -742,7 +837,13 @@ def main():
         with open(args.input, "rb") as f:
             image = f.read()
         try:
-            made, notes = convert(patched(image, args.patch), to, args.tracks)
+            image = patched(image, args.patch)
+            for name in args.fix:
+                with open(name) as f:
+                    image = fixed(image, f.read())
+            if args.auto:
+                image = with_auto(image, args.auto)
+            made, notes = convert(image, to, args.tracks)
         except DiskError as e:
             sys.exit("trs80disk: %s: %s" % (args.input, e))
         for note in notes:

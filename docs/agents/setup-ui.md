@@ -51,6 +51,13 @@ Moved from `CLAUDE.md`, which says when to read this.
   F12 or Pause goes back to set-up as it was left, unsaved edits too. The TRS-80's line, printer and network are
   set-up's Line tab's (`BIOS_MOVED_LINE`, its use in TRS80_M4 03, bd
   o62.8.4), taken into use when the frame closes (`shell_config_t.bios_closed`).
+- **Status line** (`src/ui/statusline.c`, bd c0e.13; portable, cold): a
+  program gives its fields (`statusline_config_t`), which put their texts, lit
+  or not; the drives (`drives_slot_t`'s labels) and the USB stick are the
+  widget's, the clock and the debug figures the board's
+  (`src/system/statusfields.c`). Fields are asked again whenever a light
+  changes, so what a reading clears is read in `measure`. The harness's own
+  line has the drives too (`lit "A" MS`).
 - **Saving settings** (rules at the top of `bios.h`, bd c0e.12.3): only the
   set-up frame writes flash, by F10 or its Exit tab; left with changes it
   asks. So a network joined from a sub-pane goes by the settings as edited,

@@ -92,6 +92,31 @@ static bool trs80_printer_ready(void) {
 }
 static const trs80_printer_t trs80_printer = {.ready = trs80_printer_ready, .put = harness_printer};
 
+// Its RS-232 port, when the Line tab has that: the script's send and sent.
+static uint8_t trs80_line[256];
+static size_t trs80_line_len, trs80_line_at;
+
+static void trs80_host(const uint8_t *data, size_t len) {
+	if (trs80_line_at == trs80_line_len) {
+		trs80_line_at = trs80_line_len = 0;
+	}
+	for (size_t i = 0; i < len && trs80_line_len < sizeof trs80_line; ++i) {
+		trs80_line[trs80_line_len++] = data[i];
+	}
+}
+static bool trs80_line_get(uint8_t *c) {
+	if (trs80_line_at == trs80_line_len) {
+		return false;
+	}
+	*c = trs80_line[trs80_line_at++];
+	return true;
+}
+static bool trs80_line_put(uint8_t c) {
+	harness_sent(c);
+	return true;
+}
+static const trs80_serial_t trs80_serial = {.get = trs80_line_get, .put = trs80_line_put};
+
 static speaker_t trs80_sound;
 
 static speaker_t *trs80_speaker(void) {
@@ -101,9 +126,10 @@ static speaker_t *trs80_speaker(void) {
 static void trs80_sound_on(void) {
 	speaker_init(&trs80_sound);
 	trs80_set_speaker(&trs80_sound);
+	trs80_set_clock(harness_clock);
 }
 
-static const model4_io_t trs80_io = {.printer = &trs80_printer};
+static const model4_io_t trs80_io = {.serial = &trs80_serial, .printer = &trs80_printer};
 
 static void trs80_switch_on(uint64_t (*clock_us)(void)) {
 	trs80_sound_on();
@@ -174,6 +200,7 @@ static bool trs80_power_on(bool new_board) {
 	.bios_changed = trs80_changed, \
 	.bios_closed = trs80_changed, \
 	.run = trs80_pass, \
+	.host = trs80_host, \
 	.key = trs80_key, \
 	.character = trs80_picture_char, \
 	.cols = 80, \

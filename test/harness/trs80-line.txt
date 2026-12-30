@@ -50,6 +50,12 @@ expect "IPP sends                [text (AT+PRINTA)]"
 expect "Job ends after           [30 s idle]"
 expect "  [                                               ]"
 expect "Last job                 1234 bytes, printed"
+key right
+expect "Use                      [RS-232 and printer]"
+expect "Both ports, on the one modem."
+expect "IPP sends                [text (AT+PRINTA)]"
+key left
+expect "Use                      [printer (port F8h)]"
 key down 3
 type "printer:631/ipp/print"
 expect "  [printer:631/ipp/print_                         ]"

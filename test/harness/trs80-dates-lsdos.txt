@@ -1,0 +1,251 @@
+# LS-DOS 6.3.1 with a date of today (bd 9cf.3, lib/misosys/dates-lsdos.fix): the
+# start, DATE, a new disk's and files' dates, DIR, BACKUP and PURGE by date with
+# files from before and after 2012, BASIC and the night of 31 December.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+disk 1 COPY 40x1
+disk 2 DATA 40x1
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+key tab 4
+key end
+key return
+key return
+run 2000
+expect "Installed: 4 disks written"
+key esc
+key esc
+key f11
+wait "Date MM/DD/YY ?" 6000
+run 200
+type "12/30/26"
+key return
+wait "Wed, Dec 30, 2026" 1500
+run 500
+key return
+wait "LS-DOS Ready" 5000
+run 1500
+# The disk and a file, copied
+type "cls"
+key return
+run 700
+type "format :1 (q=n,abs)"
+key return
+run 0
+wait "Formatting complete" 60000
+run 3000
+type "cls"
+key return
+run 700
+type "format :2 (q=n,abs)"
+key return
+run 0
+wait "Formatting complete" 60000
+run 3000
+type "cls"
+key return
+run 700
+type "build a/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "copy a/txt:1 b/txt:1"
+key return
+run 4000
+type "cls"
+key return
+run 700
+type "date 06/15/05"
+key return
+run 1500
+expect "Wed, Jun 15, 2005"
+type "cls"
+key return
+run 700
+type "build c/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 12/13/91"
+key return
+run 1500
+expect "Fri, Dec 13, 1991"
+type "cls"
+key return
+run 700
+type "build d/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 02/29/12"
+key return
+run 1500
+expect "Wed, Feb 29, 2012"
+type "cls"
+key return
+run 700
+type "build e/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 12/30/26"
+key return
+run 1500
+expect "Wed, Dec 30, 2026"
+type "cls"
+key return
+run 700
+type "dir :1"
+key return
+run 5000
+expect "Date 30-Dec-26"
+expect "30-Dec-26"
+expect "15-Jun-05"
+expect "13-Dec-91"
+expect "29-Feb-12"
+# By date
+type "cls"
+key return
+run 700
+type "dir :1 (date="
+key shift+'
+type "01/01/12-"
+key shift+'
+type ")"
+key return
+run 5000
+expect "A/TXT"
+expect "B/TXT"
+expect "E/TXT"
+absent "C/TXT"
+absent "D/TXT"
+type "cls"
+key return
+run 700
+type "dir :1 (date="
+key shift+'
+type "-12/31/11"
+key shift+'
+type ")"
+key return
+run 5000
+expect "C/TXT"
+expect "D/TXT"
+absent "A/TXT"
+absent "E/TXT"
+type "cls"
+key return
+run 700
+type "dir :1 (date="
+key shift+'
+type "01/01/05-12/31/12"
+key shift+'
+type ")"
+key return
+run 5000
+expect "C/TXT"
+expect "E/TXT"
+absent "A/TXT"
+absent "D/TXT"
+type "cls"
+key return
+run 700
+type "backup :1 :2 (date="
+key shift+'
+type "01/01/12-"
+key shift+'
+type ")"
+key return
+run 0
+wait "Backup complete" 40000
+run 3000
+type "cls"
+key return
+run 700
+type "dir :2"
+key return
+run 5000
+expect "A/TXT"
+expect "B/TXT"
+expect "E/TXT"
+expect "30-Dec-26"
+expect "29-Feb-12"
+absent "C/TXT"
+absent "D/TXT"
+type "cls"
+key return
+run 700
+type "purge :1 (q=n,date="
+key shift+'
+type "-12/31/99"
+key shift+'
+type ")"
+key return
+run 6000
+expect "Purging: D/TXT:1"
+absent "C/TXT"
+type "cls"
+key return
+run 700
+type "basic"
+key return
+run 4000
+type "print date$"
+key return
+wait "12/30/26" 2000
+type "system"
+key return
+run 3000
+# Midnight
+type "cls"
+key return
+run 700
+type "date 12/31/26"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "time 23:59:55"
+key return
+run 7000
+type "cls"
+key return
+run 700
+type "date"
+key return
+run 2000
+expect "Fri, Jan  1, 2027"

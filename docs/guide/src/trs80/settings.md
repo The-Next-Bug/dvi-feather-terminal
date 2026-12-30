@@ -34,10 +34,12 @@ leaves it as it is, **F10** saves.
 | Exit | save, leave, the defaults, a restart, Clear all, the firmware update |
 
 720x400 is not offered: it is too low for 80x24. Set by another firmware,
-the TRS-80 uses 720x480 instead. The status line has the ROM, the text mode
-and the Z80's speed, and the clock at the right; as debug, instead of the
-clock, core 1's longest line and the lines it was late for, and how much of
-core 0's stack was used.
+the TRS-80 uses 720x480 instead. The status line has the drives, 0 to 3
+(`-` for one without a disk), each lit in reverse video while it is read or
+written, `USB` with a stick in, the ROM, the text mode and the Z80's speed, and
+the clock at the right; as debug, instead of the ROM and the clock, core 1's
+longest line and the lines it was late for, and how much of core 0's stack was
+used.
 
 ![Set-up's Machine tab](../images/generated/trs80-setup-machine.png)
 

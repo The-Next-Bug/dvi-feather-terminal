@@ -54,8 +54,9 @@ on them.)
 With no settings saved yet on the board, set-up says so: **F10** saves them
 and **Esc** leaves them as they are (the defaults); either way the machine
 then starts from drive 0. (A card that has the ROMs already skips this
-screen: set-up then opens by itself before the machine starts.) LS-DOS asks
-for the date, as `12/15/91` (years up to 2011, `11`), and the time, which
+screen: set-up then opens by itself before the machine starts.) LS-DOS takes
+the date and time from the board's [clock](../terminal/clock.md) and goes on to
+`LS-DOS Ready`. Where the board does not know the time, LS-DOS asks for the date, as `12/30/26` (years from 1980 to 2079), and the time, which
 Return passes over; then `LS-DOS Ready`. `DIR` lists the disk in drive 0.
 
 A card prepared on a PC works as well: the ROM as `/TRS80/MODEL4.ROM`

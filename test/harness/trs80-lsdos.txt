@@ -55,9 +55,12 @@ wait "32K Banks avail = 03/03" 4000
 run 1000
 type "format :2 (sides=2,cyl=80,q=n,abs)"
 key return
+# Its light, and dark again (bd k3o.36)
+lit "2" 20000
 wait "Formatting complete" 120000
 wait "LS-DOS Ready" 1000
 run 500
+dark "2" 2000
 type "free :2"
 key return
 wait "1 Position =  1.50K" 5000
