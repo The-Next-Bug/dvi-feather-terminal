@@ -14,7 +14,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 3000
-expect "Installed: 3 disks and 2 ROMs written"
+expect "Installed: 4 disks and 2 ROMs written"
 key esc
 # A new floppy
 key end

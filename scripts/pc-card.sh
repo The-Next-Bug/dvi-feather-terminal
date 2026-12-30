@@ -3,7 +3,7 @@
 # copy that folder to the card's root.
 #   BIOS.BIN, VGABIOS.BIN  SeaBIOS (lib/seabios), built here by
 #                          src/pc/seabios/build.sh (the host's gcc); these,
-#                          BENCH, VIDTEST and DOSTEST are in the firmware too, and
+#                          BENCH, VIDTEST, DOSTEST and TOOLS are in the firmware too, and
 #                          set-up installs them (bd adn.19)
 #   FREEDOS.IMG            FreeDOS 1.4's LiteUSB image (its installer, which
 #                          also leaves you at a DOS prompt), from
@@ -17,6 +17,7 @@
 #   DOSTEST.IMG            other people's DOS video tests on a FreeDOS disk
 #                          (test/dostests): VGATEST and the CGA
 #                          Compatibility Tester
+#   TOOLS.IMG              our DOS tools (src/pc/tools), a floppy for A:
 # The machine boots C: from FREEDOS.IMG unless set-up's Storage tab gives
 # it another image.
 set -euo pipefail
@@ -48,4 +49,6 @@ run_step "letni-pc: the video tests" build pc-video.log test/pcvideo/build.sh bu
 cp build/pcvideo/VIDTEST.IMG "$OUT/"
 run_step "letni-pc: the DOS video tests" build pc-dostests.log test/dostests/build.sh build/dostests
 cp build/dostests/DOSTEST.IMG "$OUT/"
-echo "     $OUT: BIOS.BIN, VGABIOS.BIN, FREEDOS.IMG, BENCH.IMG, VIDTEST.IMG, DOSTEST.IMG (copy LETNIPC to the card's root)"
+run_step "letni-pc: the tools floppy" build pc-tools.log src/pc/tools/build.sh build/pctools
+cp build/pctools/TOOLS.IMG "$OUT/"
+echo "     $OUT: BIOS.BIN, VGABIOS.BIN, FREEDOS.IMG, BENCH.IMG, VIDTEST.IMG, DOSTEST.IMG, TOOLS.IMG (copy LETNIPC to the card's root)"
