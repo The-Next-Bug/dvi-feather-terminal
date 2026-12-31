@@ -18,3 +18,6 @@ __pycache__/
 # Files that must not be published (the TRS-80's ROMs are in lib/trs80-roms
 # since 2026-12-15)
 /roms/
+
+# TashRouter, fetched by tools/router/run.sh
+/tools/router/tashrouter-src*

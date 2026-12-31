@@ -49,6 +49,8 @@ w.packet(short(2, 1, 251, 250, 0x80, 6, 5), 2.02)
 w.packet(short(2, 1, 251, 250, 0x90, 7, 5), 2.02)
 text = w.report(5, 5)
 assert "2 requests, 1 made again after 1000 ms (middle), lacking #6 x1 #7 x1 | answered in 10 ms" in text, text
+w.packet(short(1, 2, 250, 251, 0x40, 0, 6), 2.02)  # a keep-alive
+assert w.asked == 0
 w.packet(short(1, 2, 250, 251, 0xC0, 0, 5), 2.03)
 assert not w.open
 w.packet(short(1, 2, 250, 251, 0x60, 0xFF, 5), 3.0)  # released: a new one

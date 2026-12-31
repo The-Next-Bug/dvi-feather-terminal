@@ -96,6 +96,8 @@ class Watch:
         if not p:
             return
         src, dst, control, bits, tid = p
+        if control & 0xC0 == TREQ and not bits:
+            return  # a session's keep-alive: no answer, and the same again and again
         if control & 0xC0 == TREQ:
             key = (src, dst, tid)
             self.asked += 1

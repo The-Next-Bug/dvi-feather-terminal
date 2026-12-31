@@ -128,6 +128,12 @@ address, UDP port 1955. While they come, at least one in 5 seconds (the four
 bytes alone will do), the modem drops the multicasts. `tools/ltoudp.py relay`
 does that; [why](../mac/network.md#if-appletalk-is-slow).
 
+[Our router](../mac/network.md#the-router) needs no multicasts in either
+direction. The modem sends its four bytes alone every 2 seconds, by broadcast to
+UDP port 1956; a router answers with the bytes 0 0 0 1 to the modem's port 1955,
+and from then on both send only to each other's address, those ports. After 5
+seconds of silence the modem uses the group again.
+
 The Macintosh does all that by itself:
 [AppleTalk over WiFi](../mac/network.md#appletalk-over-wifi). It needs the
 Zimodem of 2026-12-30 or later.

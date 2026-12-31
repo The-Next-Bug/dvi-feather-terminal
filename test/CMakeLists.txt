@@ -448,6 +448,8 @@ add_test(NAME doxyfilter COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/
 add_test(NAME pages_site COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_pages_site.py)
 # The AppleTalk relay and watcher (tools/ltoudp.py).
 add_test(NAME ltoudp COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_ltoudp.py)
+# Who gets which frame in the router's port for WiFi modems (tools/router).
+add_test(NAME router COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_router.py)
 # The converter of TRS-80 disk images (tools/trs80disk.py).
 add_test(NAME trs80disk COMMAND Python3::Interpreter ${CMAKE_CURRENT_LIST_DIR}/test_trs80disk.py)
 # DIAG4P.ROM's bytes (bd v0z.1): the vendored bin, the hex beside it, and
