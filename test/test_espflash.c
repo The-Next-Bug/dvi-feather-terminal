@@ -35,6 +35,7 @@ typedef struct {
 	uint32_t magic;     // READ_REG's answer
 	int refuse_block;   // FLASH_DATA seq it refuses (-1: none)
 	int lose_block;     // ... it does not answer (-1: none)
+	bool stray;           // after each SYNC's answers, an error for no command
 	unsigned refuse_sync; // SYNCs it refuses first
 	unsigned refuse_reg;  // READ_REGs it refuses first
 	uint8_t refuse_md5;   // with this error
@@ -153,6 +154,9 @@ static void rom_command(const uint8_t *f, size_t len) {
 		}
 		for (int i = 0; i < 8; ++i) {
 			respond(cmd, 0x20120707, 0, 0);
+		}
+		if (rom.stray) { // a frame begun before it had our rate
+			respond(0, 0, 1, 0x05);
 		}
 		break;
 	case 0x0a: // READ_REG
@@ -708,6 +712,19 @@ static void test_refused_early(void) {
 	CHECK(strstr(fl.problem, "refused SYNC: error 0x07") != NULL);
 }
 
+// An error that answers none of our commands is not a refusal (bd fus).
+static void test_stray_error(void) {
+	make_c3_data();
+	build_c3();
+	rom_init_c3();
+	rom.stray = true;
+	file_chip = ESPFLASH_CHIP_ESP32C3;
+	CHECK_EQ(run(), ESPFLASH_DONE);
+	file_chip = ESPFLASH_CHIP_UNKNOWN;
+	CHECK_EQ(fl.chip, ESPFLASH_CHIP_ESP32C3);
+	CHECK(memcmp(rom.flash + 0x10000, app, sizeof app) == 0);
+}
+
 // A locked loader (secure download mode): no READ_REG, no MD5; written without
 // the read-back. Not with encryption or secure boot: refused, nothing erased.
 static void test_c3_locked(void) {
@@ -718,14 +735,14 @@ static void test_c3_locked(void) {
 	rom.refuse_md5 = 0x05;
 	rom.sec_flags = 0x04;
 	CHECK_EQ(run(), ESPFLASH_DONE);
-	CHECK(fl.no_read_back && fl.refusal);
+	CHECK(fl.no_read_back);
 	CHECK_EQ(rom.begins, 4);
 	CHECK(memcmp(rom.flash, image, sizeof image) == 0);
 	CHECK(memcmp(rom.flash + 0x10000, app, sizeof app) == 0);
 	rom_init_c3();
-	rom.refuse_md5 = 0x05; // that alone
-	CHECK_EQ(run(), ESPFLASH_DONE);
-	CHECK(fl.no_read_back && !fl.refusal);
+	rom.refuse_md5 = 0x05; // that alone: no lock, so the line garbled it
+	CHECK_EQ(run(), ESPFLASH_FAILED);
+	CHECK(strstr(fl.problem, "could not read the flash back: error 0x05") != NULL);
 	rom_init_c3();
 	CHECK_EQ(run(), ESPFLASH_DONE);
 	CHECK(!fl.no_read_back); // the next one is checked again
@@ -809,6 +826,7 @@ int main(void) {
 	RUN(test_c3_refused_block);
 	RUN(test_c3_new_revision);
 	RUN(test_refused_early);
+	RUN(test_stray_error);
 	RUN(test_c3_locked);
 	RUN(test_file_for_other_chip);
 	free(rom.flash);

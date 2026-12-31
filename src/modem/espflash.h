@@ -89,7 +89,8 @@ typedef struct {
 	espflash_state_t state;
 	espflash_chip_t chip; // found in the loader (ESPFLASH_READY: known)
 	uint32_t magic;       // what READ_REG found, for the problem text
-	bool no_read_back;    // SPI_FLASH_MD5 refused as unknown: the blocks' checksums are the check
+	bool locked;          // secure download mode, by GET_SECURITY_INFO
+	bool no_read_back;    // so SPI_FLASH_MD5 was refused: the blocks' checksums are the check
 	uint8_t refusal;      // READ_REG refused: the loader's error code; 0: it was not
 	uint32_t flash_size;  // the module's, for the C3's SPI_SET_PARAMS (espflash_start)
 	uint8_t step;      // espflash.c

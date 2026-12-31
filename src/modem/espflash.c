@@ -146,6 +146,7 @@ static void reset_into_loader(espflash_t *f, uint32_t now) {
 	f->state = ESPFLASH_CONNECTING;
 	f->chip = ESPFLASH_CHIP_UNKNOWN;
 	f->refusal = 0;
+	f->locked = false;
 	f->tries = 0;
 	f->waiting = 0;
 	f->rx_in = false;
@@ -353,6 +354,7 @@ static void ask_chip_id(espflash_t *f, uint32_t now) {
 
 #define ERROR_INVALID 0x05 // the ROM's: a command it does not know, or has locked
 #define SECURE_BOOT 0x01   // GET_SECURITY_INFO's flags
+#define SECURE_DOWNLOAD 0x04
 
 // Status bytes that say no, and the ROM's error code (5: a command it does not
 // know or have, 6: it failed, 7: a bad checksum). Before the chip is known
@@ -393,8 +395,8 @@ static void refused(espflash_t *f, uint8_t error, uint32_t now) {
 	case ST_WRITE:
 		fail_number(f, "the loader refused a block (its checksum?): error 0x%02lx", error);
 		break;
-	default:
-		if (error == ERROR_INVALID) { // it has no such command: written all the same
+	default: // ST_MD5
+		if (f->locked && error == ERROR_INVALID) { // it has no such command: written all the same
 			f->no_read_back = true;
 			ready(f, now);
 			break;
@@ -409,7 +411,9 @@ static void refused(espflash_t *f, uint8_t error, uint32_t now) {
 // status and the error code, then (ESP32 ROMs) two reserved. Before the
 // chip is known the replies are status only, so their size tells.
 static void reply(espflash_t *f, uint32_t now) {
-	if (f->rx_over || f->rx_len < 10 || f->rx[0] != 1 || f->rx[1] != f->waiting) {
+	// Nothing awaited is no command 0: the ROM answers a frame it could not
+	// make out (one begun before it had our rate) with an error for that (bd fus).
+	if (f->rx_over || f->rx_len < 10 || f->rx[0] != 1 || !f->waiting || f->rx[1] != f->waiting) {
 		return; // noise, another SYNC reply, or not ours
 	}
 	unsigned size = f->rx[2] | (unsigned)f->rx[3] << 8;
@@ -446,7 +450,10 @@ static void reply(espflash_t *f, uint32_t now) {
 		if (len >= 16 && get32(data + 12) == ESPFLASH_ESP32C3_CHIP_ID &&
 			(get32(data) & SECURE_BOOT || __builtin_popcount(data[4]) & 1)) {
 			fail(f, "the chip is locked to its maker's firmware");
-		} else if (len >= 16 && get32(data + 12) == ESPFLASH_ESP32C3_CHIP_ID) {
+			return;
+		}
+		if (len >= 16 && get32(data + 12) == ESPFLASH_ESP32C3_CHIP_ID) {
+			f->locked = get32(data) & SECURE_DOWNLOAD;
 			c3_attach(f, now);
 		} else if (len >= 16) {
 			fail_number(f, "not a chip we know (chip id %lu)", get32(data + 12));
@@ -569,6 +576,10 @@ void espflash_poll(espflash_t *f, uint32_t now_ms) {
 	case ST_WRITE:
 	case ST_MD5:
 		if (f->waiting && elapsed >= f->timeout) {
+			if ((f->step == ST_DETECT || f->step == ST_SECINFO) && ++f->attempt < ESPFLASH_ATTEMPTS) {
+				reset_into_loader(f, now_ms); // nothing is erased yet
+				break;
+			}
 			fail(f, f->step == ST_DETECT ? "no answer to READ_REG" :
 				f->step == ST_SECINFO ? "no answer to GET_SECURITY_INFO" :
 				f->step == ST_ATTACH || f->step == ST_PARAMS ? "no answer attaching the flash" :
