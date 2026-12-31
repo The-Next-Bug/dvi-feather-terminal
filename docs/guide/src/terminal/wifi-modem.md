@@ -209,6 +209,11 @@ Update firmware's `Not written: no answer from the loader`: check the
 BOOT (J1.7 to GPIO0) and RST (J1.8) wires and their pull-ups; the loader
 also needs GPIO15 low and GPIO2 high at reset, as for a normal start.
 
+`Updated: ... (not read back)`: the C3's loader refuses the read-back check, as one
+its vendor locked does. The firmware is written all the same, checked block by block
+and by the version it reports. `Not written: the chip is locked to its maker's
+firmware`: it starts nothing else; nothing was erased.
+
 `Not written: the loader refused ...` with an error number: the boot loader
 answered, but not with a yes. Try again first, after switching the board off and
 on; if it comes again, the whole message says at which step (please report it with

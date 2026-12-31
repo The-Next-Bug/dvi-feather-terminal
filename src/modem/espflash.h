@@ -17,6 +17,9 @@
 // and sized (SPI_SET_PARAMS) first, the rate can be raised
 // (CHANGE_BAUDRATE), FLASH_BEGIN takes a fifth word and erases what it is
 // asked, and SPI_FLASH_MD5 digests each part as written: a read-back check.
+// A locked one (secure download mode) refuses READ_REG and SPI_FLASH_MD5 but
+// writes: the check is left out then, as esptool does (bd fus); not with flash
+// encryption or secure boot on, where our plain image would not start.
 //
 // Portable C, host-tested against a fake ROM of either chip
 // (test_espflash); apps/terminal/modem_glue.c drives it from a ZIMODEM.ZMI
@@ -86,6 +89,7 @@ typedef struct {
 	espflash_state_t state;
 	espflash_chip_t chip; // found in the loader (ESPFLASH_READY: known)
 	uint32_t magic;       // what READ_REG found, for the problem text
+	bool no_read_back;    // SPI_FLASH_MD5 refused as unknown: the blocks' checksums are the check
 	uint8_t refusal;      // READ_REG refused: the loader's error code; 0: it was not
 	uint32_t flash_size;  // the module's, for the C3's SPI_SET_PARAMS (espflash_start)
 	uint8_t step;      // espflash.c

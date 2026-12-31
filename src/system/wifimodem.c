@@ -520,7 +520,8 @@ static void version_service(void) {
 	}
 	check_version = false;
 	if (modem.state == MODEM_READY && strcmp(modem.version, zmi_version) == 0) {
-		snprintf(update_message, sizeof update_message, "Updated: Zimodem %s", zmi_version);
+		snprintf(update_message, sizeof update_message, "Updated: Zimodem %s%s", zmi_version,
+			!flash.no_read_back ? "" : flash.refusal ? " (a locked loader: not read back)" : " (not read back)");
 	} else {
 		snprintf(update_message, sizeof update_message, "Written; the module reports %.23s, not %.23s",
 			modem.version[0] ? modem.version : "nothing", zmi_version);

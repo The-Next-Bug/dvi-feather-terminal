@@ -159,6 +159,7 @@ void espflash_start(espflash_t *f, uint32_t total, uint32_t flash_size, uint32_t
 	f->attempt = 0;
 	f->problem = NULL;
 	f->written = 0;
+	f->no_read_back = false;
 	f->total = total;
 	f->fill = 0;
 	f->block_ready = false;
@@ -350,6 +351,9 @@ static void ask_chip_id(espflash_t *f, uint32_t now) {
 	command(f, CMD_GET_SECURITY_INFO, NULL, 0, NULL, 0, ESPFLASH_REPLY_MS, now);
 }
 
+#define ERROR_INVALID 0x05 // the ROM's: a command it does not know, or has locked
+#define SECURE_BOOT 0x01   // GET_SECURITY_INFO's flags
+
 // Status bytes that say no, and the ROM's error code (5: a command it does not
 // know or have, 6: it failed, 7: a bad checksum). Before the chip is known
 // nothing is erased, and the line may have garbled the command: from the reset
@@ -390,6 +394,11 @@ static void refused(espflash_t *f, uint8_t error, uint32_t now) {
 		fail_number(f, "the loader refused a block (its checksum?): error 0x%02lx", error);
 		break;
 	default:
+		if (error == ERROR_INVALID) { // it has no such command: written all the same
+			f->no_read_back = true;
+			ready(f, now);
+			break;
+		}
 		fail_number(f, "the loader could not read the flash back: error 0x%02lx", error);
 		break;
 	}
@@ -434,7 +443,10 @@ static void reply(espflash_t *f, uint32_t now) {
 		break;
 	case ST_SECINFO:
 		// flags u32, crypt count u8, key purposes [7], chip id u32, api u32
-		if (len >= 16 && get32(data + 12) == ESPFLASH_ESP32C3_CHIP_ID) {
+		if (len >= 16 && get32(data + 12) == ESPFLASH_ESP32C3_CHIP_ID &&
+			(get32(data) & SECURE_BOOT || __builtin_popcount(data[4]) & 1)) {
+			fail(f, "the chip is locked to its maker's firmware");
+		} else if (len >= 16 && get32(data + 12) == ESPFLASH_ESP32C3_CHIP_ID) {
 			c3_attach(f, now);
 		} else if (len >= 16) {
 			fail_number(f, "not a chip we know (chip id %lu)", get32(data + 12));
