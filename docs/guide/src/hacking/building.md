@@ -17,7 +17,7 @@ scripts/docs.sh                  # this guide -> build/docs/html/index.html
 scripts/disks.sh                 # the built-in CP/M disk images alone -> build/disks/generated
 scripts/build-zimodem.sh         # the WiFi modem's firmware -> build/zimodem/zimodem.bin
 MODULE=xhc3f scripts/build-zimodem.sh  # the XH-C3F's -> build/zimodem-xhc3f/zimodem-xhc3f.bin, ZIMODEM.ZMI
-scripts/package.sh               # every built target and the modem's -> dist/dvi-terminal-<rev>.zip
+scripts/package.sh               # every built target, the modem's, the guide and the source -> dist/dvi-*-<rev>.zip
 ```
 
 `scripts/all.sh` runs the other scripts in CI's order and stops at the
@@ -25,7 +25,7 @@ first failure: it makes the disk images fresh with `scripts/disks.sh` and
 hands them to the tests and to every board's build (`DISKIMG_DIR`), so an
 older `build/disks/generated` never gets tested by mistake. `TARGETS`
 picks the boards (default: every `boards/*.h` but `example.h`),
-`ZIMODEM=1` adds both modems' firmware to the ZIP, `NO_PACKAGE=1` stops
+`ZIMODEM=1` adds both modems' firmware to the ZIPs, `NO_PACKAGE=1` stops
 after the guide.
 
 `scripts/setup-toolchain.sh` takes components by name to install only
@@ -74,8 +74,8 @@ release archive, from arduino-cli's download or fetched again, checked
 against the package index's SHA-256). The version Zimodem reports (`ATI4`) is
 `4.0.3-` and the submodule commit's time, so one commit always builds the
 same version. `BUILD_DIR`, `BUILD_ID` and `FRANKLESS_HW_FLOW` override.
-`scripts/package.sh` puts it in the ZIP's `modem/` (CI requires it there:
-`REQUIRE_ZIMODEM=1`).
+`scripts/package.sh` puts it in `dvi-modem`'s `esp12f/`, and its sources
+in `dvi-source` (CI requires it: `REQUIRE_ZIMODEM=1`).
 
 `MODULE=xhc3f` builds for the XH-C3F (ESP32-C3) instead, with the ESP32
 core 2.0.17, into `build/zimodem-xhc3f/`: `zimodem-xhc3f.bin` (boot loader,
@@ -85,7 +85,7 @@ lacks fetched from ESP-IDF 4.4.7 and the others at fixed SHA-256s) and
 `sources/` (Zimodem's, and the core's release archive without the
 precompiled ESP-IDF libraries: its LGPL part), and `ZIMODEM.ZMI` (the
 parts in the container, module `xhc3f`, for the terminal to flash).
-`scripts/package.sh` puts it in `modem/xhc3f/`.
+`scripts/package.sh` puts it in `dvi-modem`'s `xhc3f/`.
 
 ## scripts/build.sh
 
@@ -634,7 +634,7 @@ clang-tidy, mdBook and Doxygen, each with its SHA-256. To upgrade one, change it
 version and checksum there; CI's toolchain cache is keyed on the file, so
 the next run installs the new one.
 pico-sdk, TinyUSB, Zimodem, SeaBIOS, c-ports, trs80-diagnosticrom (the Adrian
-Black diagnostic ROM) and test386 (a test ROM for letni-pc's CPU) are submodules under `lib/` (a release's `source/` has them
+Black diagnostic ROM) and test386 (a test ROM for letni-pc's CPU) are submodules under `lib/` (a release's `dvi-source` ZIP has them
 already, at the versions it was built with: there the `git` step is not
 needed);
 z80pack (the Z80 core, z80asm, its tools' sources and picosim's disks),

@@ -4,7 +4,8 @@
 Usage: pages_site.py OUT RELEASES [DEV]
   OUT       the site's directory, made anew; it must not be there yet
   RELEASES  a directory for each release, named after its tag (v0.22.0), with
-            the guide's ZIP in it (dvi-terminal-<tag>-guide.zip)
+            the guide's ZIP in it (dvi-guide-<tag>.zip; up to v0.25.0
+            dvi-terminal-<tag>-guide.zip)
   DEV       main's guide, as scripts/docs.sh leaves it
 
 The site is made whole each time (.github/workflows/pages.yml), so nothing
@@ -28,6 +29,7 @@ import tempfile
 import zipfile
 
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)$")  # a release's; not a pre-release's
+GUIDE_ZIP = re.compile(r"dvi-guide-.*\.zip$|.*-guide\.zip$")
 MDBOOK_OWN = {"404.html", "toc.html"}
 
 GO_ON = """<!DOCTYPE html>
@@ -96,7 +98,7 @@ def build(out, releases, dev=None, base="/dvi-feather-terminal/"):
         sys.exit(f"error: no releases in {releases}")
     os.makedirs(out)
     for tag in tags:
-        zips = [f for f in os.listdir(os.path.join(releases, tag)) if f.endswith("-guide.zip")]
+        zips = [f for f in os.listdir(os.path.join(releases, tag)) if GUIDE_ZIP.match(f)]
         if len(zips) != 1:
             sys.exit(f"error: {tag} has {len(zips)} guide ZIPs")
         unpack(os.path.join(releases, tag, zips[0]), os.path.join(out, tag))

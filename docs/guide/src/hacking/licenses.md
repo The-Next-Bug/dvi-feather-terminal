@@ -23,7 +23,7 @@ picosim.
 | BASIC on LS-DOS's disk | Microsoft's Model 4 BASIC, licensed to Tandy; Misosys's permission covers only its enhancements, and no license from Microsoft comes with it (`docs/THIRD-PARTY.md`) |
 | LS-DOS 6.3.1's source (`lib/lsdos-src`; the built-in LS-DOS disk is built from it) | Misosys's notice as above; Pete Cervasio's changes free with his notice kept |
 | The TRS-80's ROMs (`lib/trs80-roms`, installed with its disks) and MODELA/III on LS-DOS's disk | Tandy's and Microsoft's; no license comes with them: abandoned and widely distributed, removed on request (below) |
-| The Adrian Black diagnostic ROM for the Model 4P (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`; a submodule, its source also in the terminal's ZIP) |
+| The Adrian Black diagnostic ROM for the Model 4P (`lib/trs80-diagnosticrom`, as `DIAG4P.ROM`, installed with the disks) | GPL-2.0 (Dave Giller KI3V, Frank IZ8DWF, Adrian Black; `licenses/GPL-2.0.txt`; a submodule, its source also in the release's `dvi-source` ZIP) |
 | The Model 4's second-generation ROM, XDROM, XROM and the XDROM Diagnostic (`src/trs80/roms`, installed with its disks; their reference data in the repository only) | From trs-80.com's disassembly (Ira Goldklang); the code is Tandy's and Microsoft's and, XDROM, XROM and the Diagnostic, Frank Durda's (M.A.D. Software); no license comes with them: abandoned and widely distributed, removed on request (below) |
 | FatFs | ChaN's 1-clause BSD license |
 | Tiny386 (letni-pc's CPU, `lib/tiny386`, vendored) | BSD-3-Clause (Chunhui He, `lib/tiny386/LICENSE`); its PC devices and VGA from TinyEMU and QEMU, MIT (Fabrice Bellard, and Vassili Karpov for the DMA controller, in each file) |
@@ -34,16 +34,16 @@ picosim.
 | emu8950 (a reference for letni-pc's FM chip, `src/sound/opl2.c`, our own code) | MIT (Mitsutaka Okazaki) |
 | moo's C reader and the SingleStepTests (the host tests of letni-pc's CPU: `lib/moo`, a subset of the tests in `test/sst/data`; not in the firmware) | MIT (Daniel Balsom: `lib/moo/LICENSE`, `test/sst/data/LICENSE-*`); the 386 suite's data public domain |
 | test386.asm (a host test of letni-pc's CPU: `lib/test386`, a submodule; not in the firmware) | GPL-3.0 (Marco Bortolin, Jeff Parsons) |
-| SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files the firmware carries and installs on the card) | LGPL-3.0; a submodule, its source also in the terminal's ZIP, with our patches (`src/pc/seabios/*.patch`) |
-| FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; in the firmware only its kernel, SYS, FreeCOM and FORMAT, on the test disk `DOSTEST.IMG`) | GPL-2.0 for those, whose packages with the source are in letni-pc's ZIP (`source/`); its packages' own licenses, in the image |
-| FreeDOS Edit 0.7d (the same disk: `assets/pc/edit07d.zip`) | GPL-2.0; its source is in the same zip, which is in letni-pc's ZIP (`source/`) |
+| SeaBIOS (letni-pc's BIOS, `lib/seabios`, built into ROM files the firmware carries and installs on the card) | LGPL-3.0; a submodule, its source also in the release's `dvi-source` ZIP, with our patches (`src/pc/seabios/*.patch`) |
+| FreeDOS 1.4, its LiteUSB release unchanged (`assets/pc/FD14-LiteUSB.zip`, for letni-pc's card; in the firmware only its kernel, SYS, FreeCOM and FORMAT, on the test disk `DOSTEST.IMG`) | GPL-2.0 for those, whose packages with the source are in the `dvi-source` ZIP (`freedos/`); its packages' own licenses, in the image |
+| FreeDOS Edit 0.7d (the same disk: `assets/pc/edit07d.zip`) | GPL-2.0; its source is in the same zip, which is in the `dvi-source` ZIP (`freedos/`) |
 | VGATEST 1.5 (letni-pc's test disk `DOSTEST.IMG`: `lib/vgatest`) | GPL-3.0-or-later (Marco Bortolin, `lib/vgatest/COPYING`); its source is on the disk too |
 | The CGA Compatibility Tester 1.34 (the same disk: `lib/cga_comp`) | MIT (Jim Leonard, `lib/cga_comp/LICENSE`) |
 | MAME's AY-3-8910 emulation (`ay8910.cpp`, Couriersud) | BSD-3-Clause |
 | Ayumi (the AY's output levels) | MIT |
 | F83 | public domain |
 | WordStar 4.00 | MicroPro International's; no license comes with the files (`docs/THIRD-PARTY.md`) |
-| PL/M-80 tools (c-ports) and `plm80.lib`'s reconstructed source, used by the build only | Mark Ogden's ports and reconstruction of Intel's tools: c-ports' COPYING is GPL-2.0, its files say "academic interest and personal use only" (`docs/THIRD-PARTY.md`); [c-ports](https://github.com/ogdenpm/c-ports) is a submodule, its source also in the terminal's ZIP |
+| PL/M-80 tools (c-ports) and `plm80.lib`'s reconstructed source, used by the build only | Mark Ogden's ports and reconstruction of Intel's tools: c-ports' COPYING is GPL-2.0, its files say "academic interest and personal use only" (`docs/THIRD-PARTY.md`); [c-ports](https://github.com/ogdenpm/c-ports) is a submodule, its source also in the `dvi-source` ZIP |
 | CP/M 2.2, CP/M 3 and MP/M II | Digital Research's, redistributed under the right to use, distribute and modify CP/M and its derivatives that DRDOS, Inc. stated in 2022, widening Lineo's 2001 grant to The Unofficial CP/M Web Site; CP/M built from DRI's sources (`lib/dri-cpm`), MP/M II as z80pack's picosim ships it |
 | MLOAD, WordMaster (on `CPM22`, `CPM32`) | NightOwl Software's MLOAD, freely distributed; MicroPro's WordMaster 1.07A, no license comes with it (`docs/THIRD-PARTY.md`) |
 | the Z80 exercisers | Frank D. Cringle's, GPL-2.0 or later (their sources are on the same disk image) |
@@ -64,11 +64,11 @@ and wish to see removed, please reach out to us to get it removed:
 
 ## The WiFi modem's firmware
 
-The terminal's release ZIP's `modem/` holds a second program, the
+The release's `dvi-modem-<version>.zip` is a program of its own, the
 [WiFi modem](../terminal/wifi-modem.md)'s firmware: our build of Zimodem
 (`lib/zimodem`, `scripts/build-zimodem.sh`; [our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) of
-[the original](https://github.com/bozimmerman/Zimodem)). It has its own licenses, in `modem/licenses/`,
-and its sources in `modem/sources/`: Zimodem's at the commit built and
+[the original](https://github.com/bozimmerman/Zimodem)). It has its own licenses, in `esp12f/licenses/`,
+and its sources in `dvi-source-<version>.zip`, `modem/esp12f/`: Zimodem's at the commit built and
 the ESP8266 core's release archive, the LGPL part's complete source:
 
 | Component | License |
@@ -81,9 +81,9 @@ the ESP8266 core's release archive, the LGPL part's complete source:
 | eboot (the boot loader) | BSD-3-Clause |
 | newlib, libgcc, libstdc++ | BSD-style; GPL-3.0 with the GCC Runtime Library Exception |
 
-The XH-C3F's build in `modem/xhc3f/` (an ESP32-C3) is Zimodem on the
-ESP32 Arduino core and Espressif's ESP-IDF, with its own `licenses/` and
-`sources/`: Zimodem's, and the core's LGPL part (its release archive
+The XH-C3F's build in `xhc3f/` (an ESP32-C3) is Zimodem on the
+ESP32 Arduino core and Espressif's ESP-IDF, with its own `licenses/`, and
+its sources in `dvi-source`'s `modem/xhc3f/`: Zimodem's, and the core's LGPL part (its release archive
 without the precompiled ESP-IDF libraries):
 
 | Component | License |

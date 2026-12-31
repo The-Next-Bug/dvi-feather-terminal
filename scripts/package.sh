@@ -1,43 +1,42 @@
 #!/usr/bin/env bash
-# Package finished builds into a release ZIP: for every target built under
-# BUILD_DIR (but experimental boards: boards/experimental/README.md), a
-# folder <target>/ with its UF2 as FIRMWARE.UF2 (once: the name SET-UP's
-# firmware update looks for, and BOOTSEL takes any name), its BIN and
-# build-info.txt; plus flashing instructions, the third-party notices and license texts, CHANGES.md (from the git history since the previous tag), SHA256SUMS and the
-# source of the built commit, with its submodules; and the user guide (scripts/docs.sh) as
-# guide/, also on its own as <release>-guide.zip. CHANGES.md is also written
-# next to the ZIP for use as release notes.
+# Package finished builds into the release's ZIPs, all <name>-<version>.zip
+# in DIST_DIR (bd avd: what is not one firmware's own has a ZIP to itself):
 #
-# The WiFi modem's firmware (scripts/build-zimodem.sh, BUILD_DIR/zimodem)
-# goes into modem/ with its licenses, sources (Zimodem's and the ESP8266
-# core's, about 35 MB) and docs/MODEM.txt; the XH-C3F's (MODULE=xhc3f,
-# BUILD_DIR/zimodem-xhc3f) into modem/xhc3f/ with its own (Zimodem's and the
-# ESP32 core's LGPL part, about 7 MB). Without them the ZIP has no modem/
-# or modem/xhc3f/ (an error with REQUIRE_ZIMODEM=1, as in CI).
+#   dvi-terminal   the terminal and CP/M machine (docs/FLASHING.txt)
+#   dvi-trs80      the TRS-80 (apps/trs80, bd k3o.11.2; docs/TRS80.txt)
+#   dvi-letni-pc   letni-pc (apps/letni-pc, bd adn.8; docs/LETNI-PC.txt)
+#   dvi-mac        the Macintosh LC (apps/mac, bd isx.10; docs/MAC.txt). No
+#                  ROM or system software of Apple's is in it, or may be.
+#   dvi-modem      the WiFi modem's firmware (scripts/build-zimodem.sh), one
+#                  folder for each module, esp12f/ and xhc3f/ (docs/MODEM.txt)
+#   dvi-guide      the user guide (scripts/docs.sh), every firmware's
+#   dvi-source     the source of all of them (docs/SOURCE.txt): source/, the
+#                  built commit with its submodules; modem/, Zimodem's and the
+#                  LGPL Arduino cores' (about 42 MB); freedos/, that of the
+#                  GPL programs on letni-pc's disk DOSTEST. The GPL and LGPL
+#                  ask for it: it goes out with every release.
 #
-# The TRS-80 (apps/trs80, bd k3o.11.2) is a ZIP of its own,
-# dvi-trs80-<version>.zip: the same folders with its trs80.uf2 as
-# FIRMWARE.UF2, trs80.bin and build-info.txt, docs/TRS80.txt as README.txt,
-# its license texts, CHANGES.md and SHA256SUMS. Its guide and source are the
-# terminal ZIP's (one guide, one source tree for every program).
+# A firmware's ZIP has a folder <target>/ for every target built under
+# BUILD_DIR (but experimental boards: boards/experimental/README.md) with its
+# UF2 as FIRMWARE.UF2 (once: the name SET-UP's firmware update looks for, and
+# BOOTSEL takes any name), its BIN and build-info.txt; plus its readme, the
+# third-party notices, the license texts of what it holds, CHANGES.md (from
+# the git history since the previous tag) and SHA256SUMS. letni-pc and the
+# Macintosh are for the boards with PSRAM: without one there are no such ZIPs.
+# CHANGES.md is also written next to the ZIPs for use as release notes.
 #
-# letni-pc (apps/letni-pc, bd adn.8) is one more, dvi-letni-pc-<version>.zip,
-# for the boards with PSRAM, made the same way: letni-pc.uf2, letni-pc.bin,
-# docs/LETNI-PC.txt as README.txt. Without such a board there is none.
+# Without the modem's firmware there is no dvi-modem, and dvi-source is
+# without its sources (an error with REQUIRE_ZIMODEM=1, as in CI).
 #
-# The Macintosh LC (apps/mac, bd isx.10) likewise, dvi-mac-<version>.zip:
-# mac.uf2, mac.bin, docs/MAC.txt as README.txt. No ROM or system software of
-# Apple's is in it, or may be.
-#
-# Tagged builds (tags like v0.1.0) are named dvi-terminal-<tag>,
-# dvi-trs80-<tag>, dvi-letni-pc-<tag> and dvi-mac-<tag>; anything else has <git describe>.
+# Tagged builds have the tag (v0.1.0) as their version; anything else has
+# <git describe>.
 #
 # Environment overrides:
 #   BUILD_DIR   build output root from build.sh (default: build)
 #   REQUIRE_ZIMODEM  1: fail without the modem's firmware
 #   TARGETS     boards to package, space separated (default: every build
 #               under BUILD_DIR)
-#   DIST_DIR    where the ZIP is written        (default: dist)
+#   DIST_DIR    where the ZIPs are written       (default: dist)
 #   DOCS_DIR    the built user guide            (default: build/docs/html)
 set -euo pipefail
 
@@ -91,94 +90,143 @@ for f in "${infos[@]}"; do
   done
 done
 
-release="dvi-terminal-$rev"
-stage="$DIST_DIR/$release"
-rm -rf "$stage"
-mkdir -p "$stage"
+zips=()
+stage_new() { # NAME: an empty $stage for NAME-<version>.zip
+  release="$1-$rev"
+  stage="$DIST_DIR/$release"
+  rm -rf "$stage"
+  mkdir -p "$stage"
+}
+stage_zip() {
+  (cd "$DIST_DIR" && rm -f "$release.zip" && python3 -m zipfile -c "$release.zip" "$release")
+  zips+=("$DIST_DIR/$release.zip")
+}
 
-for f in "${infos[@]}"; do
-  dir="$(dirname "$f")"
-  target="$(info "$f" target)"
-  mkdir -p "$stage/$target"
-  cp "$dir/dvi_terminal.uf2" "$stage/$target/FIRMWARE.UF2"
-  cp "$dir/dvi_terminal.bin" "$stage/$target/dvi_terminal.bin"
-  cp "$f" "$stage/$target/build-info.txt"
-done
-cp LICENSE docs/FLASHING.txt docs/THIRD-PARTY.md "$stage/"
+mkdir -p "$DIST_DIR"
+scripts/changelog.sh "$sha" > "$DIST_DIR/CHANGES.md"
 
 # License texts of the third-party code and data in the firmware
 # (docs/THIRD-PARTY.md lists them), from the sources the build used.
-mkdir -p "$stage/licenses"
-license() {
-  [[ -f "$1" ]] || { echo "error: license text $1 missing (submodules checked out?)" >&2; exit 1; }
-  cp "$1" "$stage/licenses/$2"
+declare -A license_text=(
+  [pico-sdk-BSD-3-Clause.txt]=lib/pico-sdk/LICENSE.TXT
+  [Apache-2.0.txt]=lib/pico-sdk/src/rp2_common/cmsis/stub/CMSIS/LICENSE.txt
+  [tinyusb-MIT.txt]=lib/tinyusb/LICENSE
+  [z80pack-MIT.txt]=lib/z80pack/LICENSE
+  [FatFs-BSD-1-Clause.txt]=lib/fatfs/LICENSE.txt
+  [Terminus-OFL-1.1.txt]=assets/fonts/Terminus-OFL.txt
+  [GPL-2.0.txt]=docs/licenses/GPL-2.0.txt
+  [MAME-ay8910-BSD-3-Clause.txt]=docs/licenses/MAME-ay8910-BSD-3-Clause.txt
+  [Ayumi-MIT.txt]=docs/licenses/Ayumi-MIT.txt
+  [xtrs.txt]=docs/licenses/xtrs.txt
+  [Misosys.txt]=lib/misosys/NOTICE.txt
+  [TRS-80-ROMs.txt]=lib/trs80-roms/UPSTREAM.md
+  [TRS-80-Diagnostic.txt]=src/trs80/roms/DIAG4P.md
+  [TRS-80-ROM-set.txt]=src/trs80/roms/reference/NOTICE.txt
+  [Tiny386-BSD-3-Clause.txt]=lib/tiny386/LICENSE
+  [Bellard-MIT.txt]=docs/licenses/Bellard-MIT.txt
+  [QEMU-DMA-MIT.txt]=docs/licenses/QEMU-DMA-MIT.txt
+  [emu8950-MIT.txt]=docs/licenses/emu8950-MIT.txt
+  [VGATEST-GPL-3.0.txt]=lib/vgatest/COPYING
+  [CGA_COMP-MIT.txt]=lib/cga_comp/LICENSE
+  [SeaBIOS-LGPL-3.0.txt]=lib/seabios/COPYING.LESSER
+  [SeaBIOS-GPL-3.0.txt]=lib/seabios/COPYING
+  [Musashi-MIT.txt]=lib/musashi/LICENSE
+  [MAME-maclc-BSD-3-Clause.txt]=docs/licenses/MAME-maclc-BSD-3-Clause.txt
+  [Snow-MIT.txt]=docs/licenses/Snow-MIT.txt
+)
+# In every firmware; the AY-3-8910 as set-up's chime for the sound chip's level.
+common_licenses="pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt FatFs-BSD-1-Clause.txt
+  Terminus-OFL-1.1.txt MAME-ay8910-BSD-3-Clause.txt Ayumi-MIT.txt"
+
+# firmware_zip NAME PROGRAM README-SOURCE README "LICENSES" BUILD-INFO...
+firmware_zip() {
+  local name="$1" program="$2" readme_src="$3" readme="$4" licenses="$5" f l dir target
+  shift 5
+  stage_new "$name"
+  for f in "$@"; do
+    dir="$(dirname "$f")"
+    target="$(info "$f" target)"
+    mkdir -p "$stage/$target"
+    cp "$dir/$program.uf2" "$stage/$target/FIRMWARE.UF2"
+    cp "$dir/$program.bin" "$stage/$target/$program.bin"
+    cp "$f" "$stage/$target/build-info.txt"
+  done
+  cp LICENSE docs/THIRD-PARTY.md "$DIST_DIR/CHANGES.md" "$stage/"
+  cp "$readme_src" "$stage/$readme"
+  mkdir -p "$stage/licenses"
+  for l in $common_licenses $licenses; do
+    [[ -f "${license_text[$l]:-}" ]] || {
+      echo "error: license text $l (${license_text[$l]:-not listed}) missing (submodules checked out?)" >&2
+      exit 1
+    }
+    cp "${license_text[$l]}" "$stage/licenses/$l"
+  done
+  (cd "$stage" && sha256sum -- */FIRMWARE.UF2 */"$program.bin" > SHA256SUMS)
+  stage_zip
 }
-license lib/pico-sdk/LICENSE.TXT pico-sdk-BSD-3-Clause.txt
-license lib/pico-sdk/src/rp2_common/cmsis/stub/CMSIS/LICENSE.txt Apache-2.0.txt
-license lib/tinyusb/LICENSE tinyusb-MIT.txt
-license lib/z80pack/LICENSE z80pack-MIT.txt
-license lib/fatfs/LICENSE.txt FatFs-BSD-1-Clause.txt
-license assets/fonts/Terminus-OFL.txt Terminus-OFL-1.1.txt
-license docs/licenses/GPL-2.0.txt GPL-2.0.txt
-license docs/licenses/MAME-ay8910-BSD-3-Clause.txt MAME-ay8910-BSD-3-Clause.txt
-license docs/licenses/Ayumi-MIT.txt Ayumi-MIT.txt
-license docs/licenses/xtrs.txt xtrs.txt
-license lib/misosys/NOTICE.txt Misosys.txt
-license lib/tiny386/LICENSE Tiny386-BSD-3-Clause.txt
-license docs/licenses/Bellard-MIT.txt Bellard-MIT.txt
-license docs/licenses/QEMU-DMA-MIT.txt QEMU-DMA-MIT.txt
-license docs/licenses/emu8950-MIT.txt emu8950-MIT.txt
-license lib/vgatest/COPYING VGATEST-GPL-3.0.txt
-license lib/cga_comp/LICENSE CGA_COMP-MIT.txt
-license lib/musashi/LICENSE Musashi-MIT.txt
-license docs/licenses/MAME-maclc-BSD-3-Clause.txt MAME-maclc-BSD-3-Clause.txt
-license docs/licenses/Snow-MIT.txt Snow-MIT.txt
-license lib/seabios/COPYING.LESSER SeaBIOS-LGPL-3.0.txt
-license lib/seabios/COPYING SeaBIOS-GPL-3.0.txt
 
-# The WiFi modem's firmware (bd xir.17.9), built from lib/zimodem.
-zim="$BUILD_DIR/zimodem"
-modem_bin=
-modem_zmi=
-if [[ -f "$zim/zimodem.bin" ]]; then
-  mkdir -p "$stage/modem"
-  cp -r "$zim/ZIMODEM.ZMI" "$zim/zimodem.bin" "$zim/build-info.txt" "$zim/sources" "$zim/licenses" "$stage/modem/"
-  cp docs/MODEM.txt "$stage/modem/README.txt"
-  modem_bin=modem/zimodem.bin
-  modem_zmi=modem/ZIMODEM.ZMI
-elif [[ "${REQUIRE_ZIMODEM:-0}" == 1 ]]; then
-  echo "error: no WiFi modem firmware in $zim; run scripts/build-zimodem.sh" >&2
-  exit 1
+# What each holds: docs/THIRD-PARTY.md. The terminal's has every
+# program's texts, but the notes on the TRS-80's ROMs.
+all_texts="$(printf '%s\n' "${!license_text[@]}" | grep -v '^TRS-80-')"
+firmware_zip dvi-terminal dvi_terminal docs/FLASHING.txt FLASHING.txt "$all_texts" "${infos[@]}"
+firmware_zip dvi-trs80 trs80 docs/TRS80.txt README.txt \
+  "z80pack-MIT.txt xtrs.txt Misosys.txt GPL-2.0.txt TRS-80-ROMs.txt TRS-80-Diagnostic.txt TRS-80-ROM-set.txt" \
+  "${infos[@]}"
+if ((${#psram_infos[@]})); then
+  firmware_zip dvi-letni-pc letni-pc docs/LETNI-PC.txt README.txt \
+    "Tiny386-BSD-3-Clause.txt Bellard-MIT.txt QEMU-DMA-MIT.txt emu8950-MIT.txt SeaBIOS-LGPL-3.0.txt
+     SeaBIOS-GPL-3.0.txt GPL-2.0.txt VGATEST-GPL-3.0.txt CGA_COMP-MIT.txt" "${psram_infos[@]}"
+  firmware_zip dvi-mac mac docs/MAC.txt README.txt \
+    "Musashi-MIT.txt MAME-maclc-BSD-3-Clause.txt Snow-MIT.txt" "${psram_infos[@]}"
 else
-  echo "warning: no WiFi modem firmware in $zim (scripts/build-zimodem.sh): no modem/ in the ZIP" >&2
-fi
-# The XH-C3F's (bd xir.17.12.4): its ZIMODEM.ZMI for set-up's WiFi
-# network page (bd xir.17.12.6), the merged image for esptool.
-zc3="$BUILD_DIR/zimodem-xhc3f"
-modem_c3=
-if [[ -f "$zc3/zimodem-xhc3f.bin" && -f "$zc3/ZIMODEM.ZMI" ]]; then
-  mkdir -p "$stage/modem/xhc3f"
-  cp -r "$zc3/ZIMODEM.ZMI" "$zc3/zimodem-xhc3f.bin" "$zc3/build-info.txt" "$zc3/sources" "$zc3/licenses" \
-    "$stage/modem/xhc3f/"
-  [[ -f "$stage/modem/README.txt" ]] || cp docs/MODEM.txt "$stage/modem/README.txt"
-  modem_c3="modem/xhc3f/zimodem-xhc3f.bin modem/xhc3f/ZIMODEM.ZMI"
-elif [[ "${REQUIRE_ZIMODEM:-0}" == 1 ]]; then
-  echo "error: no XH-C3F modem firmware in $zc3; run MODULE=xhc3f scripts/build-zimodem.sh" >&2
-  exit 1
-else
-  echo "warning: no XH-C3F modem firmware in $zc3 (MODULE=xhc3f scripts/build-zimodem.sh): no modem/xhc3f/ in the ZIP" >&2
+  echo "warning: no board with PSRAM among the builds: no letni-pc or mac ZIP" >&2
 fi
 
-scripts/changelog.sh "$sha" | tee "$stage/CHANGES.md" > "$DIST_DIR/CHANGES.md"
-(cd "$stage" && sha256sum -- */FIRMWARE.UF2 */dvi_terminal.bin ${modem_bin:+"$modem_bin"} ${modem_zmi:+"$modem_zmi"} \
-  $modem_c3 > SHA256SUMS)
+# The WiFi modem's (bd xir.17.9, xir.17.12.4): ZIMODEM.ZMI for set-up's WiFi
+# network page (bd xir.17.12.6), the image for esptool. Its sources go into
+# dvi-source, below.
+modems=()
+for m in esp12f:zimodem:zimodem.bin xhc3f:zimodem-xhc3f:zimodem-xhc3f.bin; do
+  IFS=: read -r module folder image <<< "$m"
+  if [[ -f "$BUILD_DIR/$folder/$image" && -f "$BUILD_DIR/$folder/ZIMODEM.ZMI" ]]; then
+    modems+=("$m")
+  elif [[ "${REQUIRE_ZIMODEM:-0}" == 1 ]]; then
+    echo "error: no $module modem firmware in $BUILD_DIR/$folder; run MODULE=$module scripts/build-zimodem.sh" >&2
+    exit 1
+  else
+    echo "warning: no $module modem firmware in $BUILD_DIR/$folder (MODULE=$module scripts/build-zimodem.sh)" >&2
+  fi
+done
+if ((${#modems[@]})); then
+  stage_new dvi-modem
+  for m in "${modems[@]}"; do
+    IFS=: read -r module folder image <<< "$m"
+    mkdir -p "$stage/$module"
+    for f in ZIMODEM.ZMI "$image" build-info.txt licenses; do
+      cp -r "$BUILD_DIR/$folder/$f" "$stage/$module/"
+    done
+  done
+  cp docs/MODEM.txt "$stage/README.txt"
+  cp docs/THIRD-PARTY.md "$stage/"
+  (cd "$stage" && sha256sum -- */ZIMODEM.ZMI */*.bin > SHA256SUMS)
+  stage_zip
+fi
+
+# The user guide (bd 1ay): index.html, readable offline. The Pages site is
+# made from it (docs/guide/gen/pages_site.py knows its name).
+stage_new dvi-guide
+cp -r "$DOCS_DIR/." "$stage/"
+stage_zip
+rm -rf "$stage"
 
 # Source of exactly the commit that was built, its submodules (pico-sdk,
 # TinyUSB, Zimodem, ...) at that commit's versions among it, whatever is
 # checked out now: the source/ builds without git (user, 2026-12-19), and
-# has what the GPL asks for with the Adrian Black diagnostic ROM. Not
-# pico-sdk's own submodules: nothing here uses them.
-mkdir -p "$stage/source"
+# has what the GPL asks for with the Adrian Black diagnostic ROM and SeaBIOS.
+# Not pico-sdk's own submodules: nothing here uses them.
+stage_new dvi-source
+cp docs/SOURCE.txt "$stage/README.txt"
+mkdir -p "$stage/source" "$stage/freedos"
 git archive --format=tar "$sha" | tar -x -C "$stage/source"
 git ls-tree -r "$sha" | while read -r _ type commit path; do
   [[ "$type" == commit ]] || continue
@@ -188,109 +236,17 @@ git ls-tree -r "$sha" | while read -r _ type commit path; do
   }
   git -C "$path" archive --format=tar "$commit" | tar -x -C "$stage/source/$path"
 done
-
-# The user guide (bd 1ay): guide/index.html, readable offline.
-cp -r "$DOCS_DIR" "$stage/guide"
-guide="$release-guide"
-rm -rf "$DIST_DIR/$guide"
-cp -r "$DOCS_DIR" "$DIST_DIR/$guide"
-
-(cd "$DIST_DIR" && rm -f "$release.zip" "$guide.zip" && python3 -m zipfile -c "$release.zip" "$release" \
-  && python3 -m zipfile -c "$guide.zip" "$guide" && rm -rf "$guide")
-
-# The TRS-80's ZIP (bd k3o.11.2): its firmware for every board and what has
-# to go with it; the guide and the source are in the terminal's.
-trs80="dvi-trs80-$rev"
-tstage="$DIST_DIR/$trs80"
-rm -rf "$tstage"
-mkdir -p "$tstage/licenses"
-for f in "${infos[@]}"; do
-  dir="$(dirname "$f")"
-  target="$(info "$f" target)"
-  mkdir -p "$tstage/$target"
-  cp "$dir/trs80.uf2" "$tstage/$target/FIRMWARE.UF2"
-  cp "$dir/trs80.bin" "$tstage/$target/trs80.bin"
-  cp "$f" "$tstage/$target/build-info.txt"
+for m in "${modems[@]}"; do
+  IFS=: read -r module folder image <<< "$m"
+  mkdir -p "$stage/modem/$module"
+  cp "$BUILD_DIR/$folder/sources/"* "$stage/modem/$module/"
 done
-cp LICENSE docs/THIRD-PARTY.md "$stage/CHANGES.md" "$tstage/"
-cp docs/TRS80.txt "$tstage/README.txt"
-# What trs80.uf2 holds (docs/THIRD-PARTY.md): no CP/M disks. The AY-3-8910 is in
-# every firmware (set-up's chime for the sound chip's level).
-for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt z80pack-MIT.txt FatFs-BSD-1-Clause.txt \
-    Terminus-OFL-1.1.txt xtrs.txt Misosys.txt GPL-2.0.txt MAME-ay8910-BSD-3-Clause.txt Ayumi-MIT.txt; do
-  cp "$stage/licenses/$l" "$tstage/licenses/"
-done
-cp lib/trs80-roms/UPSTREAM.md "$tstage/licenses/TRS-80-ROMs.txt"
-cp src/trs80/roms/DIAG4P.md "$tstage/licenses/TRS-80-Diagnostic.txt"
-cp src/trs80/roms/reference/NOTICE.txt "$tstage/licenses/TRS-80-ROM-set.txt"
-(cd "$tstage" && sha256sum -- */FIRMWARE.UF2 */trs80.bin > SHA256SUMS)
-(cd "$DIST_DIR" && rm -f "$trs80.zip" && python3 -m zipfile -c "$trs80.zip" "$trs80")
+# letni-pc's built-in disk DOSTEST has FreeDOS's kernel (with SYS), shell,
+# FORMAT and EDIT (GPL-2.0): their packages with the sources, as FreeDOS's
+# release has them. (VGATEST's source is on the disk itself.)
+python3 -B test/freedos/packages.py assets/pc/FD14-LiteUSB.zip "$stage/freedos" KERNEL FREECOM FORMAT
+cp assets/pc/edit07d.zip "$stage/freedos/FreeDOS-EDIT-0.7d.zip"
+stage_zip
+rm -rf "$stage"
 
-# letni-pc's ZIP (bd adn.8), as the TRS-80's.
-pc=
-if ((${#psram_infos[@]})); then
-  pc="dvi-letni-pc-$rev"
-  pstage="$DIST_DIR/$pc"
-  rm -rf "$pstage"
-  mkdir -p "$pstage/licenses"
-  for f in "${psram_infos[@]}"; do
-    dir="$(dirname "$f")"
-    target="$(info "$f" target)"
-    mkdir -p "$pstage/$target"
-    cp "$dir/letni-pc.uf2" "$pstage/$target/FIRMWARE.UF2"
-    cp "$dir/letni-pc.bin" "$pstage/$target/letni-pc.bin"
-    cp "$f" "$pstage/$target/build-info.txt"
-  done
-  cp LICENSE docs/THIRD-PARTY.md "$stage/CHANGES.md" "$pstage/"
-  cp docs/LETNI-PC.txt "$pstage/README.txt"
-  # What letni-pc.uf2 holds: no Z80, no CP/M or TRS-80 disks.
-  for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt FatFs-BSD-1-Clause.txt \
-      Terminus-OFL-1.1.txt Tiny386-BSD-3-Clause.txt Bellard-MIT.txt QEMU-DMA-MIT.txt emu8950-MIT.txt SeaBIOS-LGPL-3.0.txt SeaBIOS-GPL-3.0.txt \
-      GPL-2.0.txt VGATEST-GPL-3.0.txt CGA_COMP-MIT.txt MAME-ay8910-BSD-3-Clause.txt Ayumi-MIT.txt; do
-    cp "$stage/licenses/$l" "$pstage/licenses/"
-  done
-  # The built-in disk DOSTEST has FreeDOS's kernel (with SYS), shell, FORMAT
-  # and EDIT (GPL-2.0): their
-  # packages with the sources, as FreeDOS's release has them. (VGATEST's
-  # source is on the disk itself.)
-  mkdir -p "$pstage/source"
-  python3 -B test/freedos/packages.py assets/pc/FD14-LiteUSB.zip "$pstage/source" KERNEL FREECOM FORMAT
-  cp assets/pc/edit07d.zip "$pstage/source/FreeDOS-EDIT-0.7d.zip"
-  (cd "$pstage" && sha256sum -- */FIRMWARE.UF2 */letni-pc.bin > SHA256SUMS)
-  (cd "$DIST_DIR" && rm -f "$pc.zip" && python3 -m zipfile -c "$pc.zip" "$pc")
-else
-  echo "warning: no board with PSRAM among the builds: no letni-pc or mac ZIP" >&2
-fi
-
-# The Macintosh's ZIP (bd isx.10), as letni-pc's.
-mac=
-if ((${#psram_infos[@]})); then
-  mac="dvi-mac-$rev"
-  mstage="$DIST_DIR/$mac"
-  rm -rf "$mstage"
-  mkdir -p "$mstage/licenses"
-  for f in "${psram_infos[@]}"; do
-    dir="$(dirname "$f")"
-    target="$(info "$f" target)"
-    mkdir -p "$mstage/$target"
-    cp "$dir/mac.uf2" "$mstage/$target/FIRMWARE.UF2"
-    cp "$dir/mac.bin" "$mstage/$target/mac.bin"
-    cp "$f" "$mstage/$target/build-info.txt"
-  done
-  cp LICENSE docs/THIRD-PARTY.md "$stage/CHANGES.md" "$mstage/"
-  cp docs/MAC.txt "$mstage/README.txt"
-  # What mac.uf2 holds, and its references: no disks, nothing of Apple's.
-  for l in pico-sdk-BSD-3-Clause.txt Apache-2.0.txt tinyusb-MIT.txt FatFs-BSD-1-Clause.txt \
-      Terminus-OFL-1.1.txt Musashi-MIT.txt MAME-maclc-BSD-3-Clause.txt Snow-MIT.txt \
-      MAME-ay8910-BSD-3-Clause.txt Ayumi-MIT.txt; do
-    cp "$stage/licenses/$l" "$mstage/licenses/"
-  done
-  (cd "$mstage" && sha256sum -- */FIRMWARE.UF2 */mac.bin > SHA256SUMS)
-  (cd "$DIST_DIR" && rm -f "$mac.zip" && python3 -m zipfile -c "$mac.zip" "$mac")
-fi
-
-echo "$DIST_DIR/$release.zip"
-echo "$DIST_DIR/$trs80.zip"
-[[ -z "$pc" ]] || echo "$DIST_DIR/$pc.zip"
-[[ -z "$mac" ]] || echo "$DIST_DIR/$mac.zip"
-echo "$DIST_DIR/$guide.zip"
+printf '%s\n' "${zips[@]}"

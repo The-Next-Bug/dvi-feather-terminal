@@ -66,9 +66,10 @@ jobs:
         run: |
           gh release list --limit 1000 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' |
             grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -rV | head -n "$KEEP" > tags
+          # The guide's ZIP: dvi-guide-<tag>, up to v0.25.0 dvi-terminal-<tag>-guide.
           while read -r tag; do
             [[ "$(printf '%s\n' "$FIRST" "$tag" | sort -V | head -1)" == "$FIRST" ]] || continue
-            gh release download "$tag" --pattern '*-guide.zip' --dir "releases/$tag"
+            gh release download "$tag" --pattern 'dvi-guide-*.zip' --pattern '*-guide.zip' --dir "releases/$tag"
           done < tags
           run="$(gh run list --workflow ci.yml --branch main --event push --status success --limit 1 \
             --json databaseId --jq '.[].databaseId')"

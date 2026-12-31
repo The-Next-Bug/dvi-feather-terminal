@@ -10,11 +10,10 @@ beside them, so neither loses the other's. Settings saved by v0.20.3 and
 earlier are not carried over: set-up opens first after such an update.
 
 The user guide's part "The TRS-80 Model 4" has all of this in more detail.
-The guide is in the terminal's ZIP of the same release
-(dvi-terminal-<version>.zip, guide/index.html), on its own as
-dvi-terminal-<version>-guide.zip, and online at
-https://the-next-bug.github.io/dvi-feather-terminal/. The terminal's ZIP
-also holds the source of every program, this one included.
+The guide is dvi-guide-<version>.zip of the same release (open its
+index.html), and online at
+https://the-next-bug.github.io/dvi-feather-terminal/. The source of every
+program of the release, this one included, is dvi-source-<version>.zip.
 
 Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
 (the firmware), trs80.bin and build-info.txt:
@@ -68,6 +67,6 @@ Frank Durda's (M.A.D. Software), with no license: licenses/TRS-80-ROMs.txt
 and TRS-80-ROM-set.txt say why they are here, and how to ask for their
 removal. DIAG4P.ROM, the Adrian Black diagnostic ROM for the Model 4P
 (by Dave Giller KI3V, Frank IZ8DWF and Adrian Black), is under the GNU GPL version 2
-(licenses/GPL-2.0.txt); its source is in the terminal's ZIP of the same
-release, source/lib/trs80-diagnosticrom, and at
+(licenses/GPL-2.0.txt); its source is in dvi-source-<version>.zip of the
+same release, source/lib/trs80-diagnosticrom, and at
 https://github.com/misterblack1/trs80-diagnosticrom.

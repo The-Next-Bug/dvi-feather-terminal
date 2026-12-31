@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Take packages with their sources out of FreeDOS's LiteUSB zip, for the
-letni-pc release ZIP: the kernel and shell on DOSTEST.IMG are GPL-2.0.
+release's dvi-source ZIP: the kernel and shell on DOSTEST.IMG are GPL-2.0.
 
 Usage: packages.py FD14-LiteUSB.zip OUT_DIR NAME...
 
