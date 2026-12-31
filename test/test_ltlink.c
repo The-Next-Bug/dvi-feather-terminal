@@ -142,6 +142,26 @@ static void test_frames(void) {
 	CHECK_EQ(ltlink_state(), LTLINK_OFF);
 }
 
+static void test_damaged(void) {
+	modem(true, true);
+	run(LTLINK_HANGUP_MS + LTLINK_QUIET_MS + 10);
+	CHECK_EQ(ltlink_state(), LTLINK_ON);
+	static const uint8_t wire[] = {0xc0, 9, 5, 1, 0, 6, 1, 2, 3, 4, 0xc0, // DDP, 6 bytes long: good
+		0xc0, 9, 5, 0x81, 0xc0,       // LLAP's own has no length
+		0xc0, 9, 5, 1, 0, 6, 1, 3, 4, 0xc0, // a byte lost
+		0xc0, 9, 5, 2, 0, 0xc0};
+	memcpy(from_modem + from_n, wire, sizeof wire);
+	from_n += sizeof wire;
+	run(1);
+	CHECK_EQ(ltlink_damaged(), 2);
+	uint8_t got[LTLINK_FRAME_MAX];
+	CHECK_EQ(ltlink_get(got), 9);
+	ltlink_stop();
+	modem(true, true);
+	CHECK_EQ(ltlink_damaged(), 0);
+	ltlink_stop();
+}
+
 static void test_refused(void) {
 	modem(false, true);
 	run(1000);
@@ -160,6 +180,7 @@ static void test_refused(void) {
 
 int main(void) {
 	RUN(test_frames);
+	RUN(test_damaged);
 	RUN(test_refused);
 	return tests_done();
 }

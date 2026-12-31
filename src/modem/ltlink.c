@@ -26,6 +26,7 @@ static ring_t rx;      // frames, each after its length (2 bytes)
 static uint8_t coming[LTLINK_FRAME_MAX];
 static size_t coming_n;
 static bool escaped, spoiled;
+static unsigned damaged;
 
 static unsigned used(const ring_t *r) {
 	return r->in - r->out;
@@ -53,6 +54,7 @@ static void go(step_t to, uint32_t now_ms) {
 
 void ltlink_start(const ltlink_io_t *io, uint32_t now_ms) {
 	line = io;
+	damaged = 0;
 	tx.in = tx.out = rx.in = rx.out = 0;
 	if (line->dtr) {
 		line->dtr(false);
@@ -96,8 +98,15 @@ ltlink_state_t ltlink_state(void) {
 	}
 }
 
+// A DDP packet's own length (10 bits after LLAP's three bytes) is not the frame's.
+static bool wrong_length(void) {
+	return coming_n >= 3 && (coming[2] == 1 || coming[2] == 2) &&
+		(coming_n < 5 || ((coming[3] & 3u) << 8 | coming[4]) != coming_n - 3);
+}
+
 static void frame_byte(uint8_t c) {
 	if (c == END) {
+		damaged += spoiled || escaped || wrong_length();
 		if (coming_n >= 3 && !spoiled && !escaped) {
 			put(&rx, (uint8_t)(coming_n >> 8));
 			put(&rx, (uint8_t)coming_n);
@@ -175,6 +184,10 @@ static void transmit(void) {
 		line->write(buf, n);
 		room -= n;
 	}
+}
+
+unsigned ltlink_damaged(void) {
+	return damaged;
 }
 
 void ltlink_poll(uint32_t now_ms) {

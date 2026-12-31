@@ -38,6 +38,21 @@ for make in short, long:
     assert w.asked == 2 and w.again == 1 and abs(w.times[0] - 0.5) < 1e-6
     text = w.report(5, 11)
     assert "1 made again" in text and "500 ms" in text
+
+# All answered here, but the asker lacks the last two and asks again a second later.
+w = lt.Watch()
+w.packet(short(1, 2, 250, 251, 0x60, 0xFF, 5), 1.0)
+for i in range(8):
+    w.packet(short(2, 1, 251, 250, 0x90 if i == 7 else 0x80, i, 5), 1.01)
+w.packet(short(1, 2, 250, 251, 0x60, 0xC0, 5), 2.01)
+w.packet(short(2, 1, 251, 250, 0x80, 6, 5), 2.02)
+w.packet(short(2, 1, 251, 250, 0x90, 7, 5), 2.02)
+text = w.report(5, 5)
+assert "2 requests, 1 made again after 1000 ms (middle), lacking #6 x1 #7 x1 | answered in 10 ms" in text, text
+w.packet(short(1, 2, 250, 251, 0xC0, 0, 5), 2.03)
+assert not w.open
+w.packet(short(1, 2, 250, 251, 0x60, 0xFF, 5), 3.0)  # released: a new one
+assert w.asked == 1 and w.again == 0
 w = lt.Watch()
 w.packet(bytes(4) + b"\xff\x05\x81", 0)  # LLAP's own: a frame, no transaction
 assert w.frames == 1 and w.asked == 0

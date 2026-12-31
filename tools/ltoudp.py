@@ -6,7 +6,9 @@ the same network: best the one the router (TashRouter) runs on, by cable.
       what goes over the network, every 5 seconds: frames and bytes, and of
       AppleTalk's transactions (ATP, which file servers use) how long the
       answers take and how many requests were made again, as when a packet is
-      lost. Sends nothing.
+      lost: after how long, and which of the up to eight packets of an answer
+      were missing ("#7 x5": the last one, five times). Answers seen here and
+      asked for again were lost between here and the Mac. Sends nothing.
 
   ltoudp.py relay [--interface IP] [--to IP]...
       sends each packet of the group to every other sender heard, or to the
@@ -29,7 +31,8 @@ GROUP, PORT, RELAY_PORT = "239.192.76.84", 1954, 1955
 ALIVE_S = 2.0    # a word to the modems, frames or not (they wait 5 s)
 FORGET_S = 600.0  # a sender not heard for so long
 ATP = 3
-TREQ, TRESP = 0x40, 0x80
+TREQ, TRESP, TREL = 0x40, 0x80, 0xC0
+SAME_S = 30.0  # the same number later is another transaction
 
 
 class Relay:
@@ -79,12 +82,12 @@ class Watch:
     """Counts since the last report."""
 
     def __init__(self):
-        self.open = {}  # (asker, answerer, transaction): [asked at, answers awaited]
+        self.open = {}  # (asker, answerer, transaction): [asked at, answers awaited, answered at]
         self.clear()
 
     def clear(self):
         self.frames = self.bytes = self.asked = self.again = 0
-        self.times = []
+        self.times, self.waits, self.lacking = [], [], [0] * 8
 
     def packet(self, data, now):
         self.frames += 1
@@ -96,26 +99,38 @@ class Watch:
         if control & 0xC0 == TREQ:
             key = (src, dst, tid)
             self.asked += 1
-            if key in self.open:
+            t = self.open.get(key)
+            if t and now - (t[2] or t[0]) < SAME_S:
                 self.again += 1
-                self.open[key][1] = bits
+                self.waits.append(now - (t[2] or t[0]))
+                for i in range(8):
+                    self.lacking[i] += bits >> i & 1
+                t[1] = bits
             else:
-                self.open[key] = [now, bits]
+                self.open[key] = [now, bits, None]
         elif control & 0xC0 == TRESP:
             key = (dst, src, tid)
             if key not in self.open:
                 return
-            left = self.open[key][1] & ~(1 << (bits & 7))
+            t = self.open[key]
+            left = t[1] & ~(1 << (bits & 7))
             if control & 0x10:  # the last one: none after it
                 left &= (1 << (bits & 7)) - 1
-            self.open[key][1] = left
-            if not left:
-                self.times.append(now - self.open.pop(key)[0])
+            if t[1] and not left:
+                if not t[2]:
+                    self.times.append(now - t[0])
+                t[2] = now
+            t[1] = left
+        elif control & 0xC0 == TREL:  # the asker has it all
+            self.open.pop((src, dst, tid), None)
 
     def report(self, seconds, now):
-        self.open = {k: v for k, v in self.open.items() if now - v[0] < 60}
+        self.open = {k: v for k, v in self.open.items() if now - (v[2] or v[0]) < 60}
         text = "%5d frames %7.1f KB/s" % (self.frames, self.bytes / 1024 / seconds)
         text += " | %4d requests, %d made again" % (self.asked, self.again)
+        if self.waits:
+            text += " after %.0f ms (middle), lacking %s" % (statistics.median(self.waits) * 1000, " ".join(
+                "#%d x%d" % (i, n) for i, n in enumerate(self.lacking) if n))
         if self.times:
             ms = [t * 1000 for t in self.times]
             text += " | answered in %.0f ms (middle), %.0f ms (longest)" % (statistics.median(ms), max(ms))

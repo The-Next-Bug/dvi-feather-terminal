@@ -103,7 +103,11 @@ slowly so far.)
   multicasts are slow, are not sent again when lost, and wait while any station
   of the network sleeps. The Zimodem must be this release's.
 - `tools/ltoudp.py watch` there shows every 5 seconds what goes over the network,
-  how long file servers' answers take, and how many requests were made again.
+  how long file servers' answers take, and how many requests were made again,
+  after how long. `lacking #6 x3 #7 x5` then says which of an answer's up to
+  eight packets had not reached the Mac: each costs it a second or more.
+- `AppleTalk 12 bad` on the status line, in place of `AppleTalk on`: so many
+  frames came damaged from the modem. Set a slower **Modem rate**.
 
 Both take `--interface` and the computer's address on that network, if it has
 more than one. The relay has not been run with a real modem yet.
