@@ -22,6 +22,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `speaker` | a machine's speaker: tones and pulse widths as samples, pauses, two clocks that differ |
 | `xonxoff` | XON/XOFF decisions |
 | `printjob` | print jobs through a fake Zimodem |
+| `lineshare` | the same modem shared by print jobs and a connection |
 | `modem`, `zmi`, `espflash` | the WiFi modem's start-up, its firmware container, flashing it through the ESP's boot loader, each against a fake |
 | `sdformat`, `xfer`, `usbvol` | card formats, port 0Ah's files, which stick is `USB:` |
 | `drives` | disk images described otherwise than CP/M's: other directories, sector sizes, two sides |
@@ -46,6 +47,7 @@ AddressSanitizer/UndefinedBehaviorSanitizer and runs the unit tests in
 | `doxyfilter` | the [API reference's](building.md#the-api-reference) filter: which declaration a comment goes to, and no header losing a line |
 | `pages_site` | the [guide's versions online](ci.md#the-guide-online): where each goes, the old addresses |
 | `gen_memory` | the guide's [memory figures](memory.md#each-boards-figures) (`docs/guide/gen/gen_memory.py`): right out of a build, none out of a missing or old one |
+| `lsdos` | LS-DOS from its source is the disk Misosys published, byte for byte; the assembler's instructions, expressions and errors |
 | `trs80disk` | `tools/trs80disk.py`: JV1, JV3 and DMK images into each other, and what they cannot keep; `tools/trs80basic.py`: each change it makes, and what it refuses |
 | `pc` | letni-pc's machine with SeaBIOS: its POST, a boot sector from a hard disk image of any size, keys echoed, 50 text rows, mode 07h, a bell with the cursor hidden below the screen, Ctrl+Alt+Del's reboot; the CGA, EGA and VGA modes through the VGA BIOS, their pictures compared with a model of a VGA; the speaker, the Sound Blaster, its MIDI port and the AdLib, listened to; floppies (the controller, booting, a disk changed under DOS) and new images; the mouse; FreeDOS from a small boot disk to its prompt and `DIR` (`test/freedos/mkboot.py` makes the disk at build time from the LiteUSB zip's kernel and shell); the whole LiteUSB image when `PC_FREEDOS_IMG` names it |
 | `harness_pc_install`, `harness_pc_update` | letni-pc in the harness: its BIOS files and test disks installed from the firmware on a new card, and over another version's (asked first), then SeaBIOS booting from them |
@@ -247,6 +249,7 @@ shot setup
 | `run MS` | lets MS milliseconds pass |
 | `wait "text" MS` | the same until the text shows; fails if it does not in that time |
 | `expect "text"`, `absent "text"` | fails if the text does not show, or if it does |
+| `lit "A" MS`, `dark "A" MS` | goes on until that name on the status line is lit (a drive being read or written), or is not; fails after MS |
 | `shot NAME` | writes the picture |
 | `cellshot NAME` | writes the picture with the screen's rows drawn as cells, as letni-pc draws them (bold emboldened, 80 columns) |
 | `save PATH` | copies a file of the card's, e.g. `/TRS80/COPY.DMK`, to the output directory |

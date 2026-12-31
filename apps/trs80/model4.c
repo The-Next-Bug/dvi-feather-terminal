@@ -132,13 +132,17 @@ bool model4_status_shown(unsigned h, unsigned row_h) {
 static const model4_io_t *io; // model4_start's
 
 bool model4_printing(void) {
-	return bios_serial.mode == SETTINGS_LINE_MODEM && bios_serial.use == MODEL4_USE_PRINTER;
+	return bios_serial.mode == SETTINGS_LINE_MODEM &&
+		(bios_serial.use == MODEL4_USE_PRINTER || bios_serial.use == MODEL4_USE_BOTH);
+}
+
+bool model4_rs232(void) {
+	return !model4_printing() || bios_serial.use == MODEL4_USE_BOTH;
 }
 
 void model4_apply(unsigned h, unsigned row_h) {
-	const bool printer = model4_printing();
-	trs80_set_serial(io && !printer ? io->serial : NULL);
-	trs80_set_printer(io && printer ? io->printer : NULL);
+	trs80_set_serial(io && model4_rs232() ? io->serial : NULL);
+	trs80_set_printer(io && model4_printing() ? io->printer : NULL);
 	const uint8_t mhz = model4_bios_values.speed;
 	trs80_set_speed(mhz == MODEL4_SPEED_OWN ? TRS80_SPEED_OWN : mhz == MODEL4_SPEED_FREE ? TRS80_SPEED_FREE
 		: mhz == 2 ? TRS80_SLOW_KHZ : mhz == 4 ? TRS80_FAST_KHZ : mhz * 1000u);
@@ -157,15 +161,18 @@ void model4_start(uint64_t (*clock_us)(void), uint8_t *ram, unsigned ram_kb, con
 	trs80_start(&(trs80_config_t){.clock_us = clock_us, .rom = rom, .ram = ram, .ram_kb = ram_kb});
 }
 
-void model4_status(char *text, size_t n) {
+void model4_rom_text(char *text, size_t n) {
 	const rom_report_t *r = &romslots_state(0)->report;
+	snprintf(text, n, "%s (%s)", r->rom ? r->rom->name : "ROM not known", r->file);
+}
+
+void model4_mode_text(char *text, size_t n) {
 	const uint32_t khz = trs80_khz();
 	char speed[20] = "free running";
 	if (khz) {
 		snprintf(speed, sizeof speed, "%lu MHz", (unsigned long)((khz + 500) / 1000));
 	}
-	snprintf(text, n, "%s (%s)  %s  %s", r->rom ? r->rom->name : "ROM not known", r->file,
-		trs80_video().cols80 ? "80x24" : "64x16", speed);
+	snprintf(text, n, "%s  %s", trs80_video().cols80 ? "80x24" : "64x16", speed);
 }
 
 const shell_machine_t model4_machine = {

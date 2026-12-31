@@ -1,8 +1,8 @@
 #ifndef SERIAL_GLUE_H
 #define SERIAL_GLUE_H
 
-// The board's serial line for the TRS-80: its RS-232 port or its printer
-// (serial_glue.c).
+// The board's serial line for the TRS-80: its RS-232 port, its printer
+// or both (serial_glue.c).
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -18,10 +18,11 @@ extern const model4_io_t serial_glue_io;
 // printer; they must outlive the program.
 void serial_glue_init(const settings_t *s);
 
-// Whether the line is the printer's (model4_printing), at the start and when
+// Whether the line is the printer's and the RS-232 port's (model4_printing,
+// model4_rs232), at the start and when
 // it or the line's and printer's settings may have changed: the line given
 // to the printer, or back, its settings put on the UART where they changed.
-void serial_glue_apply(bool printer);
+void serial_glue_apply(bool printer, bool rs232);
 
 // Each main-loop pass: the WiFi modem starting, a print job going on.
 void serial_glue_poll(void);

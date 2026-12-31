@@ -1,0 +1,11 @@
+. LDOS 5.3.1 takes the date and time from the board's clock at its start (ours,
+. bd 9cf.4): where SYS0 reads whether not to ask for the date (LD A,(43C2H)) and
+. for the time (LD A,(43C3H)), it reads a port (IN A,(BAH) and IN A,(BBH)), whose
+. answer is that same byte unless there is a clock (trs80_set_clock in
+. src/trs80/trs80.h). After dates-*.fix; tools/trs80disk.py convert --fix.
+
+PATCH SYS0/SYS
+D0D,96=DB BA 00
+F0D,96=3A C2 43
+D0E,8D=DB BB 00
+F0E,8D=3A C3 43

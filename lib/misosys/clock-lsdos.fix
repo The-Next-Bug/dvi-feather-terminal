@@ -1,0 +1,11 @@
+. LS-DOS 6.3.1 takes the date and time from the board's clock at its start (ours,
+. bd 9cf.4): where SYS0 reads whether not to ask for the date (LD A,(04C2H)) and
+. for the time (LD A,(04C3H)), it reads a port (IN A,(B8H) and IN A,(B9H)), whose
+. answer is that same byte unless there is a clock (trs80_set_clock in
+. src/trs80/trs80.h). After dates-*.fix; tools/trs80disk.py convert --fix.
+
+PATCH SYS0/SYS
+D0D,2D=DB B8 00
+F0D,2D=3A C2 04
+D0E,3F=DB B9 00
+F0E,3F=3A C3 04

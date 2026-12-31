@@ -13,6 +13,17 @@ for the tests; the program loads it from the card).
     from `ld4-631.zip` (MD5 `f2678aa45b76d935a34a0cd2b108925d`), as it is
     (MODELA/III back on it since 2026-12-15); the build turns drives 2 and 3 on
     in its copy, two bytes (`LSDOS_DRIVES` in `src/trs80/CMakeLists.txt`)
+  - `dates-ldos.fix`, `dates-lsdos.fix`: Matthew Reed's patches for dates to
+    2079 (05/24/2011, LS-DOS's updated 07/29/2013), from
+    https://www.trs-80.com/main-zaps-and-patches.htm#dos, taken 2026-12-30; the
+    build puts them on its copies (`trs80disk.py convert --fix`). No license
+    is stated
+  - `clock-ldos.fix`, `clock-lsdos.fix`: ours (bd 9cf.4), after those: the
+    start-up reads ports B8h to BBh where it looked whether to ask for the date
+    and time, and the machine here answers with the board's clock. Anywhere
+    else such a disk finds FFh there: it starts without a date
+  - the build also gives both an `AUTO` command that loads their RS-232 driver
+    (bd k3o.30, `trs80disk.py convert --auto`)
   - `cornsoft.zip`: `Cornsoft.zip` (MD5 `427ae5c8f3a332a2b0953ce4cfb54763`),
     Cornsoft's games (Frogger, Scarfman, Bounce, Painter, Castle), as it is
   - `lance.zip`: `Lance.zip` (MD5 `9cc473826760e18f9ef9608d66d8a551`), Leo

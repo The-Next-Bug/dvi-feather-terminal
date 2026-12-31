@@ -1,0 +1,111 @@
+# LS-DOS and LDOS with the board's clock (bd 9cf.4, lib/misosys/clock-*.fix):
+# once its time is real they start without asking for the date or the time, and
+# DATE, TIME, a file's date and BASIC have it. (Without one they ask: every
+# other script here.)
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+disk 1 COPY 40x1
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+# The clock set, as an RTC keeps it
+key tab 2
+key home
+key return
+type "20261230"
+key return
+key down
+key return
+type "134500"
+key return
+expect "[13:45:0"
+key tab 2
+key end
+key return
+key return
+run 2000
+expect "Installed: 4 disks written"
+key esc
+expect "Drive 0                  [LSDOS]"
+key esc
+key f11
+wait "Wed, Dec 30, 2026" 6000
+wait "LS-DOS Ready" 3000
+absent "Time HH:MM:SS ?"
+run 1500
+type "time"
+key return
+wait "13:45:" 2000
+type "cls"
+key return
+run 700
+type "format :1 (q=n,abs)"
+key return
+wait "Formatting complete" 60000
+run 3000
+type "build a/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "dir :1"
+key return
+wait "30-Dec-26   1:4" 6000
+run 2000
+type "basic"
+key return
+run 4000
+type "print date$"
+key return
+wait "12/30/26" 2000
+type "system"
+key return
+run 3000
+
+# A reset later: the clock's time again, not the system's, which stood still
+# during the disks' transfers
+key f11
+wait "Wed, Dec 30, 2026" 6000
+wait "LS-DOS Ready" 3000
+absent "Time HH:MM:SS ?"
+
+# LDOS
+hold ctrl+alt+del 2100
+key tab 4
+key home
+key down
+key left
+key return
+expect "Drive 0                  [LDOS]"
+key esc
+key f11
+wait "Wed, Dec 30, 2026" 6000
+wait "LDOS Ready" 3000
+absent "Time ?"
+run 1500
+type "time"
+key return
+wait "13:4" 2000
+type "cls"
+key return
+run 700
+type "build b/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "dir :1"
+key return
+wait "30-Dec-26 13:4" 6000
+expect "A/TXT"
+expect "B/TXT"

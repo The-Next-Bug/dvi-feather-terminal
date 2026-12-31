@@ -173,7 +173,12 @@ The TRS-80's (`apps/trs80`), made from
   to others, provided this notice is retained. All other rights are
   reserved" (`licenses/Misosys.txt`, the notice in full; the program also
   writes it to the card beside the disks). Ours: LS-DOS's drives 2 and 3
-  are on (two bytes, changed by the build). LS-DOS's disk has MODELA/III, an
+  are on and both take the date and time from the board's clock
+  (`lib/misosys/clock-*.fix`) and load their RS-232 driver by an `AUTO`
+  command, a few bytes changed by the build; and both systems take dates to
+  2079 by Matthew Reed's patches (www.trs-80.org, 2011 and 2013;
+  `lib/misosys/dates-*.fix`), published on his site and trs-80.com for
+  everyone to put on their disks; no license comes with them. LS-DOS's disk has MODELA/III, an
   image of the Model III's ROM for the Model 4P (Microsoft's and Tandy's
   code, with Frank Durda IV's drivers, kept with his permission): no
   license comes with its Microsoft and Tandy parts, as with the ROMs below.
@@ -213,15 +218,17 @@ The TRS-80's (`apps/trs80`), made from
   Revived Site): addresses, bytes and instructions, not the site's comments.
   No license comes with them; they are included as abandoned and widely
   distributed, and are removed on request (`licenses/TRS-80-ROM-set.txt`).
-
-In the repository only:
-
 - `lib/lsdos-src`: LS-DOS 6.3.1's source as Pete Cervasio typed it in and
   brought to 6.3.1 (1997-1998), under Roy Soltoff's notice above
   ("free permission to everyone to download and use this software and
   documentation and to redistribute it to others, provided this notice is
   retained") and Cervasio's ("Permission to do whatever you want with my
   changes is granted, as long as my copyright notice is left intact").
+  The build assembles the built-in `LSDOS` disk's files from it
+  (`tools/lsdos.py`), the same bytes as Misosys's.
+
+In the repository only:
+
 - `src/trs80/roms/reference`: the reference bytes of the ROMs above, the
   Model 4's first one too, as rows and images (its `UPSTREAM.md`).
 

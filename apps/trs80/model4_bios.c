@@ -93,6 +93,8 @@ static const line_use_t uses[] = {
 		.sees = "The RS-232 board (ports E8h-EBh), at the rate above until a program sets its own. No printer."},
 	[MODEL4_USE_PRINTER] = {.name = "printer (port F8h)", .needs = LINE_PRINT,
 		.sees = "The printer port (F8h), printed through the modem's AT+PRINT to the target below. No RS-232."},
+	[MODEL4_USE_BOTH] = {.name = "RS-232 and printer", .needs = LINE_BYTES | LINE_PRINT,
+		.sees = "Both ports, on the one modem. A connection waits while a job prints, then goes on."},
 };
 
 static const bios_line_uses_t line = {.uses = uses, .n = COUNT(uses), .key = MODEL4_BIOS_USE};

@@ -1,0 +1,275 @@
+# LDOS and LS-DOS read each other's dates, 1991 to 2079, on one disk (bd 9cf.3).
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+disk 1 COPY 40x1
+disk 2 DATA 40x1
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+key tab 4
+key end
+key return
+key return
+run 2000
+expect "Installed: 4 disks written"
+key esc
+key esc
+key f11
+wait "Date MM/DD/YY ?" 6000
+run 200
+type "12/30/26"
+key return
+wait "Wed, Dec 30, 2026" 1500
+run 500
+key return
+wait "LS-DOS Ready" 5000
+run 1500
+type "cls"
+key return
+run 700
+type "format :1 (q=n,abs)"
+key return
+run 0
+wait "Formatting complete" 60000
+run 3000
+type "cls"
+key return
+run 700
+type "date 12/13/91"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build s0/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 06/15/05"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build s1/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 12/30/26"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build s2/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 06/15/44"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build s3/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 01/02/79"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build s4/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+# LDOS
+hold ctrl+alt+del 2100
+key tab 4
+key home
+key down
+key left
+key return
+expect "Drive 0                  [LDOS]"
+key esc
+key f11
+wait "Date ?" 6000
+run 200
+type "12/30/26"
+key return
+wait "Wed, Dec 30, 2026" 1500
+run 500
+key return
+wait "LDOS Ready" 5000
+run 1500
+type "cls"
+key return
+run 700
+type "dir :1 (a)"
+key return
+run 6000
+expect "S0/TXT"
+expect "13-Dec-91"
+expect "S1/TXT"
+expect "15-Jun-05"
+expect "S2/TXT"
+expect "30-Dec-26"
+expect "S3/TXT"
+expect "15-Jun-44"
+expect "S4/TXT"
+expect "Jan-79"
+type "cls"
+key return
+run 700
+type "date 12/13/91"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build l0/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 06/15/05"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build l1/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 12/30/26"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build l2/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 06/15/44"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build l3/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+type "cls"
+key return
+run 700
+type "date 01/02/79"
+key return
+run 1500
+type "cls"
+key return
+run 700
+type "build l4/txt:1"
+key return
+run 3000
+type "hi"
+key return
+run 400
+key esc
+run 3000
+# LS-DOS again
+hold ctrl+alt+del 2100
+key tab 4
+key home
+key down
+key right
+key return
+expect "Drive 0                  [LSDOS]"
+key esc
+# It finds the date still in memory and does not ask again
+key f11
+wait "Mon, Jan 2, 2079" 6000
+run 500
+key return
+wait "LS-DOS Ready" 5000
+run 1500
+type "cls"
+key return
+run 700
+type "dir :1"
+key return
+run 6000
+expect "L0/TXT"
+expect "13-Dec-91"
+expect "L1/TXT"
+expect "15-Jun-05"
+expect "L2/TXT"
+expect "30-Dec-26"
+expect "L3/TXT"
+expect "15-Jun-44"
+expect "L4/TXT"
+expect "Jan-79"

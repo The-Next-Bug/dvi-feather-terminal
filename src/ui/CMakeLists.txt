@@ -4,7 +4,8 @@
 # (drivepanel.c), the CP/M
 # machine's start screen (cpmboot.c) and the startup demo (demo.c), the list
 # of the hardware found (hwlist.c, bd c0e.12.7), the shell around a guest
-# program (shell.c: start screen, set-up, the card and ROMs), and the set-up
+# program (shell.c: start screen, set-up, the card and ROMs), the status line
+# (statusline.c, bd c0e.13), and the set-up
 # frame's Storage widget over the drives and ROMs (w_storage.c, bd o62.4). All cold: the
 # firmware keeps them in flash.
 add_library(dvt_ui STATIC
@@ -14,6 +15,7 @@ add_library(dvt_ui STATIC
   hwlist.c
   setupflow.c
   shell.c
+  statusline.c
   w_storage.c
 )
 target_include_directories(dvt_ui PUBLIC ${CMAKE_CURRENT_LIST_DIR})

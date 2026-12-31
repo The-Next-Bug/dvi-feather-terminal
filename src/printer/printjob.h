@@ -95,6 +95,7 @@ typedef struct {
 	uint64_t since_us;   // when the step began
 	uint64_t last_us;    // the last byte put
 	bool end_asked;      // printjob_end during the open
+	char before[4];      // commands before +PRINT in its line ("F0"), or "" (lineshare.c)
 	bool after_cr;       // cfg.cr_ends: the job's last byte was a CR, its LF sent already
 	// A command being sent, and what came back since.
 	char cmd[PRINTJOB_TARGET_MAX + 24];
@@ -119,6 +120,10 @@ void printjob_configure(printjob_t *pj, const printjob_config_t *cfg);
 // failed; while opening until PRINTJOB_PENDING bytes wait; while printing
 // when the line has room (with cfg.cr_ends, for a CR and its LF).
 bool printjob_ready(const printjob_t *pj);
+
+// The job the printer wants to start fails with e before it began: its bytes
+// are dropped until it ends.
+void printjob_refuse(printjob_t *pj, printjob_error_t e, uint64_t now_us);
 
 // A byte for the printer (only while printjob_ready; dropped when off).
 void printjob_put(printjob_t *pj, uint8_t c, uint64_t now_us);

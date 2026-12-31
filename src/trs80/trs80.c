@@ -13,12 +13,14 @@
 
 #include <string.h>
 
+#include "datetime.h"
 #include "runner.h"
 #include "sim.h"
 #include "simdefs.h"
 #include "simglb.h"
 #include "simcore.h"
 #include "simio.h"
+#include "simmem.h"
 #include "simport.h"
 #include "speaker.h"
 #include "wd1793.h"
@@ -385,11 +387,80 @@ static void options_out(BYTE data) {
 	}
 }
 
+// ---- the date and time for the systems' start (trs80_set_clock)
+
+static bool (*wall_clock)(uint32_t *secs);
+
+void trs80_set_clock(bool (*clock)(uint32_t *secs)) {
+	wall_clock = clock;
+}
+
+// Where a system keeps its time (seconds, minutes, hours), its date, and
+// whether it is not to ask for them (SYSTEM (DATE=NO), (TIME=NO)).
+typedef struct {
+	uint16_t time, year, month, day, no_date, no_time;
+	uint8_t year_base, month_xor;
+} system_clock_t;
+static const system_clock_t lsdos_clock = {0x002d, 0x0033, 0x0035, 0x0034, 0x04c2, 0x04c3, 0, 0};
+static const system_clock_t ldos_clock = {0x4217, 0x4413, 0x442f, 0x4457, 0x43c2, 0x43c3, 80, 0x50};
+
+static bool clock_read(datetime_t *t) {
+	uint32_t secs;
+	if (!wall_clock || !wall_clock(&secs)) {
+		return false;
+	}
+	datetime_from_secs(secs, t);
+	return t->year >= 1980 && t->year <= 2079; // what the systems take
+}
+
+// The start-up goes on as with the flag it looked at before: with a date in
+// memory it does not ask, but works out the weekday and the rest.
+static BYTE clock_date_in(const system_clock_t *s) {
+	datetime_t t;
+	if (clock_read(&t)) {
+		memwrt(s->year, (BYTE)(t.year - 1900 - s->year_base));
+		memwrt(s->month, t.month ^ s->month_xor);
+		memwrt(s->day, t.mday);
+	}
+	return memrdr(s->no_date);
+}
+
+static BYTE clock_time_in(const system_clock_t *s) {
+	datetime_t t;
+	if (!clock_read(&t)) {
+		return memrdr(s->no_time);
+	}
+	memwrt(s->time, t.sec);
+	memwrt(s->time + 1, t.min);
+	memwrt(s->time + 2, t.hour);
+	return 0xff; // not to ask
+}
+
+static BYTE lsdos_date_in(void) {
+	return clock_date_in(&lsdos_clock);
+}
+
+static BYTE lsdos_time_in(void) {
+	return clock_time_in(&lsdos_clock);
+}
+
+static BYTE ldos_date_in(void) {
+	return clock_date_in(&ldos_clock);
+}
+
+static BYTE ldos_time_in(void) {
+	return clock_time_in(&ldos_clock);
+}
+
 // A port's address is not decoded in full: most are there four times.
 #define X4(port, fn) [port] = (fn), [(port) + 1] = (fn), [(port) + 2] = (fn), [(port) + 3] = (fn)
 
 // A port that is not here reads FFh.
 in_func_t *const port_in[256] = {
+	[TRS80_PORT_CLOCK] = lsdos_date_in,
+	[TRS80_PORT_CLOCK + 1] = lsdos_time_in,
+	[TRS80_PORT_CLOCK + 2] = ldos_date_in,
+	[TRS80_PORT_CLOCK + 3] = ldos_time_in,
 	X4(0xe0, int_in),
 	X4(0xe4, nmi_in),
 	[0xe8] = trs80_uart_modem_in,
