@@ -27,6 +27,14 @@ assert h.send(to5) == [(b"rout" + to5, a)]
 assert h.send(b"\7\1\1\0\6x") == [(b"rout\7\1\1\0\6x", None)]
 assert h.from_modem(A + b"\7\5\1\0\6x", a, 2)[0] == [(A + b"\7\5\1\0\6x", None)]
 assert h.from_group(M + b"\7\7\1\0\6x")[0] == []  # both in the group: they hear each other
+# To the router: nobody else's.
+h.node = 1
+assert h.from_modem(A + b"\1\5\1\0\6x", a, 2) == ([], b"\1\5\1\0\6x")
+assert h.from_modem(A + b"\1\1\x81", a, 2)[0]  # but who asks for its number is heard by all
+h.node = 0
+# Another router says so every 10 s.
+rtmp = M + b"\xff\xfd\1\0\x0c\1\1\1" + bytes(7)
+assert h.other_router(M + data) is None and h.other_router(rtmp) == 0xFD and h.other_router(rtmp) is None
 # To one not heard yet, and to all: everywhere.
 assert [t for _, t in h.send(b"\x09\1\1\0\6x")] == [a, b, None] == [t for _, t in h.send(b"\xff\1\1\0\6x")]
 # What we have sent to the group ourselves.

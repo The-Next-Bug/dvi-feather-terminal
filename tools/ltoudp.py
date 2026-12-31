@@ -32,6 +32,7 @@ ALIVE_S = 2.0    # a word to the modems, frames or not (they wait 5 s)
 FORGET_S = 600.0  # a sender not heard for so long
 ATP = 3
 TREQ, TRESP, TREL = 0x40, 0x80, 0xC0
+TWICE_S = 0.005  # no Mac asks again so soon
 SAME_S = 30.0  # the same number later is another transaction
 
 
@@ -82,11 +83,11 @@ class Watch:
     """Counts since the last report."""
 
     def __init__(self):
-        self.open = {}  # (asker, answerer, transaction): [asked at, answers awaited, answered at]
+        self.open = {}  # (asker, answerer, transaction): [asked at, answers awaited, answered at, asked last]
         self.clear()
 
     def clear(self):
-        self.frames = self.bytes = self.asked = self.again = 0
+        self.frames = self.bytes = self.asked = self.again = self.twice = 0
         self.times, self.waits, self.lacking = [], [], [0] * 8
 
     def packet(self, data, now):
@@ -102,14 +103,16 @@ class Watch:
             key = (src, dst, tid)
             self.asked += 1
             t = self.open.get(key)
-            if t and now - (t[2] or t[0]) < SAME_S:
+            if t and now - t[3] < TWICE_S:
+                self.twice += 1
+            elif t and now - (t[2] or t[0]) < SAME_S:
                 self.again += 1
                 self.waits.append(now - (t[2] or t[0]))
                 for i in range(8):
                     self.lacking[i] += bits >> i & 1
-                t[1] = bits
+                t[1], t[3] = bits, now
             else:
-                self.open[key] = [now, bits, None]
+                self.open[key] = [now, bits, None, now]
         elif control & 0xC0 == TRESP:
             key = (dst, src, tid)
             if key not in self.open:
@@ -133,6 +136,8 @@ class Watch:
         if self.waits:
             text += " after %.0f ms (middle), lacking %s" % (statistics.median(self.waits) * 1000, " ".join(
                 "#%d x%d" % (i, n) for i, n in enumerate(self.lacking) if n))
+        if self.twice:
+            text += " | %d SEEN TWICE: a second router?" % self.twice
         if self.times:
             ms = [t * 1000 for t in self.times]
             text += " | answered in %.0f ms (middle), %.0f ms (longest)" % (statistics.median(ms), max(ms))

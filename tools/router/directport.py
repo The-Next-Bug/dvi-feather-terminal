@@ -46,6 +46,8 @@ class Hub:
     def __init__(self, own_id, group=True):
         self.own_id = own_id
         self.group = group
+        self.node = 0  # the router's own number, once it has one
+        self.routers = set()  # others heard
         self.modems = {}  # address: [its four bytes, last heard]
         self.nodes = {}   # LocalTalk node: address, None: in the group
 
@@ -53,6 +55,8 @@ class Hub:
         """To whom a frame goes: a node that was heard, there alone."""
         places = list(self.modems) + ([None] if self.group else [])
         node, kind = data[4], data[6]
+        if kind < 0x80 and node == self.node and node:
+            return []  # the router's alone: another one on the group would route it too
         if node != ALL and kind < 0x80 and self.nodes.get(node, ALL) in places:
             places = [self.nodes[node]]
         return [(data, to) for to in places if to != but]
@@ -84,6 +88,14 @@ class Hub:
                 any(data[:4] == m[0] for m in self.modems.values()):
             return [], None
         return self._heard(data, None), data[4:]
+
+    def other_router(self, data):
+        """The node of another router that has just been heard for the first time:
+        it tells its network's number (RTMP, DDP type 1, from socket 1)."""
+        if len(data) < 12 or data[6] != 1 or data[10:12] != b"\1\1" or data[5] in self.routers:
+            return None
+        self.routers.add(data[5])
+        return data[5]
 
     def tick(self, now):
         """The addresses given up."""
@@ -136,6 +148,10 @@ class DirectPort(LocalTalkPort):
             if s:
                 s.close()
 
+    def set_node_id(self, node):
+        super().set_node_id(node)
+        self._hub.node = node
+
     def _transmit(self, packets):
         for data, to in packets:
             try:
@@ -172,6 +188,10 @@ class DirectPort(LocalTalkPort):
                         new = new and address in self._hub.modems
                     else:
                         packets, frame = self._hub.from_group(data)
+                        other = self._hub.other_router(data) if frame else None
+                        if other:
+                            self._say("ANOTHER ROUTER on this network: %s, node %d. Stop one of the two: with both, "
+                                      "requests may reach a server twice." % (address, other))
                 if new:
                     self._say("modem %s: direct" % address)
                 self._transmit(packets)

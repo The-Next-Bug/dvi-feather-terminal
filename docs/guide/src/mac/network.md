@@ -129,7 +129,9 @@ from directport import DirectPort
 DirectPort(seed_network=1, seed_zone_name=b'LToUDP Network')
 ```
 
-Only one of the two can run, and `tools/ltoudp.py relay` is not needed with it.
+Run one router only, and no `tools/ltoudp.py relay` with it. With a second one,
+such as a TashRouter from before, requests can reach the file server twice: the log
+then says `ANOTHER ROUTER`, and `--watch` has requests `SEEN TWICE`.
 
 ### If AppleTalk is slow
 

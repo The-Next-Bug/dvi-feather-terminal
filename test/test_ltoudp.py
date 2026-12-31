@@ -52,6 +52,10 @@ assert "2 requests, 1 made again after 1000 ms (middle), lacking #6 x1 #7 x1 | a
 w.packet(short(1, 2, 250, 251, 0x40, 0, 6), 2.02)  # a keep-alive
 assert w.asked == 0
 w.packet(short(1, 2, 250, 251, 0xC0, 0, 5), 2.03)
+w.packet(short(1, 2, 250, 251, 0x60, 0xFF, 7), 2.5)  # routed on by a second router
+w.packet(short(1, 2, 250, 251, 0x60, 0xFF, 7), 2.501)
+assert w.again == 0 and "1 SEEN TWICE" in w.report(5, 2.6)
+w.packet(short(1, 2, 250, 251, 0xC0, 0, 7), 2.6)
 assert not w.open
 w.packet(short(1, 2, 250, 251, 0x60, 0xFF, 5), 3.0)  # released: a new one
 assert w.asked == 1 and w.again == 0
