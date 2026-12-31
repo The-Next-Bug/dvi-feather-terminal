@@ -64,8 +64,8 @@ changes to the CPU in `lib/tiny386/UPSTREAM.md`.
   only, so the MPU-401 raises none.
 - The sound card and "Boot from" count from the PC's next reset.
 - **DOSTEST has GPL programs** (FreeDOS's kernel, SYS, FreeCOM, FORMAT and EDIT, VGATEST):
-  `scripts/package.sh` puts their sources and licenses in letni-pc's ZIP
-  (`test/freedos/packages.py`). Another program on it needs the same.
+  `scripts/package.sh` puts their licenses in letni-pc's ZIP and their
+  sources in `dvi-source` (`test/freedos/packages.py`). Another program on it needs the same.
 - `core 1 %` on the status line (as debug) is the picture's lines only, not the FM:
   `late` shows whether the two fit.
 

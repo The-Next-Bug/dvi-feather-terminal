@@ -13,11 +13,10 @@ TRS-80) until that is flashed back. They share the board's settings (display,
 clock, sound) and each keeps its own beside them.
 
 The user guide's part "letni-pc, a PC" has all of this in more detail. The
-guide is in the terminal's ZIP of the same release
-(dvi-terminal-<version>.zip, guide/index.html), on its own as
-dvi-terminal-<version>-guide.zip, and online at
-https://the-next-bug.github.io/dvi-feather-terminal/. The terminal's ZIP
-also holds the source of every program, this one included.
+guide is dvi-guide-<version>.zip of the same release (open its
+index.html), and online at
+https://the-next-bug.github.io/dvi-feather-terminal/. The source of every
+program of the release, this one included, is dvi-source-<version>.zip.
 
 Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
 (the firmware), letni-pc.bin and build-info.txt:
@@ -80,8 +79,8 @@ THIRD-PARTY.md lists the open-source components built into the firmware
 (pico-sdk, TinyUSB, FatFs, Terminus Font, Tiny386 with Fabrice Bellard's PC
 devices, SeaBIOS) and their licenses; the license texts are in licenses/.
 The BIOS and VGA BIOS are SeaBIOS 1.17.0 with our patches, under the GNU
-LGPL version 3 (licenses/SeaBIOS-LGPL-3.0.txt, SeaBIOS-GPL-3.0.txt). Their source is in the
-terminal's ZIP of the same release: source/lib/seabios, and
+LGPL version 3 (licenses/SeaBIOS-LGPL-3.0.txt, SeaBIOS-GPL-3.0.txt). Their source is in
+dvi-source-<version>.zip of the same release: source/lib/seabios, and
 source/src/pc/seabios with the patches, the configuration and build.sh. They
 are files on the card: your own build, under another name in /LETNIPC, can be
 picked on set-up's Storage tab.
@@ -89,5 +88,6 @@ picked on set-up's Storage tab.
 The built-in disk DOSTEST has FreeDOS's kernel 2043 (its two-second wait for
 F5 and F8 set to none, otherwise unchanged) with its SYS, FreeCom 0.86a, FORMAT
 0.92a and EDIT 0.7d, under the GNU GPL version 2 (licenses/GPL-2.0.txt):
-FreeDOS's packages with their source are in source/. It also has VGATEST 1.5 (GPL version 3 or later, its source
+FreeDOS's packages with their source are in dvi-source-<version>.zip of the
+same release, freedos/. It also has VGATEST 1.5 (GPL version 3 or later, its source
 on the disk) and the CGA Compatibility Tester 1.34 (MIT).

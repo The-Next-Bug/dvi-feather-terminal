@@ -12,7 +12,7 @@ local build. Its runners install the pinned toolchain with
 | `build` | the firmware programs for each target (a matrix of the six boards), lint; installs nasm too (apt; for letni-pc's built-in disks); keeps each program's UF2, BIN, ELF, disassembly and map, and build-info. keyview too (set-up's test bed); the extras (gfxtest, demobox, mactrial) are not built: `PROGRAMS=gfxtest` locally |
 | `zimodem`, `zimodem-xhc3f` | the WiFi modem's firmware for the ESP-12F and the XH-C3F (`scripts/build-zimodem.sh`), with its own cached toolchain |
 | `docs` | this guide (`scripts/docs.sh`), after `build`: the [memory figures](memory.md#each-boards-figures) come from every board's build; nasm (apt), as the harness that makes its pictures has letni-pc |
-| `package` | the release ZIPs: the terminal's, the TRS-80's, letni-pc's and the Macintosh's |
+| `package` | the release ZIPs: one for each firmware, the modem's, the guide and the source |
 | `release` | `v*` tags only: a GitHub Release with those ZIPs, the guide's ZIP and `CHANGES.md` as its notes; a tag with a hyphen (`v0.11.3-rc1`) makes a pre-release |
 
 ## The guide online
@@ -37,27 +37,29 @@ on the site.
 
 ## The release ZIPs
 
-`scripts/package.sh` collects every built target into
-`dvi-terminal-<version>.zip`, one folder per board
-(`<target>/`: the terminal's UF2 once, as `FIRMWARE.UF2`, its BIN,
-`build-info.txt`),
-`FLASHING.txt`, `THIRD-PARTY.md` and `licenses/`, `modem/` (the WiFi
-modem's firmware, its sources and licenses, `modem/xhc3f/` the XH-C3F's),
-`CHANGES.md` (the commits
-since the previous tag), this guide as `guide/`, `SHA256SUMS`, and the
-source of the built commit with its submodules, so that it builds as it is;
-this guide also on its own as
-`dvi-terminal-<version>-guide.zip`.
+`scripts/package.sh` makes them all from the finished builds. Each firmware has
+one, with a folder for each board (`<target>/`: its UF2 once, as `FIRMWARE.UF2`,
+its BIN, `build-info.txt`), a readme, `THIRD-PARTY.md`, the license texts of what
+it holds in `licenses/`, `CHANGES.md` (the commits since the previous tag) and
+`SHA256SUMS`:
 
-The [TRS-80](../trs80/overview.md) is a ZIP of its own,
-`dvi-trs80-<version>.zip`: the same board folders with `trs80.uf2` as
-`FIRMWARE.UF2`, `trs80.bin` and `build-info.txt`, `README.txt`
-(`docs/TRS80.txt`), `THIRD-PARTY.md`, the license texts of what it holds,
-`CHANGES.md` and `SHA256SUMS`. Its guide and source are the terminal ZIP's.
-[letni-pc](../pc/overview.md) is another, `dvi-letni-pc-<version>.zip`, with
-the boards that have PSRAM and `docs/LETNI-PC.txt` as its `README.txt`, and the
-[Macintosh LC](../mac/overview.md) one more, `dvi-mac-<version>.zip`, for the
-same boards with `docs/MAC.txt`: nothing of Apple's is in it.
+| ZIP | Program | Readme |
+|---|---|---|
+| `dvi-terminal-<version>.zip` | the terminal | `FLASHING.txt` |
+| `dvi-trs80-<version>.zip` | the [TRS-80](../trs80/overview.md) | `docs/TRS80.txt` as `README.txt` |
+| `dvi-letni-pc-<version>.zip` | [letni-pc](../pc/overview.md), for the boards with PSRAM | `docs/LETNI-PC.txt` |
+| `dvi-mac-<version>.zip` | the [Macintosh LC](../mac/overview.md), for the same boards: nothing of Apple's is in it | `docs/MAC.txt` |
+
+What belongs to all of them has ZIPs of its own:
+
+| ZIP | What is in it |
+|---|---|
+| `dvi-modem-<version>.zip` | the WiFi modem's firmware and its licenses, `esp12f/` and `xhc3f/` |
+| `dvi-guide-<version>.zip` | this guide |
+| `dvi-source-<version>.zip` | `source/`, the built commit with its submodules, so that it builds as it is; `modem/`, the sources of the modem's firmware; `freedos/`, those of the FreeDOS programs on letni-pc's test disk |
+
+The GPL and the LGPL ask for some of that source, so `dvi-source` goes out with
+every release.
 `package.sh` fails when a board's build lacks one of its programs.
 
 ## Releasing

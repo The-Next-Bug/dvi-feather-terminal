@@ -36,9 +36,9 @@ itself.
 4. **F10** saves and restarts the board, and the modem joins the network. The
    same page then shows it at **Joined**.
 
-TCP/IP and AppleTalk both need a recent Zimodem on the modem. It is in the
-**terminal's** release ZIP, not in the Mac's: `modem/ZIMODEM.ZMI` for the
-ESP-12F, `modem/xhc3f/ZIMODEM.ZMI` for the XH-C3F. Copy it to the root of the
+TCP/IP and AppleTalk both need a recent Zimodem on the modem. It is a
+ZIP of its own in the release, `dvi-modem-<version>.zip`: `esp12f/ZIMODEM.ZMI`
+for the ESP-12F, `xhc3f/ZIMODEM.ZMI` for the XH-C3F. Copy it to the root of the
 card or a stick and choose **Update its firmware** on the WiFi network page
 ([more](../terminal/wifi-modem.md#updating-the-modules-firmware)).
 

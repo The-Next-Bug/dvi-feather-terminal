@@ -179,9 +179,10 @@ Rules that hold everywhere:
 - CP/M 3 parts built from DRI's sources are ours to change (no compare
   with picosim's binaries but `dri3.py --compare`, by hand).
 - `WIFI_MODEM` needs PSRAM_BANKS: no SRAM to spare on the other boards.
-- keyview is not packaged; the release has the terminal's ZIP (with the
-  guide and the source of everything), the TRS-80's (its UF2s only; its
-  ROMs and GAMES stay inside trs80.uf2: user, 2026-12-15, bd k3o.11.3) and
-  letni-pc's (user, 2026-12-23; the only DOS in it is the built-in test disk
-  DOSTEST, with its source: 2026-12-24) and the Macintosh's (never Apple's
-  ROM or software: user, 2026-12-30).
+- keyview is not packaged. The release has a ZIP for each firmware: the
+  terminal, the TRS-80 (its ROMs and GAMES stay inside trs80.uf2: user,
+  2026-12-15, bd k3o.11.3), letni-pc (user, 2026-12-23; the only DOS in it
+  is the built-in test disk DOSTEST: 2026-12-24) and the Macintosh (never
+  Apple's ROM or software: user, 2026-12-30); and one each for the guide,
+  the modem's firmware and the source of everything, which the GPL parts
+  need in every release (user, 2026-12-31).

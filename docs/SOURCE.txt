@@ -1,0 +1,35 @@
+The source of the release
+=========================
+
+This ZIP holds the source of every firmware of the release: the DVI terminal
+and CP/M machine, the TRS-80, letni-pc, the Macintosh LC and the WiFi modem's.
+You need it only to build or change them, not to use them: the firmware is in
+the other ZIPs of the same release, at
+https://github.com/The-Next-Bug/dvi-feather-terminal/releases.
+
+  source/    the repository at the commit that was built, with its submodules
+             (pico-sdk, TinyUSB, Zimodem, SeaBIOS, the Adrian Black diagnostic
+             ROM and the others, under source/lib/). It builds as it is,
+             without git: scripts/setup-toolchain.sh, then scripts/build.sh.
+             The user guide's "Building" has the rest.
+  modem/     what the WiFi modem's firmware was built from, for each module:
+             zimodem-<commit>.zip, Zimodem at the commit built, and the source
+             of the Arduino core that is linked into it (LGPL-2.1): for the
+             ESP-12F (esp12f/) esp8266-2.7.4.zip, for the XH-C3F (xhc3f/)
+             arduino-esp32-2.0.17-lgpl.zip.
+  freedos/   the FreeDOS programs on letni-pc's built-in disk DOSTEST, as
+             FreeDOS's packages with their source (GPL-2.0): the kernel with
+             SYS, FreeCOM, FORMAT and EDIT.
+
+letni-pc's BIOS and VGA BIOS (SeaBIOS, LGPL-3.0) are source/lib/seabios and
+source/src/pc/seabios, with our patches, the configuration and build.sh. The
+TRS-80's DIAG4P.ROM (GPL-2.0) is source/lib/trs80-diagnosticrom.
+
+source/LICENSE is this project's own license (MIT); source/docs/THIRD-PARTY.md
+lists the components of others and their licenses.
+
+source/lib/c-ports is used by the build only and is not in any firmware: Mark
+Ogden's C ports of Intel's PL/M-80 tools, from
+https://github.com/ogdenpm/c-ports. Its COPYING is the GNU GPL version 2; its
+files say they are "released for academic interest and personal use only" (the
+originals are Intel's).

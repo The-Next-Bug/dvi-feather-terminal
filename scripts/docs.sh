@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the user guide (docs/guide, bd 1ay) as a static HTML site:
-# build/docs/html/index.html. scripts/package.sh puts it in the release ZIP.
+# build/docs/html/index.html. scripts/package.sh makes the release's dvi-guide ZIP of it.
 #
 # Steps: build docgen and the machine harness with the host tests' build
 # (test/CMakeLists.txt) and run them (screenshots from the firmware's own

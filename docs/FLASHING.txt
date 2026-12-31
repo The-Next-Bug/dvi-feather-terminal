@@ -1,8 +1,9 @@
 Flashing the DVI terminal firmware
 ==================================
 
-The user guide is in guide/ in this ZIP: open guide/index.html in a web
-browser. It covers everything below in more detail.
+The user guide covers everything below in more detail: it is
+dvi-guide-<version>.zip of the same release (open its index.html in a web
+browser), and online at https://the-next-bug.github.io/dvi-feather-terminal/.
 
 Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
 (the firmware), dvi_terminal.bin and build-info.txt:
@@ -74,9 +75,9 @@ THIRD-PARTY.md lists the open-source components and data built into the
 firmware (pico-sdk, TinyUSB, z80pack, FatFs, Terminus Font, the CP/M disk
 images) and their licenses; the license texts are in licenses/.
 
-source/ is the source of this release, with the submodules it was built
-with. One of them, source/lib/c-ports, is used by the build only and is not
-in the firmware: Mark Ogden's C ports of Intel's PL/M-80 tools, from
-https://github.com/ogdenpm/c-ports. Its COPYING is the GNU GPL version 2;
-its files say they are "released for academic interest and personal use
-only" (the originals are Intel's).
+The rest of the release, all at the same version, from
+https://github.com/The-Next-Bug/dvi-feather-terminal/releases:
+
+  dvi-guide-<version>.zip    the user guide
+  dvi-modem-<version>.zip    the WiFi modem's firmware, for a board that has one
+  dvi-source-<version>.zip   the source of every firmware, to build or change them
