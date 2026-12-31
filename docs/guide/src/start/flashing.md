@@ -2,30 +2,33 @@
 
 ## The release ZIP
 
-Each release (`dvi-terminal-<version>.zip`) holds:
+A [release](https://github.com/The-Next-Bug/dvi-feather-terminal/releases) is a
+few ZIPs of the same version. To use a machine you need its own only:
+
+| ZIP | What it is |
+|---|---|
+| `dvi-terminal-<version>.zip` | the terminal and [CP/M machine](../cpm/overview.md) |
+| `dvi-trs80-<version>.zip` | the [TRS-80 Model 4](../trs80/overview.md) |
+| `dvi-letni-pc-<version>.zip` | [letni-pc](../pc/overview.md), a PC, for the boards with PSRAM |
+| `dvi-mac-<version>.zip` | a [Macintosh LC](../mac/overview.md) for the same boards, without Apple's ROM, which you provide |
+| `dvi-modem-<version>.zip` | the [WiFi modem](../platform/wifi-modem.md#the-zimodem-build)'s firmware, for a board that has one: `esp12f/` and `xhc3f/`, by module |
+| `dvi-guide-<version>.zip` | this guide, to read offline (`index.html`) |
+| `dvi-source-<version>.zip` | the source of all of them, to [build](../hacking/building.md) or change them |
+
+Each firmware's ZIP holds:
 
 | File | What it is |
 |---|---|
 | `<target>/FIRMWARE.UF2` | the firmware for one board (see [Boards](boards.md)), for BOOTSEL and, under this name, the [firmware update](../platform/firmware-update.md) |
-| `<target>/dvi_terminal.bin` | the same as a raw binary, for other flashing tools |
+| `<target>/dvi_terminal.bin` (`trs80.bin`, `letni-pc.bin`, `mac.bin`) | the same as a raw binary, for other flashing tools |
 | `<target>/build-info.txt` | how it was built: versions, options |
-| `guide/` | this guide (`guide/index.html`) |
-| `modem/` | the [WiFi modem](../platform/wifi-modem.md#the-zimodem-build)'s firmware (`modem/xhc3f/` the XH-C3F's), with `README.txt`, its sources and licenses |
-| `FLASHING.txt` | these steps in short |
+| `FLASHING.txt` (the others: `README.txt`) | these steps in short |
 | `CHANGES.md` | what changed since the previous release |
 | `LICENSE`, `THIRD-PARTY.md`, `licenses/` | the licenses |
 | `SHA256SUMS` | checksums of the files |
-| the source | the source of the built commit |
 
-The same release has `dvi-trs80-<version>.zip`, the
-[TRS-80 Model 4](../trs80/overview.md): a firmware of its own, its
-`<target>/FIRMWARE.UF2` flashed in the same ways, with `README.txt`, its
-licenses and checksums; its guide and source are the terminal's. So has it
-`dvi-letni-pc-<version>.zip`, [letni-pc](../pc/overview.md), a PC for the
-boards with PSRAM, and `dvi-mac-<version>.zip`, a
-[Macintosh LC](../mac/overview.md) for the same boards (without Apple's ROM,
-which you provide). The guide
-alone is `dvi-terminal-<version>-guide.zip`.
+Up to v0.25.0 the guide, the modem's firmware (`modem/`) and the source were in
+the terminal's ZIP.
 
 ## Flashing over USB (BOOTSEL)
 

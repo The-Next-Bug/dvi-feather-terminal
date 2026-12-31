@@ -15,7 +15,7 @@ scripts/build.sh              # TARGET=<boards/NAME.h> (default pico2-dvi-sock) 
 scripts/harness.sh SCRIPT     # a machine in the shell run by a script (test/harness), its pictures as PNG
 scripts/lint.sh               # clang-tidy over build/test and build/$TARGET (build both first)
 scripts/docs.sh               # the user guide (mdBook) -> build/docs/html
-scripts/package.sh            # every built target -> dist/dvi-terminal-<describe>.zip, dvi-trs80-, dvi-letni-pc-, dvi-mac- (needs docs.sh)
+scripts/package.sh            # every built target -> dist/dvi-{terminal,trs80,letni-pc,mac,modem,guide,source}-<describe>.zip (needs docs.sh)
 scripts/all.sh                # everything CI does: disks, tests, every board, lint, docs, package
 scripts/disks.sh              # only the built-in CP/M disk images -> build/disks/generated
 scripts/build-zimodem.sh      # the WiFi modem's firmware (MODULE=xhc3f for the ESP32-C3 module)

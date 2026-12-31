@@ -15,7 +15,8 @@
 # commit, the image's own source) and the ESP8266 core's release archive
 # (its source, LGPL-2.1, linked into the image; arduino-cli's download,
 # else fetched again, checked against the package index's SHA-256).
-# scripts/package.sh puts them in the release ZIP's modem/ folder.
+# scripts/package.sh makes the release's dvi-modem ZIP of them, the sources
+# into dvi-source.
 #
 # The version Zimodem reports (ATI4) is 4.0.3-<BUILD_ID>; BUILD_ID defaults
 # to the submodule commit's time (UTC, YYYYMMDDHHMMSS), so the same commit

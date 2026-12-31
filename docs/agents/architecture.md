@@ -44,10 +44,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   `apps/mac/` (a Macintosh LC in the shell, bd isx.4: `maclc.c` portable,
   in the harness; `main.c`, with letni-pc's `stage.c`; packaged on its own, bd isx.10),
   `apps/hstx_test/`. package.sh
-  packages the terminal (with the guide and the source) and, in a ZIP of
-  its own each (binaries, licenses, `docs/TRS80.txt`, `docs/LETNI-PC.txt`, `docs/MAC.txt`), the
-  TRS-80, letni-pc (`apps/letni-pc/`) and the Macintosh (`apps/mac/`; both PSRAM
-  boards).
+  packages, in a ZIP of its own each (binaries, licenses, `docs/FLASHING.txt`,
+  `docs/TRS80.txt`, `docs/LETNI-PC.txt`, `docs/MAC.txt`), the terminal, the TRS-80, letni-pc (`apps/letni-pc/`) and the Macintosh (`apps/mac/`; both PSRAM
+  boards); and `dvi-modem`, `dvi-guide` and `dvi-source` (user, 2026-12-31).
 - FatFs is the `fatfs` target (`lib/fatfs.cmake`, R0.16 with its patches 1 and 2, vendored; its
   `ffconf.h` has CRLF line endings: edit it byte-wise). Host tests use
   `test/diskio_ram.c` for volumes 0 (SD) and 1 (USB stick).
@@ -56,7 +55,7 @@ and `hacking/source-map.md` first; this section is what they leave out.
 - `lib/`: pico-sdk, tinyusb (pinned upstream master 719252a00, newer than
   the SDK's: our RP2350 host fixes went in as #4458), zimodem (the user's
   fork, branch frankless-build), c-ports and trs80-diagnosticrom (GPL-2.0)
-  are submodules, in the release's source/ at their commits (user,
+  are submodules, in the release's `dvi-source` at their commits (user,
   2026-12-19); z80pack (MIT,
   `UPSTREAM.md` lists our local changes), dri-cpm, intel80tools, f83,
   wordstar, misosys, lsdos-src (LS-DOS 6.3.1's source, built by tools/lsdos.py), trs80-roms,

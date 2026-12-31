@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Everything CI does, locally, from one call (bd i6g): the CP/M disk images
 # made fresh, the host tests, every board's firmware, lint, the user guide
-# and the release ZIP, in that order, stopping at the first failure.
+# and the release ZIPs, in that order, stopping at the first failure.
 #
 # The disk images are always remade first (scripts/disks.sh: a CMake build,
 # so quick when nothing changed) and handed to the tests and every board as
@@ -78,7 +78,7 @@ step "user guide"
 scripts/docs.sh
 
 if [[ "${NO_PACKAGE:-}" != 1 ]]; then
-  step "release ZIP"
+  step "release ZIPs"
   if [[ "${ZIMODEM:-}" == 1 ]]; then
     TARGETS="$TARGETS" REQUIRE_ZIMODEM=1 scripts/package.sh
   else
@@ -86,4 +86,4 @@ if [[ "${NO_PACKAGE:-}" != 1 ]]; then
   fi
 fi
 
-step "done: disks, tests, ${TARGETS% }, lint, guide$([[ "${NO_PACKAGE:-}" == 1 ]] || echo ", ZIP")"
+step "done: disks, tests, ${TARGETS% }, lint, guide$([[ "${NO_PACKAGE:-}" == 1 ]] || echo ", ZIPs")"

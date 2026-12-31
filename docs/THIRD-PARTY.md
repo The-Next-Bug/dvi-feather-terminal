@@ -65,7 +65,7 @@ TinyUSB, FatFs, the Terminus font and the AY-3-8910 (set-up's chime) above it ho
 | [moo](https://github.com/dbalsom/moo)'s C reader (Daniel Balsom) | Reading the SingleStepTests in the host tests (`lib/moo/mooreader.h`; not in the firmware) | MIT | `lib/moo/LICENSE` |
 | [SingleStepTests](https://github.com/SingleStepTests) 8086, 80286 and 80386 (Daniel Balsom) | A subset of their tests, cut down, for `test_sst` (`test/sst/data`; not in the firmware); the whole suites are cloned into `lib/sst` by `scripts/setup-toolchain.sh sst`, not in the repository | MIT; the 386's data public domain | `test/sst/data/LICENSE-*` |
 | [test386.asm](https://github.com/barotto/test386.asm) (Marco Bortolin, Jeff Parsons) | A ROM that checks a 386's protected mode, assembled and run by `test_test386` (`lib/test386`, a submodule; not in the firmware) | GPL-3.0 | `lib/test386/COPYING` |
-| [SeaBIOS](https://www.seabios.org/) 1.17.0 (Kevin O'Connor and others) | The machine's BIOS and VGA BIOS, as ROM files set-up installs on the card (`lib/seabios`, a submodule, with our patches, below) | LGPL-3.0 | `licenses/SeaBIOS-LGPL-3.0.txt`, `SeaBIOS-GPL-3.0.txt`; the source is `source/lib/seabios` in the terminal's ZIP |
+| [SeaBIOS](https://www.seabios.org/) 1.17.0 (Kevin O'Connor and others) | The machine's BIOS and VGA BIOS, as ROM files set-up installs on the card (`lib/seabios`, a submodule, with our patches, below) | LGPL-3.0 | `licenses/SeaBIOS-LGPL-3.0.txt`, `SeaBIOS-GPL-3.0.txt`; the source is `source/lib/seabios` in the release's `dvi-source-<version>.zip` |
 | TinyEMU and QEMU's PC devices (Fabrice Bellard), as Tiny386 has them | The interrupt controllers, timer, keyboard controller, IDE disks and VGA (`lib/tiny386/i8259.c`, `i8254.c`, `i8042.c`, `ide.c`, `vga.c`) | MIT | `licenses/Bellard-MIT.txt` |
 | [emu8950](https://github.com/digital-sound-antiques/emu8950) (Mitsutaka Okazaki) | A reference for the AdLib's FM chip, which is our own code (`src/sound/opl2.c`) | MIT | `licenses/emu8950-MIT.txt` |
 | QEMU's DMA controller (Vassili Karpov), as Tiny386 has it | The PC's two DMA controllers (`lib/tiny386/i8257.c`) | MIT | `licenses/QEMU-DMA-MIT.txt` |
@@ -93,12 +93,12 @@ The built-in disk `DOSTEST` (`test/dostests`) has four files of it, FreeDOS's
 kernel 2043 (with no wait for F5 and F8: one byte of its settings, as its SYS
 CONFIG sets it), the kernel's SYS, FreeCom 0.86a and FORMAT 0.92a (Brian E.
 Reifsnyder), all GPL-2.0 (`licenses/GPL-2.0.txt`). FreeDOS's packages of them,
-with their source, are in letni-pc's ZIP as `source/FreeDOS-KERNEL.zip`,
-`source/FreeDOS-FREECOM.zip` and `source/FreeDOS-FORMAT.zip`, and in the
-LiteUSB zip. The disk's EDIT is FreeDOS Edit 0.7d (Shaun Raven, Joe Cosentino,
+with their source, are in the release's `dvi-source-<version>.zip` as
+`freedos/FreeDOS-KERNEL.zip`, `freedos/FreeDOS-FREECOM.zip` and
+`freedos/FreeDOS-FORMAT.zip`, and in the LiteUSB zip. The disk's EDIT is FreeDOS Edit 0.7d (Shaun Raven, Joe Cosentino,
 Eric Auer and others, from Dr. Dobb's Journal's D-Flat), GPL-2.0, from
-FreeDOS's archive: `assets/pc/edit07d.zip`, program and source, in letni-pc's
-ZIP as `source/FreeDOS-EDIT-0.7d.zip`. The disk also has
+FreeDOS's archive: `assets/pc/edit07d.zip`, program and source, in
+`dvi-source` as `freedos/FreeDOS-EDIT-0.7d.zip`. The disk also has
 [VGATEST](https://github.com/barotto/VGATEST) 1.5 (Marco Bortolin; parts by
 Robert C. Pendleton, public domain), GPL-3.0-or-later: `lib/vgatest` has its
 source, its license (`COPYING`) and the author's 16-bit program; the disk
@@ -206,7 +206,7 @@ The TRS-80's (`apps/trs80`), made from
   test by Dave Giller KI3V, Frank IZ8DWF and Adrian Black, under GPL-2.0
   (`licenses/GPL-2.0.txt`). It is a submodule of
   https://github.com/misterblack1/trs80-diagnosticrom; its complete source
-  is also in `source/lib/trs80-diagnosticrom` of the terminal's ZIP of the
+  is also in `source/lib/trs80-diagnosticrom` of `dvi-source-<version>.zip` of the
   same release (`src/trs80/roms/DIAG4P.md` has the details). Not M.A.D. Software's XDROM
   Diagnostic, a different ROM by different authors.
 
@@ -239,7 +239,7 @@ Used on the build host only; nothing of them is in the firmware.
 - PL/M-80 toolchain (bd y6u.6): Mark Ogden's C ports of Intel's ISIS-II
   PL/M-80, ASM80, LINK, LOCATE, OBJHEX and LIB
   ([c-ports](https://github.com/ogdenpm/c-ports), the submodule
-  `lib/c-ports`, in the release's `source/` too). Its COPYING is GPL-2.0;
+  `lib/c-ports`, in `dvi-source-<version>.zip` too). Its COPYING is GPL-2.0;
   its files say they are "released for academic interest and personal
   use only" (the originals are Intel's).
 - PL/M-80's run-time library: Ogden's reconstructed source of Intel's
@@ -251,7 +251,7 @@ Used on the build host only; nothing of them is in the firmware.
 
 ## WiFi modem firmware
 
-`modem/zimodem.bin` in the terminal's release ZIP is a separate program: the firmware
+`esp12f/zimodem.bin` in the release's `dvi-modem-<version>.zip` is a separate program: the firmware
 for the ESP8266 WiFi modem a board can have on its serial port, not part of
 the terminal's firmware. It is our build of Zimodem (`lib/zimodem`), made
 by `scripts/build-zimodem.sh` with the ESP8266 Arduino core:
@@ -259,21 +259,21 @@ by `scripts/build-zimodem.sh` with the ESP8266 Arduino core:
 - our fork: https://github.com/arlaneenalra/Zimodem/tree/frankless-build
 - the original: https://github.com/bozimmerman/Zimodem
 
-Its license texts are in `modem/licenses/` (`scripts/build-zimodem.sh`
+Its license texts are in `esp12f/licenses/` (`scripts/build-zimodem.sh`
 copies them from the sources and the toolchain the build used), its
-sources in `modem/sources/`: Zimodem's at the commit built
+sources in `dvi-source-<version>.zip`, `modem/esp12f/`: Zimodem's at the commit built
 (`zimodem-<commit>.zip`) and the ESP8266 core's release archive
 (`esp8266-2.7.4.zip`).
 
 | Component | Used for | License | Text |
 |---|---|---|---|
-| [Zimodem](https://github.com/bozimmerman/Zimodem) (Bo Zimmerman), [our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) with the Frankless changes | The modem: Hayes commands, WiFi, telnet, printing | Apache-2.0, with its NOTICE | `modem/licenses/Zimodem-Apache-2.0.txt`, `Zimodem-NOTICE.txt` |
-| [ESP8266 core for Arduino](https://github.com/esp8266/Arduino) 2.7.4, with its ESP8266WiFi library | Runtime, WiFi and network API | LGPL-2.1 | `modem/licenses/esp8266-arduino-LGPL-2.1.txt` |
-| Espressif ESP8266 NONOS SDK (in the core) | WiFi driver, system libraries | Espressif MIT License (ESP8266 only) | `modem/licenses/Espressif-MIT.txt` |
-| [lwIP](https://savannah.nongnu.org/projects/lwip/) 2 (in the core) | TCP/IP stack | BSD-3-Clause | `modem/licenses/lwIP-BSD-3-Clause.txt` |
-| umm_malloc (Ralph Hempel, in the core) | Heap | MIT | `modem/licenses/umm_malloc-MIT.txt` |
-| SPIFFS (Peter Andersson, in the core) | File system for Zimodem's settings | MIT | `modem/licenses/SPIFFS-MIT.txt` |
-| eboot (Ivan Grokhotkov, in the core) | Boot loader at the start of the image | BSD-3-Clause | `modem/licenses/eboot-BSD-3-Clause.txt` |
+| [Zimodem](https://github.com/bozimmerman/Zimodem) (Bo Zimmerman), [our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) with the Frankless changes | The modem: Hayes commands, WiFi, telnet, printing | Apache-2.0, with its NOTICE | `esp12f/licenses/Zimodem-Apache-2.0.txt`, `Zimodem-NOTICE.txt` |
+| [ESP8266 core for Arduino](https://github.com/esp8266/Arduino) 2.7.4, with its ESP8266WiFi library | Runtime, WiFi and network API | LGPL-2.1 | `esp12f/licenses/esp8266-arduino-LGPL-2.1.txt` |
+| Espressif ESP8266 NONOS SDK (in the core) | WiFi driver, system libraries | Espressif MIT License (ESP8266 only) | `esp12f/licenses/Espressif-MIT.txt` |
+| [lwIP](https://savannah.nongnu.org/projects/lwip/) 2 (in the core) | TCP/IP stack | BSD-3-Clause | `esp12f/licenses/lwIP-BSD-3-Clause.txt` |
+| umm_malloc (Ralph Hempel, in the core) | Heap | MIT | `esp12f/licenses/umm_malloc-MIT.txt` |
+| SPIFFS (Peter Andersson, in the core) | File system for Zimodem's settings | MIT | `esp12f/licenses/SPIFFS-MIT.txt` |
+| eboot (Ivan Grokhotkov, in the core) | Boot loader at the start of the image | BSD-3-Clause | `esp12f/licenses/eboot-BSD-3-Clause.txt` |
 | newlib, libgcc, libstdc++ (the core's Xtensa GCC toolchain) | C and C++ libraries, compiler runtime | newlib: BSD-style licenses; libgcc, libstdc++: GPL-3.0 with the GCC Runtime Library Exception | in the toolchain's sources |
 
 Zimodem's ZMODEM (from Synchronet), HostCM (Robert Ferguson's) and SSH
@@ -282,7 +282,7 @@ this image.
 
 The ESP8266 core is under the LGPL-2.1 and linked statically into the
 image. Its complete source at the version used is in
-`modem/sources/esp8266-2.7.4.zip`, the core's 2.7.4 release
+`modem/esp12f/esp8266-2.7.4.zip` of `dvi-source`, the core's 2.7.4 release
 (https://github.com/esp8266/Arduino/releases/tag/2.7.4, the archive
 arduino-cli installs, pinned by `lib/zimodem/toolchain.env`); with
 Zimodem's source, also there, and `scripts/build-zimodem.sh` the image can
@@ -290,15 +290,15 @@ be rebuilt and relinked, with a changed core if wanted.
 
 ### WiFi modem firmware: XH-C3F
 
-`modem/xhc3f/zimodem-xhc3f.bin` is the same Zimodem fork built for the
+`xhc3f/zimodem-xhc3f.bin` in `dvi-modem` is the same Zimodem fork built for the
 Sparkleiot XH-C3F, an ESP32-C3 module (`MODULE=xhc3f
 scripts/build-zimodem.sh`), with the ESP32 Arduino core 2.0.17 and the
 ESP-IDF 4.4.7 it is built on. Its license texts are in
-`modem/xhc3f/licenses/`: copied from Zimodem and the core's headers, and
+`xhc3f/licenses/`: copied from Zimodem and the core's headers, and
 fetched by the build, at fixed SHA-256s, where the core does not carry
 them (ESP-IDF's LICENSE and COPYRIGHT.rst, wpa_supplicant's, newlib's,
 SPIFFS's, the core's own LGPL-2.1 text). Its sources are in
-`modem/xhc3f/sources/`.
+`dvi-source`, `modem/xhc3f/`.
 
 | Component | Used for | License | Text |
 |---|---|---|---|
@@ -317,7 +317,7 @@ SPIFFS's, the core's own LGPL-2.1 text). Its sources are in
 
 The ESP32 core is under the LGPL-2.1 and linked statically into the image.
 Its source at the version used is in
-`modem/xhc3f/sources/arduino-esp32-2.0.17-lgpl.zip`: the core's 2.0.17
+`modem/xhc3f/arduino-esp32-2.0.17-lgpl.zip` of `dvi-source`: the core's 2.0.17
 release archive (https://github.com/espressif/arduino-esp32/releases/tag/2.0.17,
 the one arduino-cli installs, pinned by `lib/zimodem/toolchain.env`; its
 SHA-256 is in `build-info.txt`) without `tools/sdk/`, the four chips'

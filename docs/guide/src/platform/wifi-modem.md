@@ -84,10 +84,10 @@ hardware RTS/CTS on GPIO13/15 for J8, DCD on GPIO14 and DTR on GPIO12 for
 J1, as wired above. The build fixes those pins: whatever the module saved
 before is ignored, and `ATS47`, `ATS49`, `ATS51`, `ATS55` refuse other pins,
 so a module flashed with it is wired right without any setting. The
-terminal's release ZIP has it in `modem/`: `zimodem.bin`, its `build-info.txt` (the
-version `ATI4` reports), its sources and its
+release has it as `dvi-modem-<version>.zip`, `esp12f/`: `zimodem.bin`, its
+`build-info.txt` (the version `ATI4` reports) and its
 [licenses](../hacking/licenses.md#the-wifi-modems-firmware);
-`modem/README.txt` tells how to flash it with esptool. Zimodem's other
+its `README.txt` tells how to flash it with esptool. Zimodem's other
 settings (its rate, echo, the DCD and DTR levels, the network) are the
 terminal's to set: do not set those by hand, the next start sets them back.
 
@@ -141,20 +141,20 @@ Zimodem of 2026-12-30 or later.
 ### The XH-C3F (ESP32-C3)
 
 The frankless-wifi carrier also takes a Sparkleiot XH-C3F, an ESP32-C3 in
-the ESP-12F's footprint, and the terminal's release ZIP has a Zimodem build for it in
-`modem/xhc3f/` (`ZIMODEM.ZMI` for the terminal, `zimodem-xhc3f.bin` for
-esptool, its `build-info.txt`, sources and licenses). Its pins are on the
+the ESP-12F's footprint, and `dvi-modem-<version>.zip` has a Zimodem build for it in
+`xhc3f/` (`ZIMODEM.ZMI` for the terminal, `zimodem-xhc3f.bin` for
+esptool, its `build-info.txt` and licenses). Its pins are on the
 same pads under the C3's names: CTS IO5, RTS IO10, DCD IO3, DTR IO4, boot
 loader IO9 (IO8 must be pulled up), RST on EN; fixed by the build in the
 same way. The terminal writes it as it writes the ESP-12F's
-([Updating the module's firmware](../terminal/wifi-modem.md#updating-the-modules-firmware)): copy `modem/xhc3f/ZIMODEM.ZMI`
+([Updating the module's firmware](../terminal/wifi-modem.md#updating-the-modules-firmware)): copy `xhc3f/ZIMODEM.ZMI`
 to the card or a stick. Which module is fitted is found when it is
 flashed, so a board header names both (`BOARD_MODEM_ESP8266` and
 `BOARD_MODEM_ESP32C3`, each with its module's name and flash) and the
 file for the other one is refused before anything is erased. By hand,
 `zimodem-xhc3f.bin` goes at address 0 with esptool, through the C3's own
 USB (pads 19/20, not wired on the carrier) or a USB-serial adapter on
-RXD0/TXD0 (`modem/README.txt`). Its boot loader talks at 115200, so the
+RXD0/TXD0 (the ZIP's `README.txt`). Its boot loader talks at 115200, so the
 start-up's first step (the ESP8266's boot text at 74880) reads nothing
 useful from it and the panel's ROM line stays empty; the rest of the
 start-up is the same.

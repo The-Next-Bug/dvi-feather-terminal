@@ -22,11 +22,12 @@ class Site(unittest.TestCase):
         self.out = os.path.join(self.tmp.name, "site")
         os.makedirs(self.releases)
 
-    def release(self, tag, *pages):
+    def release(self, tag, *pages, name="dvi-guide-{}"):
+        name = name.format(tag)
         os.makedirs(os.path.join(self.releases, tag))
-        with zipfile.ZipFile(os.path.join(self.releases, tag, f"dvi-terminal-{tag}-guide.zip"), "w") as z:
+        with zipfile.ZipFile(os.path.join(self.releases, tag, name + ".zip"), "w") as z:
             for page in pages:
-                z.writestr(f"dvi-terminal-{tag}-guide/{page}", f"{tag} {page}")
+                z.writestr(f"{name}/{page}", f"{tag} {page}")
 
     def dev(self, *pages):
         path = os.path.join(self.tmp.name, "dev")
@@ -43,7 +44,8 @@ class Site(unittest.TestCase):
             return f.read()
 
     def test_versions(self):
-        self.release("v0.22.0", "index.html", "a/old.html", "a/kept.html", "404.html")
+        self.release("v0.22.0", "index.html", "a/old.html", "a/kept.html", "404.html",
+                     name="dvi-terminal-{}-guide")  # its name up to v0.25.0
         self.release("v0.100.0", "index.html", "a/kept.html", "a/new.html", "api/index.html")
         self.release("v0.23.0", "index.html")
         self.release("v0.101.0-rc1", "index.html")  # a pre-release: not there

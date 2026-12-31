@@ -33,8 +33,8 @@ wiring), `lib/zimodem` (the Zimodem build for it).*
 The terminal writes the module's firmware itself, through the chip's own
 boot loader over the serial port, so a module [wired as the board has it](../platform/wifi-modem.md#wiring-an-esp-12f-by-hand) never needs a
 USB-serial adapter (a fresh one, still on Espressif's AT firmware or the
-vendor's, included). Copy the terminal's release ZIP's `modem/ZIMODEM.ZMI` (the
-ESP-12F's) or `modem/xhc3f/ZIMODEM.ZMI` (the XH-C3F's) to the root of the
+vendor's, included). Copy `esp12f/ZIMODEM.ZMI` (the ESP-12F's) or
+`xhc3f/ZIMODEM.ZMI` (the XH-C3F's) from the release's `dvi-modem-<version>.zip` to the root of the
 SD card or a USB stick, open set-up's Line tab, Return on
 [WiFi network](../platform/setup.md#the-wifi-network), and press **Return**
 on **Update its firmware**:

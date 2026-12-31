@@ -1,17 +1,24 @@
 The WiFi modem's firmware (Zimodem)
 ===================================
 
-This folder holds the firmware for the WiFi modem a board can have on its
-serial port (the Frankless's ESP-12F, by hand or on the frankless-wifi
-carrier; see "WiFi modem" in the user guide,
-guide/terminal/wifi-modem.html). It is our build of Zimodem with the pins
+The firmware for the WiFi modem a board can have on its serial port, whichever
+of the release's firmwares the board runs. A folder for each module:
+
+  esp12f/   the ESP-12F (ESP8266), the Frankless's, by hand or on the
+            frankless-wifi carrier
+  xhc3f/    the Sparkleiot XH-C3F (ESP32-C3), below
+
+See "WiFi modem" in the user guide (dvi-guide-<version>.zip of the same
+release, terminal/wifi-modem.html). It is our build of Zimodem with the pins
 the terminal's WiFi modem mode uses fixed in it: hardware RTS/CTS on
 GPIO13/GPIO15, DCD on GPIO14, DTR on GPIO12 (an older module with DCD
-wired to GPIO4 needs that wire moved). xhc3f/ has the same for the
-Sparkleiot XH-C3F (ESP32-C3), below.
+wired to GPIO4 needs that wire moved).
 
   our fork             https://github.com/arlaneenalra/Zimodem/tree/frankless-build
   the original         https://github.com/bozimmerman/Zimodem
+
+The ESP-12F (esp12f/)
+---------------------
 
   zimodem.bin          the image, for a 4 MB ESP8266 module (ESP-12F),
                        written at address 0x0
@@ -19,14 +26,10 @@ Sparkleiot XH-C3F (ESP32-C3), below.
                        from (with the module and version it is for)
   build-info.txt       its version (ATI4 reports firmware_version), the
                        Zimodem commit, the toolchain, the image's SHA-256
-  sources/             the source it was built from: zimodem-<commit>.zip
-                       (Zimodem at the commit built) and esp8266-2.7.4.zip
-                       (the ESP8266 core for Arduino, LGPL-2.1, linked into
-                       the image; https://github.com/esp8266/Arduino)
   licenses/            the license texts of the code in the image (see
                        THIRD-PARTY.md, "WiFi modem firmware")
 
-The terminal flashes it itself: copy ZIMODEM.ZMI to the root of the SD
+The board flashes it itself: copy ZIMODEM.ZMI to the root of the SD
 card or a USB stick, then in set-up (F12) on the Line tab open WiFi
 network and choose Update its firmware; it checks the file and asks before
 it writes (the guide's "Updating the module's firmware").
@@ -58,8 +61,6 @@ write it, but no XH-C3F has run it yet.
                        loader, partition table and Zimodem in one, written
                        at address 0x0; CTS IO5, RTS IO10, DCD IO3, DTR IO4
   build-info.txt       its version, commit, toolchain and SHA-256
-  sources/             zimodem-<commit>.zip and arduino-esp32-2.0.17-lgpl.zip
-                       (the ESP32 core for Arduino's LGPL part)
   licenses/            the license texts of the code in the image (see
                        THIRD-PARTY.md, "WiFi modem firmware: XH-C3F")
 
@@ -78,3 +79,12 @@ frankless-wifi carrier) or a USB-serial adapter on its RXD0/TXD0/GND:
 3. Release IO9 and reset the module. Its boot loader talks at 115200, not
    74880 as the ESP8266's does; the rest of the terminal's start-up is the
    same.
+
+The source
+----------
+
+dvi-source-<version>.zip of the same release has what both were built from, in
+modem/esp12f/ and modem/xhc3f/ (the files build-info.txt names as sources/):
+Zimodem at the commit built, and the Arduino core linked into the image
+(LGPL-2.1; https://github.com/esp8266/Arduino and
+https://github.com/espressif/arduino-esp32).

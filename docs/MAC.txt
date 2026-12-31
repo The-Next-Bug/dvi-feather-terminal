@@ -17,12 +17,10 @@ machine) until that is flashed back. They share the board's settings (display,
 clock, sound, the serial line) and each keeps its own beside them.
 
 The user guide's part "The Macintosh LC" has all of this in more detail. The
-guide is in the terminal's ZIP of the same release
-(dvi-terminal-<version>.zip, guide/index.html), on its own as
-dvi-terminal-<version>-guide.zip, and online at
-https://the-next-bug.github.io/dvi-feather-terminal/ (a pre-release's only in
-the ZIPs). The terminal's ZIP also holds the source of every program, this one
-included.
+guide is dvi-guide-<version>.zip of the same release (open its index.html), and
+online at https://the-next-bug.github.io/dvi-feather-terminal/ (a
+pre-release's only as the ZIP). The source of every program of the release, this
+one included, is dvi-source-<version>.zip.
 
 Files: a folder for each supported board, <target>/, holding FIRMWARE.UF2
 (the firmware), mac.bin and build-info.txt:
@@ -64,8 +62,8 @@ port, as from a powered OTG adapter.
    or change a hard disk.
 
 5. On the Frankless, TCP/IP (MacTCP and MacPPP) and AppleTalk need a recent
-   Zimodem on the WiFi modem. It is in the terminal's ZIP, modem/, not in this
-   one; the guide's "Networking" has the steps.
+   Zimodem on the WiFi modem: dvi-modem-<version>.zip of the same release; the
+   guide's "Networking" has the steps.
 
 Back to the terminal: copy the terminal's <target>/FIRMWARE.UF2 (from
 dvi-terminal-<version>.zip) to the card or a stick, and choose Update the
