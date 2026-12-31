@@ -14,7 +14,7 @@ the terminal's WiFi modem mode uses fixed in it: hardware RTS/CTS on
 GPIO13/GPIO15, DCD on GPIO14, DTR on GPIO12 (an older module with DCD
 wired to GPIO4 needs that wire moved).
 
-  our fork             https://github.com/arlaneenalra/Zimodem/tree/frankless-build
+  our fork             https://github.com/arlaneenalra/Zimodem/tree/dvi-feather-terminal-main
   the original         https://github.com/bozimmerman/Zimodem
 
 The ESP-12F (esp12f/)

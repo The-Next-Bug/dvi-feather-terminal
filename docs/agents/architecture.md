@@ -54,7 +54,9 @@ and `hacking/source-map.md` first; this section is what they leave out.
   every other access must end it first (`stream_end`; `test_sdcard`).
 - `lib/`: pico-sdk, tinyusb (pinned upstream master 719252a00, newer than
   the SDK's: our RP2350 host fixes went in as #4458), zimodem (the user's
-  fork, branch frankless-build), c-ports and trs80-diagnosticrom (GPL-2.0)
+  fork; all work goes into its branch dvi-feather-terminal-main, which the submodule
+  follows; `upstream-*` there are patches to offer upstream, `docs/upstream/`: user,
+  2026-12-31), c-ports and trs80-diagnosticrom (GPL-2.0)
   are submodules, in the release's `dvi-source` at their commits (user,
   2026-12-19); z80pack (MIT,
   `UPSTREAM.md` lists our local changes), dri-cpm, intel80tools, f83,

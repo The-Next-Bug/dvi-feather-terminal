@@ -62,7 +62,7 @@ code is in `scripts/lib/output.sh`.
 ## scripts/build-zimodem.sh
 
 Builds the [WiFi modem](../terminal/wifi-modem.md)'s firmware from
-`lib/zimodem` (our Zimodem fork, branch `frankless-build`) with its own
+`lib/zimodem` (our Zimodem fork, branch `dvi-feather-terminal-main`) with its own
 `scripts/build.sh` and the pinned arduino-cli and ESP8266 core
 (`lib/zimodem/toolchain.env`), into `build/zimodem/`: `zimodem.bin` (an
 ESP-12F's image, written at 0x0), `ZIMODEM.ZMI` (the same in the

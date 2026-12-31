@@ -66,7 +66,7 @@ and wish to see removed, please reach out to us to get it removed:
 
 The release's `dvi-modem-<version>.zip` is a program of its own, the
 [WiFi modem](../terminal/wifi-modem.md)'s firmware: our build of Zimodem
-(`lib/zimodem`, `scripts/build-zimodem.sh`; [our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) of
+(`lib/zimodem`, `scripts/build-zimodem.sh`; [our fork](https://github.com/arlaneenalra/Zimodem/tree/dvi-feather-terminal-main) of
 [the original](https://github.com/bozimmerman/Zimodem)). It has its own licenses, in `esp12f/licenses/`,
 and its sources in `dvi-source-<version>.zip`, `modem/esp12f/`: Zimodem's at the commit built and
 the ESP8266 core's release archive, the LGPL part's complete source:
