@@ -37,7 +37,18 @@ vendor's, included). Copy `esp12f/ZIMODEM.ZMI` (the ESP-12F's) or
 `xhc3f/ZIMODEM.ZMI` (the XH-C3F's) from the release's `dvi-modem-<version>.zip` to the root of the
 SD card or a USB stick, open set-up's Line tab, Return on
 [WiFi network](../platform/setup.md#the-wifi-network), and press **Return**
-on **Update its firmware**:
+on **Update its firmware**.
+
+**The first time, wait before that.** A module that has no Zimodem yet does not
+answer, and the update has to wait until the start-up has given up: it
+listens, tries every rate, resets the module and does it all once more, about
+80 seconds in all. Until then set-up says `The modem is busy`. Go on
+once the page's **Modem** row says `no answer`: that is what a new module should
+say, not a fault. (With the vendor's firmware it may say something else sooner;
+any state but a step of the start-up will do.) The line's **Mode** must be the
+WiFi modem's and saved, or the start-up does not run at all.
+
+Then:
 
 1. The terminal looks for `ZIMODEM.ZMI` on the card, then the stick, and
    checks all of it before anything is erased: the
@@ -54,7 +65,10 @@ on **Update its firmware**:
    nothing erased. Then the image's parts are erased and written 1 KB at a
    time, each block checked by the loader; the C3's loader is first moved
    to 460800 baud, and reads each part back for an MD5 check. The page
-   and the status line show the progress; about a minute for the
+   shows the progress: a bar, and the step on its Modem row (`firmware: erasing`,
+   `firmware: writing`). So does the status line (`WiFi modem: writing 42%`),
+   but for a machine that has not started yet. The bar stays at 0% while the
+   flash is erased. It takes about a minute for the
    ESP-12F's 400 KB, a little longer for the C3's 1.1 MB. Keys do nothing
    meanwhile: do not switch off.
 3. The module is reset into the new firmware and the usual

@@ -265,7 +265,12 @@ bool wifimodem_fixed(void) {
 }
 
 const char *wifimodem_step(void) {
-	return modem_step_name(&modem);
+	static char text[48];
+	if (!flashing) {
+		return modem_step_name(&modem);
+	}
+	snprintf(text, sizeof text, "firmware: %s", espflash_step_name(&flash));
+	return text;
 }
 
 // ---- the module's firmware from ZIMODEM.ZMI (bd xir.17.10) ----
@@ -545,7 +550,7 @@ unsigned wifimodem_baud(void) {
 }
 
 const char *wifimodem_problem(void) {
-	return modem.problem;
+	return flashing ? NULL : modem.problem; // the start-up's: over with the module's reset
 }
 
 const char *wifimodem_message(void) {

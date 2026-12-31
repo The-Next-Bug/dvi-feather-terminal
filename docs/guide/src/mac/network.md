@@ -40,7 +40,9 @@ TCP/IP and AppleTalk both need a recent Zimodem on the modem. It is a
 ZIP of its own in the release, `dvi-modem-<version>.zip`: `esp12f/ZIMODEM.ZMI`
 for the ESP-12F, `xhc3f/ZIMODEM.ZMI` for the XH-C3F. Copy it to the root of the
 card or a stick and choose **Update its firmware** on the WiFi network page
-([more](../terminal/wifi-modem.md#updating-the-modules-firmware)).
+([more](../terminal/wifi-modem.md#updating-the-modules-firmware)). A module that
+never had Zimodem takes it only once the **Modem** row says `no answer`, about 80
+seconds after the start.
 
 ## TCP/IP on the Mac
 

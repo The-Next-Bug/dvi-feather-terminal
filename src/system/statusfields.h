@@ -20,4 +20,8 @@ void system_status_measure(unsigned long late);
 // core 0's stack was ever used.
 void system_status_video(void);
 
+// The WiFi modem starting, or its firmware's write and how far it is; nothing
+// else. First on the line, or the clock could cut it.
+void system_status_modem(void);
+
 #endif

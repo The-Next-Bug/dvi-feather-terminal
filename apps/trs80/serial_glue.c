@@ -170,11 +170,7 @@ bool serial_glue_print_job(char *text, size_t n) {
 }
 
 const char *serial_glue_status(void) {
-	const char *modem = wifimodem_notice();
-	if (modem) {
-		return modem; // starting: the line is its own
-	}
-	if (!printing) {
+	if (!printing || wifimodem_owns_line) { // the modem's own field says what it does
 		return NULL;
 	}
 	const printjob_t *job = lineshare_job();

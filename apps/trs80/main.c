@@ -85,10 +85,10 @@ static bool debug_on(void) {
 }
 
 static statusline_field_t *const *status_fields(void) {
-	static statusline_field_t *const normal[] = {statusline_drives, statusline_usb, field_rom, field_mode,
-		field_printer, NULL};
-	static statusline_field_t *const debug[] = {statusline_drives, statusline_usb, field_mode, field_printer,
-		system_status_video, NULL};
+	static statusline_field_t *const normal[] = {system_status_modem, statusline_drives, statusline_usb,
+		field_rom, field_mode, field_printer, NULL};
+	static statusline_field_t *const debug[] = {system_status_modem, statusline_drives, statusline_usb,
+		field_mode, field_printer, system_status_video, NULL};
 	return debug_on() ? debug : normal;
 }
 

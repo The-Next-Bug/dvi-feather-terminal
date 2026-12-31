@@ -108,7 +108,8 @@ static const bios_field_t network_fields[] = {
 		.help = "Give the module its factory settings, then ours and the network above. Asks first."},
 	{.kind = BIOS_FIELD_ACTION, .name = "Update its firmware", .id = ACT_UPDATE,
 		.help = "Write ZIMODEM.ZMI from the root of the SD card or a USB stick into the module, once it is "
-			"checked to be for the module fitted. Asks first. Do not power off meanwhile."},
+			"checked to be for the module fitted. Asks first. Do not power off meanwhile. A module without "
+			"Zimodem: wait for \"no answer\" first, some 80 seconds after the start."},
 	{.kind = BIOS_FIELD_INFO, .name = "Modem", .id = INFO_MODEM},
 	{.kind = BIOS_FIELD_INFO, .name = "Joined", .id = INFO_JOINED},
 	{.kind = BIOS_FIELD_INFO, .name = "Its address", .id = INFO_ADDRESS},
@@ -420,7 +421,7 @@ static void action(bios_t *b, const bios_widget_t *w, uint8_t id) {
 		break;
 	case ACT_UPDATE:
 		if (m.busy) {
-			bios_message(b, "The modem is busy: wait until it is set up.");
+			bios_message(b, "The modem is busy: wait for \"ready\" or \"no answer\" below.");
 		} else {
 			bios_message(b, "Looking for ZIMODEM.ZMI on the SD card and the USB stick...");
 			lm.work = id;
