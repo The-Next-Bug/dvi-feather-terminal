@@ -209,6 +209,11 @@ Update firmware's `Not written: no answer from the loader`: check the
 BOOT (J1.7 to GPIO0) and RST (J1.8) wires and their pull-ups; the loader
 also needs GPIO15 low and GPIO2 high at reset, as for a normal start.
 
+`Not written: the loader refused ...` with an error number: the boot loader
+answered, but not with a yes. Try again first, after switching the board off and
+on; if it comes again, the whole message says at which step (please report it with
+the module's name).
+
 `no wifi` otherwise: the network's name or password is wrong, or the network is out
 of range. The page's Problem row says what went wrong last. Zimodem
 cannot take a comma or a quote in the name, or a quote in the password.

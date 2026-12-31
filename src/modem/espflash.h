@@ -86,6 +86,7 @@ typedef struct {
 	espflash_state_t state;
 	espflash_chip_t chip; // found in the loader (ESPFLASH_READY: known)
 	uint32_t magic;       // what READ_REG found, for the problem text
+	uint8_t refusal;      // READ_REG refused: the loader's error code; 0: it was not
 	uint32_t flash_size;  // the module's, for the C3's SPI_SET_PARAMS (espflash_start)
 	uint8_t step;      // espflash.c
 	uint8_t attempt;   // resets into the loader so far
