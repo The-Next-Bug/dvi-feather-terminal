@@ -1,0 +1,26 @@
+# An example: the AppleTalk router for the WiFi modems, started with the computer.
+# README.txt has the steps. Change eth0 (the device by cable; ip link lists them) and
+# the networks and zones to yours; /opt/appletalk-router/run.sh --help has the options.
+
+[Unit]
+Description=AppleTalk router for WiFi modems (TashRouter)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# "run.sh setup" must have fetched TashRouter before: nothing is written here.
+ExecStart=/opt/appletalk-router/run.sh --ethertalk eth0 --ether-net 3-5 --wifi-net 1
+# With zones of your own (quotes for names with spaces):
+#ExecStart=/opt/appletalk-router/run.sh --ethertalk eth0 --ether-net 3-5 "--ether-zone=EtherTalk Network" --wifi-net 1 "--wifi-zone=LToUDP Network"
+Restart=on-failure
+RestartSec=5
+
+# Root, for the macvtap device, but with no more than that needs.
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -121,6 +121,10 @@ the computer's firewall. More:
 - `--tap NAME` instead of `--ethertalk`: a tap device, for a netatalk on the same
   computer.
 
+To have it start with the computer, `scripts/package-router.sh` makes a tarball of
+it, `dist/appletalk-router-<version>.tar.gz`, with an example systemd unit; the
+steps are in its `README.txt`.
+
 With a TashRouter script of your own, put `tools/router` on `PYTHONPATH`, and in
 place of its `LtoudpPort(...)`:
 

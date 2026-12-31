@@ -28,8 +28,9 @@ fetch() {
   GIT_TERMINAL_PROMPT=0 git clone -q "$url" "$part"
   git -C "$part" -c advice.detachedHead=false checkout -q "$version"
   echo "$version" > "$part/.version"
-  # Not root's, when sudo runs this.
-  [[ -z "${SUDO_UID:-}" ]] || chown -R "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$part"
+  # Whose this folder is, when sudo runs this: the user's in the source tree,
+  # root's where it is installed for the service.
+  [[ "$(id -u)" != 0 ]] || chown -R --reference="$here" "$part"
   mv "$part" "$src"
 }
 

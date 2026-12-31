@@ -56,7 +56,7 @@ platform's headers, function by function.
 | `docs/guide/` | this guide: `src/` (pages), `gen/` (its generators, and the [Pages site](ci.md#the-guide-online) of its versions), `version.js` (the list of versions there) |
 | `docs/api/` | the [API reference](building.md#the-api-reference): Doxygen's configuration, its first page, the filter for the headers' comments |
 | `scripts/` | build, test, lint, package, docs, toolchain |
-| `tools/router/` | an AppleTalk router without multicasts for the WiFi modem: `directport.py` (a port for TashRouter, which is not included), `router.py`, and `run.sh`, which fetches it: [The router](../mac/network.md#the-router) |
+| `tools/router/` | an AppleTalk router without multicasts for the WiFi modem: `directport.py` (a port for TashRouter, which is not included), `router.py`, and `run.sh`, which fetches it; `scripts/package-router.sh` packs them with a systemd unit: [The router](../mac/network.md#the-router) |
 | `tools/ltoudp.py` | watches AppleTalk over WiFi, or relays it to the modem beside another router |
 | `tools/hostbridge.py` | run a PC program with the terminal as its display |
 | `apps/mac/` | the Macintosh LC in the shell (boards with PSRAM; `mac.uf2`, released in a ZIP of its own): `line_glue.c` (its modem port, or LocalTalk, on the board's line), `maclc.c` (its ROM slot, SCSI disks, parameter RAM, picture and set-up, portable), `main.c`: [mac](building.md#mac) |

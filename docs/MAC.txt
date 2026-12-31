@@ -7,8 +7,8 @@ hard disks, CD-ROMs and floppies as images on the SD card. It runs System 7.
 On the Frankless it has sound, and TCP/IP or AppleTalk through the WiFi modem.
 
 THIS IS AN ALPHA VERSION: keep copies of the disk images you care about.
-Nothing prints from it yet, AppleTalk over WiFi is very slow, and TCP/IP and
-AppleTalk do not work at the same time.
+Nothing prints from it yet, AppleTalk over WiFi is slow without our router (the
+guide has it), and TCP/IP and AppleTalk do not work at the same time.
 
 APPLE'S ROM AND SYSTEM SOFTWARE ARE NOT IN HERE. You provide them.
 
