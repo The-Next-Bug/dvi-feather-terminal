@@ -121,9 +121,34 @@ the computer's firewall. More:
 - `--tap NAME` instead of `--ethertalk`: a tap device, for a netatalk on the same
   computer.
 
-To have it start with the computer, `scripts/package-router.sh` makes a tarball of
-it, `dist/appletalk-router-<version>.tar.gz`, with an example systemd unit; the
-steps are in its `README.txt`.
+Run one router only, and no `tools/ltoudp.py relay` with it. With a second one,
+such as a TashRouter from before, requests can reach the file server twice: the log
+then says `ANOTHER ROUTER`, and `--watch` has requests `SEEN TWICE`.
+
+#### Starting it with the computer
+
+`scripts/package-router.sh` (in the source, from a git clone) packs the router into
+`dist/appletalk-router-<version>.tar.gz`, with an example systemd unit. On the
+computer that is to run it:
+
+```
+sudo tar -xzf appletalk-router-<version>.tar.gz -C /opt
+sudo /opt/appletalk-router/run.sh setup
+sudo cp /opt/appletalk-router/appletalk-router.service /etc/systemd/system/
+sudo nano /etc/systemd/system/appletalk-router.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now appletalk-router
+```
+
+`setup` fetches TashRouter; the service itself writes nothing there. In the unit's
+`ExecStart` line, put your network device in place of `eth0`, and your networks and
+zones (a name with spaces: `"--ether-zone=My Zone"`). It runs as root, for the
+macvtap device, with no other of root's privileges.
+
+`journalctl -u appletalk-router -f` shows its log. For a newer version, stop the
+service, unpack that one over it, run `setup` again and start it.
+
+#### In a TashRouter script of your own
 
 With a TashRouter script of your own, put `tools/router` on `PYTHONPATH`, and in
 place of its `LtoudpPort(...)`:
@@ -132,10 +157,6 @@ place of its `LtoudpPort(...)`:
 from directport import DirectPort
 DirectPort(seed_network=1, seed_zone_name=b'LToUDP Network')
 ```
-
-Run one router only, and no `tools/ltoudp.py relay` with it. With a second one,
-such as a TashRouter from before, requests can reach the file server twice: the log
-then says `ANOTHER ROUTER`, and `--watch` has requests `SEEN TWICE`.
 
 ### If AppleTalk is slow
 
