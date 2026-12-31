@@ -256,7 +256,7 @@ for the ESP8266 WiFi modem a board can have on its serial port, not part of
 the terminal's firmware. It is our build of Zimodem (`lib/zimodem`), made
 by `scripts/build-zimodem.sh` with the ESP8266 Arduino core:
 
-- our fork: https://github.com/arlaneenalra/Zimodem/tree/frankless-build
+- our fork: https://github.com/arlaneenalra/Zimodem/tree/dvi-feather-terminal-main
 - the original: https://github.com/bozimmerman/Zimodem
 
 Its license texts are in `esp12f/licenses/` (`scripts/build-zimodem.sh`
@@ -267,7 +267,7 @@ sources in `dvi-source-<version>.zip`, `modem/esp12f/`: Zimodem's at the commit 
 
 | Component | Used for | License | Text |
 |---|---|---|---|
-| [Zimodem](https://github.com/bozimmerman/Zimodem) (Bo Zimmerman), [our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) with the Frankless changes | The modem: Hayes commands, WiFi, telnet, printing | Apache-2.0, with its NOTICE | `esp12f/licenses/Zimodem-Apache-2.0.txt`, `Zimodem-NOTICE.txt` |
+| [Zimodem](https://github.com/bozimmerman/Zimodem) (Bo Zimmerman), [our fork](https://github.com/arlaneenalra/Zimodem/tree/dvi-feather-terminal-main) with the Frankless changes | The modem: Hayes commands, WiFi, telnet, printing | Apache-2.0, with its NOTICE | `esp12f/licenses/Zimodem-Apache-2.0.txt`, `Zimodem-NOTICE.txt` |
 | [ESP8266 core for Arduino](https://github.com/esp8266/Arduino) 2.7.4, with its ESP8266WiFi library | Runtime, WiFi and network API | LGPL-2.1 | `esp12f/licenses/esp8266-arduino-LGPL-2.1.txt` |
 | Espressif ESP8266 NONOS SDK (in the core) | WiFi driver, system libraries | Espressif MIT License (ESP8266 only) | `esp12f/licenses/Espressif-MIT.txt` |
 | [lwIP](https://savannah.nongnu.org/projects/lwip/) 2 (in the core) | TCP/IP stack | BSD-3-Clause | `esp12f/licenses/lwIP-BSD-3-Clause.txt` |
@@ -302,7 +302,7 @@ SPIFFS's, the core's own LGPL-2.1 text). Its sources are in
 
 | Component | Used for | License | Text |
 |---|---|---|---|
-| [Zimodem](https://github.com/bozimmerman/Zimodem), [our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) | The modem | Apache-2.0, with its NOTICE | `Zimodem-Apache-2.0.txt`, `Zimodem-NOTICE.txt` |
+| [Zimodem](https://github.com/bozimmerman/Zimodem), [our fork](https://github.com/arlaneenalra/Zimodem/tree/dvi-feather-terminal-main) | The modem | Apache-2.0, with its NOTICE | `Zimodem-Apache-2.0.txt`, `Zimodem-NOTICE.txt` |
 | libssh2 (in Zimodem) | SSH client | BSD-3-Clause | `libssh2-BSD-3-Clause.txt` |
 | [ESP32 core for Arduino](https://github.com/espressif/arduino-esp32) 2.0.17 | Runtime, WiFi and network API | LGPL-2.1 | `arduino-esp32-LGPL-2.1.txt` |
 | [ESP-IDF](https://github.com/espressif/esp-idf) 4.4.7 (Espressif; precompiled in the core), with its WiFi and PHY libraries and Mbed TLS | System, drivers, WiFi, TLS | Apache-2.0; `COPYRIGHT.rst` lists the third-party parts and their licenses | `ESP-IDF-Apache-2.0.txt`, `ESP-IDF-COPYRIGHT.rst` |
