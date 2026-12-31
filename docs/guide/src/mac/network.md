@@ -20,7 +20,7 @@ wired to the serial port ([Set-up](../platform/setup.md#the-line-tab), a
 
 A terminal program such as ZTerm talks to what is on the serial port, or dials
 with the WiFi modem by Hayes commands (`ATDT host:port`) and hangs up with DTR.
-The line to the Frankless's modem stays at 921600 baud whatever the program
+The line to the Frankless's modem stays at the Line tab's **Modem rate** (921600 baud unless changed) whatever the program
 sets; what comes in still reaches the Mac at the program's rate.
 
 ## Turning the WiFi modem on
@@ -87,16 +87,97 @@ line that the modem port has otherwise, so it is this or MacPPP.
 
 A second Mac here, or an emulator that speaks LToUDP, such as Snow, is on the
 same network without more. For EtherTalk, which netatalk and later Macs speak,
-run a router such as [TashRouter](https://github.com/lampmerchant/tashrouter) on
-a computer on that network, with a LToUDP port and an EtherTalk port. The
-computer needs a cable to the network for that: WiFi often does not carry
-EtherTalk. WiFi access points that keep their clients apart, or hold back
-multicasts, stop LToUDP. (Runs on a Frankless with TashRouter and netatalk,
-slowly so far.)
+run [a router](#the-router) on a computer on that network. The computer needs a
+cable to the network for that: WiFi often does not carry EtherTalk. WiFi access
+points that keep their clients apart, or hold back multicasts, stop LToUDP.
+
+### The router
+
+`tools/router/run.sh` (in the source; Linux, Python 3.8 or later, git) runs
+[TashRouter](https://github.com/lampmerchant/tashrouter), which it fetches at the
+first start, with a port of ours for the WiFi modem. The modem finds it by itself
+and then sends to it, and gets from it, without multicasts: over WiFi those are
+not sent again when lost, and each one lost costs the Mac 2 seconds. A copy that
+took minutes is done in half a minute without them. The Zimodem must be this
+release's.
+
+```
+sudo tools/router/run.sh --ethertalk eth0
+```
+
+`eth0` is the computer's network device by cable; `ip link` lists them. The log
+says `modem 192.168.1.20: direct` once the modem has found it: a few seconds after
+the status line has `AppleTalk on`. If it does not come, let UDP port 1956 through
+the computer's firewall. More:
+
+- `--ether-net 3-5`, `--ether-zone NAME`, `--wifi-net 1`, `--wifi-zone NAME`: the
+  networks' numbers and zones.
+- `--watch`: what goes over the modems' network, every 5 seconds
+  ([below](#if-appletalk-is-slow)).
+- `--interface ADDRESS`: the computer's address on the modems' network, if it has
+  several.
+- `--no-group`: no multicasts at all. Otherwise emulators that speak LToUDP are on
+  the modems' network through the router.
+- `--tap NAME` instead of `--ethertalk`: a tap device, for a netatalk on the same
+  computer.
+
+Run one router only, and no `tools/ltoudp.py relay` with it. With a second one,
+such as a TashRouter from before, requests can reach the file server twice: the log
+then says `ANOTHER ROUTER`, and `--watch` has requests `SEEN TWICE`.
+
+#### Starting it with the computer
+
+`scripts/package-router.sh` (in the source, from a git clone) packs the router into
+`dist/appletalk-router-<version>.tar.gz`, with an example systemd unit. On the
+computer that is to run it:
+
+```
+sudo tar -xzf appletalk-router-<version>.tar.gz -C /opt
+sudo /opt/appletalk-router/run.sh setup
+sudo cp /opt/appletalk-router/appletalk-router.service /etc/systemd/system/
+sudo nano /etc/systemd/system/appletalk-router.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now appletalk-router
+```
+
+`setup` fetches TashRouter; the service itself writes nothing there. In the unit's
+`ExecStart` line, put your network device in place of `eth0`, and your networks and
+zones (a name with spaces: `"--ether-zone=My Zone"`). It runs as root, for the
+macvtap device, with no other of root's privileges.
+
+`journalctl -u appletalk-router -f` shows its log. For a newer version, stop the
+service, unpack that one over it, run `setup` again and start it.
+
+#### In a TashRouter script of your own
+
+With a TashRouter script of your own, put `tools/router` on `PYTHONPATH`, and in
+place of its `LtoudpPort(...)`:
+
+```python
+from directport import DirectPort
+DirectPort(seed_network=1, seed_zone_name=b'LToUDP Network')
+```
+
+### If AppleTalk is slow
+
+- Set a faster **Modem rate** on the Line tab, with this release's Zimodem in the
+  module ([Faster than 921600](../terminal/wifi-modem.md#faster-than-921600)).
+- Use [our router](#the-router). With another one, run `tools/ltoudp.py relay`
+  (Python 3; in the source) on its computer, which at least sends the network's
+  packets to the modem without multicasts. The Zimodem must be this release's.
+- The router's `--watch`, or for another router `tools/ltoudp.py watch` on its
+  computer, shows every 5 seconds what goes over the network,
+  how long file servers' answers take, and how many requests were made again,
+  after how long. `lacking #6 x3 #7 x5` then says which of an answer's up to
+  eight packets had not reached the Mac: each costs it a second or more.
+- `AppleTalk 12 bad` on the status line, in place of `AppleTalk on`: so many
+  frames came damaged from the modem. Set a slower **Modem rate**.
+
+`tools/ltoudp.py` takes `--interface` and the computer's address on that network,
+if it has more than one.
 
 A server that the Chooser lists but cannot connect to may still have the address
 it had before the router: atalkd's `atalkd.conf` then has one like `65280.10`,
 outside the router's networks. Restart netatalk while the router runs, or, if you
-cannot, give TashRouter's EtherTalk port that network (`seed_network_min=65280,
-seed_network_max=65280`). Apple keeps those numbers for networks without a router,
+cannot, give the router's EtherTalk that network (`--ether-net 65280`). Apple keeps those numbers for networks without a router,
 so other Macs may not like it.

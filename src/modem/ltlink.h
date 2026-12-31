@@ -42,5 +42,9 @@ void ltlink_poll(uint32_t now_ms);
 void ltlink_send(const uint8_t *frame, size_t n);
 // The next frame that came, at most LTLINK_FRAME_MAX bytes; 0: none.
 size_t ltlink_get(uint8_t *frame);
+// Frames that came damaged since ltlink_start: bytes were lost on the line. SLIP
+// has no check, but AppleTalk's packets have their length in them. They are
+// handed on if they can be: the Mac drops them.
+unsigned ltlink_damaged(void);
 
 #endif

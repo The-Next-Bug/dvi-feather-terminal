@@ -48,9 +48,12 @@ expect "Telnet                   [off]"
 key right
 expect "Host to call"
 expect "Protocol"
-expect "Telnet terminal type"
+expect "Modem rate               [921600]"
 shot terminal-tour-line
-key down 2
+key end
+expect "Telnet terminal type"
+key home
+key down 3
 key return
 expect "Join the network"
 expect "Reset the modem"

@@ -77,7 +77,8 @@ boot loader is in the chip's ROM: Update firmware again always works.
 On set-up's [Line tab](setup.md#the-line-tab) (boards wired for a modem
 only), **Mode** `WiFi modem` with **Modem** `managed` is this modem; `serial
 port` is a plain serial line. Saving a new Mode or Modem restarts the board.
-With the managed modem the line is fixed at 921600 baud, 8N1, RTS/CTS: Baud
+With the managed modem the line is fixed at the **Modem rate** (921600 baud
+unless changed, [below](#faster-than-921600)), 8N1, RTS/CTS: Baud
 rate, Data/parity/stop and Flow control show that, marked `(managed modem)`,
 and CP/M programs cannot change the rate. Return on **WiFi network** opens
 [its page](../platform/setup.md#the-wifi-network): the network, the
@@ -88,6 +89,19 @@ wait for the modem's start, after the save that restarts the board.
 The network, password and addressing are kept in flash, the password in
 plain text, like the module's own copy.
 
+## Faster than 921600
+
+**Modem rate** on the Line tab, shown for the managed modem, takes 921600, the
+default, or 1000000, 1500000, 2000000, 3000000 or 4000000 baud. Saving it
+restarts the board. Over 921600 the module needs the Zimodem released with this
+firmware: [update it](#updating-the-modules-firmware) first, at 921600.
+
+The start-up tests a faster rate before it uses or saves it. If the module
+refuses it or answers come garbled, the line runs at 921600 as before, and the WiFi
+network page's Problem row says that the faster rate failed; its Modem row has
+the rate in use (`ready at 2000000`). Short wires matter at these rates; if
+transfers go wrong, choose a slower one. (Not yet run on a board.)
+
 ## The start-up
 
 At every start in WiFi modem mode (power-on, a reboot, a crash), and on
@@ -95,11 +109,12 @@ the WiFi network page's Reset the modem, the terminal:
 
 1. holds the module in reset 20 ms and reads its boot text at 74880 baud
    (the ESP8266's ROM: the reset cause, shown on the page's Firmware row),
-2. waits for an answer to `AT` at 921600. Zimodem joins its saved network
+2. waits for an answer to `AT` at the **Modem rate** (921600 unless changed). Zimodem joins its saved network
    before it says anything, for up to 30 s, so silence is waited out (up to
    35 s); bytes that are not text mean another rate,
-3. otherwise tries the rates in turn (115200 first, 74880, then 460800
-   down to 1200) and moves the module to 921600,
+3. otherwise tries the rates in turn (115200 first, 74880, then 4000000
+   down to 1200) and moves the module to the Modem rate. One over 921600 is
+   tested with ten long answers; if it fails, the module starts over at 921600,
 4. sets what it needs (`ATI5`'s profile compared, only differences sent):
    echo (off in terminal mode, on for CP/M programs), result codes, DCD and
    DTR on their pins, DTR hanging up a call,

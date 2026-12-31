@@ -25,6 +25,7 @@
 #include "system_internal.h"
 #include "usbmsc.h"
 #include "video.h"
+#include "wifimodem.h"
 
 static bool serial_used;
 // The audio's, once system_sound started it: through pointers, so a program
@@ -237,7 +238,15 @@ void system_serial_apply(const settings_t *s) {
 	unsigned data_bits, stop_bits;
 	char parity;
 	settings_framing(s, &data_bits, &parity, &stop_bits);
-	serial_configure(settings_baud_rate(s), data_bits, parity, stop_bits);
+	unsigned baud = settings_baud_rate(s);
+#if WIFI_MODEM
+	// The managed modem's line is where its start-up put it: its faster rate may
+	// have failed, and a new one counts from the next start.
+	if (settings_wifi(s) && wifimodem_baud()) {
+		baud = wifimodem_baud();
+	}
+#endif
+	serial_configure(baud, data_bits, parity, stop_bits);
 	unsigned flow = settings_flow(s);
 	serial_set_flow(flow == SETTINGS_FLOW_RTSCTS ? SERIAL_FLOW_RTSCTS
 		: flow == SETTINGS_FLOW_XONXOFF ? SERIAL_FLOW_XONXOFF : SERIAL_FLOW_NONE);

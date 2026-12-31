@@ -72,7 +72,8 @@ Zimodem new enough, joined to the WiFi network, and only one of the two at a tim
 
 - **MacPPP says "insufficient memory"**: seen on one installation while AppleTalk
   was active, not explained. Make AppleTalk Inactive in the Chooser and restart.
-- **AppleTalk file sharing is very slow**: it is, so far.
+- **AppleTalk file sharing is very slow**: use
+  [our router](network.md#the-router), which needs no multicasts over WiFi.
 
 ## Reporting a problem
 

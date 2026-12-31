@@ -14,6 +14,7 @@ enum {
 	ST_SCAN,        // each other rate in turn
 	ST_RATE_SET,    // found elsewhere: ATB<link rate>, then switch
 	ST_RATE_CHECK,  // and an OK at the link rate
+	ST_RATE_TEST,   // a rate over the safe one: ATI5, MODEM_TESTS times
 	ST_SETTLE,      // after a probe's OK: let a second OK (the bare CR's) go by
 	ST_PROFILE_ASK, // ATI5: the settings in use
 	ST_PROFILE_SET, // the ones that differ
@@ -31,8 +32,9 @@ enum {
 #define RATE_PROBE_MS 500
 
 // The rates tried after the link rate: the Frankless build's default first,
-// then the ROM's (a module stuck there), then the rest, fastest first.
-static const unsigned scan_rates[] = {115200, MODEM_ROM_BAUD, 460800, 230400, 57600, 38400, 19200, 9600, 2400,
+// then the ROM's (a module stuck there), those we may have set, then the rest,
+// fastest first.
+static const unsigned scan_rates[] = {115200, MODEM_ROM_BAUD, 921600, 4000000, 3000000, 2000000, 1500000, 1000000, 460800, 230400, 57600, 38400, 19200, 9600, 2400,
 	1200};
 #define SCAN_RATES (sizeof scan_rates / sizeof scan_rates[0])
 
@@ -100,6 +102,7 @@ static void start_attempt(modem_t *m, uint32_t now) {
 
 void modem_start(modem_t *m, uint32_t now_ms) {
 	m->attempt = 0;
+	m->link = m->cfg.baud;
 	m->problem = NULL;
 	m->version[0] = m->ssid[0] = m->ip[0] = m->module[0] = '\0';
 	m->fixed = false;
@@ -113,8 +116,20 @@ static void next_attempt(modem_t *m, uint32_t now, const char *problem) {
 		start_attempt(m, now);
 	} else {
 		m->state = MODEM_FAILED;
-		set_baud(m, m->cfg.baud);
+		set_baud(m, m->link);
 	}
+}
+
+// The fast rate failed: over again at the safe one, from the module's reset.
+static bool slow_down(modem_t *m, uint32_t now) {
+	if (!m->cfg.safe_baud || m->link <= m->cfg.safe_baud) {
+		return false;
+	}
+	m->link = m->cfg.safe_baud;
+	m->attempt = 0;
+	start_attempt(m, now);
+	m->problem = "the faster rate failed: update its firmware?";
+	return true;
 }
 
 // The ROM's lines: keep the one with the reset cause (else the last).
@@ -188,6 +203,12 @@ void modem_feed(modem_t *m, uint8_t c, uint32_t now_ms) {
 		}
 	} else if (m->noise < 255) {
 		++m->noise;
+	}
+}
+
+void modem_errors(modem_t *m, uint32_t n) {
+	if (m->state == MODEM_STARTING) {
+		m->noise = (uint8_t)(n > 255u - m->noise ? 255u : m->noise + n);
 	}
 }
 
@@ -349,6 +370,12 @@ static void ask_ati9(modem_t *m, uint32_t now) {
 	issue(m, ST_SSID_ASK, "ATI9", now);
 }
 
+// It answers at the link rate: a fast one is tested first.
+static void rate_found(modem_t *m, uint32_t now) {
+	m->tests = MODEM_TESTS;
+	to_step(m, m->cfg.safe_baud && m->link > m->cfg.safe_baud ? ST_RATE_TEST : ST_SETTLE, now);
+}
+
 static void ready(modem_t *m) {
 	m->state = MODEM_READY;
 	m->command = NULL;
@@ -364,6 +391,7 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 		if (elapsed >= MODEM_RESET_MS) {
 			set_baud(m, MODEM_ROM_BAUD);
 			m->io.hold_reset(m->io.ctx, false);
+			m->booted = now;
 			to_step(m, ST_ROM, now);
 		}
 		break;
@@ -378,15 +406,15 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 				// rate (the ESP32-C3's ROM talks at 115200), read as junk.
 				m->rom[0] = '\0';
 			}
-			set_baud(m, m->cfg.baud);
+			set_baud(m, m->link);
 			to_step(m, ST_BOOT, now);
 		}
 		break;
 	case ST_BOOT:
 		// Silence: it may be joining its network. Noise: another rate.
 		if (m->replied) {
-			to_step(m, ST_SETTLE, now);
-		} else if (m->noise >= MODEM_NOISE || elapsed >= MODEM_JOIN_WAIT_MS) {
+			rate_found(m, now);
+		} else if (m->noise >= MODEM_NOISE || now - m->booted >= MODEM_JOIN_WAIT_MS) {
 			m->scan = 0;
 			to_step(m, ST_SCAN, now);
 			m->since = now - MODEM_SCAN_MS; // the first rate at once
@@ -398,13 +426,19 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 	case ST_SCAN:
 		if (m->replied) {
 			char cmd[16];
-			snprintf(cmd, sizeof cmd, "ATB%u", m->cfg.baud);
+			snprintf(cmd, sizeof cmd, "ATB%u", m->link);
 			issue(m, ST_RATE_SET, cmd, now); // Zimodem answers it at the new rate
 			break;
 		}
 		if (elapsed >= MODEM_SCAN_MS) {
-			while (m->scan < SCAN_RATES && scan_rates[m->scan] == m->cfg.baud) {
+			while (m->scan < SCAN_RATES && scan_rates[m->scan] == m->link) {
 				++m->scan;
+			}
+			if (m->scan == SCAN_RATES && now - m->booted < MODEM_JOIN_WAIT_MS) {
+				// A module's noise as it starts: it may be joining its network.
+				set_baud(m, m->link);
+				to_step(m, ST_BOOT, now);
+				break;
 			}
 			if (m->scan == SCAN_RATES) {
 				next_attempt(m, now, "no answer at any rate");
@@ -417,7 +451,7 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 		break;
 	case ST_RATE_SET:
 		if (m->io.tx_drained(m->io.ctx)) {
-			set_baud(m, m->cfg.baud); // what came at the old rate is dropped
+			set_baud(m, m->link); // what came at the old rate is dropped
 			to_step(m, ST_RATE_CHECK, now);
 		}
 		break;
@@ -425,11 +459,36 @@ void modem_poll(modem_t *m, uint32_t now_ms) {
 		// ATB's own OK (at the new rate), or a probe's.
 		if (m->replied) {
 			m->changed = true;
-			to_step(m, ST_SETTLE, now);
+			rate_found(m, now);
 		} else if (elapsed >= MODEM_REPLY_MS) {
+			if (slow_down(m, now)) {
+				break;
+			}
 			next_attempt(m, now, "it did not answer after the rate change");
 		} else if (elapsed >= SETTLE_MS && now - m->probed >= RATE_PROBE_MS) {
 			probe(m, now);
+		}
+		break;
+	case ST_RATE_TEST:
+		if (m->tests == MODEM_TESTS) { // a second OK (the bare CR's) goes by first
+			if (elapsed < SETTLE_MS) {
+				break;
+			}
+			m->noise = 0;
+		} else if (!done(m, now, MODEM_REPLY_MS)) {
+			break;
+		} else {
+			profile_t have;
+			if (!m->replied || m->noise || !parse_profile(m->info, &have) || have.s63 < 0) {
+				slow_down(m, now);
+				break;
+			}
+		}
+		if (m->tests) {
+			--m->tests;
+			issue(m, ST_RATE_TEST, "ATI5", now);
+		} else {
+			to_step(m, ST_SETTLE, now);
 		}
 		break;
 	case ST_SETTLE:
@@ -557,6 +616,7 @@ const char *modem_step_name(const modem_t *m) {
 	case ST_SCAN:
 	case ST_RATE_SET:
 	case ST_RATE_CHECK:
+	case ST_RATE_TEST:
 		return "finding its rate";
 	case ST_JOIN:
 		return "joining the network";

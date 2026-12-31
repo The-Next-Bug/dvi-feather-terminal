@@ -25,7 +25,7 @@ On a board wired for one (the Frankless), set the Line tab's **Mode** to
 *WiFi modem* (its **Modem** *managed*): the terminal then sets the module up
 at every start, with the network from the tab's
 [WiFi network](../platform/setup.md#the-wifi-network) page, and the line is
-fixed at 921600 baud, 8N1,
+fixed at the tab's Modem rate (921600 baud unless changed), 8N1,
 RTS/CTS (see [WiFi modem](../terminal/wifi-modem.md); the module and its
 wiring are on the platform's [WiFi modem](../platform/wifi-modem.md)
 page). Nothing needs setting on the module by hand.

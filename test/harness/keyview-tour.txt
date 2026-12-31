@@ -82,20 +82,20 @@ shot tour-line
 key right
 expect "Modem                    [managed]"
 expect "WiFi network"
-key down 2
+key down 3
 key return
 expect "Join the network"
 expect "Update its firmware"
 shot tour-line-network
 key esc
 key home
-key down 3
+key down 4
 key right
 expect "IPP sends"
 expect "Job ends after"
 expect "Last job"
 shot tour-line-printer
-key up 3
+key up 4
 key left
 expect "Mode                     [serial port]"
 

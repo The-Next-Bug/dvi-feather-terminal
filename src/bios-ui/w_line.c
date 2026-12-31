@@ -39,6 +39,9 @@ static const bios_choice_t modes = {2, {SETTINGS_LINE_SERIAL, SETTINGS_LINE_MODE
 static const bios_choice_t modems = {2, {SETTINGS_LINE_MODEM_BARE, SETTINGS_LINE_MODEM_MANAGED},
 	{"bare", "managed"}};
 static const bios_choice_t bauds = {SETTINGS_CHOICES_BAUD};
+#if WIFI_MODEM
+static const bios_choice_t modem_bauds = {SETTINGS_CHOICES_MODEM_BAUD};
+#endif
 static const bios_choice_t framings = {SETTINGS_CHOICES_FRAMING};
 static const bios_choice_t flows = {SETTINGS_CHOICES_FLOW};
 static const bios_choice_t sends = {SETTINGS_CHOICES_IPP_SENDS};
@@ -46,7 +49,8 @@ static const bios_choice_t idles = {SETTINGS_CHOICES_JOB_IDLE};
 // The machine's uses: every index the store may hold (the list is each
 // machine's, and may be shorter), their names filled in at opening from the
 // config's list; offered only those there that the mode gives.
-static bios_choice_t uses = {BIOS_CHOICES_MAX, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
+#define USES_MAX 16
+static bios_choice_t uses = {USES_MAX, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
 	{"", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""}};
 
 #define AT(m) BIOS_AT(bios_serial_t, m)
@@ -129,7 +133,13 @@ static const bios_field_t fields[] = {
 	{.kind = BIOS_FIELD_CHOICE, .name = "Modem", .offset = AT(modem), .key = BIOS_LINE_MODEM,
 		.flags = BIOS_RESTARTS, .choice = &modems,
 		.help = "Which Zimodem: a bare one on the serial port's pins, set up on itself; or the board's own, "
-			"which the firmware starts and updates (921600 8N1 RTS/CTS)."},
+			"which the firmware starts and updates (8N1 RTS/CTS)."},
+#if WIFI_MODEM
+	{.kind = BIOS_FIELD_CHOICE, .name = "Modem rate", .offset = AT(modem_baud), .key = BIOS_LINE_MODEM_BAUD,
+		.flags = BIOS_RESTARTS, .choice = &modem_bauds,
+		.help = "The managed modem's line. Over 921600 wants this release's Zimodem in it; a rate "
+			"that fails goes back to 921600."},
+#endif
 	{.kind = BIOS_FIELD_CHOICE, .name = "Baud rate", .offset = AT(baud), .key = BIOS_LINE_BAUD, .choice = &bauds,
 		.help = "The line's speed. 230400 and up want RTS/CTS: without it a full screen sent at once "
 			"comes too fast."},
@@ -163,6 +173,9 @@ void bios_serial_defaults(bios_serial_t *s) {
 	*s = (bios_serial_t){.mode = SETTINGS_LINE_SERIAL, .baud = SETTINGS_BAUD_DEFAULT, .framing = 0,
 		.flow = SETTINGS_FLOW_NONE, .modem = SETTINGS_LINE_MODEM_BARE, .printer_text = 1,
 		.printer_idle = SETTINGS_PRINTER_IDLE_DEFAULT, .use = 0};
+#if WIFI_MODEM
+	s->modem_baud = SETTINGS_MODEM_BAUD_DEFAULT;
+#endif
 }
 
 static void defaults(void *work) {
@@ -196,7 +209,7 @@ static bool rtscts_here(const bios_t *b) {
 
 static bool use_offered(const bios_t *b, uint8_t use) {
 	const bios_line_uses_t *l = line_uses(b);
-	return l && use < l->n && use < BIOS_CHOICES_MAX &&
+	return l && use < l->n && use < USES_MAX &&
 		!(l->uses[use].needs & ~mode_of(bios_serial.mode)->gives);
 }
 
@@ -529,6 +542,10 @@ static bool shown(const bios_t *b, const bios_widget_t *w, const bios_field_t *f
 	switch (f->offset) {
 	case AT(modem):
 		return mode_of(bios_serial.mode)->modem;
+#if WIFI_MODEM
+	case AT(modem_baud):
+		return managed(b);
+#endif
 	case AT(use):
 		return line_uses(b) != NULL;
 	case AT(printer_text):
@@ -554,7 +571,11 @@ static const char *fixed(const bios_t *b, const bios_widget_t *w, const bios_fie
 		return NULL;
 	case AT(baud):
 		if (managed(b)) {
+#if WIFI_MODEM
+			snprintf(in_use, n, "%s", bios_choice_label(&modem_bauds, bios_serial.modem_baud));
+#else
 			snprintf(in_use, n, "%u", SETTINGS_MODEM_BAUD);
+#endif
 			return "managed modem";
 		}
 		return NULL;
@@ -621,7 +642,7 @@ static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text
 static void opening(bios_t *b, const bios_widget_t *w) {
 	(void)w;
 	const bios_line_uses_t *l = line_uses(b);
-	for (unsigned i = 0; i < BIOS_CHOICES_MAX; ++i) {
+	for (unsigned i = 0; i < USES_MAX; ++i) {
 		uses.labels[i] = l && i < l->n ? l->uses[i].name : "";
 	}
 	// A use the mode does not give (a shorter list than the one saved): the

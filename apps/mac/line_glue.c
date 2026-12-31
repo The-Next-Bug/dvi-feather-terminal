@@ -124,6 +124,7 @@ const mac_localtalk_t line_glue_localtalk = {.send = frame_send, .get = frame_ge
 
 // Short: some 20 columns are left for it.
 const char *line_glue_status(void) {
+	static char text[24];
 	if (!talks) {
 		return NULL;
 	}
@@ -132,6 +133,10 @@ const char *line_glue_status(void) {
 	}
 	switch (ltlink_state()) {
 	case LTLINK_ON:
+		if (ltlink_damaged()) {
+			snprintf(text, sizeof text, "AppleTalk %u bad", ltlink_damaged() % 100000u);
+			return text;
+		}
 		return "AppleTalk on";
 	case LTLINK_REFUSED:
 		return "AppleTalk refused";

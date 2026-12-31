@@ -67,6 +67,10 @@ Moved from `CLAUDE.md`, which says when to read this.
   known to nobody: after 3 s the watchdog restarts the host (bd isx.17). Send our own control
   transfers (keyboard LEDs, the probe) from `usbkbd_poll` only once every
   device is mounted, never from TinyUSB callbacks.
+- Sending is by the UART's interrupt (`send_queued`), not by polls alone: a FIFO
+  a poll was 32 KB/s at a poll a ms (bd 878).
+- The managed modem's rate (`settings_t.modem_baud`) may differ from the line's:
+  `modem.c` goes back to 921600 when a faster one fails; ask `wifimodem_baud()`.
 - CTS/RTS pins use `GPIO_FUNC_UART` (UART_FUNCSEL_NUM is wrong for GPIO
   2/3 on the RP2350).
 - The I2S word select must switch one BCK before each MSB (Philips I2S),

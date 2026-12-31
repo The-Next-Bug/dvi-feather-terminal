@@ -13,8 +13,10 @@
 // XON once it has drained, ahead of anything queued; the FIFO is still
 // drained after XOFF, for what the host sends before it stops.
 //
-// Transmit: replies and keystrokes are queued and moved to the UART by
-// serial_poll as it has room, so a host holding CTS off (or an unwired CTS
+// Transmit: replies and keystrokes are queued, and moved to the UART as it
+// has room: by serial_write and serial_poll, then by the interrupt as the FIFO
+// drains (32 bytes a poll were 32 KB/s at a poll a millisecond, whatever the
+// rate: bd 878), so a host holding CTS off (or an unwired CTS
 // pin pulled high), or one that sent XOFF, delays them instead of hanging
 // the terminal.
 
@@ -24,7 +26,7 @@
 #include "hardware/uart.h"
 
 #define SERIAL_RX_BUFFER_SIZE 2048 // power of two: ~180 ms at 115200 baud
-#define SERIAL_TX_BUFFER_SIZE 256  // power of two
+#define SERIAL_TX_BUFFER_SIZE 1024 // power of two: a main loop's pass at 4000000 baud, nearly
 #define SERIAL_NO_PIN (-1)
 
 typedef enum {
@@ -76,7 +78,7 @@ serial_flow_state_t serial_flow_state(void);
 void serial_configure(unsigned baud, unsigned data_bits, char parity, unsigned stop_bits);
 // The baud rate in use (serial_init's or serial_configure's).
 unsigned serial_baud(void);
-// Whether the UART can run at baud (not below ~120 at clk_peri 128 MHz).
+// Whether the UART can run at baud (at clk_peri 128 MHz, ~120 to 8000000).
 bool serial_baud_possible(unsigned baud);
 
 // Copy up to max received bytes into buf; returns the number copied.
@@ -95,7 +97,8 @@ size_t serial_tx_room(void);
 // then, bd wt6.6).
 bool serial_tx_drained(void);
 
-// Move queued bytes to the UART while it has room. Call from the main loop.
+// Move queued bytes to the UART while it has room; the interrupt sends the
+// rest. Call from the main loop.
 void serial_poll(void);
 
 serial_stats_t serial_stats(void);

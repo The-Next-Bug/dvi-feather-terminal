@@ -319,7 +319,7 @@ static void field_type(void) {
 	statusline_put(text, false);
 }
 
-// The baud rate and framing; the WiFi modem's line is fixed (921600 8N1), so
+// The baud rate and framing; the WiFi modem's line is fixed (8N1), so
 // its state in their place. Then the flow control: "8N1 RTS/CTS".
 static void field_line(void) {
 	const char *wifi = wifi_label((uint8_t)modem_glue_status());

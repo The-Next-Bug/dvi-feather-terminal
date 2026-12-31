@@ -68,7 +68,8 @@ keyview (the set-up test bed, with two demo uses).
 |---|---|
 | Mode | **serial port**: a plain serial port, bytes in and out; **WiFi modem**: a [Zimodem](wifi-modem.md) on the line, which also dials out (telnet, SSH) and prints. Saving a new one restarts the board |
 | Modem | the WiFi modem's mode only: **bare**, a Zimodem wired to the serial port's pins only, set up on the modem itself; or **managed**, the board's own, which the firmware starts and updates (the frankless; choosing the WiFi modem's mode there picks it). On a board without one it is fixed at bare, saying `no managed modem`. Saving a new one restarts the board |
-| Baud rate, Data/parity/stop, Flow control | the line. Under the managed modem they are fixed at 921600 8N1 RTS/CTS, and say so. RTS/CTS is offered only where the board has the pins (not on the Adalogger Feathers, whose clock takes them) |
+| Modem rate | the managed modem only: its line's baud rate, 921600 or [faster](../terminal/wifi-modem.md#faster-than-921600). Saving a new one restarts the board |
+| Baud rate, Data/parity/stop, Flow control | the line. Under the managed modem they are fixed at the Modem rate, 8N1 RTS/CTS, and say so. RTS/CTS is offered only where the board has the pins (not on the Adalogger Feathers, whose clock takes them) |
 | WiFi network | the managed modem only: a sub-page with its network, its state and its work (below) |
 | Use | what the machine puts on the line, from its own list: only the uses the mode gives (printing and dialing out need the WiFi modem). Under it, what the machine sees |
 | IPP sends, Job ends after, Printer | the WiFi modem's mode, for a use that prints: see [Printing](../cpm/printing.md#the-printers-rows) |

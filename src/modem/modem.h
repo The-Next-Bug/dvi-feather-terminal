@@ -20,6 +20,11 @@
 // (then it scans the other rates at once) or MODEM_JOIN_WAIT_MS of silence
 // (then it scans too); a scan that finds nothing resets the module again.
 //
+// A link rate over safe_baud is tried, not trusted (bd 878): an older Zimodem
+// refuses it (ATB: ERROR), and a line may not carry it. It counts once
+// MODEM_TESTS long answers came whole; else the module is reset and set up at
+// safe_baud. Nothing is saved in the module before that.
+//
 // Static addressing is Zimodem's own: ATW"ssid,password,ip,dns,gateway,mask"
 // sets it, AT&W saves it, ATI9 reports it (the SSID, then the four
 // addresses when static). ATW without them clears it, but the ESP's
@@ -41,6 +46,7 @@
 #define MODEM_PROBE_MS 2000
 #define MODEM_REPLY_MS 2000      // a command's OK
 #define MODEM_WIFI_MS 40000      // ATW: Zimodem tries the network for up to 30 s
+#define MODEM_TESTS 10           // ATI5s at a fast rate, each answered whole
 #define MODEM_ATTEMPTS 2         // resets before giving up
 #define MODEM_FACTORY_MS 1500    // after AT&F (Zimodem drops its network, reloads at 115200) before the reset
 
@@ -67,7 +73,8 @@ typedef struct {
 } modem_io_t;
 
 typedef struct {
-	unsigned baud;         // the link rate (BOARD_MODEM_BAUD)
+	unsigned baud;         // the link rate wanted
+	unsigned safe_baud;    // the one to go back to when a faster one fails (BOARD_MODEM_BAUD); 0: none
 	bool echo;             // command echo: off for terminal mode, on (Hayes) for CP/M
 	const char *ssid;      // the network to join; "" leaves the module's own
 	const char *password;
@@ -103,6 +110,9 @@ typedef struct {
 	uint32_t since;   // when the step began
 	uint32_t probed;  // when AT was last sent while waiting
 	unsigned baud;    // the rate we are at
+	unsigned link;    // the one to be at: cfg.baud, or safe_baud once that failed
+	uint8_t tests;    // of a fast rate: answers still to come
+	uint32_t booted;  // when RST was let go
 	const char *command; // what was sent (its echo is not a reply)
 	char cmd[MODEM_LINE_MAX + 1]; // the last command issued
 	char line[MODEM_LINE_MAX + 1];
@@ -126,6 +136,10 @@ void modem_start(modem_t *m, uint32_t now_ms);
 
 // A byte from the line, while MODEM_STARTING.
 void modem_feed(modem_t *m, uint8_t c, uint32_t now_ms);
+
+// Bytes the UART refused (framing errors and the like), while MODEM_STARTING:
+// a module at another rate, as bytes that are not text are.
+void modem_errors(modem_t *m, uint32_t n);
 
 // Call regularly (the main loop): the timeouts and the next step.
 void modem_poll(modem_t *m, uint32_t now_ms);

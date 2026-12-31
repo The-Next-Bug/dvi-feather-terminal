@@ -62,6 +62,9 @@ const char *wifimodem_ssid(void);
 const char *wifimodem_ip(void);
 bool wifimodem_fixed(void); // a static address
 const char *wifimodem_step(void);
+// The rate its line is at or meant to be: the settings' (Modem rate), or 921600
+// once that failed; 0: not started.
+unsigned wifimodem_baud(void);
 
 // ---- set-up's Line widget (bd o62.9.4: bios_board.c's modem hooks; WIFI_MODEM
 // builds only): the modem's work, by a network the caller keeps.

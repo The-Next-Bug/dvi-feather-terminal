@@ -8,10 +8,10 @@ shown, and keys typed on the USB keyboard go to the host. The wires, a
 ## Line settings
 
 115200 baud, 8 data bits, no parity, 1 stop bit (8N1) until changed in
-set-up's [Line tab](setup.md#the-line-tab): baud rates 300 to 921600 (74880 too, the
+set-up's [Line tab](setup.md#the-line-tab): baud rates 300 to 4000000 (74880 too, the
 ESP8266's boot ROM's rate, to read its boot text), framings 8N1,
 8E1, 8O1, 8N2, 7E1, 7O1, 7N1 and 7N2. A new rate applies as soon as set-up
-saves it, so switch the host to match. Use 230400, 460800 and 921600 only
+saves it, so switch the host to match. Use 230400 and faster only
 with RTS/CTS flow control (below): at those rates the host can send faster
 than the terminal draws a full screen, and it must be told to wait.
 
