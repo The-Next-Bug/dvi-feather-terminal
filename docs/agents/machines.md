@@ -86,7 +86,8 @@ Moved from `CLAUDE.md`, which says when to read this.
   TRS-80's only where missing). The slots' known ROM is the firmware's CRC,
   so `seabios/build.sh` must make the same bytes each time (no date, no
   host name).
-- **PSRAM boards** (`PSRAM_BANKS`): Z80 banks (up to 15 x 48 KB) then the
+- **PSRAM boards** (`PSRAM_BANKS`): Z80 bank 1 is in SRAM (CP/M 3's
+  programs run there, bd jey.26), banks 2-15 (48 KB each) then the
   RAM disk (largest format that fits) are taken from `extram`, after the
   statics marked `DVT_PSRAM_BSS` (set-up's cold data); a new PSRAM user
   goes between them. Core 1 never touches the PSRAM. A PSRAM build stops

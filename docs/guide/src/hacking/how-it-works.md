@@ -80,7 +80,7 @@ at every build.
 
 SRAM is the tight resource: the Z80's memory (160 KB on boards without
 PSRAM), the raster (79 KB), the fonts in use (24 KB), the screen and the
-saved rows. The PSRAM boards keep the Z80's banks and a RAM disk in PSRAM
+saved rows. The PSRAM boards keep the Z80's banks but the first and a RAM disk in PSRAM
 (see [the RP2350's memory](memory.md#psram)).
 
 ## Flash

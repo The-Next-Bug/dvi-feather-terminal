@@ -349,12 +349,12 @@ int main(void) {
 	if (cpm.on) {
 		// UART input before now was for the terminal, not the Z80.
 #if PSRAM_BANKS
-		// The banks in the PSRAM: as many as fit, at most 15.
+		// The banks in the PSRAM, after the one in SRAM: as many as fit.
 		unsigned banks = (unsigned)(psram / MACHINE_BANK_SIZE);
-		if (banks > MACHINE_MAX_BANKS) {
-			banks = MACHINE_MAX_BANKS;
+		if (banks > machine_extra_max()) {
+			banks = machine_extra_max();
 		}
-		machine_set_banks(extram_take(banks * MACHINE_BANK_SIZE), banks);
+		machine_extra_banks(extram_take(banks * MACHINE_BANK_SIZE), banks);
 		// The RAM disk last (extram.h): the largest format in what is left.
 		// Blanking it takes a moment, so the new screen is drawn first: till
 		// then core 1 shows the raster as the logo left it (color blocks).

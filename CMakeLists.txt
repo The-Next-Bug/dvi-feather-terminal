@@ -73,11 +73,12 @@ unset(HSTX_MODE CACHE)
 # bank 0. CP/M 2.2 needs none, CP/M 3 one; MP/M wants as many as it was
 # generated for.
 set(MACHINE_BANKS 2 CACHE STRING "Z80 machine: number of 48 KB banks (MMU port 64)")
-# Or the banks in a QSPI PSRAM on the QMI's second chip select (as many as
-# fit, up to 15; none in SRAM): src/platform/extram.c. A board header turns
+# Or only bank 1 in SRAM, where CP/M 3 runs its programs (bd jey.26), and
+# 2-15 in a QSPI PSRAM on the QMI's second chip select (as many as fit):
+# src/platform/extram.c. A board header turns
 # it on with pico_board_cmake_set(PSRAM_BANKS, 1)
 # (boards/feather-rp2350-hstx-psram.h).
-option(PSRAM_BANKS "Z80 machine: banks in the board's PSRAM instead of SRAM" OFF)
+option(PSRAM_BANKS "Z80 machine: all banks but the first in the board's PSRAM instead of SRAM" OFF)
 # The WiFi modem mode (bd xir.17: the Port setting, the modem's start-up,
 # its panel, the network in the settings record's second page). A board
 # header with a modem (BOARD_MODEM_*) turns it on with
@@ -152,8 +153,8 @@ add_compile_definitions(WIFI_MODEM=$<BOOL:${WIFI_MODEM}>)
 # And whether the board has PSRAM (extram.h; dvt_macros.h's DVT_PSRAM_BSS).
 add_compile_definitions(PSRAM_BANKS=$<BOOL:${PSRAM_BANKS}>)
 if(PSRAM_BANKS)
-  set(MACHINE_BANKS 0) # all of them in the PSRAM: 96 KB of SRAM free
-  message(STATUS "Z80 banks in PSRAM (PSRAM_BANKS)")
+  set(MACHINE_BANKS 1) # the others in the PSRAM
+  message(STATUS "Z80 banks but the first in PSRAM (PSRAM_BANKS)")
 endif()
 
 include(cmake/dvt.cmake)

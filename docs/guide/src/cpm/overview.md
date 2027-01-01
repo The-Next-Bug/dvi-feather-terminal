@@ -44,8 +44,9 @@ A>HWINFO
 - **CPU**: a Z80, as fast as it goes (roughly 40-50 MHz of Z80 time on a
   Pico 2) or held to a [speed](#the-speed) you choose.
 - **Memory**: bank 0 (64 KB) plus 48 KB banks for banked systems: two in
-  SRAM on most boards, up to 15 in the PSRAM on boards with one (the
-  Frankless, the PSRAM Feathers), where the rest of the PSRAM is a
+  SRAM on most boards, 15 on those with a PSRAM (the Frankless, the PSRAM
+  Feathers). There bank 1, where CP/M 3 runs its programs, is in SRAM, as
+  it is faster; the others are in the PSRAM, and the rest of that is a
   [RAM disk](drives.md#the-ram-disk).
 - **Disks**: eight drives, A-H, each a disk image on the SD card (8" floppy,
   4 MB or 8 MB hard disk). See [Drives and disk images](drives.md).

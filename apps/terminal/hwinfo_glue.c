@@ -43,11 +43,16 @@ static size_t cpu_record(uint8_t *buf) {
 static size_t memory_record(uint8_t *buf) {
 	char text[64];
 	unsigned banks = machine_banks();
-	uint8_t *bank1 = machine_bank(1);
-	// The PSRAM is mapped at 0x11000000, above the flash; SRAM at 0x20000000.
-	bool psram = bank1 && (uintptr_t)bank1 < 0x20000000u;
-	snprintf(text, sizeof text, "64 KB + %u x 48 KB banks%s", banks,
-		!banks ? " (CP/M 3 needs one)" : psram ? " in PSRAM" : " in SRAM");
+	unsigned psram = 0;
+	for (unsigned b = 1; b <= banks; ++b) {
+		// The PSRAM is mapped at 0x11000000, above the flash; SRAM at 0x20000000.
+		psram += (uintptr_t)machine_bank(b) < 0x20000000u;
+	}
+	if (psram) {
+		snprintf(text, sizeof text, "64 KB + %u x 48 KB banks, %u in SRAM, %u in PSRAM", banks, banks - psram, psram);
+	} else {
+		snprintf(text, sizeof text, "64 KB + %u x 48 KB banks%s", banks, banks ? " in SRAM" : " (CP/M 3 needs one)");
+	}
 	return hwinfo_record(buf, HWINFO_ST_PRESENT, "Z80 memory", text);
 }
 
