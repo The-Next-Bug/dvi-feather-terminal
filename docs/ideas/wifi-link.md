@@ -112,7 +112,7 @@ layout of the carrier is fine. An ESP32-C3 keeps the XH-C3F's build and flashing
 
 | Module | Size (mm) | Soldering | For us |
 |---|---|---|---|
-| **ESP32-C3-WROOM-02-N4** | 18 x 20 | 18 pads on the edges, ground below | the pick: Espressif's own, every pin we use is brought out |
+| **ESP32-C3-WROOM-02-N4** | 18 x 20 | 18 pads on the edges, 1.5 mm apart; the ground pad below may stay open | the pick: Espressif's own, every pin we use is brought out |
 | ESP32-C3-MINI-1-N4X | 13.2 x 16.6 | pads below: hot air or an oven | the smallest; chip v1.1 needs ESP-IDF 4.4.7, which our core has |
 | Ai-Thinker ESP-C3-12F | 16 x 24 | as the ESP-12F | nearest shape; its pads' order and straps to check; few sellers |
 | ESP32-S3-MINI-1 | 15.4 x 20.5 | pads below | more memory; a port, and a flasher for the S3 |
@@ -122,6 +122,14 @@ layout of the carrier is fine. An ESP32-C3 keeps the XH-C3F's build and flashing
   IO8 pulled up, EN; USB on IO18 and IO19, worth bringing out this time.
 - Not the part numbers ending in **-A** (ESP32-C3-MINI-1-N4-A): AWS firmware with secure
   boot, and no way to flash them. MINI-1 without the X (N4, H4): not for new designs.
+- The user, 2027-01-01: no modules with pads below. Of the table that leaves the
+  WROOM-02 (its datasheet: soldering the ground pad "is not a must", it helps with heat)
+  and the ESP-C3-12F. The ESP32-C6-WROOM-1 (18 x 25.5) says the same of its pad.
+- Not Espressif's, pads on the edges, none tried: Ai-Thinker's Ai-M62-12F (BL616, WiFi 6)
+  and Ai-WB2-12F (BL602), 16 x 24, open SDKs; BW16 (RTL8720DN, 5 GHz too). Each needs the
+  link firmware of our own first, and another flasher: no Zimodem. Raspberry Pi's RM2
+  (CYW43439, 14.5 x 16.5, $4, made until 2036 at least) is a radio only: SPI, and TCP/IP
+  on the RP2350, in every machine's SRAM.
 - The flash size must be 4 MB or more, as `boards/frankless.h` has it.
 
 ## Sources
