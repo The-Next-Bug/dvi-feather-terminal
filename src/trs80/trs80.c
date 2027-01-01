@@ -23,6 +23,8 @@
 #include "simmem.h"
 #include "simport.h"
 #include "speaker.h"
+#include "trs80_frehd.h"
+#include "trs80_hard.h"
 #include "wd1793.h"
 
 static uint32_t set_khz; // the user's, TRS80_SPEED_OWN: the program's
@@ -270,8 +272,14 @@ static void disk_motor(bool on) {
 	trs80_nmi(TRS80_NMI_MOTOR_OFF, !on);
 }
 
+// Only the ROM's own code sees the disk that starts the system on the hard
+// disk: to that, drive 0 is empty.
+static const uint8_t *disk_boot_track(unsigned *len) {
+	return trs80_memory_rom() && PC < TRS80_ROM_SIZE ? trs80_frehd_boot_track(len) : NULL;
+}
+
 static const wd1793_board_t disk_board = {.now_ns = disk_ns, .after = disk_after, .cancel = disk_cancel,
-	.intrq = disk_intrq, .motor = disk_motor};
+	.intrq = disk_intrq, .motor = disk_motor, .boot_track = disk_boot_track};
 
 static BYTE disk_status_in(void) {
 	return wd1793_read(0);
@@ -319,6 +327,34 @@ static void disk_select_out(BYTE data) {
 		wd1793_due();
 	}
 }
+
+// ---- the hard disk controller (trs80_hard.h)
+
+// Where the card took its time the run ends: the runner is to see it.
+#define HARD_PORT(name, device, reg) \
+	static BYTE hard_##name##_in(void) { \
+		return trs80_##device##_in(reg); \
+	} \
+	static void hard_##name##_out(BYTE data) { \
+		if (trs80_##device##_out(reg, data)) { \
+			end_run(); \
+		} \
+	}
+HARD_PORT(protect, hard, HARD_PROTECT)
+HARD_PORT(control, hard, HARD_CONTROL)
+HARD_PORT(data, hard, HARD_DATA)
+HARD_PORT(error, hard, HARD_ERROR)
+HARD_PORT(count, hard, HARD_COUNT)
+HARD_PORT(sector, hard, HARD_SECTOR)
+HARD_PORT(cyllo, hard, HARD_CYLINDER)
+HARD_PORT(cylhi, hard, HARD_CYLINDER + 1)
+HARD_PORT(sdh, hard, HARD_SDH)
+HARD_PORT(status, hard, HARD_STATUS)
+// FreHD's (trs80_frehd.h)
+HARD_PORT(data2, frehd, FREHD_DATA)
+HARD_PORT(size2, frehd, FREHD_SIZE)
+HARD_PORT(command2, frehd, FREHD_COMMAND)
+HARD_PORT(error2, frehd, FREHD_ERROR)
 
 void trs80_set_printer(const trs80_printer_t *p) {
 	printer = p;
@@ -395,6 +431,10 @@ void trs80_set_clock(bool (*clock)(uint32_t *secs)) {
 	wall_clock = clock;
 }
 
+bool trs80_wall_clock(uint32_t *secs) {
+	return wall_clock && wall_clock(secs);
+}
+
 // Where a system keeps its time (seconds, minutes, hours), its date, and
 // whether it is not to ask for them (SYSTEM (DATE=NO), (TIME=NO)).
 typedef struct {
@@ -406,7 +446,7 @@ static const system_clock_t ldos_clock = {0x4217, 0x4413, 0x442f, 0x4457, 0x43c2
 
 static bool clock_read(datetime_t *t) {
 	uint32_t secs;
-	if (!wall_clock || !wall_clock(&secs)) {
+	if (!trs80_wall_clock(&secs)) {
 		return false;
 	}
 	datetime_from_secs(secs, t);
@@ -461,6 +501,20 @@ in_func_t *const port_in[256] = {
 	[TRS80_PORT_CLOCK + 1] = lsdos_time_in,
 	[TRS80_PORT_CLOCK + 2] = ldos_date_in,
 	[TRS80_PORT_CLOCK + 3] = ldos_time_in,
+	[0xc0] = hard_protect_in,
+	[0xc1] = hard_control_in,
+	[0xc2] = hard_data2_in,
+	[0xc3] = hard_size2_in,
+	[0xc4] = hard_command2_in,
+	[0xc5] = hard_error2_in,
+	[0xc8] = hard_data_in,
+	[0xc9] = hard_error_in,
+	[0xca] = hard_count_in,
+	[0xcb] = hard_sector_in,
+	[0xcc] = hard_cyllo_in,
+	[0xcd] = hard_cylhi_in,
+	[0xce] = hard_sdh_in,
+	[0xcf] = hard_status_in,
 	X4(0xe0, int_in),
 	X4(0xe4, nmi_in),
 	[0xe8] = trs80_uart_modem_in,
@@ -482,6 +536,20 @@ out_func_t *const port_out[256] = {
 	[0x8a] = crtc_address_out,
 	[0x8b] = crtc_data_out,
 	X4(0x90, speaker_out),
+	[0xc0] = hard_protect_out,
+	[0xc1] = hard_control_out,
+	[0xc2] = hard_data2_out,
+	[0xc3] = hard_size2_out,
+	[0xc4] = hard_command2_out,
+	[0xc5] = hard_error2_out,
+	[0xc8] = hard_data_out,
+	[0xc9] = hard_error_out,
+	[0xca] = hard_count_out,
+	[0xcb] = hard_sector_out,
+	[0xcc] = hard_cyllo_out,
+	[0xcd] = hard_cylhi_out,
+	[0xce] = hard_sdh_out,
+	[0xcf] = hard_status_out,
 	X4(0xe0, int_out),
 	X4(0xe4, nmi_out),
 	[0xe8] = trs80_uart_reset_out,
@@ -522,6 +590,8 @@ void trs80_reset(void) {
 	on_speed();
 	trs80_memory_reset();
 	wd1793_reset(&disk_board);
+	trs80_hard_reset();
+	trs80_frehd_reset();
 	trs80_uart_reset();
 	sound_set(false, 0);
 }

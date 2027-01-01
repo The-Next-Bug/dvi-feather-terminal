@@ -85,7 +85,7 @@ expect "Drive 0                  [LSDOS]"
 # The set LSDOS is in use now, its ROM too: back to the tests' own
 expect "The Model 4's ROM        [MODEL4G2.ROM]"
 key home
-key down 5
+key down 9
 key left 4
 expect "The Model 4's ROM        [MODEL4.ROM] *"
 key return

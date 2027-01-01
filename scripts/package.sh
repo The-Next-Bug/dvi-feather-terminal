@@ -118,6 +118,7 @@ declare -A license_text=(
   [MAME-ay8910-BSD-3-Clause.txt]=docs/licenses/MAME-ay8910-BSD-3-Clause.txt
   [Ayumi-MIT.txt]=docs/licenses/Ayumi-MIT.txt
   [xtrs.txt]=docs/licenses/xtrs.txt
+  [FreHD-GPL-3.0.txt]=lib/seabios/COPYING
   [Misosys.txt]=lib/misosys/NOTICE.txt
   [TRS-80-ROMs.txt]=lib/trs80-roms/UPSTREAM.md
   [TRS-80-Diagnostic.txt]=src/trs80/roms/DIAG4P.md
@@ -170,7 +171,7 @@ firmware_zip() {
 all_texts="$(printf '%s\n' "${!license_text[@]}" | grep -v '^TRS-80-')"
 firmware_zip dvi-terminal dvi_terminal docs/FLASHING.txt FLASHING.txt "$all_texts" "${infos[@]}"
 firmware_zip dvi-trs80 trs80 docs/TRS80.txt README.txt \
-  "z80pack-MIT.txt xtrs.txt Misosys.txt GPL-2.0.txt TRS-80-ROMs.txt TRS-80-Diagnostic.txt TRS-80-ROM-set.txt" \
+  "z80pack-MIT.txt xtrs.txt FreHD-GPL-3.0.txt Misosys.txt GPL-2.0.txt TRS-80-ROMs.txt TRS-80-Diagnostic.txt TRS-80-ROM-set.txt" \
   "${infos[@]}"
 if ((${#psram_infos[@]})); then
   firmware_zip dvi-letni-pc letni-pc docs/LETNI-PC.txt README.txt \

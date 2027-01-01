@@ -49,7 +49,7 @@ The built-in disks load their driver as they start, as the device `*CL`:
 
 | | LS-DOS | LDOS |
 |---|---|---|
-| The `AUTO` command on the disk | `SET *CL COM/DVR` | `SET *CL RS232T/DVR` |
+| The `AUTO` command on the disk | `HD/DCT SET *CL COM/DVR` | `HD/DCT SET *CL RS232T/DVR` |
 | Terminal program | `COMM *CL` | `SET *KI KI/DVR` once, then `LCOMM *CL` |
 | Another rate and framing | `SETCOM (BAUD=9600,WORD=8,PARITY=OFF)` | `SET *CL RS232T/DVR (BAUD=9600,WORD=8,PARITY=OFF)` |
 
@@ -57,6 +57,8 @@ The built-in disks load their driver as they start, as the device `*CL`:
   the board's port follows. Set the line's rate as
   above, after each start, before you use it. (With the managed WiFi modem the
   board's port stays at the modem's rate, but the bytes still come at this one.)
+- `HD/DCT` before it loads the [hard disks' driver](disks.md#hard-disks), if there
+  is one, and goes on with the rest.
 - `AUTO` alone takes the command off the disk (the driver uses a little memory);
   `AUTO` with a command puts another there. Holding **Return** at the start
   skips it once.

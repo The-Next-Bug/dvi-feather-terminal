@@ -108,6 +108,7 @@ static struct {
 	struct {
 		bool loaded;
 		uint8_t drive, side, track, mounts;
+		const uint8_t *boot; // the board's, not an image's
 		drives_dmk_t dmk;
 		unsigned n; // of ids
 	} on;
@@ -158,8 +159,17 @@ static void end_in(uint32_t ns, uint8_t bits) {
 	later(DUE_DONE, ns);
 }
 
+static const uint8_t *boot_in(unsigned drive, drives_dmk_t *dmk) {
+	unsigned len;
+	const uint8_t *track = drive == 0 && f.board->boot_track ? f.board->boot_track(&len) : NULL;
+	if (track) {
+		*dmk = (drives_dmk_t){.tracks = 1, .sides = 1, .track_len = (uint16_t)len, .write_protected = true};
+	}
+	return track;
+}
+
 static bool dmk_in(unsigned drive, drives_dmk_t *dmk) {
-	return !f.away[drive] && drives_dmk(drive, dmk);
+	return !f.away[drive] && (drives_dmk(drive, dmk) || boot_in(drive, dmk));
 }
 
 static bool double_density(void) {
@@ -179,6 +189,10 @@ static bool same_disk(void) {
 }
 
 static bool card_read(unsigned at, uint8_t *to, unsigned n) {
+	if (f.on.boot && same_disk()) {
+		memcpy(to, f.on.boot + at, n);
+		return true;
+	}
 	return same_disk() && drives_dmk_read(f.on.drive, f.on.track, f.on.side, at, to, n) == DRIVES_ST_OK;
 }
 
@@ -195,7 +209,7 @@ static void fill(void) {
 	f.buf_at = f.pos;
 	f.buf_len = sizeof buf;
 	if (f.pos < len) {
-		const unsigned piece = drives_dmk_piece(f.on.drive, f.on.track, f.on.side, f.pos);
+		const unsigned piece = f.on.boot ? sizeof buf : drives_dmk_piece(f.on.drive, f.on.track, f.on.side, f.pos);
 		f.buf_len = piece < len - f.pos ? piece : len - f.pos;
 		if (card_read(f.pos, buf, f.buf_len)) {
 			return;
@@ -279,15 +293,18 @@ static bool load_track(void) {
 	const uint8_t mounts = drives_mounts(f.drive);
 	const uint8_t head = f.head[f.drive];
 	if (f.on.loaded && f.on.drive == f.drive && f.on.side == f.side && f.on.track == head &&
-		f.on.mounts == mounts && !f.away[f.drive]) {
+		f.on.mounts == mounts && !f.away[f.drive] && !f.on.boot) {
 		return true;
 	}
 	f.on.loaded = false;
+	f.on.boot = NULL;
 	f.on.n = 0;
 	f.buf_len = 0;
 	if (!dmk_in(f.drive, &f.on.dmk) || head >= f.on.dmk.tracks || f.side >= f.on.dmk.sides) {
 		return false;
 	}
+	drives_dmk_t dmk;
+	f.on.boot = drives_dmk(f.drive, &dmk) ? NULL : boot_in(f.drive, &dmk);
 	f.on.drive = f.drive;
 	f.on.side = f.side;
 	f.on.track = head;
@@ -824,5 +841,5 @@ void wd1793_reset(const wd1793_board_t *board) {
 	for (unsigned d = 0; d < WD1793_DRIVES; ++d) {
 		f.mounts[d] = drives_mounts(d);
 	}
-	f.present = drives_dmk(0, &dmk);
+	f.present = drives_dmk(0, &dmk) || boot_in(0, &dmk);
 }

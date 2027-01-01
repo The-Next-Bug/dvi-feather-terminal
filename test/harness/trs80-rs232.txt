@@ -37,7 +37,7 @@ wait "COM driver is now resident" 8000
 run 1500
 type "auto ?"
 key return
-wait "SET *CL COM/DVR" 3000
+wait "HD/DCT SET *CL COM/DVR" 3000
 run 1500
 type "setcom"
 key return

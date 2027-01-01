@@ -39,14 +39,14 @@ static romslots_config_t roms = {
 // and are not written: the header has a checksum of it all.
 
 #define HARD_DISK(name, cylinders) {name, "HD", cylinders, 16, 63, 512, 1, false, \
-	(uint32_t)(cylinders) * 16 * 63 * 512, false, true, 0, false, 0, 0}
+	(uint32_t)(cylinders) * 16 * 63 * 512, false, true, 0, false, 0, 0, false}
 
 enum { KIND_HARD_DISK, KIND_CD, KIND_FLOPPY }; // by the extensions
 
 #define FLOPPY(name, short_name, sides, sectors) {name, short_name, 80, sides, sectors, 512, 1, true, \
-	80u * (sides) * (sectors) * 512u, false, false, KIND_FLOPPY, false, 0, 0}
+	80u * (sides) * (sectors) * 512u, false, false, KIND_FLOPPY, false, 0, 0, false}
 #define DISK_COPY(name, short_name, sides, sectors, tags) {name, short_name, 80, sides, sectors, 512, 1, true, \
-	80u * (sides) * (sectors) * 512u, false, false, KIND_FLOPPY, true, 84, tags}
+	80u * (sides) * (sectors) * 512u, false, false, KIND_FLOPPY, true, 84, tags, false}
 
 static const drives_geometry_t geometry[] = {
 	HARD_DISK("20 MB hard disk", 41),

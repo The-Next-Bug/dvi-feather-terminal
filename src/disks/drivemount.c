@@ -47,7 +47,11 @@ unsigned drives_of_unit(unsigned unit) {
 }
 
 bool drives_takes(unsigned d, drives_format_t f) {
-	return d < config->drives && (f & DRIVES_DMK || (drives_geometry(f) && config->slots[d].formats & DRIVES_TAKES(f)));
+	if (d >= config->drives) {
+		return false;
+	}
+	const uint32_t takes = config->slots[d].formats;
+	return f & DRIVES_DMK ? takes & DRIVES_TAKES_DMK : drives_geometry(f) && takes & DRIVES_TAKES(f & ~DRIVES_PROTECTED);
 }
 
 bool drives_restarts(unsigned drive, drives_format_t f) {
@@ -99,6 +103,9 @@ void drives_image_path(char path[DRIVES_PATH_MAX], const char *upper) {
 }
 
 const drives_geometry_t *drives_geometry(drives_format_t f) {
+	if (!(f & DRIVES_DMK)) {
+		f &= (drives_format_t)~DRIVES_PROTECTED;
+	}
 	return f > DRIVES_NONE && f <= config->formats ? &config->geometry[f - 1] : NULL;
 }
 
@@ -170,7 +177,7 @@ static drives_format_t dmk_format(FIL *file, drives_dmk_t *k) {
 	const unsigned first = h[DRIVES_DMK_HEADER] | h[DRIVES_DMK_HEADER + 1] << 8;
 	return (drives_format_t)(DRIVES_DMK | k->tracks | (k->sides == 2 ? DRIVES_DMK_TWO_SIDES : 0) |
 		(first == 0 ? DRIVES_DMK_BLANK : first & 0x8000 ? 0 : DRIVES_DMK_SINGLE) |
-		(k->write_protected ? DRIVES_DMK_PROTECTED : 0));
+		(k->write_protected ? DRIVES_PROTECTED : 0));
 }
 
 static void dmk_header(uint8_t h[DRIVES_DMK_HEADER], const drives_geometry_t *g) {
@@ -181,6 +188,118 @@ static void dmk_header(uint8_t h[DRIVES_DMK_HEADER], const drives_geometry_t *g)
 	h[DMK_OPTIONS] = g->sides == 1 ? DMK_OPT_ONE_SIDE : 0;
 }
 
+// ---- hard disks with a header (HDV): Matthew Reed's, as xtrs's reed.h has
+// it (Copyright (c) 1998-2008, Timothy P. Mann, MIT-style,
+// docs/licenses/xtrs.txt); what is made of it as FreHD's open_drive (Frederic
+// Vecoven's trs_hard.c, looked at for that).
+
+#define HDV_ID 0 // 56 CB
+#define HDV_VERSION 2
+#define HDV_CHECKSUM 3
+#define HDV_BLOCKS 4
+#define HDV_MB4 5
+#define HDV_FLAG1 7 // bit 7: write protected
+#define HDV_CREATOR 10
+#define HDV_HEADS 26     // FreHD's; 0: the sectors by 32
+#define HDV_DPARM 27     // bits 0-1: the cylinders' bits 8-9 (FreHD)
+#define HDV_CYLINDERS 28 // 0: 256
+#define HDV_SECTORS 29   // in a cylinder, 0: 256
+#define HDV_GRANULES 30  // the same
+#define HDV_DIRECTORY 31 // the directory's cylinder
+#define HDV_LABEL 32
+#define HDV_HEADS_MAX 8
+#define HDV_PROTECTED 0x80
+
+static void hdv_checksum(uint8_t *h) {
+	uint8_t sum = 0;
+	for (unsigned i = 0; i < HDV_LABEL; ++i) {
+		sum = (uint8_t)(sum + (i == HDV_CHECKSUM ? 0 : h[i]));
+	}
+	h[HDV_CHECKSUM] = sum ^ 0x4c;
+}
+
+static void hdv_header(uint8_t h[DRIVES_HDV_HEADER], const drives_geometry_t *g) {
+	memset(h, 0, DRIVES_HDV_HEADER);
+	h[HDV_ID] = 0x56;
+	h[HDV_ID + 1] = 0xcb;
+	h[HDV_VERSION] = 0x10;
+	h[HDV_BLOCKS] = 1;
+	h[HDV_MB4] = 4;
+	h[HDV_CREATOR] = 0x42; // xtrs's mkdisk: a number of our own would say no more
+	h[HDV_DPARM] = (uint8_t)(g->tracks >> 8 & 3);
+	h[HDV_CYLINDERS] = (uint8_t)g->tracks;
+	h[HDV_SECTORS] = (uint8_t)(g->sides * g->sectors);
+	h[HDV_GRANULES] = 8;
+	h[HDV_DIRECTORY] = 1;
+	hdv_checksum(h);
+}
+
+// The hard disk the open file is, and its format: the entry of its size, else
+// the one of its kind with any_size. DRIVES_NONE if it is none.
+static drives_format_t hdv_format(FIL *file, unsigned kind, drives_hdv_t *k) {
+	uint8_t h[HDV_LABEL];
+	UINT n;
+	if (f_lseek(file, 0) != FR_OK || f_read(file, h, sizeof h, &n) != FR_OK || n != sizeof h ||
+		f_size(file) < DRIVES_HDV_HEADER || h[HDV_ID] != 0x56 || h[HDV_ID + 1] != 0xcb ||
+		(h[HDV_VERSION] != 0x10 && h[HDV_VERSION] != 0x11)) {
+		return DRIVES_NONE;
+	}
+	const unsigned cylinders = (h[HDV_DPARM] & 3u) << 8 | h[HDV_CYLINDERS], sectors = h[HDV_SECTORS] ? h[HDV_SECTORS] : 256u;
+	const unsigned heads = h[HDV_HEADS] ? h[HDV_HEADS] : sectors / DRIVES_HDV_SECTORS;
+	if (!heads || heads > HDV_HEADS_MAX || sectors % heads || sectors / heads > 255 ||
+		(!h[HDV_HEADS] && sectors % DRIVES_HDV_SECTORS)) {
+		return DRIVES_NONE;
+	}
+	*k = (drives_hdv_t){.cylinders = (uint16_t)(cylinders ? cylinders : 256), .heads = (uint8_t)heads,
+		.sectors = (uint8_t)(sectors / heads)};
+	drives_format_t any = DRIVES_NONE;
+	for (drives_format_t f = 1; f <= config->formats; ++f) {
+		const drives_geometry_t *g = drives_geometry(f);
+		if (!g->hdv || g->kind != kind) {
+			continue;
+		}
+		if (g->any_size) {
+			any = f;
+		} else if (g->tracks == k->cylinders && g->sides == k->heads && g->sectors == k->sectors) {
+			any = f;
+			break;
+		}
+	}
+	return any && h[HDV_FLAG1] & HDV_PROTECTED ? any | DRIVES_PROTECTED : any;
+}
+
+// As long as its header says, if the card has the room: mounted files do not
+// grow, and other emulators' are short until all of it was formatted.
+static void hdv_grow(FIL *file, const drives_hdv_t *k) {
+	const FSIZE_t old = f_size(file);
+	const FSIZE_t whole = DRIVES_HDV_HEADER + (FSIZE_t)k->cylinders * k->heads * k->sectors * 256u;
+	if (old >= whole || !(file->flag & FA_WRITE)) {
+		return;
+	}
+	if (f_lseek(file, whole) != FR_OK || f_tell(file) != whole) {
+		if (f_lseek(file, old) == FR_OK) {
+			f_truncate(file);
+		}
+	}
+	f_sync(file);
+}
+
+// Whether files of this kind have such a header.
+static bool hdv_kind(unsigned kind) {
+	for (drives_format_t f = 1; f <= config->formats; ++f) {
+		if (drives_geometry(f)->hdv && drives_geometry(f)->kind == kind) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The format of an open file of this kind, and what its header tells.
+static drives_format_t format_of(FIL *file, unsigned kind, drives_dmk_t *dmk, drives_hdv_t *hdv) {
+	return hdv_kind(kind) ? hdv_format(file, kind, hdv)
+		: config->dmk && !kind ? dmk_format(file, dmk) : format_of_size(f_size(file), kind);
+}
+
 bool drives_can_protect(void) {
 	return config->dmk;
 }
@@ -189,11 +308,12 @@ void drives_format_text(drives_format_t f, char text[DRIVES_TEXT_MAX]) {
 	if (f & DRIVES_DMK) {
 		snprintf(text, DRIVES_TEXT_MAX, "%u tracks, %s, %s%s", f & DRIVES_DMK_TRACKS,
 			f & DRIVES_DMK_TWO_SIDES ? "2 sides" : "1 side", f & DRIVES_DMK_BLANK ? "blank"
-			: f & DRIVES_DMK_SINGLE ? "SD" : "DD", f & DRIVES_DMK_PROTECTED ? ", protected" : "");
+			: f & DRIVES_DMK_SINGLE ? "SD" : "DD", f & DRIVES_PROTECTED ? ", protected" : "");
 		return;
 	}
 	const drives_geometry_t *g = drives_geometry(f);
-	snprintf(text, DRIVES_TEXT_MAX, "%s", g ? g->name : config->dmk ? "not a whole DMK image" : "not a disk image");
+	snprintf(text, DRIVES_TEXT_MAX, "%s%s", g ? g->name : config->dmk ? "not a whole disk image" : "not a disk image",
+		g && f & DRIVES_PROTECTED ? ", protected" : "");
 }
 
 drives_format_t drives_format_fit(size_t size) {
@@ -268,7 +388,7 @@ static void mounted(unsigned d, const char *upper, drives_format_t f, uint8_t *r
 	v->geometry = drives_geometry(f);
 	v->sectors = !v->geometry ? 0
 		: ram || !v->geometry->any_size ? v->geometry->size / v->geometry->sector_size
-		: (uint32_t)(f_size(&v->file) / v->geometry->sector_size);
+		: (uint32_t)((f_size(&v->file) - v->geometry->before) / v->geometry->sector_size);
 	v->ram = ram;
 	v->format = f;
 	v->dirty = false;
@@ -311,14 +431,31 @@ drives_result_t drives_mount(unsigned d, const char *name) {
 	if (r != FR_OK) {
 		return DRIVES_IO_ERROR;
 	}
-	drives_format_t f = config->dmk ? dmk_format(file, &drives_table[d].dmk) : format_of_size(f_size(file), kind_of(path));
+	drives_dmk_t dmk;
+	drives_hdv_t hdv;
+	drives_format_t f = format_of(file, kind_of(path), &dmk, &hdv);
 	if (!drives_takes(d, f)) {
 		f_close(file);
 		return f ? DRIVES_WRONG_KIND : DRIVES_BAD_IMAGE;
 	}
-	if (f & DRIVES_DMK && !(file->flag & FA_WRITE)) {
-		drives_table[d].dmk.write_protected = true;
-		f |= DRIVES_DMK_PROTECTED;
+	if (f & DRIVES_DMK) {
+		if (!(file->flag & FA_WRITE)) {
+			dmk.write_protected = true;
+			f |= DRIVES_PROTECTED;
+		}
+		drives_table[d].dmk = dmk;
+	} else if (drives_geometry(f)->hdv) {
+		if (!(file->flag & FA_WRITE)) {
+			f |= DRIVES_PROTECTED;
+		} else if (f & DRIVES_PROTECTED) { // FatFs then refuses every write
+			f_close(file);
+			if (f_open(file, path, FA_READ) != FR_OK) {
+				return DRIVES_IO_ERROR;
+			}
+		} else {
+			hdv_grow(file, &hdv);
+		}
+		drives_table[d].hdv = hdv;
 	}
 	map_clusters(d);
 	mounted(d, upper, f, NULL);
@@ -355,9 +492,9 @@ bool drives_mount_defaults(void) {
 	return empty;
 }
 
-drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf, size_t buf_size,
-	drives_progress_t progress, void *ctx) {
-	char upper[DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
+// The new file of an image name of format f, open in work.
+static drives_result_t new_file(const char *name, drives_format_t f, char path[DRIVES_PATH_MAX]) {
+	char upper[DRIVES_NAME_MAX + 1];
 	const drives_geometry_t *g = drives_geometry(f);
 	if (!g || g->any_size || g->read_only || !drives_normalize(name, upper)) {
 		return DRIVES_NOT_FOUND;
@@ -375,7 +512,7 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	}
 	for (unsigned i = 0; g->kind && drives_more_ext(i); ++i) {
 		if (config->more[i].kind == g->kind) {
-			snprintf(path, sizeof path, "%s/%.8s.%s", config->dir, upper, drives_more_ext(i));
+			snprintf(path, DRIVES_PATH_MAX, "%s/%.8s.%s", config->dir, upper, drives_more_ext(i));
 			break;
 		}
 	}
@@ -383,38 +520,86 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	if (r == FR_EXIST) {
 		return DRIVES_EXISTS;
 	}
-	if (r != FR_OK) {
+	return r == FR_OK ? DRIVES_OK : DRIVES_IO_ERROR;
+}
+
+drives_result_t drives_create_hdv(const char *name, uint8_t buf[DRIVES_HDV_HEADER]) {
+	drives_format_t largest = DRIVES_NONE;
+	for (drives_format_t f = 1; f <= config->formats; ++f) {
+		const drives_geometry_t *g = drives_geometry(f);
+		if (g->hdv && !g->any_size && (!largest || g->size > drives_geometry(largest)->size)) {
+			largest = f;
+		}
+	}
+	char path[DRIVES_PATH_MAX];
+	const drives_result_t made = new_file(name, largest, path);
+	if (made != DRIVES_OK) {
+		return made;
+	}
+	UINT written;
+	hdv_header(buf, drives_geometry(largest));
+	const bool ok = f_write(&work, buf, DRIVES_HDV_HEADER, &written) == FR_OK && written == DRIVES_HDV_HEADER;
+	if (f_close(&work) != FR_OK || !ok) {
+		f_unlink(path);
 		return DRIVES_IO_ERROR;
 	}
-	memset(buf, config->blank, buf_size);
-	if (config->dmk) {
-		dmk_header(buf, g);
+	return DRIVES_OK;
+}
+
+drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf, size_t buf_size,
+	drives_progress_t progress, void *ctx) {
+	char path[DRIVES_PATH_MAX];
+	const drives_geometry_t *g = drives_geometry(f);
+	const drives_result_t made = new_file(name, f, path);
+	if (made != DRIVES_OK) {
+		return made;
 	}
+	const bool dmk = config->dmk && !g->kind;
 	bool ok = true;
 	const uint32_t size = g->rough && g->size > ROUGH ? ROUGH : g->size;
+	// A cylinder's bytes, where the middle one is written too (drives_config_t.fresh).
+	const uint32_t middle = config->fresh && g->hdv && size < g->size
+		? (uint32_t)g->sides * g->sectors * g->sector_size : 0;
 	// Its clusters first, a piece at a time: seconds for 2 GB. The progress
 	// then counts both, in KB.
-	const uint32_t clusters = size < g->size ? g->size / 1024 : 0;
-	const uint32_t total = clusters + (clusters ? size / 1024 * WRITTEN : size);
-	for (uint32_t at = 0; ok && clusters && at < g->size;) {
-		at = g->size - at > CLUSTERS ? at + CLUSTERS : g->size;
+	const uint32_t whole = g->size + g->before;
+	const uint32_t clusters = size < g->size ? whole / 1024 : 0;
+	const uint32_t total = clusters + (clusters ? (size + middle) / 1024 * WRITTEN : size + middle);
+	for (uint32_t at = 0; ok && clusters && at < whole;) {
+		at = whole - at > CLUSTERS ? at + CLUSTERS : whole;
 		ok = f_lseek(&work, at) == FR_OK && f_tell(&work) == at;
 		if (progress) {
 			progress(ctx, at / 1024, total);
 		}
 	}
 	ok = ok && f_lseek(&work, 0) == FR_OK;
-	for (uint32_t done = 0; ok && done < size;) {
-		UINT n = size - done < buf_size ? (UINT)(size - done) : (UINT)buf_size, written;
-		if (config->fresh) {
+	if (g->hdv) {
+		UINT written;
+		hdv_header(buf, g);
+		ok = ok && f_write(&work, buf, DRIVES_HDV_HEADER, &written) == FR_OK && written == DRIVES_HDV_HEADER;
+	}
+	memset(buf, config->blank, buf_size);
+	if (dmk) {
+		dmk_header(buf, g);
+	}
+	for (uint32_t done = 0; ok && done < size + middle;) {
+		// The first part, then the middle cylinder.
+		const uint32_t end = done < size ? size : size + middle;
+		const uint32_t at = done < size ? done : g->tracks / 2u * middle + (done - size);
+		const UINT n = end - done < buf_size ? (UINT)(end - done) : (UINT)buf_size;
+		if (middle && done == size) {
+			ok = f_lseek(&work, g->before + at) == FR_OK;
+		}
+		if (config->fresh && g->sector_size) {
 			memset(buf, config->blank, n);
-			for (UINT at = 0; at + g->sector_size <= n; at += g->sector_size) {
-				config->fresh(g, (done + at) / g->sector_size, buf + at);
+			for (UINT i = 0; i + g->sector_size <= n; i += g->sector_size) {
+				config->fresh(g, (at + i) / g->sector_size, buf + i);
 			}
 		}
-		ok = f_write(&work, buf, n, &written) == FR_OK && written == n;
+		UINT written;
+		ok = ok && f_write(&work, buf, n, &written) == FR_OK && written == n;
 		done += n;
-		if (config->dmk) {
+		if (dmk) {
 			memset(buf, 0, DRIVES_DMK_HEADER);
 		}
 		if (progress) {
@@ -451,21 +636,25 @@ drives_format_t drives_image_look(const char *name, uint32_t *size) {
 		return DRIVES_NONE;
 	}
 	*size = (uint32_t)info.fsize;
-	if (config->dmk) {
-		drives_dmk_t k;
+	const unsigned kind = kind_of(path);
+	if ((config->dmk && !kind) || hdv_kind(kind)) {
+		drives_dmk_t dmk;
+		drives_hdv_t hdv;
 		if (f_open(&work, path, FA_READ) != FR_OK) {
 			return DRIVES_NONE;
 		}
-		drives_format_t f = dmk_format(&work, &k);
+		drives_format_t f = format_of(&work, kind, &dmk, &hdv);
 		f_close(&work);
-		return f && info.fattrib & AM_RDO ? f | DRIVES_DMK_PROTECTED : f;
+		return f && info.fattrib & AM_RDO ? f | DRIVES_PROTECTED : f;
 	}
-	return format_of_size(info.fsize, kind_of(path));
+	return format_of_size(info.fsize, kind);
 }
 
 drives_result_t drives_protect(const char *name, bool on) {
 	char upper[DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
-	if (!config->dmk || !drives_image_format(name) || !drives_normalize(name, upper)) {
+	const drives_format_t f = drives_image_format(name);
+	const bool hdv = !(f & DRIVES_DMK) && drives_geometry(f) && drives_geometry(f)->hdv;
+	if (!(f & DRIVES_DMK || hdv) || !drives_normalize(name, upper)) {
 		return DRIVES_NOT_FOUND;
 	}
 	unsigned d = 0;
@@ -474,11 +663,19 @@ drives_result_t drives_protect(const char *name, bool on) {
 	}
 	drives_unmount(d); // none on DRIVES
 	drives_image_path(path, upper);
-	const uint8_t byte = on ? 0xff : 0;
+	uint8_t h[HDV_LABEL]; // an HDV's, whose checksum is of these; of a DMK only the first
+	const UINT size = hdv ? sizeof h : 1;
 	UINT n = 0;
 	bool ok = f_open(&work, path, FA_READ | FA_WRITE) == FR_OK;
 	if (ok) {
-		ok = f_write(&work, &byte, 1, &n) == FR_OK && n == 1;
+		ok = f_read(&work, h, size, &n) == FR_OK && n == size && f_lseek(&work, 0) == FR_OK;
+		if (hdv) {
+			h[HDV_FLAG1] = on ? h[HDV_FLAG1] | HDV_PROTECTED : h[HDV_FLAG1] & (uint8_t)~HDV_PROTECTED;
+			hdv_checksum(h);
+		} else {
+			h[DMK_PROTECT] = on ? 0xff : 0;
+		}
+		ok = ok && f_write(&work, h, size, &n) == FR_OK && n == size;
 		ok = f_close(&work) == FR_OK && ok;
 	}
 	if (d < DRIVES) {

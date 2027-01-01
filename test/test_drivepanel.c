@@ -157,8 +157,10 @@ static void test_dmk(void) {
 		DRIVES_DMK_GEOMETRY("40 tracks, 1 side", "40x1", 40, 1),
 		DRIVES_DMK_GEOMETRY("80 tracks, 2 sides", "80x2", 80, 2),
 	};
+	static const drives_slot_t dmk_slots[] = {{"0", DRIVES_TAKES_DMK, .unit = 0}, {"1", DRIVES_TAKES_DMK, .unit = 1},
+		{"2", DRIVES_TAKES_DMK, .unit = 2}};
 	static const drives_config_t dmks = {.dir = "/TRS80", .ext = "DMK", .drives = 3, .formats = 2, .dmk = true,
-		.geometry = geometry, .slots = slots};
+		.geometry = geometry, .slots = dmk_slots};
 	static const drivepanel_progress_t quiet = {NULL, NULL};
 	card(false);
 	CHECK(!drives_can_protect()); // flat images have none
@@ -171,13 +173,13 @@ static void test_dmk(void) {
 	CHECK(p.message && strcmp(p.message, "Made WORK, a blank disk of 80 tracks, 2 sides") == 0);
 	CHECK_EQ(drives_mount(0, "WORK"), DRIVES_OK);
 	drivepanel_open(&p, &program);
-	CHECK(!(p.formats[p.disk] & DRIVES_DMK_PROTECTED));
+	CHECK(!(p.formats[p.disk] & DRIVES_PROTECTED));
 	drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet);
 	CHECK(p.message && strcmp(p.message, "WORK is write protected") == 0);
-	CHECK(p.formats[p.disk] & DRIVES_DMK_PROTECTED);
+	CHECK(p.formats[p.disk] & DRIVES_PROTECTED);
 	drivepanel_run(&p, DRIVEPANEL_PROTECT_DISK, &quiet);
 	CHECK(p.message && strcmp(p.message, "WORK can be written to") == 0);
-	CHECK(!(p.formats[p.disk] & DRIVES_DMK_PROTECTED));
+	CHECK(!(p.formats[p.disk] & DRIVES_PROTECTED));
 }
 
 int main(void) {

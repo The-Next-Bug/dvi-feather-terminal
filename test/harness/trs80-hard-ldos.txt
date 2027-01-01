@@ -1,0 +1,135 @@
+# The hard disks on LDOS 5.3.1, the Model III's system, with the real ROM (bd
+# k3o.20.3), as trs80-hard-lsdos.txt. The ROM is lib/trs80-roms'.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+disk 4 HARDA blank
+disk 6 HARDB 5MB
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+# The clock set, as an RTC keeps it: a Return held at the start keeps LDOS
+# from its AUTO command
+key tab 2
+key home
+key return
+type "19911213"
+key return
+key tab 2
+key end
+key return
+expect "Install the built-in disks"
+key return
+run 2000
+expect "Installed: 4 disks written"
+key esc
+expect "Drive 0                  [LSDOS]"
+expect "Drive 4 (hard)           [HARDA]"
+key home
+key down
+key left
+expect "Drive 0                  [LDOS] *"
+key return
+expect "Drive 0                  [LDOS]"
+key esc
+absent "TRS-80 set-up"
+key f11
+wait "Hard disks: drives 4 to 7" 9000
+wait "LDOS Ready" 3000
+run 1000
+type "device"
+key return
+wait ":7" 15000
+run 4000
+# A blank image, as FreHD's programs make them, is no disk yet, but FORMAT finds it
+type "dir :4"
+key return
+run 3000
+type "format :4"
+key return
+wait "Diskette name ?" 4000
+type "HARDONE"
+key return
+wait "Master password ?" 1000
+type "PASSWORD"
+key return
+wait "Unreadable directory" 3000
+run 500
+type "y"
+key return
+wait "The target drive is a hard disk" 2000
+run 500
+type "y"
+key return
+wait "Formatting complete" 60000
+run 2000
+type "backup /cmd:0 :4"
+key return
+wait "Backup complete" 60000
+run 2000
+type "dir :4"
+key return
+wait "202H8 Free=12760.0/12928.0" 5000
+wait "TED/CMD" 5000
+run 3000
+# One of its programs runs from there
+type "cls"
+key return
+run 1000
+type "log/cmd:4 :4"
+key return
+run 4000
+absent "not found"
+# Its protection is the DOS's to set
+type "system (drive=4,wp)"
+key return
+run 3000
+type "create new/dat:4 (size=1)"
+key return
+wait "rite protected disk" 4000
+# Taken out and put back while the system runs
+key f12
+expect "TRS-80 set-up"
+key tab 4
+expect "Drive 4 (hard)           [HARDA]"
+key home
+key down 5
+key left
+expect "Drive 4 (hard)           [none] *"
+key return
+key esc
+absent "TRS-80 set-up"
+type "cls"
+key return
+run 1000
+type "dir :4"
+key return
+wait "Illegal drive number" 4000
+run 500
+key f12
+expect "TRS-80 set-up"
+key tab 4
+key home
+key down 5
+key right
+key return
+expect "Drive 4 (hard)           [HARDA]"
+key esc
+absent "TRS-80 set-up"
+type "cls"
+key return
+run 1000
+type "dir :4"
+key return
+wait "HARDONE" 4000
+# All of it still there after a restart
+key f11
+wait "Hard disks: drives 4 to 7" 9000
+wait "LDOS Ready" 5000
+run 2000
+type "dir :4"
+key return
+wait "TED/CMD" 6000

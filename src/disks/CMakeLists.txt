@@ -2,7 +2,7 @@
 # (diskcard.c: the card they are on, mounted and formatted; cpmdisks.c: what they are; drives.c: sector I/O; drivemount.c: mounting;
 # drivecfg.c: the image list, DRIVES.CFG, the named sets), the built-in
 # images (diskimg.c, generated data; cpminstall.c installs them), the file
-# transfer device's /XFER (xfer.c), a guest's ROMs on the card (romfile.c) and where they go (romslots.c),
+# transfer device (xfer.c) on /XFER (xferfile.c), a guest's ROMs on the card (romfile.c) and where they go (romslots.c),
 # which USB stick is volume 1 (usbvol.c) and formatting the card
 # (sdformat.c).
 set(GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
@@ -21,6 +21,7 @@ add_library(dvt_disks STATIC
   sdformat.c
   usbvol.c
   xfer.c
+  xferfile.c
   ${DISKIMG_SOURCES}
 )
 add_dependencies(dvt_disks diskimg_data)
@@ -30,5 +31,5 @@ dvt_compile_options(dvt_disks)
 # Cold code (it runs only while files move, or a USB stick comes or goes):
 # small rather than fast, as all of the firmware's code takes SRAM.
 if(DVT_FIRMWARE)
-  set_property(SOURCE xfer.c usbvol.c sdformat.c APPEND PROPERTY COMPILE_OPTIONS -Os)
+  set_property(SOURCE xfer.c xferfile.c usbvol.c sdformat.c APPEND PROPERTY COMPILE_OPTIONS -Os)
 endif()

@@ -9,7 +9,7 @@ key tab 4
 expect "The Model 4's ROM        [XDIAG.ROM]"
 expect "  XDROM Diagnostic"
 shot trs80-roms
-key down 5
+key down 9
 key left
 expect "The Model 4's ROM        [MODEL4G2.ROM] *"
 expect "  Model 4 Gen 2"

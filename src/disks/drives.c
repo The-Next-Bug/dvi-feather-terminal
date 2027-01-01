@@ -246,6 +246,28 @@ unsigned drives_dmk_piece(unsigned d, unsigned track, unsigned side, unsigned at
 	return FF_MAX_SS - dmk_pos(&drives_table[d].dmk, track, side, at) % FF_MAX_SS;
 }
 
+bool drives_hdv(unsigned d, drives_hdv_t *hdv) {
+	if (!drives_format(d) || !drives_table[d].geometry || !drives_table[d].geometry->hdv) {
+		return false;
+	}
+	*hdv = drives_table[d].hdv;
+	return true;
+}
+
+uint8_t drives_hdv_header(unsigned d, uint8_t *buf) {
+	drives_hdv_t hdv;
+	UINT n;
+	if (!drives_hdv(d, &hdv)) {
+		return DRIVES_ST_NO_DISK;
+	}
+	uint8_t st = start(d, 0);
+	if (st != DRIVES_ST_OK) {
+		return st;
+	}
+	return f_read(&drives_table[d].file, buf, DRIVES_HDV_HEADER, &n) == FR_OK && n == DRIVES_HDV_HEADER
+		? DRIVES_ST_OK : DRIVES_ST_READ;
+}
+
 void drives_poll(uint32_t now_ms) {
 	bool dirty = false;
 	for (unsigned d = 0; d < DRIVES; ++d) {

@@ -416,6 +416,67 @@ board's header): `BOARD_TRS80_RAM_KB`, 128 or 64, anything else an
 `#error` in board.h; 128 where a header says nothing. The hi-res board's
 32 KB would just fit, or not: another reason to leave it for last.
 
+## The hard disks (bd k3o.20)
+
+Storage is `src/disks`, as every machine's; FreHD (Frederic Vecoven,
+[FreHDv1](https://github.com/fvecoven/FreHDv1), GPL-3.0, looked at 7238011)
+is only what the machine's programs see of it, by ports C0-CF.
+
+- **Images** (k3o.20.1): `.HDV` files in `/TRS80`, as FreHD, xtrs and sdltrs
+  have them: 256 bytes of header (Matthew Reed's: xtrs's `reed.h`), then
+  sectors of 256 bytes. FreHD's additions to the header are read: cylinders
+  over 255 (byte 27) and the heads (byte 26). Else a track has 32 sectors.
+- Other emulators make an image short and let it grow as it is formatted.
+  Mounted files do not grow here (their clusters are mapped for quick
+  seeks), so it is made as long as its header says when it is mounted.
+- Four drives beside the floppies, labeled 4 to 7: the numbers they have in
+  LDOS and LS-DOS.
+- **The controller** (k3o.20.2, `trs80_hard.c`): a WD1010 as xtrs has it, and
+  as FreHD where that does otherwise: cylinders of 10 bits, the data request
+  gone after a sector's last byte, the WD1002's test command. FreHD ignores
+  the bit for several sectors in a read and refuses it in a write; both are
+  refused here, as by xtrs. FreHD's other sector sizes (128, 512, 1024, for
+  CP/M) are not there. Every command is done within its OUT, so the busy bit is
+  never seen. Without a hard disk the ports read FF, as before.
+- **FreHD's commands** (k3o.20.4, `trs80_frehd.c`, ports C2-C5), for its
+  programs (VHDUTL, IMPORT2, EXPORT2). Files are `/XFER`'s, by the code that
+  CP/M's XLS and XPIP use (`src/disks/xferfile.c`); "1:" before a name is the
+  USB stick's. The rest of the card is out of reach. A listing of the root,
+  which VHDUTL shows, has the images in `/TRS80` and then `/XFER`'s files.
+  Mounting is `drives_mount`; a new image (VHDUTL's CREATE) is the largest in
+  the machine's table, its sectors whatever was on the card. What is mounted
+  so is not saved: set-up does that. Setting the time is taken and ignored,
+  and its disk images in files (command 0D) are refused. The status register
+  answers after the first such command without a hard disk too.
+- **The driver** (k3o.20.3, `src/trs80/dos/hd.asm`): one file, HD/DCT, for both
+  systems, after xtrs's XTRSHARD/DCT. It runs as a command, from AUTO, and then
+  gives the rest of its line to the DOS. It asks for the disk's size and its
+  directory's cylinder at every RSLCT: FORMAT puts an older drive table back, and
+  LDOS's CKDRV takes the cylinders from the GAT, even a blank disk's.
+- A blank image is "no disk" to RSLCT unless the last seek was a restore, as
+  FORMAT does: LS-DOS's DEVICE stops with "GAT read error" at a disk that is
+  there but has no directory.
+- LDOS's FORMAT locks out every cylinder of a disk of 203: its loop after the
+  last one wraps around. So it is told 202; LS-DOS gets all 203.
+- **Starting from it** (k3o.20.5, `src/trs80/dos/hdboot*.asm`): with drive 0
+  empty and a system on hard disk 0, the floppy disk controller shows the ROM's
+  code, and only that, a disk of one sector (`wd1793_board_t.boot_track`), which
+  any ROM starts. It fetches the loader through FreHD's ports C5/C4, where a ROM
+  patched for FreHD gets the same sector (not tried with one). The loader does
+  what the system's boot sector does, and has the driver in place before SYS0
+  runs. Whether there is a system is looked up on the disk; FreHD's auto-boot
+  mark in the image's header is not needed, and not looked at. Checks on the
+  systems' code refuse versions it does not know.
+- **New ones are formatted** (k3o.20.8, `trs80_format.c`) as both FORMATs do it:
+  two boot sectors, GAT, HIT, BOOT/SYS's and DIR/SYS's entries; 202 cylinders of
+  203, for LDOS. Another system's FORMAT (CP/M's) writes over it, so there is no
+  choice of a blank one. LDOS's BACKUP does not copy the boot sector, LS-DOS's
+  does: the start tells LS-DOS by it and takes anything else with a SYS0 for LDOS.
+- FreHD's VHDUTL 2.05, IMPORT2 and EXPORT2, assembled from its source, ran here
+  on both systems (harness, 2027-01-01): DIR, MNT, CREATE, VER, a file out and back
+  the same.
+- No partitions (user, 2027-01-01): one image is one drive, 13 MB at most.
+
 ## Sound
 
 Port 90h, bit 0: `speaker_level` at `runner_time`. The Model III has no

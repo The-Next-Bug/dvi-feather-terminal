@@ -1,0 +1,144 @@
+# Starting LDOS from the hard disk (bd k3o.20.5): a whole system put on it by
+# BACKUP, drive 0 left empty, and the machine's ROM finds it. The hard disk is
+# drive 0 then, the floppy drive 4. trs80-hard-ldos.txt has the disk itself.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM
+disk 4 HARDA 13MB
+disk 6 HARDB 5MB
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+# The clock set, as an RTC keeps it: a Return held at the start keeps LDOS
+# from its AUTO command
+key tab 2
+key home
+key return
+type "19911213"
+key return
+key tab 2
+key end
+key return
+expect "Install the built-in disks"
+key return
+run 2000
+expect "Installed: 4 disks written"
+key esc
+expect "Drive 0                  [LSDOS]"
+expect "Drive 4 (hard)           [HARDA]"
+key home
+key down
+key left
+expect "Drive 0                  [LDOS] *"
+key return
+expect "Drive 0                  [LDOS]"
+key esc
+absent "TRS-80 set-up"
+key f11
+wait "Hard disks: drives 4 to 7" 9000
+wait "LDOS Ready" 3000
+run 1000
+type "device"
+key return
+wait ":7" 15000
+wait "*SO" 9000
+run 500
+key return
+wait "Options:" 9000
+run 4000
+# Set-up's new hard disks are formatted (bd k3o.20.8)
+type "backup :0 :4 (sys,inv)"
+key return
+wait "Backup complete" 90000
+run 2000
+key f12
+expect "TRS-80 set-up"
+key tab 4
+key home
+key down
+key left
+key left
+expect "Drive 0                  [none] *"
+key return
+expect "Drive 0                  [none]"
+key esc
+absent "TRS-80 set-up"
+key f11
+wait "LDOS Ready" 9000
+run 1500
+type "device"
+key return
+wait ":7" 15000
+wait "*SO" 9000
+expect "[HARDDISK]"
+expect "Floppy #1"
+expect "Rigid  #0"
+run 500
+key return
+wait "Options:" 9000
+run 1500
+# A saved configuration has the driver in it, and BOOT starts from there too
+type "system (sysgen)"
+key return
+run 6000
+type "boot"
+key return
+run 500
+wait "LDOS Ready" 9000
+run 2000
+type "dir config/sys:0 (s,i)"
+key return
+wait "CONFIG/SYS  " 4000
+run 2000
+type "device"
+key return
+wait "*SO" 20000
+expect "[HARDDISK]"
+run 500
+key return
+run 1500
+# A floppy disk put in is drive 4, and can be written
+key f12
+expect "TRS-80 set-up"
+key tab 4
+key home
+key down
+key right
+expect "Drive 0                  [GAMES] *"
+key return
+expect "Drive 0                  [GAMES]"
+key esc
+absent "TRS-80 set-up"
+type "copy hd/dct:0 :4"
+key return
+run 6000
+type "dir hd/dct:4"
+key return
+wait "HD/DCT   " 6000
+run 2000
+# A system there is started before the hard disk's
+key f12
+expect "TRS-80 set-up"
+key tab 4
+key home
+key down
+key right 1
+expect "Drive 0                  [LDOS] *"
+key return
+key esc
+absent "TRS-80 set-up"
+key f11
+wait "LDOS Ready" 12000
+run 1500
+type "device"
+key return
+wait ":7" 15000
+wait "*SO" 9000
+expect "[LDOS-531]"
+expect "Floppy #1"
+run 500
+key return
+wait "Options:" 9000

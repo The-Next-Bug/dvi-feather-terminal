@@ -996,7 +996,8 @@ static bool do_disk(char **words, unsigned n) {
 		return fail("there is no drive %s", words[0]);
 	}
 	drives_format_t format = 1;
-	while (n == 3 && drives_geometry(format) && strcmp(drives_geometry(format)->short_name, words[2]) != 0) {
+	const bool blank = n == 3 && strcmp(words[2], "blank") == 0;
+	while (n == 3 && !blank && drives_geometry(format) && strcmp(drives_geometry(format)->short_name, words[2]) != 0) {
 		++format;
 	}
 	if (!drives_geometry(format)) {
@@ -1006,7 +1007,8 @@ static bool do_disk(char **words, unsigned n) {
 		return fail("cannot read the card");
 	}
 	drives_load_config();
-	drives_result_t r = n == 3 ? drives_create(words[1], format, buf, sizeof buf, NULL, NULL) : DRIVES_OK;
+	drives_result_t r = blank ? drives_create_hdv(words[1], buf)
+		: n == 3 ? drives_create(words[1], format, buf, sizeof buf, NULL, NULL) : DRIVES_OK;
 	if (r == DRIVES_OK) {
 		r = drives_mount(drive, words[1]);
 	}

@@ -14,6 +14,7 @@
 #include "hidkeys.h"
 
 #define TRS80_ROM_SIZE 0x3800u
+#define TRS80_HARD_UNIT 0x10u  // drives.h's unit of hard disk 0; those of the floppies are 0 to 3
 #define TRS80_VIDEO_SIZE 2048u // two pages of 64x16, or 80x24
 
 typedef struct {
@@ -92,6 +93,7 @@ void trs80_set_printer(const trs80_printer_t *printer);
 // stays through a reset and trs80_start; NULL: none.
 #define TRS80_PORT_CLOCK 0xb8 // LS-DOS's date and time, LDOS's date and time
 void trs80_set_clock(bool (*clock)(uint32_t *secs));
+bool trs80_wall_clock(uint32_t *secs); // that clock's; false also without one
 
 // The one-bit speaker (port 90h, bd k3o.7) and the cassette output, which
 // games play through (port FFh, bd k3o.34): s

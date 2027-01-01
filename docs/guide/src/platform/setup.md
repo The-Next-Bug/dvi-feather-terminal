@@ -111,7 +111,7 @@ Every firmware with drives or ROMs changes them only here.
 | ROM | a machine with ROMs only: each slot's file (see [ROMs](roms.md)) |
 | Save as new set | type a name (up to 8 letters and digits), Return; it asks before replacing a set of that name |
 | Remove the set | the set shown off the card, after **Y**; its disks stay |
-| Disks on the card > | **Disk** (Left and Right pick one; the drive it is in is shown), its format, **Rename to** (type the new name, Return), **Delete it** (after **Y**; a drive it is in is left empty), **Write protection** (the TRS-80's DMK images only), **Blank disk's format** and **New blank disk** (type a name, Return) |
+| Disks on the card > | **Disk** (Left and Right pick one; the drive it is in is shown), its format, **Rename to** (type the new name, Return), **Delete it** (after **Y**; a drive it is in is left empty), **Write protection** (the TRS-80's images only), **Blank disk's format** and **New blank disk** (type a name, Return) |
 | ROMs from a USB stick > | a machine with ROMs only: ROM files copied from a stick to the card |
 | The card > | **SD card** (what was found), **Install the built-in disks** (**replaces** those on the card already, and what was saved on them is lost: it asks first; see [The card](drives.md#the-card)), **Format the card** (after **Y**: everything on it goes; see [Formatting the card](drives.md#formatting-the-card)), **Look at the card again** (after a card was put in or changed) |
 

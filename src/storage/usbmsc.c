@@ -9,7 +9,7 @@
 
 #include "usbkbd.h"
 #include "usbvol.h"
-#include "xfer.h"
+#include "xferfile.h"
 
 #define VOLUME "1:"
 #define SECTOR 512
