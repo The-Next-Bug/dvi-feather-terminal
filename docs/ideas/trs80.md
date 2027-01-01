@@ -431,6 +431,13 @@ is only what the machine's programs see of it, by ports C0-CF.
   seeks), so it is made as long as its header says when it is mounted.
 - Four drives beside the floppies, labeled 4 to 7: the numbers they have in
   LDOS and LS-DOS.
+- **The controller** (k3o.20.2, `trs80_hard.c`): a WD1010 as xtrs has it, and
+  as FreHD where that does otherwise: cylinders of 10 bits, the data request
+  gone after a sector's last byte, the WD1002's test command. FreHD ignores
+  the bit for several sectors in a read and refuses it in a write; both are
+  refused here, as by xtrs. FreHD's other sector sizes (128, 512, 1024, for
+  CP/M) are not there. Every command is done within its OUT, so the busy bit is
+  never seen. Without a hard disk the ports read FF, as before.
 
 ## Sound
 

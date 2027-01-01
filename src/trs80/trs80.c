@@ -23,6 +23,7 @@
 #include "simmem.h"
 #include "simport.h"
 #include "speaker.h"
+#include "trs80_hard.h"
 #include "wd1793.h"
 
 static uint32_t set_khz; // the user's, TRS80_SPEED_OWN: the program's
@@ -320,6 +321,32 @@ static void disk_select_out(BYTE data) {
 	}
 }
 
+// ---- the hard disk controller (trs80_hard.h)
+
+static void hard_out(unsigned reg, BYTE data) {
+	if (trs80_hard_out(reg, data)) {
+		end_run(); // the card took its time: the runner is to see it
+	}
+}
+
+#define HARD_PORT(name, reg) \
+	static BYTE hard_##name##_in(void) { \
+		return trs80_hard_in(reg); \
+	} \
+	static void hard_##name##_out(BYTE data) { \
+		hard_out(reg, data); \
+	}
+HARD_PORT(protect, HARD_PROTECT)
+HARD_PORT(control, HARD_CONTROL)
+HARD_PORT(data, HARD_DATA)
+HARD_PORT(error, HARD_ERROR)
+HARD_PORT(count, HARD_COUNT)
+HARD_PORT(sector, HARD_SECTOR)
+HARD_PORT(cyllo, HARD_CYLINDER)
+HARD_PORT(cylhi, HARD_CYLINDER + 1)
+HARD_PORT(sdh, HARD_SDH)
+HARD_PORT(status, HARD_STATUS)
+
 void trs80_set_printer(const trs80_printer_t *p) {
 	printer = p;
 }
@@ -461,6 +488,16 @@ in_func_t *const port_in[256] = {
 	[TRS80_PORT_CLOCK + 1] = lsdos_time_in,
 	[TRS80_PORT_CLOCK + 2] = ldos_date_in,
 	[TRS80_PORT_CLOCK + 3] = ldos_time_in,
+	[0xc0] = hard_protect_in,
+	[0xc1] = hard_control_in,
+	[0xc8] = hard_data_in,
+	[0xc9] = hard_error_in,
+	[0xca] = hard_count_in,
+	[0xcb] = hard_sector_in,
+	[0xcc] = hard_cyllo_in,
+	[0xcd] = hard_cylhi_in,
+	[0xce] = hard_sdh_in,
+	[0xcf] = hard_status_in,
 	X4(0xe0, int_in),
 	X4(0xe4, nmi_in),
 	[0xe8] = trs80_uart_modem_in,
@@ -482,6 +519,16 @@ out_func_t *const port_out[256] = {
 	[0x8a] = crtc_address_out,
 	[0x8b] = crtc_data_out,
 	X4(0x90, speaker_out),
+	[0xc0] = hard_protect_out,
+	[0xc1] = hard_control_out,
+	[0xc8] = hard_data_out,
+	[0xc9] = hard_error_out,
+	[0xca] = hard_count_out,
+	[0xcb] = hard_sector_out,
+	[0xcc] = hard_cyllo_out,
+	[0xcd] = hard_cylhi_out,
+	[0xce] = hard_sdh_out,
+	[0xcf] = hard_status_out,
 	X4(0xe0, int_out),
 	X4(0xe4, nmi_out),
 	[0xe8] = trs80_uart_reset_out,
@@ -522,6 +569,7 @@ void trs80_reset(void) {
 	on_speed();
 	trs80_memory_reset();
 	wd1793_reset(&disk_board);
+	trs80_hard_reset();
 	trs80_uart_reset();
 	sound_set(false, 0);
 }
