@@ -17,13 +17,15 @@
 #include "hardware/structs/pads_bank0.h"
 #include "hardware/vreg.h"
 
+// What libdvi's dvi_timing_800x600p_60hz sends (and monitors took from
+// PicoDVI): VESA's except a 44-pixel front porch and negative syncs.
+#define TIMING_800X600 { 44, 128, 88, 800, 1, 4, 23, 600, false, false, 400000, BOARD_SYS_KHZ }
+
 // The modes (hstx_dvi_select). In SRAM, as hstx_timing: chosen before the
 // clock change, when check_sram_only.py allows no flash reads. Every
 // pll_khz must come out of the 12 MHz crystal exactly (hstx_clock).
 static hstx_timing_t modes[VIDEO_MODES] = {
-	// What libdvi's dvi_timing_800x600p_60hz sends (and monitors took from
-	// PicoDVI): VESA's except a 44-pixel front porch and negative syncs.
-	[VIDEO_MODE_800X600] = { 44, 128, 88, 800, 1, 4, 23, 600, false, false, 400000, BOARD_SYS_KHZ },
+	[VIDEO_MODE_800X600] = TIMING_800X600,
 	// CVT reduced blanking 1024x600 60 Hz (+hsync, -vsync; 10 lines of
 	// vsync: no standard aspect ratio): 1184 x 619 at 44 MHz, 60.03 Hz.
 	// The panels' own 1344 x 635 at 51.2 MHz (clk_hstx 256 MHz) gave a
@@ -44,8 +46,7 @@ static hstx_timing_t modes[VIDEO_MODES] = {
 	[VIDEO_MODE_720X576] = { 12, 64, 68, 720, 5, 5, 39, 576, false, false, 270000, BOARD_SYS_KHZ },
 };
 
-hstx_timing_t hstx_timing =
-	{ 44, 128, 88, 800, 1, 4, 23, 600, false, false, 400000, BOARD_SYS_KHZ }; // until selected
+hstx_timing_t hstx_timing = TIMING_800X600; // until selected
 
 void hstx_dvi_select(video_mode_t mode) {
 	hstx_timing = modes[(unsigned)mode < VIDEO_MODES ? mode : VIDEO_MODE_800X600];

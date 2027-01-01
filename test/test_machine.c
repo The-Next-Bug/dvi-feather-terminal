@@ -2932,6 +2932,67 @@ static void test_mem_banks(void) {
 	drives_unmount_all();
 }
 
+// The edges of the memory's pages (simmem.h, bd jey.6), with a bank
+// selected: BFFFH is the bank's and C000H common, for an access over both
+// too; FEFFH is RAM and FF00H, the boot ROM, ignores writes; and a reset
+// selects bank 0 again.
+static void test_bank_edges(void) {
+	card();
+	extern uint8_t bnk0[65536];
+	machine_init(&host_platform);
+	uint8_t *bank1 = machine_bank(1), *bank2 = machine_bank(2);
+	const uint16_t at = 0xf000;
+	z80.n = 0;
+	emit(1, 0xf3); // DI
+	emit(4, 0x3e, 1, 0xd3, 64);                   // LD A,1; OUT (64),A
+	emit(6, 0x21, 0x34, 0x12, 0x22, 0xff, 0xbf);  // LD HL,1234H; LD (BFFFH),HL
+	emit(6, 0x2a, 0xff, 0xbf, 0x22, 0x00, 0xf0);  // LD HL,(BFFFH); LD (F000H),HL
+	emit(5, 0x3e, 0x56, 0x32, 0x00, 0x00);        // LD A,56H; LD (0),A
+	emit(3, 0x32, 0xff, 0x3f);                    // LD (3FFFH),A
+	emit(3, 0x32, 0x00, 0x40);                    // LD (4000H),A
+	emit(3, 0x32, 0xff, 0xfe);                    // LD (FEFFH),A
+	emit(3, 0x32, 0x00, 0xff);                    // LD (FF00H),A
+	emit(3, 0x32, 0xff, 0xff);                    // LD (FFFFH),A
+	emit(4, 0x3e, 2, 0xd3, 64);                   // LD A,2; OUT (64),A
+	emit(6, 0x3a, 0x00, 0x40, 0x32, 0x02, 0xf0);  // LD A,(4000H); LD (F002H),A
+	emit(5, 0xdb, 64, 0x32, 0x03, 0xf0);          // IN A,(64); LD (F003H),A
+	emit(1, 0x76);                                // HALT
+	memcpy(bnk0 + 0xff00, z80.code, z80.n);
+	bnk0[0xffff] = 0xa5;
+	static const uint16_t places[] = {0x0000, 0x3fff, 0x4000, 0xbfff};
+	for (unsigned i = 0; i < sizeof places / sizeof *places; ++i) {
+		bnk0[places[i]] = 0xb0;
+		bank1[places[i]] = 0xb1;
+		bank2[places[i]] = 0xb2;
+	}
+	bnk0[0xc000] = bnk0[0xfeff] = 0;
+	machine_reset();
+	unsigned slices = 0;
+	while (machine_run(10000) == MACHINE_RUNNING && ++slices < 100) {
+	}
+	CHECK(strstr(machine_stop_reason(), "HALT with interrupts off") != NULL);
+	CHECK_EQ(bank1[0xbfff], 0x34);
+	CHECK_EQ(bnk0[0xc000], 0x12);
+	CHECK(bnk0[at] == 0x34 && bnk0[at + 1] == 0x12);
+	CHECK(bank1[0] == 0x56 && bank1[0x3fff] == 0x56 && bank1[0x4000] == 0x56);
+	CHECK_EQ(bnk0[0xfeff], 0x56);
+	CHECK_EQ(bnk0[0xff00], 0xf3); // the DI
+	CHECK_EQ(bnk0[0xffff], 0xa5);
+	CHECK_EQ(bnk0[at + 2], 0xb2);
+	CHECK_EQ(bnk0[at + 3], machine_banks() << 4 | 2);
+	for (unsigned i = 0; i < sizeof places / sizeof *places; ++i) {
+		CHECK_EQ(bnk0[places[i]], 0xb0);
+		CHECK_EQ(bank2[places[i]], 0xb2);
+	}
+	// Bank 2 is still selected: LD A,(0); LD (F000H),A after a reset.
+	static const uint8_t after[] = {0xf3, 0x3a, 0, 0, 0x32, 0x00, 0xf0, 0x76};
+	memcpy(bnk0 + 0xff00, after, sizeof after);
+	machine_reset();
+	for (slices = 0; machine_run(10000) == MACHINE_RUNNING && slices < 100; ++slices) {
+	}
+	CHECK_EQ(bnk0[at], 0xb0);
+}
+
 // ---- MP/M II (picosim's with our XIOS: MPM1, MPM2; bd l1j) ----
 
 // MP/M's prompt has the user number in front of the drive: 0A>.
@@ -4128,6 +4189,7 @@ int main(void) {
 	RUN(test_cpm3_drives);
 	RUN(test_hd_guard);
 	RUN(test_mem_banks);
+	RUN(test_bank_edges);
 	RUN(test_boot_mpm);
 	RUN(test_mpm_drives);
 	RUN(test_mpm_consoles);

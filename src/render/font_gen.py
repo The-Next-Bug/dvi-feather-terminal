@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Generate a firmware font table from a PSF or BDF font.
 
-Usage: font_gen.py [--scale-y N] [--pad-x P] [--flash] SOURCE WIDTH HEIGHT NAME OUT.c
+Usage: font_gen.py [--pad-x P] [--flash] SOURCE WIDTH HEIGHT NAME OUT.c
 
 SOURCE is a PSF console font (optionally .gz) or a BDF font; its glyphs must
-be WIDTH - P pixels wide (WIDTH up to 16) and HEIGHT / N pixels high
-(--scale-y repeats each row N times). --pad-x adds P blank columns on the
+be WIDTH - P pixels wide (WIDTH up to 16) and HEIGHT pixels high.
+--pad-x adds P blank columns on the
 right of each glyph; line drawing, blocks and shades carry on into them, so
 they still join the next cell (6x12 in the 1024-wide layout's 7-pixel
 cells). The output defines
@@ -312,7 +312,6 @@ def lsb_left(row, width):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--scale-y", type=int, default=1)
     ap.add_argument("--pad-x", type=int, default=0)
     ap.add_argument("--flash", action="store_true")
     ap.add_argument("source")
@@ -321,15 +320,13 @@ def main():
     ap.add_argument("name")
     ap.add_argument("out")
     args = ap.parse_args()
-    if not 1 <= args.width <= 16 or args.height % args.scale_y or not 0 <= args.pad_x < args.width:
-        sys.exit("width must be 1-16 and height a multiple of --scale-y, --pad-x less than width")
+    if not 1 <= args.width <= 16 or not 0 <= args.pad_x < args.width:
+        sys.exit("width must be 1-16, --pad-x less than width")
 
-    src_height = args.height // args.scale_y
     load = load_bdf if args.source.endswith(".bdf") else load_psf
-    chars = load(args.source, args.width - args.pad_x, src_height)
+    chars = load(args.source, args.width - args.pad_x, args.height)
     if args.pad_x:
         chars = pad_right(chars, args.width - args.pad_x, args.pad_x)
-    chars = {ch: [r for r in rows for _ in range(args.scale_y)] for ch, rows in chars.items()}
     table = build(chars, args.width, args.height)
 
     src = args.source.split("/")[-1]

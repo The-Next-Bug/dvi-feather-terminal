@@ -31,8 +31,10 @@ BYTE __attribute__((aligned(4))) bnk0[65536];
 #if NUMSEG > 0
 static BYTE __attribute__((aligned(4))) sram_banks[NUMSEG][SEGSIZ];
 #endif
-BYTE selbnk, *curbnk;
+BYTE *mem_bank[MEM_PAGES] = {bnk0, bnk0, bnk0, bnk0};
+static BYTE selbnk; // the bank selected (select_bank)
 static_assert(SEGSIZ == MACHINE_BANK_SIZE, "a bank replaces 0000H-BFFFH");
+static_assert(SEGSIZ == (MEM_PAGES - 1) << MEM_PAGE_BITS, "and is whole pages, all but the last");
 // Banks 1 .. nbanks: the SRAM ones, or machine_set_banks's.
 static BYTE (*bnks)[SEGSIZ];
 static unsigned nbanks;
@@ -259,6 +261,14 @@ static void led_out(BYTE data) {
 }
 
 // Banks available in the high nibble, the selected one in the low.
+static void select_bank(BYTE bank) {
+	selbnk = bank;
+	BYTE *memory = bank ? bnks[bank - 1] : bnk0;
+	for (unsigned i = 0; i < MEM_PAGES - 1; ++i) {
+		mem_bank[i] = memory;
+	}
+}
+
 static BYTE mmu_in(void) {
 	return (BYTE)(nbanks << 4 | selbnk);
 }
@@ -270,10 +280,7 @@ static void mmu_out(BYTE data) {
 		cpu_state = ST_STOPPED;
 		return;
 	}
-	selbnk = data;
-	if (selbnk != 0) {
-		curbnk = bnks[selbnk - 1];
-	}
+	select_bank(data);
 }
 
 static BYTE timer_in(void) {
@@ -677,7 +684,7 @@ void machine_reset(void) {
 		}
 	}
 	reset_cpu();
-	selbnk = 0;
+	select_bank(0);
 	PC = ROM_PAGE;
 }
 
