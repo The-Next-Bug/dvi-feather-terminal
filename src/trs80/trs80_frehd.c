@@ -10,6 +10,7 @@
 #include "datetime.h"
 #include "drives.h"
 #include "trs80.h"
+#include "trs80_boot.h"
 #include "trs80_hard.h"
 #include "xferfile.h"
 
@@ -50,12 +51,94 @@ static struct {
 	bool waiting; // for size bytes, to go on with the command
 	bool list_images, list_more; // the listing is the images', and goes on with /XFER
 	uint8_t buf[256];
+	// What FREHD_COMMAND reads: FEh first, then these
+	const uint8_t *boot;
+	unsigned boot_left;
+	bool boot_first;
 } f;
+
+// Whether hard disk 0 has a system, as of this mount and these writes.
+static struct {
+	bool known, is;
+	uint8_t mounts, writes;
+	unsigned drive;
+} sys;
 
 void trs80_frehd_reset(void) {
 	xfer_reset();
 	memset(&f, 0, sizeof f);
 }
+
+// ---- starting from the hard disk
+
+#define BOOT_SECTOR 1  // on cylinder 0
+#define SYS0_SECTOR 4  // on the directory's cylinder: its entry
+#define ENTRY_SYSTEM 0x50 // in use, and a system file
+
+static bool read_system(unsigned drive) {
+	drives_hdv_t k;
+	uint8_t *const sector = f.buf; // no command is under way in the ROM's code
+	if (!drives_hdv(drive, &k) || k.sectors != DRIVES_HDV_SECTORS ||
+		drives_read_lba(drive, BOOT_SECTOR, 1, sector) != DRIVES_ST_OK) {
+		return false;
+	}
+	// The start of both systems' boot sector: NOP, CP the directory's
+	// cylinder, DI, and LD A, an immediate (LS-DOS) or from memory (LDOS)
+	const uint8_t cylinder = sector[2];
+	if (sector[0] != 0x00 || sector[1] != 0xfe || sector[3] != 0xf3 || (sector[4] != 0x3e && sector[4] != 0x3a) ||
+		!cylinder || cylinder >= k.cylinders) {
+		return false;
+	}
+	return drives_read_lba(drive, (uint32_t)cylinder * k.heads * k.sectors + SYS0_SECTOR, 1, sector) == DRIVES_ST_OK &&
+		(sector[0] & ENTRY_SYSTEM) == ENTRY_SYSTEM && memcmp(sector + 5, "SYS0    SYS", 11) == 0;
+}
+
+// Asked at every look at drive 0: the card only after a change.
+static bool can_start(void) {
+	drives_dmk_t dmk;
+	const unsigned drive = trs80_hard_drive(0);
+	if (drive >= DRIVES || drives_dmk(0, &dmk)) {
+		return false;
+	}
+	const uint8_t mounts = drives_mounts(drive), writes = trs80_hard_writes();
+	if (!sys.known || sys.drive != drive || sys.mounts != mounts || sys.writes != writes) {
+		sys.is = read_system(drive);
+		sys.known = true;
+		sys.drive = drive;
+		sys.mounts = mounts;
+		sys.writes = writes;
+	}
+	return sys.is;
+}
+
+const uint8_t *trs80_frehd_boot_track(unsigned *len) {
+	if (!can_start()) {
+		return NULL;
+	}
+	*len = trs80_boot_track_len;
+	return trs80_boot_track;
+}
+
+static void boot_out(uint8_t data) {
+	const bool loader = data == TRS80_BOOT_LOADER;
+	f.boot = loader ? trs80_boot_loader : trs80_boot_sector;
+	f.boot_left = !can_start() ? 0 : loader ? sizeof trs80_boot_loader : sizeof trs80_boot_sector;
+	f.boot_first = f.boot_left;
+}
+
+static uint8_t boot_in(void) {
+	if (f.boot_first) {
+		f.boot_first = false;
+		return 0xfe;
+	}
+	if (!f.boot_left) {
+		return 0xff;
+	}
+	--f.boot_left;
+	return *f.boot++;
+}
+
+// ---- its commands
 
 static unsigned size(void) {
 	return f.size ? f.size : 256;
@@ -390,6 +473,8 @@ uint8_t trs80_frehd_in(unsigned reg) {
 		return f.size;
 	case FREHD_ERROR:
 		return f.error;
+	case FREHD_COMMAND:
+		return boot_in();
 	default:
 		return 0xff;
 	}
@@ -412,6 +497,9 @@ bool trs80_frehd_out(unsigned reg, uint8_t data) {
 		f.command = data;
 		f.at = 0;
 		f.waiting = start();
+		return true;
+	case FREHD_ERROR:
+		boot_out(data);
 		return true;
 	default:
 		return false;

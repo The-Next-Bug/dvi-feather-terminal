@@ -137,7 +137,26 @@ same disk.
 - `SYSTEM (DRIVE=2,DRIVER="HD")` puts one at another number: drives 0 and 4 are
   the first hard disk, 1 and 5 the second, and so on.
 - `SYSTEM (DRIVE=4,WP)` protects one until the next start.
-- The system still starts from the floppy in drive 0.
+
+### Starting from a hard disk
+
+LS-DOS 6.3.1 and LDOS 5.3.1 start from the hard disk in **Drive 4 (hard)** when
+there is no floppy disk in drive 0:
+
+1. Start the system from its floppy disk, with the hard disk formatted as above.
+2. `BACKUP :0 :4 (SYS,INV)` copies all of it, the system's own files too.
+3. On the Storage tab put `none` into **Drive 0**, leave set-up, and press **F11**.
+
+- The hard disk is then drive 0, the floppy drive 0 is drive 4, and the other
+  hard disks are 5 to 7. The floppy drives 1 to 3 keep their numbers.
+- A disk in drive 0 always goes first: to start from a floppy again, put one in
+  and press **F11**.
+- No driver has to be loaded. LS-DOS's `AUTO` command comes along with the copy;
+  LDOS's does not: for the serial port, type `AUTO SET *CL RS232T/DVR` once.
+- It works with any of the [ROMs](roms.md) that start a disk. Hold **Esc**
+  (BREAK) at the start for the ROM's BASIC.
+- Save the drives (**F10** in set-up, or a [drive
+  set](../platform/drives.md#drive-sets)) to have it so each time.
 
 FreHD's own programs (`VHDUTL`, `IMPORT2`, `EXPORT2`) have its commands here:
 images in `/TRS80`, files in `/XFER`. They are not on the built-in disks, and

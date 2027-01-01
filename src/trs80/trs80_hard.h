@@ -57,5 +57,7 @@ void trs80_hard_status(uint8_t status);
 unsigned trs80_hard_selected(void);
 void trs80_hard_protect(unsigned n, bool on);
 bool trs80_hard_protected(unsigned n);
+// Another number after each sector written.
+uint8_t trs80_hard_writes(void);
 
 #endif

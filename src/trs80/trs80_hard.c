@@ -58,6 +58,8 @@ void trs80_hard_status(uint8_t status) {
 	h.writing = false;
 }
 
+static uint8_t writes;
+
 unsigned trs80_hard_selected(void) {
 	return h.sdh >> 3 & 3;
 }
@@ -70,6 +72,10 @@ void trs80_hard_protect(unsigned n, bool on) {
 bool trs80_hard_protected(unsigned n) {
 	const unsigned d = trs80_hard_drive(n);
 	return drives_read_only(d) || (held[n].on && d < DRIVES && held[n].mounts == drives_mounts(d));
+}
+
+uint8_t trs80_hard_writes(void) {
+	return writes;
 }
 
 static bool present(void) {
@@ -190,6 +196,7 @@ static bool data_out(uint8_t data) {
 	unsigned d;
 	uint32_t lba;
 	h.writing = false;
+	++writes;
 	if (find(&d, &lba)) {
 		transferred(trs80_hard_protected(trs80_hard_selected()) ? DRIVES_ST_WRITE : drives_write_lba(d, lba, 1, h.buf));
 	}

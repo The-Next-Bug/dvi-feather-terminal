@@ -29,6 +29,10 @@ typedef struct {
 	void (*cancel)(void);       // not any more
 	void (*intrq)(bool up);     // the chip's interrupt output
 	void (*motor)(bool on);     // the drives' motor
+	// A disk of one track, write protected, in drive 0 while there is no
+	// other: its DMK track, len bytes; NULL: none. To start a system from
+	// elsewhere (trs80_frehd.h). NULL itself: never.
+	const uint8_t *(*boot_track)(unsigned *len);
 } wd1793_board_t;
 
 // The reset button, and power-on; board stays in use. Without a disk in

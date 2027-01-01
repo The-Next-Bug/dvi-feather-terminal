@@ -458,6 +458,16 @@ is only what the machine's programs see of it, by ports C0-CF.
   there but has no directory.
 - LDOS's FORMAT locks out every cylinder of a disk of 203: its loop after the
   last one wraps around. So it is told 202; LS-DOS gets all 203.
+- **Starting from it** (k3o.20.5, `src/trs80/dos/hdboot*.asm`): with drive 0
+  empty and a system on hard disk 0, the floppy disk controller shows the ROM's
+  code, and only that, a disk of one sector (`wd1793_board_t.boot_track`), which
+  any ROM starts. It fetches the loader through FreHD's ports C5/C4, where a ROM
+  patched for FreHD gets the same sector (not tried with one). The loader does
+  what the system's boot sector does, and has the driver in place before SYS0
+  runs. Whether there is a system is looked up on the disk; FreHD's auto-boot
+  mark in the image's header is not needed, and not looked at. Checks on the
+  systems' code refuse versions it does not know.
+- No partitions (user, 2027-01-01): one image is one drive, 13 MB at most.
 
 ## Sound
 

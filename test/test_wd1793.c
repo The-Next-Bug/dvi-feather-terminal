@@ -66,7 +66,15 @@ static void set_motor(bool on) {
 	motor = on;
 }
 
-static const wd1793_board_t board = {now_ns, after, cancel, set_intrq, set_motor};
+static const uint8_t *boot_track_data;
+static unsigned boot_len;
+
+static const uint8_t *boot_track(unsigned *len) {
+	*len = boot_len;
+	return boot_track_data;
+}
+
+static const wd1793_board_t board = {now_ns, after, cancel, set_intrq, set_motor, boot_track};
 
 static void step(void) {
 	CHECK(due);
@@ -758,6 +766,56 @@ static void test_card_errors(void) {
 	CHECK(has(8, 1, 256));
 }
 
+// The board's own disk, while drive 0 has none.
+static void test_boot_track(void) {
+	static uint8_t track[600];
+	boot();
+	static uint8_t from_card[sizeof track];
+	FIL f;
+	UINT n;
+	// MIXED's track 0 as far as its first sector
+	CHECK_EQ(f_open(&f, "/TRS80/MIXED.DMK", FA_READ), FR_OK);
+	CHECK_EQ(f_lseek(&f, 16), FR_OK);
+	CHECK_EQ(f_read(&f, from_card, sizeof from_card, &n), FR_OK);
+	f_close(&f);
+	const unsigned first = (from_card[0] | from_card[1] << 8) & 0x3fff;
+	memcpy(track, from_card, sizeof track);
+	memset(track + 2, 0, 126); // that sector's pointer alone
+	boot_track_data = track;
+	boot_len = sizeof track;
+	CHECK(first < 200);
+	const unsigned number = track[first + 3];
+
+	CHECK_EQ(read_sector(39, 17), 0); // the drive's disk first
+	drives_unmount(0);
+	wd1793_reset(&board);
+	CHECK(wd1793_present());
+	wd1793_select(DD | 1);
+	command(0x08);
+	done();
+	CHECK_EQ(read_sector(0, number), 0);
+	CHECK(has(0, number, 256));
+	wd1793_write(SECTOR, (uint8_t)number);
+	command(0xa0);
+	CHECK(done() & PROTECTED);
+	CHECK(seek(1) & NOT_FOUND); // one track
+	wd1793_select(DD | 2);      // and only in drive 0
+	command(0x08);
+	done();
+	wd1793_write(SECTOR, (uint8_t)number);
+	command(0x80);
+	CHECK_EQ(take(), NOT_FOUND);
+	boot_track_data = NULL; // not any more
+	wd1793_select(DD | 1);
+	command(0x08);
+	done();
+	wd1793_write(SECTOR, (uint8_t)number);
+	command(0x80);
+	CHECK_EQ(take(), NOT_FOUND);
+	wd1793_reset(&board);
+	CHECK(!wd1793_present());
+}
+
 int main(void) {
 	RUN(test_not_there);
 	RUN(test_seek);
@@ -772,6 +830,7 @@ int main(void) {
 	RUN(test_motor);
 	RUN(test_changed);
 	RUN(test_card_errors);
+	RUN(test_boot_track);
 	drives_unmount_all();
 	diskio_ram_free();
 	return tests_done();

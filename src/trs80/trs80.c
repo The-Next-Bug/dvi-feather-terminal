@@ -272,8 +272,14 @@ static void disk_motor(bool on) {
 	trs80_nmi(TRS80_NMI_MOTOR_OFF, !on);
 }
 
+// Only the ROM's own code sees the disk that starts the system on the hard
+// disk: to that, drive 0 is empty.
+static const uint8_t *disk_boot_track(unsigned *len) {
+	return trs80_memory_rom() && PC < TRS80_ROM_SIZE ? trs80_frehd_boot_track(len) : NULL;
+}
+
 static const wd1793_board_t disk_board = {.now_ns = disk_ns, .after = disk_after, .cancel = disk_cancel,
-	.intrq = disk_intrq, .motor = disk_motor};
+	.intrq = disk_intrq, .motor = disk_motor, .boot_track = disk_boot_track};
 
 static BYTE disk_status_in(void) {
 	return wd1793_read(0);

@@ -118,6 +118,10 @@ void trs80_memory_map(uint8_t value) {
 	}
 }
 
+bool trs80_memory_rom(void) {
+	return (mapped & MAP_BITS) == MAP_III;
+}
+
 // ---- starting it
 
 // The printer's status, which map 0 has at 37E8 and 37E9, is two bytes of

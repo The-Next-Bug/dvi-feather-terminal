@@ -9,6 +9,7 @@
 #include "ff.h"
 #include "test.h"
 #include "trs80.h"
+#include "trs80_boot.h"
 #include "trs80_frehd.h"
 #include "trs80_hard.h"
 #include "xferfile.h"
@@ -336,6 +337,79 @@ static void test_read_only(void) {
 	CHECK_EQ(trs80_hard_in(HARD_PROTECT), 0);
 }
 
+// ---- starting a system from the hard disk
+
+static unsigned boot_read(uint8_t request, uint8_t *to, unsigned n) {
+	trs80_frehd_out(FREHD_ERROR, request);
+	const uint8_t first = trs80_frehd_in(FREHD_COMMAND);
+	for (unsigned i = 0; i < n; ++i) {
+		to[i] = trs80_frehd_in(FREHD_COMMAND);
+	}
+	return first;
+}
+
+static void write_sector(unsigned cylinder, unsigned sector, const uint8_t *data) {
+	trs80_hard_out(HARD_CONTROL, 0x08);
+	trs80_hard_out(HARD_SDH, 0);
+	trs80_hard_out(HARD_SECTOR, (uint8_t)sector);
+	trs80_hard_out(HARD_CYLINDER, (uint8_t)cylinder);
+	trs80_hard_out(HARD_CYLINDER + 1, 0);
+	trs80_hard_out(HARD_STATUS, 0x30);
+	for (unsigned i = 0; i < 256; ++i) {
+		trs80_hard_out(HARD_DATA, data[i]);
+	}
+	CHECK_EQ(status(), DONE);
+}
+
+static void test_boot(void) {
+	card();
+	unsigned len = 0;
+	static uint8_t got[sizeof trs80_boot_loader + 1];
+	CHECK_EQ(boot_read(4, got, 1), 0xff); // no hard disk
+	CHECK(!trs80_frehd_boot_track(&len));
+	CHECK_EQ(drives_create("HARD", SMALL, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, "HARD"), DRIVES_OK);
+	CHECK_EQ(boot_read(4, got, 1), 0xff); // a blank one
+
+	// A system, as soon as it is written: its boot sector, then SYS0's entry
+	uint8_t sector[256] = {0x00, 0xfe, 7, 0xf3, 0x3e};
+	write_sector(0, 1, sector);
+	CHECK(!trs80_frehd_boot_track(&len));
+	memset(sector, 0, sizeof sector);
+	sector[0] = 0x5f;
+	memcpy(sector + 5, "SYS0    SYS", 11);
+	write_sector(7, 4, sector);
+	CHECK(trs80_frehd_boot_track(&len) == trs80_boot_track);
+	CHECK_EQ(len, trs80_boot_track_len);
+
+	// As a ROM patched for FreHD asks, then as the sector it gets
+	CHECK_EQ(boot_read(4, got, 257), 0xfe);
+	CHECK_EQ(memcmp(got, trs80_boot_sector, 256), 0);
+	CHECK_EQ(got[256], 0xff); // no more
+	CHECK_EQ(boot_read(TRS80_BOOT_LOADER, got, sizeof got), 0xfe);
+	CHECK_EQ(memcmp(got, trs80_boot_loader, sizeof trs80_boot_loader), 0);
+	CHECK_EQ(got[sizeof trs80_boot_loader], 0xff);
+
+	// Not one: another directory cylinder, past the end, SYS0 removed
+	uint8_t boot[256] = {0x00, 0xfe, 8, 0xf3, 0x3a};
+	write_sector(0, 1, boot);
+	CHECK(!trs80_frehd_boot_track(&len));
+	boot[2] = 200;
+	write_sector(0, 1, boot);
+	CHECK(!trs80_frehd_boot_track(&len));
+	boot[2] = 7;
+	write_sector(0, 1, boot);
+	CHECK(trs80_frehd_boot_track(&len));
+	sector[0] = 0;
+	write_sector(7, 4, sector);
+	CHECK(!trs80_frehd_boot_track(&len));
+	sector[0] = 0x5f;
+	write_sector(7, 4, sector);
+	CHECK(trs80_frehd_boot_track(&len));
+	drives_unmount(1);
+	CHECK(!trs80_frehd_boot_track(&len));
+}
+
 int main(void) {
 	RUN(test_version_and_time);
 	RUN(test_files);
@@ -343,6 +417,7 @@ int main(void) {
 	RUN(test_listing);
 	RUN(test_mounting);
 	RUN(test_read_only);
+	RUN(test_boot);
 	drives_unmount_all();
 	diskio_ram_free();
 	return tests_done();

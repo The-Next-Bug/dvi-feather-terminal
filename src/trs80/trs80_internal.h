@@ -21,6 +21,9 @@ void trs80_memory_reset(void);
 // changes none of them costs nothing.
 void trs80_memory_map(uint8_t value);
 
+// Whether the ROM is there (port 84h's map 0).
+bool trs80_memory_rom(void);
+
 // Clear the RAM, the video's too.
 void trs80_memory_clear(void);
 

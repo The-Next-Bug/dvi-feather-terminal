@@ -76,7 +76,20 @@ add_custom_target(trs80_romset DEPENDS
   ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM
   ${TRS80_ROMS_OUT}/XROM.ROM ${TRS80_ROMS_OUT}/XDROMDIAG.ROM)
 
-add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c trs80_hard.c trs80_frehd.c ${TRS80_FONT})
+# What starts LDOS or LS-DOS from the hard disk (dos/hdboot*.asm, bd k3o.20.5),
+# as C.
+set(TRS80_BOOT "${CMAKE_CURRENT_BINARY_DIR}/trs80_boot.c")
+set(HD_DIR "${CMAKE_CURRENT_LIST_DIR}/dos")
+set(MRAS "${CMAKE_CURRENT_LIST_DIR}/../../tools/mras.py")
+add_custom_command(
+  OUTPUT ${TRS80_BOOT}
+  COMMAND Python3::Interpreter ${MRAS} HDBOOT1 ${CMAKE_CURRENT_BINARY_DIR}/hdboot1.cmd -I ${HD_DIR}
+  COMMAND Python3::Interpreter ${MRAS} HDBOOT ${CMAKE_CURRENT_BINARY_DIR}/hdboot.cmd -I ${HD_DIR}
+  COMMAND Python3::Interpreter ${HD_DIR}/boot_gen.py ${CMAKE_CURRENT_BINARY_DIR}/hdboot1.cmd
+    ${CMAKE_CURRENT_BINARY_DIR}/hdboot.cmd ${TRS80_BOOT}
+  DEPENDS ${MRAS} ${HD_DIR}/boot_gen.py ${HD_DIR}/hdboot1.asm ${HD_DIR}/hdboot.asm ${HD_DIR}/hddrv.asm
+  VERBATIM)
+add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c trs80_hard.c trs80_frehd.c ${TRS80_BOOT} ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
 target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_clock dvt_sound dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)
@@ -119,12 +132,10 @@ add_custom_command(
   VERBATIM)
 # The hard disks' driver, HD/DCT, for both (dos/hd.asm, bd k3o.20.3): started by
 # the AUTO command, which goes on with the one after it.
-set(MRAS "${CMAKE_CURRENT_LIST_DIR}/../../tools/mras.py")
-set(HD_DIR "${CMAKE_CURRENT_LIST_DIR}/dos")
 add_custom_command(
   OUTPUT ${TRS80_DISKS}/hd.dct
   COMMAND Python3::Interpreter ${MRAS} HD ${TRS80_DISKS}/hd.dct -I ${HD_DIR}
-  DEPENDS ${MRAS} ${HD_DIR}/hd.asm
+  DEPENDS ${MRAS} ${HD_DIR}/hd.asm ${HD_DIR}/hddrv.asm
   VERBATIM)
 set(HD_ON_DISK --add HD/DCT=${TRS80_DISKS}/hd.dct@01/01/2027)
 set(LSGAMES basic6:${MISOSYS}/ultrek.bas)

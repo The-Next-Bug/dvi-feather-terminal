@@ -22,6 +22,17 @@ enum {
 	FREHD_ERROR = 0x5,   // read: FatFs's FRESULT, or 20, the card is full
 };
 
+// Starting from the hard disk (bd k3o.20.5). With an LDOS or LS-DOS system on
+// hard disk 0 and no floppy disk in drive 0, a byte written to FREHD_ERROR,
+// as by a ROM patched for FreHD (the machine's model), has FREHD_COMMAND read
+// FEh and then a sector of code to run; TRS80_BOOT_LOADER, which that sector
+// writes, the loader (trs80_boot.h). Else FFh.
+#define TRS80_BOOT_LOADER 0x80
+
+// Any ROM starts that sector if a disk in drive 0 has it: the track for
+// wd1793.h's board. NULL if there is nothing to start.
+const uint8_t *trs80_frehd_boot_track(unsigned *len);
+
 // The machine's reset: what is open is closed.
 void trs80_frehd_reset(void);
 uint8_t trs80_frehd_in(unsigned reg);
