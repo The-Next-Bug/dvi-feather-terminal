@@ -9,8 +9,8 @@
 // the call, whoever ended it. Until the call is up, the modem's result
 // line (dialwatch.c: NO ANSWER, NO CARRIER, BUSY, ERROR) ends it, and with
 // the modem's lines DCD not up in DIAL_TIMEOUT_MS does (bd xir.17.12.9).
-// Cold: kept in flash (ld/), only the filter
-// (telnet.c, dvt_term) is in SRAM.
+// Cold: kept in flash (ld/), and the filter too
+// (telnet.c, dvt_term).
 
 #include <stdio.h>
 #include <string.h>

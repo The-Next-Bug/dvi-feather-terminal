@@ -39,8 +39,8 @@ font_table(font_10x20_bold "${GENERATED}/font_10x20_bold.c" Uni2-TerminusBold20x
 font_table(font_132 "${GENERATED}/font_132.c" misc-fixed-6x12.bdf 6 12 FLASH)
 # The 1024-wide layouts (RASTER_ACTIVE_WIDTH 1024, bd cpx.4): 80 columns of
 # Terminus 12x24 and its bold face in 12-pixel cells, 132 of misc-fixed 6x12
-# widened to 7-pixel cells. Each table is its own object: a firmware links
-# only its width's.
+# widened to 7-pixel cells. A firmware with the raster has every table: the
+# mode, and so the font, is chosen while it runs (raster.c's fonts[]).
 font_table(font_12x24 "${GENERATED}/font_12x24.c" Uni2-Terminus24x12.psf.gz 12 24 FLASH)
 font_table(font_12x24_bold "${GENERATED}/font_12x24_bold.c" Uni2-TerminusBold24x12.psf.gz 12 24 FLASH)
 font_table(font_132_7 "${GENERATED}/font_132_7.c" misc-fixed-6x12.bdf 7 12 FLASH PAD_X 1)
