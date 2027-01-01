@@ -210,6 +210,25 @@ static void test_files(void) {
 }
 
 // The stick or the card goes while a block is on its way.
+// Ours, not FreHD's: a file deleted.
+static void test_erase(void) {
+	card();
+	CHECK_EQ(f_mkdir("/XFER"), FR_OK);
+	put_file("/XFER/A.TXT", "a");
+	put_file("/B.TXT", "b");
+	CHECK_EQ(send(0x40, "xfer/a.txt", 11), READY);
+	FILINFO info;
+	CHECK_EQ(f_stat("/XFER/A.TXT", &info), FR_NO_FILE);
+	CHECK_EQ(send(0x40, "xfer/a.txt", 11), FAILED);
+	CHECK_EQ(error(), FR_NO_FILE);
+	// Only in /XFER
+	CHECK_EQ(send(0x40, "../b.txt", 9), FAILED);
+	CHECK_EQ(send(0x40, "/b.txt", 7), FAILED);
+	CHECK_EQ(f_stat("/B.TXT", &info), FR_OK);
+	// No stick
+	CHECK_EQ(send(0x40, "1:xfer/a.txt", 13), FAILED);
+}
+
 static void test_file_gone(void) {
 	card();
 	CHECK_EQ(open_file(FA_WRITE | FA_CREATE_ALWAYS, "B"), READY);
@@ -413,6 +432,7 @@ static void test_boot(void) {
 int main(void) {
 	RUN(test_version_and_time);
 	RUN(test_files);
+	RUN(test_erase);
 	RUN(test_file_gone);
 	RUN(test_listing);
 	RUN(test_mounting);

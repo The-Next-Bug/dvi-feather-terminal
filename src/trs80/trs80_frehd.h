@@ -6,7 +6,8 @@
 // hard disks' images and files. What they reach is ours: files are those in
 // /XFER (src/disks/xferfile.h), images the drives' (src/disks/drives.h). A
 // listing of the card's root has the hard disk images, then /XFER; "1:"
-// before a name is the USB stick's /XFER.
+// before a name is the USB stick's /XFER, and command 40h, ours, deletes a
+// file, for XCOPY, XBACKUP and XREMOVE (dos/, bd k3o.39).
 //
 // A command's status is the controller's (port CFh), which answers after one
 // without a hard disk too. All of it is done within the OUT.
