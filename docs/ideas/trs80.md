@@ -312,8 +312,8 @@ Measured on simz80 and its parts, at the firmware's options:
 | Page table | 77.3 KB | 14 |
 | The same, a NULL page going to a function | 80.4 KB | 15, and a push and pop |
 
-So devices in memory cost less than the CP/M machine's banks do now, and
-the same table would do that machine good too. Only reads of the keyboard
+So devices in memory cost less than the CP/M machine's banks did; that
+machine has a table too now, of four 16 KB pages (bd jey.6). Only reads of the keyboard
 need the function: its queue has to know what was looked at. Writes to
 ROM go to a 1 KB page nobody reads; the printer's status at 37E8 is two
 bytes put into the ROM's copy; the video is RAM.

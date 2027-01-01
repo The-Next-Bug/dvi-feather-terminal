@@ -17,7 +17,8 @@ Moved from `CLAUDE.md`, which says when to read this.
   14, millisecond tick 68/69, the AY on D8h/D0h); protocols are in
   `machine.h` and the guide's `cpm/reference/ports.md`. FDC I/O to a hard disk
   image is refused until the BIOS asked port 8 about that drive, so
-  picosim's BIOSes cannot write over an HD as a floppy.
+  picosim's BIOSes cannot write over an HD as a floppy. Memory is a table
+  of four 16 KB pages (`z80pack/simmem.h`), set only by `select_bank`.
 - **TRS-80** (`src/trs80`, bd k3o; design in `docs/ideas/trs80.md`; the
   program is `apps/trs80`): a Model 4 on a second build of z80pack's core with its own
   `sim*.h`. The core's state is globals: a program or test uses dvt_trs80

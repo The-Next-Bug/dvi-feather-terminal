@@ -3,8 +3,8 @@
  * of its keyboard and its video page, each entry a page's address less the
  * Z80's, so that the Z80's address added to it is the byte's. One table for
  * reads and one for writes: writes to the ROM go to a page nobody reads. A
- * page read as 0 is a device (the keyboard). Less code than the CP/M
- * machine's two compares, and fewer instructions a read (docs/ideas/trs80.md).
+ * page read as 0 is a device (the keyboard). The CP/M machine's table
+ * (src/machine/z80pack) is of 16 KB pages, as its banks switch often.
  */
 
 #ifndef SIMMEM_INC
