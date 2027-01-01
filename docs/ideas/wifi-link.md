@@ -132,6 +132,20 @@ layout of the carrier is fine. An ESP32-C3 keeps the XH-C3F's build and flashing
   on the RP2350, in every machine's SRAM.
 - The flash size must be 4 MB or more, as `boards/frankless.h` has it.
 
+### A carrier for the WROOM-02
+
+No ticket yet (user, 2027-01-01). For the layout, beside the pins above:
+
+- J1 and J8 as the frankless-wifi carrier has them, so the same GPIOs and the XH-C3F's
+  Zimodem should run unchanged (not tried).
+- Under the module's ground pad covered copper, nothing exposed: it stays unsoldered.
+  Ground then goes through pad 9 alone: a wide trace and several vias (a bad ground joint
+  on the XH-C3F gave garbled replies, then silence: bd fus).
+- IO18 and IO19 to a USB connector or test pads: the module can be tested and flashed
+  without the board.
+- Pull-ups on EN, IO8, IO9 and IO2 (a boot strap too); bulk capacitance at 3V3.
+- No copper under the antenna, which goes at the board's edge.
+
 ## Sources
 
 Read 2027-01-01: ESP-AT's
