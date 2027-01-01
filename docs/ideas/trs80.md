@@ -467,6 +467,14 @@ is only what the machine's programs see of it, by ports C0-CF.
   runs. Whether there is a system is looked up on the disk; FreHD's auto-boot
   mark in the image's header is not needed, and not looked at. Checks on the
   systems' code refuse versions it does not know.
+- **New ones are formatted** (k3o.20.8, `trs80_format.c`) as both FORMATs do it:
+  two boot sectors, GAT, HIT, BOOT/SYS's and DIR/SYS's entries; 202 cylinders of
+  203, for LDOS. Another system's FORMAT (CP/M's) writes over it, so there is no
+  choice of a blank one. LDOS's BACKUP does not copy the boot sector, LS-DOS's
+  does: the start tells LS-DOS by it and takes anything else with a SYS0 for LDOS.
+- FreHD's VHDUTL 2.05, IMPORT2 and EXPORT2, assembled from its source, ran here
+  on both systems (harness, 2027-01-01): DIR, MNT, CREATE, VER, a file out and back
+  the same.
 - No partitions (user, 2027-01-01): one image is one drive, 13 MB at most.
 
 ## Sound

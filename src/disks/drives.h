@@ -150,7 +150,9 @@ typedef struct {
 	const drives_geometry_t *geometry;
 	const drives_slot_t *slots;
 	// What sector lba of a new image of g holds, buf blank until then: a file
-	// system's start (NULL: blank disks).
+	// system's start (NULL: blank disks). Of a rough one only those of its first
+	// megabyte and, with a TRS-80's header (hdv), of its middle cylinder, where
+	// that machine's systems have the directory. Not of a DMK.
 	void (*fresh)(const drives_geometry_t *g, uint32_t lba, uint8_t *buf);
 	// Whether the machine, as it is now, takes an image of format f
 	// (DRIVES_NONE: none) in a fixed drive without starting again: a CD in a

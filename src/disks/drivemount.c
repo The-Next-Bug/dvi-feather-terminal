@@ -557,11 +557,14 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	const bool dmk = config->dmk && !g->kind;
 	bool ok = true;
 	const uint32_t size = g->rough && g->size > ROUGH ? ROUGH : g->size;
+	// A cylinder's bytes, where the middle one is written too (drives_config_t.fresh).
+	const uint32_t middle = config->fresh && g->hdv && size < g->size
+		? (uint32_t)g->sides * g->sectors * g->sector_size : 0;
 	// Its clusters first, a piece at a time: seconds for 2 GB. The progress
 	// then counts both, in KB.
 	const uint32_t whole = g->size + g->before;
 	const uint32_t clusters = size < g->size ? whole / 1024 : 0;
-	const uint32_t total = clusters + (clusters ? size / 1024 * WRITTEN : size);
+	const uint32_t total = clusters + (clusters ? (size + middle) / 1024 * WRITTEN : size + middle);
 	for (uint32_t at = 0; ok && clusters && at < whole;) {
 		at = whole - at > CLUSTERS ? at + CLUSTERS : whole;
 		ok = f_lseek(&work, at) == FR_OK && f_tell(&work) == at;
@@ -579,15 +582,22 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	if (dmk) {
 		dmk_header(buf, g);
 	}
-	for (uint32_t done = 0; ok && done < size;) {
-		UINT n = size - done < buf_size ? (UINT)(size - done) : (UINT)buf_size, written;
-		if (config->fresh) {
+	for (uint32_t done = 0; ok && done < size + middle;) {
+		// The first part, then the middle cylinder.
+		const uint32_t end = done < size ? size : size + middle;
+		const uint32_t at = done < size ? done : g->tracks / 2u * middle + (done - size);
+		const UINT n = end - done < buf_size ? (UINT)(end - done) : (UINT)buf_size;
+		if (middle && done == size) {
+			ok = f_lseek(&work, g->before + at) == FR_OK;
+		}
+		if (config->fresh && g->sector_size) {
 			memset(buf, config->blank, n);
-			for (UINT at = 0; at + g->sector_size <= n; at += g->sector_size) {
-				config->fresh(g, (done + at) / g->sector_size, buf + at);
+			for (UINT i = 0; i + g->sector_size <= n; i += g->sector_size) {
+				config->fresh(g, (at + i) / g->sector_size, buf + i);
 			}
 		}
-		ok = f_write(&work, buf, n, &written) == FR_OK && written == n;
+		UINT written;
+		ok = ok && f_write(&work, buf, n, &written) == FR_OK && written == n;
 		done += n;
 		if (dmk) {
 			memset(buf, 0, DRIVES_DMK_HEADER);

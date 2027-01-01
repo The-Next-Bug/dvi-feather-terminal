@@ -3,7 +3,7 @@
 machine trs80
 mode 640x480
 card model4.rom=MODEL4.ROM
-disk 4 HARDA 13MB
+disk 4 HARDA blank
 disk 6 HARDB 5MB
 
 key return
@@ -44,7 +44,7 @@ type "device"
 key return
 wait ":7" 15000
 run 4000
-# A blank image is no disk yet, but FORMAT finds it
+# A blank image, as FreHD's programs make them, is no disk yet, but FORMAT finds it
 type "dir :4"
 key return
 run 3000

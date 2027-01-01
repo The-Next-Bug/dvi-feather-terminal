@@ -49,28 +49,7 @@ run 500
 key return
 wait "Options:" 9000
 run 4000
-# A blank image is no disk yet, but FORMAT finds it
-type "dir :4"
-key return
-run 3000
-type "format :4"
-key return
-wait "Diskette name ?" 4000
-type "HARDONE"
-key return
-wait "Master password ?" 1000
-type "PASSWORD"
-key return
-wait "Unreadable directory" 3000
-run 500
-type "y"
-key return
-wait "The target drive is a hard disk" 2000
-run 500
-type "y"
-key return
-wait "Formatting complete" 60000
-run 2000
+# Set-up's new hard disks are formatted (bd k3o.20.8)
 type "backup :0 :4 (sys,inv)"
 key return
 wait "Backup complete" 90000
@@ -94,7 +73,7 @@ type "device"
 key return
 wait ":7" 15000
 wait "*SO" 9000
-expect "[HARDONE ]"
+expect "[HARDDISK]"
 expect "Floppy #1"
 expect "Rigid  #0"
 run 500
@@ -117,7 +96,7 @@ run 2000
 type "device"
 key return
 wait "*SO" 20000
-expect "[HARDONE ]"
+expect "[HARDDISK]"
 run 500
 key return
 run 1500

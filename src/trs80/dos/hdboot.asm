@@ -25,11 +25,9 @@ START	DI
 	LD	HL,BOOT
 	LD	DE,1
 	CALL	SECTOR
-	LD	A,(BOOT+4)	; Which system?
-	CP	3EH
+	LD	A,(BOOT+4)	; Which system? LS-DOS's BACKUP puts its boot
+	CP	3EH		; sector there, LDOS's does not
 	JP	Z,LSDOS
-	CP	3AH
-	JP	NZ,FAIL
 ;
 ;	LDOS: SYS0 is all of it there is to load. It is changed on the way
 ;

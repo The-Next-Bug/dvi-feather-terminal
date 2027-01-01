@@ -18,7 +18,8 @@
 //   card [FILE...]         an SD card with FILEs in the machine's directory
 //   nocard                 no SD card, as at first
 //   disk DRIVE NAME [FORMAT]  the disk NAME.<ext> on the card in DRIVE; with
-//                          FORMAT, its short name, a new one
+//                          FORMAT, its short name, a new one; blank: a hard
+//                          disk as FreHD's programs make them
 //   stick [FILE...]        plug in a USB stick with FILEs
 //   unplug                 pull it out
 //   key CHORD [N]          press and let go a key, N times: a, return, f1,

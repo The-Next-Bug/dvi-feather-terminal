@@ -9,6 +9,7 @@
 #include "ff.h"
 #include "test.h"
 #include "trs80.h"
+#include "trs80_format.h"
 #include "trs80_hard.h"
 
 enum { SMALL = 1, ANY };
@@ -205,6 +206,62 @@ static void test_taken_out(void) {
 	CHECK_EQ(trs80_hard_in(HARD_STATUS), 0xff);
 }
 
+// Set-up's new disks, formatted as the systems' FORMAT leaves them.
+static void formatted(drives_format_t f, unsigned heads, unsigned cylinders, unsigned directory) {
+	uint8_t s[256], zero[256] = {0};
+	char name[16];
+	snprintf(name, sizeof name, "NEW%u", (unsigned)f);
+	CHECK_EQ(drives_create(name, f, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, name), DRIVES_OK);
+	for (unsigned i = 0; i < 2; ++i) {
+		CHECK_EQ(drives_read_lba(1, i, 1, s), DRIVES_ST_OK);
+		CHECK(s[0] == 0 && s[1] == 0xfe && s[2] == directory && s[3] == 0xf3);
+		CHECK(s[4] != 0x3e); // not LS-DOS's
+	}
+	const uint32_t at = directory * heads * 32;
+	CHECK_EQ(drives_read_lba(1, at, 1, s), DRIVES_ST_OK);
+	CHECK_EQ(s[0], 1);
+	for (unsigned i = 1; i < 0xcb; ++i) {
+		CHECK_EQ(s[i], i == directory || i >= cylinders ? 0xff : 0);
+	}
+	CHECK_EQ(s[0xcc] + 35, cylinders);
+	CHECK(s[0xcd] == 0x8f && s[0xce] == 0xe0 && s[0xcf] == 0x42 && s[0xe0] == 0x0d);
+	CHECK(memcmp(s + 0xd0, "HARDDISK", 8) == 0 && s[0xda] == '/' && s[0xdd] == '/');
+	CHECK(s[0xfc] == cylinders - 1 && s[0xff] == directory);
+	CHECK_EQ(drives_read_lba(1, at + 1, 1, s), DRIVES_ST_OK);
+	CHECK(s[0] == 0xa2 && s[1] == 0xc4 && memcmp(s + 2, zero, 254) == 0);
+	CHECK_EQ(drives_read_lba(1, at + 2, 1, s), DRIVES_ST_OK);
+	CHECK(memcmp(s, "\x5e\0\0\0\0BOOT    SYS\xf4\x71\0\0\x05\0\0\0\xff", 25) == 0);
+	CHECK_EQ(drives_read_lba(1, at + 3, 1, s), DRIVES_ST_OK);
+	CHECK(memcmp(s, "\x5d\0\0\0\0DIR     SYS\xf4\x71\x96\x42\x22\0", 22) == 0);
+	CHECK(s[22] == directory && s[23] == 7 && s[24] == 0xff);
+	for (unsigned i = 4; i < heads * 32; ++i) { // and no other files
+		CHECK_EQ(drives_read_lba(1, at + i, 1, s), DRIVES_ST_OK);
+		CHECK(memcmp(s, zero, sizeof zero) == 0);
+	}
+	drives_unmount(1);
+}
+
+static void test_formatted(void) {
+	enum { F_5 = 1, F_10, F_13, F_FLOPPY };
+	static const drives_geometry_t sizes[] = {
+		DRIVES_HDV_GEOMETRY("5", "5", 153, 4, 1),
+		DRIVES_HDV_GEOMETRY("10", "10", 153, 8, 1),
+		DRIVES_HDV_GEOMETRY("13", "13", 203, 8, 1),
+		DRIVES_DMK_GEOMETRY("40", "40", 40, 1),
+	};
+	static const drives_slot_t any[] = {{"0", DRIVES_TAKES_DMK, .unit = 0}, {"4", DRIVES_TAKES_ANY, .unit = TRS80_HARD_UNIT}};
+	static const drives_config_t fresh = {.dir = "/TRS80", .ext = "DMK", .more = {{"HDV", 1}}, .drives = 2, .formats = 4,
+		.dmk = true, .geometry = sizes, .slots = any, .fresh = trs80_format_fresh};
+	card();
+	drives_init(&fresh);
+	formatted(F_5, 4, 153, 76);
+	formatted(F_10, 8, 153, 76);
+	formatted(F_13, 8, 202, 101);
+	CHECK_EQ(drives_create("FLOP", F_FLOPPY, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(0, "FLOP"), DRIVES_OK);
+}
+
 int main(void) {
 	RUN(test_absent);
 	RUN(test_registers);
@@ -212,6 +269,7 @@ int main(void) {
 	RUN(test_errors);
 	RUN(test_protected);
 	RUN(test_taken_out);
+	RUN(test_formatted);
 	drives_unmount_all();
 	diskio_ram_free();
 	return tests_done();

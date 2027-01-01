@@ -4,7 +4,7 @@
 machine trs80
 mode 640x480
 card model4.rom=MODEL4.ROM
-disk 4 HARDA 5MB
+disk 4 HARDA 13MB
 disk 6 HARDB 5MB
 
 key return
@@ -39,28 +39,7 @@ key return
 wait ":7" 15000
 wait "Options:" 9000
 run 4000
-# A blank image is no disk yet, but FORMAT finds it
-type "dir :4"
-key return
-run 4000
-type "format :4"
-key return
-wait "Diskette name ?" 4000
-type "HARDONE"
-key return
-wait "Master password ?" 1000
-type "PASSWORD"
-key return
-wait "Unreadable directory" 3000
-run 500
-type "y"
-key return
-wait "The target drive is a hard disk" 2000
-run 500
-type "y"
-key return
-wait "Formatting complete" 60000
-run 2000
+# Set-up's new hard disks are formatted (bd k3o.20.8)
 type "backup :0 :4 (sys,inv)"
 key return
 wait "Backup complete" 90000
@@ -88,7 +67,7 @@ type "device (b=n)"
 key return
 wait ":7" 15000
 wait "Options:" 9000
-expect "[HARDONE ]"
+expect "[HARDDISK]"
 expect "Floppy #1"
 expect "Rigid  #0"
 run 1500

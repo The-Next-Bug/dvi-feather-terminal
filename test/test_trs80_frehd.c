@@ -391,7 +391,7 @@ static void test_boot(void) {
 	CHECK_EQ(got[sizeof trs80_boot_loader], 0xff);
 
 	// Not one: another directory cylinder, past the end, SYS0 removed
-	uint8_t boot[256] = {0x00, 0xfe, 8, 0xf3, 0x3a};
+	uint8_t boot[256] = {0x00, 0xfe, 8, 0xf3, 0x18, 0xfe};
 	write_sector(0, 1, boot);
 	CHECK(!trs80_frehd_boot_track(&len));
 	boot[2] = 200;

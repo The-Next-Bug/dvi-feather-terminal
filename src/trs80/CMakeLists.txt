@@ -89,7 +89,7 @@ add_custom_command(
     ${CMAKE_CURRENT_BINARY_DIR}/hdboot.cmd ${TRS80_BOOT}
   DEPENDS ${MRAS} ${HD_DIR}/boot_gen.py ${HD_DIR}/hdboot1.asm ${HD_DIR}/hdboot.asm ${HD_DIR}/hddrv.asm
   VERBATIM)
-add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c trs80_hard.c trs80_frehd.c ${TRS80_BOOT} ${TRS80_FONT})
+add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c trs80_hard.c trs80_frehd.c trs80_format.c ${TRS80_BOOT} ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
 target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_clock dvt_sound dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)

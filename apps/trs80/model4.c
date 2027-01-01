@@ -8,6 +8,7 @@
 #include "romslots.h"
 #include "trs80.h"
 #include "trs80_disks.h"
+#include "trs80_format.h"
 #include "trs80_picture.h"
 #include "xferfile.h"
 
@@ -134,6 +135,7 @@ const drives_config_t model4_disks = {
 	.dmk = true,
 	.geometry = blanks,
 	.slots = drive_slots,
+	.fresh = trs80_format_fresh,
 };
 
 // ---- the settings

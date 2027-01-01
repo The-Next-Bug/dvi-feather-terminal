@@ -82,11 +82,11 @@ static bool read_system(unsigned drive) {
 		drives_read_lba(drive, BOOT_SECTOR, 1, sector) != DRIVES_ST_OK) {
 		return false;
 	}
-	// The start of both systems' boot sector: NOP, CP the directory's
-	// cylinder, DI, and LD A, an immediate (LS-DOS) or from memory (LDOS)
+	// The start of every boot sector of the two: NOP, CP the directory's
+	// cylinder, DI. LDOS's BACKUP leaves the one FORMAT or set-up wrote, so
+	// the rest says nothing; SYS0 does.
 	const uint8_t cylinder = sector[2];
-	if (sector[0] != 0x00 || sector[1] != 0xfe || sector[3] != 0xf3 || (sector[4] != 0x3e && sector[4] != 0x3a) ||
-		!cylinder || cylinder >= k.cylinders) {
+	if (sector[0] != 0x00 || sector[1] != 0xfe || sector[3] != 0xf3 || !cylinder || cylinder >= k.cylinders) {
 		return false;
 	}
 	return drives_read_lba(drive, (uint32_t)cylinder * k.heads * k.sectors + SYS0_SECTOR, 1, sector) == DRIVES_ST_OK &&
