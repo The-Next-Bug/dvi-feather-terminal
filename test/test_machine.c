@@ -58,7 +58,7 @@ static void let_go(void) {
 	f_unmount("1:");
 	diskio_ram_free_drive(1);
 	f_unmount("");
-	machine_set_banks(NULL, 0);
+	machine_extra_banks(NULL, 0);
 	machine_init(&host_platform); // a machine with them, reset
 	host_reset();
 }
@@ -2920,8 +2920,8 @@ static void test_cpm3_drives(void) {
 	CHECK_EQ(f_unlink("/DISKS80/C3HD4.DSK"), FR_OK);
 }
 
-// Banks given to the machine (as the PSRAM build's, machine_set_banks):
-// MEM sees 15, MEM T fills and checks them all, and its last pass (the
+// More banks given to the machine (as the PSRAM build's,
+// machine_extra_banks), after those in SRAM, two here: MEM sees 15, MEM T fills and checks them all, and its last pass (the
 // complement of the address and bank pattern) is in that memory.
 static void test_mem_banks(void) {
 	card();
@@ -2929,11 +2929,14 @@ static void test_mem_banks(void) {
 	drives_unmount_all();
 	CHECK_EQ(diskimg_install(diskimg_find("CPM22"), true, window, NULL, NULL), DISKIMG_WRITTEN);
 	CHECK_EQ(drives_mount(0, "CPM22"), DRIVES_OK);
-	machine_set_banks(psram, 99); // at most 15
+	machine_extra_banks(psram, 99); // at most 15 in all
 	clear_screen();
 	machine_init(&host_platform);
 	CHECK_EQ(machine_banks(), MACHINE_MAX_BANKS);
-	CHECK(machine_bank(1) == psram && machine_bank(15) == psram + 14 * MACHINE_BANK_SIZE);
+	CHECK_EQ(machine_extra_max(), MACHINE_MAX_BANKS - 2);
+	CHECK(machine_bank(3) == psram && machine_bank(15) == psram + 12 * MACHINE_BANK_SIZE);
+	uint8_t *sram1 = machine_bank(1);
+	CHECK(sram1 && machine_bank(2) == sram1 + MACHINE_BANK_SIZE);
 	CHECK(machine_bank(0) == NULL && machine_bank(16) == NULL);
 	CHECK_EQ(run_until("A>", 10), MACHINE_RUNNING);
 	CHECK(cpm("MEM", "Memory  784K: bank 0 64K, banks 1-15 48K each"));
@@ -2950,9 +2953,10 @@ static void test_mem_banks(void) {
 	}
 	CHECK(pattern);
 	// Back to the SRAM banks for the tests after this one.
-	machine_set_banks(NULL, 0);
+	machine_extra_banks(NULL, 0);
 	machine_init(&host_platform);
 	CHECK_EQ(machine_banks(), 2);
+	CHECK(machine_bank(1) == sram1 && machine_bank(3) == NULL);
 	drives_unmount_all();
 }
 
@@ -3237,7 +3241,7 @@ static void test_mpm_psram(void) {
 	put_fat_file("/DISKS80/MPM1P.DSK", image, sizeof image);
 	CHECK_EQ(drives_mount(0, "MPM1P"), DRIVES_OK);
 	CHECK_EQ(drives_mount(1, "MPM2"), DRIVES_OK);
-	machine_set_banks(psram, MACHINE_MAX_BANKS);
+	machine_extra_banks(psram, machine_extra_max());
 	machine_init(&host_platform);
 	mpm_boot();
 	CHECK(strstr(screen, "Memseg  Usr  0000H  C000H  Bank 7") != NULL);
@@ -3245,7 +3249,7 @@ static void test_mpm_psram(void) {
 	CHECK(mpm("MPMSTAT", "Bank = 07H  * Free *"));
 	mpm_both_consoles("Bank = 07H  Allocated to PIP"); // the last free one
 	CHECK(mpm("B:MEM", "banks 1-15 48K each"));
-	machine_set_banks(NULL, 0);
+	machine_extra_banks(NULL, 0);
 	machine_init(&host_platform);
 	CHECK_EQ(machine_banks(), 2);
 	drives_unmount_all();

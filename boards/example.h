@@ -151,7 +151,7 @@ pico_board_cmake_set_default(PICO_RP2350_A2_SUPPORTED, 1)
 //
 // A QSPI PSRAM sharing the flash's bus, on the QMI's second chip select
 // (XIP_CS1: GP0, GP8, GP19 or GP47). To give it the Z80 machine's banks
-// (up to 15 x 48 KB; none in SRAM), also tell CMake and the SDK:
+// (2-15, 48 KB each; bank 1 in SRAM), also tell CMake and the SDK:
 //   pico_board_cmake_set(PSRAM_BANKS, 1)
 //   #define PICO_PSRAM_CS_PIN BOARD_PSRAM_CS_PIN
 //   #define PICO_AUTO_DETECT_PSRAM_SIZE 1  // checks it answers

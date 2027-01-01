@@ -621,7 +621,7 @@ pictures of it. They run the machine at set speeds, never free running.
 | `LOGO_IN_FLASH` | ON | keep the logo's data in flash (saves about 19 KB of SRAM) |
 | `STARTUP_DEMO` | OFF | run the demo after the logo until input |
 | `MACHINE_BANKS` | 2 | the Z80's 48 KB banks besides bank 0, in SRAM (each costs 48 KB; a third does not fit) |
-| `PSRAM_BANKS` | the board's | the banks in the board's PSRAM instead (up to 15), and the rest a RAM disk |
+| `PSRAM_BANKS` | the board's | bank 1 in SRAM, banks 2-15 in the board's PSRAM, and the rest of it a RAM disk |
 | `COPY_TO_RAM` | ON | run from SRAM; must stay ON |
 | `USB_WA_*` | see `CMakeLists.txt` | workarounds for TinyUSB's RP2350 host (all OFF by default) |
 | `HSTX_MODE` | | retired after v0.10.0: CMake refuses it and names `DVI_MODE` |

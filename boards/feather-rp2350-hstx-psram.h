@@ -1,10 +1,9 @@
 // Adafruit Feather RP2350 with HSTX Port and its 8 MB PSRAM fitted
 // (APS6404L, 64 Mbit, CS on GP8): feather-rp2350-hstx.h's pins, with the
-// Z80 machine's banks in the PSRAM instead of SRAM (PSRAM_BANKS: 15 banks
-// of 48 KB, the most port 64 can report; 96 KB of SRAM freed). The SDK's
-// hardware_psram finds the chip at boot; without one the machine has no
-// banks (CP/M 2.2 runs, CP/M 3 needs one). MEM T tests the banks CP/M
-// does not use. boards/example.h explains each setting.
+// Z80 machine's banks 2-15 in the PSRAM (PSRAM_BANKS: with bank 1, in SRAM,
+// the most port 64 can report, 48 KB each). The SDK's hardware_psram finds
+// the chip at boot; without one the firmware stops at start-up
+// (system_need_psram). MEM T tests the banks CP/M does not use. boards/example.h explains each setting.
 
 // -----------------------------------------------------
 // NOTE: THIS HEADER IS ALSO INCLUDED BY ASSEMBLER SO

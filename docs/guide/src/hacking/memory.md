@@ -69,9 +69,9 @@ The rest is given out after it in CP/M mode (`src/platform/extram.c`).
 
 | Range | What |
 |---|---|
-| 114B2000h-117FFFFFh | free (3.3 MB) |
-| 110B6000h-114B1FFFh | the RAM disk: a 4 MB disk image (the largest format that fits), blank at every power-on |
-| 11002000h-110B5FFFh | Z80 banks 1-15, 48 KB (C000h bytes) each: bank n at 11002000h + (n − 1) × C000h |
+| 114A6000h-117FFFFFh | free (3.4 MB) |
+| 110AA000h-114A5FFFh | the RAM disk: a 4 MB disk image (the largest format that fits), blank at every power-on |
+| 11002000h-110A9FFFh | Z80 banks 2-15, 48 KB (C000h bytes) each: bank n at 11002000h + (n − 2) × C000h; bank 1 is in SRAM |
 | 11000000h-11001FFFh | set-up's data (about 5 KB, rounded up to 8 KB) |
 
 letni-pc's is laid out in its own way: after set-up's data and the disk

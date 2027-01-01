@@ -233,10 +233,13 @@ typedef enum {
 #define MACHINE_MAX_BANKS 15
 #define MACHINE_BANK_SIZE 49152 // a bank replaces 0000H-BFFFH
 
-// Before machine_init: banks 1 .. count (at most MACHINE_MAX_BANKS) are
-// count x MACHINE_BANK_SIZE bytes at memory (e.g. in PSRAM) instead of
-// the MACHINE_BANKS built into SRAM; NULL goes back to those.
-void machine_set_banks(void *memory, unsigned count);
+// Before machine_init: after the MACHINE_BANKS built into SRAM, count more
+// (at most machine_extra_max()), MACHINE_BANK_SIZE bytes each, at memory
+// (e.g. in PSRAM). NULL: only those in SRAM. Programs run in the low ones
+// (CP/M 3's in bank 1, MP/M's first in it), so the fast memory comes first
+// (bd jey.26).
+void machine_extra_banks(void *memory, unsigned count);
+unsigned machine_extra_max(void);
 unsigned machine_banks(void);         // as port 64 reports them
 uint8_t *machine_bank(unsigned bank); // bank 1 .. machine_banks(), else NULL
 

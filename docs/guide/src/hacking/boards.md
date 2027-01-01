@@ -33,7 +33,7 @@ And as CMake settings, in the header as `pico_board_cmake_set(...)`:
 
 | Setting | Meaning |
 |---|---|
-| `PSRAM_BANKS` | 1: the Z80's banks in the PSRAM |
+| `PSRAM_BANKS` | 1: the Z80's banks but the first in the PSRAM |
 | `BOARD_DVI_MODE` | the default display mode, `1024x600` or `800x600` |
 | `WIFI_MODEM` | 1: the WiFi modem's code and settings (needs `PSRAM_BANKS`) |
 

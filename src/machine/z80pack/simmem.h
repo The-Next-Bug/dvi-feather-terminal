@@ -2,7 +2,7 @@
  * z80pack memory for the terminal's Z80 machine (machine.c): picosim's
  * banked memory (z80pack, Copyright (C) 2024 by Udo Munk, Copyright (C)
  * 2024-2025 by Thomas Eberhardt, MIT license). Bank 0 is 64 KB; the
- * other banks (machine.c: MACHINE_BANKS in SRAM, or machine_set_banks's,
+ * other banks (machine.c: MACHINE_BANKS in SRAM, then machine_extra_banks's,
  * e.g. in PSRAM) replace its lower SEGSIZ bytes when selected (MMU port
  * 64), the rest is common. The top 256 bytes hold the boot ROM and ignore
  * writes.

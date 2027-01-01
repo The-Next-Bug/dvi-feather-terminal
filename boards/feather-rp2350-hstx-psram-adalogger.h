@@ -1,6 +1,6 @@
 // Adafruit Feather RP2350 with HSTX Port, its 8 MB PSRAM fitted, and an
 // Adalogger FeatherWing: feather-rp2350-hstx-psram.h (the Z80 machine's
-// banks in the PSRAM, PSRAM_BANKS) with the FeatherWing's PCF8523
+// banks 2-15 in the PSRAM, PSRAM_BANKS) with the FeatherWing's PCF8523
 // real-time clock on I2C1 GP2/3, as in feather-rp2350-hstx-adalogger.h,
 // which explains it: no flow control, no 1 Hz tick. boards/example.h
 // explains each setting.

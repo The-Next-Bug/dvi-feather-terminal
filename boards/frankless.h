@@ -4,7 +4,7 @@
 // slot, a CH334R hub to two USB-A ports, DS3231M RTC. Pins taken from the
 // KiCad schematic and PCB at commit 8edc485; partly tried on the board
 // (bring-up in bd 59u). The Z80 machine's banks are in the PSRAM
-// (PSRAM_BANKS: 15 x 48 KB), the clock is the RTC's. boards/example.h
+// (PSRAM_BANKS: banks 2-15), the clock is the RTC's. boards/example.h
 // explains each setting.
 //
 // The board's other pins, which the firmware leaves alone (inputs with the

@@ -35,8 +35,8 @@ BYTE *mem_bank[MEM_PAGES] = {bnk0, bnk0, bnk0, bnk0};
 static BYTE selbnk; // the bank selected (select_bank)
 static_assert(SEGSIZ == MACHINE_BANK_SIZE, "a bank replaces 0000H-BFFFH");
 static_assert(SEGSIZ == (MEM_PAGES - 1) << MEM_PAGE_BITS, "and is whole pages, all but the last");
-// Banks 1 .. nbanks: the SRAM ones, or machine_set_banks's.
-static BYTE (*bnks)[SEGSIZ];
+// Bank n at banks[n - 1]: the SRAM ones, then machine_extra_banks's.
+static BYTE *banks[MACHINE_MAX_BANKS];
 static unsigned nbanks;
 
 static const machine_platform_t *plat;
@@ -275,7 +275,7 @@ static void led_out(BYTE data) {
 // Banks available in the high nibble, the selected one in the low.
 static void select_bank(BYTE bank) {
 	selbnk = bank;
-	BYTE *memory = bank ? bnks[bank - 1] : bnk0;
+	BYTE *memory = bank ? banks[bank - 1] : bnk0;
 	for (unsigned i = 0; i < MEM_PAGES - 1; ++i) {
 		mem_bank[i] = memory;
 	}
@@ -707,16 +707,26 @@ void machine_reset(void) {
 	PC = ROM_PAGE;
 }
 
-void machine_set_banks(void *memory, unsigned count) {
-	if (count > MACHINE_MAX_BANKS) {
-		count = MACHINE_MAX_BANKS;
+unsigned machine_extra_max(void) {
+	return MACHINE_MAX_BANKS - NUMSEG;
+}
+
+void machine_extra_banks(void *memory, unsigned count) {
+	nbanks = 0;
+#if NUMSEG > 0
+	while (nbanks < NUMSEG) {
+		banks[nbanks] = sram_banks[nbanks];
+		++nbanks;
 	}
-	bnks = memory;
-	nbanks = memory ? count : 0;
+#endif
+	BYTE *at = memory;
+	for (unsigned i = 0; at && i < count && nbanks < MACHINE_MAX_BANKS; ++i) {
+		banks[nbanks++] = at + (size_t)i * SEGSIZ;
+	}
 }
 
 uint8_t *machine_bank(unsigned bank) {
-	return bank >= 1 && bank <= nbanks ? bnks[bank - 1] : NULL;
+	return bank >= 1 && bank <= nbanks ? banks[bank - 1] : NULL;
 }
 
 unsigned machine_banks(void) {
@@ -728,18 +738,16 @@ void machine_init(const machine_platform_t *platform) {
 	memset(&m, 0, sizeof m);
 	runner_init(&m.runner, &runner_cpu);
 	machine_set_speed(speed_khz);
-#if NUMSEG > 0
-	if (!bnks) {
-		machine_set_banks(sram_banks, NUMSEG);
+	if (!nbanks) {
+		machine_extra_banks(NULL, 0);
 	}
-#endif
 	// Noise, as in a real machine after power on.
 	for (size_t i = 0; i < ROM_PAGE; ++i) {
 		bnk0[i] = (BYTE)rand();
 	}
 	for (unsigned b = 0; b < nbanks; ++b) {
 		for (size_t i = 0; i < SEGSIZ; ++i) {
-			bnks[b][i] = (BYTE)rand();
+			banks[b][i] = (BYTE)rand();
 		}
 	}
 	memset(bnk0 + ROM_PAGE, 0xff, 0x10000 - ROM_PAGE);
