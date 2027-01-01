@@ -27,9 +27,11 @@
 //
 // Line-drawing, block and shade glyphs (glyph_is_connector) extend their
 // top and bottom rows into that padding so vertical lines join up. Each
-// line therefore stores font-height + 2 rows: a top padding row, the glyph
-// rows and a bottom padding row; raster_stored_row maps a scanline to the
-// stored row that shows it. A stored row is a string of pixel bits, cell c
+// line therefore stores the glyph rows and after them, in a layout with
+// padding (raster_padded), one row for what is above the glyph and one for
+// what is below; raster_stored_row maps a scanline to the stored row that
+// shows it. The tallest font fills its text rows, so no layout stores more
+// than its 24 (bd jey.22). A stored row is a string of pixel bits, cell c
 // from bit c * cell width, so every layout fits the same 120 bytes.
 //
 // raster_render_line (core 0, when a line changes) applies the attributes:
@@ -50,7 +52,10 @@
 #include "textrows.h"
 
 #define RASTER_MAX_FONT_ROWS FONT_12X24_HEIGHT
-#define RASTER_STORED_ROWS (RASTER_MAX_FONT_ROWS + 2)
+#define RASTER_STORED_ROWS RASTER_MAX_FONT_ROWS
+_Static_assert(FONT_10X20_HEIGHT + 2 <= RASTER_STORED_ROWS && FONT_8X16_HEIGHT + 2 <= RASTER_STORED_ROWS &&
+	FONT_132_HEIGHT + 2 <= RASTER_STORED_ROWS, "the fonts that may have padding, with it");
+_Static_assert(RASTER_MAX_FONT_ROWS * SCREEN_ROWS == TEXT_MAX_HEIGHT, "the tallest fills its rows");
 // A stored row's pixel bits: the widest layout's cells, 80 x 12 (raster_cell_bits
 // and put_cell_bits touch the byte after a cell's first).
 #define RASTER_ROW_BYTES (80 * 12 / 8)
@@ -117,14 +122,23 @@ static inline unsigned raster_pad_top(raster_layout_t l) {
 	return (text_row_height() - raster_glyph_height(l)) / 2;
 }
 
+// Whether a text row is higher than the glyph, and the rows stored for it.
+static inline bool raster_padded(raster_layout_t l) {
+	return text_row_height() > raster_glyph_height(l);
+}
+
+static inline unsigned raster_stored_rows(raster_layout_t l) {
+	return raster_font_rows(l) + (raster_padded(l) ? 2 : 0);
+}
+
 // The stored row shown on scanline sy (0 to text_row_height() - 1) of a text row.
 static inline unsigned raster_stored_row(raster_layout_t l, unsigned sy) {
 	unsigned top = raster_pad_top(l);
 	if (sy < top) {
-		return 0;
+		return raster_font_rows(l);
 	}
 	if (sy < top + raster_glyph_height(l)) {
-		return (sy - top) / raster_font_scale(l) + 1;
+		return (sy - top) / raster_font_scale(l);
 	}
 	return raster_font_rows(l) + 1;
 }

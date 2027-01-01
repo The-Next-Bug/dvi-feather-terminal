@@ -1,7 +1,7 @@
 // The terminal's text renderer (video_internal.h): changed screen lines
 // rasterized on core 0 (raster_render_line), every font and layout, 132
 // columns too; core 1 composes scanlines from them (raster_compose). Its
-// memory is a raster line per slot, 85 KB, which the splash borrows.
+// memory is a raster line per slot, 79 KB, which the splash borrows.
 #include <stdint.h>
 
 #include "pico/stdlib.h"
