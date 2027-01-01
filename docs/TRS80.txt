@@ -36,7 +36,7 @@ a USB keyboard.
      Exit tab, Update the firmware. It says "Another firmware" before it asks: Y installs it.
 
 2. At the start screen press B for set-up: on its Storage tab,
-   The card, Install the built-in disks puts LSDOS, LDOS, GAMES and LSGAMES and the
+   The card, Install the built-in disks puts LSDOS, LDOS, GAMES, LSGAMES, LSUTIL, LDUTIL and the
    ROMs into /TRS80 on the card, LSDOS in drive 0. The machine uses the
    Model 4's second one (MODEL4G2.ROM) unless you pick another on the same tab: the guide's
    page "ROMs" has the list, two diagnostics among them.

@@ -18,7 +18,7 @@ picosim.
 | TinyUSB | MIT |
 | z80pack (the Z80 core, picosim, z80asm) | MIT; its CPU core's `log.h` Apache-2.0 |
 | xtrs (followed by `src/trs80/`) | Clarendon Hill Software's, permissive; Timothy P. Mann's, MIT |
-| FreHD (a reference for `src/trs80/trs80_frehd.c`, its commands; none of its code) | GPL-3.0 (Frederic Vecoven) |
+| FreHD (a reference for `src/trs80/trs80_frehd.c`, its commands, and for the programs that use them, `src/trs80/dos/xlib.asm`; none of its code) | GPL-3.0 (Frederic Vecoven) |
 | LDOS 5.3.1, LS-DOS 6.3.1 and the games disks (the TRS-80's built-in disks) | Misosys's: free to use and redistribute with its notice (`lib/misosys/NOTICE.txt`, in the ZIP `licenses/Misosys.txt`) |
 | The patches for dates to 2079 on both (`lib/misosys/dates-*.fix`) | Matthew Reed's, published for everyone's disks; no license comes with them (`docs/THIRD-PARTY.md`) |
 | BASIC on LS-DOS's disk | Microsoft's Model 4 BASIC, licensed to Tandy; Misosys's permission covers only its enhancements, and no license from Microsoft comes with it (`docs/THIRD-PARTY.md`) |

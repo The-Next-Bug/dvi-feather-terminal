@@ -71,6 +71,7 @@
 - [The TRS-80 Model 4](trs80/overview.md)
     - [Getting started](trs80/start.md)
     - [Disks](trs80/disks.md)
+    - [Moving files](trs80/moving-files.md)
     - [ROMs](trs80/roms.md)
     - [Set-up](trs80/settings.md)
     - [Keyboard](trs80/keyboard.md)

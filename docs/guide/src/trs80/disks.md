@@ -24,12 +24,13 @@ are any; only **Y** goes on. Keep your work on [disks of your
 own](#new-disks), or rename the disk before (**Disks on the card**): under
 another name it stays. ROM files already there are kept.
 
-It also writes four [drive
+It also writes six [drive
 sets](../platform/drives.md#drive-sets), each with the Model 4's second
 [ROM](roms.md), `MODEL4G2.ROM`, where
 the card has none of that name yet: `LSDOS` (LS-DOS in drive 0), `LDOS` (LDOS
-in drive 0), `GAMES` (LDOS in drive 0, GAMES in drive 1) and `LSGAMES`
-(LS-DOS in drive 0, LSGAMES in drive 1).
+in drive 0), `GAMES` (LDOS in drive 0, GAMES in drive 1), `LSGAMES`
+(LS-DOS in drive 0, LSGAMES in drive 1), and `LSUTIL` and `LDUTIL`, LS-DOS and
+LDOS with their utilities in drive 1.
 
 | Disk | |
 |---|---|
@@ -37,6 +38,7 @@ in drive 0), `GAMES` (LDOS in drive 0, GAMES in drive 1) and `LSGAMES`
 | `LDOS` | LDOS 5.3.1, for the Model III mode |
 | `GAMES` | Model I/III games from the Misosys collection, an LDOS data disk of 80 tracks and two sides ([below](#the-games)) |
 | `LSGAMES` | Those of the games that run under LS-DOS, in its BASIC ([below](#games-under-ls-dos)) |
+| `LSUTIL`, `LDUTIL` | Commands for LS-DOS and for LDOS that [move files](moving-files.md) to and from the SD card or a USB stick, and WORMS; data disks of 40 tracks and two sides, most of them free |
 
 ## Changing disks
 
@@ -180,7 +182,8 @@ The images are ordinary `.HDV` files:
 ### FreHD's own programs
 
 The machine answers FreHD's commands (as its firmware 2.17) at the same ports, so its
-programs for LDOS and LS-DOS run. They are not on the built-in disks.
+programs for LDOS and LS-DOS run. They are not on the built-in disks, which have
+[commands of their own](moving-files.md) for files.
 
 | Command | What it does here |
 |---|---|

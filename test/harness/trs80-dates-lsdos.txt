@@ -17,7 +17,7 @@ key end
 key return
 key return
 run 2000
-expect "Installed: 4 disks written"
+expect "Installed: 6 disks written"
 key esc
 key esc
 key f11

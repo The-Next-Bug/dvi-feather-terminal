@@ -391,6 +391,31 @@ foreach(_t basic boot-ldos boot-lsdos clock dates-both dates-ldos dates-lsdos ha
   add_test(NAME harness_trs80_${_t}
     COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_roms})
 endforeach()
+# XDIR, XCOPY, XBACKUP, XREMOVE/XKILL and WORMS from the disks LSUTIL and
+# LDUTIL (bd k3o.39), with files of each kind for /XFER; the ROMs are its
+# binary ones.
+set(_utils "${CMAKE_BINARY_DIR}/trs80-utils")
+file(COPY ${_roms}/model4.rom ${_roms}/model3.rom DESTINATION ${_utils})
+string(REPEAT "A line of a PC's text, and\ta tab\r\n" 40 _text)
+string(ASCII 1 _one)
+file(WRITE ${_utils}/crlf.txt "${_text}")
+string(REPLACE "\r\n" "\r" _text "${_text}")
+file(WRITE ${_utils}/cr.txt "${_text}")
+file(WRITE ${_utils}/lf.txt "one\n\ttwo\nthree\n")
+file(WRITE ${_utils}/lfback.txt "one\r\n\ttwo\r\nthree\r\n")
+file(WRITE ${_utils}/mixed.txt "one\r\ntwo\nthree\r\n")
+string(REPEAT "x\r\n" 300 _text)
+file(WRITE ${_utils}/late.txt "${_text}${_one}\r\n")
+file(WRITE ${_utils}/empty.txt "")
+file(WRITE ${_utils}/b1.dat "Z")
+foreach(_n 255 256 257 286000)
+  string(REPEAT "${_one}" ${_n} _text)
+  file(WRITE ${_utils}/b${_n}.dat "${_text}")
+endforeach()
+foreach(_t lsdos ldos)
+  add_test(NAME harness_trs80_utils-${_t}
+    COMMAND harness ${CMAKE_CURRENT_LIST_DIR}/harness/trs80-utils-${_t}.txt ${CMAKE_BINARY_DIR}/harness-out ${_utils})
+endforeach()
 # The Model 4P diagnostic (bd v0z.1): DIAG4P.ROM as the firmware builds it,
 # under the name the script copies, with the ROMS.CFG that points the ROM
 # slot at it.
