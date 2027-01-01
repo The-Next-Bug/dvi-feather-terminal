@@ -97,6 +97,7 @@ static inline void put_cell_bits(uint8_t row[RASTER_ROW_BYTES], unsigned w, unsi
 bool raster_render_line(raster_line_t *out, const screen_line_t *line, raster_layout_t l, unsigned flags) {
 	raster_select_font(l);
 	const unsigned w = raster_cell_width(l), rows = raster_font_rows(l), cols = raster_cols(l);
+	const unsigned stored = raster_stored_rows(l);
 	const unsigned cell_mask = (1u << w) - 1;
 	const bool reverse = flags & RASTER_REVERSE;
 
@@ -108,7 +109,7 @@ bool raster_render_line(raster_line_t *out, const screen_line_t *line, raster_la
 		bool blink = attr & SCREEN_ATTR_BLINK;
 		any_blink |= blink;
 		if (blink && (flags & RASTER_BLINK_OFF)) {
-			for (unsigned sr = 0; sr < rows + 2; ++sr) {
+			for (unsigned sr = 0; sr < stored; ++sr) {
 				put_cell_bits(out->bits[sr], w, c, 0);
 			}
 			continue;
@@ -120,14 +121,16 @@ bool raster_render_line(raster_line_t *out, const screen_line_t *line, raster_la
 		bool connector = glyph_is_connector(g);
 		bool bold = (attr & SCREEN_ATTR_BOLD) && !connector;
 		const uint16_t *glyph = (bold ? font_bold : font_normal) + g * rows;
-		// The padding rows repeat a connector's edge rows, blank otherwise.
-		put_cell_bits(out->bits[0], w, c, connector ? glyph[0] & cell_mask : 0);
 		for (unsigned r = 0; r < rows; ++r) {
-			put_cell_bits(out->bits[1 + r], w, c, glyph[r] & cell_mask);
+			put_cell_bits(out->bits[r], w, c, glyph[r] & cell_mask);
 		}
-		put_cell_bits(out->bits[rows + 1], w, c, connector ? glyph[rows - 1] & cell_mask : 0);
+		if (stored > rows) {
+			// The padding rows repeat a connector's edge rows, blank otherwise.
+			put_cell_bits(out->bits[rows], w, c, connector ? glyph[0] & cell_mask : 0);
+			put_cell_bits(out->bits[rows + 1], w, c, connector ? glyph[rows - 1] & cell_mask : 0);
+		}
 		if (attr & SCREEN_ATTR_UNDERLINE) { // the glyph's bottom row
-			put_cell_bits(out->bits[rows], w, c, cell_mask);
+			put_cell_bits(out->bits[rows - 1], w, c, cell_mask);
 		}
 	}
 	return any_blink;

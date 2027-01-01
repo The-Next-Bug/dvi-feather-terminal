@@ -126,7 +126,7 @@ one. The other PSRAM boards have far more room in the terminal.
 
 - SRAM-only boards are nearly full: new features there usually need cold
   code or `#if` out. The biggest .bss: Z80 memory 160 KB (bank 0 + 2 x 48
-  KB; a third bank does not fit), raster ~85 KB, fonts 24 KB, stash ~13
+  KB; a third bank does not fit), raster ~79 KB, fonts 24 KB, stash ~13
   KB, screen 13 KB. newlib's localtime/scanf cost ~20 KB, so the code
   avoids them (and printf is built without float).
 - The Sock uses: HSTX, 2 DMA channels + DMA_IRQ_0 (core 1), UART0, SPI0

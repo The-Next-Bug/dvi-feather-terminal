@@ -131,10 +131,13 @@ static void test_layout(void) {
 		CHECK_EQ(raster_pad_top(RASTER_132), 0); // 12 rows doubled fill them
 		CHECK(!raster_has_bold_face(RASTER_132));
 	}
-	// Scanlines map onto top padding, every glyph row in order, bottom padding.
+	// Scanlines map onto top padding, every glyph row in order, bottom padding,
+	// each of them stored.
 	for (raster_layout_t l = 0; l < raster_layouts(); ++l) {
 		unsigned rows = raster_font_rows(l), top = raster_pad_top(l), k = raster_font_scale(l);
-		CHECK(rows + 2 <= RASTER_STORED_ROWS);
+		CHECK_EQ(raster_padded(l), rows * k < text_row_height());
+		CHECK_EQ(raster_stored_rows(l), rows * k < text_row_height() ? rows + 2 : rows);
+		CHECK(raster_stored_rows(l) <= RASTER_STORED_ROWS);
 		// The cells fit a stored row, with the byte after the last one's
 		// start (raster_cell_bits reads two, put_cell_bits writes two).
 		CHECK((raster_cols(l) * raster_cell_width(l) - 1) / 8 < RASTER_ROW_BYTES);
@@ -142,8 +145,9 @@ static void test_layout(void) {
 		CHECK(top + rows * k <= text_row_height()); // padding may be empty (6x12)
 		CHECK_EQ(raster_x_offset(l) % 2, 0); // cells start on whole words
 		for (unsigned sy = 0; sy < text_row_height(); ++sy) {
-			unsigned want = sy < top ? 0 : sy < top + rows * k ? (sy - top) / k + 1 : rows + 1;
+			unsigned want = sy < top ? rows : sy < top + rows * k ? (sy - top) / k : rows + 1;
 			CHECK_EQ(raster_stored_row(l, sy), want);
+			CHECK(want < raster_stored_rows(l));
 		}
 	}
 }
@@ -183,9 +187,9 @@ static void test_glyph_bits(void) {
 	// mid-byte).
 	render(screen_line(&s, 0), RASTER_80, 0);
 	for (unsigned gy = 0; gy < rows80; ++gy) {
-		CHECK_EQ(raster_cell_bits(out.bits[1 + gy], w80, 0), raster_glyph_row(RASTER_80, false, 'A', gy));
-		CHECK_EQ(raster_cell_bits(out.bits[1 + gy], w80, 1), raster_glyph_row(RASTER_80, false, 'W', gy));
-		CHECK_EQ(raster_cell_bits(out.bits[1 + gy], w80, 2), raster_glyph_row(RASTER_80, true, 'W', gy));
+		CHECK_EQ(raster_cell_bits(out.bits[gy], w80, 0), raster_glyph_row(RASTER_80, false, 'A', gy));
+		CHECK_EQ(raster_cell_bits(out.bits[gy], w80, 1), raster_glyph_row(RASTER_80, false, 'W', gy));
+		CHECK_EQ(raster_cell_bits(out.bits[gy], w80, 2), raster_glyph_row(RASTER_80, true, 'W', gy));
 	}
 	if (text_width() == TEXT_WIDTH_1024) {
 		CHECK_EQ(raster_glyph_row(RASTER_80, false, 'A', 4), font_12x24['A' * FONT_12X24_HEIGHT + 4]);
@@ -205,8 +209,10 @@ static void test_glyph_bits(void) {
 	CHECK_EQ(out.fg[0], RGB222(3, 0, 0));
 	CHECK_EQ(out.bg[0], RGB222(0, 0, 1));
 	// Padding rows above and below the glyph are blank.
-	CHECK_EQ(raster_cell_bits(out.bits[0], w80, 0), 0);
-	CHECK_EQ(raster_cell_bits(out.bits[rows80 + 1], w80, 0), 0);
+	if (raster_padded(RASTER_80)) {
+		CHECK_EQ(raster_cell_bits(out.bits[rows80], w80, 0), 0);
+		CHECK_EQ(raster_cell_bits(out.bits[rows80 + 1], w80, 0), 0);
+	}
 	if (raster_layouts() == 1) {
 		return;
 	}
@@ -219,7 +225,7 @@ static void test_glyph_bits(void) {
 	CHECK_EQ(raster_cell_bits(out.bits[5], w132, 0), (1u << w132) - 1);
 	CHECK_EQ(raster_cell_bits(out.bits[5], w132, 1), 0);
 	for (unsigned gy = 0; gy < FONT_132_HEIGHT; ++gy) {
-		CHECK_EQ(raster_cell_bits(out.bits[1 + gy], w132, 2), raster_glyph_row(RASTER_132, false, 'g', gy));
+		CHECK_EQ(raster_cell_bits(out.bits[gy], w132, 2), raster_glyph_row(RASTER_132, false, 'g', gy));
 	}
 	if (text_width() == TEXT_WIDTH_1024) {
 		// The 7th column: blank in a letter, carried on in line drawing.
@@ -264,7 +270,7 @@ static void test_render_over(void) {
 				fill_busy(raster_cols(l), 2);
 				raster_render_line(&out, screen_line(&s, 0), l, flags);
 				unsigned w = raster_cell_width(l), bad = 0;
-				for (unsigned sr = 0; sr < raster_font_rows(l) + 2; ++sr) {
+				for (unsigned sr = 0; sr < raster_stored_rows(l); ++sr) {
 					for (unsigned c = 0; c < raster_cols(l); ++c) {
 						bad += raster_cell_bits(out.bits[sr], w, c) != raster_cell_bits(fresh.bits[sr], w, c);
 					}
