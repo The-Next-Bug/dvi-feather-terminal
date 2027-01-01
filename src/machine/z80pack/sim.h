@@ -11,6 +11,9 @@
 #define EXCLUDE_I8080
 #define CPU_SPEED 0	/* unlimited: machine_set_speed() is the runner's */
 #define UNDOC_INST	/* undocumented instructions */
+#define NO_BUS_DMA	/* no device takes the bus: no test of it per instruction */
+#define NO_NMI		/* nor raises an NMI */
+#define IO_TIMES_ITSELF	/* machine.c's slow ports count io_time: no clock read per IN and OUT */
 
 #ifndef PRIu64
 #define PRIu64 "llu"

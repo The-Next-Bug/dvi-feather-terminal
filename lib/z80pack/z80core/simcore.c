@@ -250,7 +250,9 @@ void report_cpu_stats(void)
  */
 BYTE io_in(BYTE addrl, BYTE addrh)
 {
+#ifndef IO_TIMES_ITSELF
 	uint64_t t;
+#endif
 #ifdef FRONTPANEL
 	bool val;
 #else
@@ -262,9 +264,13 @@ BYTE io_in(BYTE addrl, BYTE addrh)
 
 	io_port = addrl;
 	if (port_in[addrl]) {
+#ifdef IO_TIMES_ITSELF	/* local: the devices add to io_time */
+		io_data = (*port_in[addrl])();
+#else
 		t = get_clock_us();
 		io_data = (*port_in[addrl])();
 		io_time += get_clock_us() - t;
+#endif
 	} else {
 		if (i_flag) {
 			cpu_error = IOTRAPIN;
@@ -314,7 +320,9 @@ BYTE io_in(BYTE addrl, BYTE addrh)
  */
 void io_out(BYTE addrl, BYTE addrh, BYTE data)
 {
+#ifndef IO_TIMES_ITSELF
 	uint64_t t;
+#endif
 
 #if !defined(FRONTPANEL) && !defined(SIMPLEPANEL)
 	UNUSED(addrh);
@@ -328,9 +336,13 @@ void io_out(BYTE addrl, BYTE addrh, BYTE data)
 	busy_loop_cnt = 0;
 
 	if (port_out[addrl]) {
+#ifdef IO_TIMES_ITSELF	/* local: the devices add to io_time */
+		(*port_out[addrl])(data);
+#else
 		t = get_clock_us();
 		(*port_out[addrl])(data);
 		io_time += get_clock_us() - t;
+#endif
 	} else {
 		if (i_flag) {
 			cpu_error = IOTRAPOUT;
