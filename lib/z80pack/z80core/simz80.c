@@ -433,6 +433,7 @@ void cpu_z80(void)
 
 #endif /* WANT_ICE */
 
+#ifndef NO_BUS_DMA	/* local: no device takes the bus */
 		/* CPU DMA bus request handling */
 		if (bus_mode) {
 
@@ -479,7 +480,10 @@ void cpu_z80(void)
 			}
 		}
 
+#endif /* !NO_BUS_DMA */
+
 		/* CPU interrupt handling */
+#ifndef NO_NMI		/* local: no device raises it */
 		if (int_nmi) {		/* non-maskable interrupt */
 			IFF = (IFF << 1) & 3;
 			memwrt(--SP, PC >> 8);
@@ -489,6 +493,7 @@ void cpu_z80(void)
 			T += 11;
 			R++;		/* increment refresh register */
 		}
+#endif
 
 		if (int_int) {		/* maskable interrupt */
 			if (IFF != 3)
