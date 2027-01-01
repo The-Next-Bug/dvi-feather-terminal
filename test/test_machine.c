@@ -530,6 +530,30 @@ static void test_speed(void) {
 	machine_set_speed(0);
 }
 
+// Free running, the figure is the CPU's own speed: a console that takes a
+// millisecond a character, most of the time there is, leaves it be (bd
+// jey.7).
+static void slow_console(uint8_t c) {
+	(void)c;
+	for (uint64_t end = host_clock_us() + 1000; host_clock_us() < end;) {
+	}
+}
+
+static void test_speed_without_io(void) {
+	card();
+	// loop: LD A,'x'; OUT (1),A; LD B,0; DJNZ $; JP loop
+	static const uint8_t code[] = {0x3e, 'x', 0xd3, 1, 0x06, 0, 0x10, 0xfe, 0xc3, 0x00, 0x80};
+	run_code(code, sizeof code, 0, 200);
+	uint32_t fast = machine_speed_khz();
+	host_console_hook = slow_console;
+	run_code(code, sizeof code, 0, 200);
+	uint32_t slow = machine_speed_khz();
+	host_console_hook = NULL;
+	// 3.4k T-states a millisecond would be 3.4 MHz.
+	CHECK(fast > 20000);
+	CHECK(slow > 20000);
+}
+
 // The terminal's start in CP/M mode: the settings' speed, then the status
 // line asks for the CPU's before machine_init. Must be main's first test:
 // later ones have a machine.
@@ -4158,6 +4182,7 @@ int main(void) {
 	RUN(test_drive_panel);
 	RUN(test_drive_sets);
 	RUN(test_speed);
+	RUN(test_speed_without_io);
 	RUN(test_timer);
 	RUN(test_worms);
 	RUN(test_bye_halts);

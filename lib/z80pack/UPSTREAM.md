@@ -78,6 +78,9 @@ commit above against its new version and port the changes here.
   every instruction (bd jey.8): `NO_BUS_DMA` (`bus_mode`; both machines) and
   `NO_NMI` (`int_nmi`; only the CP/M machine, as the TRS-80's disk
   controller raises NMIs).
+- `z80core/simcore.c`, another, for the CP/M machine (bd jey.7):
+  `IO_TIMES_ITSELF`, IN and OUT do not read the clock twice for `io_time`;
+  the devices that may take long add their time to it.
 - `cpmsim/disks/library/z80tests.dsk`: added `EXZ80ALL.COM` (EX.MAC built
   with `exkind equ 2`, all flags tested; z80asm reproduces the shipped
   EXZ80DOC.COM exactly from EXZ80DOC.MAC, bar `ds` fill bytes) and its

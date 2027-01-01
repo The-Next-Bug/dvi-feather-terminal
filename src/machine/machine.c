@@ -110,9 +110,18 @@ static void __attribute__((noinline)) check_run(void) {
 	}
 }
 
+// The end of an output that may take long, begun at `start`: its time is not
+// the CPU's (cpu_time, for machine_speed_khz). z80pack would read the clock
+// around every IN and OUT for that (sim.h: IO_TIMES_ITSELF, bd jey.7); the
+// other ports take less than the reads did.
+static void slow_out_done(uint64_t start) {
+	io_time += plat->clock_us() - start;
+	check_run();
+}
+
 // z80pack reads the clock every tmax T-states (the run's length, so at its
-// end) and around port I/O and HALT, for its accounting of the CPU's time:
-// end the run there (the CPU loop stops after the current instruction).
+// end) and at a HALT, for its accounting of the CPU's time: end the run
+// there (the CPU loop stops after the current instruction).
 uint64_t machine_clock_us(void) {
 	if (T >= m.end_T) {
 		end_run();
@@ -174,8 +183,9 @@ static BYTE sio1d_in(void) {
 }
 
 static void sio1d_out(BYTE data) {
+	uint64_t start = plat->clock_us();
 	plat->console_out(data & 0x7f); // strip parity, some software won't
-	check_run();
+	slow_out_done(start);
 }
 
 // SIO2: one byte held from the platform until the CPU reads it. Bit 0 = 0:
@@ -208,8 +218,9 @@ static void sio2s_out(BYTE data) {
 }
 
 static void sio2d_out(BYTE data) {
+	uint64_t start = plat->clock_us();
 	plat->aux_out(data);
-	check_run();
+	slow_out_done(start);
 }
 
 // Port 14: SIO2's rate as a CP/M 3 baud code (machine.h).
@@ -251,8 +262,9 @@ static void prts_out(BYTE data) {
 
 static void prtd_out(BYTE data) {
 	if (plat->printer_out) {
+		uint64_t start = plat->clock_us();
 		plat->printer_out(data);
-		check_run();
+		slow_out_done(start);
 	}
 }
 
@@ -500,6 +512,7 @@ static void __attribute__((cold)) xfer_out(BYTE data) {
 		: cmd == XFER_FIND_FIRST || cmd == XFER_OPEN || cmd == XFER_CREATE || cmd == XFER_DELETE ? XFER_NAME
 		: 0;
 	unsigned out = cmd == XFER_READ ? XFER_RECORD : cmd == XFER_FIND_FIRST || cmd == XFER_FIND_NEXT ? XFER_ENTRY : 0;
+	uint64_t start = plat->clock_us();
 	uint8_t buf[XFER_RECORD];
 	memset(buf, 0, sizeof buf);
 	for (unsigned i = 0; i < in; ++i) {
@@ -511,7 +524,7 @@ static void __attribute__((cold)) xfer_out(BYTE data) {
 			dma_write((WORD)(m.xfer_dma + i), buf[i]);
 		}
 	}
-	check_run();
+	slow_out_done(start);
 }
 
 static BYTE xfer_in(void) {
@@ -520,6 +533,7 @@ static BYTE xfer_in(void) {
 
 // Port 12: the hardware information device (machine.h). Cold, as port 10.
 static void __attribute__((cold)) hwinfo_out(BYTE data) {
+	uint64_t start = plat->clock_us();
 	size_t len = 0;
 	if (data == HWINFO_ID) {
 		static const uint8_t id[] = {'H', 'W', HWINFO_VERSION};
@@ -530,6 +544,7 @@ static void __attribute__((cold)) hwinfo_out(BYTE data) {
 	}
 	m.hwinfo_len = (uint8_t)(len < HWINFO_MAX ? len : HWINFO_MAX);
 	m.hwinfo_pos = 0;
+	slow_out_done(start);
 }
 
 static BYTE hwinfo_in(void) {
@@ -570,8 +585,9 @@ static void fpsw_out(BYTE data) {
 
 // The disk controller: a sector can take milliseconds.
 static void disk_out(BYTE data) {
+	uint64_t start = plat->clock_us();
 	fdc_out(data);
-	check_run();
+	slow_out_done(start);
 }
 
 // Not const: read on every IN and OUT, and this file's constants are in flash
