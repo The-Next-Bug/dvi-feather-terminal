@@ -574,7 +574,10 @@ static void disk_out(BYTE data) {
 	check_run();
 }
 
-in_func_t *const port_in[256] = {
+// Not const: read on every IN and OUT, and this file's constants are in flash
+// (ld/section_copy_to_ram_rodata.incl), which a disk access drops from the
+// cache (bd jey.5).
+in_func_t *port_in[256] = {
 	[0] = sio1s_in,
 	[1] = sio1d_in,
 	[2] = sio2s_in,
@@ -598,7 +601,7 @@ in_func_t *const port_in[256] = {
 	[255] = fpsw_in,
 };
 
-out_func_t *const port_out[256] = {
+out_func_t *port_out[256] = {
 	[0] = led_out,
 	[1] = sio1d_out,
 	[2] = sio2s_out,

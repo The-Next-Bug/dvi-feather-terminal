@@ -12,7 +12,7 @@
 
 #define IO_DATA_UNUSED	0xff	/* data returned on unused ports */
 
-extern in_func_t *const port_in[256];
-extern out_func_t *const port_out[256];
+extern in_func_t *port_in[256];
+extern out_func_t *port_out[256];
 
 #endif /* !SIMIO_INC */
