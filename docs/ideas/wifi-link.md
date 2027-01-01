@@ -1,6 +1,6 @@
 # Idea: one link to the WiFi module for several ports
 
-Status: research (user, 2027-01-01, bd adk), nothing built, no decision yet.
+Status: an idea, deferred (user, 2027-01-01, bd adk); researched, nothing built.
 Older notes: [esp-at-modem.md](esp-at-modem.md) (ESP-AT in Zimodem's place),
 [second-modem.md](second-modem.md) (a second module for printing). Plan for the Mac
 alone, set aside for this: bd isx.22.
@@ -105,6 +105,25 @@ Small enough to throw away, and it answers question 1:
 
 Then decide. Print, IP packets, Hayes and set-up come after that.
 
+## Other modules
+
+The user, 2027-01-01: the ESP-12F (16 x 24 mm) is old, the XH-C3F hard to get; another
+layout of the carrier is fine. An ESP32-C3 keeps the XH-C3F's build and flashing.
+
+| Module | Size (mm) | Soldering | For us |
+|---|---|---|---|
+| **ESP32-C3-WROOM-02-N4** | 18 x 20 | 18 pads on the edges, ground below | the pick: Espressif's own, every pin we use is brought out |
+| ESP32-C3-MINI-1-N4X | 13.2 x 16.6 | pads below: hot air or an oven | the smallest; chip v1.1 needs ESP-IDF 4.4.7, which our core has |
+| Ai-Thinker ESP-C3-12F | 16 x 24 | as the ESP-12F | nearest shape; its pads' order and straps to check; few sellers |
+| ESP32-S3-MINI-1 | 15.4 x 20.5 | pads below | more memory; a port, and a flasher for the S3 |
+| ESP32-C6-MINI-1 | 13.2 x 16.6 | pads below | WiFi 6; needs a newer Arduino core: a port |
+
+- Pins on the WROOM-02: RXD 11, TXD 12, CTS IO5, RTS IO10, DCD IO3, DTR IO4, boot IO9,
+  IO8 pulled up, EN; USB on IO18 and IO19, worth bringing out this time.
+- Not the part numbers ending in **-A** (ESP32-C3-MINI-1-N4-A): AWS firmware with secure
+  boot, and no way to flash them. MINI-1 without the X (N4, H4): not for new designs.
+- The flash size must be 4 MB or more, as `boards/frankless.h` has it.
+
 ## Sources
 
 Read 2027-01-01: ESP-AT's
@@ -113,4 +132,6 @@ Read 2027-01-01: ESP-AT's
 [ESP-Hosted-MCU](https://github.com/espressif/esp-hosted-mcu);
 [eppp_link](https://github.com/espressif/esp-protocols/tree/master/components/eppp_link);
 [esp-link](https://github.com/jeelabs/esp-link). None of them was run here. That
-ESP-AT's core is closed is from esp-at-modem.md (2026-11), not checked again.
+ESP-AT's core is closed is from esp-at-modem.md (2026-11), not checked again. Modules:
+Espressif's datasheets (C3-WROOM-02 v1.7, C3-MINI-1 v2.3, S3-MINI-1, C6-MINI-1) and
+[COMPATIBILITY.md](https://github.com/espressif/esp-idf/blob/master/COMPATIBILITY.md).
