@@ -17,6 +17,9 @@
 // controller's to find: it reads and writes pieces of a track
 // (drives_dmk_read).
 //
+// Beside either, hard disks with a header that tells their geometry (HDV,
+// bd k3o.20.1), by an extension of their own (more, below).
+//
 // The image files stay open while mounted; drives_poll flushes written
 // data a quarter of a second after the first unflushed write, drives_flush
 // at once. The assignments are kept in DRIVES.CFG in the directory.
@@ -50,7 +53,7 @@ typedef uint16_t drives_format_t;
 #define DRIVES_DMK_TWO_SIDES 0x80u
 #define DRIVES_DMK_SINGLE 0x100u    // its first sector is single density
 #define DRIVES_DMK_BLANK 0x200u     // its first track is not formatted
-#define DRIVES_DMK_PROTECTED 0x400u // write protected
+#define DRIVES_PROTECTED 0x400u // write protected; also set with the number of a format with a header (hdv)
 
 typedef struct {
 	const char *name;       // "8\" floppy", "4 MB disk"
@@ -73,14 +76,18 @@ typedef struct {
 	uint8_t kind;
 	bool read_only; // never written, and no new disks of it: a CD-ROM's
 	// What the file has around the sectors (not in size): an image with a
-	// header. Not with any_size.
+	// header. Not with any_size, but for hdv.
 	uint16_t before, after;
+	// A hard disk image as TRS-80 emulators and FreHD have them: before is
+	// DRIVES_HDV_HEADER bytes, which tell the cylinders, heads and sectors
+	// (drives_hdv). One of no entry's size is of the entry with any_size.
+	bool hdv;
 } drives_geometry_t;
 
 // A drives_geometry_t, its size worked out.
 #define DRIVES_GEOMETRY(name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm) \
 	{name, short_name, tracks, sides, sectors, sector_size, first_sector, mfm, \
-		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false, false, 0, false, 0, 0}
+		(uint32_t)(tracks) * (sides) * (sectors) * (sector_size), false, false, 0, false, 0, 0, false}
 
 // A blank DMK disk for that table, where it lists what drives_create can
 // make; 1900h bytes a track are a 5" disk's in double density.
@@ -88,7 +95,17 @@ typedef struct {
 #define DRIVES_DMK_TRACK 0x1900u
 #define DRIVES_DMK_GEOMETRY(name, short_name, tracks, sides) \
 	{name, short_name, tracks, sides, 0, 0, 0, true, \
-		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false, false, 0, false, 0, 0}
+		DRIVES_DMK_HEADER + (uint32_t)(tracks) * (sides) * DRIVES_DMK_TRACK, false, false, 0, false, 0, 0, false}
+
+// A hard disk to make, and the one any other is: 32 sectors of 256 bytes a
+// track, as the TRS-80's.
+#define DRIVES_HDV_HEADER 256u
+#define DRIVES_HDV_SECTORS 32u
+#define DRIVES_HDV_GEOMETRY(name, short_name, cylinders, heads, kind) \
+	{name, short_name, cylinders, heads, DRIVES_HDV_SECTORS, 256, 0, true, \
+		(uint32_t)(cylinders) * (heads) * DRIVES_HDV_SECTORS * 256u, false, true, kind, false, DRIVES_HDV_HEADER, 0, true}
+#define DRIVES_HDV_ANY(name, short_name, kind) \
+	{name, short_name, 1, 1, DRIVES_HDV_SECTORS, 256, 0, true, 0, true, true, kind, false, DRIVES_HDV_HEADER, 0, true}
 
 // A drive (bd c0e.10.1). They are numbered from 0 here, in the order of the
 // description; what the machine calls them is in unit, so its disk
@@ -108,6 +125,7 @@ typedef struct {
 } drives_slot_t;
 
 #define DRIVES_TAKES(format) (1u << (format)) // formats 1 to 31
+#define DRIVES_TAKES_DMK 1u // any DMK
 #define DRIVES_TAKES_ANY (~0u)
 
 #define DRIVES_MORE 3 // extensions besides the first
@@ -121,12 +139,12 @@ typedef struct {
 	const char *ext; // the images' extension: "DSK"
 	// More of them, for other kinds of disks: {"ISO", 1}. All share the names:
 	// with A.HDA there, A.ISO is not seen. New disks get the first of their
-	// kind. Not for DMKs.
+	// kind.
 	drives_ext_t more[DRIVES_MORE];
 	uint8_t drives;  // how many in slots, 1 to DRIVES
 	uint8_t formats; // how many in geometry
 	uint8_t blank;   // what a new disk (and the RAM disk) is filled with; DMK: 0
-	bool dmk;        // the images are DMKs, for drives that take any format; no RAM disk
+	bool dmk;        // the images with ext are DMKs; no RAM disk
 	// The formats, number 1 first. No two of one kind and size: it tells them apart
 	// (not DMKs: what new disks can be).
 	const drives_geometry_t *geometry;
@@ -245,7 +263,7 @@ drives_result_t drives_remove(const char *name);
 // and the sets naming it name the new one.
 drives_result_t drives_rename(const char *from, const char *to);
 
-// Whether the images have a write protection (DMK), and to set the image
+// Whether the images have a write protection (DMK, HDV), and to set the image
 // name's: mounted, it is mounted again, as a disk taken out for it.
 bool drives_can_protect(void);
 drives_result_t drives_protect(const char *name, bool on);
@@ -312,6 +330,18 @@ typedef struct {
 	bool write_protected;
 } drives_dmk_t;
 bool drives_dmk(unsigned drive, drives_dmk_t *dmk);
+
+// The hard disk with a header (hdv) on drive, false without one. Its sectors
+// are read and written by number (drives_read_lba), cylinder by cylinder,
+// head by head. A file shorter than its header says, as other emulators make
+// them, was made as long when it was mounted, if the card had the room.
+typedef struct {
+	uint16_t cylinders; // as the header says: the file may have more
+	uint8_t heads, sectors;
+} drives_hdv_t;
+bool drives_hdv(unsigned drive, drives_hdv_t *hdv);
+// Its DRIVES_HDV_HEADER bytes.
+uint8_t drives_hdv_header(unsigned drive, uint8_t *buf);
 
 // Read or write n bytes of a track's side, `at` bytes from its start, all of
 // them in the track (DRIVES_ST_SECTOR). Quickest in pieces that end where

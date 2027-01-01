@@ -14,6 +14,7 @@
 #include "hidkeys.h"
 
 #define TRS80_ROM_SIZE 0x3800u
+#define TRS80_HARD_UNIT 0x10u  // drives.h's unit of hard disk 0; those of the floppies are 0 to 3
 #define TRS80_VIDEO_SIZE 2048u // two pages of 64x16, or 80x24
 
 typedef struct {

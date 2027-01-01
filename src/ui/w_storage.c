@@ -598,7 +598,7 @@ static void info(const bios_t *b, const bios_widget_t *w, uint8_t id, char *text
 		drives_format_text(st.dp.formats[st.dp.disk], format);
 		snprintf(text, n, "%s", format);
 	} else if (id == ID_PROTECT && st.dp.disk < st.dp.n_images) {
-		snprintf(text, n, "%s", st.dp.formats[st.dp.disk] & DRIVES_DMK_PROTECTED ? "on" : "off");
+		snprintf(text, n, "%s", st.dp.formats[st.dp.disk] & DRIVES_PROTECTED ? "on" : "off");
 	} else if (id == ID_FORMAT && drives_geometry(st.new_format)) {
 		snprintf(text, n, "%s", drives_geometry(st.new_format)->name);
 	} else if (id == ID_STICK) {

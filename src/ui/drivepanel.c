@@ -290,7 +290,7 @@ void drivepanel_protect_disk(drivepanel_t *p) {
 	}
 	char name[DRIVES_NAME_MAX + 1];
 	strcpy(name, p->images[p->disk]);
-	const bool on = !(p->formats[p->disk] & DRIVES_DMK_PROTECTED);
+	const bool on = !(p->formats[p->disk] & DRIVES_PROTECTED);
 	drives_flush();
 	const bool ok = drives_protect(name, on) == DRIVES_OK;
 	snprintf(p->message_buf, sizeof p->message_buf, ok && on ? "%s is write protected" : ok ? "%s can be written to"
@@ -341,7 +341,7 @@ void drivepanel_create_disk(drivepanel_t *p, const drivepanel_progress_t *progre
 	drives_result_t r = drives_create(name, p->new_format, buf, SCRATCH_SIZE, create_progress, &c);
 	scratch_release(buf);
 	if (r == DRIVES_OK) {
-		snprintf(p->message_buf, sizeof p->message_buf, "Made %s, %s%s", name, drives_can_protect() ? "a blank disk of " : "a blank ", g->name);
+		snprintf(p->message_buf, sizeof p->message_buf, "Made %s, %s%s", name, drives_can_protect() && !g->hdv ? "a blank disk of " : "a blank ", g->name);
 	} else {
 		snprintf(p->message_buf, sizeof p->message_buf, "Not made: %s %s", name,
 			r == DRIVES_EXISTS ? "is taken" : "could not be written (card full?)");

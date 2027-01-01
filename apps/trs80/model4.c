@@ -32,17 +32,32 @@ static const romslots_config_t roms = {
 	.size = sizeof rom,
 };
 
-// Its floppies: DMK images, which tools/trs80disk.py makes of other ones.
+// Its floppies: DMK images, which tools/trs80disk.py makes of other ones. Its
+// hard disks (bd k3o.20): .HDV files, as FreHD, xtrs and sdltrs have them; the
+// sizes are whole drives of LDOS and LS-DOS, 203 cylinders of 8 heads at most.
+#define KIND_HD 1
+enum { HD_5 = 4, HD_10, HD_13, HD_ANY };
+#define HARD_DISKS (DRIVES_TAKES(HD_5) | DRIVES_TAKES(HD_10) | DRIVES_TAKES(HD_13) | DRIVES_TAKES(HD_ANY))
 static const drives_geometry_t blanks[] = {
 	DRIVES_DMK_GEOMETRY("40 tracks, 1 side", "40x1", 40, 1),
 	DRIVES_DMK_GEOMETRY("40 tracks, 2 sides", "40x2", 40, 2),
 	DRIVES_DMK_GEOMETRY("80 tracks, 2 sides", "80x2", 80, 2),
+	[HD_5 - 1] = DRIVES_HDV_GEOMETRY("5 MB hard disk", "5MB", 153, 4, KIND_HD),
+	[HD_10 - 1] = DRIVES_HDV_GEOMETRY("10 MB hard disk", "10MB", 153, 8, KIND_HD),
+	[HD_13 - 1] = DRIVES_HDV_GEOMETRY("13 MB hard disk", "13MB", 203, 8, KIND_HD),
+	[HD_ANY - 1] = DRIVES_HDV_ANY("hard disk", "HD", KIND_HD),
 };
-static const drives_slot_t drive_slots[] = { // the controller's numbers
-	{"0", DRIVES_TAKES_ANY, .unit = 0, .image = "LSDOS"},
-	{"1", DRIVES_TAKES_ANY, .unit = 1},
-	{"2", DRIVES_TAKES_ANY, .unit = 2},
-	{"3", DRIVES_TAKES_ANY, .unit = 3},
+// The controllers' numbers; the labels are the systems' drive numbers, which
+// the built-in disks give the hard disks 0 to 3 too.
+static const drives_slot_t drive_slots[] = {
+	{"0", DRIVES_TAKES_DMK, .unit = 0, .image = "LSDOS"},
+	{"1", DRIVES_TAKES_DMK, .unit = 1},
+	{"2", DRIVES_TAKES_DMK, .unit = 2},
+	{"3", DRIVES_TAKES_DMK, .unit = 3},
+	{"4", HARD_DISKS, .unit = TRS80_HARD_UNIT, .what = "hard"},
+	{"5", HARD_DISKS, .unit = TRS80_HARD_UNIT + 1, .what = "hard"},
+	{"6", HARD_DISKS, .unit = TRS80_HARD_UNIT + 2, .what = "hard"},
+	{"7", HARD_DISKS, .unit = TRS80_HARD_UNIT + 3, .what = "hard"},
 };
 
 static bool is_builtin(const char *name) {
@@ -112,6 +127,7 @@ static drives_installed_t install(uint8_t *buf, drives_step_t step, void *ctx) {
 const drives_config_t model4_disks = {
 	.dir = "/TRS80",
 	.ext = "DMK",
+	.more = {{"HDV", KIND_HD}},
 	.drives = sizeof drive_slots / sizeof drive_slots[0],
 	.formats = sizeof blanks / sizeof blanks[0],
 	.dmk = true,

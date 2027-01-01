@@ -371,12 +371,12 @@ static void sized_file(const char *path, uint32_t bytes) {
 // their extensions; floppy images with a header.
 static void test_kinds(void) {
 	static drives_geometry_t geometry[] = {
-		{"1 MB disk", "1M", 2, 16, 64, 512, 1, false, 1u << 20, false, true, 0, false, 0, 0},
+		{"1 MB disk", "1M", 2, 16, 64, 512, 1, false, 1u << 20, false, true, 0, false, 0, 0, false},
 		{.name = "hard disk", .short_name = "HD", .sector_size = 512, .size = 512, .any_size = true},
 		{.name = "CD-ROM", .short_name = "CD", .sector_size = 512, .size = 2048, .any_size = true, .kind = 1,
 			.read_only = true},
 		DRIVES_GEOMETRY("copied floppy", "COPY", 2, 1, 4, 512, 1, true), // made into one with a header below
-		{"floppy", "FD", 2, 1, 4, 512, 1, true, 4096, false, false, 2, false, 0, 0},
+		{"floppy", "FD", 2, 1, 4, 512, 1, true, 4096, false, false, 2, false, 0, 0, false},
 	};
 	geometry[3].kind = 2;
 	geometry[3].read_only = true;
@@ -576,13 +576,32 @@ static void test_card_error(void) {
 	}
 }
 
-// ---- DMK images (bd k3o.8)
+// ---- DMK images (bd k3o.8), and hard disks with a header beside them (bd k3o.20.1)
 
-enum { D_40_1 = 1, D_40_2, D_80_2 };
+enum { D_40_1 = 1, D_40_2, D_80_2, H_SMALL, H_BIG, H_ANY };
 static const drives_geometry_t dmk_geometry[] = {
 	[D_40_1 - 1] = DRIVES_DMK_GEOMETRY("40 tracks, 1 side", "40x1", 40, 1),
 	[D_40_2 - 1] = DRIVES_DMK_GEOMETRY("40 tracks, 2 sides", "40x2", 40, 2),
 	[D_80_2 - 1] = DRIVES_DMK_GEOMETRY("80 tracks, 2 sides", "80x2", 80, 2),
+	[H_SMALL - 1] = DRIVES_HDV_GEOMETRY("small hard disk", "HS", 20, 2, 1),
+	[H_BIG - 1] = DRIVES_HDV_GEOMETRY("big hard disk", "HB", 300, 6, 1),
+	[H_ANY - 1] = DRIVES_HDV_ANY("hard disk", "HD", 1),
+};
+#define HARD (DRIVES_TAKES(H_SMALL) | DRIVES_TAKES(H_BIG) | DRIVES_TAKES(H_ANY))
+static const drives_slot_t hdv_slots[] = {
+	{"0", DRIVES_TAKES_DMK, .unit = 0},
+	{"4", HARD, .unit = 0x10},
+	{"5", HARD, .unit = 0x11},
+};
+static const drives_config_t hdvs = {
+	.dir = "/TRS80",
+	.ext = "DMK",
+	.more = {{"HDV", 1}},
+	.drives = 3,
+	.formats = H_ANY,
+	.dmk = true,
+	.geometry = dmk_geometry,
+	.slots = hdv_slots,
 };
 static const drives_config_t dmks = {
 	.dir = "/TRS80",
@@ -692,7 +711,7 @@ static void test_dmk_headers(void) {
 		CHECK_EQ(drives_mount(0, "X"), files[i].good ? DRIVES_OK : DRIVES_BAD_IMAGE);
 		drives_unmount(0);
 	}
-	CHECK(text_is(drives_image_format("X"), "not a whole DMK image"));
+	CHECK(text_is(drives_image_format("X"), "not a whole disk image"));
 }
 
 // Write protection: the image's own, and the file's.
@@ -751,6 +770,139 @@ static void test_dmk_converted(void) {
 	CHECK(id[0] == 0xfe && id[1] == 0xfe && id[2] == 2 && id[3] == 2);
 }
 
+static void test_hdv_made(void) {
+	card();
+	drives_init(&hdvs);
+	CHECK_EQ(drives_create("FLOP", D_40_1, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("SMALL", H_SMALL, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("BIG", H_BIG, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_create("SMALL", D_40_1, scratch, sizeof scratch, NULL, NULL), DRIVES_EXISTS); // one name space
+	CHECK_EQ(drives_create("ANY", H_ANY, scratch, sizeof scratch, NULL, NULL), DRIVES_NOT_FOUND);
+	FILINFO info;
+	CHECK_EQ(f_stat("/TRS80/SMALL.HDV", &info), FR_OK);
+	CHECK_EQ(info.fsize, 256 + 20 * 2 * 32 * 256);
+	CHECK_EQ(f_stat("/TRS80/BIG.HDV", &info), FR_OK);
+	CHECK_EQ(info.fsize, 256 + 300 * 6 * 32 * 256);
+	CHECK_EQ(drives_image_format("SMALL"), H_SMALL);
+	CHECK_EQ(drives_image_format("BIG"), H_BIG);
+	CHECK(text_is(H_BIG, "big hard disk"));
+	// Each in its kind of drive.
+	CHECK_EQ(drives_mount(0, "SMALL"), DRIVES_WRONG_KIND);
+	CHECK_EQ(drives_mount(1, "FLOP"), DRIVES_WRONG_KIND);
+	CHECK_EQ(drives_mount(0, "FLOP"), DRIVES_OK);
+	CHECK_EQ(drives_mount(1, "BIG"), DRIVES_OK);
+	CHECK_EQ(drives_mount(2, "SMALL"), DRIVES_OK);
+	drives_hdv_t k;
+	drives_dmk_t dmk;
+	CHECK(!drives_hdv(0, &k) && drives_dmk(0, &dmk) && !drives_dmk(1, &dmk));
+	CHECK(drives_hdv(1, &k) && k.cylinders == 300 && k.heads == 6 && k.sectors == 32);
+	CHECK(drives_hdv(2, &k) && k.cylinders == 20 && k.heads == 2 && k.sectors == 32);
+	CHECK_EQ(drives_sectors(1), 300 * 6 * 32);
+	CHECK_EQ(drives_sectors(0), 0);
+	// The first and the last sector, where the file has them.
+	uint8_t buf[256], back[256];
+	const uint32_t last = 300 * 6 * 32 - 1;
+	fill(buf, sizeof buf, 1);
+	CHECK_EQ(drives_write_lba(1, 0, 1, buf), DRIVES_ST_OK);
+	fill(buf, sizeof buf, 2);
+	CHECK_EQ(drives_write_lba(1, last, 1, buf), DRIVES_ST_OK);
+	CHECK_EQ(drives_write_lba(1, last + 1, 1, buf), DRIVES_ST_SECTOR);
+	CHECK_EQ(drives_hdv_header(1, back), DRIVES_ST_OK);
+	CHECK(back[0] == 0x56 && back[1] == 0xcb && back[2] == 0x10 && back[27] == 1 && back[28] == 300 - 256 && back[29] == 192);
+	CHECK_EQ(drives_hdv_header(0, back), DRIVES_ST_NO_DISK);
+	CHECK(drives_flush());
+	FIL f;
+	UINT n;
+	CHECK_EQ(f_open(&f, "/TRS80/BIG.HDV", FA_READ), FR_OK);
+	CHECK_EQ(f_lseek(&f, 256 + last * 256), FR_OK);
+	CHECK_EQ(f_read(&f, back, sizeof back, &n), FR_OK);
+	CHECK(n == sizeof back && memcmp(back, buf, sizeof back) == 0);
+	f_close(&f);
+	fill(buf, sizeof buf, 1);
+	CHECK_EQ(drives_read_lba(1, 0, 1, back), DRIVES_ST_OK);
+	CHECK(memcmp(back, buf, sizeof back) == 0);
+	// The assignments, by their labels.
+	drives_save_config();
+	CHECK(drives_load_config());
+	CHECK(drives_name(1) && strcmp(drives_name(1), "BIG") == 0 && strcmp(drives_name(0), "FLOP") == 0);
+	// Write protection: the header's, its checksum kept right.
+	CHECK_EQ(drives_protect("BIG", true), DRIVES_OK);
+	CHECK_EQ(drives_format(1), H_BIG | DRIVES_PROTECTED);
+	CHECK(text_is(drives_format(1), "big hard disk, protected"));
+	CHECK(drives_read_only(1) && drives_kind(1) == 1);
+	CHECK_EQ(drives_write_lba(1, 0, 1, buf), DRIVES_ST_WRITE);
+	CHECK_EQ(drives_read_lba(1, 0, 1, back), DRIVES_ST_OK);
+	CHECK_EQ(drives_hdv_header(1, back), DRIVES_ST_OK);
+	uint8_t sum = 0;
+	for (unsigned i = 0; i < 32; ++i) {
+		sum = (uint8_t)(sum + (i == 3 ? 0 : back[i]));
+	}
+	CHECK_EQ(back[3], sum ^ 0x4c);
+	CHECK_EQ(drives_protect("BIG", false), DRIVES_OK);
+	CHECK_EQ(drives_write_lba(1, 0, 1, buf), DRIVES_ST_OK);
+	drives_unmount_all();
+}
+
+// Other emulators' files: as they make them, and those that are none.
+static void test_hdv_others(void) {
+	card();
+	drives_init(&hdvs);
+	CHECK(drives_make_dir());
+	uint8_t h[256] = {0x56, 0xcb, 0x10, 0, 1, 4};
+	h[28] = 202; // xtrs's mkdisk -h: only the header, no heads
+	h[29] = 0;   // 256 sectors a cylinder
+	CHECK(put_file("/TRS80/XTRS.HDV", h, sizeof h, 0));
+	CHECK_EQ(drives_image_format("XTRS"), H_ANY);
+	CHECK_EQ(drives_mount(1, "XTRS"), DRIVES_OK);
+	drives_hdv_t k;
+	CHECK(drives_hdv(1, &k) && k.cylinders == 202 && k.heads == 8 && k.sectors == 32);
+	CHECK_EQ(drives_sectors(1), 202 * 256); // grown to what it says
+	uint8_t buf[256];
+	fill(buf, sizeof buf, 7);
+	CHECK_EQ(drives_write_lba(1, 202 * 256 - 1, 1, buf), DRIVES_ST_OK);
+	drives_unmount(1);
+	FILINFO info;
+	CHECK_EQ(f_stat("/TRS80/XTRS.HDV", &info), FR_OK);
+	CHECK_EQ(info.fsize, 256 + 202 * 65536);
+	// FreHD's own: 840 cylinders, 6 heads, in the header. No room for it on
+	// this card: it stays as long as it was, and is there as far as it goes.
+	h[26] = 6;
+	h[27] = 3;
+	h[28] = 72;
+	h[29] = 192;
+	static uint8_t some[4 * 256];
+	memcpy(some, h, sizeof h);
+	CHECK(put_file("/TRS80/FREHD.HDV", some, sizeof some, 0));
+	CHECK_EQ(drives_create("FILLER", H_BIG, scratch, sizeof scratch, NULL, NULL), DRIVES_OK);
+	CHECK_EQ(drives_mount(2, "FREHD"), DRIVES_OK);
+	CHECK(drives_hdv(2, &k) && k.cylinders == 840 && k.heads == 6 && k.sectors == 32);
+	CHECK_EQ(drives_sectors(2), 3);
+	CHECK_EQ(drives_write_lba(2, 2, 1, buf), DRIVES_ST_OK);
+	CHECK_EQ(drives_write_lba(2, 3, 1, buf), DRIVES_ST_SECTOR);
+	drives_unmount(2);
+	CHECK_EQ(f_stat("/TRS80/FREHD.HDV", &info), FR_OK);
+	CHECK_EQ(info.fsize, sizeof some);
+	// None: another mark, another version, sectors that are no tracks.
+	static const struct {
+		uint8_t at, value;
+	} bad[] = {{0, 0}, {1, 0}, {2, 0x20}, {26, 9}, {26, 5}};
+	for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+		const uint8_t was = h[bad[i].at];
+		h[bad[i].at] = bad[i].value;
+		CHECK(put_file("/TRS80/BAD.HDV", h, sizeof h, 0));
+		CHECK_EQ(drives_image_format("BAD"), DRIVES_NONE);
+		CHECK_EQ(drives_mount(2, "BAD"), DRIVES_BAD_IMAGE);
+		h[bad[i].at] = was;
+	}
+	h[26] = 0;
+	h[29] = 33;
+	CHECK(put_file("/TRS80/BAD.HDV", h, sizeof h, 0));
+	CHECK_EQ(drives_mount(2, "BAD"), DRIVES_BAD_IMAGE);
+	CHECK(put_file("/TRS80/SHORT.HDV", h, 100, 0));
+	CHECK_EQ(drives_mount(2, "SHORT"), DRIVES_BAD_IMAGE);
+	drives_unmount_all();
+}
+
 int main(void) {
 	RUN(test_no_description);
 	RUN(test_trs80);
@@ -764,6 +916,8 @@ int main(void) {
 	RUN(test_dmk_headers);
 	RUN(test_dmk_protect);
 	RUN(test_dmk_converted);
+	RUN(test_hdv_made);
+	RUN(test_hdv_others);
 	drives_unmount_all();
 	diskio_ram_free();
 	return tests_done();

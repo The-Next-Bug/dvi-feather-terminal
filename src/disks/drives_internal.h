@@ -22,7 +22,10 @@ typedef struct {
 	FIL file; // unused for the RAM disk
 	DWORD map[DRIVE_MAP_WORDS]; // file.cltbl, where used
 	const drives_geometry_t *geometry; // of format; NULL for a DMK
-	drives_dmk_t dmk;       // a DMK's
+	union {
+		drives_dmk_t dmk; // a DMK's
+		drives_hdv_t hdv; // a hard disk's with a header
+	};
 	uint8_t *ram;           // the RAM disk's memory, NULL for a file
 	drives_format_t format; // DRIVES_NONE: not mounted
 	uint32_t sectors;       // a flat image's, in all

@@ -416,6 +416,22 @@ board's header): `BOARD_TRS80_RAM_KB`, 128 or 64, anything else an
 `#error` in board.h; 128 where a header says nothing. The hi-res board's
 32 KB would just fit, or not: another reason to leave it for last.
 
+## The hard disks (bd k3o.20)
+
+Storage is `src/disks`, as every machine's; FreHD (Frederic Vecoven,
+[FreHDv1](https://github.com/fvecoven/FreHDv1), GPL-3.0, looked at 7238011)
+is only what the machine's programs see of it, by ports C0-CF.
+
+- **Images** (k3o.20.1): `.HDV` files in `/TRS80`, as FreHD, xtrs and sdltrs
+  have them: 256 bytes of header (Matthew Reed's: xtrs's `reed.h`), then
+  sectors of 256 bytes. FreHD's additions to the header are read: cylinders
+  over 255 (byte 27) and the heads (byte 26). Else a track has 32 sectors.
+- Other emulators make an image short and let it grow as it is formatted.
+  Mounted files do not grow here (their clusters are mapped for quick
+  seeks), so it is made as long as its header says when it is mounted.
+- Four drives beside the floppies, labeled 4 to 7: the numbers they have in
+  LDOS and LS-DOS.
+
 ## Sound
 
 Port 90h, bit 0: `speaker_level` at `runner_time`. The Model III has no

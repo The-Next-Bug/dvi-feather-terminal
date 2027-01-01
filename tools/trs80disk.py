@@ -413,7 +413,22 @@ def convert(image, to, tracks=None):
     return made, disk.notes
 
 
+def describe_hdv(image):
+    """A hard disk with Matthew Reed's header, as FreHD, xtrs and the board take it."""
+    sectors = image[29] or 256
+    heads = image[26] or sectors // 32
+    cylinders = (image[27] & 3) << 8 | image[28] or 256
+    size = cylinders * sectors * 256
+    lines = ["HDV hard disk, %d cylinders, %d heads, %d sectors of 256 bytes a track%s" % (
+        cylinders, heads, sectors // heads if heads else 0, ", write protected" if image[7] & 0x80 else "")]
+    if len(image) - 256 < size:
+        lines.append("%d KB, of %d when all of it was written" % ((len(image) - 256) // 1024, size // 1024))
+    return lines
+
+
 def describe(image):
+    if len(image) >= 256 and image[:2] == b"\x56\xcb":
+        return describe_hdv(image)
     disk = read(image)
     sectors = disk.sectors()
     lines = ["%s, %d track%s, %d side%s%s%s" % (
