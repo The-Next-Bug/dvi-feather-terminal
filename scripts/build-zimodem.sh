@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the WiFi modem's firmware (bd xir.17.9): our Zimodem fork in
-# lib/zimodem (branch dvi-feather-terminal-main), with its own scripts/build.sh and the
+# lib/zimodem (branch frankless-build), with its own scripts/build.sh and the
 # toolchain scripts/setup-toolchain.sh installs as its "zimodem" component
 # (arduino-cli and the ESP8266 Arduino core, into TOOLCHAIN_DIR/arduino15).
 #

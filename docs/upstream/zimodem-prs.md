@@ -8,9 +8,9 @@ pasted as the PR's description. Nothing has been filed upstream.
 ## For us (not part of the PRs)
 
 - **Base:** upstream `master` at `a534e51` (SVN r25618), tagged `upstream-svn-r25618` on the
-  fork. Our working firmware is `dvi-feather-terminal-main` (until 2026-12-31
-  `frankless-build`), what dvi-feather-terminal's `lib/zimodem` points at; it was at `e3932d0`,
-  tagged `frankless-2026-11-19`, when these were made, and is unchanged by them.
+  fork. Our working firmware is `frankless-build`, what dvi-feather-terminal's
+  `lib/zimodem` points at; it was at `e3932d0`, tagged `frankless-2026-11-19`, when these were
+  made, and is unchanged by them.
 - **Branches** (each one commit on `upstream-svn-r25618`):
 
   | Branch | Commit | From our fork |
@@ -26,14 +26,14 @@ pasted as the PR's description. Nothing has been filed upstream.
   own (41 in the files touched, before and after). PRs can be filed, and taken, in any order.
 - **Line endings:** upstream's `zimodem.ino` and `zcommand.ino` (and `README`) are CRLF, the
   other sources LF (with one CRLF line each, kept). The branches keep that, so each diff is only
-  its change. (Our `dvi-feather-terminal-main` turned `zimodem.ino` into LF: its diff against upstream
+  its change. (Our `frankless-build` turned `zimodem.ino` into LF: its diff against upstream
   shows the whole file. Worth undoing there some time.)
-- **Tested on hardware** (an ESP-12F on the Frankless, through `dvi-feather-terminal-main`):
+- **Tested on hardware** (an ESP-12F on the Frankless, through `frankless-build`):
   `upstream-telnet-sb` (the same code since 2026-11-17); `upstream-hw-flow`'s flow control and
   the 127-byte fill (since 2026-11-17/18, but with the build's fixed pins, not set by
   `ATS49`/`ATS51` on a stock build); `upstream-update-fixes`' wait for the body (with our update
   site; the overflow fixes are new). `upstream-wifi-options` is new code: the behavior it makes
-  optional is what `dvi-feather-terminal-main` runs, but the S registers themselves are untested, and its
+  optional is what `frankless-build` runs, but the S registers themselves are untested, and its
   ESP32 line (`WiFi.setSleep`) has not been compiled (no ESP32 toolchain here).
 - **Before filing:** a stock build of each branch on the module would close those gaps (our
   start-up would need `ATS49=13`/`ATS51=15` and RTS/CTS for `upstream-hw-flow`).
@@ -42,7 +42,7 @@ pasted as the PR's description. Nothing has been filed upstream.
   A PR is best read as a well-described patch. Issue #187 ("Downstream slows drastically when a key is pressed",
   2026-11-15) may be the software flow control that `upstream-hw-flow` replaces: worth reading
   before filing that one.
-- **Afterwards:** whatever upstream takes, `dvi-feather-terminal-main` is rebased onto; with all four, it
+- **Afterwards:** whatever upstream takes, `frankless-build` is rebased onto; with all four, it
   would keep only the Frankless defaults, and a stock build plus our start-up's settings could
   replace it.
 

@@ -4,7 +4,7 @@ A board wired for one (the [Frankless](../start/boards.md#frankless-frankless))
 can have an ESP8266 module running
 [Zimodem](https://github.com/bozimmerman/Zimodem) on its serial port and
 switch the port between a plain serial line and that modem (we build
-[our fork](https://github.com/arlaneenalra/Zimodem/tree/dvi-feather-terminal-main) of it, with hardware flow control for this wiring). In WiFi modem
+[our fork](https://github.com/arlaneenalra/Zimodem/tree/frankless-build) of it, with hardware flow control for this wiring). In WiFi modem
 mode the terminal resets the module at every start, finds it, sets it up
 and gives it the WiFi network from its own settings, so the module never
 needs setting up by hand, and a reflashed or replaced one joins by itself.
