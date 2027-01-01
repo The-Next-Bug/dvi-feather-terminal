@@ -50,6 +50,14 @@ Moved from `CLAUDE.md`, which says when to read this.
   it, on `drives_dmk_*` (src/disks); LS-DOS writes port F4h for every byte of
   a transfer: keep that cheap too. No test uses free running for now: it is
   known not to work correctly (user, 2026-12-14; bd k3o.24).
+- **TRS-80 hard disks** (bd k3o.20; the findings are in `docs/ideas/trs80.md`):
+  `trs80_hard.c` is the WD1010 on `.HDV` images, `trs80_frehd.c` FreHD's
+  commands (GPL-3: a reference for behavior only, never its code),
+  `trs80_format.c` the directory a new image has, `dos/hddrv.asm` the driver.
+  With drive 0 empty the floppy controller shows the ROM a one-sector disk
+  (`boot_track`), which starts `dos/hdboot.asm`. One image is one drive, 13 MB
+  at most: no partitions (user, 2027-01-01). Tests: `harness_trs80_hard-*` and
+  `boot-*`; the harness's `disk 4 NAME blank` is an image without a format.
 - **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
   8's format numbers), with its drives as slots: label (the key in

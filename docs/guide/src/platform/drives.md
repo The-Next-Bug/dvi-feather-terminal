@@ -45,7 +45,7 @@ drive it is in.
   drive is taken out first; drive sets naming it leave it out from then on.
   Deleting a disk the system is using is like pulling out a floppy: the
   system reports errors on that drive until another disk is put in.
-- **Write protection**: as the notch of a real floppy (the TRS-80's DMK
+- **Write protection**: as the notch of a real floppy (the TRS-80's
   images only).
 - **Blank disk's format** and **New blank disk**: type a name, Return. A
   large one takes a while; it shows how far it is.
