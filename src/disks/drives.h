@@ -236,6 +236,11 @@ typedef void (*drives_progress_t)(void *ctx, uint32_t done, uint32_t total);
 drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf, size_t buf_size,
 	drives_progress_t progress, void *ctx);
 
+// A new hard disk image with a header, the largest in the table, without the
+// time drives_create takes: mounting it gives it its length, and what is in it
+// is whatever the card has there. buf is scratch.
+drives_result_t drives_create_hdv(const char *name, uint8_t buf[DRIVES_HDV_HEADER]);
+
 // The format of image name on the card (by its size or header), DRIVES_NONE
 // if it is not there or not an image. A DMK whose file ends before its last
 // track, as other emulators make them, is none: mounted files do not grow.

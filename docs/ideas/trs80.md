@@ -438,6 +438,16 @@ is only what the machine's programs see of it, by ports C0-CF.
   refused here, as by xtrs. FreHD's other sector sizes (128, 512, 1024, for
   CP/M) are not there. Every command is done within its OUT, so the busy bit is
   never seen. Without a hard disk the ports read FF, as before.
+- **FreHD's commands** (k3o.20.4, `trs80_frehd.c`, ports C2-C5), for its
+  programs (VHDUTL, IMPORT2, EXPORT2). Files are `/XFER`'s, by the code that
+  CP/M's XLS and XPIP use (`src/disks/xferfile.c`); "1:" before a name is the
+  USB stick's. The rest of the card is out of reach. A listing of the root,
+  which VHDUTL shows, has the images in `/TRS80` and then `/XFER`'s files.
+  Mounting is `drives_mount`; a new image (VHDUTL's CREATE) is the largest in
+  the machine's table, its sectors whatever was on the card. What is mounted
+  so is not saved: set-up does that. Setting the time is taken and ignored,
+  and its disk images in files (command 0D) are refused. The status register
+  answers after the first such command without a hard disk too.
 
 ## Sound
 

@@ -492,9 +492,9 @@ bool drives_mount_defaults(void) {
 	return empty;
 }
 
-drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf, size_t buf_size,
-	drives_progress_t progress, void *ctx) {
-	char upper[DRIVES_NAME_MAX + 1], path[DRIVES_PATH_MAX];
+// The new file of an image name of format f, open in work.
+static drives_result_t new_file(const char *name, drives_format_t f, char path[DRIVES_PATH_MAX]) {
+	char upper[DRIVES_NAME_MAX + 1];
 	const drives_geometry_t *g = drives_geometry(f);
 	if (!g || g->any_size || g->read_only || !drives_normalize(name, upper)) {
 		return DRIVES_NOT_FOUND;
@@ -512,7 +512,7 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	}
 	for (unsigned i = 0; g->kind && drives_more_ext(i); ++i) {
 		if (config->more[i].kind == g->kind) {
-			snprintf(path, sizeof path, "%s/%.8s.%s", config->dir, upper, drives_more_ext(i));
+			snprintf(path, DRIVES_PATH_MAX, "%s/%.8s.%s", config->dir, upper, drives_more_ext(i));
 			break;
 		}
 	}
@@ -520,8 +520,39 @@ drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf,
 	if (r == FR_EXIST) {
 		return DRIVES_EXISTS;
 	}
-	if (r != FR_OK) {
+	return r == FR_OK ? DRIVES_OK : DRIVES_IO_ERROR;
+}
+
+drives_result_t drives_create_hdv(const char *name, uint8_t buf[DRIVES_HDV_HEADER]) {
+	drives_format_t largest = DRIVES_NONE;
+	for (drives_format_t f = 1; f <= config->formats; ++f) {
+		const drives_geometry_t *g = drives_geometry(f);
+		if (g->hdv && !g->any_size && (!largest || g->size > drives_geometry(largest)->size)) {
+			largest = f;
+		}
+	}
+	char path[DRIVES_PATH_MAX];
+	const drives_result_t made = new_file(name, largest, path);
+	if (made != DRIVES_OK) {
+		return made;
+	}
+	UINT written;
+	hdv_header(buf, drives_geometry(largest));
+	const bool ok = f_write(&work, buf, DRIVES_HDV_HEADER, &written) == FR_OK && written == DRIVES_HDV_HEADER;
+	if (f_close(&work) != FR_OK || !ok) {
+		f_unlink(path);
 		return DRIVES_IO_ERROR;
+	}
+	return DRIVES_OK;
+}
+
+drives_result_t drives_create(const char *name, drives_format_t f, uint8_t *buf, size_t buf_size,
+	drives_progress_t progress, void *ctx) {
+	char path[DRIVES_PATH_MAX];
+	const drives_geometry_t *g = drives_geometry(f);
+	const drives_result_t made = new_file(name, f, path);
+	if (made != DRIVES_OK) {
+		return made;
 	}
 	const bool dmk = config->dmk && !g->kind;
 	bool ok = true;

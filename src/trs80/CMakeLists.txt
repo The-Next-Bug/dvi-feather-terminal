@@ -1,6 +1,7 @@
 # The TRS-80 Model 4 (bd k3o; docs/ideas/trs80.md): trs80.c, the machine
 # around z80pack's Z80 core (lib/z80pack, vendored, MIT), trs80_memory.c, its
-# memory, wd1793.c, the disk controller, and trs80_hard.c, the hard disks', on src/disks' drives,
+# memory, wd1793.c, the disk controller, and trs80_hard.c, the hard disks',
+# on src/disks' drives, trs80_frehd.c, FreHD's commands for images and files,
 # trs80_keyboard.c, trs80_uart.c, the RS-232 port, and trs80_picture.c, its screen, with the character generator
 # font_gen.py makes. Portable, host-tested (test/test_trs80.c).
 
@@ -75,7 +76,7 @@ add_custom_target(trs80_romset DEPENDS
   ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM
   ${TRS80_ROMS_OUT}/XROM.ROM ${TRS80_ROMS_OUT}/XDROMDIAG.ROM)
 
-add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c trs80_hard.c ${TRS80_FONT})
+add_library(dvt_trs80 STATIC trs80.c trs80_memory.c trs80_keyboard.c trs80_picture.c trs80_uart.c wd1793.c trs80_hard.c trs80_frehd.c ${TRS80_FONT})
 target_include_directories(dvt_trs80 PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 # dvt_disks last: it brings dvt_machine, whose CPU must not be taken.
 target_link_libraries(dvt_trs80 PUBLIC dvt_gfx dvt_input dvt_runner PRIVATE dvt_clock dvt_sound dvt_common dvt_screen dvt_trs80_z80pack dvt_disks)

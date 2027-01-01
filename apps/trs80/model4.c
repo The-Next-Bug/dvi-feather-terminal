@@ -9,6 +9,7 @@
 #include "trs80.h"
 #include "trs80_disks.h"
 #include "trs80_picture.h"
+#include "xferfile.h"
 
 static uint8_t rom[TRS80_ROM_SIZE];
 
@@ -192,6 +193,7 @@ void model4_mode_text(char *text, size_t n) {
 }
 
 const shell_machine_t model4_machine = {
+	.closing = xfer_reset, // FreHD's commands' file
 	.disks = {
 		.builtin = is_builtin,
 		.install = install,
