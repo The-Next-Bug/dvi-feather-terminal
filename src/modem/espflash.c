@@ -145,6 +145,8 @@ static void fail_number(espflash_t *f, const char *format, uint32_t value) {
 static void reset_into_loader(espflash_t *f, uint32_t now) {
 	f->state = ESPFLASH_CONNECTING;
 	f->chip = ESPFLASH_CHIP_UNKNOWN;
+	f->refusal = 0;
+	f->locked = false;
 	f->tries = 0;
 	f->waiting = 0;
 	f->rx_in = false;
@@ -158,6 +160,7 @@ void espflash_start(espflash_t *f, uint32_t total, uint32_t flash_size, uint32_t
 	f->attempt = 0;
 	f->problem = NULL;
 	f->written = 0;
+	f->no_read_back = false;
 	f->total = total;
 	f->fill = 0;
 	f->block_ready = false;
@@ -342,12 +345,75 @@ static bool md5_matches(espflash_t *f, const uint8_t *answer, unsigned len) {
 	return true;
 }
 
+// The chip by its id: a newer revision, or a loader that refuses READ_REG (the
+// ESP8266's ROM has no such command, nor the original ESP32's).
+static void ask_chip_id(espflash_t *f, uint32_t now) {
+	to_step(f, ST_SECINFO, now);
+	command(f, CMD_GET_SECURITY_INFO, NULL, 0, NULL, 0, ESPFLASH_REPLY_MS, now);
+}
+
+#define ERROR_INVALID 0x05 // the ROM's: a command it does not know, or has locked
+#define SECURE_BOOT 0x01   // GET_SECURITY_INFO's flags
+#define SECURE_DOWNLOAD 0x04
+
+// Status bytes that say no, and the ROM's error code (5: a command it does not
+// know or have, 6: it failed, 7: a bad checksum). Before the chip is known
+// nothing is erased, and the line may have garbled the command: from the reset
+// again, ESPFLASH_ATTEMPTS times.
+static void refused(espflash_t *f, uint8_t error, uint32_t now) {
+	switch (f->step) {
+	case ST_DETECT:
+		f->refusal = error ? error : 0xff;
+		ask_chip_id(f, now);
+		break;
+	case ST_SECINFO:
+		if (!f->refusal) {
+			fail_number(f, "not a chip we know (its magic number 0x%08lx)", f->magic);
+		} else if (++f->attempt < ESPFLASH_ATTEMPTS) {
+			reset_into_loader(f, now);
+		} else {
+			fail_number(f, "the loader refused to name its chip: error 0x%02lx", f->refusal);
+		}
+		break;
+	case ST_SYNC:
+		if (++f->attempt < ESPFLASH_ATTEMPTS) {
+			reset_into_loader(f, now);
+		} else {
+			fail_number(f, "the loader refused SYNC: error 0x%02lx", error);
+		}
+		break;
+	case ST_ATTACH:
+	case ST_PARAMS:
+		fail_number(f, "the loader could not attach the flash: error 0x%02lx", error);
+		break;
+	case ST_BAUD:
+		fail_number(f, "the loader refused the faster rate: error 0x%02lx", error);
+		break;
+	case ST_BEGIN:
+		fail_number(f, "the loader refused to erase: error 0x%02lx", error);
+		break;
+	case ST_WRITE:
+		fail_number(f, "the loader refused a block (its checksum?): error 0x%02lx", error);
+		break;
+	default: // ST_MD5
+		if (f->locked && error == ERROR_INVALID) { // it has no such command: written all the same
+			f->no_read_back = true;
+			ready(f, now);
+			break;
+		}
+		fail_number(f, "the loader could not read the flash back: error 0x%02lx", error);
+		break;
+	}
+}
+
 // A whole reply from the ROM: direction 1, the command, the data's size,
 // a value (READ_REG's), the data, which ends in the status bytes: the
 // status and the error code, then (ESP32 ROMs) two reserved. Before the
 // chip is known the replies are status only, so their size tells.
 static void reply(espflash_t *f, uint32_t now) {
-	if (f->rx_over || f->rx_len < 10 || f->rx[0] != 1 || f->rx[1] != f->waiting) {
+	// Nothing awaited is no command 0: the ROM answers a frame it could not
+	// make out (one begun before it had our rate) with an error for that (bd fus).
+	if (f->rx_over || f->rx_len < 10 || f->rx[0] != 1 || !f->waiting || f->rx[1] != f->waiting) {
 		return; // noise, another SYNC reply, or not ours
 	}
 	unsigned size = f->rx[2] | (unsigned)f->rx[3] << 8;
@@ -361,14 +427,7 @@ static void reply(espflash_t *f, uint32_t now) {
 	uint8_t status = data[len];
 	f->waiting = 0;
 	if (status) {
-		if (f->step == ST_SECINFO) {
-			fail_number(f, "not a chip we know (its magic number 0x%08lx)", f->magic);
-		} else {
-			fail(f, f->step == ST_BEGIN ? "the loader refused to erase" :
-				f->step == ST_WRITE ? "the loader refused a block (its checksum?)" :
-				f->step == ST_ATTACH || f->step == ST_PARAMS ? "the loader could not attach the flash" :
-				f->step == ST_BAUD ? "the loader refused the faster rate" : "the loader refused a command");
-		}
+		refused(f, data[len + 1], now);
 		return;
 	}
 	switch (f->step) {
@@ -383,15 +442,18 @@ static void reply(espflash_t *f, uint32_t now) {
 		} else if (espflash_c3_magic(value)) {
 			c3_attach(f, now);
 		} else {
-			// A newer revision: the chip id (the ESP8266's ROM has no
-			// such command, nor the original ESP32's).
-			to_step(f, ST_SECINFO, now);
-			command(f, CMD_GET_SECURITY_INFO, NULL, 0, NULL, 0, ESPFLASH_REPLY_MS, now);
+			ask_chip_id(f, now);
 		}
 		break;
 	case ST_SECINFO:
 		// flags u32, crypt count u8, key purposes [7], chip id u32, api u32
+		if (len >= 16 && get32(data + 12) == ESPFLASH_ESP32C3_CHIP_ID &&
+			(get32(data) & SECURE_BOOT || __builtin_popcount(data[4]) & 1)) {
+			fail(f, "the chip is locked to its maker's firmware");
+			return;
+		}
 		if (len >= 16 && get32(data + 12) == ESPFLASH_ESP32C3_CHIP_ID) {
+			f->locked = get32(data) & SECURE_DOWNLOAD;
 			c3_attach(f, now);
 		} else if (len >= 16) {
 			fail_number(f, "not a chip we know (chip id %lu)", get32(data + 12));
@@ -514,6 +576,10 @@ void espflash_poll(espflash_t *f, uint32_t now_ms) {
 	case ST_WRITE:
 	case ST_MD5:
 		if (f->waiting && elapsed >= f->timeout) {
+			if ((f->step == ST_DETECT || f->step == ST_SECINFO) && ++f->attempt < ESPFLASH_ATTEMPTS) {
+				reset_into_loader(f, now_ms); // nothing is erased yet
+				break;
+			}
 			fail(f, f->step == ST_DETECT ? "no answer to READ_REG" :
 				f->step == ST_SECINFO ? "no answer to GET_SECURITY_INFO" :
 				f->step == ST_ATTACH || f->step == ST_PARAMS ? "no answer attaching the flash" :

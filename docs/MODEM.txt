@@ -32,7 +32,10 @@ The ESP-12F (esp12f/)
 The board flashes it itself: copy ZIMODEM.ZMI to the root of the SD
 card or a USB stick, then in set-up (F12) on the Line tab open WiFi
 network and choose Update its firmware; it checks the file and asks before
-it writes (the guide's "Updating the module's firmware").
+it writes (the guide's "Updating the module's firmware"). A new module, without
+Zimodem: the board first looks for a modem at every rate, twice, for about 80
+seconds, and takes the update only after that. Wait until the page's Modem row says
+"no answer".
 
 By hand, with esptool (pip install esptool) and a USB-serial adapter on
 the module's TXD/RXD/GND:

@@ -95,7 +95,7 @@ sub-page shows it not started, and its actions say so.
 | Join the network | gives the module the network above now. A static one is checked first: the mask, the address on its subnet, the gateway beside it, a DNS server |
 | Reset the modem | resets the module and sets it up again; the line is the modem's meanwhile |
 | Modem defaults | the module's factory settings, then ours and the network above (asked first) |
-| Update its firmware | looks for `ZIMODEM.ZMI` at the root of the SD card, then a USB stick, checks all of it (for the module fitted), says what it is and asks, then writes it, with a progress bar; the module starts again and its version is compared with the file's. Do not power off meanwhile |
+| Update its firmware | looks for `ZIMODEM.ZMI` at the root of the SD card, then a USB stick, checks all of it (for the module fitted), says what it is and asks, then writes it, with a progress bar; the module starts again and its version is compared with the file's. Do not power off meanwhile. A module without Zimodem: [wait for `no answer`](../terminal/wifi-modem.md#updating-the-modules-firmware) first, about 80 seconds |
 | Modem, Joined, Its address, Firmware, Module | the module's state, as it changes: what it is doing, the network it is on and its address (static or DHCP), Zimodem's version, the module fitted |
 | Problem | its start-up's last problem, when there is one |
 

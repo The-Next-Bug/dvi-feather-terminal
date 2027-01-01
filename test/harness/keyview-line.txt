@@ -135,7 +135,7 @@ expect "USB stick: Zimodem 4.1.0 for xhc3f. Write it into the module? Y / N"
 type "y"
 run 20
 expect "Writing it: do not power off."
-expect "Modem                    writing its firmware"
+expect "Modem                    firmware: writing"
 run 1000
 expect "[##########.............................."
 shot line-modem-update

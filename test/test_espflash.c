@@ -35,6 +35,12 @@ typedef struct {
 	uint32_t magic;     // READ_REG's answer
 	int refuse_block;   // FLASH_DATA seq it refuses (-1: none)
 	int lose_block;     // ... it does not answer (-1: none)
+	bool stray;           // after each SYNC's answers, an error for no command
+	unsigned refuse_sync; // SYNCs it refuses first
+	unsigned refuse_reg;  // READ_REGs it refuses first
+	uint8_t refuse_md5;   // with this error
+	uint32_t sec_flags;   // GET_SECURITY_INFO's
+	uint8_t crypt_count;
 	bool boot_text;     // noise after each reset, as the ROM's 74880 text looks at 115200
 	// The ESP32-C3's ROM.
 	bool c3;
@@ -141,11 +147,24 @@ static void rom_command(const uint8_t *f, size_t len) {
 	switch (cmd) {
 	case 0x08: // SYNC: answered several times
 		++rom.syncs;
+		if (rom.refuse_sync) {
+			--rom.refuse_sync;
+			respond(cmd, 0, 1, 0x07);
+			break;
+		}
 		for (int i = 0; i < 8; ++i) {
 			respond(cmd, 0x20120707, 0, 0);
 		}
+		if (rom.stray) { // a frame begun before it had our rate
+			respond(0, 0, 1, 0x05);
+		}
 		break;
 	case 0x0a: // READ_REG
+		if (rom.refuse_reg) {
+			--rom.refuse_reg;
+			respond(cmd, 0, 1, 0x05);
+			break;
+		}
 		respond(cmd, get32(data) == ESPFLASH_ESP8266_MAGIC_REG ? rom.magic : 0, 0, 0);
 		break;
 	case 0x14: { // GET_SECURITY_INFO
@@ -154,6 +173,8 @@ static void rom_command(const uint8_t *f, size_t len) {
 			break;
 		}
 		uint8_t info[20] = {0};
+		put32(info, rom.sec_flags);
+		info[4] = rom.crypt_count;
 		put32(info + 12, rom.chip_id);
 		respond_data(cmd, 0, info, sizeof info, 0, 0);
 		break;
@@ -184,6 +205,10 @@ static void rom_command(const uint8_t *f, size_t len) {
 		break;
 	case 0x13: { // SPI_FLASH_MD5: 32 hex digits
 		uint32_t at = get32(data), n = get32(data + 4);
+		if (rom.refuse_md5) {
+			respond(cmd, 0, 1, rom.refuse_md5);
+			break;
+		}
 		if (!rom.c3 || size != 16 || at + n > FLASH_SIZE) {
 			respond(cmd, 0, 1, 0x05);
 			break;
@@ -652,6 +677,86 @@ static void test_c3_new_revision(void) {
 	CHECK_EQ(rom.begins, 0);
 }
 
+// Refused before the chip is known: its id, else from the reset again; with the
+// loader's error code when that does not help. Nothing is erased meanwhile.
+static void test_refused_early(void) {
+	make_c3_data();
+	build_c3();
+	rom_init_c3();
+	rom.refuse_reg = 1; // its id says what it is
+	CHECK_EQ(run(), ESPFLASH_DONE);
+	CHECK_EQ(fl.chip, ESPFLASH_CHIP_ESP32C3);
+	rom_init_c3();
+	rom.refuse_sync = 1;
+	CHECK_EQ(run(), ESPFLASH_DONE);
+	rom_init_c3();
+	rom.refuse_md5 = 0x06; // it has the command, and failed
+	CHECK_EQ(run(), ESPFLASH_FAILED);
+	CHECK(strstr(fl.problem, "could not read the flash back: error 0x06") != NULL);
+	// The ESP8266 has no id to ask for
+	make_data();
+	part_t parts[] = {{0, image, sizeof image}};
+	build(parts, 1);
+	rom_init();
+	rom.refuse_reg = 1;
+	CHECK_EQ(run(), ESPFLASH_DONE);
+	CHECK_EQ(fl.chip, ESPFLASH_CHIP_ESP8266);
+	rom_init();
+	rom.refuse_reg = 100;
+	CHECK_EQ(run(), ESPFLASH_FAILED);
+	CHECK(strstr(fl.problem, "refused to name its chip: error 0x05") != NULL);
+	CHECK_EQ(rom.begins, 0);
+	rom_init();
+	rom.refuse_sync = 100;
+	CHECK_EQ(run(), ESPFLASH_FAILED);
+	CHECK(strstr(fl.problem, "refused SYNC: error 0x07") != NULL);
+}
+
+// An error that answers none of our commands is not a refusal (bd fus).
+static void test_stray_error(void) {
+	make_c3_data();
+	build_c3();
+	rom_init_c3();
+	rom.stray = true;
+	file_chip = ESPFLASH_CHIP_ESP32C3;
+	CHECK_EQ(run(), ESPFLASH_DONE);
+	file_chip = ESPFLASH_CHIP_UNKNOWN;
+	CHECK_EQ(fl.chip, ESPFLASH_CHIP_ESP32C3);
+	CHECK(memcmp(rom.flash + 0x10000, app, sizeof app) == 0);
+}
+
+// A locked loader (secure download mode): no READ_REG, no MD5; written without
+// the read-back. Not with encryption or secure boot: refused, nothing erased.
+static void test_c3_locked(void) {
+	make_c3_data();
+	build_c3();
+	rom_init_c3();
+	rom.refuse_reg = 100;
+	rom.refuse_md5 = 0x05;
+	rom.sec_flags = 0x04;
+	CHECK_EQ(run(), ESPFLASH_DONE);
+	CHECK(fl.no_read_back);
+	CHECK_EQ(rom.begins, 4);
+	CHECK(memcmp(rom.flash, image, sizeof image) == 0);
+	CHECK(memcmp(rom.flash + 0x10000, app, sizeof app) == 0);
+	rom_init_c3();
+	rom.refuse_md5 = 0x05; // that alone: no lock, so the line garbled it
+	CHECK_EQ(run(), ESPFLASH_FAILED);
+	CHECK(strstr(fl.problem, "could not read the flash back: error 0x05") != NULL);
+	rom_init_c3();
+	CHECK_EQ(run(), ESPFLASH_DONE);
+	CHECK(!fl.no_read_back); // the next one is checked again
+	for (int i = 0; i < 2; ++i) {
+		rom_init_c3();
+		rom.refuse_reg = 100;
+		rom.sec_flags = i ? 0x04 : 0x05;
+		rom.crypt_count = i ? 0x01 : 0;
+		CHECK_EQ(run(), ESPFLASH_FAILED);
+		CHECK(strstr(fl.problem, "locked to its maker's firmware") != NULL);
+		CHECK_EQ(rom.begins, 0);
+	}
+}
+
 static void test_file_for_other_chip(void) {
 	// The C3's file on an ESP-12F: refused in the loader, nothing erased.
 	make_c3_data();
@@ -720,6 +825,9 @@ int main(void) {
 	RUN(test_c3_read_back);
 	RUN(test_c3_refused_block);
 	RUN(test_c3_new_revision);
+	RUN(test_refused_early);
+	RUN(test_stray_error);
+	RUN(test_c3_locked);
 	RUN(test_file_for_other_chip);
 	free(rom.flash);
 	return tests_done();

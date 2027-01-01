@@ -430,7 +430,7 @@ static void fake_modem_state(bios_modem_t *m) {
 	*m = (bios_modem_t){
 		.started = true,
 		.busy = busy,
-		.state = total ? "writing its firmware" : busy ? fake_modem.step : "ready",
+		.state = total ? "firmware: writing" : busy ? fake_modem.step : "ready",
 		.joined = !busy && fake_modem.ssid[0],
 		.ssid = fake_modem.ssid,
 		.ip = fake_modem.ip,
