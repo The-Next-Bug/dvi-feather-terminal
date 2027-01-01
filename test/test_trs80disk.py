@@ -12,6 +12,7 @@ import unittest
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "trs80disk.py")
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(TOOL))
+import lsdos  # noqa: E402
 import trs80basic as b  # noqa: E402
 import trs80disk as t  # noqa: E402
 
@@ -267,6 +268,29 @@ class Ldos(unittest.TestCase):
                 t.with_auto(image, "x" * 32)
         with self.assertRaisesRegex(t.DiskError, "neither"):
             t.with_auto(t.blank_dmk(40, 1), "dir")
+
+    def test_add(self):
+        misosys = os.path.join(os.path.dirname(TOOL), "..", "lib", "misosys")
+        data = bytes(i * 11 & 0xff for i in range(5 * 256 + 9))
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "x")
+            with open(path, "wb") as f:
+                f.write(data)
+            for system in ("ldos-531.dsk", "lsdos-631.dsk"):
+                with open(os.path.join(misosys, system), "rb") as f:
+                    image = f.read()
+                made = t.with_file(image, "NEW/DAT=%s@01/02/2027" % path)
+                self.assertEqual(bytes(lsdos.Files(made).get("NEW/DAT"))[:len(data)], data)
+                # Nothing else on it has changed
+                before, after = lsdos.Files(t.convert(image, "dmk")[0]), lsdos.Files(made)
+                for name in ("FORMAT/CMD", "BACKUP/CMD", "SYS0/SYS"):
+                    self.assertEqual(before.get(name), after.get(name))
+                with self.assertRaisesRegex(t.DiskError, "already"):
+                    t.with_file(made, "NEW/DAT=%s@01/02/2027" % path)
+                with self.assertRaisesRegex(t.DiskError, "a file to add is"):
+                    t.with_file(image, "NEW/DAT=" + path)
+            with self.assertRaisesRegex(t.DiskError, "neither"):
+                t.with_file(t.blank_dmk(40, 1), "NEW/DAT=%s@01/02/2027" % path)
 
     def test_hashes(self):
         self.assertEqual(t.ldos_name_hash(b"BOOT    SYS"), 0xa2)

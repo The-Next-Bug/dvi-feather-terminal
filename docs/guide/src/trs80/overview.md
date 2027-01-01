@@ -54,7 +54,7 @@ shares with the other machines), `src/disks/` (the disk images).
 
 - cassettes: nothing to load from or save to (the sound of the cassette output
   is there, above);
-- hard disks;
+- starting from a hard disk (they [work as drives 4 to 7](disks.md#hard-disks));
 - the high-resolution graphics board;
 - the Model 4P's boot ROM.
 

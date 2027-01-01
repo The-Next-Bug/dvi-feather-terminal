@@ -583,9 +583,11 @@ class LdosDisk:
         self.hit[at] = ldos_name_hash(name11)
         self.entries[at] = bytes(e)
 
+    first_slot = 2
+
     def slot(self):
         """A free directory entry: where LDOS looks first, then in order."""
-        for at in (LDOS_FIRST_SLOT,) + tuple(range(2, 256)):
+        for at in (LDOS_FIRST_SLOT,) + tuple(range(self.first_slot, 256)):
             if (at & 0x1f) < self.dir_sectors and not self.hit[at]:
                 return at
         raise DiskError("the directory is full")
@@ -639,6 +641,65 @@ class LdosDisk:
                     d.tracks[c][side].append(Sector(c, side, number, 256, True,
                                                     0xf8 if c == self.dir_cyl else 0xfb, False, data))
         return d
+
+
+class LdosSystemDisk(LdosDisk):
+    """An LDOS or LS-DOS disk there is, to add files to."""
+
+    first_slot = 0x40  # those before are the system files'
+
+    def __init__(self, image):
+        self.image = read(image)
+        self.tracks = 1 + max((s.track for s in self.image.sectors()), default=0)
+        self.sides = 1 + max((s.side for s in self.image.sectors()), default=0)
+        self.spc = LDOS_SECTORS * self.sides
+        self.gpc = self.spc // LDOS_GRANULE
+        self.sectors = {(s.track, s.side * LDOS_SECTORS + s.number): s.data for s in self.image.sectors()}
+        try:
+            self.dir_cyl = self.sectors[0, 0][2]
+            self.table = self.sectors[self.dir_cyl, 0]
+            self.hit = bytearray(self.sectors[self.dir_cyl, 1])
+        except KeyError:
+            raise DiskError("neither an LDOS nor an LS-DOS disk")
+        self.dir_sectors = min(self.spc - 2, 32)
+        self.used = [[bool(self.table[c] >> g & 1) for g in range(self.gpc)] for c in range(self.tracks)]
+        self.entries = {row * 32 + n: self.sectors[self.dir_cyl, 2 + n][row * 32 : row * 32 + 32]
+                        for n in range(self.dir_sectors) for row in range(8)}
+
+    def add(self, name, data, date):
+        name11 = ldos_name(name)
+        if any(self.hit[at] and e[5:16] == name11 for at, e in self.entries.items()):
+            raise DiskError("the disk has %s already" % name)
+        # A deleted file's entry keeps its name: no hindrance.
+        kept, self.entries = self.entries, {}
+        super().add(name, data, date)
+        self.entries = {**kept, **self.entries}
+
+    def disk(self):
+        table = bytearray(self.table)
+        for c, used in enumerate(self.used):
+            table[c] |= sum(1 << g for g, u in enumerate(used) if u)
+        self.sectors[self.dir_cyl, 0] = bytes(table)
+        self.sectors[self.dir_cyl, 1] = bytes(self.hit)
+        for n in range(self.dir_sectors):
+            self.sectors[self.dir_cyl, 2 + n] = b"".join(self.entries[row * 32 + n] for row in range(8))
+        for track in self.image.tracks:
+            for side in track:
+                side[:] = [s._replace(data=self.sectors[s.track, s.side * LDOS_SECTORS + s.number]) for s in side]
+        return self.image
+
+
+def with_file(image, spec):
+    """image, an LDOS or LS-DOS disk, with a file added, as a DMK: spec is
+    NAME/EXT=FILE@MM/DD/YYYY."""
+    m = re.fullmatch(r"([^=]+)=(.+)@(\d\d)/(\d\d)/(\d{4})", spec)
+    if not m:
+        raise DiskError("%s: a file to add is NAME/EXT=FILE@MM/DD/YYYY" % spec)
+    with open(m[2], "rb") as f:
+        data = f.read()
+    disk = LdosSystemDisk(image)
+    disk.add(m[1], data, (int(m[5]), int(m[3]), int(m[4])))
+    return write_dmk(disk.disk())
 
 
 def ldos_files(spec, default_date, fixes):
@@ -792,6 +853,7 @@ def main():
     c.add_argument("--tracks", type=int, help="a DMK's (default: 40 or 80)")
     c.add_argument("--patch", action="append", default=[], metavar="OFFSET:OLD=NEW", help="bytes of INPUT to change, hex")
     c.add_argument("--fix", action="append", default=[], help="a file of PATCH/CMD's lines, for an LDOS or LS-DOS system disk")
+    c.add_argument("--add", action="append", default=[], metavar="NAME/EXT=FILE@MM/DD/YYYY", help="a file to put on an LDOS or LS-DOS disk")
     c.add_argument("--auto", metavar="COMMAND", help="what an LDOS or LS-DOS system disk does at its start")
     b = commands.add_parser("blank", help="make an unformatted DMK")
     b.add_argument("output")
@@ -856,10 +918,12 @@ def main():
             for name in args.fix:
                 with open(name) as f:
                     image = fixed(image, f.read())
+            for spec in args.add:
+                image = with_file(image, spec)
             if args.auto:
                 image = with_auto(image, args.auto)
             made, notes = convert(image, to, args.tracks)
-        except DiskError as e:
+        except (DiskError, OSError) as e:
             sys.exit("trs80disk: %s: %s" % (args.input, e))
         for note in notes:
             print("%s: %s" % (args.input, note), file=sys.stderr)

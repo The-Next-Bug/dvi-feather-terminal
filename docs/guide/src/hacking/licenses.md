@@ -7,7 +7,7 @@ This project's own code and documentation are under the MIT license
 z80pack's picosim (MIT); `src/sound/ay8910.c`'s noise generator and
 envelope from MAME's `ay8910.cpp` (BSD-3-Clause, that file's own license),
 its output levels from Ayumi (MIT); `src/trs80/`'s interrupts, keys, reset,
-disk controller and RS-232 port follow xtrs (both its licenses: `docs/licenses/xtrs.txt`), its `z80pack/`
+disk controllers, hard disk driver and RS-232 port follow xtrs (both its licenses: `docs/licenses/xtrs.txt`), its `z80pack/`
 picosim.
 
 | Component | License |

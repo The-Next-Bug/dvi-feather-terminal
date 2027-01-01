@@ -1,12 +1,14 @@
 # Disks
 
-The machine has four floppy drives, 0 to 3. Their disks are DMK image
-files in `/TRS80` on the SD card, which [set-up's Storage
+The machine has four floppy drives, 0 to 3, and four [hard disks](#hard-disks),
+4 to 7. The floppies are DMK image files in `/TRS80` on the SD card, the hard
+disks `.HDV` files there, which [set-up's Storage
 tab](../platform/setup.md#the-storage-tab) puts in and takes out: **F12**,
 then Tab to Storage (or **B** on the start screen).
 
 Sources: `apps/trs80/model4.c` (the drives and the built-in disks),
-`src/trs80/wd1793.c` (the disk controller), `src/disks/` (the images),
+`src/trs80/wd1793.c` (the disk controller), `src/trs80/trs80_hard.c` and
+`trs80_frehd.c` (the hard disks'), `src/trs80/dos/hd.asm` (their driver), `src/disks/` (the images),
 `src/ui/w_storage.c` (the Storage tab), `tools/trs80disk.py` (images on a PC),
 `tools/trs80basic.py` (BASIC programs for LS-DOS).
 
@@ -103,6 +105,43 @@ LDOS and LS-DOS use all four drives: `DEVICE` lists them. (An `LSDOS` disk
 installed by v0.25.0 or older has drives 2 and 3 off: install the built-in disks
 again, or type `SYSTEM (DRIVE=2,ENABLE)` and the same for 3, each time it starts.)
 `BACKUP :0 :1` copies a whole disk onto it.
+
+## Hard disks
+
+The built-in LDOS and LS-DOS disks have the driver on them and load it as they
+start: a hard disk image in one of the drives 4 to 7 is there without a command.
+(Disks installed before this need **Install the built-in disks** again, which
+replaces them.)
+
+1. Make one: **Disks on the card**, **Blank disk's format**: `5 MB`, `10 MB` or
+   `13 MB hard disk`, then **New blank disk** and a name.
+2. Put it into **Drive 4 (hard)** on the Storage tab, leave set-up, and press
+   **F11**. The system says `Hard disks: drives 4 to 7`.
+3. Format it, once: `FORMAT :4`, a name, a password (`PASSWORD` is the usual
+   one), and **Y** at both of its questions (`Disk contains data` and `The target
+   drive is a hard disk`).
+
+Then it is a drive as any other: `DIR :4`, `BACKUP /CMD:0 :4` copies the
+programs of drive 0 onto it, `COPY`, and so on. Both systems read and write the
+same disk.
+
+- The images are FreHD's, xtrs's and sdltrs's: copy one into `/TRS80`, and take
+  yours to them. They need 32 sectors a track and at most 8 heads; a system uses
+  the first 203 cylinders (13 MB) of a larger one, LDOS 202 when it formats.
+- An image can be changed for another while the system runs. But the driver is
+  loaded only if there was one at the start, and takes no memory otherwise: with
+  the first one put in, press **F11**, or type `HD/DCT`.
+- The `AUTO` command loads it (`HD/DCT`, followed by the serial port's
+  [driver](serial.md)). LDOS skips that when **Return** is held at the start, or
+  when you answer its `Time ?` on a board without a clock: type `HD/DCT`.
+- `SYSTEM (DRIVE=2,DRIVER="HD")` puts one at another number: drives 0 and 4 are
+  the first hard disk, 1 and 5 the second, and so on.
+- `SYSTEM (DRIVE=4,WP)` protects one until the next start.
+- The system still starts from the floppy in drive 0.
+
+FreHD's own programs (`VHDUTL`, `IMPORT2`, `EXPORT2`) have its commands here:
+images in `/TRS80`, files in `/XFER`. They are not on the built-in disks, and
+have not been tried here yet.
 
 ## Dates
 

@@ -117,6 +117,16 @@ add_custom_command(
   COMMAND Python3::Interpreter ${LSDOS_PY} ${LSDOS_SRC} ${MISOSYS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos-631.dsk
   DEPENDS ${LSDOS_PY} ${CMAKE_CURRENT_LIST_DIR}/../../tools/mras.py ${TRS80DISK} ${LSDOS_FILES} ${MISOSYS}/lsdos-631.dsk
   VERBATIM)
+# The hard disks' driver, HD/DCT, for both (dos/hd.asm, bd k3o.20.3): started by
+# the AUTO command, which goes on with the one after it.
+set(MRAS "${CMAKE_CURRENT_LIST_DIR}/../../tools/mras.py")
+set(HD_DIR "${CMAKE_CURRENT_LIST_DIR}/dos")
+add_custom_command(
+  OUTPUT ${TRS80_DISKS}/hd.dct
+  COMMAND Python3::Interpreter ${MRAS} HD ${TRS80_DISKS}/hd.dct -I ${HD_DIR}
+  DEPENDS ${MRAS} ${HD_DIR}/hd.asm
+  VERBATIM)
+set(HD_ON_DISK --add HD/DCT=${TRS80_DISKS}/hd.dct@01/01/2027)
 set(LSGAMES basic6:${MISOSYS}/ultrek.bas)
 foreach(_g BANKO CONCENT DOGSTAR EZPLOT SINWAVE TREASURE)
   list(APPEND LSGAMES basic6:${MISOSYS}/lance.zip/${_g}.BAS)
@@ -125,10 +135,10 @@ add_custom_command(
   OUTPUT ${TRS80_DISKS}/trs80_disks.c
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/ldos.dmk
     --fix ${MISOSYS}/dates-ldos.fix --fix ${MISOSYS}/clock-ldos.fix
-    --auto "SET *CL RS232T/DVR"
+    ${HD_ON_DISK} --auto "HD/DCT SET *CL RS232T/DVR"
   COMMAND Python3::Interpreter ${TRS80DISK} convert ${TRS80_DISKS}/lsdos-631.dsk ${TRS80_DISKS}/lsdos.dmk
     ${LSDOS_DRIVES} --fix ${MISOSYS}/dates-lsdos.fix --fix ${MISOSYS}/clock-lsdos.fix
-    --auto "SET *CL COM/DVR"
+    ${HD_ON_DISK} --auto "HD/DCT SET *CL COM/DVR"
   COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
     --name GAMES --date 07/27/97 --tracks 80 --sides 2 ${TRS80_DISKS}/games.dmk
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas
@@ -147,7 +157,7 @@ add_custom_command(
     MODEL4G2.ROM=${TRS80_ROMS_OUT}/MODEL4G2.ROM XDROM.ROM=${TRS80_ROMS_OUT}/XDROM.ROM
     XROM.ROM=${TRS80_ROMS_OUT}/XROM.ROM XDIAG.ROM=${TRS80_ROMS_OUT}/XDROMDIAG.ROM
   DEPENDS ${TRS80DISK} ${TRS80BASIC} ${MISOSYS}/basic6-fixes.txt ${MISOSYS}/dates-ldos.fix ${MISOSYS}/dates-lsdos.fix
-    ${MISOSYS}/clock-ldos.fix ${MISOSYS}/clock-lsdos.fix ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
+    ${MISOSYS}/clock-ldos.fix ${MISOSYS}/clock-lsdos.fix ${TRS80_DISKS}/hd.dct ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas ${MISOSYS}/ultratrek.txt
     ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom ${DIAG4P_ROM}
     ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM

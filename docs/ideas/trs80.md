@@ -448,6 +448,16 @@ is only what the machine's programs see of it, by ports C0-CF.
   so is not saved: set-up does that. Setting the time is taken and ignored,
   and its disk images in files (command 0D) are refused. The status register
   answers after the first such command without a hard disk too.
+- **The driver** (k3o.20.3, `src/trs80/dos/hd.asm`): one file, HD/DCT, for both
+  systems, after xtrs's XTRSHARD/DCT. It runs as a command, from AUTO, and then
+  gives the rest of its line to the DOS. It asks for the disk's size and its
+  directory's cylinder at every RSLCT: FORMAT puts an older drive table back, and
+  LDOS's CKDRV takes the cylinders from the GAT, even a blank disk's.
+- A blank image is "no disk" to RSLCT unless the last seek was a restore, as
+  FORMAT does: LS-DOS's DEVICE stops with "GAT read error" at a disk that is
+  there but has no directory.
+- LDOS's FORMAT locks out every cylinder of a disk of 203: its loop after the
+  last one wraps around. So it is told 202; LS-DOS gets all 203.
 
 ## Sound
 
