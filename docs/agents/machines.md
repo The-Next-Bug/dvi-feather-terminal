@@ -58,6 +58,12 @@ Moved from `CLAUDE.md`, which says when to read this.
   (`boot_track`), which starts `dos/hdboot.asm`. One image is one drive, 13 MB
   at most: no partitions (user, 2027-01-01). Tests: `harness_trs80_hard-*` and
   `boot-*`; the harness's `disk 4 NAME blank` is an image without a format.
+- **TRS-80 file commands** (bd k3o.39; the guide's `trs80/moving-files.md`):
+  `src/trs80/dos/` has `xdir`, `xcopy`, `xbackup`, `xremove` (XKILL on LDOS) and
+  `worms`, one program each for both systems (`xlib.asm`: `CALL DOS`, the LS-DOS
+  service's number and the LDOS address after it), on FreHD's file commands and
+  an erase of ours (40h). They are on the disks LSUTIL and LDUTIL: the system disks
+  have 3 and 9 KB free. Tests: `harness_trs80_utils-*`.
 - **Disk images** (`src/disks`, bd c0e.8): a firmware describes its disks
   to `drives_init` (`cpmdisks.c` is the CP/M machine's: `/DISKS80`, port
   8's format numbers), with its drives as slots: label (the key in

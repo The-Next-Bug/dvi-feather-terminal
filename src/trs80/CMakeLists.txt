@@ -138,6 +138,25 @@ add_custom_command(
   DEPENDS ${MRAS} ${HD_DIR}/hd.asm ${HD_DIR}/hddrv.asm
   VERBATIM)
 set(HD_ON_DISK --add HD/DCT=${TRS80_DISKS}/hd.dct@01/01/2027)
+# XDIR, XCOPY, XBACKUP, XREMOVE (XKILL on LDOS) and WORMS (dos/, bd k3o.39),
+# the same programs for both, on a data disk for each: neither system disk has
+# room for them.
+set(UTILITIES)
+foreach(_u xdir xcopy xbackup xremove worms)
+  string(TOUPPER ${_u} _name)
+  add_custom_command(
+    OUTPUT ${TRS80_DISKS}/${_u}.cmd
+    COMMAND Python3::Interpreter ${MRAS} ${_name} ${TRS80_DISKS}/${_u}.cmd -I ${HD_DIR}
+    DEPENDS ${MRAS} ${HD_DIR}/${_u}.asm ${HD_DIR}/xlib.asm ${HD_DIR}/xvars.asm
+      ${HD_DIR}/xfile.asm ${HD_DIR}/xfvars.asm
+    VERBATIM)
+  list(APPEND UTILITIES ${TRS80_DISKS}/${_u}.cmd)
+endforeach()
+set(UTIL_BOTH)
+foreach(_u xdir xcopy xbackup worms)
+  string(TOUPPER ${_u} _name)
+  list(APPEND UTIL_BOTH ${TRS80_DISKS}/${_u}.cmd=${_name}/CMD)
+endforeach()
 set(LSGAMES basic6:${MISOSYS}/ultrek.bas)
 foreach(_g BANKO CONCENT DOGSTAR EZPLOT SINWAVE TREASURE)
   list(APPEND LSGAMES basic6:${MISOSYS}/lance.zip/${_g}.BAS)
@@ -159,16 +178,23 @@ add_custom_command(
     ${TRS80_DISKS}/lsgames.dmk ${LSGAMES}
     ${MISOSYS}/lance.zip/DOGSTAR.DOC
     text:${MISOSYS}/ultratrek.txt=ULTRATRK/TXT text:${MISOSYS}/NOTICE.txt=MISOSYS/TXT
+  COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
+    --name LSUTIL --date 01/01/27 --tracks 40 --sides 2 ${TRS80_DISKS}/lsutil.dmk
+    ${UTIL_BOTH} ${TRS80_DISKS}/xremove.cmd=XREMOVE/CMD
+  COMMAND Python3::Interpreter ${TRS80DISK} ldos --boot ${MISOSYS}/ldos-531.dsk
+    --name LDUTIL --date 01/01/27 --tracks 40 --sides 2 ${TRS80_DISKS}/ldutil.dmk
+    ${UTIL_BOTH} ${TRS80_DISKS}/xremove.cmd=XKILL/CMD
   COMMAND Python3::Interpreter ${DISKIMG_GEN} ${TRS80_DISKS}/trs80_disks.c --list trs80_disks
     LSDOS=${TRS80_DISKS}/lsdos.dmk LDOS=${TRS80_DISKS}/ldos.dmk GAMES=${TRS80_DISKS}/games.dmk
     LSGAMES=${TRS80_DISKS}/lsgames.dmk
+    LSUTIL=${TRS80_DISKS}/lsutil.dmk LDUTIL=${TRS80_DISKS}/ldutil.dmk
     MISOSYS.TXT=${MISOSYS}/NOTICE.txt
     MODEL4.ROM=${TRS80_ROMS}/model4.rom MODEL3.ROM=${TRS80_ROMS}/model3.rom
     DIAG4P.ROM=${DIAG4P_ROM}
     MODEL4G2.ROM=${TRS80_ROMS_OUT}/MODEL4G2.ROM XDROM.ROM=${TRS80_ROMS_OUT}/XDROM.ROM
     XROM.ROM=${TRS80_ROMS_OUT}/XROM.ROM XDIAG.ROM=${TRS80_ROMS_OUT}/XDROMDIAG.ROM
   DEPENDS ${TRS80DISK} ${TRS80BASIC} ${MISOSYS}/basic6-fixes.txt ${MISOSYS}/dates-ldos.fix ${MISOSYS}/dates-lsdos.fix
-    ${MISOSYS}/clock-ldos.fix ${MISOSYS}/clock-lsdos.fix ${TRS80_DISKS}/hd.dct ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
+    ${MISOSYS}/clock-ldos.fix ${MISOSYS}/clock-lsdos.fix ${TRS80_DISKS}/hd.dct ${UTILITIES} ${DISKIMG_GEN} ${MISOSYS}/ldos-531.dsk ${TRS80_DISKS}/lsdos-631.dsk ${MISOSYS}/NOTICE.txt
     ${MISOSYS}/cornsoft.zip ${MISOSYS}/lance.zip ${MISOSYS}/ultrek.bas ${MISOSYS}/ultratrek.txt
     ${TRS80_ROMS}/model4.rom ${TRS80_ROMS}/model3.rom ${DIAG4P_ROM}
     ${TRS80_ROMS_OUT}/MODEL4G2.ROM ${TRS80_ROMS_OUT}/XDROM.ROM

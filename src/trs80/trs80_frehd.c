@@ -30,6 +30,7 @@ enum {
 	CMD_DRIVES,
 	CMD_FLOPPY,
 	CMD_HEADER,
+	CMD_ERASE = 0x40, // ours, not FreHD's: a file deleted, its path as CMD_OPEN's without the mode
 };
 
 #define DONE (HARD_ST_READY | HARD_ST_SEEK_DONE)
@@ -200,13 +201,26 @@ static void get_time(void) {
 	f.size = 6;
 }
 
-static void open_file(void) {
+// The name of a file in /XFER the program sent, from byte `from`; NULL if it
+// is too long.
+static const char *file_sent(unsigned from, uint8_t *volume) {
 	static const char folder[] = "XFER/";
-	uint8_t volume;
-	const char *name = name_sent(1, &volume);
+	const char *name = name_sent(from, volume);
 	if (name && strncmp(name, folder, sizeof folder - 1) == 0) {
 		name += sizeof folder - 1;
 	}
+	return name;
+}
+
+static void erase_file(void) {
+	uint8_t volume;
+	const char *name = file_sent(0, &volume);
+	result(name ? xferfile_remove(volume, name) : FR_INVALID_NAME);
+}
+
+static void open_file(void) {
+	uint8_t volume;
+	const char *name = file_sent(1, &volume);
 	const uint8_t mode = f.buf[0] & (FA_READ | FA_WRITE | FA_CREATE_NEW | FA_CREATE_ALWAYS | FA_OPEN_ALWAYS);
 	if (result(name ? xferfile_open(volume, name, mode) : FR_INVALID_NAME)) {
 		put32((uint32_t)f_size(xferfile_file()));
@@ -392,6 +406,7 @@ static bool start(void) {
 	case CMD_OPEN:
 	case CMD_OPEN_DIR:
 	case CMD_MOUNT:
+	case CMD_ERASE:
 		return true;
 	case CMD_READ:
 	case CMD_WRITE:
@@ -446,6 +461,9 @@ static void go_on(void) {
 		break;
 	case CMD_MOUNT:
 		mount();
+		break;
+	case CMD_ERASE:
+		erase_file();
 		break;
 	case CMD_WRITE:
 		if (file) {

@@ -1,0 +1,368 @@
+; XBACKUP [-][name/ext]:d :d [(options)]: files from a disk to /XFER on the SD
+; card or a USB stick, or back, as BACKUP copies files by class (bd k3o.39.7).
+; QUERY asks for each, SYS and INV take system and invisible files too, NEW
+; only those the other side does not have, OLD only those it has; BIN copies
+; every byte as it is (xfile.asm). For both systems: see xlib.asm.
+;
+	ORG	5200H
+START	CALL	SETUP
+	LD	IX,SSPEC
+	CALL	SPEC
+	JP	C,USAGE
+TO	LD	IX,DSPEC
+	CALL	SPEC
+	JP	C,USAGE
+	LD	HL,DSPEC+SPC
+	LD	A,(HL)
+	OR	A
+	JR	Z,OPTS1
+	CP	'T'		; :0 TO :SD
+	JP	NZ,USAGE
+	INC	HL
+	LD	A,(HL)
+	CP	'O'
+	JP	NZ,USAGE
+	INC	HL
+	LD	A,(HL)
+	OR	A
+	JP	NZ,USAGE
+	LD	A,(DSPEC+SDRIVE)
+	CP	NODRV
+	JR	Z,TO
+	JP	USAGE
+OPTS1	CALL	OPTION
+	LD	A,(SSPEC+SDRIVE)
+	CP	NODRV
+	JP	Z,USAGE
+	LD	B,A
+	LD	A,(DSPEC+SDRIVE)
+	CP	NODRV
+	JP	Z,USAGE
+	XOR	B
+	LD	HL,MCARD
+	JP	P,FAIL
+	LD	A,(SSPEC+SDRIVE)
+	OR	A
+	JP	P,FROMD
+;
+;	From the card: its listing goes on while files are open
+;
+	LD	C,A
+	LD	B,0
+	LD	HL,0
+	LD	A,XDIROP
+	CALL	XPATH
+	JP	C,CRDERR
+	LD	A,SBYCRD
+	LD	(SKIND),A
+CARD	CALL	BREAK
+	JP	NZ,STOP
+	CALL	XNEXT
+	JP	C,CRDERR
+	JP	Z,ENDED
+	LD	HL,INFO+9
+	LD	DE,SNAM11
+	CALL	DOSNAM
+	LD	A,0
+	RLA
+	LD	(ODD),A
+	LD	HL,SNAM11
+	LD	IX,SSPEC
+	CALL	MATCH
+	JP	NZ,CARD
+	LD	A,(ODD)
+	OR	A
+	JR	Z,CARD1
+	LD	HL,INFO+9
+	CALL	SHOWZ
+	LD	HL,MODD
+	CALL	PUTS
+	LD	HL,(SKIPS)
+	INC	HL
+	LD	(SKIPS),HL
+	JP	CARD
+CARD1	CALL	TARGET
+	LD	A,(NEWP)
+	LD	HL,OLDP
+	OR	(HL)
+	JR	Z,CARD3
+	CALL	THERED
+	LD	A,0
+	JR	NZ,CARD2
+	LD	DE,FCB2
+	CALL	DOS
+	DB	60
+	DW	4428H
+	LD	A,1
+CARD2	CALL	WANTED
+	JP	NZ,CARD
+CARD3	CALL	ASK
+	JP	NZ,CARD
+	LD	A,(SSPEC+SDRIVE)
+	LD	C,A
+	LD	B,FMREAD
+	LD	HL,INFO+9
+	LD	A,XOPEN
+	CALL	XPATH
+	JP	C,CRDERR
+	CALL	ONEFIL
+	JP	CARD
+;
+;	From a disk: its directory's entries, 8 in each sector
+;
+FROMD	LD	(SDRV),A
+	LD	A,SBYDIR
+	LD	(SKIND),A
+	LD	A,(SDRV)
+	LD	C,A
+	CALL	DOS		; The disk as it is now
+	DB	33
+	DW	4209H
+	JR	Z,FROMD0
+	LD	A,32		; Illegal drive number
+	JP	DSKERR
+FROMD0	CALL	DCT
+	LD	A,(IY+8)	; Sectors a granule, granules a cylinder
+	AND	31
+	INC	A
+	LD	(SPGRAN),A
+	LD	A,(IY+8)
+	RLCA
+	RLCA
+	RLCA
+	AND	7
+	INC	A
+	BIT	3,(IY+3)	; A floppy disk of two sides has twice that
+	JR	NZ,FROMD1
+	BIT	5,(IY+4)
+	JR	Z,FROMD1
+	ADD	A,A
+FROMD1	CALL	GRANS
+	LD	A,L
+	LD	(SPCYL),A
+	LD	DE,34		; The directory's sectors: 32 and 2 at most
+	OR	A
+	SBC	HL,DE
+	JR	NC,FROMD2
+	LD	E,A		; (A cylinder's)
+FROMD2	LD	A,E
+	LD	(DIREND),A
+	LD	A,2
+DSECT	LD	(DSEC),A
+	LD	E,A
+	LD	HL,DBUF
+	CALL	DIRSEC
+	JP	NZ,DSKERR
+	LD	HL,DBUF
+DENT	LD	(DAT),HL
+	CALL	BREAK
+	JP	NZ,STOP
+	LD	HL,(DAT)
+	LD	DE,ENT
+	LD	BC,32
+	LDIR
+	CALL	DFILE
+	LD	HL,(DAT)
+	LD	DE,32
+	ADD	HL,DE
+	LD	A,L
+	CP	DBUF&0FFH
+	JR	NZ,DENT
+	LD	A,(DIREND)
+	LD	B,A
+	LD	A,(DSEC)
+	INC	A
+	CP	B
+	JR	NZ,DSECT
+;
+ENDED	LD	HL,(COUNT)
+	PUSH	HL
+	CALL	PUTHL
+	POP	HL
+	DEC	HL
+	LD	A,H
+	OR	L
+	LD	HL,MFILE
+	JR	Z,ENDED1
+	LD	HL,MFILES
+ENDED1	CALL	PUTS
+	LD	HL,(SKIPS)
+	LD	A,H
+	OR	L
+	JR	Z,ENDED2
+	PUSH	HL
+	LD	HL,MAND
+	CALL	PUTS
+	POP	HL
+	CALL	PUTHL
+	LD	HL,MNOT
+	CALL	PUTS
+ENDED2	CALL	NEWLN
+	JP	DONE
+;
+;	The entry ENT, if it is a file to copy
+;
+DFILE	LD	A,(ENT)
+	BIT	4,A
+	RET	Z		; None
+	BIT	7,A
+	RET	NZ		; More of another
+	LD	HL,(DAT)
+	LD	DE,DBUF
+	OR	A
+	SBC	HL,DE
+	JR	NZ,DFILE1
+	LD	A,(DSEC)	; BOOT/SYS and DIR/SYS: the disk's own
+	CP	4
+	RET	C
+DFILE1	LD	A,(ENT)
+	LD	B,A
+	BIT	6,B
+	JR	Z,DFILE2
+	LD	A,(SYSP)
+	OR	A
+	RET	Z
+	JR	DFILE3
+DFILE2	BIT	3,B
+	JR	Z,DFILE3
+	LD	A,(INVP)
+	OR	A
+	RET	Z
+DFILE3	LD	HL,ENT+5
+	LD	IX,SSPEC
+	CALL	MATCH
+	RET	NZ
+	LD	HL,ENT+5
+	LD	DE,SNAM11
+	LD	BC,11
+	LDIR
+	CALL	TARGET
+	LD	A,(NEWP)
+	LD	HL,OLDP
+	OR	(HL)
+	JR	Z,DFILE5
+	LD	A,(DSPEC+SDRIVE)
+	LD	C,A
+	LD	B,FMREAD
+	LD	HL,DSPEC+SPC
+	LD	A,XOPEN
+	CALL	XPATH
+	LD	A,0
+	JR	C,DFILE4
+	LD	A,XCLOSE
+	CALL	XDO
+	LD	A,1
+DFILE4	CALL	WANTED
+	RET	NZ
+DFILE5	CALL	ASK
+	RET	NZ
+	LD	HL,(ENT+20)
+	LD	(RTOT),HL
+	LD	A,(ENT+3)
+	LD	(EOFB),A
+;
+;	The source is ready: copy it, and count it
+;
+ONEFIL	LD	HL,SNAM11
+	CALL	SHOW11
+	CALL	COPY
+	JR	NZ,ONEF1
+	CALL	SAYHOW
+	LD	HL,(COUNT)
+	INC	HL
+	LD	(COUNT),HL
+	RET
+ONEF1	LD	HL,(SKIPS)
+	INC	HL
+	LD	(SKIPS),HL
+	RET
+;
+;	SNAM11 is the name on the other side too
+;
+TARGET	LD	HL,SNAM11
+	LD	DE,DSPEC+SNAME
+	LD	BC,11
+	LDIR
+	LD	IX,DSPEC
+	JP	TOPC
+;
+;	A: 1, the other side has the file. Z: by NEW and OLD it is to be copied
+;
+WANTED	LD	B,A
+	LD	A,(OLDP)
+	OR	A
+	JR	NZ,WANT1
+	LD	A,B		; NEW: not there
+	OR	A
+	RET
+WANT1	LD	A,(NEWP)	; Both: each
+	XOR	1
+	RET	Z
+	LD	A,B
+	XOR	1
+	RET
+;
+;	QUERY. Z: yes
+;
+ASK	LD	A,(QUERYP)
+	OR	A
+	RET	Z
+	LD	HL,MASK
+	CALL	PUTS
+	LD	HL,SNAM11
+	CALL	SHOW11
+	LD	HL,MASK2
+	CALL	PUTS
+ASK1	CALL	KEY
+	CP	'Y'
+	JR	Z,ASK2
+	CP	CR
+	JR	Z,ASKN
+	CP	'N'
+	JR	NZ,ASK1
+ASKN	LD	A,'N'
+ASK2	CALL	PUTC
+	CALL	NEWLN
+	CP	'Y'
+	RET
+;
+MUSAGE	DB	'XBACKUP [-][name/ext]:d :d [(QUERY,SYS,INV,NEW,OLD,BIN)]',CR
+MCARD	DB	'One must be :SD or :USB, the other a disk',CR
+MODD	DB	'  skipped: not a name here',CR
+MFILE	DB	' file copied',ETX
+MFILES	DB	' files copied',ETX
+MAND	DB	', ',ETX
+MNOT	DB	' not',ETX
+MASK	DB	'Copy ',ETX
+MASK2	DB	' ? ',ETX
+OPTS	DB	'BIN',0
+	DW	BIN
+	DB	'QUERY',0
+	DW	QUERYP
+	DB	'SYS',0
+	DW	SYSP
+	DB	'INV',0
+	DW	INVP
+	DB	'NEW',0
+	DW	NEWP
+	DB	'OLD',0
+	DW	OLDP
+	DB	0
+QUERYP	DB	0
+SYSP	DB	0
+INVP	DB	0
+NEWP	DB	0
+OLDP	DB	0
+COUNT	DW	0
+SKIPS	DW	0
+*GET XFILE
+*GET XLIB
+ODD	EQU	$
+DIREND	EQU	ODD+1
+DSEC	EQU	DIREND+1
+DAT	EQU	DSEC+1
+XFVARS	EQU	DAT+2
+XVARS	EQU	DBUF2+100H
+*GET XFVARS
+*GET XVARS
+	END	START

@@ -15,7 +15,7 @@ key end
 key return
 key return
 run 2000
-expect "Installed: 4 disks written"
+expect "Installed: 6 disks written"
 key esc
 key esc
 key f11
@@ -126,7 +126,7 @@ hold ctrl+alt+del 2100
 key tab 4
 key home
 key down
-key left
+key left 2
 key return
 expect "Drive 0                  [LDOS]"
 key esc
@@ -246,7 +246,7 @@ hold ctrl+alt+del 2100
 key tab 4
 key home
 key down
-key right
+key right 2
 key return
 expect "Drive 0                  [LSDOS]"
 key esc

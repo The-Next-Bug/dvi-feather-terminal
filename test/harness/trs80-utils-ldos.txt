@@ -1,0 +1,535 @@
+# The built-in disk LDUTIL under LDOS (bd k3o.39): XDIR, XCOPY, XBACKUP, XKILL
+# and WORMS (src/trs80/dos), files between the disk and /XFER on the card and
+# a USB stick. Its twin is trs80-utils-lsdos.txt.
+machine trs80
+mode 640x480
+card model4.rom=MODEL4.ROM crlf.txt=/XFER/CRLF.TXT lf.txt=/XFER/LF.TXT mixed.txt=/XFER/MIXED.TXT late.txt=/XFER/LATE.TXT empty.txt=/XFER/EMPTY.TXT b1.dat=/XFER/B1.DAT b255.dat=/XFER/B255.DAT b256.dat=/XFER/B256.DAT b257.dat=/XFER/B257.DAT model4.rom=/XFER/BIG.DAT crlf.txt=/XFER/FAKE.CMD lf.txt=/XFER/READ-ME.1ST crlf.txt=/KEEP/CRLF.TXT cr.txt=/KEEP/CR.TXT lf.txt=/KEEP/LF.TXT lfback.txt=/KEEP/LFBACK.TXT mixed.txt=/KEEP/MIXED.TXT late.txt=/KEEP/LATE.TXT empty.txt=/KEEP/EMPTY.TXT b1.dat=/KEEP/B1.DAT b255.dat=/KEEP/B255.DAT b256.dat=/KEEP/B256.DAT b257.dat=/KEEP/B257.DAT model4.rom=/KEEP/BIG.DAT
+
+key return
+expect "No settings saved yet"
+key esc
+wait "Cass ?" 3000
+hold ctrl+alt+del 2100
+# The clock set, so that neither date nor time is asked for
+key tab 2
+key home
+key return
+type "19911213"
+key return
+key tab 2
+key end
+key return
+expect "Install the built-in disks"
+key return
+run 1000
+expect "Installed: 6 disks written"
+key esc
+# The set LDUTIL Install wrote
+key home
+key left
+expect "Set                      [LDUTIL] *"
+key return
+expect "Drive 0                  [LDOS]"
+expect "Drive 1                  [LDUTIL]"
+key esc
+absent "TRS-80 set-up"
+key f11
+wait "LDOS Ready" 15000
+run 6000
+
+# The listing; what it leaves out after a -; no stick
+run 2000
+type "cls"
+key return
+run 1500
+type "xdir (n)"
+key return
+wait "12 files, " 8000
+wait "* Not a name here" 8000
+run 1000
+expect "LATE/TXT              903"
+expect "READ-ME.1ST*"
+expect "01-Jan-"
+run 2000
+type "cls"
+key return
+run 1500
+type "xdir -/txt:sd"
+key return
+wait "7 files, " 8000
+run 1000
+absent "CRLF/TXT"
+run 2000
+type "cls"
+key return
+run 1500
+type "xdir :usb"
+key return
+wait "No card or stick there" 8000
+run 1000
+
+# One file, its CR LF turned into CR, and back; (BIN) as it is on the disk
+run 2000
+type "cls"
+key return
+run 1500
+type "xcopy crlf/txt:sd :1"
+key return
+wait "Copying: CRLF/TXT to CRLF/TXT  (text)" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy crlf/txt:1 back/txt:sd"
+key return
+wait "Copying: CRLF/TXT to BACK.TXT  (text)" 8000
+run 1000
+same /XFER/BACK.TXT /KEEP/CRLF.TXT
+run 2000
+type "cls"
+key return
+run 1500
+type "xcopy crlf/txt:1 raw/txt:sd (bin)"
+key return
+wait "Copying: CRLF/TXT to RAW.TXT" 8000
+run 1000
+absent "(text)"
+same /XFER/RAW.TXT /KEEP/CR.TXT
+run 2000
+type "cls"
+key return
+run 1500
+type "xcopy crlf/txt:sd pc/txt:1 (bin)"
+key return
+wait "Copying: CRLF/TXT to PC/TXT" 8000
+run 1000
+absent "(text)"
+run 2000
+type "cls"
+key return
+run 1500
+type "xcopy "
+key shift+'
+type "read-me.1st"
+key shift+'
+type ":sd readme/txt:1"
+key return
+wait "Copying: READ-ME.1ST to README/TXT  (text)" 8000
+run 1000
+
+# All of them, those of no name for the DOS left out; text only what is
+run 2000
+type "cls"
+key return
+run 1500
+type "xbackup :sd :1"
+key return
+wait "13 files copied, 1 not" 40000
+run 1000
+expect "BACK/TXT  (text)"
+expect "READ-ME.1ST  skipped: not a name here"
+absent "MIXED/TXT  ("
+absent "LATE/TXT  ("
+absent "FAKE/CMD  ("
+
+# Erased on the card, and back from the disk, all as they were
+run 2000
+type "cls"
+key return
+run 1500
+type "xkill crlf/txt:sd lf/txt:sd mixed/txt:sd late/txt:sd"
+key return
+wait "LATE.TXT: erased" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xkill b1/dat:sd b255/dat:sd b256/dat:sd b257/dat:sd"
+key return
+wait "B257.DAT: erased" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xkill big/dat:sd empty/txt:sd fake/cmd:sd"
+key return
+wait "FAKE.CMD: erased" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xkill big/dat:sd"
+key return
+wait "BIG.DAT: File not found" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xkill big/dat:1"
+key return
+wait "Files on :SD or :USB only" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xdir"
+key return
+wait "3 files, " 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xbackup -/cmd:1 :sd (new)"
+key return
+wait "12 files copied" 40000
+run 1000
+same /XFER/CRLF.TXT /KEEP/CRLF.TXT
+same /XFER/MIXED.TXT /KEEP/MIXED.TXT
+same /XFER/LATE.TXT /KEEP/LATE.TXT
+same /XFER/EMPTY.TXT /KEEP/EMPTY.TXT
+same /XFER/B1.DAT /KEEP/B1.DAT
+same /XFER/B255.DAT /KEEP/B255.DAT
+same /XFER/B256.DAT /KEEP/B256.DAT
+same /XFER/B257.DAT /KEEP/B257.DAT
+same /XFER/BIG.DAT /KEEP/BIG.DAT
+# (LF alone comes back as CR LF)
+same /XFER/LF.TXT /KEEP/LFBACK.TXT
+same /XFER/PC.TXT /KEEP/CRLF.TXT
+
+# QUERY, and a BREAK at it; OLD
+run 2000
+type "cls"
+key return
+run 1500
+type "xbackup /dat:sd :1 (query,old)"
+key return
+wait "Copy B" 8000
+key n
+wait "? N" 2000
+run 1000
+key y
+wait "? Y" 2000
+run 1000
+key esc
+wait "Stopped" 2000
+run 1000
+
+# A file in pieces, more than one directory entry's: the disk full but for
+# small holes (FILL comes from the stick)
+stick b286000.dat=XFER/FILL.DAT
+run 500
+run 2000
+type "cls"
+key return
+run 1500
+type "kill big/dat:1"
+key return
+run 1500
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f1/dat:1"
+key return
+wait "to F1/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f2/dat:1"
+key return
+wait "to F2/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f3/dat:1"
+key return
+wait "to F3/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f4/dat:1"
+key return
+wait "to F4/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f5/dat:1"
+key return
+wait "to F5/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f6/dat:1"
+key return
+wait "to F6/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f7/dat:1"
+key return
+wait "to F7/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f8/dat:1"
+key return
+wait "to F8/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f9/dat:1"
+key return
+wait "to F9/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f10/dat:1"
+key return
+wait "to F10/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f11/dat:1"
+key return
+wait "to F11/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy b1/dat:sd f12/dat:1"
+key return
+wait "to F12/DAT" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xbackup fill/dat:usb :1"
+key return
+wait "1 file copied" 60000
+run 3000
+type "cls"
+key return
+run 1500
+type "kill f1/dat:1"
+key return
+run 1500
+run 3000
+type "cls"
+key return
+run 1500
+type "kill f3/dat:1"
+key return
+run 1500
+run 3000
+type "cls"
+key return
+run 1500
+type "kill f5/dat:1"
+key return
+run 1500
+run 3000
+type "cls"
+key return
+run 1500
+type "kill f7/dat:1"
+key return
+run 1500
+run 3000
+type "cls"
+key return
+run 1500
+type "kill f9/dat:1"
+key return
+run 1500
+run 3000
+type "cls"
+key return
+run 1500
+type "kill f11/dat:1"
+key return
+run 1500
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy big/dat:sd :1"
+key return
+wait "Copying: BIG/DAT to BIG/DAT" 8000
+run 1000
+run 4000
+run 2000
+type "cls"
+key return
+run 1500
+type "dir big/dat:1"
+key return
+wait "BIG/DAT" 8000
+run 1000
+text
+run 2000
+type "cls"
+key return
+run 1500
+type "xbackup big/dat:1 :sd"
+key return
+wait "1 file copied" 8000
+run 1000
+same /XFER/BIG.DAT /KEEP/BIG.DAT
+run 2000
+type "cls"
+key return
+run 1500
+type "xcopy big/dat:sd big2/dat:1"
+key return
+wait "Disk space full" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xbackup big2/dat:1 :sd"
+key return
+wait "0 files copied" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "kill fill/dat:1"
+key return
+run 1500
+run 1000
+# The system's files only when asked for
+run 2000
+type "cls"
+key return
+run 1500
+type "xbackup sys0/sys:0 :sd"
+key return
+wait "0 files copied" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xbackup sys0/sys:0 :sd (sys)"
+key return
+wait "1 file copied" 8000
+run 1000
+
+# The stick
+stick
+run 500
+run 2000
+type "cls"
+key return
+run 1500
+type "xbackup /txt:1 :usb"
+key return
+wait "files copied" 30000
+run 3000
+type "cls"
+key return
+run 1500
+type "xdir :usb (n)"
+key return
+wait "USB stick, folder XFER" 8000
+wait " files, " 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xkill crlf/txt:usb"
+key return
+wait "CRLF.TXT: erased" 8000
+run 1000
+
+# What cannot be
+run 2000
+type "cls"
+key return
+run 1500
+type "xcopy nofile/txt:sd :1"
+key return
+wait "File not found" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy nofile/txt:1 :sd"
+key return
+wait "File not in directory" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy crlf/txt:1 :0"
+key return
+wait "One must be on :SD or :USB" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy crlf/txt:9 :sd"
+key return
+wait "Not a drive" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xbackup :7 :sd"
+key return
+wait "Illegal drive number" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xbackup :1 :sd (wrong)"
+key return
+wait "No such option" 8000
+run 3000
+type "cls"
+key return
+run 1500
+type "xcopy"
+key return
+wait "XCOPY file1 file2" 8000
+run 1000
+
+# WORMS: some, then as many as there may be; a key ends them
+run 2000
+type "cls"
+key return
+run 1500
+type "worms"
+key return
+run 6000
+shot trs80-utils-ldos-worms
+absent "LDOS Ready"
+key space
+wait "LDOS Ready" 2000
+run 3000
+type "cls"
+key return
+run 1500
+type "worms (n=40,l=255,d=0,f)"
+key return
+run 9000
+absent "LDOS Ready"
+key space
+wait "LDOS Ready" 3000
+run 3000
+type "cls"
+key return
+run 1500
+type "worms (n=41)"
+key return
+wait "WORMS [(N=1 to 40" 8000
+run 1000

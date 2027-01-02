@@ -21,13 +21,13 @@ key return
 expect "Install the built-in disks"
 key return
 run 2000
-expect "Installed: 4 disks written"
+expect "Installed: 6 disks written"
 key esc
 expect "Drive 0                  [LSDOS]"
 # Now LDOS, put in drive 0, then F11 resets the machine
 key home
 key down
-key left
+key left 2
 expect "Drive 0                  [LDOS] *"
 key return
 expect "Drive 0                  [LDOS]"

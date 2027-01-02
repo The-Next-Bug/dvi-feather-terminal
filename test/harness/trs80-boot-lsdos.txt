@@ -18,7 +18,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 2000
-expect "Installed: 4 disks written"
+expect "Installed: 6 disks written"
 key esc
 expect "Drive 0                  [LSDOS]"
 expect "Drive 4 (hard)           [HARDA]"
@@ -51,7 +51,7 @@ key home
 key down
 key left
 key left
-key left
+key left 2
 expect "Drive 0                  [none] *"
 key return
 expect "Drive 0                  [none]"
@@ -110,7 +110,7 @@ expect "TRS-80 set-up"
 key tab 4
 key home
 key down
-key right 2
+key right 3
 expect "Drive 0                  [LSDOS] *"
 key return
 key esc

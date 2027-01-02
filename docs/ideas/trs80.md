@@ -476,6 +476,13 @@ is only what the machine's programs see of it, by ports C0-CF.
   on both systems (harness, 2027-01-01): DIR, MNT, CREATE, VER, a file out and back
   the same.
 - No partitions (user, 2027-01-01): one image is one drive, 13 MB at most.
+- **Commands for files** (k3o.39, `src/trs80/dos/x*.asm`), named after the
+  system's own (user, 2027-01-01). XBACKUP reads a disk's files by their directory
+  entries, not by the DOS: so system files and those with a password copy too.
+  A file to replace is removed first, so that the new one has no room or length
+  left of the old. Command 40h (ours) erases; after it the program looks whether
+  the file is gone, for a real FreHD ignores it. LDOS's @TIME is the ROM's 3036H
+  (446DH is a file call). LDOS takes command lines of 63 characters.
 
 ## Sound
 

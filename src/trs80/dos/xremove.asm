@@ -1,0 +1,75 @@
+; XREMOVE file [file ...]: files in /XFER on the SD card or a USB stick erased,
+; as REMOVE does on a disk; XKILL on LDOS, whose command is KILL (bd k3o.39.4).
+; A real FreHD cannot do it: then it says so. For both systems: see xlib.asm.
+;
+	ORG	5200H
+START	CALL	SETUP
+	LD	IX,WHICH
+	CALL	SPEC
+	JP	C,USAGE
+FILE	LD	A,(WHICH+SNOT)
+	OR	A
+	JP	NZ,BADSPC
+	LD	A,(WHICH+SDRIVE)
+	CP	NODRV
+	LD	HL,MCARD
+	JP	Z,FAIL
+	RLCA
+	JP	NC,FAIL
+	LD	HL,WHICH+SPC
+	LD	A,(HL)
+	OR	A
+	JP	Z,BADSPC
+WILD	LD	A,(HL)		; Names only, as REMOVE
+	INC	HL
+	CP	'$'
+	JP	Z,BADSPC
+	OR	A
+	JR	NZ,WILD
+	LD	HL,WHICH+SPC
+	CALL	SHOWZ
+	LD	HL,MCOLON
+	CALL	PUTS
+	CALL	LOOK
+	JR	C,ERROR
+	LD	A,XERASE
+	LD	B,0
+	CALL	PATHOF
+	JR	C,ERROR
+	CALL	LOOK		; Gone?
+	JR	NC,CANNOT
+	LD	HL,MGONE
+	CALL	PUTS
+	LD	IX,WHICH
+	CALL	SPEC
+	JR	NC,FILE
+	JP	DONE
+CANNOT	LD	HL,MCANT
+	JP	FAIL
+ERROR	CALL	XERROR
+	JP	ABORT
+; Carry: it is not there
+LOOK	LD	A,XOPEN
+	LD	B,FMREAD
+	CALL	PATHOF
+	RET	C
+	LD	A,XCLOSE
+	JP	XDO
+PATHOF	PUSH	AF
+	LD	A,(WHICH+SDRIVE)
+	LD	C,A
+	POP	AF
+	LD	HL,WHICH+SPC
+	JP	XPATH
+;
+MUSAGE	DB	'XREMOVE or XKILL: name/ext:SD or :USB, one or more',CR
+MCARD	DB	'Files on :SD or :USB only: the DOS has its own for a disk',CR
+MCOLON	DB	': ',ETX
+MGONE	DB	'erased',CR
+MCANT	DB	'this FreHD cannot erase files',CR
+OPTS	DB	0
+*GET XLIB
+WHICH	EQU	$
+XVARS	EQU	WHICH+SPECL
+*GET XVARS
+	END	START

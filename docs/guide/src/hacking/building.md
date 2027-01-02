@@ -592,7 +592,8 @@ Every `scripts/build.sh` writes `trs80.uf2` beside the terminal's (or
 `lib/misosys` by `tools/trs80disk.py convert` (LS-DOS's files first assembled
 from `lib/lsdos-src` by `tools/lsdos.py`), `GAMES` made by
 `tools/trs80disk.py ldos` from the games there, `LSGAMES` the same way from
-those `tools/trs80basic.py` turns into LS-DOS's BASIC, Misosys's notice, and the
+those `tools/trs80basic.py` turns into LS-DOS's BASIC, `LSUTIL` and `LDUTIL` from
+`src/trs80/dos` by `tools/mras.py`, Misosys's notice, and the
 [ROMs](../trs80/roms.md), all compressed by `src/disks/diskimg_gen.py`. Of
 these `MODEL4.ROM` and `MODEL3.ROM` come from `lib/trs80-roms`, `DIAG4P.ROM`
 is `lib/trs80-diagnosticrom`'s image padded to 14 KB, and the other four are

@@ -22,7 +22,7 @@ key return
 expect "Install the built-in disks"
 key return
 run 2000
-expect "Installed: 4 disks written"
+expect "Installed: 6 disks written"
 key esc
 expect "Drive 0                  [LSDOS]"
 key esc
@@ -74,7 +74,7 @@ hold ctrl+alt+del 2100
 key tab 4
 key home
 key down 2
-key left 3
+key left 5
 expect "Drive 1                  [LDOS] *"
 key return
 expect "Done."
@@ -92,7 +92,7 @@ hold ctrl+alt+del 2100
 key tab 4
 key home
 key down 2
-key right 3
+key right 5
 expect "Drive 1                  [COPY] *"
 key return
 expect "Drive 1                  [COPY]"
@@ -125,7 +125,7 @@ key down 2
 key left
 expect "Drive 1                  [none] *"
 key up
-key left 3
+key left 4
 expect "Drive 0                  [COPY] *"
 key return
 expect "Drive 0                  [COPY]"

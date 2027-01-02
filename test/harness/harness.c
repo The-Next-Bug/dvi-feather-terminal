@@ -26,7 +26,7 @@
 #define PASS_US 10000u // a pass of the main loop
 #define CARD_SECTORS (64u * 1024 * 1024 / 512)
 #define STICK_SECTORS (4u * 1024 * 1024 / 512)
-#define WORDS_MAX 20 // in a line
+#define WORDS_MAX 32 // in a line
 #define PRESS_MS 30  // a key's, and the time after it
 #define ALL_MS 3600000u // the longest a command may take
 
@@ -942,6 +942,32 @@ static bool do_save(char **words, unsigned n) {
 	return ok || fail("cannot write %s", to);
 }
 
+// Whether two files on the card are the same.
+static bool do_same(char **words, unsigned n) {
+	(void)n;
+	static uint8_t other[sizeof buf];
+	FIL in[2];
+	for (unsigned i = 0; i < 2; ++i) {
+		char from[128];
+		snprintf(from, sizeof from, "0:%s", words[i]);
+		if (f_open(&in[i], from, FA_READ) != FR_OK) {
+			if (i) {
+				f_close(&in[0]);
+			}
+			return fail("there is no %s on the card", words[i]);
+		}
+	}
+	UINT got[2];
+	bool ok;
+	do {
+		ok = f_read(&in[0], buf, sizeof buf, &got[0]) == FR_OK && f_read(&in[1], other, sizeof other, &got[1]) == FR_OK
+			&& got[0] == got[1] && memcmp(buf, other, got[0]) == 0;
+	} while (ok && got[0] > 0);
+	f_close(&in[0]);
+	f_close(&in[1]);
+	return ok || fail("%s and %s are not the same", words[0], words[1]);
+}
+
 static bool do_card(char **words, unsigned n) {
 	if (on && diskcard_mounted()) {
 		return fail("the card in is in use");
@@ -1551,6 +1577,7 @@ static const struct {
 	{"shot", 1, 1, true, do_shot},
 	{"cellshot", 1, 1, true, do_cellshot},
 	{"save", 1, 1, true, do_save},
+	{"same", 2, 2, true, do_same},
 	{"printed", 1, 1, true, do_printed},
 	{"sent", 1, 1, true, do_sent},
 	{"text", 0, 0, true, do_text},
@@ -1641,7 +1668,7 @@ bool harness_run(const char *script, const harness_options_t *o) {
 	bool ok = true;
 	line_no = 0;
 	while (ok && *script) {
-		char line[512];
+		char line[1024];
 		size_t n = strcspn(script, "\n");
 		++line_no;
 		if (n >= sizeof line) {
